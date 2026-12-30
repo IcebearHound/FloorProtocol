@@ -108,7 +108,35 @@ func click(control: Control,where: Vector2=Vector2.INF,button=MOUSE_BUTTON_LEFT)
 		await process_frame
 	await process_frame
 
+func saved_feet(record: Dictionary) -> Vector3:
+	var xyz=record.get("position",[])
+	if xyz.size()!=3: return Vector3.INF
+	return Vector3(xyz[0],xyz[1],xyz[2])
+
+func verify_power_checkpoint() -> bool:
+	var address=preload("res://scripts/campaign/section_relocation.gd")
+	var token=c.member_tokens[p.peer_id]
+	var pose=p.position
+	var saved=c.State.new()
+	if not check(address.G.number(pose)==3 and c.facility_story.checkpoint() and saved.load_game(c.model.save_path),"write live B3 power checkpoint"): return false
+	var record=saved.data.facility_players[token]
+	var snapshot=bytes_to_var(Marshalls.base64_to_raw(saved.data.facility_snapshot))
+	if not check(record.section_revision==address.V and snapshot.section_revision==address.V and saved_feet(record).distance_to(pose)<.01,"member and world share the new section datum"): return false
+	if not check(snapshot.power_done and snapshot.fuses_installed and snapshot.team_fuses==0 and snapshot.containers.supply_6.items.fuse==0 and snapshot.containers.supply_9.items.fuse==0,"both spent tubes and calibration survive the same save"): return false
+	# An absent guest may have a pre-survey row in an already upgraded
+	# world. Their old single-floor power room must relocate exactly once.
+	var legacy=record.duplicate(true)
+	legacy.erase("section_revision")
+	legacy.position=[14.,0.,-8.]
+	c.model.data.facility_players[token]=legacy
+	var moved=c.facility_story.restore_member(p.peer_id,token) and p.position.is_equal_approx(address.PINS.power)
+	c.model.data.facility_players[token]=record
+	var back=c.facility_story.restore_member(p.peer_id,token)
+	if not check(moved,"legacy power-room member returns on B3, not directly above it"): return false
+	return check(back and p.position.distance_to(pose)<.01 and p.last_safe==p.position and p.target_pos==p.position,"restore surveyed B3 position without relocating twice")
+
 func receivers() -> bool:
+	if not check(game.monitoring.DECKS==[1,1,3,1,1,2,2,3],"fixed and portable feeds cover the three registered floors"): return false
 	if not reach("security"): return false
 	var before=p.battery
 	p.battery=0
@@ -225,6 +253,16 @@ func drill():
 	await floor_test.shot("01-power")
 	var map=c.panel_body.find_child("EvacuationPlan",true,false)
 	if not check(is_instance_valid(map) and map.is_visible_in_tree() and map.pins.has("campaign_manifest") and not guide.route_points.is_empty(),"floor polygons and selected walking path are visible"): return
+	if not check(map.floors.tabs.size()==4 and map.floors.chosen==1 and not map.pins.has("supply_9"),"public print starts on B1 and offers only the overview plus B1–B3"): return
+	await click(map.floors.tabs[0]); await floor_test.wait(.24)
+	if not check(map.compact and map.pins.has("supply_9") and map.pins.has("supply_6") and map.legs.map(func(leg): return leg.deck)==[1,2,3],"same route splits into three public sheets"): return
+	for i in 2:
+		if not check(map.legs[i].points[-1]==map.legs[i+1].points[0],"both stair symbols meet at half landing "+str(i+1)): return
+	await floor_test.shot("01-section")
+	await click(map.floors.tabs[3]); await floor_test.wait(.24)
+	if not check(map.selected_floor==3 and map.pins.has("supply_9") and not map.pins.has("campaign_manifest"),"B3 isolates the two physical fuse racks"): return
+	await click(map.floors.tabs[1]); await floor_test.wait(.24)
+	if not check(map.selected_floor==1 and map.pins.has("campaign_manifest"),"return to B1 for the manifest"): return
 	await click(map,map.pins.campaign_manifest); await floor_test.wait(.3)
 	if not check(guide.selected=="campaign_manifest","select the archive pin"): return
 	await tap(KEY_BRACKETRIGHT)
@@ -298,6 +336,7 @@ func drill():
 		if game.state.repair_step==1:
 			await floor_test.wait(.25); await floor_test.shot("02d-circuit")
 	if not check(game.state.power_done,"sequence restores power"): return
+	if not verify_power_checkpoint(): return
 	if not await service_calls(): return
 	if not originals(): return
 	for key in ["campaign_manifest","facility_inlet","facility_outlet","relay_pump","campaign_service"]:

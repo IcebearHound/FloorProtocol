@@ -1,6 +1,17 @@
 extends Node
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 
+const SurveyProbe=preload("res://scripts/section_probe.gd")
+const SurveyAir=preload("res://scripts/campaign/safe07_airlock.gd")
+const SurveyLeaf=preload("res://scripts/sliding_door.gd")
+
+# Rendered controller probes must receive the same simulated motion as
+# headless runs, without capturing a desktop cursor in an unfocused window.
+class SurveyPointer extends "res://scripts/pointer_policy.gd":
+	func _window_has_focus() -> bool: return true
+	func _desktop_capture_allowed() -> bool: return false
+	func gameplay() -> bool: return owns_focus()
+
 var game: Node
 var checks: Array=[]
 var failed=0
@@ -23,11 +34,7 @@ func shot(label: String):
 	get_viewport().get_texture().get_image().save_png(output_dir.path_join(label+".png"))
 
 func pose(pos: Vector3,look: Vector3):
-	var p=game.local_player
-	p.position=pos; p.last_safe=pos; p.target_pos=pos; p.velocity=Vector3.ZERO
-	var d=look-(pos+Vector3(0,1.64,0))
-	p.yaw=atan2(-d.x,-d.z); p.pitch=atan2(d.y,Vector2(d.x,d.z).length())
-	p.rotation.y=p.yaw; p.camera.rotation=Vector3(p.pitch,0,0); p.camera.position=Vector3(0,1.64,0)
+	SurveyProbe.face(game.local_player,pos,look)
 
 func finish(name: String="floor-report"):
 	FileAccess.open(output_dir.path_join(name+".json"),FileAccess.WRITE).store_string(JSON.stringify({"release":game.VERSION,"headless":DisplayServer.get_name()=="headless","renderer":RenderingServer.get_current_rendering_method(),"checks":checks,"failed":failed,"approaches":approaches},"  "))
@@ -48,75 +55,76 @@ func _ready():
 	await wait(.3)
 	for key in game.world.doors:
 		game.world.doors[key].opened=true; game.state.doors[key]=true
-	await wait(.7)
+	SurveyProbe.offer_contacts(game)
+	await wait(.95)
 	game._build_navigation()
-	check(game.world.layout.zones.size()==14,"fourteen_distinct_areas")
-	check(game.world.doors.size()>=30,"all_area_thresholds_have_doors",game.world.doors.size())
-	var origin=game.reachable_cell(game.world.layout.SPAWN)
+	var plan=game.world.layout
+	check(plan.floors.size()==4 and plan.directory.size()==plan.zones.size(),"four_indexed_floors_without_duplicate_ids")
+	for i in 4:
+		var count=plan.zones.filter(func(room):return room.level==i+1).size()
+		check(count==[47,59,41,17][i],"B%d_indexed_rooms"%(i+1),count)
+	check(game.world.doors.size()==149 and plan.portals.size()==149,"all_area_thresholds_have_doors",game.world.doors.size())
 	for key in game.world.targets:
-		# The unlisted walk is deliberately excluded from public A*.
-		# qa_safe07_section walks the desk and its back copies instead.
-		var counterfoil=preload("res://scripts/campaign/safe07_underprint.gd")
-		if key in ["dossier",counterfoil.PALM] or key in counterfoil.KEYS or key in counterfoil.October.COPIES: continue
-		var target=game.world.targets[key]; var candidates: Array=[]
-		for x in range(-5,6):
-			for z in range(-5,6):
-				var cell=Vector2i(roundi(target.position.x*2)+x,roundi(target.position.z*2)+z)
-				if not game.nav.is_in_boundsv(cell) or game.nav.is_point_solid(cell): continue
-				var pos=Levels.ground(cell.x*.5,cell.y*.5)
-				if game.world.layout.at(pos).id=="holding": continue
-				var distance=Vector2(pos.x-target.position.x,pos.z-target.position.z).length()
-				if distance<.70 or distance>2.65: continue
-				candidates.append({"pos":pos,"cell":cell,"distance":absf(distance-1.6)})
-		candidates.sort_custom(func(a,b): return a.distance<b.distance)
-		var found=false
-		for candidate in candidates:
-			if game.nav.get_id_path(origin,candidate.cell).is_empty(): continue
-			pose(candidate.pos,target.position)
-			if game._near(p,key,3) and p.aim_target()==key:
-				found=true; approaches[key]=candidate.pos; break
-		check(found,"reachable_and_aimable_"+key,target.position)
+		var spot=SurveyProbe.find(game,key)
+		var title="reachable_and_aimable_" if SurveyProbe.aisle(key) in ["public","cabin"] else "private_standing_and_aimable_"
+		check(not spot.is_empty(),title+key,game.world.targets[key].position)
+		if not spot.is_empty(): approaches[key]=spot.pos
+	game.state.case_ground=false
+	game.director.update_case_target()
+	pose(plan.SPAWN,Vector3(-4.,1.64,11.))
 	for d in game.world.layout.portals:
 		var normal=Vector3(d.normal.x,0,d.normal.y)
 		var at=d.pos+Vector3(0,1.25,0)
 		check(game.clear_line(at+normal*.65,at-normal*.65),"open_door_clear_"+d.key)
 		game.world.doors[d.key].opened=false
-	await wait(.7)
-	for d in game.world.layout.portals:
-		var normal=Vector3(d.normal.x,0,d.normal.y); var at=d.pos+Vector3(0,1.25,0)
+		game.state.doors[d.key]=false
+	await wait(.95)
+	for d in plan.portals:
+		var normal=Vector3(d.normal.x,0,d.normal.y)
+		var at=d.pos+Vector3.UP*1.25
 		check(not game.clear_line(at+normal*.65,at-normal*.65),"closed_door_blocks_sight_"+d.key)
 		game.world.doors[d.key].opened=true
-	await wait(.7)
-	# Exercise actual movement and ground collision, rather than only the A* graph.
-	pose(Vector3(0,0,15.4),Vector3(0,1.64,9))
+		game.state.doors[d.key]=true
+	await wait(.95)
+	# Follow the inbound lane, not the blank wall between the two pressure locks.
+	var outer=game.world.doors[SurveyAir.A]
+	var origin=outer.root.global_position
+	game.pointer=SurveyPointer.new(); game.pointer.game=game; game.pointer.focused=true
+	pose(origin+Vector3.BACK*4.4,origin+Vector3.UP*1.64)
 	p.set_physics_process(true)
 	Input.action_press("forward"); await wait(.75); Input.action_release("forward")
-	check(p.position.z<14 and absf(p.position.y)<.1,"real_controller_moves_and_stays_on_floor",p.position)
+	check(p.position.z<origin.z+3. and absf(p.position.y)<.1,"real_controller_moves_and_stays_on_floor",p.position)
 	p.set_physics_process(false)
-	game.world.doors.door_entry.opened=false; await wait(.7)
-	pose(Vector3(0,0,12.3),Vector3(0,1.64,9)); p.set_physics_process(true)
+	outer.opened=false; game.state.doors[SurveyAir.A]=false
+	await wait(.8)
+	pose(origin+Vector3.BACK*1.3,origin+Vector3.UP*1.64)
+	p.set_physics_process(true)
 	Input.action_press("forward"); await wait(.7); Input.action_release("forward")
-	var entry_leaf=game.world.doors.door_entry.slab
-	var contact_z=entry_leaf.global_position.z+entry_leaf.mesh.size.x*.5+.27
-	check(p.position.z>=contact_z-.03,"closed_door_blocks_actual_player",p.position)
-	p.set_physics_process(false); game.world.doors.door_entry.opened=true; await wait(.7)
-	for d in game.world.layout.portals:
-		if d.key=="door_holding": continue
-		if d.key in preload("res://scripts/campaign/safe07_airlock.gd").RAIL:
-			for id in preload("res://scripts/campaign/safe07_airlock.gd").RAIL:
-				var gate=game.world.doors[id]
-				gate.opened=false; gate.amount=0.; game.state.doors[id]=false
-				preload("res://scripts/sliding_door.gd").tick(gate,0.)
-			game.state.erase("airlock")
-		game.world.doors[d.key].opened=false
-		game.state.elapsed+=4
-		var normal=Vector3(d.normal.x,0,d.normal.y)
-		game.try_ai_door(d.pos+normal,d.pos-normal)
-		check(game.world.doors[d.key].opened,"ai_can_open_"+d.key)
-	game.state.erase("airlock")
-	for id in preload("res://scripts/campaign/safe07_airlock.gd").RAIL:
-		game.world.doors[id].opened=true; game.state.doors[id]=true
-	await wait(.7)
+	var contact=outer.slab.get_node("Contact")
+	var contact_z=contact.global_position.z+contact.shape.size.z*.5+.27
+	check(absf(p.position.z-contact_z)<.065,"closed_door_blocks_actual_player",p.position)
+	p.set_physics_process(false)
+	pose(plan.SPAWN,Vector3(-4.,1.64,11.))
+	for d in plan.portals:
+		var gate=game.world.doors[d.key]
+		if d.key in SurveyAir.RAIL:
+			var channel=SurveyAir.RAIL[d.key]
+			game.state.erase(channel)
+			for id in SurveyAir.PAIRS[channel]:
+				var leaf=game.world.doors[id]
+				leaf.opened=false; game.state.doors[id]=false
+				SurveyLeaf.tick(leaf,leaf.duration)
+		gate.opened=false; game.state.doors[d.key]=false
+		SurveyLeaf.tick(gate,gate.duration)
+		game.state.elapsed+=4.
+		var step=Vector3(d.normal.x,0,d.normal.y)*SurveyAir.ONEWAY.get(d.key,1.)
+		game.try_ai_door(d.pos-step,d.pos+step)
+		var barred=d.key in SurveyLeaf.SEALED
+		check(gate.locked==barred and gate.opened!=barred,("ai_respects_seal_" if barred else "ai_can_open_")+d.key)
+	for channel in SurveyAir.PAIRS: game.state.erase(channel)
+	for gate in game.world.doors.values():
+		gate.opened=true; game.state.doors[gate.key]=true
+	await wait(.95)
 	await radar_test()
 	await locker_test()
 	await visual_review()
@@ -126,8 +134,8 @@ func _ready():
 func radar_test():
 	var s=game.state; var p=game.local_player; var m=game.monitoring
 	p.battery=100; p.monitor=true; p.stationary_monitor=false
-	pose(Vector3(9,0,4.5),Vector3(9,1.4,2.8))
-	s.elapsed=100; s.mimic_started=95; s.mimic_active=true; s.mimic=Vector3(9,0,6.5)
+	pose(Vector3(-4.,0.,14.),game.world.targets.reception.position)
+	s.elapsed=100; s.mimic_started=95; s.mimic_active=true; s.mimic=Vector3(0,0,14)
 	s.mimic_reveal_until=0; s.power_done=false
 	check(m.mimic_cloaked(),"mimic_really_cloaks")
 	check(not game._live_entities().any(func(e): return e.type=="mimic"),"cloaked_mimic_absent_from_optical_feed")
@@ -149,11 +157,12 @@ func radar_test():
 	await wait(.3); await shot("15-radar-detection")
 	s.elapsed+=11; m.tick(11)
 	check(s.radar_scans[1].contacts.is_empty(),"stale_radar_points_removed")
+	check(approach("security"),"move_to_hardwired_security_desk")
 	p.stationary_monitor=true; p.battery=60; s.elapsed+=20
 	game.request_action("monitor_scan","1")
 	check(p.battery==60,"fixed_terminal_scan_free")
 	s.elapsed+=2.6; m.tick(2.6)
-	s.mimic=Vector3(-17,0,-12); s.mimic_reveal_until=0
+	s.mimic=Vector3(-21,-4.2,-10); s.mimic_reveal_until=0
 	game.request_action("monitor_reveal","1")
 	check(s.mimic_reveal_until==0,"pulse_does_not_hit_entity_that_moved_away")
 	var saved=s.radar_next.duplicate(); p.hidden=true
@@ -162,16 +171,30 @@ func radar_test():
 	p.hidden=false; p.monitor=false; p.stationary_monitor=false; s.mimic_active=false
 	s.power_done=false; game.hud.monitor_panel.radar_mode=false
 
+func cabinet_motion(p,inside: bool):
+	# Game physics is paused in this fixture; the visible door still moves
+	# each render frame. Complete its real enter/exit stroke before checking.
+	var deadline=Time.get_ticks_msec()+5000
+	while Time.get_ticks_msec()<deadline:
+		if p.hidden==inside and (not inside or p.hide_cabinet.get("phase")=="inside"): break
+		await get_tree().physics_frame
+		game.expedition.cabinets.tick(1./Engine.physics_ticks_per_second)
+	var rig=game.world.dressing.lockers.hide_supply
+	var expected=rig.inside_position() if inside else p.hide_return
+	check(p.hidden==inside and p.position.distance_to(expected)<.02 and (not inside or p.hide_cabinet.get("phase")=="inside"),"B3_locker_motion_"+("in" if inside else "out"))
+
 func locker_test():
 	var s=game.state; var p=game.local_player; var l=game.lockers
-	pose(Vector3(20.3,0,7.1),game.world.targets.hide_supply.position)
+	approach("hide_supply")
 	game.request_action("extra","hide_supply")
 	check(p.hidden,"locker_entry_still_works")
+	await cabinet_motion(p,true)
 	l.tick(20); check(p.hide_pressure==20,"hiding_time_accumulates_on_host")
 	check(l.probability(19)==0 and l.probability(20)<l.probability(60) and l.probability(60)<l.probability(120),"pass_probability_increases_with_stay")
 	check(is_equal_approx(l.probability(200),.7),"probability_has_seventy_percent_cap")
 	p.hide_pressure=120; p.hide_check_after=0
-	var front=game.world.targets.hide_supply.position; front.y=0; front.z-=1.05
+	var door=Levels.seated(game.world.targets.hide_supply.position)
+	var front=door+l.exterior("hide_supply")*1.05
 	var attempt={}
 	for i in range(30):
 		l.passes.clear(); attempt=l.review("probe",front,.02)
@@ -183,20 +206,21 @@ func locker_test():
 	for i in range(20): l.review("other",front,.02)
 	check(game.rng.state==rng_state,"no_extra_rolls_while_cabinet_already_checked")
 	var visual_monster=s.monsters[0].duplicate(true)
-	s.monsters[0].pos=front; s.monsters[0].yaw=0; s.monsters[0].mode="inspect"
+	s.monsters[0].pos=front; s.monsters[0].yaw=atan2(door.x-front.x,door.z-front.z); s.monsters[0].mode="inspect"
 	var before=p.position; p.set_physics_process(true)
 	Input.action_press("forward"); await wait(.25); Input.action_release("forward")
-	check(p.position.distance_to(before)<.01 and p.pitch==0,"locker_view_and_position_stay_fixed")
+	check(p.position.distance_to(before)<.01 and is_zero_approx(p.camera.rotation.x),"locker_view_and_position_stay_fixed")
 	game.hud.notice_until=0; await wait(.35); await shot("16-locker-inspection")
 	s.monsters[0]=visual_monster
 	p.set_physics_process(false)
 	game.request_action("extra","hide_supply")
+	await cabinet_motion(p,false)
 	check(not p.hidden and s.locker_checks.is_empty(),"escaping_cancels_inspection")
 	l.tick(2); check(p.hide_pressure>115,"brief_exit_does_not_reset_hiding_risk")
-	pose(Vector3(20.3,0,7.1),game.world.targets.hide_supply.position)
+	approach("hide_supply")
 	game.request_action("extra","hide_supply")
 	p.hide_pressure=120
-	s.locker_checks["probe"]={"peer":p.peer_id,"key":"hide_supply","stage":"opening","until":s.elapsed+2.8,"door":front+Vector3(0,0,1.05),"front":front}
+	s.locker_checks["probe"]={"peer":p.peer_id,"key":"hide_supply","stage":"opening","until":s.elapsed+2.8,"door":door,"front":front}
 	check(p.death_until==0,"opening_warning_does_not_kill_immediately")
 	s.elapsed+=3; l.review("probe",front,.1)
 	check(not p.hidden and p.death_until>s.elapsed,"ignoring_door_warning_starts_execution")
@@ -204,32 +228,36 @@ func locker_test():
 	check(p.downed and p.rescue_left==120. and s.hide_spots.is_empty(),"execution_cleans_locker_and_starts_rescue")
 	p.health=40; p.downed=false; p.safe_until=0; p.hide_pressure=0; p.death_until=0
 	# An intervening wall must prevent a pass detection.
-	pose(Vector3(20.3,0,7.1),game.world.targets.hide_supply.position); game.request_action("extra","hide_supply")
+	approach("hide_supply"); game.request_action("extra","hide_supply")
 	p.hide_pressure=120; p.hide_check_after=0; l.passes.clear()
-	var blocked=l.review("wall_test",Vector3(18.1,0,8.8),.1)
+	var opposite=Vector3(-31.,-8.4,-13.75)
+	check(opposite.distance_to(door)<4.4 and not l.sight(opposite,door,"hide_supply"),"inspection_within_range_but_behind_equipment_wall")
+	var blocked=l.review("wall_test",opposite,.1)
 	check(blocked.is_empty(),"monster_cannot_inspect_through_wall")
 	game.expedition.exit_hiding(p)
 
 func visual_review():
 	game.state.mimic_active=false; game.hud.notice_until=0
 	var views=[
-		["01-arrival",Vector3(0,0,16),Vector3(0,1.6,9)],
-		["02-reception",Vector3(0,0,9.5),Vector3(-5,1.4,6)],
-		["03-security",Vector3(6,0,6),Vector3(9,1.3,2.5)],
-		["04-lounge",Vector3(9,0,14),Vector3(14,1.3,18)],
-		["05-supply",Vector3(20.6,0,3),Vector3(23,1.1,7)],
-		["06-observation-hall",Vector3(1,0,-1.6),Vector3(-1,1.8,-7)],
-		["07-archive",Vector3(-13.5,0,-6),Vector3(-19,1.2,-12)],
-		["08-custody",Vector3(-29.5,0,-2),Vector3(-33,1.2,-5)],
-		["09-power",Vector3(14,0,-8),Vector3(20,1.4,-18)],
-		["10-medical",Vector3(9,0,-28),Vector3(8,1.1,-34)],
-		["11-office",Vector3(-17,0,-28),Vector3(-13,1.4,-35)],
-		["12-ward",Vector3(22,0,-33),Vector3(30,1.5,-40)],
-		["13-dense-records",Vector3(-11.5,0,-46),Vector3(-21,1.4,-51)],
-		["14-pump",Vector3(14,0,-50),Vector3(6,1.5,-56)]]
+		["01-arrival","elevator",Vector3(0,0,16),Vector3(-4,1.6,11)],
+		["02-reception","elevator",Vector3(-8.5,0,14),game.world.targets.reception.position],
+		["03-security","security",Vector3(-6,0,-21),game.world.targets.security.position],
+		["04-lounge","lounge",Vector3(22,0,-3),game.world.targets.coffee.position],
+		["05-supply","supply",Vector3(-35.5,-8.4,-13),game.world.targets.supply_6.position],
+		["06-observation-hall","hub",Vector3(1,0,.5),Vector3(0,1.75,-4.359)],
+		["07-archive","archive",Vector3(-27,0,-11),game.world.targets.order_console_5.position],
+		["08-custody","holding",game.world.layout.CUSTODY,game.world.layout.RELEASE+Vector3.UP*1.4],
+		["09-power","power",Vector3(-23,-8.4,-6),game.world.targets.power.position],
+		["10-medical","medical",Vector3(-21,-4.2,-10),game.world.targets.facility_cold.position],
+		["11-office","office",Vector3(36,0,-10),Vector3(39,1.4,-15)],
+		["12-ward","ward",Vector3(28.5,-4.2,-11),game.world.layout.mount("ward_1_view")],
+		["13-dense-records","dense",Vector3(-36,0,-11),game.world.targets.facility_dense.position],
+		["14-pump","pump",Vector3(26,-8.4,-11),game.world.targets.facility_inlet.position]]
 	for item in views:
-		pose(Levels.place(item[1]),Levels.place(item[2])); await wait(.22); await shot(item[0])
-	pose(Vector3(9,0,4.5),game.world.targets.security.position)
+		pose(item[2],item[3])
+		check(game.world.layout.at(item[2]).id==item[1],"view_in_"+item[0],item[2])
+		await wait(.22); await shot(item[0])
+	approach("security")
 	game.local_player.monitor=true; game.local_player.channel=0
 	game.hud.monitor_panel.radar_mode=true; await wait(.25); await shot("17-floor-plan")
 	game.local_player.monitor=false; game.hud.monitor_panel.radar_mode=false
@@ -246,9 +274,14 @@ func objectives():
 		if approach(key):
 			game.expedition.on_hold(p,key,3)
 			game.storage.action(p,"container_transfer","take:"+key+":fuse:1")
-			game.storage.close(p); game.hud.backpack.close(false)
+			game.storage.action(p,"container_collect",key)
+			game.hud.backpack.close(false); s.elapsed+=1.
 	check(s.team_fuses==2,"new_map_both_fuses_collectible")
 	if approach("power"):
+		game.request_action("inventory_equip","fuse")
+		for i in 2:
+			s.elapsed+=1.; game.request_action("install_fuse")
+		check(s.fuses_installed and s.team_fuses==0 and p.inventory.amount("fuse",p)==0,"both_fuses_installed_at_panel")
 		for digit in s.sequence.duplicate():
 			s.elapsed+=2; game.request_action("repair_digit",str(digit))
 	check(s.power_done,"power_completed_at_new_facility")
@@ -283,7 +316,9 @@ func objectives():
 	check(game.objectives_done(),"new_floor_all_objectives_complete")
 	p.hold_progress=0
 	if approach("exit"):
-		game.director.on_hold(p,"exit",2.1); s.elapsed+=19
+		s.elapsed+=1.; game.request_action("inventory_equip","case"); s.elapsed+=1.
+		game.director.on_hold(p,"exit",2.1); check(s.case_delivered and s.elevator_called,"case_handed_to_real_lift_reader")
+		s.elapsed=s.elevator_ready_at+.1
 		game.director.on_hold(p,"exit",2.1)
 	check(game.phase=="result" and s.result=="success" and not game.subway.active(),"standalone_shift_ends_at_elevator")
 
@@ -304,8 +339,8 @@ func network():
 			await wait(.1)
 			if not is_instance_valid(game.local_player) or game.state.is_empty(): continue
 			var p=game.local_player; var s=game.state
-			if stage==0 and p.hidden and p.hide_pressure>=85:
-				check(p.hide_key=="hide_supply","remote_locker_occupancy_and_pressure_synced")
+			if stage==0 and p.hidden and p.hide_pressure>=85 and p.hide_cabinet.get("phase")=="inside":
+				check(p.hide_key=="hide_supply" and Levels.number(p.position)==3,"remote_locker_occupancy_and_pressure_synced")
 				acknowledge.rpc_id(1,"hidden")
 				game.request_action("extra","hide_supply"); stage=1
 			elif stage==1 and not p.hidden:
@@ -330,15 +365,17 @@ func network():
 	var other=null
 	for id in game.players:
 		if id!=1: other=game.players[id]
-	other.position=Vector3(20.3,0,7.1); other.target_pos=other.position; other.last_safe=other.position
+	var cabinet=game.world.dressing.lockers.hide_supply
+	SurveyProbe.face(other,cabinet.exit_position(),game.world.targets.hide_supply.position)
+	other.position_revision+=1
 	game.expedition.action(other,"extra","hide_supply"); other.hide_pressure=85
-	game.state.power_done=true; game.state.mimic_active=true; game.state.mimic=Vector3(22,0,5)
+	game.state.power_done=true; game.state.mimic_active=true; game.state.mimic=Vector3(0,0,14)
 	game.state.mimic_started=game.state.elapsed-5; game.state.mimic_target=0
 	# Keep the real snapshot/action loops running; freeze only AI locomotion.
 	game.director.set_physics_process(false)
 	deadline=Time.get_ticks_msec()+16000
 	while not net_acks.has("reveal") and Time.get_ticks_msec()<deadline:
-		game.state.mimic=Vector3(22,0,5); await wait(.1)
+		game.state.mimic=Vector3(0,0,14); await wait(.1)
 	for stage in ["hidden","radar","reveal"]: check(net_acks.has(stage),"client_ack_"+stage)
 	check(other.battery<80 and not other.hidden,"host_applied_remote_scan_reveal_and_exit")
 	stop_client.rpc_id(other.peer_id); await wait(.3)

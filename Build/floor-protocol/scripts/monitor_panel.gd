@@ -261,18 +261,19 @@ func map_view(area: Rect2,ch: int,m):
 	for i in 9: draw_rect(Rect2(base+Vector2(110+22*i,7),Vector2(1,210)),GLASS)
 	for i in 10: draw_rect(Rect2(base+Vector2(104,13+22*i),Vector2(186,1)),GLASS)
 	var map=Transform2D(0.,Vector2.ONE*factor,0.,origin)
-	for shape in plan.corridors:
-		draw_colored_polygon(map*shape,MINT if ch==0 else Color("597371"))
 	for z in plan.zones:
+		if z.level!=m.DECKS[ch] or z.title=="07-乙": continue
 		var points=map*z.poly
-		draw_colored_polygon(points,MINT if z.ch==ch else Color("304947"))
+		draw_colored_polygon(points,MINT if z.ch==ch else Color("30435b"))
 		points.append(points[0]); draw_polyline(points,INK if z.ch==ch else Color("79918c"),1,true)
-	var p=game.local_player.position
-	var me=map*Vector2(p.x,p.z)
-	draw_circle(me,6,WELL,true,-1,true)
-	draw_circle(me,7,AMBER,false,2,true)
-	draw_circle(me,2,AMBER,true,-1,true)
-	label(base+Vector2(13,29),"楼层定位",16)
+	var operator=game.local_player
+	var p=operator.position
+	if m.Passage.lane(game.state,operator)<0 and m.region(p)>=0 and m.Levels.number(p)==m.DECKS[ch]:
+		var me=map*Vector2(p.x,p.z)
+		draw_circle(me,6,WELL,true,-1,true)
+		draw_circle(me,7,AMBER,false,2,true)
+		draw_circle(me,2,AMBER,true,-1,true)
+	label(base+Vector2(13,29),"B%d 定位"%m.DECKS[ch],16)
 	digits(base+Vector2(13,69),"CH-%02d"%(ch+1),28,MINT)
 	label(base+Vector2(13,92),m.SHORT[ch],16,MINT)
 	draw_circle(base+Vector2(20,119),5,AMBER,false,2,true)

@@ -33,7 +33,7 @@ void vertex() {
 	vec2 side=normalize(COLOR.gb*2.-1.);
 	cross_view=mat3(MODELVIEW_MATRIX)*vec3(side.x,0.,side.y);
 	float x=UV.x;
-	float bend=abs(side.x);
+	float bend=abs(side.y);
 	float outside=bend*smoothstep(.0,.73,x);
 	float edge=smoothstep(.78,1.05,abs(x));
 	float s=station+advance_m;
@@ -62,7 +62,7 @@ void vertex() {
 	// The shallow rim wraps the tread. Deeper water bridges submerged
 	// nosings, instead of ballooning along each face of the staircase.
 	float deep=smoothstep(.018,.19,column);
-	VERTEX+=mix(NORMAL*(.016*wet),vec3(UV2,0.),deep);
+	VERTEX+=mix(NORMAL*(.016*wet),vec3(0.,UV2.y,UV2.x),deep);
 	VERTEX.y+=column-.004*(1.-wet);
 	breaker=max(head*(.78+.22*arriving),.49*rebound);
 	wash=.16*COLOR.r*(1.-deep)+.38*outside+.31*edge+.16*rebound;

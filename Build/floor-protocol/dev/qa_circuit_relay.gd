@@ -1,8 +1,12 @@
 extends "res://dev/qa_custody_relay.gd"
 ## Two clients enter from a real facility save. Stage only the marks and
 ## pause patrols. Both use the actual hold/action/authority routes.
-const MARKS=[Vector3(19.839,0,6.869),Vector3(24.963,0,-16.783)]
-const PANEL=[Vector3(23.47,0,-15.61),Vector3(23.48,0,-16.39)]
+# Stand at the two cabinet fronts or shoulder to shoulder at the breaker.
+# An edited wall moves its test marks; do not flatten the B3 origin.
+func mark(key: String,side:=0.) -> Vector3:
+	var at=game.world.targets[key].area.to_global(Vector3(side,0.,1.29))
+	at.y=preload("res://scripts/campaign/section_grade.gd").datum(3)
+	return at
 
 func stand_at(marks: Array,key_id: String):
 	if host:
@@ -28,7 +32,7 @@ func play_scene():
 	var box="supply_6" if host else "supply_9"
 	var hardware=game.field_devices
 	var panel=hardware.cabinet
-	if not await stand_at(MARKS,box): return
+	if not await stand_at([mark("supply_6"),mark("supply_9")],box): return
 	if not await join_at("racks"): return
 	key(KEY_E)
 	if not await wait_for(func():return hardware.refills[box].lens.current and hardware.refills[box].amount>.35,"personal rack lens",5.): return
@@ -37,7 +41,7 @@ func play_scene():
 	key(KEY_E,false)
 	if not await wait_for(func():return not p.inventory.busy(p) and game.state.team_fuses==2,"both parts out",5.): return
 	if not await join_at("claimed"): return
-	if not await stand_at(PANEL,"power"): return
+	if not await stand_at([mark("power",-.4),mark("power",.4)],"power"): return
 	if not await join_at("in-place"): return
 	await take()
 	if not await wait_for(func():return hardware.inspecting() and p.inventory.equipped=="fuse" and not p.inventory.busy(p),"ready to insert",5.): return

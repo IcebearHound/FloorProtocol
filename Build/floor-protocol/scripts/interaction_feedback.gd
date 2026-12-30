@@ -214,7 +214,12 @@ static func facility(g,key: String) -> Dictionary:
 	var p=g.local_player; var s=g.state; var duration=0.0; var status=""
 	var stub=preload("res://scripts/campaign/safe07_underprint.gd")
 	var bell=preload("res://scripts/campaign/safe07_circuit.gd")
-	if key in bell.KEYS:
+	if key.begins_with("haul_"):
+		var lift=preload("res://scripts/campaign/safe07_freight.gd")
+		if p.station_latched or not lift.status(s,key).is_empty(): return {}
+		duration=lift.HOLD
+		if not g._near(p,key): status="靠近选层器" if key.begins_with(lift.STOP) else "靠近呼梯按钮"
+	elif key in bell.KEYS:
 		var logbook=s.get("imprints",{})
 		if p.station_latched or not bell.inside(logbook,p.position) or logbook.ring.has("reply"): return {}
 		duration=bell.HOLD[bell.KEYS.find(key)]
@@ -224,8 +229,10 @@ static func facility(g,key: String) -> Dictionary:
 	elif key.begins_with("proof_"):
 		var contact=preload("res://scripts/campaign/safe07_contact.gd")
 		var book=s.get("imprints",{})
-		if p.station_latched or not contact.inside(book,p.position): return {}
-		if key.begins_with(contact.SHUNT) and book.negative.has("dark"): return {}
+		var file=s.get("section_file",{})
+		var master=key==contact.MASTER and file.has("entered") and not file.has("choice")
+		if p.station_latched or not (master or contact.inside(book,p.position)): return {}
+		if key.begins_with(contact.SHUNT) and book.get("negative",{}).has("dark"): return {}
 		duration=contact.HOLD
 		if not g._near(p,key): status="靠近复核窗" if key.begins_with(contact.RELEASE) else "走到总闸正面"
 		elif key.begins_with(contact.RELEASE):

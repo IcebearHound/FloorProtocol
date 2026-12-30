@@ -10,7 +10,7 @@ func desired(p) -> String:
 	if p.downed or p.hidden or p.captured or p.death_until>p.game.state.get("elapsed",0) or p.inventory.bag_open: return "none"
 	if p.revive_target!=0: return "defibrillator" if p.revive_echo==-1 else "revival"
 	if p.hold_key.begins_with("oct_") or p.hold_key=="stub_palm": return "none"
-	if p.hold_key.begins_with("cord_") or p.hold_key.begins_with("bleed_") or p.hold_key.begins_with("proof_") or p.hold_key in ["campaign_manifest","facility_inlet","facility_outlet","relay_pump","stub_withdraw","stub_sign","stub_retire","return_stub"]: return "none"
+	if p.hold_key.begins_with("haul_") or p.hold_key.begins_with("cord_") or p.hold_key.begins_with("bleed_") or p.hold_key.begins_with("proof_") or p.hold_key in ["campaign_manifest","facility_inlet","facility_outlet","relay_pump","stub_withdraw","stub_sign","stub_retire","return_stub"]: return "none"
 	# Free the line of sight without unequipping the handset. The real
 	# inventory selection and the shared flashlight state stay untouched.
 	if p.local and not p.monitor and p.inventory.equipped=="phone" and p.game.state.has("double_entry") and p.game.state.power_done and p.game.state.reception_done:

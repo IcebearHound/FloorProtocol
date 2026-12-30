@@ -3,17 +3,18 @@ const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 ## Keep the destination solve independent of steering. A new A* path and
 ## 81 candidate sight lines are expensive; a leg of the existing path is
 ## cheap. Never aim at the far wall through a closed, operable shutter.
-const Signs=preload("res://scripts/ward_routes.gd")
+const Air=preload("res://scripts/campaign/safe07_airlock.gd")
 const REPLAN=1.0
 const DRIFT=1.02
 const RANGE=6.25
-var steps=PackedVector2Array()
+var steps=PackedVector3Array()
+var remaining=PackedFloat32Array()
 var start=0
 var gates=[]
 var threshold=""
 var passage=""
 var focus=Vector3.ZERO
-var anchor=Vector2.INF
+var anchor=Vector3.INF
 var next=0.
 var query=PhysicsShapeQueryParameters3D.new()
 
@@ -26,17 +27,23 @@ func _init():
 
 func clear():
 	steps.clear()
+	remaining.clear()
 	gates.clear()
 	start=0
 	threshold=""
 	passage=""
-	anchor=Vector2.INF
+	anchor=Vector3.INF
 	next=0.
 
 func build(game,path:Array[Vector2i],target: Vector3):
 	focus=target
 	steps.resize(path.size())
-	for i in path.size(): steps[i]=Vector2(path[i])*.5
+	for i in path.size(): steps[i]=Levels.point(path[i])
+	remaining.resize(path.size())
+	if not path.is_empty():
+		remaining[-1]=steps[-1].distance_to(Levels.seated(target))
+		for i in range(path.size()-2,-1,-1):
+			remaining[i]=remaining[i+1]+steps[i].distance_to(steps[i+1])
 	# A path may run alongside a door without passing through it. Only
 	# count a change of side within the two jambs, in the original rail
 	# space, not the moving leaf's current transform.
@@ -44,18 +51,19 @@ func build(game,path:Array[Vector2i],target: Vector3):
 		var key=portal.key
 		var door=game.world.doors[key]
 		if door.locked: continue
-		var center=Vector2(portal.pos.x,portal.pos.z)+portal.normal*.24
+		var normal=Vector3(portal.normal.x,0.,portal.normal.y)
+		var center=portal.pos+normal*.08
 		var half=door.opening_width*.5
 		for i in range(1,steps.size()):
 			if steps[i].distance_squared_to(center)>(half+.75)*(half+.75): continue
 			var a=steps[i-1]-center
 			var b=steps[i]-center
-			var u=a.dot(portal.normal)
-			var v=b.dot(portal.normal)
+			var u=a.dot(normal)
+			var v=b.dot(normal)
 			if u*v>0 or absf(u-v)<.01: continue
-			if absf(a.lerp(b,u/(u-v)).cross(portal.normal))>half: continue
-			var leads=portal.zone if u>0. else Signs.ONWARD.get(key.trim_prefix("door_"),"")
-			var nameplate=preload("res://scripts/campaign/safe07_airlock.gd").LABEL.get(key,Signs.PLATES.get(leads,["通道"])[0])
+			if absf(a.lerp(b,u/(u-v)).cross(normal).y)>half: continue
+			var leads=portal.negative if u>0. else portal.positive
+			var nameplate=Air.LABEL.get(key,leads.title)
 			gates.append({"index":i,"key":key,"name":nameplate})
 			break
 	gates.sort_custom(func(a,b): return a.index<b.index)
@@ -63,26 +71,29 @@ func build(game,path:Array[Vector2i],target: Vector3):
 func stair() -> String:
 	for i in range(start,mini(start+22,steps.size())):
 		var step=Levels.flight(steps[i])
-		if not step.is_empty() and step.upper<3: return Levels.LETTERS[step.tag]+" 梯"
+		if not step.is_empty() and step.tag<5:
+			var end=steps[mini(i+23,steps.size()-1)]
+			var sign_hint="下行" if end.y<steps[start].y-.65 else "上行" if end.y>steps[start].y+.65 else ""
+			return Levels.LETTERS[step.tag]+" 梯"+sign_hint
 	return ""
 
-func walkable(space,from: Vector3,to: Vector2) -> bool:
+func walkable(space,from: Vector3,to: Vector3) -> bool:
 	var feet=Levels.seated(from)
 	query.transform=Transform3D(Basis.IDENTITY,feet+Vector3.UP*.915)
-	query.motion=Levels.ground(to.x,to.y)-feet
+	query.motion=to-feet
 	var result=space.cast_motion(query)
 	return result.size()==2 and result[0]>=.999
 
 func due(now: float,destination: Vector3,p) -> bool:
 	if now<next or steps.is_empty(): return false
 	next=now+.064
-	var here=Vector2(p.position.x,p.position.z)
+	var here=p.position
 	if focus.distance_squared_to(destination)>.04: return true
 	return here.distance_squared_to(anchor)>=.0064 or not gates.is_empty()
 
 func steer(guide,p,now: float) -> bool:
 	var game=guide.game
-	var here=Vector2(p.position.x,p.position.z)
+	var here=p.position
 	anchor=here
 	next=now+.064
 	threshold=""
@@ -99,7 +110,7 @@ func steer(guide,p,now: float) -> bool:
 		var door=game.world.doors[gate.key]
 		if gate.index<start or (door.opened and door.amount>=.70): continue
 		var panel: Vector3=game.world.targets[gate.key].position
-		var point=Vector2(panel.x,panel.z)
+		var point=door.root.global_position
 		var reach=here.distance_to(point)
 		# Stop short of the slab when testing a lane. Crossing it is the
 		# player's choice; an open action must not aim through a corner.
@@ -117,7 +128,7 @@ func steer(guide,p,now: float) -> bool:
 		var cell=steps[i]
 		if here.distance_squared_to(cell)>RANGE*RANGE: continue
 		if i!=start+1 and not walkable(space,p.position,cell): continue
-		guide.waypoint=Levels.ground(cell.x,cell.y)+Vector3.UP*1.25
+		guide.waypoint=cell+Vector3.UP*1.25
 		guide.routed=true
 		return true
 	return false

@@ -38,7 +38,7 @@ void vertex() {
 		VERTEX *= axes;
 		VERTEX.y += height;
 		VERTEX.xz += (1. - INSTANCE_CUSTOM.w) * sin(3.14159 * flight) * .032 * vec2(sin(seed*35. + flight*7.),cos(k*28. + flight*5.));
-		coverage = smoothstep(.025,.092,height) * (1. - smoothstep(3.56,3.644,height))
+		coverage = smoothstep(.025,.092,height) * (1. - smoothstep(3.27,3.347,height))
 			* smoothstep(.0,.27,flow - .6 * seed);
 	}
 	// For a stretched droplet the normal needs the inverse of each axis

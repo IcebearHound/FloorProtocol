@@ -183,7 +183,10 @@ func hint_for(key: String):
 		return
 	for job in guide.entries:
 		if job.key!=key: continue
-		legend.text="追踪    %s   /   %s    %d m"%[name_for(job),guide.game.world.layout.at(job.pos).title,roundi(guide.game.local_player.position.distance_to(job.pos))]
+		var dist=guide.walking_distance(job)
+		var place="B%d · %s"%[Plan.Levels.number(job.pos),guide.game.world.layout.at(job.pos).title]
+		if Plan.Levels.private_floor(job.pos): place="图外"
+		legend.text="追踪    %s  /  %s"%[name_for(job),place]+("  %d m"%dist if dist>=0 else "")
 		legend.add_theme_color_override("font_color",TEAL)
 		return
 	legend.text="右摇杆缩放    按住 A 平移" if Pad.active else "点房名放大　滚轮缩放　拖动平移　[ ] 切换"
@@ -236,11 +239,11 @@ func describe():
 		room.text="暂时没有目标"; goal.text=""; instruction.text=""
 		return
 	var s=guide.game.state
-	var area="B%d · "%preload("res://scripts/campaign/safe07_levels.gd").number(job.pos)+guide.game.world.layout.at(job.pos).title
-	var dist=roundi(guide.game.local_player.position.distance_to(job.pos))
+	var area="图外" if Plan.Levels.private_floor(job.pos) else "B%d · "%Plan.Levels.number(job.pos)+guide.game.world.layout.at(job.pos).title
+	var dist=guide.walking_distance(job)
 	var step=job.get("cue",{}).get("progress","")
 	var task=Mode.mode(guide,job)
-	room.text="%s  /  %s   %d m"%[task,area,dist]
+	room.text="%s  /  %s"%[task,area]+("   %d m"%dist if dist>=0 else "")
 	var title=name_for(job)
 	goal.text=title if step=="" else "%s    %s"%[title,step]
 	goal.mouse_filter=MOUSE_FILTER_PASS
@@ -249,23 +252,23 @@ func describe():
 	match job.key:
 		"reception":
 			text="按 E 与来人交谈。照工牌、查预约。同一张证，只能放行一次。" if Pair.active(s) else "在接待台按 E 交谈。核对紫外标记和原始预约，再决定是否放行。"
-		"campaign_manifest": text="在档案室按住 E 展开原始名单，核对转运记录。"
+		"campaign_manifest": text="到交档厅 02 复核窗，按住 E 展开原始名单，核对转运记录。"
 		"order_console_5":
 			if Pair.active(s): text="在冲印架上对齐三段红线，按 E 冲印。" if s.power_done else "冲印架没电，先去备用配电室恢复供电。"
 		"archive": text="靠近档案夹，按住 E 取出档案。带它去电梯口的读卡器。" if Pair.active(s) else "按住 E 封存出楼档案。"
 		"dossier": text="档案落在地上了。沿标记返回，按住 E 拾取。"
 		"exit": text="持档人在读卡器前按住 E 交档并呼梯。门灯变绿后，全员进入电梯。" if not guide.game.director.Car.called(s) else "等门打开，全员进入电梯。"
-		"supply_campaign": text="在设备仓找 B-07。按住 E 打开箱盖，领回寄存的物资。"
+		"supply_campaign": text="在来访前厅东侧的 B-07 寄存间，按住 E 开箱取回物资。"
 		"medical_station": text="按住 E 处理伤口。共用配给剩余 %d 份。"%s.medical_uses
 		"charge": text="按住 E 给随身终端充电。"
-		"rescue": text="有人被困在核验室。救出同事后再各自行动。"
+		"rescue": text="同事被留在待核验室。到门旁的复核台按住 E 救出同事。"
 		"campaign_service":
-			if guide.game.campaign.facility_story.route_ready(): text="在维护道出口按住 E 联络接应。"
+			if guide.game.campaign.facility_story.route_ready(): text="在 B3 备用出口集合，对准内线电话按住 E 联络接应。"
 		"facility_inlet","facility_outlet": text="面朝手轮按住 E 转动。每听到一声卡响，进度就会保留一格。"
 		"facility_hub","facility_dense":
 			if not s.power_done: text="设备没电，先去备用配电室恢复供电。"
 		"relay_pump": text="两道阀门都已就位。按住 E 合上泵房旁路。"
-		"emf": text="到安保室领取感应仪，消耗终端电量扫描附近的动静。"
+		"emf": text="在 B1 来访前厅东侧的 B-07 寄存间领取感应仪。按 Z 扫描附近的动静。"
 	if Pair.active(s) and job.key in preload("res://scripts/campaign/ninth_shift.gd").PRESS: text="对准替班钟按住 E，九号灯亮就松手。它能替全队挡一次凝视客。"
 	if guide.west_signal():
 		if job.key==Pair.STATION and s.power_done and Plan.Levels.number(guide.game.local_player.position)==3:
@@ -356,12 +359,14 @@ func populate():
 		button.mouse_entered.connect(aim.bind(key))
 		button.mouse_exited.connect(aim.bind(""))
 		Signs.decorate(button,plan.symbol(key),20)
-		var n=roundi(job.pos.distance_to(guide.game.local_player.position))
-		var metric=label(button,str(n)+" m",16,DIM)
+		var n=guide.walking_distance(job)
+		var location="图外" if Plan.Levels.private_floor(job.pos) else "B%d"%Plan.Levels.number(job.pos)
+		var word="%d m"%n if n>=0 else location
+		var metric=label(button,word,16,DIM)
 		metric.set_anchors_and_offsets_preset(PRESET_RIGHT_WIDE)
 		metric.offset_left=-72.; metric.offset_right=-13.
 		metric.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-		button.accessibility_name="%s，%d 米"%[name_for(job),n]
+		button.accessibility_name="%s，%s，%d 米"%[name_for(job),location,n] if n>=0 else "%s，%s"%[name_for(job),location]
 		index[key]=button
 
 func update_rows(reveal: bool):

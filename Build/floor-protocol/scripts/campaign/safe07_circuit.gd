@@ -13,27 +13,28 @@ const HOLD=[.31,.58]
 const REACH=2.21
 const SIDES=[[1,2,3,4],[1,2,3,4],[1,2,4,5]]
 const PATTERNS=["0011","0101","0110","1001","1010","1100"]
-const APERTURE=1.32
+const APERTURE=1.32*L.REDUCTION
 const ELBOW=PI*.5
-const ENTRY=5.53
+const ENTRY=5.28*L.REDUCTION
 const PULSE=3.86
 const SETTLE=1.96
 const OBSERVE=.282
 var gaze={}
 
 static func room_index(at: Vector3) -> int:
-	return L.switchroom(Vector2(at.x,at.z))
+	return L.switchroom(Vector2(at.x,at.z)) if L.number(at)==3 else -1
 
 static func centre(section: int) -> Vector3:
 	return L.EXCHANGE+section*L.CORD
 
 static func face(section: int,edge: int) -> Transform3D:
-	var basis=Basis(Vector3.UP,ELBOW*edge)
-	return Transform3D(basis,centre(section)+basis.z*L.CORE)
+	var basis=Basis(Vector3.UP,PI+ELBOW*edge)
+	var origin=centre(section)+basis.z*L.CORE+Vector3.UP*.022
+	return Transform3D(basis.scaled(Vector3(L.REDUCTION,1.,L.REDUCTION)),origin)
 
 static func nearest(v: Vector3) -> int:
-	if absf(v.z)>=absf(v.x): return 0 if v.z>0. else 2
-	return 1 if v.x>0. else 3
+	if absf(v.z)>=absf(v.x): return 0 if v.z<0. else 2
+	return 1 if v.x<0. else 3
 
 static func inside(book: Dictionary,at: Vector3) -> bool:
 	return L.off_hook(at) and book.has("ring") and not book.ring.has("closed")
@@ -61,17 +62,17 @@ static func reading(book: Dictionary) -> Array:
 	if not record.sent.is_empty(): return ["已回铃   "+legend(record.sent),line]
 	return ["电话交换室  /  逐窗听铃",line]
 
-# A transfer has exactly one inverse. A 2.64 m overlap avoids jitter and
+# A transfer has exactly one inverse. A 2.35 m overlap avoids jitter and
 # lets a visitor walk backwards, stop, or change direction on the seam.
 static func next(section: int,v: Vector3) -> Vector2:
 	if section==0:
-		if v.z<ENTRY: return Vector2(1,0)
+		if v.z> -ENTRY: return Vector2(1,0)
 	elif section==1:
 		var edge=nearest(v)
-		if edge==3 and v.z>APERTURE: return Vector2(2,-ELBOW)
-		if edge==0 and v.x< -APERTURE: return Vector2(2,0)
-	elif section==2 and v.x>APERTURE:
-		return Vector2(1,ELBOW if v.z<0. else 0.)
+		if edge==3 and v.z< -APERTURE: return Vector2(2,-ELBOW)
+		if edge==0 and v.x>APERTURE: return Vector2(2,0)
+	elif section==2 and v.x< -APERTURE:
+		return Vector2(1,ELBOW if v.z>0. else 0.)
 	return Vector2.ZERO
 
 static func move(game,p,section: int,v: Vector3,angle: float):
@@ -83,7 +84,7 @@ static func move(game,p,section: int,v: Vector3,angle: float):
 		var front=face(section,nearest(offset))
 		var local=front.affine_inverse()*dest
 		for dx in [0.,-.78,.78,-1.56,1.56,-2.34,2.34,-3.12,3.12]:
-			var lane=front*Vector3(clampf(local.x+dx,-5.17,5.17),local.y,1.47)
+			var lane=front*Vector3(clampf(local.x+dx,-5.17,5.17),local.y,1.429)
 			if Seam.free_landing(game,p,lane):
 				dest=lane
 				break
@@ -109,7 +110,7 @@ func sample(game,p,section: int,record: Dictionary):
 	# Either read the brass indicator, or stand at this receiver long
 	# enough to hear its distinctive call. Walking by is not listening.
 	var hearing=absf(spot.x)<1.28 and spot.z<2.29 and p.velocity.length_squared()<.21
-	var looking=eye.distance_squared_to(panel)<=9.85 and look.dot(sight)>=.91 and sight.dot(bay.basis.z)<=-.295 and game.clear_line(eye,panel+bay.basis.z*.102)
+	var looking=eye.distance_squared_to(panel)<=9.85 and look.dot(sight)>=.91 and sight.dot(bay.basis.z.normalized())<=-.295 and game.clear_line(eye,panel+bay.basis.z*.102)
 	if not looking and not hearing:
 		gaze.erase(id)
 		return
@@ -167,7 +168,7 @@ func tick(game):
 	active["closed"]=s.elapsed
 	# Both concealed sections fold into the same public hall. Collect
 	# loose equipment once, without absorbing the physical public bench.
-	Returns.collect(s,active,Rect2(centre(1).x-L.EXTERIOR,L.EXCHANGE.z-L.EXTERIOR,L.CORD.x+2.*L.EXTERIOR,2.*L.EXTERIOR),L.EXCHANGE+Vector3(-2.83,.018,5.047),10)
+	Returns.collect(s,active,Rect2(centre(1).x-L.EXTERIOR,L.EXCHANGE.z-L.EXTERIOR,L.CORD.x+2.*L.EXTERIOR,2.*L.EXTERIOR),Vector3(-8.523,-8.382,-17.387),9)
 	if not File.evidence(game,File.SWITCH):
 		game.log_event("夜班转接单",File.TRACE)
 		game.broadcast(File.TRACE,5.21)

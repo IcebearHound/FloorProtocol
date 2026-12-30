@@ -29,9 +29,14 @@ func cancel_player(peer: int):
 	for id in game.state.get("locker_checks",{}).keys():
 		if game.state.locker_checks[id].peer==peer: cancel(id)
 
-func sight(pos: Vector3,door: Vector3) -> bool:
-	# Check the exterior face; raycasting into the solid cupboard would always fail.
-	return pos.z<door.z+.15 and pos.distance_to(door)<4.4 and game.clear_line(pos+Vector3(0,1.25,0),door+Vector3(0,1.25,-.15))
+func exterior(key: String) -> Vector3:
+	return game.world.dressing.lockers[key].global_basis.z.normalized()
+
+func sight(pos: Vector3,door: Vector3,key: String) -> bool:
+	# Step into the aisle rather than into the wall behind the cupboard.
+	if pos.distance_to(door)>=4.4: return false
+	var face=exterior(key)
+	return (pos-door).dot(face)>-.15 and game.clear_line(pos+Vector3.UP*1.25,door+Vector3.UP*1.25+face*.15)
 
 const LISTEN=3.4
 const BREATH=1.45
@@ -45,6 +50,7 @@ func check_for(p) -> Dictionary:
 func witness(p,key: String) -> String:
 	if not game.monsters.eligible(p): return ""
 	var door=game.world.targets[key].position
+	var face=exterior(key)
 	var chosen=""; var nearest=10.
 	for m in game.state.monsters:
 		if m.get("pursuing",p.peer_id)!=p.peer_id: continue
@@ -52,17 +58,17 @@ func witness(p,key: String) -> String:
 		if game.state.locker_checks.has(id) or m.mode in ["kill","stun","recover"]: continue
 		var v=p.position-m.pos
 		var d=v.length()
-		if d>=nearest or m.pos.z>door.z+.15 or not game.monsters.visible_to(m,p): continue
+		if d>=nearest or (m.pos-door).dot(face)<-.15 or not game.monsters.visible_to(m,p): continue
 		var facing=Vector3(sin(m.yaw),0,cos(m.yaw))
 		if d>2.2 and m.target!=p.peer_id and facing.dot(v.normalized())<.18: continue
-		if not game.clear_line(m.pos+Vector3.UP,door+Vector3.FORWARD*.19): continue
+		if not game.clear_line(m.pos+Vector3.UP,door+face*.19): continue
 		chosen=id; nearest=d
 	return chosen
 
 func start_check(id: String,p,saw: bool) -> Dictionary:
 	var s=game.state; var key=p.hide_key
 	var door=Levels.seated(game.world.targets[key].position)
-	var c={"peer":p.peer_id,"key":key,"stage":"approach","until":s.elapsed+(10. if saw else 6.),"door":door,"front":door+Vector3(0,0,-1.05),"witness":saw}
+	var c={"peer":p.peer_id,"key":key,"stage":"approach","until":s.elapsed+(10. if saw else 6.),"door":door,"front":door+exterior(key)*1.05,"witness":saw}
 	s.locker_checks[id]=c
 	p.hide_check_after=s.elapsed+25
 	game.log_event("目击入柜" if saw else "储物柜检查",key+" / "+id)
@@ -82,11 +88,11 @@ func review(id: String,pos: Vector3,delta: float,paused: bool=false,interrupted:
 		if saw and p.hide_cabinet.get("phase","")!="inside":
 			c.until+=delta
 			return c
-		if not sight(pos,c.door) and not (saw and c.stage=="approach" and pos.distance_to(c.door)<12.):
+		if not sight(pos,c.door,c.key) and not (saw and c.stage=="approach" and pos.distance_to(c.door)<12.):
 			cancel(id); return {}
 		if paused: c.until+=delta; return c
 		var holding=game.expedition.cabinets.holding(p)
-		if c.stage=="approach" and pos.distance_to(c.front)<.42 and sight(pos,c.door):
+		if c.stage=="approach" and pos.distance_to(c.front)<.42 and sight(pos,c.door,c.key):
 			c.stage="look"; c.until=s.elapsed+LISTEN
 			c.air=0.; c.armed=not holding
 			game.broadcast_sound("locker_tap",c.door)
@@ -124,7 +130,7 @@ func review(id: String,pos: Vector3,delta: float,paused: bool=false,interrupted:
 		if not key.begins_with("hide_"): continue
 		var door=Levels.seated(game.world.targets[key].position)
 		if pos.distance_to(door)>5.5: passes[id].erase(key)
-		if not sight(pos,door) or passes[id].has(key): continue
+		if not sight(pos,door,key) or passes[id].has(key): continue
 		passes[id][key]=true # One roll per genuine pass, never one roll per frame.
 		var p=game.players.get(s.hide_spots.get(key,0))
 		if p==null or not p.hidden or p.safe_until>s.elapsed or s.elapsed<p.hide_check_after: continue

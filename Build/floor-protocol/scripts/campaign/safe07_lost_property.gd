@@ -8,21 +8,20 @@ const Lift=preload("res://scripts/campaign/safe07_freight.gd")
 const PITCH=.628
 
 static func case_stop(at: Vector3,lane: int=-1) -> Vector3:
-	if lane==Passage.RETURN: return Vector3(24.36,-4.2,-23.01)
-	if lane in [Passage.PRINT,Passage.STAFF]: return Vector3(-20.,-8.4,-60.)
-	if lane==Passage.MAIN: return L.ground(5.83,-17.53)
-	if lane==Passage.WEST: return L.ground(-10.15,-22.)
+	if lane==Passage.RETURN: return Vector3(-19.519,0.,.518)
+	if lane in [Passage.PRINT,Passage.STAFF]: return Vector3(-27.,L.datum(3),-17.5)
+	if lane in [Passage.MAIN,Passage.WEST]: return L.corner(L.WELLS[lane],.0,-L.HALF,1.531)
 	if L.private_floor(at): return L.public_pin(at)
 	return Lift.safe_landing(at)
 
 static func address(at: Vector3,lane: int=-1) -> String:
-	if lane==Passage.RETURN: return "B2 转运廊，退号入口"
-	if lane in [Passage.PRINT,Passage.STAFF]: return "B3 西干管，07-乙检修板前"
+	if lane==Passage.RETURN: return "B1 交档厅，退号入口"
+	if lane in [Passage.PRINT,Passage.STAFF]: return "B3 机务通道，07-乙检修门前"
 	if lane in [Passage.MAIN,Passage.WEST]: return L.LETTERS[lane]+" 梯，手轮平台"
 	var point=Vector2(at.x,at.z)
-	if L.off_hook(at): return "B3 货梯 2，电话交换室外"
-	if L.QUEUE.has_point(point): return "B2 转运廊，退号入口"
-	if L.unlisted(at): return "B3 西干管，07-乙检修板前"
+	if L.off_hook(at): return "B3 机务通道，电话交换室外"
+	if L.number(at)==1 and L.QUEUE.has_point(point): return "B1 交档厅，退号入口"
+	if L.unlisted(at): return "B3 机务通道，07-乙检修门前"
 	var id=L.in_car(point,.244)
 	if id<0: return ""
 	return "B%d，%d 号货梯门外"%[L.number(case_stop(at)),id+1]
@@ -37,7 +36,7 @@ static func settle_cars(s: Dictionary):
 	for row in s.get("ground",{}).values():
 		if row.region!="facility": continue
 		var at=point(row)
-		if row.has("walk") or L.in_car(Vector2(at.x,at.z))<0: continue
+		if row.has("walk") or not L.in_freight(at): continue
 		var sill=Lift.safe_landing(at)+Vector3.UP*.018
 		row.at=[sill.x,sill.y,sill.z]
 		moved=true
@@ -55,7 +54,7 @@ static func collect(s: Dictionary,record: Dictionary,region: Rect2,first: Vector
 		var at=point(row)
 		if row.has("walk"):
 			if int(row.walk)==lane: loose.append(row)
-		elif region.has_point(Vector2(at.x,at.z)): loose.append(row)
+		elif absf(at.y-first.y)<.62 and region.has_point(Vector2(at.x,at.z)): loose.append(row)
 		elif absf(at.z-first.z)<2. and absf(at.y-first.y)<.72: taken.append(at)
 	record["returned"]=loose.size()
 	if loose.is_empty(): return 0

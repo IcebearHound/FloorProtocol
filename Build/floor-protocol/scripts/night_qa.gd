@@ -11,7 +11,7 @@ func run(t):
 	p.monitor=false
 	g.hud.rules_visible=false
 	t.check(s.case_carrier==p.peer_id,"archive_assigns_authoritative_carrier")
-	t.pose(Vector3(0,0,6),Vector3(0,1.64,0))
+	t.pose(Vector3(-3,0,14.75),Vector3(2,1.64,14.75))
 	await t.wait(.2)
 	var start=p.position
 	Input.action_press("sprint")
@@ -31,7 +31,7 @@ func run(t):
 	t.key(KEY_E,false)
 	t.check(s.case_carrier==p.peer_id and not s.case_ground,"actual_hold_recovers_dossier")
 	# Drive scheduler boundaries without waiting minutes; movement remains real.
-	t.pose(Vector3(0,0,8),Vector3(0,1.5,-10))
+	t.pose(Vector3(-3,0,14.75),Vector3(2,1.55,14.75))
 	s.night_phase="calm"
 	s.phase_until=s.elapsed
 	d.automatic=true
@@ -55,7 +55,7 @@ func run(t):
 	s.rules=[]
 	s.stun_until=s.elapsed+100
 	s.mimic_active=true
-	s.mimic=Vector3(0,0,1)
+	s.mimic=Vector3(2,0,14.75)
 	s.mimic_target=p.peer_id
 	s.mimic_started=s.elapsed-10
 	s.mimic_skin="characters/employee"
@@ -63,7 +63,7 @@ func run(t):
 	d.path.clear()
 	p.exposure=0
 	p.gaze=0
-	t.pose(Vector3(0,0,6),Vector3(0,1.55,1))
+	t.pose(Vector3(-3,0,14.75),Vector3(2,1.55,14.75))
 	await t.wait(.8)
 	var still=s.mimic
 	await t.wait(1.0)
@@ -81,39 +81,39 @@ func run(t):
 	g.request_action("scan")
 	t.check(not s.mimic_active and s.mimic_repel_until>s.elapsed+11 and p.battery==55,"EMF_repels_mimic_with_real_resource_cost")
 	# An opaque wall and a closed interface both invalidate claimed eye contact.
-	t.pose(Vector3(-5.5,0,8.65),Vector3(5.5,1.55,8.65))
-	t.check(not d.observing(p,Vector3(5.5,0,8.65)),"walls_block_gaze")
-	t.pose(Vector3(0,0,6),Vector3(0,1.55,1))
+	t.pose(Vector3(-4,0,6),Vector3(4,1.55,6))
+	t.check(not d.observing(p,Vector3(4,0,6)),"walls_block_gaze")
+	t.pose(Vector3(-3,0,14.75),Vector3(2,1.55,14.75))
 	p.focus_blocked=true
-	t.check(not d.observing(p,Vector3(0,0,1)),"modal_ui_blocks_gaze")
+	t.check(not d.observing(p,Vector3(2,0,14.75)),"modal_ui_blocks_gaze")
 	p.focus_blocked=false
 	s.mimic_active=true
-	s.mimic=Vector3(0,0,1)
+	s.mimic=Vector3(2,0,14.75)
 	s.mimic_started=s.elapsed-10
 	s.mimic_target=p.peer_id
 	s.rules=["bell"]
 	s.elapsed=136.1
-	t.pose(Vector3(0,0,6),Vector3(0,1.6,10))
+	t.pose(Vector3(-3,0,14.75),Vector3(-6,1.6,14.75))
 	var bell_pos=s.mimic
 	await t.wait(.6)
 	t.check(s.mimic.distance_to(bell_pos)<.04,"mandatory_bell_stop_also_stops_mimic")
 	s.rules=[]
 	s.stun_until=s.elapsed+100
 	s.blackout=true
-	t.pose(Vector3(0,0,5),Vector3(0,1.55,0))
-	s.mimic=Vector3(0,0,-1)
+	t.pose(Vector3(-3,0,14.75),Vector3(2,1.55,14.75))
+	s.mimic=Vector3(3,0,14.75)
 	await t.wait(.25)
 	await t.screenshot("20-emergency-lighting")
 	s.blackout=false
 	# A hidden employee is ignored even at contact distance.
 	p.hidden=true
-	s.mimic=p.position+Vector3(0,0,.3)
+	s.mimic=p.position-Vector3.RIGHT*.3
 	await t.wait(1.0)
 	t.check(not p.captured,"unseen_hiding_blocks_mimic_capture")
 	p.hidden=false
 	p.safe_until=0
 	p.gaze=0
-	s.mimic=p.position+Vector3(0,0,.5)
+	s.mimic=p.position-Vector3.RIGHT*.5
 	d.path.clear()
 	d.path_clock=1
 	await t.wait(1.3)

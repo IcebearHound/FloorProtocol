@@ -104,7 +104,7 @@ func _ready():
 	var restored=c.State.new(); restored.load_game(c.model.save_path)
 	var snapshot=bytes_to_var(Marshalls.base64_to_raw(restored.data.facility_snapshot))
 	check(snapshot.dialogue_log.any(func(line): return line.text=="手机记录联机现场发言"),"free speech persists in actual facility checkpoint")
-	pose(Vector3(-3,0,8),game.world.reception_npc.position+Vector3.UP)
+	pose(Vector3(-9.,0.,12.54),game.world.reception_npc.position+Vector3.UP)
 	s.emit_line("visitor","来访员工","我记得你的声音。你刚刚来过这里。")
 	c.phone_facility.tick(.1); c.survival.tick(.1)
 	await wait(.2); await shot("onsite-caption")

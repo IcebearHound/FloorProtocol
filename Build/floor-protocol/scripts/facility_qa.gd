@@ -1,7 +1,6 @@
 extends Node
 
-const Levels=preload("res://scripts/campaign/safe07_levels.gd")
-const Counterfoil=preload("res://scripts/campaign/safe07_underprint.gd")
+const Probe=preload("res://scripts/section_probe.gd")
 var game: Node
 var report: Array=[]
 var failed=0
@@ -21,64 +20,36 @@ func _ready():
 	for key in game.world.doors:
 		game.world.doors[key].opened=true
 		game.state.doors[key]=true
-	await get_tree().create_timer(.7).timeout
+	await get_tree().create_timer(.95).timeout
 	game._build_navigation()
-	game.state.case_ground=true
-	game.state.case_pos=Vector3(0,0,10)
-	game.director.update_case_target()
+	Probe.offer_contacts(game)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	var origin=game.reachable_cell(Vector3(0,0,12.5))
 	for key in game.world.targets:
-		if key in Counterfoil.KEYS or key==Counterfoil.PALM or key in Counterfoil.October.COPIES: continue # covered from B4 by qa_safe07_section
 		var target=game.world.targets[key]
-		var candidates: Array=[]
-		for x in range(-6,7):
-			for z in range(-6,7):
-				var cell=Vector2i(roundi(target.position.x*2)+x,roundi(target.position.z*2)+z)
-				if not game.nav.is_in_boundsv(cell) or game.nav.is_point_solid(cell): continue
-				var pos=Levels.ground(cell.x*.5,cell.y*.5)
-				var distance=Vector2(pos.x-target.position.x,pos.z-target.position.z).length()
-				if distance<.65 or distance>2.7: continue
-				candidates.append({"cell":cell,"pos":pos,"distance":absf(distance-1.65)})
-		candidates.sort_custom(func(a,b): return a.distance<b.distance)
-		var found=false
-		var approach=Vector3.ZERO
-		var steps=0
-		for candidate in candidates:
-			var path=game.nav.get_id_path(origin,candidate.cell)
-			if path.is_empty(): continue
-			p.position=candidate.pos
-			p.velocity=Vector3.ZERO
-			var offset=target.position-(p.position+Vector3(0,1.64,0))
-			p.yaw=atan2(-offset.x,-offset.z)
-			p.pitch=atan2(offset.y,Vector2(offset.x,offset.z).length())
-			p.rotation.y=p.yaw
-			p.camera.rotation.x=p.pitch
-			if not game._near(p,key,3) or p.aim_target()!=key: continue
-			found=true
-			approach=candidate.pos
-			steps=path.size()
-			break
+		var spot=Probe.find(game,key)
+		var found=not spot.is_empty()
+		var approach=spot.get("pos",Vector3.ZERO)
+		var steps=spot.get("steps",0)
 		if not found: failed+=1
-		report.append({"key":key,"title":target.title,"reachable_by_navigation":found,"visible_to_real_interaction_raycast":found,"approach":[approach.x,approach.y,approach.z],"path_steps":steps})
+		report.append({"key":key,"title":target.title,"section":Probe.aisle(key),"reachable_by_navigation":steps>0,"physically_reachable":found,"visible_to_real_interaction_raycast":found,"approach":[approach.x,approach.y,approach.z],"path_steps":steps})
 		print("FACILITY_", "PASS " if found else "FAIL ",key)
 	# The survey keeps operable doors in the same graph. Verify both
-	# states on each leaf's own normal, including the through-lift sill.
+	# states on each leaf's own normal, including the sealed survey panels.
 	p.position=game.world.layout.SPAWN
 	var open_rays={}
 	for key in game.world.doors:
 		var d=game.world.doors[key]
 		var at=d.root.global_position+Vector3.UP*1.3
-		var reach=d.root.global_basis.x*.83
+		var reach=d.root.global_basis.z*.83
 		open_rays[key]=game.clear_line(at-reach,at+reach)
 		d.opened=false
 		game.state.doors[key]=false
-	await get_tree().create_timer(.7).timeout
+	await get_tree().create_timer(.95).timeout
 	for key in game.world.doors:
 		var d=game.world.doors[key]
 		var at=d.root.global_position+Vector3.UP*1.3
-		var reach=d.root.global_basis.x*.83
+		var reach=d.root.global_basis.z*.83
 		var blocked=not game.clear_line(at-reach,at+reach)
 		var ok=open_rays[key] and blocked
 		report.append({"key":key+"_closed","physical_blocked":blocked,"clear_while_open":open_rays[key]})

@@ -29,3 +29,16 @@ $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
 ```
 
 `--views <目录>` 附带导出离线布景表，坐标与原图一致。模型按材料分面、按片区分块；共用模型只生成一次。建材图集象限顺序为涂料、地胶、模板混凝土、织物。原始图集位于 `assets/last_service/atrium_*.png`。提交时连同新导入设置与自动更新的 `scripts/campaign/night_stock.gd` 一并提交，GLB 按项目约定由 Git LFS 管理。
+
+## 改动如何进入游戏
+
+1. `floor_07.tscn` 原位装入 B1–B4。来访者在 B1 前厅西边的 07 窗办手续，入区经过 A、B，离区经过 C、D。B1 西边是档案交接，东边是职工区，背后为安保和内线。B2 的转运、隔离、穿戴、脱卸与洗消分别有自己的门。B3 西侧干电、东侧水务，从中段转入交换室。B4 是内部复核，不设公众导视、公共寻路或巡逻入口。
+2. `egress.py` 在制作楼层时按墙体与家具的实际轮廓采样。`steps` 是半米网格，`crossings` 负责梯段连接。改门、承重墙或楼梯时核对 `section_grade.gd`、`section_paths.gd` 和 `safe07_airlock.gd` 的单向规则。统一验收看 `dev/qa_safe07_facility.gd` 和 `--door-qa`。B1–B3 回水梯与 B4 沉降梯等的重复段由 `carve.py -- --loops` 单独生成；想连同共用件一起重制，再加 `--dies`。
+3. 安保底片在布景完成后单独更新。先用 `carve.py` 的 `--views` 参数将各层布景表写到工程外。沿用同一版 Blender，将脚本改成 `atrium/viewfinder.py`，参数改成 `-- <布景表目录> B1`，B2、B3 分别执行。保留 8 个 `atrium_ch*.jpg`。底片不烘焙实时人物和回灯；通道取景与动态定位同步改。
+4. `section_display.gd` 按视点选择楼层、灯路和近灯阴影，发光管材质与同一回路共用强度。灯具和光源在平面上要同轴。手术车、柱、台面或门扇移动后核对接近面；命名挂点不能与其他层重复。
+
+## 设备时钟与声音
+
+- B2 的 6 个转子和 3 枚负压表、B3 的 10 枚水务表与视流器用 `indication.py` 的销轴原点。`section_drives.gd` 按主配电、病区负压、泵房旁路分别起停。两份原始循环 `atrium_exhaust03.wav`、`atrium_sight03.wav` 来自 Sound 原创机电音效，近场在机头与视流器播放，随隔墙、距离和所在层衰减；不写入存档。
+- ImageGen 的 `atrium_extract03.png` 是 8 块设备牌，`atrium_draft03.png` 是 4 种空盘，`atrium_feeders03.png` 对应配电盘左侧上、下两路进线电压和右侧母线电压、负载电流。只裁 UV，不把指针烘进印刷层。断路器未合上时，进线可带电，母线和负载表仍应归零。
+- 统一验收：分别比较断电、单筒、两筒、通电及两路继电器投入；听同层近场、隔门、楼上和离开后声音。查看 `qa_safe07_facility.gd: machinery` 以及 `dev/qa_circuit_relay.gd` 的双端装筒。

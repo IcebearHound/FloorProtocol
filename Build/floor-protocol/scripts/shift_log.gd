@@ -45,8 +45,11 @@ static func leaves(s: Dictionary) -> Dictionary:
 		if entries[id].has("cutting"): pages_found[id]=entries[id]
 	return pages_found
 
-static func thumb(i: int) -> Rect2:
-	return Rect2(710+82*(i%6),512+86*floori(i/6.),76,76)
+static func thumb(i: int,count:=12) -> Rect2:
+	# Keep both rows in the lightbox when the October exhibits are filed.
+	var across=maxi(6,ceili(count*.5))
+	var pitch=492./across
+	return Rect2(710+pitch*(i%across),512+86*floori(float(i)/across),pitch-6.,76.)
 
 static func turn_sheet(g,items: Dictionary,step: int):
 	if items.is_empty(): return
@@ -210,7 +213,7 @@ static func input(g,event: InputEvent) -> bool:
 						break
 		3:
 			for i in items.size():
-				if not thumb(i).has_point(at): continue
+				if not thumb(i,items.size()).has_point(at): continue
 				h.journal_leaf=items.keys()[i]
 				g.sound.ui("tab")
 				break
@@ -357,7 +360,7 @@ static func originals(h,items: Dictionary,mouse: Vector2):
 	if ids.size()>1:
 		label(h,845,490,"选择下方原件" if Pad.active else "滚轮  /  PgUp  PgDn   翻页",16,PAPER,350,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in ids.size():
-		var slot=thumb(i)
+		var slot=thumb(i,ids.size())
 		var active=ids[i]==h.journal_leaf
 		var hot=slot.has_point(mouse)
 		place_sheet(h,items[ids[i]].cutting,slot.grow(-5.))

@@ -1,54 +1,120 @@
 extends RefCounted
+## All leaf and contact transforms share one hinge datum. For the concertina
+## pairs the outer joint is pinned to the jamb and the inner joint rides the
+## track; both panels travel the same arc, in opposite senses.
+const Sheet=preload("res://scripts/campaign/section_sheet.gd")
+const Air=preload("res://scripts/campaign/safe07_airlock.gd")
+const SEALED={
+	"door_holding":"收容门由复核台控制。请使用门外的身份复核面板。",
+	"door_b1_25":"留置室内部通道，已落锁。",
+	"door_survey":"封板没有外侧把手。",
+	"door_b3_32":"风道已封闭，旁边的检修窗还能看见里面。",
+	"door_b4_07":"签收后，由回程廊一侧解锁。",
+	"door_b4_16":"底联未处理，出口闭锁。"
+}
 
-# Rigid, surface-mounted leaves. Geometry and colliders remain in the editable
-# scene; animation only changes local translation along the visible rail.
-static func build(world, key: String, x: float, z: float, angle: float, title: String):
-	var main=key=="door_entry"
-	var root=Node3D.new(); root.name="Door_"+key
-	root.position=Vector3(x,0,z); root.rotation.y=angle; world.add_child(root)
-	var opening=3.72 if main else 2.10
-	var travel=1.98 if main else 2.18
-	var rail_length=7.8 if main else 4.5
-	var rail_center=0.0 if main else 1.10
-	for side in [-1,1]:
-		var jamb=world.box(Vector3(0,1.33,side*(opening*.5+.10)),Vector3(.32,2.66,.26),world.mats.trim,true,root)
-		jamb.name="JambLeft" if side<0 else "JambRight"
-	var rail=world.box(Vector3(.24,2.70,rail_center),Vector3(.32,.20,rail_length),world.mats.trim,false,root)
-	rail.name="OverheadSlideRail"
-	world.box(Vector3(.42,2.68,rail_center),Vector3(.025,.055,rail_length-.12),world.mats.black,false,root)
-	var threshold=world.box(Vector3(.12,.014,0),Vector3(.66,.025,opening),world.mats.trim,false,root)
-	threshold.name="FlushThreshold"
+static func register(world,root: Node3D) -> Dictionary:
+	var key=String(root.name)
+	var area=root.get_node("Interaction")
+	var action=String(root.get_meta("mechanism"))
+	var width=float(root.get_meta("clear_width"))
+	var norm=root.global_basis.z
+	var normal=Vector2(roundf(norm.x),roundf(norm.z))
 	var leaves=[]
-	var material=world.mats.door.duplicate()
-	# World UVs are right for walls, but would swim across a moving door.
-	material.uv1_world_triplanar=false
-	for side in [-1,1] if main else [1]:
-		var width=opening*.5 if main else opening+.07
-		var closed=Vector3(.24,1.29,side*opening*.25 if main else 0.0)
-		var leaf=world.box(closed,Vector3(.14,2.56,width),material,true,root)
-		leaf.name="SlidingLeafLeft" if side<0 else "SlidingLeafRight"
-		leaf.get_child(0).collision_layer=8
-		leaf.set_meta("closed_position",closed)
-		leaf.set_meta("slide_offset",Vector3(0,0,side*travel))
-		# Recessed solid panel, steel edge and a handle on each side.
-		for face in [-1,1]:
-			world.box(Vector3(face*.076,.04,0),Vector3(.012,1.78,width-.22),world.mats.black,false,leaf)
-			world.box(Vector3(face*.087,.04,0),Vector3(.012,1.65,width-.30),material,false,leaf)
-			var grip_z=-side*(width*.5-.19)
-			world.box(Vector3(face*.12,-.04,grip_z),Vector3(.07,.42,.055),world.mats.brass,false,leaf)
-			for y in [-1.1,1.1]:
-				world.box(Vector3(face*.079,y,0),Vector3(.02,.045,width-.14),world.mats.brass,false,leaf)
-		for wheel_z in [-width*.32,width*.32]:
-			world.box(Vector3(0,1.31,wheel_z),Vector3(.11,.14,.09),world.mats.black,false,leaf)
+	for leaf in root.get_children():
+		if not leaf is StaticBody3D: continue
+		leaf.set_meta("closed_position",leaf.position)
+		leaf.set_meta("slide_offset",Vector3.RIGHT*leaf.get_meta("slide"))
 		leaves.append(leaf)
-	var light=world.box(Vector3(.43,2.70,0),Vector3(.035,.055,.30),world.mats.warm_emit,false,root)
-	light.name="DoorStatusLamp"
-	world.doors[key]={"root":root,"slab":leaves[0],"leaves":leaves,"opened":false,"amount":0.0,"light":light,"angle":angle,"locked":false,"ai_next":0.0,"opening_width":opening}
-	world.target(key,Vector3(x,1.25,z),title+" · E 抽拉开关",Vector3(.75,2.4,opening) if absf(cos(angle))>.5 else Vector3(opening,2.4,.75))
+	var item={
+		"key":key,"root":root,"slab":leaves[0],"leaves":leaves,"opened":false,"amount":0.0,
+		"mechanism":action,"normal":normal,"angle":atan2(-normal.y,normal.x),
+		"locked":SEALED.has(key),"ai_next":0.,"opening_width":width,"moving":false,
+		"duration":.62 if action=="pneumatic" else .76 if action=="fold" else .58,
+		"light":null if action=="pneumatic" else Sheet.strike(root)
+	}
+	if Air.RAIL.has(key): item["opposing"]=Air.other(key)
+	if action=="fold":
+		item["fold"]=float(leaves[0].get_meta("fold"))
+		item["angle_limit"]=acos(.079/(width*.25))
+	world.doors[key]=item
+	var title=Air.LABEL.get(key,root.get_meta("title"))
+	world.targets[key]={"position":area.global_position,"area":area,"title":title}
+	tick(item,0.)
+	return item
 
-static func tick(door: Dictionary, delta: float):
-	door.amount=move_toward(door.amount,1.0 if door.opened else 0.0,delta/0.62)
-	var eased=door.amount*door.amount*(3.0-2.0*door.amount)
-	for leaf in door.leaves:
-		leaf.position=leaf.get_meta("closed_position")+leaf.get_meta("slide_offset")*eased
+static func pack(world,states: Dictionary) -> PackedByteArray:
+	var bits=PackedByteArray()
+	bits.resize((world.door_keys.size()+7)>>3)
+	for i in world.door_keys.size():
+		if states.get(world.door_keys[i],false): bits[i>>3]|=1<<(i&7)
+	return bits
 
+static func unpack(world,s: Dictionary) -> bool:
+	var bits=s.get("doors")
+	if not bits is PackedByteArray or bits.size()!=((world.door_keys.size()+7)>>3): return false
+	var states={}
+	for i in world.door_keys.size(): states[world.door_keys[i]]=bool(bits[i>>3]&(1<<(i&7)))
+	s.doors=states
+	return true
+
+static func set_locks(world,s: Dictionary):
+	var file=s.get("section_file",{})
+	var signed=file.has("choice")
+	for key in ["door_survey","door_b4_07","door_b4_16"]:
+		var door=world.doors[key]
+		var barred=not (file.has("opened") if key=="door_survey" else signed)
+		if door.locked==barred: continue
+		door.locked=barred
+		if key=="door_survey" and not barred and world.game.authority:
+			door.opened=true
+			s.doors[key]=true
+		Sheet.signal_lens(door.light,not barred,door.opened,false)
+
+static func pose(door: Dictionary,leaf: StaticBody3D,index: int,eased: float) -> Transform3D:
+	var closed: Vector3=leaf.get_meta("closed_position")
+	var yaw=0.
+	match door.mechanism:
+		"swing": yaw=leaf.get_meta("swing")*eased
+		"fold":
+			var angle=door.angle_limit*eased
+			var side=signf(closed.x)
+			var width=door.opening_width*.25
+			var outer=index%2==0
+			closed.x=side*width*(2.-(.5 if outer else 1.5)*cos(angle))
+			closed.z=door.fold*width*.5*sin(angle)
+			yaw=door.fold*side*angle*(1. if outer else -1.)
+		_: closed+=leaf.get_meta("slide_offset")*eased
+	return Transform3D(Basis(Vector3.UP,yaw),closed)
+
+static func intersects(door: Dictionary,actor: Vector3,eased: float) -> bool:
+	if actor.distance_squared_to(door.root.global_position)>9.: return false
+	var at=door.root.to_local(actor)
+	if absf(at.y)>1.98: return false
+	for i in door.leaves.size():
+		var leaf=door.leaves[i]
+		var part=leaf.get_node("Contact")
+		var offset=pose(door,leaf,i,eased).inverse()*at-part.position
+		var half=part.shape.size*.5
+		var dx=maxf(0.,absf(offset.x)-half.x)
+		var dz=maxf(0.,absf(offset.z)-half.z)
+		if dx*dx+dz*dz<.28*.28: return true
+	return false
+
+static func tick(door: Dictionary,delta: float,game=null):
+	var target=1. if door.opened else 0.
+	if delta>0. and door.amount==target: return
+	var stroke=move_toward(door.amount,target,delta/door.duration)
+	var eased=stroke*stroke*(3.0-2.0*stroke)
+	if game and delta>0. and (not door.opened or door.mechanism in ["swing","fold"]):
+		# Pause at the visitor's shoulder rather than carry or crush a body.
+		# The safety edge on a pressure door also re-opens its cycle on host.
+		for p in game.players.values():
+			if p.hidden or p.captured or not (p.collision_mask&9): continue
+			if intersects(door,p.position,eased): return
+	door.amount=stroke
+	door.moving=stroke!=target
+	for i in door.leaves.size():
+		var leaf=door.leaves[i]
+		leaf.transform=pose(door,leaf,i,eased)
+	if door.light: Sheet.signal_lens(door.light,not door.locked,door.opened,door.moving)

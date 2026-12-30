@@ -4,7 +4,7 @@ extends Control
 const PASS=preload("res://scripts/campaign/shelter_pass.gd")
 const BEDS=preload("res://assets/safe07/printing/reception/tokens.png")
 const Tags=preload("res://scripts/campaign/safe07_route_tags.gd")
-const Details=preload("res://scripts/campaign/safe07_footprint.gd")
+const Drawing=preload("res://scripts/campaign/safe07_facility_drawing.gd")
 const Hall=preload("res://scripts/campaign/safe07_concourse.gd")
 const Shell=preload("res://scripts/campaign/safe07_structure.gd")
 const Sheet=preload("res://scripts/campaign/safe07_map_key.gd")
@@ -16,7 +16,7 @@ var chapter
 var pass_view=PASS.new()
 var itinerary=preload("res://scripts/campaign/residential_navigation.gd").new()
 var snapshot=[]
-var details=[]
+var drawing
 var elapsed=0.
 var origin: Vector2
 var metres: float
@@ -24,7 +24,7 @@ var metres: float
 func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
-	details=Details.scan(chapter.map)
+	drawing=Drawing.reception(chapter.map)
 	itinerary.build(chapter)
 	update_pass()
 
@@ -59,13 +59,11 @@ func project(p: Vector3) -> Vector2:
 func area(rect: Rect2,tint: Color):
 	draw_rect(Rect2(origin+rect.position*metres,rect.size*metres),tint)
 
-func legend(p: Vector2,caption: String,tint: Color,height=18):
-	var width=height*(4.2 if caption.length()>=4 else 3.7 if caption.length()==3 else 3.1)
-	var span=Vector2(width,height*1.17).round()
+func legend(p: Vector2,index: int,tint: Color,height:=18):
+	var span=Vector2(height*4.72,height).round()
 	var bounds=Rect2((p-span*.5).round(),span)
-	if tint==AMBER:
-		draw_rect(bounds.grow(2.),AMBER,false,2.,true)
-	Sheet.caption(self,bounds,caption,Color.WHITE if tint!=MINT else Color("e0ebff"))
+	if tint==AMBER: draw_rect(bounds.grow(2.),AMBER,false,2.,true)
+	drawing.title(self,drawing.rooms[index],bounds,Color.WHITE if tint!=MINT else Color("e0ebff"))
 
 func bearing(me: Vector2,selected: String):
 	if not chapter.targets.has(selected): return
@@ -77,34 +75,29 @@ func bearing(me: Vector2,selected: String):
 	Sheet.route(self,path)
 
 func floor_plan():
-	for slab in Shell.SLABS: area(slab,Sheet.FLOOR)
-	# Draw the locked side of the reception windows straight from the same
-	# room schedule as the 3-D walls. Do not invite the user through a desk.
-	for room in chapter.map.get_node("P/Index").get_children():
-		var dims=room.get_meta("extent")
-		var center=chapter.map.to_local(room.global_position)
-		var xy=Vector2(center.x,center.z)
-		if Hall.safe_return(center)==center: continue
-		var span=Vector2(dims.x,dims.z)
-		area(Rect2(xy-span*.5,span),Sheet.STAFF)
+	for room in drawing.rooms:
+		var mid=room.bounds.get_center()
+		var c=Vector3(mid.x,0.,mid.y)
+		var restricted=Hall.safe_return(c)!=c
+		area(room.bounds,Sheet.STAFF if restricted else Sheet.PASSAGE if room.category in ["hall","visit"] else Sheet.FLOOR)
 	Sheet.grid(self,origin,metres)
-	Details.draw(self,details,origin,metres)
-	for door in chapter.safe07.DOORS:
-		var hinge=chapter.door_pivot(door)
-		if not is_instance_valid(hinge): continue
-		var tint=Sheet.OPEN if chapter.public.get("flags",{}).get(door+"_open",false) else Sheet.LEAF
-		var pose=chapter.map.global_transform.affine_inverse()*hinge.global_transform
-		var reach=hinge.get_parent().get_meta("clear_width")
-		draw_line(project(pose.origin),project(pose*Vector3(reach,0,0)),tint,2.6,true)
-	for i in [Hall.WING,Hall.SOUTH,Hall.NORTH]:
-		var gate=chapter.safe07.hall.gates.get(i,{})
-		if gate.is_empty(): continue
-		var door=gate.root
-		for entry in gate.leaves:
-			var leaf=entry[0]
-			var p=chapter.map.to_local(leaf.global_position)
-			var end=door.basis.x*door.get_meta("clear_width")*.25
-			draw_line(project(p-end),project(p+end),Sheet.OPEN if gate.amount>.74 else Sheet.LEAF,2.2,true)
+	Drawing.Details.draw(self,drawing.fittings,origin,metres)
+	drawing.walls(self,origin,metres,Color("c7d2df"),clampf(.18*metres,1.38,3.3))
+	var frame=chapter.map.global_transform.affine_inverse()
+	var pose=Transform2D(0.,Vector2.ONE*metres,0.,origin)
+	for door in chapter.map.get_node("P/Doors").get_children():
+		var i=int(door.get_meta("schedule"))
+		var tint=Sheet.STAFF
+		if chapter.safe07.hall.gates.has(i):
+			tint=Sheet.OPEN if chapter.safe07.hall.gates[i].amount>.74 else Sheet.LEAF
+		else:
+			for id in chapter.safe07.DOORS:
+				var hinge=chapter.door_pivot(id)
+				if not is_instance_valid(hinge) or not door.is_ancestor_of(hinge): continue
+				tint=Sheet.OPEN if chapter.public.get("flags",{}).get(id+"_open",false) else Sheet.LEAF
+		for leaf in door.get_children():
+			if leaf is StaticBody3D:
+				draw_multiline(pose*Drawing.end_points(leaf.get_node("Contact"),frame),tint,2.4,true)
 
 func beds():
 	for i in chapter.safe07.BED_POINTS.size():
@@ -125,25 +118,26 @@ func beds():
 		var mine=pass_view.bed>=0 and chapter.safe07.room_for(pass_view.bed)==chapter.safe07.DOORS[i]
 		var tint=AMBER if mine else INK
 		var p=at(-26+16*i,-11.619)
-		legend(p,"西寝室" if not i else "东寝室",tint,clampi(roundi(metres*1.37),13,19))
+		legend(p,0 if not i else 5,tint,clampi(roundi(metres*1.09),12,18))
 		if metres>=11.:
-			legend(at(-20+4*i,-18.),"盥洗",MINT,13)
-			legend(at(-20+4*i,-12.),"更衣",MINT,13)
+			legend(at(-20+4*i,-18.),1+i*2,MINT,12)
+			legend(at(-20+4*i,-12.),2+i*2,MINT,12)
 
 func rooms(selected: String):
 	var cabin=project(Hall.LIFT+Hall.CAR)
 	var lift_ink=AMBER if selected=="transfer_lift" else INK
 	draw_rect(Rect2(cabin-Vector2(1.51,1.77)*metres,Vector2(3.02,3.54)*metres),lift_ink,false,1.5)
-	var small=clampi(roundi(metres*1.12),13,18)
-	legend(at(3,-14.7),"七号梯",lift_ink,small)
-	legend(at(0,7.991),"候车",MINT,small)
-	legend(at(-24,2.82),"行李寄存",MINT,small)
-	legend(at(23,5.652),"候诊",MINT,small)
-	legend(at(24,-1.7),"处置",MINT,small)
+	var small=clampi(roundi(metres*1.07),13,20)
+	legend(at(3,-14.7),8,lift_ink,small)
+	legend(at(0,8.91),19,MINT,small)
+	legend(at(-24,2.82),15,MINT,small)
+	legend(at(23,5.652),22,MINT,small)
+	legend(at(24,-1.7),21,MINT,small)
 	if metres>=11.:
-		legend(at(-3,-13.3),"值守",AMBER if selected=="alarm" else MINT,small)
-		legend(at(0,-3.736),"门禁",MINT,small)
-	for station in [["register","行李登记",-12,-2.2],["medical","体检",12.3,-4.42],["meal","配餐",25.5,-11.31]]:
+		legend(at(-3,-13.3),7,AMBER if selected=="alarm" else MINT,small)
+		legend(at(0,-3.736),18,MINT,small)
+		legend(at(-12,5.376),17,MINT,small)
+	for station in [["register",16,-12,-2.2],["medical",20,12.3,-4.42],["meal",11,25.5,-11.31]]:
 		var tint=AMBER if selected==station[0] else MINT
 		legend(at(station[2],station[3]),station[1],tint,small)
 	if chapter.public.stage=="morning":
@@ -152,12 +146,12 @@ func rooms(selected: String):
 			var tint=AMBER if key==selected else INK
 			draw_circle(mark,12,NIGHT)
 			Tags.emblem(self,mark,"入口值守台" if key=="alarm" else "东侧医务门禁",18,tint)
-			if key=="morning_log": legend(mark+Vector2(5,22),"门禁",tint,small)
+			if key=="morning_log": legend(mark+Vector2(5,22),7,tint,small)
 	else:
 		var mat=project(target("safe_meal_table"))
 		draw_circle(mat,12,NIGHT)
 		Tags.emblem(self,mat,"餐桌",18,INK)
-		legend(at(12.332,-18.45),"餐桌",AMBER if selected=="safe_meal_table" else INK,small)
+		legend(at(12.332,-18.45),9,AMBER if selected=="safe_meal_table" else INK,small)
 
 func _draw():
 	if not is_instance_valid(chapter.map) or not is_instance_valid(chapter.game.local_player): return

@@ -18,14 +18,7 @@ var initialized=false
 func install(stock,index: int,area: Area3D):
 	name="DispatchCase"
 	key="supply_"+str(index)
-	# Work from the datum of the authored model. Rotating the whole prop
-	# group in the editor must still carry its case, plate and interaction.
-	# Angle the clasps into the working aisle rather than opening a lid
-	# into the adjacent rack, bench or northern wall.
-	match index:
-		0,2,5: rotation.y=PI*.5
-		1: rotation.y=-PI*.5
-		3,4,8: rotation.y=PI
+	# The surveyed socket is at the centre of the bottom pan, +Z at the clasps.
 	var series="power" if index in [3,4] else ("clinic" if index==5 else "registry")
 	stock.piece("check_case_frame",self)
 	stock.piece("check_case_"+series,self)

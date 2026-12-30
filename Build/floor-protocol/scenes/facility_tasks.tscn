@@ -1,7 +1,7 @@
 [gd_scene load_steps=10 format=3]
 
 [sub_resource type="StandardMaterial3D" id="Body"]
-albedo_color = Color(0.10, 0.14, 0.12, 1)
+albedo_color = Color(0.1, 0.14, 0.23, 1)
 metallic = 0.65
 roughness = 0.8
 [sub_resource type="BoxMesh" id="Panel"]
@@ -31,7 +31,7 @@ size = Vector3(0.16, 0.017, 0.025)
 [node name="FacilityTasks" type="Node3D"]
 
 [node name="facility_office" type="Node3D" parent="."]
-position = Vector3(-11, 1.4, -33.7)
+position = Vector3(27.21, 1.454, -15.817)
 [node name="Panel" type="MeshInstance3D" parent="facility_office"]
 mesh = SubResource("Panel")
 [node name="Lamp" type="MeshInstance3D" parent="facility_office"]
@@ -55,7 +55,7 @@ metadata/interaction = "facility_office"
 shape = SubResource("Shape")
 
 [node name="facility_cold" type="Node3D" parent="."]
-position = Vector3(12.8, 1.35, -33.9)
+position = Vector3(-20.306, -2.857, -14.873)
 [node name="Panel" type="MeshInstance3D" parent="facility_cold"]
 mesh = SubResource("Panel")
 [node name="Lamp" type="MeshInstance3D" parent="facility_cold"]
@@ -79,8 +79,8 @@ metadata/interaction = "facility_cold"
 shape = SubResource("Shape")
 
 [node name="facility_inlet" type="Node3D" parent="."]
-position = Vector3(3.4, 1.3, -55.88)
-rotation = Vector3(0, 0, 0)
+position = Vector3(20.995, -7.057, -10)
+rotation = Vector3(0, 1.570796, 0)
 [node name="Panel" type="MeshInstance3D" parent="facility_inlet"]
 mesh = SubResource("Panel")
 [node name="Lamp" type="MeshInstance3D" parent="facility_inlet"]
@@ -104,8 +104,8 @@ metadata/interaction = "facility_inlet"
 shape = SubResource("Shape")
 
 [node name="facility_outlet" type="Node3D" parent="."]
-position = Vector3(10.4, 1.3, -55.88)
-rotation = Vector3(0, 0, 0)
+position = Vector3(39.005, -7.057, -10)
+rotation = Vector3(0, -1.570796, 0)
 [node name="Panel" type="MeshInstance3D" parent="facility_outlet"]
 mesh = SubResource("Panel")
 [node name="Lamp" type="MeshInstance3D" parent="facility_outlet"]
@@ -129,8 +129,8 @@ metadata/interaction = "facility_outlet"
 shape = SubResource("Shape")
 
 [node name="facility_dense" type="Node3D" parent="."]
-position = Vector3(-10.09, 1.46, -44.4)
-rotation = Vector3(0, -1.570796, 0)
+position = Vector3(-34.121, 1.429, -8.683)
+rotation = Vector3(0, 3.141593, 0)
 [node name="Interaction" type="Area3D" parent="facility_dense"]
 position = Vector3(0, 0, 0.05)
 collision_layer = 4
@@ -140,7 +140,7 @@ metadata/interaction = "facility_dense"
 shape = SubResource("Recess")
 
 [node name="facility_hub" type="Node3D" parent="."]
-position = Vector3(-4.51, 1.46, -12.91)
+position = Vector3(0, 1.429, -1.27)
 [node name="Interaction" type="Area3D" parent="facility_hub"]
 position = Vector3(0, 0, 0.05)
 collision_layer = 4

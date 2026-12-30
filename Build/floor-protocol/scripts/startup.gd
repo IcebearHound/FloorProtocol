@@ -71,9 +71,6 @@ func _ready():
 		preload("res://scripts/display_settings.gd").new().apply(get_window())
 		get_tree().change_scene_to_file.call_deferred("res://scenes/neighborhood/huaiyin_v8_preview.tscn")
 		return
-	if OS.has_environment("FLOOR_BAKE_MAP"):
-		get_tree().change_scene_to_file.call_deferred(MAIN)
-		return
 	if OS.get_name()=="Windows" and DisplayServer.get_name()!="headless" and not claim_instance():
 		OS.alert("《本层须知》已在运行，不能重复启动。\n请切换到已打开的游戏，或退出游戏后再试。","本层须知")
 		get_tree().quit()

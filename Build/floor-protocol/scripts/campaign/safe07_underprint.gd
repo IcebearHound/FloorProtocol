@@ -24,8 +24,10 @@ const CHOICES=["withdraw","sign","retire"]
 const STAMPS=["已注销重号","已代为签收","临时岗已撤 · 人名保留"]
 const REACH=2.18
 const HOLD=.94
-const END=Vector3(-21.196,-8.25,-60.)
-const DEAD_END=Rect2(-21.38,-61.96,2.814,3.92)
+const END=Vector3(-27.,-8.4,-19.)
+const VERNIER=Vector3(-29.038,-6.599,-18.807)
+const DEAD_END=Rect2(-29.62,-19.,4.98,3.)
+const RECEIVING=Rect2(-12.,-7.,6.,6.)
 
 static func active(s: Dictionary) -> bool:
 	return s.has("double_entry") and s.has("section_file")
@@ -43,8 +45,8 @@ static func signed(s: Dictionary) -> bool:
 
 static func unaccounted(s: Dictionary) -> String:
 	if not active(s): return ""
-	if not witness(s,SECOND): return "B2 · 查内线、冷柜或退号存根"
-	if not witness(s,THIRD): return "B3 · 复测密档、泵房或交换室"
+	if not witness(s,SECOND): return "到场 · B1 内线、04 窗或 B2 冷柜"
+	if not witness(s,THIRD): return "标高 · B1 密集库、B3 泵房或交换室"
 	return ""
 
 static func solved(s: Dictionary) -> bool:
@@ -64,8 +66,8 @@ static func lock_reason(s: Dictionary) -> String:
 	var file=s.get("section_file",{})
 	if file.has("choice"): return "本班已结"
 	if s.get("elevator_called",false): return "撤离电梯已召回"
-	if not witness(s,SECOND): return "缺 B2 的到场记录"
-	if not witness(s,THIRD): return "缺 B3 的标高记录"
+	if not witness(s,SECOND): return "缺到场记录"
+	if not witness(s,THIRD): return "缺标高记录"
 	var known=s.get("imprints",{}).get("notices",{})
 	for i in October.TAGS.size():
 		if not known.has(October.TAGS[i]):
@@ -102,7 +104,7 @@ static func looking(p) -> bool:
 	var eye=p.position+Vector3.UP*(1.04 if p.crouching else 1.64)
 	var yaw=p.yaw if p.local else p.target_yaw
 	var dir=Vector3(-sin(yaw)*cos(p.pitch),sin(p.pitch),-cos(yaw)*cos(p.pitch))
-	return dir.dot(eye.direction_to(END+Vector3.UP*1.55))>.68
+	return dir.dot(eye.direction_to(END+Vector3.UP*1.55))>.68 or dir.dot(eye.direction_to(VERNIER))>.8
 
 static func tick(game):
 	if not game.authority: return
@@ -116,7 +118,7 @@ static func tick(game):
 		game.log_event("交接单背面","07-乙，西干管。图纸在这里少画了一层。")
 	if file.has("matched") and not file.has("opened") and not file.has("note") and s.elapsed-file.matched>5.8:
 		file["note"]=true
-		game.broadcast("「B3 通风廊西头，07-乙。下面还有个人没上来。」",4.3)
+		game.broadcast("「从 B3 双梯前室往西，过电缆廊，看 07-乙 的封板。听见第一声再转身。下面还有个人没上来。」",6.4)
 		game.broadcast_sound("desk_knock",END+Vector3.UP*1.3)
 	if not witness(s,SECOND) or not witness(s,THIRD): return
 	if file.has("opened"):
@@ -127,7 +129,7 @@ static func tick(game):
 			# No timed chase in the unrecorded corridor. The ordinary clock
 			# still runs. A single allowance covers the first optional detour.
 			p.safe_until=maxf(p.safe_until,s.elapsed+2.25)
-			if not file.has("entered") and L.LOWER.has_point(Vector2(p.position.x,p.position.z)):
+			if not file.has("entered") and p.position.y<=-12.12 and L.LOWER.has_point(Vector2(p.position.x,p.position.z)):
 				file["entered"]=s.elapsed
 				s.remaining+=64.
 				game.log_event("未列入图纸的楼层","B4 留置底联  /  −18.90 米  /  交接钟复位 64 秒")
@@ -144,7 +146,7 @@ static func tick(game):
 	var readers=file.get("readers",[])
 	for p in game.players.values():
 		if not Cues.awake(s,p) or p.dev_noclip or p.dev_flying or p.focus_blocked: continue
-		if absf(p.position.y-END.y)>1.7 or not DEAD_END.has_point(Vector2(p.position.x,p.position.z)): continue
+		if absf(p.position.y-END.y)>.51 or not DEAD_END.has_point(Vector2(p.position.x,p.position.z)): continue
 		present.append(p.peer_id)
 		if looking(p):
 			if not file.has("knock") and Cues.calm(s,p):
@@ -153,7 +155,7 @@ static func tick(game):
 			if file.has("knock") and p.peer_id not in readers:
 				readers.append(p.peer_id)
 				game.notify_player(p.peer_id,"咚。　牌上多了一行字：请背对封板。",3.7)
-		elif p.peer_id in readers and sin(p.yaw if p.local else p.target_yaw)<-.53:
+		elif p.peer_id in readers and cos(p.yaw if p.local else p.target_yaw)<-.53:
 			if Cues.calm(s,p): target=p
 	# Each witness owns their turn. A bystander facing away never opens
 	# the wall, and another player watching the door can see it move.
@@ -168,7 +170,7 @@ static func tick(game):
 	file.erase("readers")
 	file["opened"]=s.elapsed
 	Cues.enter(s,target,"return_knock",4.79)
-	game.log_event("西干管 07-乙","第二声从墙的这一面传来。检修终点后面还有一跑楼梯。")
+	game.log_event("西干管 07-乙","第二声从墙的这一面传来。检修终点后面还有两跑楼梯。")
 
 # Phone archive; never publish the name of the hidden floor before entry.
 static func transcript(s: Dictionary,day: int) -> Dictionary:
@@ -199,7 +201,7 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 			if marks.get("refund",{}).has("claimed"): message+="\n这通电话拨出的时间和 04 窗的签收时间一模一样。"
 			out["measure:patchlog"]={"source":"夜班转接单 · 23:17","text":message,"day":day,"cutting":"patchlog"}
 	if marks.has("folded"):
-		out["measure:step"]={"source":"平台复测","text":"两跑，每跑十二级。在中间平台抄了两次表。第一次 −08.40 米，第二次 −10.50 米。脚下的水逆着坡往上流。","day":day}
+		out["measure:step"]={"source":"平台复测","text":"两跑，每跑十二级。在中间平台抄了两次表。两次都是 −08.40 米。我又走了一层，两块表上还是 −08.40。脚下的水逆着坡往上流。","day":day}
 	var loop=marks.get("water",{})
 	if not loop.is_empty():
 		var note="我往下走，水却从鞋尖漫到鞋跟，拐过平台又往上爬。手轮上方钉着一张检修图。"
@@ -212,9 +214,9 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		if marks.has("last_copy"):
 			out["measure:voucher"]={"source":"夜餐券 · 已领","text":"第四版里夹着一张 S-07，已经领过了。桌上那张还是完整的。两张都印着「一人一券」。","day":day,"cutting":"voucher"}
 	if marks.has("payroll"):
-		var order="电话挂断，针式打印机往外吐纸。纸头绕出了门，往人事科去了。"
+		var order="电话挂断，针式打印机往外吐纸。纸头横过了房间，往对面那台打字机去了。"
 		if marks.has("payee"):
-			order="纸头钻进了对面那台打字机。整条纸上只印了一个人：赵建新，行政科副科长，1988 年 10 月调往办公室。每份都盖了注销。墙上的考勤钟又吐出一张他的卡。"
+			order="纸头钻进了对面那台打字机。整条纸上只印了一个人：赵建新，行政科副科长，1988 年 10 月调往办公室。每份都盖了注销。纸尾还粘着他的考勤卡。"
 			if marks.has("last_copy"): order+=" 他的档号和那两张夜餐券一样，都是 S-07。"
 		out["measure:personnel"]={"source":"人事科 · 调动记录","text":order,"day":day,"cutting":"dossier" if marks.has("payee") else "directory"}
 	var slip=marks.get("call_slip",{})
@@ -223,12 +225,12 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		if slip.has("sealed"): film+=" 我一转身，号牌就变成了「S-07 已归档」。"
 		out["measure:pigeonhole"]={"source":"调卷单 · 第 %02d 架"%(slip.index+1),"text":film,"day":day}
 	if marks.has("inversion"):
-		var pool="泵房关了进水。地上的水珠一颗颗落到了天花板上。水里倒映着蓝色连排椅，和楼上观察厅里的一样。"
+		var pool="泵房关了进水。地上的水珠一颗颗落到了天花板上。水里倒映着楼上的入闸口。排队的人都在抬头看我。"
 		if marks.has("discharge"): pool+=" 泄压之后，天花板先干了。"
 		out["measure:rain"]={"source":"回水口 · 管线点检","text":pool,"day":day}
 	if marks.has("bed_seen"):
 		var chart="隔离 %02d 室，床尾卡从空床换成 S-07。帘子拉开后，枕头中间陷着一个窝。有人在被子底下吸气。"%(marks.first_bed+1)
-		if marks.has("bed_return"): chart="隔壁也挂上了 S-07。刚才那张床平了。护理交接单上两行“空”都划掉了，边上只写了个 1。"
+		if marks.has("bed_return"): chart="对照床也挂上了 S-07。刚才那张床平了。护理交接单上两行“空”都划掉了，边上只写了个 1。"
 		out["measure:admission"]={"source":"隔离病区 · 护理交接","text":chart,"day":day}
 	if marks.has("negative"):
 		var note="隔着五扇窗子看进去，五张桌上是同一份值班记录。总闸旁边钉着一张冲印规程。"
@@ -241,9 +243,9 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		if dial.has("restored"): text+=" 我学着鞋印倒了十二步。灯再亮时，尽头的铁板那边还多走了一步。"
 		out["measure:sounding"]={"source":"B4 · 铜钉读数","text":text,"day":day}
 	if marks.has("refund"):
-		var ink="出口灯箱挂在能滑动的吊轨上。背后的窗口和前面一样多。每个窗口边都贴了一张退号须知。"
+		var ink="走过 04 窗又是 04 窗。后面原本放着三排椅子。每个窗口边都贴了一张退号须知。"
 		if marks.refund.has("released"): ink="退掉了交接、问询、登记。三下落章以后，还有第四声。最后那张纸从值班员那边退了回来。"
-		out["measure:refund"]={"source":"隔离转运 · 退号联","text":ink,"day":day}
+		out["measure:refund"]={"source":"交档厅 · 退号联","text":ink,"day":day}
 		if marks.refund.has("claimed"):
 			var copy="1988 年 10 月 12 日。23:17 签收，23:29 到场。\n抽出来的是粉色那联。隔着玻璃，另一张跟着我从左滑到了右。"
 			if marks.has("last_copy"): copy+="\n和晚报里那张夜餐券一样，编号 S-07。"
@@ -252,11 +254,11 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		out["measure:well"]={"source":"防火玻璃","text":"对面那跑楼梯有人。他走到一半，停下来等了我两秒。我抬头的时候，他已经转过去了。","day":day}
 	if file.has("voice") and file.voice!=FOURTH:
 		var line="「我在中间平台。别放行，我还没到登记处。」内线录音的时间在签收以后。" if file.voice==SECOND[0] else "同一条手环同时测出了两个体温。两个测点之间差一跑楼梯。"
-		out["measure:time"]={"source":"B2 到场复核","text":line,"day":day}
+		out["measure:time"]={"source":"到场复核 · "+("内线" if file.voice==SECOND[0] else "医务冷柜"),"text":line,"day":day}
 	if file.has("depth"):
 		out["measure:pipe"]={"source":"B3 西干管复测","text":"竣工图上最深的一层：−14.70 米。西干管最末端：−18.90 米。差 4.20 米，刚好一层。","day":day}
 	if file.has("matched"):
-		out["measure:end"]={"source":"交接单背面","text":"沿通风检修廊往西。看清 07-乙 的检修终点牌，听到第一声后背对封板，等第二声。","day":day}
+		out["measure:end"]={"source":"交接单背面","text":"B3 从双梯前室沿电缆廊向西。看清 07-乙 的检修终点牌，听到第一声后背对封板，等第二声。","day":day}
 	if file.has("at_desk") and s.elapsed>=file.at_desk+2.7:
 		var shift="上一班失踪三天。每过两分钟，茶又热了。101 拔了，乙排还有个 101。"
 		shift+="\n洗衣房的声音总慢半拍。这里，%s 还没落笔，底联上已经有了签名。"%October.resident(s)
@@ -283,7 +285,7 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		else:
 			report+="实测轮跳到 %02d，登记轮没动。手从玻璃上滑了下去，实测轮才退回来。"%(n+1)
 			if marks.has("emptylock"): report+="\n再看时，都是 00。"
-		out["measure:rollcall"]={"source":"外闸 A · 回程复秤","text":report,"day":day}
+		out["measure:rollcall"]={"source":"出闸外门 · 回程复秤","text":report,"day":day}
 	return out
 
 static func quiet(s: Dictionary) -> bool:
@@ -396,7 +398,7 @@ static func check_offer(game):
 		cancel(game)
 
 static func at_counter(at: Vector3) -> bool:
-	return at.z> -34.8 and at.z< -31.13 and at.x> -35.59 and at.x< -25.71 and at.y< -10.
+	return absf(at.y-L.datum(4))<.67 and RECEIVING.has_point(Vector2(at.x,at.z))
 
 static func reason(game,p,key: String) -> String:
 	var s=game.state
@@ -510,5 +512,5 @@ static func commit(game,p,key: String):
 		finding="夏禾：「我这头也拔了。听。」"
 	game.log_event("留置底联",finding)
 	game.task_complete(CAPTIONS[selected],p.peer_id)
-	game.broadcast(finding+" 从原梯返回。",6.1)
+	game.broadcast(finding+" 出右手门，沿回程廊去 07-乙 原梯。",6.1)
 	game.broadcast_sound("record",game.world.targets[key].position)

@@ -23,8 +23,8 @@ const PANELS="lift/panels"
 const READER="lift/reader"
 const GLASS=Rect2i(2,897,1250,166)
 const ANNUNCIATOR=Rect2i(5,351,759,319)
-const PLATFORM=Rect2i(2,840,623,202)
-const FACILITY=Rect2i(2,1048,623,203)
+const PLATFORM=2
+const FACILITY=1
 const TICKETS=[Rect2i(5,5,759,339),Rect2i(772,5,759,339)]
 
 # Advance the latch by its recorded roller run-in, not by a frame count.
@@ -65,8 +65,8 @@ static func passengers(g) -> Vector2i:
 static func close_age(s: Dictionary) -> float:
 	return s.elapsed-s.get("lift_full_at",INF)-DWELL
 
-static func floor_number(s: Dictionary) -> int:
-	return clampi(7-ceili((s.elevator_ready_at-OPEN-s.elapsed)*6./(TRAVEL-OPEN)),1,7)
+static func eta(s: Dictionary) -> int:
+	return clampi(ceili(s.elevator_ready_at-s.elapsed),0,ceili(TRAVEL))
 
 static func board(g):
 	var s=g.state
@@ -84,12 +84,7 @@ static func board(g):
 			s.erase("lift_full_at")
 			g.task_complete("乘电梯抵达站台")
 
-var wall: MeshInstance3D
-var trim: MeshInstance3D
-var wall_plan
-var zone: Dictionary
-var plan: PackedVector2Array
-var fronts=[]
+var shutter: Node3D
 var glow: OmniLight3D
 var destination: MeshInstance3D
 var channel
@@ -110,28 +105,13 @@ func solid(at: Vector3,extent: Vector3):
 	car_body.add_child(hit); hit.position=at
 
 func install(world,badge_frames: Array[Node3D],chapter):
-	# The baked back wall carries its own solid. Move it intact; keep the
-	# lobby and the rest of the non-campaign map reusable on leaving 07.
-	var area=world.get_node("Floor07/Areas/elevator")
-	wall=area.get_node("Walls/Wall_005"); trim=area.get_node("Walls/Skirting_005")
-	wall.position.z+=2.64; trim.position.z+=2.64
-	for key in ["Props/MeshInstance3D_009","Props/MeshInstance3D_010"]:
-		var face=area.get_node(key)
-		if face.visible: fronts.append(face); face.hide()
-	zone=world.layout.named("elevator")
-	plan=zone.poly
+	# The recess and shaft are permanent. Exchange only the shift's
+	# steel shutter for the moving stop and the car at the same datum.
+	shutter=world.layout.booths.door_b1_39
+	shutter.hide()
+	for child in shutter.get_children():
+		if child is CollisionObject3D: child.collision_layer=0
 	build_car(false)
-	zone.poly=world.layout.poly([[-4,20],[-1.63,20],[-1.63,22.64],[1.63,22.64],[1.63,20],[4,20],[4,11],[-4,11]])
-	wall_plan=world.get_node_or_null("Floor07/WardService/Survey/Print/Map")
-	if wall_plan: wall_plan.reissue()
-	for side in [-1,1]:
-		var at=Vector3(side*2.685,1.6,-.68); var extent=Vector3(2.63,3.2,.18)
-		plate(self,at,extent,CAST).material_override=wall.material_override
-		solid(at,extent)
-		plate(self,Vector3(at.x,.12,-.59),Vector3(2.63,.24,.045),INK).material_override=trim.material_override
-	var lintel=Vector3(2.74,.62,.18)
-	plate(self,Vector3(0,2.89,-.68),lintel,CAST).material_override=wall.material_override
-	solid(Vector3(0,2.89,-.68),lintel)
 	# Only the morning witness recognizes the duplicated registration.
 	# This is a bad *display*, never a spare place in the host manifest.
 	if chapter.public.get("evidence",{}).has("morning_return"):
@@ -150,13 +130,13 @@ func stamp(parent,at: Vector3,serial: String,which: int):
 	stamps.append([root,which])
 
 func detach():
-	if not is_instance_valid(wall): return
-	wall.position.z-=2.64; trim.position.z-=2.64
-	for face in fronts: face.show()
-	zone.poly=plan
-	if is_instance_valid(wall_plan): wall_plan.reissue()
+	if not is_instance_valid(shutter): return
+	shutter.show()
+	for child in shutter.get_children():
+		if child is StaticBody3D: child.collision_layer=8
+		elif child is Area3D: child.collision_layer=4
 	car_body.collision_layer=0
-	wall=null
+	shutter=null
 
 func build_car(upper: bool):
 	name="TransferCar"
@@ -166,7 +146,7 @@ func build_car(upper: bool):
 		solid(Vector3(side*2.37,1.38,-.22),Vector3(1.128,2.76,.75))
 		solid(Vector3(side*1.6,1.38,-.184),Vector3(.46,2.76,.74))
 		solid(Vector3(side*1.665,1.45,-1.94),Vector3(.15,2.9,2.64))
-	if upper: solid(Vector3(0,1.4,-3.257),Vector3(3.38,2.8,.16))
+	solid(Vector3(0,1.4,-3.257),Vector3(3.38,2.8,.16))
 	solid(Vector3(0,-.098,-1.83),Vector3(3.34,.19,2.94))
 	solid(Vector3(0,2.733,-1.78),Vector3(3.34,.18,3.))
 	fit_interior(upper)
@@ -222,7 +202,7 @@ func fit_interior(upper: bool):
 	car_lights=lit(plate(self,Vector3(0,2.61,-1.8),Vector3(1.622,.046,2.795),PAPER),Color("fff0cd"))
 	glow=light(self,Vector3(0,2.084,-1.85),Color("ffe7be"),0.,4.)
 	glow.light_specular=.28
-	destination=Press.face(self,Vector3(0,1.958,-3.115),Vector2(.978,.268),PLATES,FACILITY if upper else PLATFORM,Basis.IDENTITY,.29)
+	destination=Press.face(self,Vector3(0,1.958,-3.115),Vector2(.851,.268),"service03",Press.office(FACILITY if upper else PLATFORM),Basis.IDENTITY,.29)
 	Press.face(self,Vector3(0,1.633,-3.115),Vector2(1.423,.36),PANELS,GLASS,Basis.IDENTITY,.24)
 	channel=Vfd.fit(self,Vector3(0,1.633,-3.108),Vector2(1.015,.216),"",Clearance.VFD)
 	Press.face(self,Vector3(0,2.402,-3.148),Vector2(1.277,.19),PANELS,Rect2i(2,1070,1250,181),Basis.IDENTITY,.33)

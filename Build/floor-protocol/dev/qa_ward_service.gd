@@ -1,21 +1,19 @@
 extends "res://dev/qa_ward_night.gd"
 ## Read a real F07 handoff. Check registration from a physical aim point
 ## before isolating the warning windows and the 30-minute clock on the rig.
-const Hands=preload("res://scripts/ward_escapement.gd")
-const Relay=preload("res://scripts/ward_telegraph.gd")
 
 func reception(unit):
 	var target=game.world.targets.reception
-	var pos=Vector3(-3.29,0,7.92)
+	var pos=Vector3(-9.,0,12.54)
 	floor_test.pose(pos,target.position)
 	await floor_test.wait(.18)
 	if not check(p.aim_target()=="reception" and game.reception.reachable(p),"unobstructed brass bell"): return
 	await floor_test.shot("register")
 	await key_event(KEY_E,true)
-	check(game.reception.talking and unit.engaged and unit.button.position.y<Hands.BELL.y,"E depresses bell as interview begins")
+	check(game.reception.talking and unit.engaged and unit.button.position.y<0.,"E depresses bell as interview begins")
 	await key_event(KEY_E,false)
 	await floor_test.wait(.45)
-	check(unit.button.position.is_equal_approx(Hands.BELL),"spring returns without repeating")
+	check(unit.button.position.is_equal_approx(Vector3.ZERO),"spring returns without repeating")
 	await floor_test.shot("interview")
 	await tap(KEY_ESCAPE)
 	check(not game.reception.talking and not unit.engaged,"interview returns to counter")
@@ -33,9 +31,9 @@ func clock(unit):
 		check(right and unit.carry.visible==(seconds>1800),"two pointers and bonus carry %d"%seconds)
 
 func repeaters(board,eye):
-	check(board.get_child_count()==Relay.STATIONS.size() and board.get_child_count()==12,"twelve physical repeaters")
+	check(board.get_child_count()==14,"five upstairs, five in the ward, four on the dry and wet mains")
 	var last=board.get_child(-1)
-	var first=board.get_child(0)
+	var first=board.get_node("pilot_B1_00")
 	var s=game.state
 	for sample in [[29.81,0],[30.,1],[36.,3],[39.,2],[40.,4],[44.,0],[85.9,3],[89.,4],[93.,0]]:
 		s.rules=["light","bell"]; s.blackout=false; s.elapsed=sample[0]
@@ -48,7 +46,7 @@ func repeaters(board,eye):
 			if node.material_override.emission_energy_multiplier>0.: observed|=1<<i
 		check(observed==sample[1],"repeaters share warning at %.2f: %d"%[sample[0],observed])
 		if is_instance_valid(eye) and sample[0] in [36.,40.]:
-			await take(eye,Vector3(-.064,1.62,-37.55),Vector3(-.006,1.845,-41.39),"standby" if observed==3 else "red")
+			await take(eye,first.to_global(Vector3(0,-1.38,3.67)),first.global_position,"standby" if observed==3 else "red")
 	s.elapsed=37.; s.blackout=true
 	await process_frame; await process_frame
 	check(board.mask==2,"blackout suppresses yellow only")
@@ -62,7 +60,7 @@ func pupil(eye: Camera3D,ref: Node3D,side: float):
 	var factor=.902/1024.
 	var at=ref.to_global(Vector3(146.,30.,0.)*factor)
 	eye.fov=32.
-	var from=ref.global_position+Vector3(side*.704,-.033,1.06)
+	var from=ref.to_global(Vector3(side*.704,-.033,1.06))
 	floor_test.pose(Vector3(from.x,0,from.z),at)
 	var shot=await take(eye,from,at-Vector3.UP*.037,"left" if side<0 else "right")
 	var raster=Vector2(shot.get_size())/root.get_visible_rect().size
@@ -70,7 +68,7 @@ func pupil(eye: Camera3D,ref: Node3D,side: float):
 	for i in range(-33,34):
 		var color=0.
 		for dy in [-2.,0.,2.]:
-			var xy=Vector2i(raster*eye.unproject_position(at+Vector3(i,dy,0)*factor))
+			var xy=Vector2i(raster*eye.unproject_position(at+ref.global_basis*Vector3(i,dy,0)*factor))
 			color+=shot.get_pixelv(xy).get_luminance()/3.
 		stripe.append(color)
 	var threshold=lerpf(stripe.min(),stripe.max(),.46)
@@ -110,9 +108,9 @@ func drill():
 		print("WARD_OFFSET ",left," -> ",right)
 		check(left< -3. and right>3. and right-left>11.,"unregistered face watches both sides")
 		eye.fov=65.
-		floor_test.pose(Vector3(-1.79,0,8.96),Vector3(-4.27,1.78,2.24))
-		await take(eye,Vector3(-1.79,1.62,8.96),Vector3(-3.65,1.52,4.74),"desk")
-	floor_test.pose(Vector3(-.064,0,-37.55),Vector3(0,1.846,-41.39))
+		floor_test.pose(Vector3(-7.73,0,12.77),game.world.targets.reception.position)
+		await take(eye,Vector3(-7.73,1.58,12.77),Vector3(-9.265,1.505,10.5),"desk")
+	floor_test.pose(Vector3(0,0,15.),desk.get_node("Telegraph/pilot_B1_00").global_position)
 	await repeaters(desk.get_node("Telegraph"),eye)
 	if is_instance_valid(eye):
 		p.camera.make_current()

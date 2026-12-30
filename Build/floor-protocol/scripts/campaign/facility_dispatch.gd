@@ -34,7 +34,6 @@ var last_track=-1
 var icons={}
 var placard: Node3D
 var working=false
-var gate_sign: Label3D
 var contact: Dictionary
 var old_contact: Vector3
 var old_aperture: BoxShape3D
@@ -58,6 +57,7 @@ func build(c):
 	plate(panel,Vector3(-.18,-.26,.087),Vector3(.428,.156,.09),BRASS)
 	plate(panel,Vector3(-.18,-.26,.138),Vector3(.386,.11,.032),INK)
 	shutter=plate(panel,Vector3(-.18,-.303,.16),Vector3(.366,.081,.029),TRIM)
+	Press.face(panel,Vector3(.211,-.474,.055),Vector2(.397,.129),"service03",Press.office(3))
 	for i in 6:
 		var cell=plate(panel,Vector3(-.345+i*.066,-.124,.067),Vector3(.051,.03,.025),INK)
 		slot.append(lit(cell,INK))
@@ -103,17 +103,9 @@ func detach():
 		contact.area.get_node("Terminal").show()
 		contact={}
 	cabin.detach()
-	if is_instance_valid(gate_sign): gate_sign.show(); gate_sign=null
 	stop.collision_layer=0
 
-func _exit_tree():
-	if is_instance_valid(gate_sign): gate_sign.show()
-
 func post_rules(rules: Array):
-	if "crouch" not in rules:
-		for label in chapter.game.world.find_children("*","Label3D",true,false):
-			if label.text=="低 姿 通 行" and label.visible:
-				gate_sign=label; label.hide(); break
 	placard=mount(self,Vector3(2.43,1.535,.226))
 	for height in [-.462,.462]:
 		plate(placard,Vector3(0,height,-.049),Vector3(1.03,.091,.061),TRIM)
@@ -128,15 +120,15 @@ func update_sign(s: Dictionary):
 	var ready=chapter.game.objectives_done() if s.get("power_done",false) else false
 	var next=("可呼叫" if s.get("case_delivered",false) else "请交档") if ready else "待交接" if s.get("power_done",false) else "门禁失效" if not visitor.is_empty() else "电梯断电"
 	var doors=called and s.elapsed>=s.elevator_ready_at
-	if called: next="已到站" if doors else "上行  %02d"%Car.floor_number(s)
+	if called: next="已到站" if doors else "到站  %02d 秒"%Car.eta(s)
 	if Fault.quiet(s):
 		next="联锁跳脱" if visitor.is_empty() else "乘员超数"
 	if status==next: return
 	status=next; working=ready or called
 	var color=GOLD if called and not doors else Clearance.VFD if working else GOLD if s.get("power_done",false) else STOP
 	sign.text=next; sign.modulate=color
-	signal_car("07    /    下行站台" if doors else "上 行     %02d"%Car.floor_number(s) if called else "07    /    交档" if working else "07    /    隔离区",color)
-	tag.text="S-"+str(chapter.public.code) if Fault.quiet(s) or not visitor.is_empty() else "走入轿厢" if doors else "前往  07" if called else "出楼档案" if working else "交接工单" if s.get("power_done",false) else "备用配电   /   B"
+	signal_car("07    /    下行站台" if doors else "接驳梯    %02d 秒"%Car.eta(s) if called else "07    /    交档" if working else "B1    /    来访核验",color)
+	tag.text="S-"+str(chapter.public.code) if Fault.quiet(s) or not visitor.is_empty() else "走入轿厢" if doors else "来梯上行" if called else "出楼档案" if working else "交接工单" if s.get("power_done",false) else "备用配电   /   B"
 	beam.light_color=color
 
 func clear_threshold(p):
@@ -266,7 +258,7 @@ func discharge(s: Dictionary,clock: float) -> bool:
 		serving_arrival=false
 		motor(0.,false)
 		backing.show()
-		Press.change(cabin.destination,Car.PLATES,Car.PLATFORM,.29)
+		Press.change(cabin.destination,"service03",Press.office(Car.PLATFORM),.29)
 		cabin.channel.text=""; cabin.count_text.text=""
 		cabin.marker.show(); cabin.glow.light_energy=0.
 		for led in cabin.marker.get_children(): led.hide()
@@ -277,7 +269,7 @@ func discharge(s: Dictionary,clock: float) -> bool:
 		return false
 	if not serving_arrival:
 		serving_arrival=true
-		Press.change(cabin.destination,Car.PLATES,Car.FACILITY,.29)
+		Press.change(cabin.destination,"service03",Press.office(Car.FACILITY),.29)
 	var gap=smoothstep(UNSEAL,UNSEAL+Car.OPEN,s.elapsed)*(1.-smoothstep(0.,Car.CLOSE,closing))
 	gap+=smoothstep(-REOPEN,0.,clock)*.418/1.403
 	motor(gap,s.elapsed>=UNSEAL+Car.OPEN and closing<0.)
@@ -286,9 +278,9 @@ func discharge(s: Dictionary,clock: float) -> bool:
 	var extra=s.elapsed<.65 or closing>1.26
 	var count=int(entry.count)
 	var repeated="S-"+str(chapter.public.code)
-	var direction="07   到 站" if s.elapsed<UNSEAL else "请 出 梯" if closing<0. else "07"
-	inbound(repeated if extra else direction,count,count,extra,energy,7.,"07   /   核验层")
-	signal_car("07    /    核 验 层",Clearance.VFD if not extra else GOLD)
+	var direction="B1   到 站" if s.elapsed<UNSEAL else "请 出 梯" if closing<0. else "07"
+	inbound(repeated if extra else direction,count,count,extra,energy,7.,"B1   /   核验层")
+	signal_car("B1    /    核 验 层",Clearance.VFD if not extra else GOLD)
 	sign.text="乘员超数" if extra else "到 站"
 	sign.modulate=STOP if extra else Clearance.VFD
 	tag.text=repeated

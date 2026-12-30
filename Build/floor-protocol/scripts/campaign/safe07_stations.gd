@@ -1,164 +1,7 @@
 extends "res://scripts/campaign/safe07_joinery.gd"
-## Fixed equipment shared by linked departments. +Z is the operator side.
-## All tall or freestanding pieces have a real floor footprint.
+## Only the two operable instruments. The installation cabinets and the
+## other fixed equipment live on the B1 and B2 section sheets.
 
-func stretcher(at: Vector3,angle: float):
-	locate(at,angle)
-	solid(Vector3(0,.47,0),Vector3(2.14,.936,.79),"counter")
-	# Trundle, locking castors, a hydraulic scissor lift and fold-down rails.
-	for side in [-1,1]:
-		for end in [-1,1]:
-			var axle=Vector3(.765*side,.081,.254*end)
-			rod(axle-Vector3.BACK*.024,axle+Vector3.BACK*.024,.081,RUBBER)
-			rod(axle-Vector3.BACK*.031,axle+Vector3.BACK*.031,.046,STEEL,BRUSH)
-			rod(axle,axle+Vector3(.052,.134,0),.022,STEEL,BRUSH)
-		var rail=Vector3(0,0,.309*side)
-		box(rail+Vector3.UP*.201,Vector3(1.747,.078,.094),OXIDE,SHEET)
-		for end in [-1,1]:
-			rod(rail*.823+Vector3(.621*end,.215,0),rail*.823+Vector3(-.621*end,.72,0),.037,ALLOY,BRUSH)
-		for y in [.752,.927]:
-			rod(rail*1.183+Vector3(-.769,y,0),rail*1.183+Vector3(.769,y,0),.018,ALLOY,BRUSH)
-		for i in 7:
-			var pin=rail*1.18+Vector3((i-3)*.246,.737,0)
-			rod(pin,pin+Vector3.UP*.19,.013,ALLOY,BRUSH)
-		var grip=Vector3(side*1.049,0,0)
-		for end in [-1,1]:
-			rod(grip+Vector3(-side*.123,.721,.219*end),grip+Vector3(0,.906,.219*end),.021,MOSS,GLAZED)
-		rod(grip+Vector3(0,.906,-.219),grip+Vector3(0,.906,.219),.022,MOSS,GLAZED)
-	soft(Vector3(0,.693,0),Vector3(2.023,.073,.738),.099,ALLOY,BRUSH)
-	soft(Vector3(0,.772,0),Vector3(1.98,.103,.692),.058,Color("7897bd"),CLOTH)
-	pillowcase(Vector3(-.722,.882,0),Vector3(.397,.108,.568),MILK,.033)
-	throw_over(Vector3(.469,.83,0),.689,.619,IVORY,PI*.5)
-
-func oxygen(at: Vector3,angle: float):
-	locate(at,angle)
-	solid(Vector3(0,.847,0),Vector3(1.57,1.694,.542),"counter")
-	box(Vector3(0,.087,0),Vector3(1.57,.174,.553),OXIDE,BRUSH)
-	box(Vector3(0,.995,-.193),Vector3(1.539,1.911,.091),MOSS,SHEET)
-	for j in 4:
-		var center=Vector3((j-1.5)*.362,.173,.046)
-		turn(center,[Vector2(.15,0),Vector2(.15,1.151),Vector2(.142,1.213),Vector2(.097,1.258),Vector2(.041,1.27)],COBALT if j<3 else CLAY,GLAZED,16)
-		for h in [.672,.716,1.155]:
-			rod(center+Vector3.UP*h,center+Vector3.UP*(h+.023),.151,MILK)
-		rod(center+Vector3.UP*1.238,center+Vector3.UP*1.405,.034,GOLD,BRUSH)
-		dial(center+Vector3.UP*1.36,.074,.38*j)
-		rod(center+Vector3.UP*1.402,center+Vector3.UP*1.444,.073,OXIDE,BRUSH)
-	for y in [.405,1.141]:
-		rod(Vector3(-.789,y,.218),Vector3(.789,y,.218),.017,ALLOY,BRUSH)
-	for x in [-.77,.77]:
-		rod(Vector3(x,.114,.219),Vector3(x,1.211,.219),.027,ALLOY,BRUSH)
-	plaque(Vector3(0,1.815,-.114),1.466,"医用供氧",.249)
-
-func wash(at: Vector3,angle: float):
-	locate(at,angle)
-	solid(Vector3(0,.438,0),Vector3(1.71,.876,.69),"counter")
-	counter(Vector3.ZERO,1.71,.809,.696,SAGE)
-	box(Vector3(0,1.023,-.248),Vector3(1.71,.661,.11),MILK,GLAZED)
-	soft(Vector3(-.141,.823,.04),Vector3(.936,.093,.534),.092,ALLOY,BRUSH)
-	soft(Vector3(-.141,.866,.04),Vector3(.826,.012,.448),.088,OXIDE,BRUSH)
-	rod(Vector3(-.141,.871,-.042),Vector3(-.141,.879,-.042),.047,STEEL,BRUSH)
-	tube([Vector3(-.141,.894,-.204),Vector3(-.141,1.17,-.204),Vector3(-.141,1.23,-.103),Vector3(-.141,1.23,.027),Vector3(-.141,1.157,.027)],.023,STEEL,BRUSH)
-	for x in [-.311,.038]:
-		rod(Vector3(x,1.,-.217),Vector3(x,1.,-.123),.046,STEEL,BRUSH)
-		box(Vector3(x+.028,1.,-.116),Vector3(.144,.024,.036),CLAY if x<0 else NAVY)
-	flask(Vector3(.595,.813,.056),COBALT,1.227,true)
-	box(Vector3(.42,1.602,-.258),Vector3(.887,.553,.144),MOSS,SHEET)
-	box(Vector3(.42,1.549,-.179),Vector3(.749,.031,.023),RUBBER)
-	box(Vector3(.42,1.491,-.156),Vector3(.491,.129,.019),MILK,CLOTH)
-	towel(Vector3(-.442,1.861,-.298),SAGE)
-
-func lockers(at: Vector3,angle: float,n: int):
-	locate(at,angle)
-	var width=.462*n
-	solid(Vector3(0,1.092,0),Vector3(width,2.184,.562),"counter")
-	box(Vector3(0,1.092,0),Vector3(width,2.184,.549),OXIDE,BRUSH)
-	box(Vector3(0,.07,.193),Vector3(width,.14,.178),RUBBER)
-	for i in n:
-		var x=.462*(i-(n-1)*.5)
-		box(Vector3(x,1.125,.277),Vector3(.446,2.008,.04),MOSS if i%3 else SAGE,SHEET)
-		for y in [.275,1.867]:
-			for j in 4:
-				box(Vector3(x,y+j*.043,.302),Vector3(.291,.019,.027),OXIDE)
-		box(Vector3(x-.135,1.12,.312),Vector3(.063,.167,.048),ALLOY,BRUSH)
-		rod(Vector3(x-.135,1.11,.331),Vector3(x-.135,1.11,.357),.021,OXIDE,BRUSH)
-		box(Vector3(x,1.721,.305),Vector3(.187,.088,.023),MILK)
-		token(Vector3(x,1.721,.319),.183,.086,12+i)
-		for h in [.49,1.141,1.708]:
-			box(Vector3(x+.212,h,.311),Vector3(.033,.092,.039),ALLOY,BRUSH)
-
-func files_chest(at: Vector3,angle: float,n: int):
-	locate(at,angle)
-	var width=.58*n
-	solid(Vector3(0,.754,0),Vector3(width,1.508,.602),"counter")
-	box(Vector3(0,.72,0),Vector3(width,1.44,.612),OXIDE,BRUSH)
-	box(Vector3(0,1.471,0),Vector3(width+.079,.064,.663),Color("8b6147"),WOOD)
-	for i in n:
-		for j in 4:
-			var center=Vector3(.58*(i-(n-1)*.5),.247+.336*j,.307)
-			box(center,Vector3(.564,.32,.039),MOSS if i%2==0 else SAGE,SHEET)
-			box(center+Vector3(0,.069,.024),Vector3(.187,.093,.024),GOLD,BRUSH)
-			box(center+Vector3(0,.069,.036),Vector3(.148,.068,.005),IVORY)
-			box(center+Vector3(0,.064,.039),Vector3(.086,.014,.003),OXIDE)
-			for x in [-.09,.09]:
-				box(center+Vector3(x,-.048,.056),Vector3(.023,.045,.084),ALLOY,BRUSH)
-			box(center+Vector3(0,-.048,.091),Vector3(.209,.029,.031),ALLOY,BRUSH)
-	for j in 4: book(Vector3(-width*.29,1.503+.042*j,.096),[NAVY,KRAFT,CLAY,IVORY][j],.05*j,1.23)
-	tray(Vector3(width*.236,1.503,.02),.491,.379,MOSS)
-
-func records_cart(at: Vector3,angle: float):
-	locate(at,angle)
-	solid(Vector3(0,.543,0),Vector3(1.413,1.086,.607),"counter")
-	for end in [-1,1]:
-		for side in [-1,1]:
-			var wheel=Vector3(.665*side,.077,.239*end)
-			rod(wheel-Vector3.BACK*.022,wheel+Vector3.BACK*.022,.077,RUBBER)
-			rod(wheel-Vector3.BACK*.027,wheel+Vector3.BACK*.027,.034,STEEL,BRUSH)
-			rod(wheel,wheel+Vector3.UP*1.01,.017,ALLOY,BRUSH)
-		rod(Vector3(.665*end,1.087,-.244),Vector3(.665*end,1.087,.244),.024,OXIDE,GLAZED)
-	for y in [.211,.611,1.01]:
-		box(Vector3(0,y,0),Vector3(1.414,.061,.565),SAGE,SHEET)
-		for signum in [-1,1]:
-			box(Vector3(0,y+.041,signum*.277),Vector3(1.409,.056,.017),ALLOY,BRUSH)
-		if y<1.:
-			for signum in [-1,1]: crate(Vector3(signum*.293,y+.034,0),NAVY if y>.5 else KRAFT)
-	day_sheet(Vector3(-.34,1.046,.003),-.158,1)
-	for j in 3: book(Vector3(.197,1.048+j*.046,-.059),[MILK,CLAY,KRAFT][j],.067*j,1.18)
-
-func instruments(at: Vector3,angle: float):
-	# A console pushed up against fixed glazing or a wall, with an
-	# accessible run of cable, task light and glazed chart cupboard.
-	locate(at,angle)
-	counter(Vector3.ZERO,2.781,.868,.779,NAVY)
-	solid(Vector3(0,.434,0),Vector3(2.781,.868,.779),"counter")
-	soft(Vector3(-.525,1.284,-.026),Vector3(1.31,.821,.55),.064,OXIDE,GLAZED)
-	solid(Vector3(-.525,1.284,-.026),Vector3(1.31,.821,.55),"")
-	box(Vector3(-.596,1.329,.249),Vector3(1.016,.588,.027),INK)
-	for j in 13:
-		box(Vector3(-.596,1.068+j*.041,.265),Vector3(.982,.005,.004),COBALT)
-	for i in 11:
-		box(Vector3(-1.055+i*.092,1.329,.265),Vector3(.005,.551,.004),COBALT)
-	for n in 3:
-		var x=-.988+n*.295
-		tube([Vector3(x,1.273,.269),Vector3(x+.061,1.279,.269),Vector3(x+.085,1.313,.269),Vector3(x+.122,1.195,.269),Vector3(x+.154,1.541,.269),Vector3(x+.182,1.277,.269),Vector3(x+.295,1.273,.269)],.005,MILK,STRIP)
-	for j in 4: rod(Vector3(.025,1.14+j*.121,.247),Vector3(.025,1.14+j*.121,.288),.038,KRAFT if j==3 else ALLOY,BRUSH)
-	tube([Vector3(.031,.981,.219),Vector3(.205,.907,.235),Vector3(.218,.897,-.352),Vector3(.218,1.091,-.352)],.014,RUBBER)
-	day_sheet(Vector3(.554,.873,.095),.171,2)
-	box(Vector3(.674,1.024,-.244),Vector3(.924,.314,.132),MOSS,SHEET)
-	files(Vector3(.346,.872,-.101),8,3)
-	box_light(Vector3(0,2.661,0),2.31)
-	task_light(room,at+Vector3.UP*2.547,3.1,1.13,false)
-
-func notice(at: Vector3,yaw: float,w: float,text: String,back: String,top=3.2):
-	locate(at,yaw)
-	for x in [-.37,.37]: rod(Vector3(x*w,2.673,0),Vector3(x*w,top-.005,0),.015,ALLOY,BRUSH)
-	box(Vector3(0,2.658,0),Vector3(w,.351,.111),OXIDE,GLAZED)
-	box(Vector3(0,2.505,0),Vector3(w,.026,.128),GOLD,BRUSH)
-	enamel(Vector3(0,2.675,.062),w-.038,.298,text)
-	enamel(Vector3(0,2.675,-.062),w-.038,.298,back,PI)
-
-# The little three-dimensional status bars and pilot remain the live
-# outputs of FacilityTasks. Build the terminal around them in its local
-# frame, never move the editable interaction or duplicate its controls.
 static func instrument(root: Node3D,key: String):
 	if root.has_node("Housing"): return
 	var rack=new()
@@ -169,8 +12,8 @@ static func instrument(root: Node3D,key: String):
 func console(root: Node3D,key: String):
 	locate(Vector3.ZERO)
 	var cold=key=="facility_cold"
-	var tint=SAGE if cold else MOSS
-	var depth=.219 if cold else .65
+	var tint=Color("84899c") if cold else Color("36476c")
+	var depth=.217 if cold else .148
 	var body=Vector3(0,.04,-depth*.5+.048)
 	soft(body,Vector3(.717,.675,depth),.036,tint,GLAZED)
 	box(Vector3(0,.001,.054),Vector3(.629,.485,.011),OXIDE,BRUSH)
@@ -192,12 +35,14 @@ func console(root: Node3D,key: String):
 		token(Vector3(.127,.047,.064),.19,.101,28)
 		tube([Vector3(.242,-.232,.048),Vector3(.261,-.411,.072),Vector3(.309,-.534,.07),Vector3(.403,-.452,-.167)],.012,RUBBER,PAINT)
 		return
-	# The office has a real desk rather than a wall behind the keyboard.
+	# Fold-down keyboard on a shallow wall unit, not a CRT buried through
+	# the wall of the adjacent office.
 	var base=-.52
-	root.get_node("ProgressBack").position.z=-depth+.041
-	box(Vector3(0,base+.031,-.295),Vector3(.611,.068,.592),SAGE,SHEET)
-	rod(Vector3(0,base+.042,-.3),Vector3(0,-.267,-.3),.191,OXIDE,BRUSH)
-	soft(Vector3(0,base+.027,.162),Vector3(.621,.057,.213),.016,SAGE,GLAZED)
+	root.get_node("ProgressBack").hide()
+	for side in [-1,1]:
+		box(Vector3(side*.238,-.361,-.044),Vector3(.039,.336,.051),OXIDE,BRUSH)
+		box(Vector3(side*.238,base-.012,.095),Vector3(.039,.037,.318),OXIDE,BRUSH)
+	soft(Vector3(0,base+.027,.148),Vector3(.621,.057,.277),.016,Color("bcbab1"),GLAZED)
 	for row in 4:
 		for col in 13: box(Vector3((col-6)*.043,base+.061,.085+.049*row),Vector3(.037,.02,.036),INK if row else OXIDE)
 	box(Vector3(0,.035,.064),Vector3(.454,.225,.009),RUBBER)

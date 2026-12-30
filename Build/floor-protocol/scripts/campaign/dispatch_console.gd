@@ -160,7 +160,7 @@ func draw_channel(b: Button,i: int):
 	# including a substituted recording. No independent actor lookup.
 	if online:
 		var target=Rect2(9,10,69,33.6)
-		b.draw_texture_rect_region(Room.SHEETS[i>>2],target,Room.crop(i),Color("cee3e1"))
+		b.draw_texture_rect_region(Room.SHEETS[i],target,Room.crop(i),Color("dde5f3"))
 		var area=m.AREAS[i] if i<m.AREAS.size() else Rect2()
 		var layers=Room.compose(i,area,sample.entities)
 		var ratio=target.size/Room.GLASS.size

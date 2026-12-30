@@ -3,17 +3,10 @@ const TerminalFace=preload("res://scripts/campaign/terminal_display.gd")
 const Caps=preload("res://scripts/pad_caps.gd")
 
 func find_approach(key: String) -> bool:
-	var at=game.world.targets[key].position
-	for x in range(-5,6):
-		for z in range(-5,6):
-			var pos=Levels.ground(roundf(at.x*2)*.5+x*.5,roundf(at.z*2)*.5+z*.5)
-			var cell=game.reachable_cell(pos)
-			if Vector2(pos.x,pos.z).distance_to(Vector2(cell)*.5)>.1: continue
-			if game.world.layout.at(pos).id=="holding": continue
-			pose(pos,at)
-			if game._near(game.local_player,key) and game.local_player.aim_target()==key:
-				approaches[key]=pos; return true
-	return false
+	var spot=SurveyProbe.find(game,key)
+	if spot.is_empty(): return false
+	approaches[key]=spot.pos
+	return true
 
 func held(key: String,seconds: float):
 	var p=game.local_player
@@ -64,7 +57,7 @@ func _ready():
 	var p=game.local_player; p.set_physics_process(false)
 	for key in game.world.doors:
 		game.world.doors[key].opened=true; game.state.doors[key]=true
-	await wait(.7); game._build_navigation()
+	await wait(.95); game._build_navigation()
 	game.roster[77]={"name":"救援测试员","role":3,"skin":p.skin}
 	game._spawn_player(77)
 	var ally=game.players[77]; ally.set_physics_process(false)
@@ -159,6 +152,7 @@ func _ready():
 	game.guidance.refresh()
 	check(not game.guidance.entries.any(func(job): return job.key.begins_with("facility_") or job.key.begins_with("relay_")),"completed_tasks_leave_guidance")
 	game.state.power_done=false; game.state.fuses_installed=false; game.state.team_fuses=0
+	p.inventory.counts.fuse=0
 	game.state.containers.supply_0.items.fuse=2; game.guidance.refresh()
 	check(game.guidance.entries.any(func(job): return job.key=="supply_0"),"guidance_tracks_fuses_moved_to_another_box")
 	game.state.containers.supply_0.items.fuse=0
@@ -166,7 +160,8 @@ func _ready():
 	check(game.spectator.active and game.spectator.target_id==77,"capture_enters_teammate_spectator")
 	check(game.spectator.camera.current and not p.camera.current,"spectator_owns_render_camera")
 	var prisoner_position=p.position
-	ally.position=Vector3(0,0,8); ally.rotation.y=.7; ally.pitch=.3
+	ally.position=Vector3(-21,-4.2,-10); ally.target_pos=ally.position; ally.last_safe=ally.position
+	ally.yaw=.7; ally.target_yaw=.7; ally.rotation.y=.7; ally.pitch=.3
 	await wait(.15)
 	check(game.spectator.camera.global_position.distance_to(ally.position+Vector3(0,1.64,0))<.05,"spectator_follows_teammate")
 	check(absf(game.spectator.camera.global_rotation.x-.3)<.02,"spectator_pitch_matches_teammate")
@@ -268,11 +263,11 @@ func shift_network():
 	var p=game.local_player; p.set_physics_process(false)
 	await wait(.7)
 	for key in game.world.doors: game.world.doors[key].opened=true; game.state.doors[key]=true
-	await wait(.7); game._build_navigation()
+	await wait(.95); game._build_navigation()
 	var id=game.players.keys().filter(func(peer): return peer!=1)[0]; var ally=game.players[id]
 	find_approach("rescue")
 	var at=p.position
-	ally.position=at; ally.target_pos=at; ally.last_safe=at
+	SurveyProbe.face(ally,at,game.world.targets.rescue.position); ally.position_revision+=1
 	test_pose.rpc_id(id,at,"rescue"); await wait(.3)
 	p.inventory.bag_open=true; game.capture_player(p); game.state.shift_test="rescue_host"
 	await until_ack("rescue_host")
@@ -284,14 +279,14 @@ func shift_network():
 	game.state.shift_test="released"; await until_ack("released")
 	for key in ["supply_6","supply_9"]:
 		find_approach(key); at=p.position
-		ally.position=at; ally.target_pos=at; ally.last_safe=at
+		SurveyProbe.face(ally,at,game.world.targets[key].position); ally.position_revision+=1
 		test_pose.rpc_id(id,at,key); await wait(.2); game.state.shift_test=key
 		await until_ack(key)
 	check(game.state.team_fuses==2,"network_shared_fuses_exactly_two")
 	game.state.power_done=true
 	for key in ["facility_office","facility_cold","facility_inlet","facility_outlet"]:
 		find_approach(key); at=p.position
-		ally.position=at; ally.target_pos=at; ally.last_safe=at
+		SurveyProbe.face(ally,at,game.world.targets[key].position); ally.position_revision+=1
 		test_pose.rpc_id(id,at,key); await wait(.3); game.state.shift_test=key
 		await until_ack(key)
 	check(game.facilities.ready_for("relay_pump") and game.facilities.ready_for("relay_office") and game.facilities.ready_for("relay_ward"),"remote_facility_chain_unlocks_all_relays")

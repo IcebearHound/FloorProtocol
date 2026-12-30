@@ -63,8 +63,8 @@ func _ready():
 	check(not game.monsters.begin_execution(p,m.pos,m),"same_victim_cannot_restart_execution")
 	game.monsters.automatic=false
 	reset_player(); s.elapsed=30
-	p.position=Vector3(0,0,11.7); p.last_safe=p.position
-	m.pos=Vector3(0,0,10.4); m.mode="attack"; m.until=30.31; m.hit=false; m.target=p.peer_id
+	p.position=Vector3(4,0,11.7); p.last_safe=p.position
+	m.pos=Vector3(4,0,10.4); m.mode="attack"; m.until=30.31; m.hit=false; m.target=p.peer_id
 	game.world.doors.door_entry.opened=false; await wait(.6)
 	game.monsters.automatic=true; game.monsters.tick(.02); game.monsters.automatic=false
 	check(p.death_until==0,"closed_door_still_blocks_short_attack")

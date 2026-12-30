@@ -26,24 +26,18 @@ func _draw():
 	var m=game.monitoring; var s=game.state; var t=float(s.get("elapsed",0))
 	draw_rect(Rect2(0,0,760,480),Color("131215"))
 	draw_rect(Rect2(1,1,758,478),Color("686562"),false)
-	text(Vector2(22,32),"CH-%02d / 低频实体回波" % (ch+1),22,AMBER)
+	text(Vector2(22,32),"CH-%02d / B%d 低频实体回波" % [ch+1,m.DECKS[ch]],22,AMBER)
 	text(Vector2(503,31),"脉冲采样 · 北 ↑",16)
-	var bounds=m.AREAS[ch].grow(3) if ch!=0 else game.world.layout.BOUNDS
+	var bounds=m.AREAS[ch].grow(2.)
 	var scale_p=minf(480.0/bounds.size.x,338.0/bounds.size.y)
 	var origin=Vector2(312,235)-bounds.get_center()*scale_p
 	for i in range(5): draw_arc(Vector2(312,235),35+i*35,0,TAU,72,Color(0.462,0.451,0.459,.18),1,true)
-	var frame=PackedVector2Array([bounds.position,Vector2(bounds.end.x,bounds.position.y),bounds.end,Vector2(bounds.position.x,bounds.end.y)])
-	for shape in game.world.layout.corridors:
-		for part in Geometry2D.intersect_polygons(shape,frame):
-			var points=PackedVector2Array()
-			for v in part: points.append(origin+v*scale_p)
-			draw_colored_polygon(points,Color("232225"))
 	for z in game.world.layout.zones:
-		for part in Geometry2D.intersect_polygons(z.poly,frame):
-			var points=PackedVector2Array()
-			for v in part: points.append(origin+v*scale_p)
-			draw_colored_polygon(points,Color("2b2a2d") if z.ch==ch else Color("1a191c"))
-	FacilityDrawing.survey(game.world).field(self,bounds,origin,scale_p,Color("716e6b"))
+		if z.level!=m.DECKS[ch] or z.title=="07-乙": continue
+		var room=z.bounds.intersection(bounds)
+		if room.has_area():
+			draw_rect(Rect2(origin+room.position*scale_p,room.size*scale_p),Color("2e3039") if z.ch==ch else Color("1c1d23"))
+	FacilityDrawing.survey(game.world,m.DECKS[ch]).field(self,bounds,origin,scale_p,Color("828091"))
 	var scan=s.get("radar_scans",{}).get(ch,{})
 	var pending=not scan.is_empty() and scan.get("pending",false)
 	var live=not scan.is_empty() and not pending and t<=scan.get("expires",0)

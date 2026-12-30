@@ -1,7 +1,7 @@
 extends "./qa_v6_door_network.gd"
 ## Two real peers. Start with a reported incident at the intercom.
-## --section (host only) continues with paired landings return windows and the telephone ring.
-## Add --counterfoil on the host for the west-main door and two-person desk.
+## --section (host only) continues with endless A, B1 returns and B3 exchange.
+## Add --counterfoil on the host for 07-乙, B4 parallax, paired reels and consent.
 ## Only stage the pair at the approach to each area. After that, all moves,
 ## turns, stamps and interactions go through the two real controllers.
 func run():
@@ -17,7 +17,10 @@ class Transfer extends Probe:
 	const Depth=preload("res://scripts/campaign/safe07_vertical.gd")
 	const Line=preload("res://scripts/campaign/safe07_circuit.gd")
 	const Windows=preload("res://scripts/campaign/safe07_refund.gd")
-	const GUEST_START=Vector3(5.83,-2.1,-18.79)
+	const Contact=preload("res://scripts/campaign/safe07_contact.gd")
+	const GUEST_START=Vector3(40.484,0.,-20.68)
+	const EAST=Vector3(39.,-2.1,-26.46)
+	const PHONE="door_b3_25"
 	var port:int
 	var folder:String
 
@@ -76,8 +79,9 @@ class Transfer extends Probe:
 			await get_tree().physics_frame
 		Input.action_release("forward")
 		await get_tree().physics_frame
-		print("CAR WALK ",p.peer_id," ",p.global_position," -> ",to)
-		return p.global_position.distance_to(to)<.42
+		var reached=p.global_position.distance_to(to)<.42
+		check(reached,"walk "+str(p.peer_id)+" "+str(p.global_position)+" → "+str(to))
+		return reached
 
 	func exercise():
 		var a=c.ORIGIN+Hall.LIFT
@@ -152,8 +156,8 @@ class Transfer extends Probe:
 		s.monsters=[]; s.rules=[]; s.night_phase="calm"; s.mimic_active=false
 		if not await wait_for(func():return not c.facility_story.landing.fault.quiet(s),25.):
 			check(false,"trip ends before examining the gauges"); return
-		stage(1,Vector3(5.83,-2.1,-17.23),PI*.5)
-		stage(other,GUEST_START,PI*.5)
+		stage(1,EAST+Vector3.LEFT*.51,.0)
+		stage(other,GUEST_START,.0)
 		descend.rpc_id(other)
 		if not await reported("reflected"): return
 		check(marks("notices").has("valve") and Depth.File.transcript(s,1).has("measure:print:valve"),"host can reread the guest's sheet without facing it")
@@ -165,7 +169,10 @@ class Transfer extends Probe:
 		if not c.facility_story.checkpoint(): check(false,"rolling checkpoint at a half-open interlock"); return
 		var copy=bytes_to_var(Marshalls.base64_to_raw(c.model.data.facility_snapshot))
 		Depth.resume(copy)
-		check(copy.imprints.water.stage==1 and copy.imprints.water.has("stilled") and copy.imprints.get("notices",{}).has("valve") and not copy.imprints.has("seams"),"checkpoint restores valve position without replaying remote movement")
+		check(copy.imprints.water.stage==1 and copy.imprints.water.has("stilled") and copy.imprints.get("notices",{}).has("valve") and not copy.imprints.has("walks") and not copy.imprints.has("seams"),"checkpoint restores valve position without replaying remote movement")
+		for id in [1,other]:
+			var row=c.model.data.facility_players[c.member_tokens[id]]
+			check(row.get("walk",-1)==Depth.Passage.MAIN and row.get("section_revision")==copy.section_revision,"owner row records the correct stair "+str(id))
 		complete_stroke.rpc_id(other)
 		if not await reported("equalised"): return
 		check(marks("water").has("restored") and not depth.isolated(game),"guest frees both players on host")
@@ -181,20 +188,20 @@ class Transfer extends Probe:
 		if not await wait_for(func():return p.position.distance_to(GUEST_START)<.2):
 			ack.rpc_id(1,"reflected",false); return
 		var initial=p.position_revision
-		look(PI*.5)
+		look(0.)
 		Input.action_press("forward")
-		var crossed=await wait_for(func():return p.position.x<1.34 and marks("water").has("leg"),8.)
+		var crossed=await wait_for(func():return p.position.z< -25.2 and marks("water").has("leg"),8.)
 		Input.action_release("forward")
-		check(crossed and p.position_revision==initial and sin(p.yaw)>.87 and game.world.depth.caught(game.state,p),"guest descends without a camera turn or revision")
+		check(crossed and p.position_revision==initial and cos(p.yaw)>.87 and game.world.depth.caught(game.state,p),"guest descends without a camera turn or revision")
 		if crossed:
-			check(await walk(Vector3(.82,-4.2,-18.79)),"west apron is walkable")
-			check(await walk(Vector3(.82,-4.2,-16.27)),"turn by walking around the glass")
-			check(await walk(Vector3(5.83,-6.3,-16.27)),"the next flight really descends")
-			check(p.position_revision==initial,"continued for twelve more steps without a correction")
-			check(await walk(Vector3(.82,-4.2,-16.27)),"climb to the return apron")
-			check(await walk(Vector3(.82,-4.2,-18.79)),"round the west landing")
-			check(await walk(Vector3(5.83,-2.1,-18.79)),"back to the handwheel by walking")
-			check(await walk(Vector3(5.83,-2.1,-17.83)),"guest stands to the other side of the valve plate")
+			var turn=Vector3.RIGHT*1.484
+			var bottom=Vector3(39.,-4.2,-20.52)
+			for at in [EAST+turn,EAST-turn,bottom-turn,bottom+turn,EAST+turn+Vector3.DOWN*4.2]:
+				check(await walk(at),"guest physically turns onto the next flight "+str(at))
+			check(p.position_revision==initial and game.world.depth.caught(game.state,p) and marks("water").get("count",0)>=2,"thirty-six descending steps, no correction or release")
+			for at in [bottom+turn,bottom-turn,EAST-turn,EAST+Vector3.RIGHT*.51]:
+				check(await walk(at),"guest climbs to original handwheel "+str(at))
+			check(p.position_revision==initial,"reverse travel on the same stair chart")
 			var sheet=game.world.depth.folds.manifold.banks[0].sheet
 			var offset=sheet.transform*Vector3(0.,2.229,.064)-p.camera.global_position
 			look(atan2(-offset.x,-offset.z),atan2(offset.y,Vector2(offset.x,offset.z).length()))
@@ -220,7 +227,7 @@ class Transfer extends Probe:
 		var aim=game.world.targets[key].position
 		var delta=aim-p.camera.global_position
 		look(atan2(-delta.x,-delta.z),atan2(delta.y,Vector2(delta.x,delta.z).length()))
-		if not await wait_for(func():return p.aim_target()==key and game._near(p,key),3.):
+		if not await wait_for(func():return not p.station_latched and p.aim_target()==key and game._near(p,key),3.):
 			check(false,"physical target ray "+key); return false
 		Input.action_press("interact")
 		var moved=await wait_for(finished,5.)
@@ -235,20 +242,24 @@ class Transfer extends Probe:
 		ack.rpc_id(1,"equalised",failures.is_empty())
 
 	func returns():
-		var entrance=Windows.place(2)+Vector3(.56,0,.48)
-		var guest=entrance+Vector3.FORWARD
-		stage(1,entrance,-PI*.5)
-		stage(other,guest,-PI*.5)
+		# The public archive and 04 share a westbound queue. Move around
+		# the rail tails before turning north onto each brass footprint.
+		var entrance=Vector3(-34.56,0.,2.749)
+		var guest=Vector3(-34.56,0.,3.497)
+		stage(1,entrance,PI*.5)
+		stage(other,guest,PI*.5)
 		take_number.rpc_id(other,guest)
-		if not await cross_to(4): return
+		if not await cross_to(-1): return
 		if not await reported("03"): return
 		check(marks("refund").get("step",-1)==1 and game.world.depth.isolated(game),"guest alone cancels 03 while host faces away")
 		look(.0)
 		if not await wait_for(func():return marks("refund").get("step",0)==2,4.):
 			check(false,"host cancels 02 without repeating 03"); return
 		last_number.rpc_id(other)
+		if not await along_queue(0,Vector3(1.07,0,3.94)): return
+		look(PI)
 		if not await reported("01"): return
-		check(returned() and Windows.phase(game.players[other].position)<6.,"both players inside the restored corridor on host")
+		check(await wait_for(returned,5.) and Depth.Passage.common(Depth.Passage.RETURN,game.players[other].position),"both players inside the restored 04 bay on host")
 		if not failures.is_empty(): return
 		collect_stub.rpc_id(other)
 		if not await reported("04"): return
@@ -258,15 +269,18 @@ class Transfer extends Probe:
 	# Neither client is handed a code. The host reads the first three,
 	# the guest approaches the last one backwards round the exchange.
 	func exchange():
-		var hall=Line.centre(0)+Vector3(0,0,7.14)
-		stage(1,hall+Vector3.RIGHT*.51,.0)
-		stage(other,hall+Vector3.LEFT*.51,.0)
+		var hall=Line.centre(0)+Vector3.FORWARD*7.31
+		stage(1,hall+Vector3.LEFT*.464,PI)
+		stage(other,hall+Vector3.RIGHT*.464,PI)
+		if not await open_gate(PHONE): return
 		clockwise.rpc_id(other)
-		if not await cross_wire(0.,1,0.): return
+		if not await cross_wire(PI,1,PI): return
 		var center=Line.centre(1)
+		if not await wait_for(func():return Line.room_index(game.players[other].position)==2,10.):
+			check(false,"guest clears the shared first window"); return
 		if not await listen(1,0): return
-		if not await walk(center+Vector3(5.,0,5.)) or not await listen(1,1): return
-		if not await walk(center+Vector3(5.,0,-5.)) or not await listen(1,2): return
+		if not await walk(center+Vector3(-4.51,0,-4.51)) or not await listen(1,1): return
+		if not await walk(center+Vector3(-4.51,0,4.51)) or not await listen(1,2): return
 		if not await reported("last extension"): return
 		var logbook=marks("ring")
 		check(logbook.lines==Line.code(game.state) and game.world.depth.isolated(game),"players at opposite sides of the glass share four letters")
@@ -277,6 +291,17 @@ class Transfer extends Probe:
 		check(marks("ring").has("closed") and not game.world.depth.isolated(game),"guest's fourth press returns the pair")
 		check(Line.room_index(game.players[other].position)==0 and Line.room_index(game.local_player.position)==0,"both peers on the four-sided floor")
 		check(Depth.File.signed(s) and Depth.File.transcript(s,1).has("measure:patchlog"),"two receipts, one time, no proxy repairs")
+
+	func open_gate(key: String) -> bool:
+		var p=game.local_player
+		var door=game.world.doors[key]
+		var delta=game.world.targets[key].position-p.camera.global_position
+		look(atan2(-delta.x,-delta.z),atan2(delta.y,Vector2(delta.x,delta.z).length()))
+		var ready=await wait_for(func():return not door.locked and p.aim_target()==key and game._near(p,key),4.)
+		if ready and not door.opened: game.request_action("door",key)
+		var opened=ready and await wait_for(func():return door.opened and door.amount>.999,4.)
+		check(opened,"physical doorway "+key)
+		return opened
 
 	func cross_wire(direction: float,section: int,expected: float) -> bool:
 		var p=game.local_player
@@ -305,14 +330,14 @@ class Transfer extends Probe:
 	func clockwise():
 		var p=game.local_player
 		var center=Line.centre(2)
-		var staged=await wait_for(func():return Line.room_index(p.position)==-1 and absf(p.position.z-Line.centre(0).z-7.14)<.22,5.)
-		if not staged or not await cross_wire(.0,1,0.) or not await cross_wire(PI*.5,2,PI*.5):
+		var staged=await wait_for(func():return p.position.distance_to(Line.centre(0)+Vector3(.464,0,-7.31))<.2 and game.world.doors[PHONE].amount>.999,7.)
+		if not staged or not await cross_wire(PI,1,PI) or not await cross_wire(-PI*.5,2,-PI*.5):
 			ack.rpc_id(1,"last extension",false); return
-		if not await walk(center+Vector3(-5.,0,5.)) or not await walk(center+Vector3(-5.,0,-5.)):
+		if not await walk(center+Vector3(4.51,0,-4.51)) or not await walk(center+Vector3(4.51,0,4.51)):
 			ack.rpc_id(1,"last extension",false); return
-		if not await listen(2,2) or not await cross_wire(-PI*.5,1,0.) or not await cross_wire(PI,2,PI*.5):
+		if not await listen(2,2) or not await cross_wire(PI*.5,1,PI) or not await cross_wire(0.,2,-PI*.5):
 			ack.rpc_id(1,"last extension",false); return
-		var arrived=await walk(center+Vector3(-5.,0,-5.)) and await walk(center+Vector3(-5.12,0,0.))
+		var arrived=await walk(center+Vector3(4.51,0,4.51)) and await walk(center+Vector3(4.76,0,0.))
 		ack.rpc_id(1,"last extension",arrived and failures.is_empty())
 
 	@rpc("authority","call_remote","reliable")
@@ -330,37 +355,43 @@ class Transfer extends Probe:
 		check(arrived and marks("ring").has("closed") and not game.world.depth.caught(game.state,p),"first window returns on guest")
 		ack.rpc_id(1,"return call",failures.is_empty())
 
+	func along_queue(bay: int,to: Vector3) -> bool:
+		var p=game.local_player
+		var rail=Windows.place(bay)+Vector3.BACK*3.971
+		var clear=await walk(Vector3(p.position.x,0.,rail.z))
+		var reached=clear and await walk(rail) and await walk(Windows.place(bay)+to)
+		check(reached,"walk the real rail to bay "+str(bay))
+		return reached
+
 	func cross_to(bay: int) -> bool:
 		var p=game.local_player
-		look(-PI*.5)
+		look(PI*.5)
 		Input.action_press("forward")
 		var revision=p.position_revision
-		var crossed=await wait_for(func():return Windows.phase(p.position)>3. and game.world.depth.caught(game.state,p),7.)
+		var crossed=await wait_for(func():return Windows.phase(p.position)<.88 and game.world.depth.caught(game.state,p),7.)
 		Input.action_release("forward")
-		check(crossed and p.position_revision==revision and Windows.phase(p.position)<4.5,"third window continues directly into fourth")
-		if not crossed: return false
-		var reached=await walk(Windows.place(bay)+Windows.MARK)
+		check(crossed and p.position_revision==revision and Windows.phase(p.position)>.27,"west queue continues without a correction")
+		if not crossed or not await along_queue(bay,Windows.MARK): return false
 		look(PI)
-		check(reached,"walk to footprint "+str(1+bay%3))
-		return reached
+		return true
 
 	@rpc("authority","call_remote","reliable")
 	func take_number(entrance: Vector3):
 		if not await wait_for(func():return game.local_player.position.distance_to(entrance)<.2):
 			ack.rpc_id(1,"03",false); return
-		if await cross_to(5):
+		if await cross_to(-2):
 			look(.0)
 			check(await wait_for(func():return marks("refund").get("step",-1)==1,5.),"guest sees their stamp on 03")
 		ack.rpc_id(1,"03",failures.is_empty())
 
 	func returned() -> bool:
 		var u=Windows.phase(game.local_player.position)
-		return marks("refund").has("released") and marks("walks").is_empty() and u>.0 and u<6. and not game.world.depth.refund.bulkhead.disabled
+		return marks("refund").has("released") and marks("walks").is_empty() and u>.222 and u<.81 and not game.world.depth.refund.blind.visible
 
 	@rpc("authority","call_remote","reliable")
 	func last_number():
 		check(await wait_for(func():return marks("refund").get("step",-1)==2,5.),"guest sees host stamp on 02")
-		check(await walk(Windows.place(3)+Windows.MARK),"guest walks back past their partner")
+		if not await along_queue(0,Windows.MARK): ack.rpc_id(1,"01",false); return
 		look(.0)
 		check(await wait_for(returned,6.),"guest sees six bays and the closed end after 01")
 		ack.rpc_id(1,"01",failures.is_empty())
@@ -368,52 +399,134 @@ class Transfer extends Probe:
 	@rpc("authority","call_remote","reliable")
 	func collect_stub():
 		var chute=game.world.depth.refund.feed
-		check(await walk(Windows.END+Vector3.LEFT*1.23),"guest approaches the fourth window on the restored floor")
+		check(await walk(Windows.place(0)+Vector3.BACK*1.734),"guest approaches the fourth window on the restored floor")
 		check(await wait_for(func():return chute.field.collision_layer==4 and chute.original.visible,5.),"04 has a real slip after the fourth press")
 		if failures.is_empty():
 			await pull(Depth.File.FOURTH,func():return marks("refund").has("claimed"))
 			check(await wait_for(func():return not chute.original.visible and chute.duplicate.visible and chute.field.collision_layer==0,4.),"guest sees the inside carbon, cannot take another")
 		ack.rpc_id(1,"04",failures.is_empty())
 
-	# Use both receipts actually earned above, then stage at the approaches
-	# to the two fixtures. The separate contact-printer walk is in Section.
+	func standing(key: String,gap:=1.37) -> Vector3:
+		var item=game.world.targets[key]
+		return Depth.Levels.seated(item.position)+item.front*gap
+
+	# Two receipts actually earned above. Each stage is an approach, never
+	# a forged observation, a key code, or a peer already inside a loop.
 	func counterfoil():
 		var file=game.state.section_file
-		var wall=Depth.Levels.ground(-19.81,-60.)
-		var watch=wall+Vector3.BACK*.58
-		stage(1,wall+Vector3.FORWARD*.48,PI*.5)
-		stage(other,watch,PI*.5)
+		var wall=Depth.File.END+Vector3.BACK*1.566
+		var watch=wall+Vector3.RIGHT*.53
+		stage(1,wall+Vector3.LEFT*.53,0.)
+		stage(other,watch,0.)
 		watch_opening.rpc_id(other,watch)
-		look(PI*.5)
+		look(0.)
 		var ready=await wait_for(func():return file.get("readers",[]).has(1) and file.get("readers",[]).has(other) and game.state.elapsed-file.knock>.93,8.)
 		if not ready: check(false,"both players examined the same seal"); return
-		look(-PI*.5)
+		look(PI)
 		if not await reported("watched opening"): return
-		check(file.has("opened"),"the other witness could keep watching")
+		check(file.has("opened") and game.world.doors.door_survey.amount>.99,"a second witness watches the actual gate open")
+		if not await gallery() or not await shared_reel(): return
 		var id=Depth.File.Admission.holder(game.state)
 		if id not in [1,other]: check(false,"one playout wristband belongs to this pair"); return
 		for peer in [1,other]:
 			var key=Depth.File.KEYS[1] if peer==id else Depth.File.PALM
-			var slot=game.world.targets[key].position
-			stage(peer,Depth.Levels.ground(slot.x,slot.z-1.38),PI)
+			stage(peer,standing(key),0.)
 		desk_remote.rpc_id(other)
 		var signed=await desk_stroke()
 		if not await reported("countersign"): return
 		check(signed and file.get("choice","")=="sign" and not file.has("offer"),"one countersigned receipt on host")
+		check(await wait_for(egress,5.),"both physical return gates unlock on host")
+
+	func egress() -> bool:
+		return not game.world.doors.door_b4_16.locked and not game.world.doors.door_b4_07.locked
 
 	@rpc("authority","call_remote","reliable")
 	func watch_opening(at: Vector3):
 		if not await wait_for(func():return game.local_player.position.distance_to(at)<.25,5.):
 			ack.rpc_id(1,"watched opening",false)
 			return
-		look(PI*.5)
-		var raised=await wait_for(func():return game.state.section_file.has("opened") and game.world.depth.records.panel.position.y> -5.7,11.)
-		ack.rpc_id(1,"watched opening",raised and sin(game.local_player.yaw)>.9)
+		look(0.)
+		var raised=await wait_for(func():return game.state.section_file.has("opened") and game.world.doors.door_survey.amount>.99,11.)
+		var clear=game.clear_line(at+Vector3.UP,at+Vector3(0,1,-3))
+		ack.rpc_id(1,"watched opening",raised and clear and cos(game.local_player.yaw)>.9)
+
+	func doubled() -> Array:
+		return game.world.depth.contact.panes.filter(func(pane):return pane.sheet.visible and pane.film.get_shader_parameter("residual")>.9)
+
+	func gallery() -> bool:
+		var approach=Contact.THRESHOLD+Vector3(-1.38,0,3.)
+		var guest=approach+Vector3.BACK*.431
+		stage(1,approach+Vector3.FORWARD*.431,-PI*.5)
+		stage(other,guest,-PI*.5)
+		if not await open_gate("door_b4_14"): return false
+		read_glass.rpc_id(other,guest)
+		var breaker=Contact.SHUNT+"1"
+		if not await walk(standing(breaker)): return false
+		if not await wait_for(func():return game.world.depth.isolated(game) and marks("walks").size()==2,7.):
+			check(false,"two bodies in gallery"); return false
+		if not await pull(breaker,func():return marks("negative").has("dark")): return false
+		if not await reported("parallax"): return false
+		var film=doubled()
+		if film.size()!=1: check(false,"only one duplicate on the host"); return false
+		var key=film[0].key
+		var i=game.world.depth.contact.targets[key]
+		check((marks("negative").get("offsets",0)&(1<<i))!=0 and not marks("negative").has("clear"),"guest's comparison reaches host before the copper press")
+		if not await walk(film[0].bay+Vector3.BACK*3.) or not await walk(standing(key)): return false
+		if not await pull(key,func():return marks("negative").has("clear")): return false
+		if not await reported("clear gallery"): return false
+		var free=await wait_for(func():return marks("walks").is_empty() and not game.world.depth.isolated(game),6.)
+		check(free and game.state.section_file.has("entered") and not egress(),"clear on host but return gates stay locked before the signature")
+		return free
+
+	@rpc("authority","call_remote","reliable")
+	func read_glass(at: Vector3):
+		var p=game.local_player
+		if not await wait_for(func():return p.position.distance_to(at)<.2 and game.world.doors.door_b4_14.amount>.99,6.):
+			ack.rpc_id(1,"parallax",false); return
+		if not await walk(Contact.THRESHOLD+Vector3(2.4,0,3.)) or not await wait_for(func():return game.state.elapsed-marks("negative").get("dark",INF)>Contact.DEVELOP and doubled().size()==1,12.):
+			ack.rpc_id(1,"parallax",false); return
+		var film=doubled()[0]
+		var i=game.world.depth.contact.targets[film.key]
+		if not await walk(film.bay+Vector3(1.18,0,3.)):
+			ack.rpc_id(1,"parallax",false); return
+		var eye=film.surface-p.camera.global_position
+		look(atan2(-eye.x,-eye.z),atan2(eye.y,Vector2(eye.x,eye.z).length()))
+		var measured=await wait_for(func():return (marks("negative").get("offsets",0)&(1<<i))!=0 and film.film.get_shader_parameter("lateral")>.045,5.)
+		ack.rpc_id(1,"parallax",measured and game.world.depth.caught(game.state,p))
+		var clear=await wait_for(func():return marks("negative").has("clear") and marks("walks").is_empty() and not film.sheet.visible,23.)
+		ack.rpc_id(1,"clear gallery",clear and not game.world.depth.caught(game.state,p))
+
+	func shared_reel() -> bool:
+		var exhibit=Depth.File.October
+		var key=exhibit.TAGS[0]
+		var copy=exhibit.COPIES[0]
+		stage(1,standing(key),PI)
+		stage(other,standing(copy),PI)
+		if not await pull(key,func():return exhibit.reel(game.state,0).has("armed")): return false
+		check(not marks("notices").has(key) and not game.state.section_file.has("choice"),"eighth call at B1 cannot sign a receipt")
+		ninth.rpc_id(other)
+		if not await reported("ninth"): return false
+		var complete=marks("notices").has(key) and exhibit.reel(game.state,0).is_empty()
+		check(complete and Depth.File.transcript(game.state,1).has("measure:"+key),"B4 answer filed against the original on B1")
+		return complete
+
+	@rpc("authority","call_remote","reliable")
+	func ninth():
+		var exhibit=Depth.File.October
+		var key=exhibit.COPIES[0]
+		var machine=game.world.depth.records.machines[1]
+		var ready=await wait_for(func():return game.local_player.position.distance_to(standing(key))<.24 and exhibit.reel(game.state,0).has("armed") and machine.last_count==8,6.)
+		if not ready or not await pull(key,func():return exhibit.reel(game.state,0).has("finish")):
+			ack.rpc_id(1,"ninth",false); return
+		check(not marks("notices").has(exhibit.TAGS[0]),"receipt waits for the remote answer")
+		var heard=await wait_for(func():return machine.last_count==9 and marks("notices").has(exhibit.TAGS[0]),6.)
+		ack.rpc_id(1,"ninth",heard and failures.is_empty())
 
 	@rpc("authority","call_remote","reliable")
 	func desk_remote():
 		var signed=await desk_stroke()
-		ack.rpc_id(1,"countersign",signed and failures.is_empty())
+		var open=await wait_for(egress,5.)
+		ack.rpc_id(1,"countersign",signed and open and failures.is_empty())
 
 	func desk_stroke() -> bool:
 		var p=game.local_player
@@ -424,6 +537,8 @@ class Transfer extends Probe:
 		var visible=await wait_for(func():return glass.impression==int(mine) and glass.mist.visible and glass.names[0].text==Depth.File.October.resident(game.state),6.)
 		check(visible,"viewer-specific pane, shared public name")
 		var key=Depth.File.KEYS[1] if mine else Depth.File.PALM
+		if not await wait_for(func():return p.position.distance_to(standing(key))<.22,5.):
+			check(false,"assigned station "+key); return false
 		var offset=game.world.targets[key].position-p.camera.global_position
 		look(atan2(-offset.x,-offset.z),atan2(offset.y,Vector2(offset.x,offset.z).length()))
 		if not await wait_for(func():return not p.station_latched and p.aim_target()==key and game._near(p,key),4.):

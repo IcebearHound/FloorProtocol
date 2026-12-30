@@ -18,18 +18,24 @@ const Retry=preload("res://scripts/campaign/facility_retry.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const SlidingDoor=preload("res://scripts/sliding_door.gd")
 const Counterfoil=preload("res://scripts/campaign/safe07_underprint.gd")
+const Address=preload("res://scripts/campaign/section_relocation.gd")
 const Print=preload("res://scripts/campaign/transfer_print.gd")
 const Band=preload("res://scripts/campaign/replacement.gd")
-const TARGETS={"supply_campaign":{"pos":Vector3(21,1.05,6),"title":"B-07 保管箱 · 按住 E 取回原物"},"campaign_manifest":{"pos":Vector3(-17,1.25,-6),"title":"转运原始名单 · 按住 E 核对"},"campaign_service":{"pos":Vector3(9,1.3,-58.4),"title":"备用维护出口 · 按住 E 联络接应"},"campaign_neighbor":{"pos":Vector3(12,1.25,17),"title":"同车邻居 · 按住 E 联系支援"}}
+# Each reach is authored relative to a surveyed fitting, not the floor origin.
+const TARGETS={
+	"supply_campaign":"deposit",
+	"campaign_manifest":"manifest",
+	"campaign_service":"fallback",
+	"campaign_neighbor":"neighbor"
+}
 
 func setup():
 	if DisplayServer.get_name()!="headless":
 		preload("res://scripts/campaign/night_uniform.gd").prepare()
 	scene=load("res://scenes/campaign_facilities.tscn").instantiate(); game.world.add_child(scene)
-	for prop in scene.get_children():
-		if prop is Node3D: prop.position=preload("res://scripts/campaign/safe07_levels.gd").place(prop.position)
-	# No floating instruction over the desk, phone or hatch.
-	for label in scene.find_children("*","Label3D",true,false): label.hide()
+	for key in TARGETS:
+		var prop=scene.get_node(key)
+		prop.global_transform=game.world.layout.frames[TARGETS[key]].global_transform*prop.transform
 	landing=preload("res://scripts/campaign/facility_dispatch.gd").new()
 	scene.add_child(landing); landing.build(chapter)
 	custody=preload("res://scripts/campaign/facility_custody.gd").new()
@@ -37,11 +43,11 @@ func setup():
 	medical=game.world.terminals.medical_station.cabinet
 	medical.enter_shift()
 	var desk=preload("res://scripts/campaign/transfer_desk.gd").new()
-	scene.add_child(desk); desk.build(game,scene)
+	scene.add_child(desk); desk.build(game)
 	transfer_print=desk.photo
 	for key in TARGETS:
 		var area=scene.get_node(key)
-		game.world.targets[key]={"area":area,"position":area.global_position,"title":TARGETS[key].title}
+		game.world.targets[key]={"area":area,"position":area.global_position,"title":area.get_meta("title")}
 	game.world.targets.campaign_manifest["reach"]=2.15
 	if game.authority:
 		project_bands()
@@ -104,20 +110,20 @@ func hold(p,key: String,delta: float) -> bool:
 			var finding="转运名单核对完毕，%s 条证据已归档。"%chapter.public.evidence.size()
 			if chapter.public.evidence.has("morning_bowl"): finding=Band.label(game.state)+"　08:20 的碗底已经有圈了。"
 			elif chapter.public.evidence.has("morning_stub"): finding=Band.label(game.state)+"　另一半餐票，撕口对上了。"
-			game.broadcast_sound("record",TARGETS.campaign_manifest.pos)
+			game.broadcast_sound("record",game.world.targets.campaign_manifest.position)
 			game.broadcast(finding,3.8)
 	elif key=="campaign_neighbor":
 		if game.state.get("campaign_help",false): game.notify_player(p.peer_id,"邻居已经完成这次支援，物资留在 B-07。",4); return true
-		if chapter.public.saved_neighbors.is_empty(): game.notify_player(p.peer_id,"这里没有你曾接纳的熟人。备用出口的资料仍可从档案室取得。",5); return true
+		if chapter.public.saved_neighbors.is_empty(): game.notify_player(p.peer_id,"这里没有你曾接纳的熟人。转运原件仍在 B1 交档厅的 02 复核窗。",5); return true
 		game.state.campaign_help=true; game.state.remaining+=60+15*chapter.public.saved_neighbors.size()
 		game.task_complete("联系邻居支援",p.peer_id)
 		game.state.containers.supply_campaign.items.aid=mini(10,game.state.containers.supply_campaign.items.aid+chapter.public.saved_neighbors.size())
 		game.broadcast("邻居接通了后方，接应会多等一会儿。急救用品已放进 B-07。",8)
 	elif key=="campaign_service":
-		if not route_ready(): game.notify_player(p.peer_id,"维护路线需要：恢复主配电、完成泵房隔离与泄压并重启旁路、在档案室核对转运名单。",8); return true
+		if not route_ready(): game.notify_player(p.peer_id,"维护路线需要：恢复主配电、完成泵房隔离与泄压并重启旁路、在 B1 的 02 复核窗核对转运名单。",8); return true
 		for ally in game.players.values():
-			if ally.captured or ally.downed or ally.death_until>game.state.elapsed or ally.position.distance_to(game.world.targets.campaign_service.position)>7:
-				game.notify_player(p.peer_id,"接应已经核实。先救回并叫齐所有同伴，在泵房维护口集合。",6); return true
+			if ally.captured or ally.downed or ally.hidden or ally.death_until>game.state.elapsed or Passage.lane(game.state,ally)>=0 or game.world.layout.at(ally.position).id!="fallback":
+				game.notify_player(p.peer_id,"接应已核实。请救回同伴，全员到 B3 备用出口的红电话旁集合。",6); return true
 		game.state.campaign_route="maintenance"; chapter.model.data.route="maintenance"
 		game.subway.begin()
 		game.task_complete("从维护出口撤至站台",p.peer_id)
@@ -136,8 +142,12 @@ func can_record_rolling_party() -> bool:
 
 func player_record(p) -> Dictionary:
 	var record={"counts":p.supplies.duplicate(true),"tape_ids":p.inventory.tape_ids.duplicate(),"equipped":p.inventory.equipped}
+	record["section_revision"]=Address.V
 	var lane=Passage.lane(game.state,p)
 	if lane>=0: record["walk"]=lane
+	if lane==Passage.STAFF:
+		var steps=game.state.imprints.sounding.readers.get(p.peer_id,{})
+		if not steps.is_empty(): record["steps"]=steps.duplicate()
 	if p.hidden: record["shelter"]=game.expedition.cabinets.save(p)
 	# On disconnect the actor leaves with the peer, but the clock keeps
 	# running. Only its owner can resume the unspent time on a new peer ID.
@@ -272,20 +282,20 @@ func restore_member(id: int,token: String,live_reconnect: bool=false) -> bool:
 		var xyz=record.get(key,[])
 		if xyz.size()==3: p.set(key,Vector3(xyz[0],xyz[1],xyz[2]))
 	if not game.subway.active():
-		var plant=preload("res://scripts/campaign/safe07_plant.gd")
-		if p.hidden: p.hide_return=plant.safe_return(p.hide_return)
-		var lane=int(record.get("walk",-1))
-		if lane>=0 and lane<Passage.BOOKS.size() and game.state.get("imprints",{}).has(Passage.BOOKS[lane]):
-			Passage.enter(game.state,p,lane)
-		else:
-			p.position=plant.safe_return(p.position)
-			landing.clear_threshold(p)
+		Address.restore(game,p,record)
+		var lane=Passage.lane(game.state,p)
+		if lane==Passage.STAFF and record.has("steps"):
+			game.state.imprints.sounding.readers[id]=record.steps.duplicate()
+		if lane<0 and not p.hidden: landing.clear_threshold(p)
 	# Disconnect releases a locker for other players. Do not put a reconnecting
 	# player inside an occupied locker or in the obsolete region of a prior act.
 	if p.hidden: game.expedition.cabinets.restore(p,record)
 	if game.subway.active() and not game.subway.contains(Vector2(p.position.x,p.position.z)):
 		p.position=Vector3(-5,0,43); p.hidden=false; p.hide_key=""; p.captured=false; p.death_until=0
 	p.target_pos=p.position; p.last_safe=p.position; p.velocity=Vector3.ZERO; p.position_revision+=1
+	p.target_yaw=p.yaw; p.face_yaw(p.yaw)
+	if p.camera: p.camera.rotation.x=p.pitch
+	p.reset_physics_interpolation()
 	return true
 
 func remap_peers(saved: Dictionary,explicit_mapping: Dictionary={}):
@@ -306,14 +316,17 @@ func remap_peers(saved: Dictionary,explicit_mapping: Dictionary={}):
 		var carrier_record=chapter.model.data.get("facility_players",{}).get(token,{})
 		lane=int(carrier_record.get("walk",-1))
 		var xyz=carrier_record.get("position",[])
-		if xyz.size()==3: saved.case_pos=Vector3(xyz[0],xyz[1],xyz[2])
+		if xyz.size()==3:
+			saved.case_pos=Vector3(xyz[0],xyz[1],xyz[2])
+			if saved.get("metro",{}).get("stage","floor")=="floor":
+				saved.case_pos=Address.retained(carrier_record,saved.case_pos)
 	# Remapping may have just turned a missing carrier into a ground
 	# dossier. Resolve its stop after, not before, restoring that position.
 	if saved.get("case_ground",false) and saved.get("case_pos") is Vector3 and saved.get("metro",{}).get("stage","floor")=="floor":
 		saved.case_pos=preload("res://scripts/campaign/safe07_lost_property.gd").case_stop(saved.case_pos,lane)
 	for key in ["case_carrier","case_last_owner","mimic_target","mimic_execution_target"]:
 		if saved.has(key): saved[key]=mapping.get(int(saved[key]),0)
-	for key in ["monitor_marks","monitor_ping_next","lamp_tests","grip"]:
+	for key in ["monitor_marks","monitor_ping_next","grip"]:
 		if not saved.get(key) is Dictionary: continue
 		var mapped={}
 		for id in saved[key]:
@@ -353,17 +366,15 @@ func remap_peers(saved: Dictionary,explicit_mapping: Dictionary={}):
 func _restore_door_poses():
 	# The save stores target booleans only. Resolve those to the original
 	# settled geometry before the restored player can interact or be moved.
+	SlidingDoor.set_locks(game.world,game.state)
 	var saved_flags: Variant=game.state.get("doors")
 	var live_flags={}
 	for key in game.world.doors:
 		var door: Dictionary=game.world.doors[key]
 		var opened: Variant=saved_flags.get(key) if saved_flags is Dictionary else null
-		if opened is bool and not door.locked:
-			door.opened=opened
-			door.amount=1.0 if opened else 0.0
-			SlidingDoor.tick(door,0.0)
-		# Replicate only real doors and their actual targets, including locks and
-		# missing/legacy entries, through the existing boolean world snapshot.
+		door.opened=opened is bool and opened and not door.locked
+		door.amount=1.0 if door.opened else 0.0
+		SlidingDoor.tick(door,0.0)
 		live_flags[key]=door.opened
 	game.state["doors"]=live_flags
 	var lock=preload("res://scripts/campaign/safe07_airlock.gd")
@@ -413,6 +424,7 @@ func restore() -> bool:
 		restore_member(id,token)
 	game.director.update_case_target()
 	if game.subway.active(): game.subway.set_enabled(true); game._build_navigation()
+	elif game.world.depth: game.world.depth.spans.sync(game)
 	# Loading a review point is not a fresh discovery on the new branch.
 	var origin=Review.section(game.state)
 	if not origin.is_empty() and chapter.model.save_path.ends_with(Review.Files.COPY):
@@ -422,7 +434,7 @@ func restore() -> bool:
 func _process(delta: float):
 	if game.phase!="playing" or not chapter.enabled or chapter.active: return
 	chapter.phone_facility.tick(delta)
-	if game.world.targets.has("campaign_service"): game.world.targets.campaign_service.title=TARGETS.campaign_service.title+(" · 可集合撤离" if route_ready() else " · 需供电、泵房旁路和转运名单")
+	if game.world.targets.has("campaign_service"): game.world.targets.campaign_service.title=str(game.world.targets.campaign_service.area.get_meta("title"))+(" · 可集合撤离" if route_ready() else " · 需供电、泵房旁路和转运名单")
 	if game.authority and not game.solo_clock_held():
 		save_clock+=delta
 		cooldown=maxf(0.,cooldown-delta)

@@ -7,14 +7,14 @@ const PUNCH="records/punch"
 const ROWS=[0,222,432,646,853,1063,1268,1536]
 const KEYS=[1,210,420,628,837,1045,1253]
 enum { EXEMPT=6, FINISHED, PENDING, COPIED, MISSING, RESET, BLANK, DISPLAY }
-const TEAL=Color("38685f")
+const TEAL=Color("384e75")
 const PALE=Color("ede0b8")
-const FRAME=Color("142722")
-const METAL_EDGE=Color("b0b5a3")
+const FRAME=Color("161d2a")
+const METAL_EDGE=Color("b7b9c1")
 const MINT=Color("77efc9")
 const AMBER=Color("ffc161")
 const COOL=Color("ff8350")
-const STANDBY=Color("50645c")
+const STANDBY=Color("58627a")
 var dies={}
 var lenses={}
 var panels={}
@@ -98,7 +98,7 @@ func fit(label: Label3D,index: int,note: bool,switches: Dictionary):
 		panel.field=Press.face(body,Vector3(0,-.010,.001),Vector2(.389,.199),SERVICE,stock_rect(BLANK),Basis.IDENTITY,.32)
 		panel.status=Press.face(body,Vector3.ZERO,Vector2(.209,.081),SERVICE,stock_rect(PENDING))
 		ink.position=Vector3(0,-.010,.0025)
-		ink.modulate=Color("202e2b")
+		ink.modulate=Color("1b2337")
 		ink.pixel_size=(.049 if index%2==0 else .039)/48.
 	else:
 		Press.face(body,Vector3(0,.161,.001),Vector2(.362,.1),SERVICE,stock_rect(index))

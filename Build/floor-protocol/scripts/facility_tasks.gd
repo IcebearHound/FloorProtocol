@@ -12,12 +12,12 @@ const EXTRA_TIME=60
 const CLEAN_TIME=120
 
 const JOBS={
-	"facility_office":{"title":"办公终端 · 提取通信授权", "pos":Vector3(-11,1.4,-33.7),"duration":5.0,"required":true},
-	"facility_cold":{"title":"医务冷链 · 校准温控探头", "pos":Vector3(12.0,1.35,-34.5),"duration":5.0,"required":true},
-	"facility_inlet":{"title":"泵房进水阀 · 关闭隔离", "pos":Vector3(3.4,1.3,-55.76),"duration":3.0,"required":true},
-	"facility_outlet":{"title":"泵房泄压阀 · 排出滞留气体", "pos":Vector3(10.4,1.3,-55.76),"duration":4.0,"required":true},
-	"facility_dense":{"title":"密集库 · 核对封存目录", "pos":Vector3(-10.14,1.46,-44.4),"duration":6.0,"required":false},
-	"facility_hub":{"title":"观察厅 · 校准监控基准", "pos":Vector3(-4.51,1.46,-12.86),"duration":5.0,"required":false}
+	"facility_office":{"title":"办公终端 · 提取通信授权", "pos":Vector3(27.21,1.454,-15.697),"duration":5.0,"required":true},
+	"facility_cold":{"title":"医务冷链 · 校准温控探头", "pos":Vector3(-20.306,-2.857,-14.753),"duration":5.0,"required":true},
+	"facility_inlet":{"title":"泵房进水阀 · 关闭隔离", "pos":Vector3(21.115,-7.057,-10.0),"duration":3.0,"required":true},
+	"facility_outlet":{"title":"泵房泄压阀 · 排出滞留气体", "pos":Vector3(38.885,-7.057,-10.0),"duration":4.0,"required":true},
+	"facility_dense":{"title":"密集库 · 核对封存目录", "pos":Vector3(-34.121,1.429,-8.733),"duration":6.0,"required":false},
+	"facility_hub":{"title":"观察厅 · 校准监控基准", "pos":Vector3(0.,1.429,-1.22),"duration":5.0,"required":false}
 }
 const DEPENDENCIES={"relay_office":["facility_office"],"relay_ward":["facility_cold"],"relay_pump":["facility_inlet","facility_outlet"]}
 

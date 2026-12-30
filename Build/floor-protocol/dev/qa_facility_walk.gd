@@ -7,6 +7,7 @@ var guide
 var meters=0.
 var start=0.
 var previous=Vector3.ZERO
+var public_decks=[]
 
 func face(pos: Vector3):
 	var delta=pos-p.camera.global_position
@@ -16,10 +17,15 @@ func face(pos: Vector3):
 
 func here() -> Vector2: return Vector2(p.position.x,p.position.z)
 func stopped() -> bool:
-	return p.captured or p.downed or p.death_until>game.state.elapsed or game.phase!="playing" or game.state.elapsed-start>300
+	# The dispatch now runs B1 → B3 → B1 → B3 before boarding.
+	# Respect the live round clock and cap extensions at one hard shift.
+	return p.captured or p.downed or p.death_until>game.state.elapsed or game.phase!="playing" or game.state.remaining<=0. or game.state.elapsed-start>720.
 
 func advance():
 	await physics_frame
+	if not game.subway.active() and game.world.depth and not game.world.depth.caught(game.state,p):
+		var level=Grades.number(p.position)
+		if level not in public_decks and absf(p.position.y-Grades.datum(level))<.1: public_decks.append(level)
 	# Do not count the station handoff or train motion as walking.
 	if p.position.distance_to(previous)<.5 and not game.subway.frozen(): meters+=p.position.distance_to(previous)
 	previous=p.position
@@ -44,16 +50,16 @@ func clear_return() -> bool:
 	# carry a sprinting visitor past the new west turning apron.
 	for action in ["forward","sprint","crouch"]: Input.action_release(action)
 	for i in 9: await advance()
-	var leg=Grades.flight(here()).get("tag",-1)
+	var leg=Grades.flight(p.position).get("tag",-1)
 	if not check(leg in [0,1] and depth.caught(game.state,p),"interlock holds on the approach flight"): return false
 	var bank=depth.folds.manifold.banks[leg]
 	var centre=bank.sheet.global_transform*Vector3(0.,0.,1.133)
 	var aim=Vector2(centre.x,centre.z)
-	if not await platform_step(Vector2(aim.x,here().y)): return false
+	if not await platform_step(Vector2(aim.x+1.46,aim.y)): return false
 	if not await platform_step(aim): return false
 	for stroke in 2:
 		var display=depth.reading(game.state,p)
-		if display.is_empty(): break
+		if not check(display.size()>=2 and display[0].begins_with("中间平台"),"read manifold from the shared landing"): return false
 		var rising=display[1].ends_with("水位未齐")
 		var notice=bank.sheet.global_transform*Vector3(.0,1.789,.14)
 		for i in 11: face(notice); await advance()
@@ -79,66 +85,84 @@ func clear_return() -> bool:
 		if not check(depth.reading(game.state,p)!=display,"water responds to "+key): return false
 	return check(not depth.caught(game.state,p) and not stopped(),"water levels agree before leaving the landing")
 
+func brake():
+	for action in ["forward","sprint","crouch"]: Input.action_release(action)
+
 func approach(key: String) -> bool:
-	var point=game.world.targets[key].position
-	var next=0.; var stuck=0.; var marker=here()
-	var direction=Vector2.ZERO
+	var point: Vector3=game.world.targets[key].position
+	var next=0.; var stuck=game.state.elapsed; var marker=p.position
+	var direction=point
+	var door=""
 	while not stopped():
-		if game.world.depth:
-			var dial=game.world.depth.reading(game.state,p)
-			if not dial.is_empty() and dial[0].begins_with("中间平台"):
-				if not await clear_return(): return false
-				next=.0; stuck=game.state.elapsed; marker=here()
+		if game.world.depth and game.world.depth.enclosure(game.state,p)=="valve":
+			if not await clear_return(): return false
+			next=0.; stuck=game.state.elapsed; marker=p.position
 		var now=game.state.elapsed
-		var dist=here().distance_to(Vector2(point.x,point.z))
+		if marker.distance_to(p.position)>.25: stuck=now; marker=p.position
+		var interlocked=door in Interlock.RAIL and game.state.has(Interlock.RAIL[door])
+		if now-stuck>(6. if interlocked else 3.5):
+			print("STUCK ",key," ",p.position," nav ",direction," head ",guide.route_points.slice(0,6)," aim ",p.aim_target()," threshold ",door," blocked ",game.ui_block)
+			break
 		if guide.in_reach(p,key,3.):
-			Input.action_release("forward"); Input.action_release("sprint")
-			for i in 12: face(point); await advance()
-			if p.aim_target()==key and game._near(p,key): return true
+			brake()
+			for i in 10: face(point); await advance()
+			var allowed=key!="reception" or game.reception.reachable(p)
+			if key=="campaign_service": allowed=game.world.layout.at(p.position).id=="fallback"
+			if allowed and p.aim_target()==key and game._near(p,key): return true
+			next=0.
 		if now>=next:
 			guide.refresh()
 			if guide.selected!=key:
 				print("TRACK CHANGE ",key," -> ",guide.selected)
-				return false
-			guide.update_route()
-			if guide.route_points.size()>1:
-				direction=guide.route_points[mini(2,guide.route_points.size()-1)]
-			else: direction=Vector2(point.x,point.z)
-			if marker.distance_to(here())>.25: stuck=now; marker=here()
-			if stuck==0: stuck=now
-			if now-stuck>(5.8 if game.state.has("airlock") else 3.):
-				print("STUCK ",key," ",p.position," nav ",direction," head ",guide.route_points.slice(0,6)," aim ",p.aim_target()," blocked ",game.ui_block)
 				break
-			next=now+.16
-		face(Grades.ground(direction.x,direction.y)+Vector3.UP*1.3)
-		await advance()
-		var door=p.aim_target()
-		if door.begins_with("door_") and not game.world.doors[door].opened and p.position.distance_to(game.world.targets[door].position)<3.55:
-			Input.action_release("forward")
-			var relay=game.state.get("airlock",{})
-			if door in Interlock.RAIL and not relay.is_empty():
-				# A parked observer can see the other pair before equalisation.
-				# Let the active stroke finish; E here requests a reversal.
-				if relay.phase!=Interlock.LEAVE:
+			guide.update_route()
+			var path=guide.route_points
+			door=guide.turns.threshold
+			direction=guide.waypoint
+			# Follow a short tread-by-tread leg around the centre glass.
+			# A 2D projection can cut directly to the landing below us.
+			if door.is_empty() and path.size()>1:
+				var i=mini(2,path.size()-1)
+				if i>1 and not guide.turns.walkable(p.get_world_3d().direct_space_state,p.position,path[i]): i=1
+				direction=path[i]+Vector3.UP*1.3
+			next=now+.13
+		if not door.is_empty() and game._near(p,door):
+			var leaf=game.world.doors[door]
+			if not leaf.opened or leaf.amount<.78:
+				brake()
+				for tick in 5: face(game.world.targets[door].position); await advance()
+				# The active pressure pair opens its far leaf automatically.
+				# Pressing E again here can request a reversal.
+				var waiting=door in Interlock.RAIL and game.state.has(Interlock.RAIL[door])
+				if not waiting and not leaf.opened and p.aim_target()==door and game._near(p,door):
+					await tap(KEY_E)
+					print("DOOR ",door," ",leaf.opened)
+				if waiting or leaf.opened or p.aim_target()==door:
+					next=0.
 					continue
-			await tap(KEY_E)
-			print("DOOR ",door," ",game.world.doors[door].opened)
-			for i in 24: await advance()
-			next=0.
-			continue
-		var part=fmod(game.state.elapsed,48.)
-		if game.state.rules.has("bell") and part>39.3 and part<44.1: Input.action_release("forward"); stuck=now
-		else: Input.action_press("forward")
-		if absf(p.position.z+16)<1.5 and absf(p.position.x)<2: Input.action_press("crouch")
-		else: Input.action_release("crouch")
-		if dist>3.5: Input.action_press("sprint")
-		else: Input.action_release("sprint")
-	Input.action_release("forward"); Input.action_release("sprint")
+		var part=fmod(now,48.)
+		if game.state.rules.has("bell") and part>39.3 and part<44.1:
+			brake(); stuck=now
+		else:
+			face(direction)
+			var gap=p.position-game.world.layout.GATE
+			if absf(gap.y)<1.84 and absf(gap.x)<1.9 and absf(gap.z)<1.6: Input.action_press("crouch")
+			else: Input.action_release("crouch")
+			Input.action_press("forward")
+			if p.position.distance_to(point)>3.5 and Grades.flight(p.position).is_empty() and (door.is_empty() or p.position.distance_to(direction)>4.): Input.action_press("sprint")
+			else: Input.action_release("sprint")
+		await advance()
+	brake()
 	return false
 
 func travel(key: String) -> bool:
 	guide.refresh()
 	if not check(guide.selected==key,"track "+key+" / "+guide.selected): return false
+	# The nearer rack can change when crossing the west landing. Select
+	# the original job explicitly, just as a traveller can on the compass.
+	if key in ["supply_6","supply_9"] and game.storage.sealed_fuse("supply_6") and game.storage.sealed_fuse("supply_9"):
+		await tap(KEY_BRACKETRIGHT); await tap(KEY_BRACKETLEFT)
+		if not check(guide.manual_target==key and guide.selected==key,"pin first tube "+key): return false
 	var ok=await approach(key)
 	print("WALK ",key," ",p.position," at ",game.state.elapsed," m ",meters," health ",p.health," exposure ",p.exposure)
 	if not ok: await floor_test.shot("failed-"+key)
@@ -176,12 +200,15 @@ func reach_power(maintenance: bool) -> bool:
 	var chooser=c.panel_body.find_child("FacilityRouteSwitch",true,false)
 	if not check(is_instance_valid(chooser) and chooser.is_visible_in_tree(),"R opens floor plan"): return false
 	if guide.prefer_maintenance!=maintenance:
-		chooser.pressed.emit(); await floor_test.wait(.3)
+		await click(chooser); await floor_test.wait(.3)
+	if not check(guide.prefer_maintenance==maintenance,"chose the requested route on the plan"): return false
 	await tap(KEY_R)
+	if game.state.rules.has("light") and p.effective_flashlight(): await tap(KEY_F)
 	for slot in 2:
 		guide.refresh()
-		if not check(guide.selected.begins_with("supply_"),"tube "+str(slot)): return false
+		if not check(guide.selected==["supply_9","supply_6"][slot],"tube "+str(slot)): return false
 		if not await operate(guide.selected,2.): return false
+		if not check(public_decks==[1,2,3] and Grades.number(p.position)==3,"walk B1 to B3 via the B2 landing"): return false
 		if not check(p.inventory.amount("fuse",p)==slot+1,"fuse in pack"): return false
 	if not await travel("power"): return false
 	for i in 3:

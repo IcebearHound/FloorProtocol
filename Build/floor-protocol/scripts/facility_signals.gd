@@ -26,7 +26,7 @@ static func signals(g,p) -> Array:
 	var phase=fmod(float(s.elapsed),48.)
 	if (s.rules.has("bell") and phase>=36 and phase<44) or g.is_yellow():
 		var room=g.world.layout.at(p.position)
-		var hall=room.ch==0 and room.id!="elevator"
+		var hall=room.hall
 		if g.is_yellow() and hall:
 			var on=p.effective_flashlight()
 			alerts.append(["light","F   关闭手电" if on else "黄灯",STOP if on and phase>=32. else WAIT if on else SAFE,39.-phase,9.])

@@ -3,8 +3,11 @@ extends RefCounted
 ## round state, never an animation queue, RPC, or a second set of locks.
 const Air=preload("res://scripts/campaign/safe07_airlock.gd")
 const Census=preload("res://scripts/campaign/safe07_census.gd")
-const WINDOW=Vector3(-12.21,.055,-16.89)
-const CABINET=Vector3(-14.155,-.499,-12.473)
+# Director.observing expects feet under the sight point. The visitor
+# side of the 01 speaker grille faces the public reference drawer.
+const WINDOW=Vector3(-20.314,.113,-.571)
+const CABINET=Vector3(-21.327,-.747,3.74)
+const OCTAGON=Vector3(0.,0.,-4.359)
 const PATTERN=2.58
 
 static func awake(s: Dictionary,p) -> bool:
@@ -30,15 +33,17 @@ static func tick(game):
 	var s=game.state
 	if not s.has("imprints"): s["imprints"]={}
 	var book=s.imprints
-	var cycle=s.get("airlock",{})
 	Census.weigh(game)
-	# The first impression and the return weigh-in belong to distinct
-	# pressure strokes. No second extension during a saved equalisation.
-	if cycle.get("phase",Air.IDLE)==Air.BALANCE and not cycle.has("hold") and cycle.until-s.elapsed>Air.SEALED-.08:
-		var returning=Census.returning(s)
+	# Never count the two lanes as one party. A returning group can hear
+	# its own roll call while a new group sees wet tracks next door.
+	for entry in [Air.A,Air.C]:
+		var cycle=s.get(Air.RAIL[entry],{})
+		if cycle.get("phase",Air.IDLE)!=Air.BALANCE or cycle.has("hold") or cycle.until-s.elapsed<=Air.SEALED-.08: continue
+		var returning=entry==Air.C
+		if returning and not Census.returning(s): continue
+		if not returning and book.has("tracks"): continue
 		for p in game.players.values():
-			if not returning and book.has("tracks"): break
-			if not awake(s,p) or not Air.inside(p.position) or not calm(s,p): continue
+			if not awake(s,p) or not Air.inside(p.position,entry) or not calm(s,p): continue
 			cycle["hold"]=Census.HOLD if returning else PATTERN
 			cycle.until=s.elapsed+cycle.hold
 			if returning:
@@ -54,20 +59,26 @@ static func tick(game):
 	var observing=false
 	var witness
 	for p in game.players.values():
-		if not awake(s,p): continue
+		if not awake(s,p) or absf(p.position.y)>.71: continue
 		var place=Vector2(p.position.x,p.position.z)
-		if Rect2(-7.8,-12.9,13.7,13.93).has_point(place):
-			# Deliberately sample the pane, not a point beyond a solid
-			# collider. The chair waits for the LAST observer to look away.
-			var near=Vector3(-1.,0.,-6.).direction_to(p.position)
-			var face=Vector3(-1.,-.14,-6.)+near*(1.397/maxf(.1,maxf(absf(near.x),absf(near.z))))
+		if Rect2(-12.,-10.,24.,12.).has_point(place):
+			# Sample the octagonal face the observer can actually see. On
+			# the staff side the same test is made from inside the glass.
+			var ray=OCTAGON.direction_to(p.position)
+			ray.y=0.
+			var projection=0.
+			for turn in 4:
+				projection=maxf(projection,absf(ray.dot(Vector3.BACK.rotated(Vector3.UP,turn*PI*.25))))
+			var dist=p.position.distance_to(OCTAGON)
+			var face=OCTAGON+ray*(3.172/maxf(.1,projection)) if projection*dist>3.09 else OCTAGON
+			face.y=-.135
 			if game.director.observing(p,face):
 				watching=true
 				if not book.has("well") and calm(s,p):
 					enter(s,p,"well",5.48)
 					return
 			elif book.has("well") and not book.has("turned"): witness=p
-		elif Rect2(-20.38,-18.84,8.33,7.19).has_point(place):
+		elif Rect2(-24.,-1.,6.,6.).has_point(place):
 			var at_window=game.director.observing(p,WINDOW)
 			if at_window: observing=true
 			if not calm(s,p): continue

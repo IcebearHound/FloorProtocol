@@ -39,7 +39,7 @@ func fit(riser: Node3D,id: int,field: NoiseTexture2D):
 	skin.shader=RUNOFF
 	skin.set_shader_parameter("eddies",field)
 	skin.set_shader_parameter("volume",.0)
-	skin.set_shader_parameter("drop_m",L.RISE if leg==W.MAIN else L.HALF)
+	skin.set_shader_parameter("drop_m",L.RISE)
 	surveyed=Node3D.new()
 	surveyed.name="SurveyedWater"
 	surveyed.hide()
@@ -60,13 +60,9 @@ func prepare():
 	course.build(leg)
 	length_m=course.length_m
 	inlet_m=course.foot_m+.32
-	if leg==W.WEST: inlet_m+=length_m
 	skin.set_shader_parameter("course_m",length_m)
 	section=course.mesh(false)
-	var last=add_sheet(surveyed,course.mesh(true,leg==W.MAIN),1)
-	if leg==W.WEST:
-		add_sheet(surveyed,course.mesh(false,true),1)
-		last.position=Vector3(L.SHAFT_SPAN,-L.HALF,0.)
+	add_sheet(surveyed,course.mesh(true,true),1)
 
 func add_sheet(parent: Node3D,surface: ArrayMesh,layer: int) -> MeshInstance3D:
 	var part=MeshInstance3D.new()

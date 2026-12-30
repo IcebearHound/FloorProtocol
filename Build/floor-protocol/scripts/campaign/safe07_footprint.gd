@@ -1,23 +1,6 @@
 extends RefCounted
-## Read the same solid geometry a character collides with. Coordinates in
-## the two buildings are local metres, never campaign-world coordinates.
+## Diagram marks from the section survey, in local plan metres.
 const INK={"wall":Color("aebed3"),"seat":Color("495f86"),"counter":Color("7288b1")}
-
-static func scan(root: Node3D) -> Array:
-	var details=[]
-	if not is_instance_valid(root): return details
-	var frame=root.global_transform.affine_inverse()
-	for piece in root.find_children("*","CollisionShape3D",true,false):
-		if not piece.has_meta("safe07_plan"): continue
-		var extent: Vector3
-		if piece.shape is CylinderShape3D:
-			var diameter=piece.shape.radius*2.
-			extent=Vector3(diameter,piece.shape.height,diameter)
-		elif piece.shape is BoxShape3D: extent=piece.shape.size
-		else: continue
-		var box=frame*piece.global_transform*AABB(-extent*.5,extent)
-		details.append([Vector2(box.position.x,box.position.z),Vector2(box.size.x,box.size.z),piece.get_meta("safe07_plan")])
-	return details
 
 static func tank(canvas: Control,at: Vector2,r: float):
 	canvas.draw_circle(at,r,Color("182b4b"),true,-1.,true)

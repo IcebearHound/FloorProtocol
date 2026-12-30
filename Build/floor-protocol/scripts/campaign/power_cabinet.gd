@@ -17,11 +17,11 @@ const BEDS=[
 ]
 const BREAKERS=[Rect2i(623,773,292,241),Rect2i(924,773,295,241),Rect2i(1227,773,301,241)]
 const AMBER=Color("ffac45")
-const STEEL=Color("627269")
+const STEEL=Color("647490")
 const ALERT=Color("ff5430")
 const BONE=Color("ddd1ad")
 const ON=Color("8dffca")
-const DARK=Color("101716")
+const DARK=Color("111723")
 var status: Vfd
 var fires=[]
 var windows=[]
@@ -89,15 +89,14 @@ func lamp(mat: StandardMaterial3D,color: Color,energy: float):
 func install(g):
 	name="Switches_power"
 	g.world.add_child(self)
-	position=g.world.targets.power.position
-	rotation.y=-PI/2
+	global_transform=g.world.targets.power.area.global_transform
 	# Recessed frame and cable glands behind the enamel door.
-	enamel(Vector3(0,0,-.085),Vector3(1.12,1.381,.043),Color("222b2b"))
+	enamel(Vector3(0,0,-.085),Vector3(1.12,1.381,.043),Color("242938"))
 	for side in [-1,1]:
 		for end in [-1,1]:
 			for spec in [[.708,.048,.21,Color("733526")],[.667,.063,.045,TRIM],[.702,.056,.011,CAST]]:
 				disk(self,Vector3(.31*side,spec[0]*end,-.05),spec[1],spec[2],spec[3]).rotation.x=0.
-	enamel(Vector3(0,0,-.031),Vector3(1.079,1.28,.073),Color("43534d"))
+	enamel(Vector3(0,0,-.031),Vector3(1.079,1.28,.073),Color("384861"))
 	enamel(Vector3(0,0,.014),Vector3(1.029,1.217,.029),STEEL)
 	for x in [-.476,.476]:
 		for y in [-.57,.57]: screw(Vector3(x,y,.034))
@@ -133,21 +132,24 @@ func install(g):
 	bench_light.light_specular=.26
 	spill=light(self,Vector3(.36,.4,.43),ON,0.,2.36)
 	spill.light_specular=.08
-	# Side cells are part of the fitted enclosure, not the loose legacy
-	# panel. Both inspection and first-person views see the same pointers.
-	var bays=g.world.find_child("FacilityJoinery",true,false)
-	if bays and bays.has_node("Switchroom/Millwork"):
-		var wall=bays.get_node("Switchroom/Millwork")
-		preload("res://scripts/render_layers.gd").set_mask(wall,wall.layers|HARDWARE)
-		for side in [-1,1]:
-			for x in [-.235,.235]:
-				# The inset gauge faces are behind the removable centre
-				# cassette. Reference the millwork, not its interaction ray.
-				var face=wall.to_global(Vector3(24.5-.233,1.769,-16.+1.248*side+x))
-				var pivot=mount(self,to_local(face))
-				plate(pivot,Vector3(0,.041,0),Vector3(.009,.164,.003),WIRE)
-				disk(pivot,Vector3(0,0,.002),.0176,.006,INK)
-				gauges.append(pivot)
+	# Two narrow meter boxes bolt to the cheeks, inside the cable risers.
+	# Their pins and inserts share the switchboard's actual wall transform.
+	for side in [-1,1]:
+		var x=.717*side
+		enamel(Vector3(x,.174,-.188),Vector3(.287,.622,.349),Color("4b5368"))
+		plate(self,Vector3(x,.174,-.008),Vector3(.27,.592,.026),TRIM)
+		for row in 2:
+			var center=Vector3(x,.315-.282*row,.013)
+			plate(self,center,Vector3(.256,.256,.023),INK)
+			var tile=Press.tile([0,627,1254],[0,627,1254],gauges.size())
+			Press.face(self,center+Vector3.BACK*.012,Vector2.ONE*.227,"feeders03",tile,Basis.IDENTITY,.19)
+			var pivot=mount(self,center+Vector3.BACK*.016)
+			plate(pivot,Vector3(0,.024,0),Vector3(.004,.102,.003),INK)
+			plate(pivot,Vector3(0,.068,.002),Vector3(.003,.026,.002),WIRE)
+			disk(pivot,Vector3(0,0,.003),.009,.006,GOLD)
+			disk(pivot,Vector3(0,0,.006),.004,.003,INK)
+			gauges.append(pivot)
+		for y in [-.106,.454]: screw(Vector3(x,y,.009))
 	add_child(inspection)
 	inspection.build(g,self)
 
@@ -182,7 +184,7 @@ func breaker(i: int):
 	if i!=2:
 		for side in [-1,1]:
 			plate(self,Vector3(x+.09,.124+.011*side,.071),Vector3(.03,.008,.006),GOLD).rotation.z=-.84*side
-	plate(self,Vector3(x,-.102,.068),Vector3(.154,.248,.036),Color("394640"))
+	plate(self,Vector3(x,-.102,.068),Vector3(.154,.248,.036),Color("343b50"))
 	plate(self,Vector3(x,-.118,.087),Vector3(.075,.166,.011),INK)
 	var lever=mount(self,Vector3(x,-.108,.109))
 	levers.append(lever)
@@ -218,10 +220,15 @@ func sync(g,delta: float):
 		lamp(charge[i],ALERT if trip else AMBER,1.2 if cooling and i<level*charge.size() else 0.)
 	status.modulate=tint
 	lamp(load_lamp,tint,1.12 if s.power_done or grid else .72+wave)
+	# The arcs span 244 degrees. Never paint a live 380 V bus on the
+	# load side of an open breaker. A third relay changes only the amps.
+	var bus_live=grid or s.power_done
+	var loads=s.get("wing_relays",{}).values().count(true)
 	for i in gauges.size():
-		# Two incoming cartridges, then bus voltage and connected load.
-		var reading=1. if grid or s.power_done else float(installed>i) if i<2 else float(s.repair_step)/3.
-		var target=2.29-reading*(2.82+.134*i+.018*sin(now*8.4+i))
+		var reading=.76 if bus_live or (i<2 and i<installed) else 0.
+		if i==3: reading=.31+.125*loads if bus_live else 0.
+		if reading>0.: reading+=.0035*sin(now*8.4+i)
+		var target=2.13-reading*4.26
 		gauges[i].rotation.z=lerpf(gauges[i].rotation.z,target,1.-exp(-delta*9.)) if started else target
 	for i in 2:
 		var fitted=i<installed

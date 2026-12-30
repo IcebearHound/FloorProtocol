@@ -41,11 +41,15 @@ func drill():
 	var plan=desk.plan
 	var box=c.panel_body.get_parent()
 	check(not box.get_v_scroll_bar().visible and plan.plan_scale>6. and desk.roll.size.y>230.,"both panes fit the display %s: scale %.2f, roll %s"%[c.panel.size,plan.plan_scale,desk.roll.size])
-	check(plan.pins.size()==guide.entries.size() and plan.pins.keys().all(func(key):return plan.pick(plan.pins[key])==key),"every pin is addressable even with two supply marks")
+	check(plan.floors.chosen==plan.Levels.number(p.position),"open on the operator's deck")
+	check(plan.pins.keys().all(func(key):return plan.pick(plan.pins[key])==key),"local pins are addressable")
 	check(plan.custody.has_area() and plan.pick(plan.custody.get_center())=="supply_campaign","custody callout")
 	check(desk.index.has(guide.selected) and desk.index[guide.selected].button_pressed,"selected supply reflected in the index")
 	await floor_test.shot("overview")
 	await room_index(plan,guide)
+	await click(plan.floors.tabs[1])
+	await move(plan,Vector2(plan.size.x-15.,81.))
+	await floor_test.wait(.17)
 	Pad.cursor=true; Pad.active=true
 	check(desk.instruction.text.contains(" RT ") and desk.legend.text.contains("摇杆"),"pad cursor shows the world action after closing")
 	Pad.active=false; Pad.cursor=false
@@ -68,7 +72,7 @@ func drill():
 	await floor_test.wait(.23)
 	check(plan.zoom>1.6 and plan.unproject(anchor).distance_to(initial)<.1 and guide.selected=="tape_0","wheel path stays under the pointer")
 	var pan=plan.pan
-	var slip=plan.pins.campaign_manifest
+	var slip=plan.pins.tape_0
 	if not Rect2(Vector2(62,62),plan.size-Vector2(159,159)).has_point(slip): slip=anchor
 	await drag(plan,slip,Vector2(63,-46))
 	check(plan.pan.distance_to(pan)>51 and guide.selected=="tape_0" and plan.down==Vector2.INF,"drag starting over a pin never changes selection")
@@ -116,33 +120,70 @@ func drill():
 
 func room_index(plan,guide):
 	var sheet=Rect2(Vector2.ZERO,plan.size)
-	var floor_bounds=Rect2(plan.origin+plan.drawing.extent.position*plan.plan_scale,plan.drawing.extent.size*plan.plan_scale)
-	check(sheet.encloses(floor_bounds),"north aisle and full lift fit at reset")
-	if not check(plan.banks.size()==17 and plan.banks.has("净水机房"),"all original departments and three working rooms"): return
-	var tabs=plan.reserved_corners()+[plan.custody]
-	for id in plan.banks:
-		var nameplate=plan.banks[id]
-		check(sheet.encloses(nameplate) and not tabs.any(func(t):return t.intersects(nameplate)) and plan.room_at(nameplate.get_center())==id,"distinct room tab "+id)
-		tabs.append(nameplate)
 	var tracking=guide.selected
-	if not check(plan.floors.tabs.size()==4 and not plan.floors.tabs.any(func(button):return "B4" in button.accessibility_name),"only surveyed levels have tabs"): return
+	var forms=plan.floors.tabs
+	if not check(forms.size()==4 and not forms.any(func(button):return "B4" in button.accessibility_name),"only surveyed levels have tabs"): return
 	for i in 4:
-		var tab=plan.floors.tabs[i]
+		var tab=forms[i]
 		var art=tab.get_theme_stylebox("normal")
 		check(art is StyleBoxTexture and art.texture is AtlasTexture and art.texture.region==Rect2(plan.Sheet.Signs.index_tile(i)),"survey enamel locator "+str(i))
-		check(("全图" if not i else "B%d"%i) in tab.accessibility_name,"survey locator accessible name "+str(i))
-	for index in [1,2,3,0]:
-		await click(plan.floors.tabs[index])
+		check(("全图" if not i else "B%d"%i) in tab.accessibility_name,"accessible floor "+str(i))
+	var coverage={}
+	var positions={}
+	for deck in [1,2,3,0]:
+		await click(forms[deck])
 		await floor_test.wait(.18)
-		check(plan.floors.chosen==index and guide.selected==tracking,"storey focus preserves selected task "+str(index))
-	await click(plan,plan.banks["净水机房"].get_center())
+		check(plan.floors.chosen==deck and guide.selected==tracking,"change storey without tracking "+str(deck))
+		var exposed=[]
+		for job in guide.entries:
+			if plan.Levels.private_floor(job.pos): continue
+			if not deck or plan.Levels.number(job.pos)==deck: exposed.append(job.key)
+		check(plan.pins.size()==exposed.size() and exposed.all(func(id):return plan.pins.has(id) and plan.pick(plan.pins[id])==id),"every and only printed objectives are addressable: "+str(deck))
+		if not deck:
+			check(plan.origins.size()==3 and plan.banks.is_empty() and plan.compact,"storeys are separate maps on the overview")
+			var prior=0.
+			for i in [1,2,3]:
+				var room=plan.plates[i].extent
+				var bounds=Rect2(plan.origins[i]+room.position*plan.plan_scale,room.size*plan.plan_scale)
+				check(sheet.encloses(bounds) and bounds.position.y>prior,"distinct strip with all walls: B%d"%i)
+				prior=bounds.end.y
+			check(exposed.all(func(id):return coverage.has(id)),"every objective appears on its own storey")
+			await floor_test.shot("three-prints")
+			continue
+		for id in exposed: coverage[id]=true
+		var dimensions=plan.drawing.extent
+		check(sheet.encloses(Rect2(plan.origin+dimensions.position*plan.plan_scale,dimensions.size*plan.plan_scale)),"fit includes the entire storey")
+		check(plan.origins.size()==1 and plan.origins.has(deck),"only one storey in detail")
+		check(plan.drawing.rooms.size()==[0,47,59,40][deck],"no missing rooms or unlisted gallery: B%d"%deck)
+		var tabs=plan.reserved_corners()
+		if plan.custody.has_area(): tabs.append(plan.custody)
+		for room in plan.drawing.rooms:
+			check(room.level==deck and room.title!="07-乙" and room.die.has_area(),"physical door legend "+room.id)
+		for id in plan.INDEX[deck][0]+plan.INDEX[deck][1]:
+			if not check(plan.banks.has(id),"index includes "+id): return
+			var plate=plan.banks[id]
+			check(sheet.encloses(plate) and not tabs.any(func(t):return t.intersects(plate)) and plan.room_at(plate.get_center())==id,"distinct room tab "+id)
+			tabs.append(plate)
+		var well=plan.Levels.WELLS[0]
+		positions[deck]=plan.project(plan.Levels.corner(well,0.,plan.Levels.datum(deck),1.5))
+	check(positions.size()==3,"A stair present on all sheets")
+	await click(forms[3]); await floor_test.wait(.17)
+	await click(plan,plan.banks.b3_32.get_center())
 	await floor_test.wait(.2)
-	var tank=plan.Levels.place(preload("res://scripts/campaign/facility_clarifier.gd").CENTER)
-	check(plan.zoom>1. and sheet.has_point(plan.project(tank)) and guide.selected==tracking,"room detail leaves current tracking intact")
+	var bay=plan.labels.b3_32.bounds.get_center()
+	var tank=Vector3(bay.x,plan.Levels.datum(3),bay.y)
+	check(plan.zoom>1. and sheet.has_point(plan.project(tank)) and guide.selected==tracking,"zoom to water treatment without changing tasks")
 	await floor_test.shot("filter-detail")
 	await click(plan.controls[3]); await floor_test.wait(.2)
 	var visible=sheet.has_point(plan.project(p.global_position)) and sheet.has_point(plan.project(guide.current().pos))
-	for point in plan.stroke:
-		if not sheet.has_point(point): visible=false
+	for path in plan.paths:
+		for point in path:
+			if not sheet.has_point(point): visible=false
+	if plan.Levels.number(p.position)!=plan.Levels.number(guide.current().pos):
+		check(plan.compact and plan.paths.size()>1,"cross-deck route breaks at its half landing")
+		for path in plan.paths:
+			for i in range(1,path.size()):
+				check(path[i-1].distance_to(path[i])<plan.plan_scale*2.1,"no ruled line through the floor")
+		check(guide.walking_distance(guide.current())>p.position.distance_to(guide.current().pos),"actual walking distance includes stairs")
 	check(visible and guide.selected==tracking,"fit route includes both ends and all turns")
-	await click(plan.controls[1]); await floor_test.wait(.2)
+	await click(forms[1]); await floor_test.wait(.2)

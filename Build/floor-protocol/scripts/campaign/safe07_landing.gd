@@ -6,10 +6,7 @@ const Clearance=preload("res://scripts/campaign/clearance_relief.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Vfd=preload("res://scripts/campaign/safe07_display.gd")
 const Digits=preload("res://scripts/campaign/safe07_digits.gd")
-const DOOR_SIGNS=[
-	Rect2i(2,2,623,206),Rect2i(2,212,623,205), # 交接区 / 凭证通行
-	Rect2i(2,422,623,204),Rect2i(2,630,623,204) # 隔离区 / 严禁进入
-]
+const DOOR_SIGNS=[Rect2i(2,2,623,206),Rect2i(2,212,623,205)]
 var cabin=Car.new()
 var stop=StaticBody3D.new()
 var backing: MeshInstance3D
@@ -45,8 +42,10 @@ func build_frame(world,upper: bool):
 		badge_frames.append(holder)
 		# Leave the four raised brass slashes exposed on the outer edge.
 		plate(leaf,Vector3(0,-.185,.046),Vector3(1.217,.224,.019),INK)
-		var row=(0 if upper else 2)+int(side>0)
-		Press.face(leaf,Vector3(-side*.203,-.185,.058),Vector2(.799,.227),Car.PLATES,DOOR_SIGNS[row])
+		var row=int(side>0)
+		var slot_at=Vector3(-side*.203,-.185,.058)
+		if upper: Press.face(leaf,slot_at,Vector2(.799,.227),Car.PLATES,DOOR_SIGNS[row])
+		else: Press.face(leaf,slot_at,Vector2(.681,.222),"service03",Press.office(row))
 		# The sleeves occlude the sliding leaves when the cab is visible.
 		var post=plate(self,Vector3(side*1.608,1.38,.014),Vector3(.46,2.76,.34),CAST)
 		post.material_override=jamb

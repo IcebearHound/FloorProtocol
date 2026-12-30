@@ -4,9 +4,9 @@ extends Node3D
 const Cast=preload("res://scripts/campaign/casting_surface.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const DIAL="lift/countdown"
-const CLOCK=Vector3(-2.183,2.206,2.19)
-const DESK=Vector3(-4.79,1.371,6.214)
-const BELL=Vector3(-3.476,1.37,6.35)
+# Minute hand and pins are at the actual axis of the spun metal dial.
+const CLOCK=Vector3(0.,0.,.026)
+var bell: Node3D
 const INK=Color("292e2b")
 const RED=Color("b32c18")
 var game
@@ -52,18 +52,19 @@ func dial():
 
 func fit(owner_game):
 	game=owner_game
+	global_transform=game.world.layout.floors[0].get_node("Details/closing_bell").global_transform
+	bell=game.world.layout.frames.bell_pin
 	dial()
 	minutes=hand(false)
 	seconds=hand(true)
 	var cast=Cast.new()
-	cast.rod(Vector3.UP*.111,Vector3.UP*.152,.009,Color.WHITE,Cast.COPPER,18)
+	cast.rod(Vector3.UP*.081,Vector3.UP*.152,.009,Color.WHITE,Cast.COPPER,18)
 	cast.turn(Vector3.UP*.152,[Vector2(.028,0),Vector2(.032,.003),Vector2(.03,.008),Vector2(.022,.011),Vector2(0,.012)],Color.WHITE,Cast.COPPER,32)
-	button=cast.attach(self,"Plunger")
-	button.position=BELL
+	button=cast.attach(bell,"Plunger")
 	button.visibility_range_end=17.
 	var lamp=OmniLight3D.new()
 	lamp.name="InspectionLight"
-	lamp.position=DESK+Vector3(0,.368,.048)
+	lamp.position=Vector3(0,.368,.284)
 	lamp.light_color=Color("ffe5bd")
 	lamp.light_energy=.264 if RenderingServer.get_current_rendering_method()=="gl_compatibility" else .563
 	lamp.light_volumetric_fog_energy=.06
@@ -71,7 +72,7 @@ func fit(owner_game):
 	lamp.distance_fade_enabled=true
 	lamp.distance_fade_begin=14.
 	lamp.distance_fade_length=5.
-	add_child(lamp)
+	bell.add_child(lamp)
 
 func _process(delta: float):
 	if not is_instance_valid(game) or game.phase!="playing": return
@@ -89,4 +90,4 @@ func _process(delta: float):
 	engaged=down
 	if stroke>0.:
 		stroke=maxf(0.,stroke-delta)
-		button.position.y=BELL.y-.018*smoothstep(0.,.18,stroke)
+		button.position.y=-.018*smoothstep(0.,.18,stroke)

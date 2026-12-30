@@ -25,7 +25,7 @@ static func engaged(b: Dictionary) -> bool:
 	return b.has("water") and not b.water.has("restored")
 
 static func inside(b: Dictionary,pos: Vector3) -> bool:
-	return engaged(b) and L.flight(Vector2(pos.x,pos.z)).get("tag",-1)==b.water.leg
+	return engaged(b) and L.flight(pos).get("tag",-1)==b.water.leg and absf(pos.y+L.HALF)<1.06
 
 func mount(map: Node3D,world):
 	var fill=Water.lens(Water.COLUMN)
@@ -34,10 +34,8 @@ func mount(map: Node3D,world):
 	var column=CylinderMesh.new()
 	column.height=1.; column.top_radius=.051; column.bottom_radius=.051; column.radial_segments=32
 	for i in 2:
-		var run=L.RETURNS[0] if i==0 else L.STRAIGHTS[0]
-		var at=L.corner(run,L.DEPTH-.093,-L.HALF,0.) if i==0 else L.corner(run,run.first+L.RUN+run.mid*.5,-L.HALF,-run.span+.093)
+		var at=L.corner(L.WELLS[i],.0,-L.HALF,.203)
 		var panel=world.checkpoint.stock.piece("check_relief",map.get_node("Staircases"),at)
-		panel.rotation.y=-PI*.5 if i==0 else 0.
 		world.depth.notices.pin("valve",panel.transform*Vector3(0,2.229,.064),panel.basis.z)
 		var lamp=OmniLight3D.new()
 		lamp.position=Vector3(0,2.09,.442); lamp.omni_range=2.47
@@ -50,9 +48,10 @@ func mount(map: Node3D,world):
 			var key=TAP+str(i)+"_"+str(k)
 			indices[key]=Vector2i(i,k)
 			var probe=panel.transform*anchor
-			var size=Vector3(.179,.329,.323) if i==0 else Vector3(.323,.329,.179)
+			var size=Vector3(.323,.329,.179)
 			world.target(key,probe,"回水阀 "+ORDINAL[k]+" · 保压",size)
 			world.targets[key]["reach"]=REACH
+			world.targets[key].area.collision_layer|=preload("res://scripts/campaign/safe07_walk.gd").mask(i)
 			world.targets[key]["front"]=panel.basis.z
 			var wheel=world.checkpoint.stock.piece("check_handwheel",panel,anchor)
 			var gauge=glass(panel,Vector3(anchor.x,1.206,.221),column,fill)
@@ -85,7 +84,7 @@ func hold(game,p,key: String,delta: float) -> bool:
 	var s=game.state
 	var book=s.get("imprints",{})
 	var id=indices[key]
-	if not inside(book,p.position) or id.x!=book.water.leg or p.focus_blocked or p.station_latched or p.monitor or p.downed:
+	if not inside(book,p.position) or book.get("walks",{}).get(p.peer_id,-1)!=id.x or id.x!=book.water.leg or p.focus_blocked or p.station_latched or p.monitor or p.downed:
 		p.hold_progress=.0
 		return true
 	var w=book.water
@@ -105,7 +104,7 @@ func hold(game,p,key: String,delta: float) -> bool:
 		w.stage=2
 		w["restored"]=s.elapsed
 		for member in game.players.values():
-			if book.get("walks",{}).get(member.peer_id,-1)==id.x or L.flight(Vector2(member.position.x,member.position.z)).get("tag",-1)==id.x:
+			if book.get("walks",{}).get(member.peer_id,-1)==id.x:
 				member.safe_until=maxf(member.safe_until,s.elapsed+5.)
 				game.notify_player(member.peer_id,"三根管子齐平了。水顺着台阶退下去了。",3.8)
 		book["until"]=maxf(book.get("until",.0),s.elapsed+3.4)

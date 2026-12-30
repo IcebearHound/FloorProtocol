@@ -10,30 +10,36 @@ func _draw():
 	var font=g.hud.theme.default_font
 	draw_rect(Rect2(Vector2.ZERO,size),Color("212023"))
 	if not chapter.active:
-		var bounds=g.world.layout.BOUNDS
-		var factor=minf((size.x-32)/bounds.size.x,(size.y-40)/bounds.size.y)
-		var origin=Vector2(size.x*.5,size.y*.5)-bounds.get_center()*factor
 		if g.subway.active():
 			Signs.stamp(self,Vector2(27,26),"metro",24,Color("f5b285"))
 			draw_string(font,Vector2(48,32),"末班车站 · 在任务页选择核验目标",HORIZONTAL_ALIGNMENT_LEFT,-1,15)
 			return
-		for shape in g.world.layout.corridors:
-			var points=PackedVector2Array()
-			for v in shape: points.append(origin+v*factor)
-			draw_colored_polygon(points,Color("464548"))
-		for zone in g.world.layout.zones:
-			var points=PackedVector2Array()
-			for v in zone.poly: points.append(origin+v*factor)
-			draw_colored_polygon(points,Color("504f52"))
-		FacilityDrawing.survey(g.world).field(self,bounds,origin,factor,Color("90a5a3"))
-		var me=origin+Vector2(g.local_player.position.x,g.local_player.position.z)*factor
+		if not FacilityDrawing.known(g,g.local_player):
+			draw_string(font,Vector2(19,32),"定位中断  /  上次读数已保留",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("f7c494"))
+			return
+		var current=FacilityDrawing.L.number(g.local_player.position)
+		var plate=FacilityDrawing.survey(g.world,current)
+		var bounds=plate.extent
+		var factor=minf((size.x-42.)/bounds.size.x,(size.y-66.)/bounds.size.y)
+		if factor<=0.: return
+		var origin=size*.5+Vector2(0.,12.)-bounds.get_center()*factor
+		var pose=Transform2D(0.,Vector2.ONE*factor,0.,origin)
+		for zone in plate.rooms:
+			draw_colored_polygon(pose*zone.poly,Color("494d58") if zone.hall else Color("3c3d45"))
+		plate.walls(self,origin,factor,Color("c7cfdd"),1.47)
+		draw_string(font,Vector2(18.,25.),FacilityDrawing.L.name_of(current),HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("f3d7b8"))
+		for leg in FacilityDrawing.trace(g.guidance):
+			if leg.deck==current and leg.points.size()>1:
+				draw_polyline(pose*leg.points,Color("ffbe76"),2.3,true)
 		for job in g.guidance.catalogue():
+			if FacilityDrawing.L.private_floor(job.pos) or FacilityDrawing.L.number(job.pos)!=current: continue
 			var goal=origin+Vector2(job.pos.x,job.pos.z)*factor
 			var active=job.key==g.guidance.selected
-			if active: draw_line(me,goal,Color("b2a479"),1)
 			draw_circle(goal,11 if active else 8,Color("212023"),true,-1,true)
 			Signs.stamp(self,goal,Signs.symbol(job.key),18 if active else 13,Color("f5b285") if active else Color("e5ddc9"))
-		draw_circle(me,5,Color("a7c6e7")); return
+		var me=origin+Vector2(g.local_player.position.x,g.local_player.position.z)*factor
+		draw_circle(me,6,Color("172941")); draw_circle(me,4,Color("a7c6e7"))
+		return
 	if not is_instance_valid(chapter.map): return
 	if chapter.map_kind!="home":
 		draw_string(font,Vector2(16,32),"街区地图离线 · 按任务提示完成现场核验",HORIZONTAL_ALIGNMENT_LEFT,-1,15); return

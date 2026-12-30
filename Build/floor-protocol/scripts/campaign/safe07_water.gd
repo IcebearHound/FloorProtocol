@@ -17,7 +17,7 @@ static func film(overhead: bool,tray:=false) -> ShaderMaterial:
 	mat.set_shader_parameter("tray",tray)
 	if not tray:
 		mat.set_shader_parameter("beads",preload("res://assets/fieldwork/carriage_condensation.png"))
-		if overhead: mat.set_shader_parameter("queue",preload("res://assets/last_service/check_reflection.png"))
+		if overhead: mat.set_shader_parameter("queue",preload("res://assets/last_service/atrium_inverted03.png"))
 	return mat
 
 # Unit diameter for the air inside the gauges and the pump spray.

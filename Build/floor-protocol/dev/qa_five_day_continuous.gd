@@ -4325,6 +4325,8 @@ func take_transfer():
 	if not check(c.public.evidence.has("morning_return") and c.model.data.has("facility_snapshot") and game.state.containers.has("supply_campaign"),"meal decision and B-07 reach the first rolling facility save"): return
 	var dock=c.facility_story.landing
 	var s=game.state
+	var addresses=preload("res://scripts/campaign/section_relocation.gd")
+	if not check(addresses.G.number(p.position)==1 and game.world.layout.at(p.position).id=="elevator" and dock.global_position.is_equal_approx(game.director.Car.LANDING),"registered car opens at the surveyed B1 landing"): return
 	if not check(s.has("intake_arrival") and (p.position-dock.global_position).distance_to(original)<.14 and absf(p.yaw)<.08,"same position and facing inside the lower car"): return
 	if not check(not c.actions.textbox.visible and c.actions.transcript_until==0,"the intercom caption does not cover the returning passenger"): return
 	await capture_endpoint("lift-brake")
@@ -4333,7 +4335,7 @@ func take_transfer():
 	check(dock.last_track==dock.Track.OFFLOAD and dock.path_legs[0].visible and dock.path_legs[0].rotation.y<0.,"the live floor strip leads out towards admissions")
 	if not check(dock.fault.on_grid(s) and not game.guidance.catalogue().any(func(job):return job.key=="power" or job.get("cue",{}).get("fuses",false)),"no repair job exists on a healthy feeder, even in the phone map"): return
 	await capture_endpoint("lift-open")
-	if not await walk_line("step into the facility lobby",Vector3(0,0,16.14)): return
+	if not await walk_line("step into the facility lobby",game.world.layout.SPAWN+Vector3.BACK*.14): return
 	# Turn back at eye height: the extra passenger is in the doorway,
 	# not on the overhead floor number.
 	p.yaw=PI; p.pitch=0.; await step(106)
@@ -4352,7 +4354,10 @@ func take_transfer():
 	check(dock.last_track==dock.Track.DARK and not dock.path_legs[0].visible,"the relay cuts the strip before any repair pointer appears")
 	if not check(not dock.fault.on_grid(s) and game.guidance.catalogue().any(func(job):return job.get("cue",{}).get("fuses",false)),"a real trip opens the backup path while the HUD lets the alarm play"): return
 	await capture_endpoint("facility-arrival")
-	c.facility_story.checkpoint()
+	if not check(c.facility_story.checkpoint(),"write the first post-trip rolling checkpoint"): return
+	var row=c.model.data.facility_players[c.member_tokens[p.peer_id]]
+	var xyz=row.position
+	check(s.section_revision==addresses.V and row.section_revision==addresses.V and Vector3(xyz[0],xyz[1],xyz[2]).distance_to(p.position)<.01,"same member and B1 lobby location saved after the trip")
 
 func refuge_device(kind: String) -> bool:
 	var station=c.five_day.refuge_radio.STATION[kind]

@@ -13,34 +13,25 @@ const TEAL=Sheet.AQUA
 const BLUEPRINT=Sheet.GROUND
 const DIM=Sheet.DIM
 const ALARM=Sheet.ALERT
-const ROOMS={"pump":"循环泵房","dense":"密集库","medical":"医务","power":"配电","office":"办公区","ward":"隔离病区","archive":"档案室","supply":"设备","reception":"接待处","lounge":"休息室","security":"安保","hub":"观察厅","elevator":"电梯","holding":"核验"}
-const DETAIL_CAPTIONS={
-	"留观":Vector2(-6,14.7),"回执":Vector2(-13.67,4.44),"监控":Vector2(8.99,3.04),
-	"更衣":Vector2(11.,10.),"清点":Vector2(22.4,-.17),"茶水":Vector2(8.89,17.96),
-	"机组":Vector2(15.09,-15.),"开关柜":Vector2(22.31,-15.2),"封存":Vector2(-17.,-8.58),
-	"交收":Vector2(-25.64,-10.66),"转运廊":Vector2(15.,-22.7),
-	"出库":Vector2(-7.,-51.88),"诊疗":Vector2(4.72,-31.92),"人事":Vector2(-17.,-34.62),
-	"护理":Vector2(22.02,-38.93),"一室":Vector2(31.36,-42.),"二室":Vector2(31.36,-37.),
-	"缓冲":Vector2(29.33,-31.24),"泵组":Vector2(7.,-56.8),"调卷":Vector2(-14.1,-44.97)
+const Air=preload("res://scripts/campaign/safe07_airlock.gd")
+# At a room scale the UV die goes back inside its own outline. At fit,
+# leave the floor clear and index the commonly used rooms in the margins.
+const INDEX=[
+	[],
+	[["b1_04","dense","archive","holding","seal","b1_13","records","reception","elevator"],
+	 ["security","b1_37","office","personnel","lounge","hub","verification","b1_31"]],
+	[["b2_07","b2_08","medical","b2_27","b2_19","b2_21","treatment","b2_36"],
+	 ["b2_42","nursing","b2_50","ward","b2_52","b2_53","b2_57","exhaust"]],
+	[["b3_08","b3_09","supply","b3_13","power","b3_11","b3_16","b3_17"],
+	 ["b3_32","b3_22","b3_25","pump","backflow","b3_27","pressure","fallback"]]
+]
+const PALETTE={
+	"visit":Color("50443b"),"guard":Color("374b68"),"lock":Color("754033"),"file":Color("4a4251"),
+	"staff":Color("354d71"),"ward":Color("354b6a"),"clean":Color("285783"),"sick":Color("623643"),
+	"dry":Color("654631"),"svc":Color("394459"),"wet":Color("26517a"),"blind":Color("1b2536"),"shade":Color("19243f")
 }
-# Each leader terminates on the near edge of its own room. Ordered in
-# survey north to south, never by objective order or player progress.
-const WEST={
-	"dense":Vector2(-23.6,-50.9),"office":Vector2(-19.8,-32.),"卷宗分拣":Vector2(-30.4,-20.1),
-	"archive":Vector2(-22.4,-14.3),"hub":Vector2(-6.42,-8.1),"holding":Vector2(-33.9,-3.6),
-	"reception":Vector2(-15.81,7.4),"elevator":Vector2(-3.,17.2)
-}
-const EAST={
-	"pump":Vector2(15.88,-53.),"ward":Vector2(32.95,-41.9),"净水机房":Vector2(18.2,-37.45),
-	"medical":Vector2(12.05,-27.12),"power":Vector2(25.93,-14.82),"货运厅":Vector2(17.72,-.58),
-	"security":Vector2(13.93,2.34),"supply":Vector2(24.47,4.9),
-	"supply_campaign":Vector2(21.,6.),"lounge":Vector2(16.98,17.02)
-}
-const CLERK=Color("564a3f")
-const STACKS=Color("434453")
-const CLINIC=Color("315a86")
-const PLANT=Color("3a5278")
-const MAX_ZOOM=3.5
+const MARKS=["","−06.30 m","−10.50 m","−14.70 m"]
+const MAX_ZOOM=6.
 var guide
 var pointing=""
 var row_hover=""
@@ -60,7 +51,16 @@ var room_hover=""
 var focus=""
 var home: Vector2
 var last_target=""
-var stroke=PackedVector2Array()
+var paths=[]
+var legs=[]
+var insets={}
+var plates={}
+var origins={}
+var floor_cards={}
+var stems={}
+var overview: Rect2
+var compact: bool
+var selected_floor=1
 var controls=[]
 signal chosen(key: String)
 signal spotlight(key: String)
@@ -71,8 +71,16 @@ var floors=Section.new()
 
 func setup(g):
 	guide=g.guidance
-	drawing=FacilityDrawing.survey(g.world)
-	home=drawing.extent.get_center()
+	# All three plates have the same northing, easting and scale. Only
+	# "全图" lays them out as separate bands on one strip of paper.
+	for i in range(1,4):
+		var plate=FacilityDrawing.survey(g.world,i)
+		plates[i]=plate
+		for area in plate.rooms: labels[area.id]=area
+		var step=0. if i==1 else overview.end.y+7.-plate.extent.position.y
+		insets[i]=Vector2(0.,step)
+		var box=Rect2(plate.extent.position+insets[i],plate.extent.size)
+		overview=box if i==1 else overview.merge(box)
 	name="EvacuationPlan"
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	clip_contents=true
@@ -80,31 +88,13 @@ func setup(g):
 	size_flags_horizontal=SIZE_EXPAND_FILL
 	size_flags_vertical=SIZE_EXPAND_FILL
 	custom_minimum_size=Vector2(560,560)
-	accessibility_name="三层设施剖面图。选楼层定位，点图标追踪，点房名放大，滚轮缩放，按住左键平移。"
+	accessibility_name="分层通行图。选楼层定位，点图标追踪，点房名放大，滚轮缩放，按住左键平移。"
 	mouse_exited.connect(hover.bind(""))
 	guide.update_route()
-	for area in g.world.layout.zones:
-		if not ROOMS.has(area.id): continue
-		var bounds=Rect2(area.poly[0],Vector2.ZERO)
-		for point in area.poly: bounds=bounds.expand(point)
-		labels[area.id]={"title":ROOMS[area.id],"poly":area.poly,"bounds":bounds,"frame":bounds}
-	for area in g.world.layout.passage_names:
-		if not Sheet.keys.has(area.title): continue
-		var b=area.bounds
-		# Print once on the main bay, but frame all its connected spans,
-		# including the hoist and the passage to the north pump return.
-		var coverage=b
-		if labels.has(area.title):
-			var first=labels[area.title]
-			coverage=first.frame.merge(b)
-			first.frame=coverage
-			if first.bounds.get_area()>=b.get_area(): continue
-		var shape=PackedVector2Array([b.position,Vector2(b.end.x,b.position.y),b.end,Vector2(b.position.x,b.end.y)])
-		labels[area.title]={"title":area.title,"poly":shape,"bounds":b,"frame":coverage}
 	for i in 4:
 		var tool=Button.new()
 		tool.name=["ReducePlan","FramePlan","EnlargePlan","FrameRoute"][i]
-		tool.accessibility_name=["缩小地图","显示全图","放大地图","查看当前路线"][i]
+		tool.accessibility_name=["缩小地图","本页居中","放大地图","查看当前路线"][i]
 		tool.tooltip_text=tool.accessibility_name
 		Signs.decorate(tool,["minus","fit","plus","route"][i],21)
 		tool.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -129,19 +119,42 @@ func setup(g):
 	floors.build(self)
 	last_target=guide.selected
 	resized.connect(frame)
+	var p=guide.game.local_player
+	show_deck(Levels.number(p.position) if is_instance_valid(p) and known(p) else 0)
+
+func known(actor) -> bool:
+	return FacilityDrawing.known(guide.game,actor)
+
+func show_deck(index: int,retain:=false):
+	floors.select(index)
+	compact=index==0
+	if not compact: selected_floor=index
+	drawing=plates[selected_floor]
+	home=overview.get_center() if compact else drawing.extent.get_center()
+	if not retain: zoom=1.
+	pan=Vector2.ZERO
+	pins.clear(); banks.clear(); custody=Rect2()
+	hover("")
 	frame()
 
 func bank_width() -> float:
-	return clampf((size.x-412.)*.34,64.,112.)
+	return clampf(size.x*.146,81.,132.)
 
 func base_scale() -> float:
-	# Fit the real outline, including the car and the northern bypass.
-	var available=size-Vector2(2.*(bank_width()+8.),102.)
-	return minf(available.x/drawing.extent.size.x,available.y/drawing.extent.size.y)
+	var available=size-Vector2(2.*(bank_width()+17.),120.)
+	var area=overview if compact else drawing.extent
+	return minf(available.x/area.size.x,available.y/area.size.y)
+
+func origin_of(n: int) -> Vector2:
+	return origin+insets[n]*plan_scale if compact else origin
 
 func project(point: Vector3) -> Vector2:
-	point=Levels.public_pin(point)
-	return origin+Vector2(point.x,point.z)*plan_scale
+	var deck=Levels.number(point)
+	if deck>3: return Vector2.INF
+	return origin_of(deck)+Vector2(point.x,point.z)*plan_scale
+
+func printed(point: Vector3) -> bool:
+	return not Levels.private_floor(point) and (compact or Levels.number(point)==selected_floor)
 
 func unproject(at: Vector2) -> Vector2:
 	return (at-origin)/plan_scale
@@ -149,23 +162,38 @@ func unproject(at: Vector2) -> Vector2:
 func frame():
 	if size.x<100. or size.y<100.: return
 	plan_scale=base_scale()*zoom
-	var reach=(drawing.extent.size*plan_scale-size)*.5+Vector2(152,124)
+	origins.clear()
+	var reach=drawing.extent.size*plan_scale*.5
 	reach=reach.max(Vector2(85,85))
 	pan=Vector2.ZERO if zoom<=1. else pan.clamp(-reach,reach)
 	origin=size*.5-home*plan_scale+pan
 	if controls.size()==4:
-		controls[0].disabled=zoom<=1.
+		controls[0].disabled=compact or zoom<=1.
 		controls[2].disabled=zoom>=MAX_ZOOM
-		controls[1].tooltip_text="显示全图  ·  %.1f×"%zoom
+		controls[1].disabled=compact
+		controls[1].tooltip_text="本页居中  ·  %.1f×"%zoom
+	for i in plates:
+		if compact or i==selected_floor: origins[i]=origin_of(i)
 	queue_redraw()
+
+func deck_at(at: Vector2) -> int:
+	if not compact: return selected_floor
+	var best=selected_floor
+	var gap=INF
+	for i in origins:
+		var y=origins[i].y+plates[i].extent.get_center().y*plan_scale
+		if absf(at.y-y)<gap: best=i; gap=absf(at.y-y)
+	return best
 
 func magnify(step: float,anchor:=Vector2.INF):
 	if size.x<100. or size.y<100. or down!=Vector2.INF: return
+	if compact:
+		if step>0: show_deck(selected_floor if anchor==Vector2.INF else deck_at(anchor))
+		return
 	if anchor==Vector2.INF:
 		var job=guide.current()
-		anchor=project(job.pos) if not job.is_empty() else size*.5
+		anchor=project(job.pos) if not job.is_empty() and printed(job.pos) else size*.5
 		if not Rect2(Vector2.ZERO,size).has_point(anchor): anchor=size*.5
-	floors.select(0)
 	var before=unproject(anchor)
 	zoom=clampf(zoom*pow(1.32,step),1.,MAX_ZOOM) if step!=0 else 1.
 	hover("")
@@ -173,7 +201,6 @@ func magnify(step: float,anchor:=Vector2.INF):
 	frame()
 
 func frame_region(bounds: Rect2):
-	floors.select(0)
 	var usable=size-Vector2(72,119)
 	var fit=usable/bounds.size.max(Vector2.ONE)
 	zoom=clampf(minf(fit.x,fit.y)/base_scale(),1.,MAX_ZOOM)
@@ -183,23 +210,31 @@ func frame_region(bounds: Rect2):
 
 func frame_route():
 	var player=guide.game.local_player
-	if not is_instance_valid(player): return
-	var person=Levels.public_pin(player.global_position)
-	var bounds=Rect2(Vector2(person.x,person.z),Vector2.ZERO)
+	if not is_instance_valid(player) or not known(player): return
+	var person=player.position
 	var job=guide.current()
-	if not job.is_empty():
+	var deck=Levels.number(person)
+	if not job.is_empty() and not Levels.private_floor(job.pos):
+		if Levels.number(job.pos)!=deck or FacilityDrawing.trace(guide).any(func(leg):return leg.deck!=deck):
+			show_deck(0)
+			return
+	show_deck(deck)
+	var bounds=Rect2(Vector2(person.x,person.z),Vector2.ZERO)
+	if not job.is_empty() and printed(job.pos):
 		bounds=bounds.expand(Vector2(job.pos.x,job.pos.z))
 		if guide.routed:
 			for i in range(guide.turns.start,guide.route_points.size()):
-				bounds=bounds.expand(guide.route_points[i])
-	frame_region(bounds)
+				var point=guide.route_points[i]
+				bounds=bounds.expand(Vector2(point.x,point.z))
+	frame_region(bounds.grow(1.4))
 
 func reveal_target():
-	var key=guide.selected
-	if key==last_target: return
-	last_target=key
-	floors.select(0)
-	if zoom<=1. or guide.current().is_empty(): return
+	if guide.selected==last_target: return
+	last_target=guide.selected
+	var job=guide.current()
+	if job.is_empty() or Levels.private_floor(job.pos): return
+	if not compact and not printed(job.pos): show_deck(Levels.number(job.pos),true)
+	if zoom<=1.: return
 	var at=project(guide.current().pos)
 	if not Rect2(Vector2(60,67),size-Vector2(154,159)).has_point(at):
 		pan+=size*.5-at
@@ -219,9 +254,14 @@ func pick(at: Vector2) -> String:
 	return key
 
 func room_at(at: Vector2) -> String:
-	if zoom<=1.:
-		for id in banks:
-			if banks[id].has_point(at): return id
+	for id in banks:
+		if banks[id].has_point(at): return id
+	for pin in pins.values():
+		if pin.distance_squared_to(at)<19.*19.: return ""
+	if compact: return ""
+	var xy=unproject(at)
+	for room in drawing.rooms:
+		if room.bounds.has_point(xy): return room.id
 	return ""
 
 func hover(key: String,id: String=""):
@@ -251,11 +291,18 @@ func _gui_input(event: InputEvent):
 			elif down!=Vector2.INF:
 				var pin=pick(event.position)
 				var room_id=room_at(event.position)
+				var was_dragged=dragged
 				var confirm=not dragged and pin!="" and pin==pick(down)
 				var enlarge=not dragged and room_id!="" and room_id==room_at(down)
 				down=Vector2.INF; dragged=false
 				if confirm: chosen.emit(pin)
-				elif enlarge: frame_region(labels[room_id].frame)
+				elif enlarge:
+					var room=labels[room_id]
+					if compact: show_deck(room.level)
+					frame_region(room.bounds.grow(1.05))
+				elif compact and not was_dragged:
+					var deck=deck_at(event.position)
+					show_deck(deck)
 			accept_event()
 	elif event is InputEventMagnifyGesture:
 		magnify(log(maxf(.01,event.factor))/log(1.32),event.position)
@@ -268,67 +315,61 @@ func _process(_delta):
 		reveal_target()
 		queue_redraw()
 
-func paint(id: String) -> Color:
-	if floors.chosen and ROOMS.has(id) and Levels.department(id)!=floors.chosen: return Color("18263f")
-	if id==room_hover: return Color("4778b4")
-	if id==focus: return Color("735438")
-	match id:
-		"elevator","reception","lounge","hub": return CLERK
-		"power","pump","supply","货运厅","净水机房": return PLANT
-		"medical","ward": return CLINIC
-		"archive","holding","dense","office","卷宗分拣": return STACKS
-	return Sheet.FLOOR
+func paint(room: Dictionary) -> Color:
+	if room.id==room_hover: return Color("537fbd")
+	if room.id==focus: return Color("845531")
+	return Sheet.PASSAGE if room.hall else PALETTE.get(room.category,Sheet.FLOOR)
 
-func diagram(layout,transform: Transform2D):
-	Sheet.grid(self,origin,plan_scale)
-	var lines=transform*drawing.shell
-	var weight=clampf(plan_scale*.21,1.6,4.)
-	if not lines.is_empty(): draw_multiline(lines,Color("081329"),weight+5.,true)
-	for corridor in layout.corridors:
-		draw_colored_polygon(transform*corridor,Sheet.PASSAGE)
-	for part in layout.passage_names:
-		draw_rect(Rect2(origin+part.bounds.position*plan_scale,part.bounds.size*plan_scale),paint(part.title))
-	for area in layout.zones:
-		var poly: PackedVector2Array=transform*area.poly
-		draw_colored_polygon(poly,paint(area.id))
-	# Zone boundaries identify missions, not walls. Drawing their outlines
-	# would put a solid bar across every new passage into the annexes.
-	FacilityDrawing.Details.draw(self,drawing.fittings,origin,plan_scale)
-	Section.stairs(self,origin,plan_scale)
-	if not lines.is_empty(): draw_multiline(lines,Color("c7d2df"),weight,true)
-	# Follow each sliding leaf, including the wider double entry doors.
+func diagram(layout,deck: int):
+	var plate=plates[deck]
+	var base=origins[deck]
+	var weight=clampf(plan_scale*.206,1.08,4.)
+	var pose=Transform2D(0.,Vector2.ONE*plan_scale,0.,base)
+	for room in plate.rooms:
+		draw_rect(Rect2(base+room.bounds.position*plan_scale,room.bounds.size*plan_scale),paint(room))
+	if not compact: FacilityDrawing.Details.draw(self,plate.fittings,base,plan_scale)
+	Section.stairs(self,base,plan_scale,deck)
+	plate.walls(self,base,plan_scale,Color("c7d2df"),weight)
+	if compact: return
+	# Project the actual panel contact boxes, including swing pivots and
+	# both joints of a folding door. Motion never cuts a new hole in a wall.
 	for gate in layout.portals:
-		if not guide.game.world.doors.has(gate.key): continue
+		if gate.level!=deck or gate.key=="door_survey": continue
 		var door=guide.game.world.doors[gate.key]
 		var at=project(gate.pos)
-		var tangent=gate.normal.orthogonal()*plan_scale*.5
-		var side=tangent*door.opening_width
-		draw_line(at-side,at+side,Sheet.PASSAGE,weight+1.,true)
+		if not Rect2(Vector2.ZERO,size).grow(4.*plan_scale).has_point(at): continue
 		var ink=ALARM if door.locked else Sheet.OPEN if door.opened else Sheet.LEAF
 		for leaf in door.leaves:
-			var center=project(leaf.global_position)
-			var half=tangent*leaf.get_aabb().size.z
-			draw_line(center-half,center+half,ink,maxf(1.9,weight-.2),true)
+			var contact=leaf.get_node("Contact")
+			draw_multiline(pose*FacilityDrawing.end_points(contact),ink,maxf(1.7,weight-.2),true)
 		if door.locked and plan_scale>=11.:
 			draw_circle(at,9.,BLUEPRINT,true,-1.,true)
 			Signs.stamp(self,at,"lock",14.,ALARM)
+		elif gate.key in Air.ONEWAY:
+			var v=gate.normal*Air.ONEWAY[gate.key]
+			var tip=at+v*6.
+			var arm=v.orthogonal()*4.75
+			var points=PackedVector2Array([tip-v*6.-arm,tip,tip-v*6.+arm])
+			draw_polyline(points,BLUEPRINT,4.,true)
+			draw_polyline(points,Section.tint(deck),1.9,true)
 
 # The carbon impression stops in the margin behind the west wall.
 # It cannot be clicked or used for routing; no room or person is revealed.
 func missing_flight():
-	if floors.chosen not in [0,3] or not guide.west_signal(): return
-	var run=Levels.STRAIGHTS[1]
-	var end=origin+Vector2(run.x,run.z)*plan_scale
-	var step=Vector2(run.sign*plan_scale,0.)
-	var gap=Vector2.DOWN*maxf(4.,run.span*plan_scale*.77)
+	if not origins.has(3) or not guide.west_signal(): return
+	var well=Levels.WELLS[5]
+	var top=origins[3]+Vector2(well.x,well.z)*plan_scale
+	var end=top+Vector2.DOWN*9.*plan_scale
+	var gap=Vector2.RIGHT*maxf(1.7,plan_scale*1.04)
 	var beat=fmod(Time.get_ticks_msec()*.001,3.6)
 	var opened=guide.game.state.section_file.has("opened")
 	var flash=exp(-4.*beat)+exp(-5.*absf(beat-1.34))
 	var red=Color("ff865f").lerp(Color("ffe3b1"),.55*flash)
 	var opacity=.9 if opened else .58+.39*flash
 	for flight in (2 if opened else 1):
-		var a=end+step*(run.first+flight*(Levels.RUN+run.mid))
-		var b=a+step*Levels.RUN
+		var direction=1. if flight==0 else -1.
+		var a=top+Vector2(direction*1.48,Levels.EDGE if flight==0 else Levels.MID)*plan_scale
+		var b=a+Vector2.UP*Levels.RUN*plan_scale*direction
 		for side in [-1,1]:
 			draw_line(a+gap*side,b+gap*side,Color("1a1132"),3.6,true)
 			draw_line(a+gap*side,b+gap*side,Color(red,opacity),1.6,true)
@@ -337,76 +378,73 @@ func missing_flight():
 			var at=a.lerp(b,float(i)/count)
 			draw_line(at-gap,at+gap,Color(red,opacity*(1.-.44*i/count)),1.2,true)
 	draw_arc(end,3.5+9.*flash,0.,TAU,26,Color(red,.85-.50*flash),1.6,true)
-	if opened: draw_dashed_line(end,end+step*(run.first+Levels.RUN*2+run.mid),red,1.5,4.,true,true)
+	if opened:
+		var landing=top+Vector2.DOWN*Levels.MID*plan_scale
+		draw_dashed_line(landing-gap*1.45,landing+gap*1.45,red,1.5,4.,true,true)
 
-func ink_path() -> PackedVector2Array:
-	# The route solver samples every half metre. Anti-alias stair steps
-	# inside a room, keeping both sides of every actual doorway exact.
-	var begin=guide.turns.start
-	var samples=guide.route_points.slice(begin)
-	var ink=samples.duplicate()
-	for i in range(1,samples.size()-1):
-		if samples[i-1].direction_to(samples[i]).dot(samples[i].direction_to(samples[i+1]))<.6: continue
-		ink[i]=samples[i].lerp((samples[i-1]+samples[i+1])*.5,.5)
-	for gate in guide.turns.gates:
-		for j in [gate.index-begin-1,gate.index-begin]:
-			if j>=0 and j<ink.size(): ink[j]=samples[j]
-	return ink
+func prepare_trace():
+	legs=FacilityDrawing.trace(guide)
+	paths.clear()
+	for leg in legs:
+		if not origins.has(leg.deck) or leg.points.size()<2: continue
+		var pose=Transform2D(0.,Vector2.ONE*plan_scale,0.,origins[leg.deck])
+		paths.append(pose*leg.points)
 
-func prepare_trace(start: Vector2,transform: Transform2D):
-	stroke.clear()
-	var job=guide.current()
-	if job.is_empty(): return
-	if guide.routed and guide.route_points.size()>guide.turns.start+1:
-		stroke=transform*ink_path()
-		stroke[0]=start
+func render_trace(job):
+	for path in paths: Sheet.route(self,path)
+	if paths.is_empty() or job.is_empty() or not printed(job.pos): return
+	if legs[-1].deck!=Levels.number(job.pos) or legs[-1].points.size()<2: return
+	var end=paths[-1][-1]
+	var goal=project(job.pos)
+	if end.distance_to(goal)>.5:
+		draw_dashed_line(end,goal,HONEY,2.,4.,true,true)
 
-# Let short rows relax towards their rooms. Pack from both ends so that
-# neither the lift nor B-07 can fall under a button on a short display.
-func compose_bank(shore: Dictionary,right: bool):
+func compose_bank(ids: Array,right: bool):
 	var width=bank_width()
 	var entries=[]
-	var end=size.y-64.
-	for id in shore:
-		var parcel=id=="supply_campaign"
-		if parcel:
-			if not guide.entries.any(func(job):return job.key=="supply_campaign"): continue
-		elif not labels.has(id): continue
-		var w=minf(width,76.) if parcel else width
-		var h=w if parcel else maxf(19.,w*.25)
-		var center=origin+shore[id]*plan_scale
-		var box=Rect2(size.x-w-7. if right else 7.,center.y-h*.5,w,h)
-		entries.append({"id":id,"box":box})
+	var bottom=size.y-69.
+	for id in ids:
+		var area=labels[id]
+		var anchor=area.bounds.get_center()
+		anchor.x+=(.32 if right else -.32)*area.bounds.size.x
+		var tip=origin+anchor*plan_scale
+		var box=Rect2(0.,0.,width,maxf(19.,width*.227))
+		entries.append({"id":id,"box":box,"tip":tip})
+	if right and selected_floor==1 and guide.entries.any(func(job):return job.key=="supply_campaign"):
+		var d=minf(width,65.)
+		entries.append({"id":"supply_campaign","box":Rect2(0.,0.,d,d),"tip":project(guide.destination("supply_campaign").position)})
+	entries.sort_custom(func(a,b):return a.tip.y<b.tip.y)
 	for i in range(entries.size()-1,-1,-1):
 		var box: Rect2=entries[i].box
-		box.position.y=minf(box.position.y,end-box.size.y)
-		end=box.position.y-7.
+		box.position.x=size.x-box.size.x-8. if right else 8.
+		box.position.y=minf(entries[i].tip.y-box.size.y*.5,bottom-box.size.y)
+		bottom=box.position.y-8.
 		entries[i].box=box
-	var top=53. if right else 83.
+	var top=62. if right else 86.
 	for entry in entries:
 		var box: Rect2=entry.box
 		box.position.y=roundf(maxf(top,box.position.y))
-		top=box.end.y+7.
+		top=box.end.y+8.
 		if entry.id=="supply_campaign": custody=box
-		else: banks[entry.id]=box
+		else:
+			banks[entry.id]=box
+			stems[entry.id]=entry.tip
 
 func leaders():
 	for id in banks:
-		var right=EAST.has(id)
 		var box=banks[id]
-		var tip=origin+(EAST[id] if right else WEST[id])*plan_scale
+		var tip=stems[id]
+		var right=box.get_center().x>size.x*.5
 		var edge=Vector2(box.position.x-2. if right else box.end.x+2.,box.get_center().y)
-		var elbow=edge.move_toward(Vector2(tip.x,edge.y),minf(absf(edge.x-tip.x)*.56,absf(edge.y-tip.y)+8.))
+		var elbow=edge.move_toward(Vector2(tip.x,edge.y),minf(absf(edge.x-tip.x)*.47,absf(edge.y-tip.y)+8.))
 		var tint=TEAL if id==room_hover else HONEY if id==focus else DIM
-		draw_polyline(PackedVector2Array([tip,Vector2(elbow.x,tip.y),edge]),Color(tint,.88 if id in [room_hover,focus] else .47),1.2,true)
+		var lit=id in [room_hover,focus]
+		draw_polyline(PackedVector2Array([tip,Vector2(elbow.x,tip.y),edge]),Color(tint,.93 if lit else .47),1.24,true)
 		draw_circle(tip,2.5,tint,true,-1.,true)
-		if id in [room_hover,focus]:
+		if lit:
 			draw_line(edge-Vector2(0,box.size.y*.45),edge+Vector2(0,box.size.y*.45),tint,3.,true)
-		var pos=WEST.get(id,EAST.get(id,Vector2.ZERO))
-		var number=Levels.terrace(pos.x,pos.y)
-		Sheet.caption(self,box,labels[id].title,Section.tint(number))
-		draw_line(box.position+Vector2(2,0),box.position+Vector2(box.size.x-2,0),Section.tint(number),2.)
-	if not custody.has_area(): return
+		drawing.title(self,labels[id],box,Color.WHITE if lit else Color("e3ecff"))
+	if not custody.has_area() or not pins.has("supply_campaign"): return
 	var key="supply_campaign"
 	var at=pins[key]
 	var color=HONEY if guide.selected==key else TEAL
@@ -415,16 +453,42 @@ func leaders():
 	draw_polyline(PackedVector2Array([at,link,target]),Color(color,.8),1.65,true)
 	Sheet.custody_tag(self,custody,Color.WHITE if key in [guide.selected,pointing,row_hover] else Color("d4dfef"))
 
-func reserved_corners() -> Array:
-	return [Rect2(0,0,89,80),Rect2(0,size.y-60,117,60),Rect2(size-Vector2(195,62),Vector2(195,62)),Rect2(size.x*.5-172.,0.,344.,50.)]+Section.stamps(origin,plan_scale)
+func bands():
+	floor_cards.clear()
+	for n in origins:
+		var center=origins[n]+plates[n].extent.get_center()*plan_scale
+		var tw=clampf((size.x-plan_scale*84.)*.41,77.,121.)
+		var card=Rect2((size.x-plan_scale*84.)*.25-tw*.5,center.y-tw*.25,tw,tw*.333)
+		floor_cards[n]=card.grow(3.)
+		draw_texture_rect_region(Sheet.ANNEX_ART,card,Rect2(Sheet.Signs.index_tile(n)))
+		draw_string(Ink.BODY,card.position+Vector2(0.,card.size.y+20.),MARKS[n],HORIZONTAL_ALIGNMENT_CENTER,tw,15,Section.tint(n))
+		var transition=""
+		for i in range(legs.size()-1):
+			if legs[i].deck!=n: continue
+			var run=Levels.well_at(legs[i].points[-1])
+			if run.is_empty(): continue
+			var to=legs[i+1].deck
+			transition="%s 梯  %s B%d"%[Levels.LETTERS[run.tag],"↓" if n<to else "↑",to]
+			break
+		if not transition.is_empty():
+			var title_at=Vector2(size.x-card.end.x-9.,center.y+6.)
+			draw_string(Ink.BODY,title_at,transition,HORIZONTAL_ALIGNMENT_CENTER,tw+18.,16,HONEY)
+			floor_cards[-n]=Rect2(title_at-Vector2(0,21),Vector2(tw+18.,28.))
 
-func distribute(start: Vector2):
-	# Resolve a busy desk from the target outwards. A short hairline
-	# always leads back to the real spot, never into a name or a control.
+func reserved_corners() -> Array:
+	var result=[Rect2(0,0,85,80),Rect2(0,size.y-60,117,60),Rect2(size-Vector2(195,62),Vector2(195,62)),Rect2(size.x*.5-172.,0.,344.,50.)]
+	if compact: result.append_array(floor_cards.values())
+	else: result.append_array(Section.stamps(origin,plan_scale,selected_floor))
+	return result
+
+func visible_actor(p) -> bool:
+	return not p.captured and not p.hidden and known(p) and printed(p.position)
+
+func distribute():
 	pins.clear()
-	var occupied=[start]
+	var occupied=[]
 	for player in guide.game.players.values():
-		if not player.captured and not player.hidden: occupied.append(project(player.position))
+		if visible_actor(player): occupied.append(project(player.position))
 	var page=Rect2(Vector2(17,17),size-Vector2(34,34))
 	var reserved=reserved_corners()+banks.values()
 	if custody.has_area(): reserved.append(custody)
@@ -433,14 +497,16 @@ func distribute(start: Vector2):
 	for job in entries:
 		if job.key==guide.selected: entries.erase(job); entries.push_front(job); break
 	for job in entries:
+		if not printed(job.pos): continue
 		var at=project(job.pos)
 		var slot=at
 		if Rect2(Vector2.ZERO,size).has_point(at):
 			var fallback=false
-			for i in 37:
-				var r=0. if i==0 else 33. if i<=12 else 50. if i<=24 else 69.
+			for i in 73:
+				var r=0. if i==0 else 33.+19.*floorf((i-1)/12.)
 				var p=at+Vector2.UP.rotated((i-1)*TAU/12.)*r
 				if not page.has_point(p): continue
+				if compact and deck_at(p)!=Levels.number(job.pos): continue
 				if reserved.any(func(box):return box.grow(16.).has_point(p)): continue
 				if occupied.any(func(other):return p.distance_squared_to(other)<31.*31.): continue
 				if not fallback:
@@ -457,48 +523,43 @@ func distribute(start: Vector2):
 		occupied.append(slot)
 
 func crosses_ink(rect: Rect2) -> bool:
-	for i in range(1,stroke.size()):
-		if Rect2(stroke[i-1],Vector2.ZERO).expand(stroke[i]).intersects(rect,true): return true
+	for path in paths:
+		for i in range(1,path.size()):
+			if Rect2(path[i-1],Vector2.ZERO).expand(path[i]).intersects(rect,true): return true
 	return false
 
 func caption_clear(rect: Rect2,safe: Rect2,blocked: Array) -> bool:
 	return safe.encloses(rect) and not blocked.any(func(r):return r.intersects(rect)) and not crosses_ink(rect.grow(4.))
 
-func label_rooms(start: Vector2):
-	# At room scale, place the generated name tabs inside the drawing,
-	# giving the live trace, current position and every actionable pin priority.
+func label_rooms():
 	var paper=Rect2(Vector2(5,6),size-Vector2(10,12))
 	var blocked=reserved_corners()
-	for part in drawing.landmarks:
-		blocked.append(Rect2(origin+part.position*plan_scale,part.size*plan_scale).grow(2.))
-	for at in pins.values()+[start]: blocked.append(Rect2(at-Vector2(17,17),Vector2(34,34)))
+	for at in pins.values(): blocked.append(Rect2(at-Vector2(17,17),Vector2(34,34)))
 	for player in guide.game.players.values():
-		if player.captured or player.hidden: continue
+		if not visible_actor(player): continue
 		var at=project(player.position)
-		if at.distance_to(start)>38.: blocked.append(Rect2(at-Vector2(73,34),Vector2(146,46)))
-	var order=labels.keys()
-	if labels.has(focus): order.erase(focus); order.push_front(focus)
-	for id in order:
-		var area=labels[id]
-		if floors.chosen and ROOMS.has(id) and Levels.department(id)!=floors.chosen: continue
-		var span=Vector2(clampf(plan_scale*6.2,80.,116.),0.)
-		span.y=span.x*.25
-		var center=origin+area.bounds.get_center()*plan_scale
-		for offset in [Vector2.ZERO,Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2(-1,-1),Vector2(1,1),Vector2(1,-1),Vector2(-1,1),Vector2(0,2),Vector2(0,-2),Vector2(0,-2.65),Vector2(0,2.65)]:
+		var self_mark=player==guide.game.local_player
+		blocked.append(Rect2(at-Vector2(18,18),Vector2(36,36)) if self_mark else Rect2(at-Vector2(73,34),Vector2(146,46)))
+	var order=drawing.rooms.duplicate()
+	for id in [focus,room_hover]:
+		if labels.has(id) and labels[id].level==selected_floor:
+			order.erase(labels[id])
+			order.push_front(labels[id])
+	for room in order:
+		var center=origin+room.bounds.get_center()*plan_scale
+		var tuned=room.id in [room_hover,focus]
+		var w=clampf(plan_scale*6.,97.,151.)
+		var span=Vector2(w,w*.208).round()
+		if not tuned and (room.bounds.size*plan_scale).x<span.x*.73: continue
+		for offset in [Vector2.ZERO,Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2(-1,-1),Vector2(1,1),Vector2(1,-1),Vector2(-1,1)]:
 			var mid=(center+offset*Vector2(span.x*.38,span.y+6.)).round()
 			var zone=Rect2(mid-span*.5,span)
-			if not caption_clear(zone,paper,blocked): continue
-			if not Geometry2D.is_point_in_polygon(unproject(mid),area.poly): continue
+			if not caption_clear(zone,paper,blocked) or not room.bounds.has_point(unproject(mid)): continue
 			blocked.append(zone.grow(3.))
-			Sheet.caption(self,zone,area.title)
+			banks[room.id]=zone
+			if tuned: draw_rect(zone.grow(2.),HONEY if room.id==focus else TEAL,false,2.)
+			drawing.title(self,room,zone)
 			break
-	if plan_scale<13.: return
-	for title in DETAIL_CAPTIONS:
-		var here=(origin+DETAIL_CAPTIONS[title]*plan_scale).round()
-		var bounds=Rect2(here-Vector2(38,9.5),Vector2(76,19))
-		if not caption_clear(bounds,paper,blocked): continue
-		blocked.append(bounds.grow(3.))
-		Sheet.caption(self,bounds,title,Color("c2d3ed"))
 
 func symbol(key: String) -> String:
 	if key in guide.game.facilities.VALVES: return "water"
@@ -507,6 +568,7 @@ func symbol(key: String) -> String:
 
 func markers():
 	for entry in guide.entries:
+		if not pins.has(entry.key): continue
 		var at=pins[entry.key]
 		var main=entry.key==guide.selected
 		var hot=entry.key in [pointing,row_hover]
@@ -518,38 +580,36 @@ func markers():
 		draw_arc(at,14. if main or hot else 12.,0.,TAU,42,tint,2. if main or hot else 1.,true)
 		Signs.stamp(self,at,symbol(entry.key),19 if main else 16,BLUEPRINT if main else tint)
 
-func people(p,start: Vector2):
+func people(p):
+	var show=known(p) and printed(p.position)
+	var start=project(p.position) if show else Vector2.INF
 	for other in guide.game.players.values():
-		if p==other or other.captured or other.hidden: continue
+		if other==p or not visible_actor(other): continue
 		var at=project(other.position)
-		Sheet.ally(self,at,other,at.distance_to(start)>38.)
-	Sheet.compass_pointer(self,start,Vector2(-sin(p.yaw),-cos(p.yaw)))
+		Sheet.ally(self,at,other,not compact and at.distance_to(start)>38.)
+	if show: Sheet.compass_pointer(self,start,Vector2(-sin(p.yaw),-cos(p.yaw)))
 
 func _draw():
 	var game=guide.game; var p=game.local_player
-	if not is_instance_valid(p) or not guide.campaign_facility() or size.x<100.: return
+	if not is_instance_valid(p) or not guide.campaign_facility() or size.x<100. or origins.is_empty(): return
 	var layout=game.world.layout; var job=guide.current()
-	focus=""
-	if not job.is_empty():
-		var department=layout.at(job.pos)
-		focus=department.title if department.id=="corridor" else department.id
-	var transform=Transform2D(0.,Vector2.ONE*plan_scale,0.,origin)
-	var start=project(p.global_position)
+	focus=layout.at(job.pos).id if not job.is_empty() and printed(job.pos) else ""
 	draw_rect(Rect2(Vector2.ZERO,size),BLUEPRINT)
-	diagram(layout,transform)
+	Sheet.grid(self,origin,plan_scale)
+	for n in origins: diagram(layout,n)
 	missing_flight()
-	banks.clear(); custody=Rect2()
-	if zoom<=1.:
-		compose_bank(WEST,false)
-		compose_bank(EAST,true)
-	prepare_trace(start,transform)
-	distribute(start)
-	if zoom<=1.: leaders()
-	if stroke.size()>1:
-		Sheet.route(self,stroke)
-		draw_dashed_line(stroke[-1],project(job.pos),HONEY,2.,4.,true,true)
-	if zoom>1.: label_rooms(start)
+	banks.clear(); stems.clear(); custody=Rect2()
+	prepare_trace()
+	if compact: bands()
+	elif zoom<=1.:
+		compose_bank(INDEX[selected_floor][0],false)
+		compose_bank(INDEX[selected_floor][1],true)
+	distribute()
+	if not compact:
+		if zoom<=1.: leaders()
+		else: label_rooms()
+	render_trace(job)
 	markers()
-	people(p,start)
-	Sheet.legend(self,false,plan_scale,5 if zoom<=1.6 else 2)
+	people(p)
+	Sheet.legend(self,false,plan_scale,10 if compact else 5 if zoom<=1.6 else 2)
 	floors.status(self,p)

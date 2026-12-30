@@ -3,14 +3,15 @@ extends "res://dev/qa_five_day_continuous.gd"
 ## entries, the opposed car and the actual west and east dormitory aisles.
 const Hall=preload("res://scripts/campaign/safe07_concourse.gd")
 const Paths=preload("res://scripts/campaign/safe07_route.gd")
-const Plan=preload("res://scripts/campaign/safe07_footprint.gd")
+const Plan=preload("res://scripts/campaign/safe07_facility_drawing.gd")
 
 func survey():
 	var space=c.residential_space
 	var nav=c.handbook.navigation
 	nav.build(c)
 	var deck=c.map.get_node("P")
-	check(Plan.scan(deck).size()>=100 and deck.get_node("Index").get_child_count()==23,"floor plan reads the installed structure")
+	var sheet=Plan.reception(c.map)
+	check(sheet.shell.size()+sheet.partitions.size()>=100 and not sheet.fittings.is_empty() and sheet.rooms.size()==23 and deck.get_node("Index").get_child_count()==23,"floor plan reads the installed structure")
 	var cabin=c.map.to_local(c.targets.transfer_lift.global_position)
 	cabin.y=0.
 	nav.plan(c,Paths.APPROACH.alarm,cabin)

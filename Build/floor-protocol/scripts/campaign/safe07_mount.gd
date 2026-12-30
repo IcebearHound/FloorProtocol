@@ -1,11 +1,5 @@
 extends RefCounted
-## Fit to the authored ground-plan centres BEFORE the section is dropped.
-## Keep the inspected collision shells, usable targets and their stable paths.
-const Press=preload("res://scripts/campaign/safe07_print.gd")
-
-static func retire(map: Node3D,zone: String,keys: Array):
-	for old in map.get_node("Areas/"+zone+"/Props").get_children():
-		if old is Node3D and old.get_meta("asset_key","") in keys: old.hide()
+## Local fittings attach to the authored room datum.
 
 static func light(parent: Node3D,at: Vector3,tint: Color,radius: float,power: float) -> OmniLight3D:
 	var lamp=OmniLight3D.new()
@@ -20,10 +14,6 @@ static func light(parent: Node3D,at: Vector3,tint: Color,radius: float,power: fl
 	lamp.position=at
 	parent.add_child(lamp)
 	return lamp
-
-static func plate(parent: Node3D,at: Vector3,width: float,index: int,axes:=Basis.IDENTITY):
-	var cut=Press.tile([0,887,1774],[0,223,444,665,887],index)
-	return Press.face(parent,at,Vector2(width,width*.245),"unit",cut,axes,.27)
 
 static func inset(parent: Node3D,at: Vector3,size: Vector2,axes: Basis,shader: Shader) -> ShaderMaterial:
 	var center=MeshInstance3D.new()

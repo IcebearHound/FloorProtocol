@@ -83,9 +83,8 @@ static func span(mode: String) -> float:
 	return Motion.Style.stride(mode)*.5
 
 static func floor_at(layout,at: Vector3) -> String:
-	var xy=Vector2(at.x,at.z)
-	if Levels.in_car(xy)>=0: return "metal"
-	if not Levels.flight(xy).is_empty(): return "vault"
+	if Levels.in_freight(at): return "metal"
+	if not Levels.flight(at).is_empty(): return "vault"
 	match layout.at(at).get("floor",""):
 		"grating": return "metal"
 		"wood": return "board"

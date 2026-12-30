@@ -50,6 +50,9 @@ static func in_car(point: Vector2,margin:=.0) -> int:
 	if absf(point.x-FREIGHT.x)<1.75+margin and absf(point.y-FREIGHT.z)<2.72+margin: return 0
 	return -1
 
+static func in_freight(at: Vector3,margin:=.0) -> bool:
+	return at.y>=datum(3)-.45 and in_car(Vector2(at.x,at.z),margin)>=0
+
 static func region(well: Dictionary) -> Rect2:
 	return Rect2(well.x-3.,well.z,6.,9.*well.sign).abs()
 
@@ -94,7 +97,7 @@ static func seated(at: Vector3) -> Vector3:
 	return at
 
 static func within_band(from: Vector3,to: Vector3,top: float) -> bool:
-	if in_car(Vector2(to.x,to.z),.045)>=0:
+	if in_freight(to,.045):
 		return to.y>=datum(3)-.42 and to.y<=top and absf(to.y-from.y)<=top
 	var base=seated(to).y
 	var incline=not flight(to).is_empty() or (number(to)==4 and SHAFT.has_point(Vector2(to.x,to.z)))
@@ -148,6 +151,3 @@ static func point(cell_id: Vector2i) -> Vector3:
 		var uv=local(well,at)
 		if uv.y<EDGE: at.y-=drop(uv)
 	return at
-
-static func ground(x: float,z: float) -> Vector3:
-	return point(Vector2i(roundi(x*2.),roundi(z*2.)))

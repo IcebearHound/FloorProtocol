@@ -1,23 +1,17 @@
 extends "res://scripts/campaign/casting_surface.gd"
 ## Overhead, flush and recessed work only. All passages and the camera
 ## path over the valves belong to the existing interaction scene.
-const ROOT="res://assets/cast_detail/night_ward/"
-const RUNS=["pump_room","power_house","backbone","crossover","east","east_drain","west","west_drain"]
 const PRINT=preload("res://shaders/ward_bill.gdshader")
-const LAYOUT={
-	"roster":[Vector3(-3.025,1.805,11.094),0.,.902],
-	"survey":[Vector3(3.012,1.845,11.094),0.,1.073],
-	"return":[Vector3(.094,1.813,-54.12),PI*.5,.897],
-}
+const LAYOUT={"roster":["roster",.902],"return":["return_poster",.897]}
 const EDGE=Color("514c3b")
 
 func sheet(where: Node3D,key: String,world):
 	var place=LAYOUT[key]
 	var plane=Node3D.new()
 	plane.name=key.to_pascal_case()
-	plane.position=preload("res://scripts/campaign/safe07_levels.gd").place(place[0]); plane.rotation.y=place[1]
 	where.add_child(plane)
-	var width=place[2]
+	plane.global_transform=world.layout.frames[place[0]].global_transform
+	var width=place[1]
 	var size=Vector2(width,width*1440./1024.)
 	var mount_size=Vector3(size.x+.087,size.y+.087,.039)
 	casting(Vector3(0,0,.018),mount_size,.017,ZINC,EDGE)
@@ -36,8 +30,6 @@ func sheet(where: Node3D,key: String,world):
 	match key:
 		"roster": run=preload("res://assets/safe07/printing/visitor.png")
 		"return": run=preload("res://assets/safe07/printing/shutdown.png")
-		"survey":
-			run=preload("res://scripts/campaign/safe07_wall_plan.gd").issue(plane,world,place[0])
 	paper.set_shader_parameter("print_run",run)
 	paper.set_shader_parameter("damp",preload("res://assets/cast_detail/night_ward/wick.res"))
 	paper.set_shader_parameter("tooth",preload("res://assets/library/residential_surfaces/Concrete033_2K_Normal.jpg"))
@@ -47,14 +39,6 @@ func sheet(where: Node3D,key: String,world):
 	panel.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	panel.visibility_range_end=19.
 	plane.add_child(panel)
-
-static func part(parent: Node3D,key: String,distance: float) -> MeshInstance3D:
-	var shell=MeshInstance3D.new()
-	shell.name=key.to_pascal_case()
-	shell.mesh=load(ROOT+key+".res")
-	shell.visibility_range_end=distance
-	parent.add_child(shell)
-	return shell
 
 static func fit(map: Node3D,world):
 	var where=Node3D.new()
@@ -68,11 +52,4 @@ static func fit(map: Node3D,world):
 	escapement.name="Countdown"
 	where.add_child(escapement)
 	escapement.fit(world.game)
-	for run in RUNS:
-		# The old east drain combined pipes in different storeys. Its
-		# two branches now terminate at the east stair and the lift.
-		if run=="east_drain": continue
-		var pipe=part(where,run,24.)
-		if run in ["pump_room","west_drain"]: pipe.position.y=-8.4
-		if run in ["backbone","crossover"]: pipe.position.y=-4.2
 	for key in LAYOUT: new().sheet(where,key,world)

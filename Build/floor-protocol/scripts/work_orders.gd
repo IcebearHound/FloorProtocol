@@ -6,35 +6,30 @@ var stations=preload("res://scripts/campaign/order_station.gd").new()
 var shown={}
 var covered=[]
 const Pair=preload("res://scripts/campaign/double_entry.gd")
-const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Physical=preload("res://scripts/campaign/physical_items.gd")
 const NAMES=["旁路信号", "安保频段", "接待电锁", "医疗冷链", "物资通风", "档案气压"]
-const ROOMS=["配电室", "安保室", "接待处", "医务室", "设备间", "档案室"]
-const NOTE_ROOMS=["接待处", "设备间", "医务室", "休息室", "档案室", "待核验室门外"]
-# Finished wall faces. The first and last slips clear the entire door return.
-const NOTES=[Vector3(-15.7,1.55,2.09),Vector3(23.5,1.55,9.91),Vector3(4,1.55,-35.91),Vector3(11,1.55,20.91),Vector3(-23.91,1.55,-9),Vector3(-27.31,1.55,-.94)]
-const CONSOLES=[Vector3(15,1.5,-20.91),Vector3(14.91,1.5,3),Vector3(-16.91,1.5,8),Vector3(5.7,1.5,-35.91),Vector3(24.91,1.5,7.8),Vector3(-12.09,1.5,-14)]
-const NOTE_ROT=[0.0,PI,0.0,PI,PI/2,PI/2]
-const CONSOLE_ROT=[0.0,-PI/2,PI/2,0.0,-PI/2,-PI/2]
+const ROOMS=["回流机组","玻璃核验室","来访前厅","医务冷链","设备仓","授权档案室"]
+const NOTE_ROOMS=ROOMS
+var NOTES: Array[Vector3]=[]
+var CONSOLES: Array[Vector3]=[]
 
 func build():
-	if not game.world.order_labels.is_empty():
-		labels=game.world.order_labels
-		_align_cold_chain()
-		return
-	for i in range(6):
+	if not labels.is_empty(): return
+	for i in 6:
 		for kind in ["note","console"]:
-			# The survey is flat. Baked department transforms supply the
-			# elevation once, together with the wall and the interaction.
-			var pos=NOTES[i] if kind=="note" else CONSOLES[i]
-			var rotation=NOTE_ROT[i] if kind=="note" else CONSOLE_ROT[i]
-			var normal=Vector3(sin(rotation),0,cos(rotation))
-			var panel=game.world.box(pos,Vector3(.58,.58,.065),game.world.mats.black)
-			panel.rotation.y=rotation
 			var key="order_"+kind+"_"+str(i)
-			labels[key]=game.world.text3("%02d\n%s" % [i+1,"检修记录" if kind=="note" else NAMES[i]],pos+normal*.045,25,Color("b6b69c"),rotation,.0045)
-			var size=Vector3(.62,.62,.16) if absf(normal.z)>.5 else Vector3(.16,.62,.62)
-			game.world.target(key,pos+normal*.1,("检修记录 / " if kind=="note" else "检修端 / ")+NAMES[i],size)
+			var area=game.world.targets[key].area
+			# Keep the recessed circuit breakers behind the working dial.
+			# The same face can take a ninth-shift punch or a negative reader.
+			var mark=Label3D.new()
+			mark.name="Readout"
+			mark.font=game.world.font
+			mark.layers=0
+			mark.position.z=.034 if kind=="console" else 0.
+			area.add_child(mark)
+			labels[key]=mark
+			if kind=="note": NOTES.append(area.global_position)
+			else: CONSOLES.append(area.global_position)
 	game.world.order_labels=labels
 
 func reset():
@@ -137,24 +132,6 @@ func clue(index: int) -> String:
 	var code=game.state.orders[index].code
 	if index%2==0: return "%s → %s → %s" % code
 	return "A+B = %s   B+C = %s   A+C = %s" % [code[0]+code[1],code[1]+code[2],code[0]+code[2]]
-
-# The original cold-chain plate was hung in the centre of the sliding
-# north door. Move the stock triplet before FieldDevices adds its dials.
-# An editor-moved label, target or plate is no longer the stock triplet.
-func _align_cold_chain():
-	const key="order_console_3"
-	var original=Levels.place(Vector3(8,1.5,-35.7))
-	var label=labels[key]
-	var target=game.world.targets[key]
-	var plate=label.get_node_or_null("../../Props/MeshInstance3D_027")
-	if not plate is MeshInstance3D or not plate.mesh is BoxMesh: return
-	if not plate.mesh.size.is_equal_approx(Vector3(.58,.58,.065)): return
-	if not plate.global_position.is_equal_approx(original): return
-	if not label.global_position.is_equal_approx(original+Vector3.BACK*.045): return
-	if not target.area.global_position.is_equal_approx(original+Vector3.BACK*.1): return
-	for part in [plate,label,target.area]:
-		part.global_position+=Levels.place(CONSOLES[3])-original
-	target.position=target.area.global_position
 
 func _process(_delta):
 	if labels.is_empty() or not game.state.has("orders"): return

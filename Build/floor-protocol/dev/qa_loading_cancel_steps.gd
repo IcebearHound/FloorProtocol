@@ -235,8 +235,8 @@ func run():
 	if failures.is_empty():
 		var warm_map
 		var paused_floor
-		var fittings
-		var admissions
+		var first_sheet
+		var circulation
 		if prepared and not game.facility_ready:
 			# The last cancellable frames build the shared equipment, after
 			# the street is ready but before the game has created the roster.
@@ -248,29 +248,29 @@ func run():
 			check(loading.startup_complete and is_instance_valid(warm_map) and loading.busy and not game.facility_ready,"reached the final entry handoff")
 			paused_floor=game.world.staged_floor
 			if check(is_instance_valid(paused_floor),"floor attached before binding"):
-				while loading.busy and paused_floor.binding<paused_floor.Binding.PLANT and Time.get_ticks_msec()<deadline:
+				while loading.busy and paused_floor.binding<paused_floor.Binding.LOCKERS and Time.get_ticks_msec()<deadline:
 					await process_frame
-				fittings=paused_floor.get_node_or_null("WardService")
-				check(paused_floor.binding==paused_floor.Binding.PLANT and is_instance_valid(fittings) and not paused_floor.has_node("FacilityJoinery"),"interrupt after fittings, before department joinery")
+				first_sheet=paused_floor.get_node("Areas/B1")
+				check(paused_floor.binding==paused_floor.Binding.LOCKERS and game.world.layout.floors.has(first_sheet) and game.world.dressing.lockers.is_empty(),"interrupt after registry, before cabinet assembly")
 			loading.back_out()
 			await process_frame
 			check(not loading.busy and not loading.visible and not game.ui_block and game.players.is_empty() and not FileAccess.file_exists(game.campaign.model.save_path),"leaving the handoff creates no player or save")
 			if is_instance_valid(paused_floor):
-				check(paused_floor.binding==paused_floor.Binding.PLANT and not paused_floor.is_visible_in_tree() and not paused_floor.can_process(),"retired entry leaves the staged floor dormant")
-				# Resume into the expensive joinery pass, then cancel it mid-room-list.
+				check(paused_floor.binding==paused_floor.Binding.LOCKERS and not paused_floor.is_visible_in_tree() and not paused_floor.can_process(),"retired entry leaves the staged floor inert")
+				# Resume into the graph pass. Its point and edge cursors survive a cancelled ticket.
 				loading.begin(false)
-				while loading.busy and not paused_floor.has_node("FacilityJoinery/Admissions") and Time.get_ticks_msec()<deadline:
+				while loading.busy and paused_floor.binding<paused_floor.Binding.PLANT and Time.get_ticks_msec()<deadline:
 					await process_frame
-				admissions=paused_floor.get_node_or_null("FacilityJoinery/Admissions")
-				check(is_instance_valid(admissions) and paused_floor.binding==paused_floor.Binding.PLANT and not paused_floor.has_node("FacilityJoinery/FanWalk"),"department work yields before the final room")
+				circulation=game.nav.graph
+				check(paused_floor.binding==paused_floor.Binding.PLANT and game.nav.phase<3 and not paused_floor.has_node("WardService") and first_sheet.finished,"all four floors coated before navigation")
 				loading.back_out()
 				await process_frame
 				check(not loading.busy and game.players.is_empty() and not paused_floor.can_process() and not FileAccess.file_exists(game.campaign.model.save_path),"no live round on a partial floor")
 		await loading.begin(false)
 		if is_instance_valid(paused_floor):
 			check(game.facility_ready and game.world.staged_floor==null and paused_floor.binding==paused_floor.Binding.DONE,"restart finishes the interrupted binding")
-			check(is_instance_valid(admissions) and paused_floor.get_node_or_null("FacilityJoinery/Admissions")==admissions and paused_floor.has_node("FacilityJoinery/FanWalk"),"same first bay and completed last bay")
-			check(paused_floor.get_node_or_null("WardService")==fittings and paused_floor.has_node("FacilityJoinery") and game.world.dressing.lockers.size()==5,"resume preserves fittings and completes the floor")
+			check(game.nav.graph==circulation and game.nav.phase==3 and circulation.get_point_count()>0 and first_sheet==paused_floor.get_node("Areas/B1"),"same survey, completed structural links")
+			check(paused_floor.has_node("WardService") and game.world.dressing.lockers.size()==5 and paused_floor.find_children("QuietBay","",true,false).size()==5,"resume attaches cabinet hinges and ward fittings once")
 		elif warm_map!=null: check(false,"restart lost the staged floor")
 		if source_shell!=null:
 			check(loading.resources.get(loading.PACKAGE)==source_shell,"restart reuses the drained source shell")

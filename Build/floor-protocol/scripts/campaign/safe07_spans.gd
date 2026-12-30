@@ -13,6 +13,7 @@ var occupied=false
 var view=-1
 var beams=[]
 var seen={}
+var deposits=-2
 var drift: MultiMeshInstance3D
 var eye: Camera3D
 var prior: Environment
@@ -25,13 +26,11 @@ func fit(map: Node3D,depth):
 	for id in 2:
 		var bit=W.view(id)
 		Span.mark(depth.risers[id],bit)
-		Span.mark(depth.datums[id],bit)
 		Span.mark(depth.folds.manifold.banks[id].sheet,bit)
 	for desk in depth.refund.counters: Span.mark(desk.rig,W.view(W.RETURN))
 	for rail in depth.refund.rails: Span.mark(rail,W.view(W.RETURN))
 	Span.mark(depth.contact.stations,W.view(W.PRINT))
-	for i in W.BLOCKS: Span.mark(depth.records.frames[i],W.view(W.PRINT))
-	for cabinet in depth.records.shafts: Span.mark(cabinet,W.view(W.PRINT))
+	for item in depth.contact.shared: Span.mark(item,W.view(W.PRINT))
 	# Two travelling pools of reflected light, not a full-screen overlay.
 	for side in 2:
 		var light=OmniLight3D.new()
@@ -43,6 +42,15 @@ func fit(map: Node3D,depth):
 
 static func central(key: Vector2i) -> bool:
 	return key.x==W.PRINT and key.y>=0 and key.y<W.BLOCKS
+# An identical extrusion is reusable, a different number or control is
+# not. Keep all five films numbered and both endless stairs phase-locked.
+static func pattern(key: Vector2i) -> Vector2i:
+	var k=0
+	match key.x:
+		W.MAIN,W.WEST: k=int(key.y==0)
+		W.RETURN: k=posmod(-key.y,3)
+		W.PRINT: k=posmod(key.y,W.BLOCKS)+(0 if central(key) else W.BLOCKS)
+	return Vector2i(key.x,k)
 
 func arrange(game,centres: Dictionary):
 	var needed={}
@@ -53,7 +61,7 @@ func arrange(game,centres: Dictionary):
 	var spare={}
 	var models={}
 	for key in pieces.keys():
-		var type=Vector2i(key.x,int(central(key)))
+		var type=pattern(key)
 		if needed.has(key):
 			models[type]=pieces[key]
 		else:
@@ -63,7 +71,7 @@ func arrange(game,centres: Dictionary):
 	for key in needed:
 		if pieces.has(key): continue
 		var id=key.x
-		var type=Vector2i(id,int(central(key)))
+		var type=pattern(key)
 		var part: Node3D
 		if spare.has(type) and not spare[type].is_empty():
 			part=spare[type].pop_back()
@@ -72,18 +80,14 @@ func arrange(game,centres: Dictionary):
 			root.add_child(part)
 		else:
 			if not inks.has(id): inks[id]=Span.driver(id)
-			part=Span.make(root,game.world.checkpoint.stock,id,inks[id],central(key))
+			part=Span.make(root,game.world.layout.floors[3],id,inks[id],type.y)
 			if id in [W.MAIN,W.WEST]: game.world.depth.folds.flows[id].extend(part)
 		part.position=Span.stride(id)*key.y
 		part.reset_physics_interpolation()
-		if central(key) and key.y in [1,3] and not part.has_node("Structure/Breaker"):
-			var block=CollisionShape3D.new()
-			block.name="Breaker"
-			block.shape=BoxShape3D.new()
-			block.shape.size=Vector3(.474,1.726,.826)
-			block.position=W.INLET+Vector3(-1.436,1.374,.482+W.GLASS*.5)
-			part.get_node("Structure").add_child(block)
-		if part.has_node("Structure/Breaker"): part.get_node("Structure/Breaker").disabled=key.y not in [1,3]
+		if id==W.PRINT:
+			# Rebuild these references on duplication: metadata would
+			# otherwise point at the lights on another rung of the loop.
+			part.set_meta("lamps",part.find_children("*","OmniLight3D",true,false))
 		models[type]=part
 		pieces[key]=part
 	for pool in spare.values():
@@ -118,7 +122,9 @@ func release(game):
 
 func sync(game):
 	var active=game.state.get("imprints",{}).has("walks") and not game.subway.active() and not game.campaign.active
-	if not active and not occupied: return
+	if not active and not occupied:
+		if deposits!=game.ground.rendered: witnesses(game)
+		return
 	occupied=active
 	var centres={}
 	var local=-1
@@ -152,9 +158,12 @@ func witnesses(game):
 		for p in game.players.values():
 			var id=W.lane(game.state,p)
 			if not p.local and id>=0: desired[p.avatar]=id
-		for key in game.ground.visuals:
-			var id=game.state.get("ground",{}).get(key,{}).get("walk",-1)
-			if id>=0: desired[game.ground.visuals[key]]=id
+	# A party can be completely outside a puzzle before it is solved.
+	# Never reveal its loose objects against an overlapping public floor.
+	deposits=game.ground.rendered
+	for key in game.ground.visuals:
+		var id=game.state.get("ground",{}).get(key,{}).get("walk",-1)
+		if id>=0: desired[game.ground.visuals[key]]=id
 	for rig in seen.keys():
 		var prior_mask=seen[rig]
 		if desired.has(rig) and prior_mask.id==desired[rig] and prior_mask.view==view: continue
@@ -186,9 +195,9 @@ func atmosphere(game,id: int):
 		# live span. CCTV and other visitors keep the original exposure.
 		mist=env.duplicate()
 		mist.fog_enabled=true
-		mist.fog_light_color=Color("183947") if id in [W.MAIN,W.WEST,W.PRINT] else Color("462421")
-		mist.fog_light_energy=.52
-		mist.fog_density=.081
+		mist.fog_light_color=Color("252437") if id in [W.MAIN,W.WEST,W.PRINT] else Color("371f26")
+		mist.fog_light_energy=.47
+		mist.fog_density=.094
 		mist.fog_sky_affect=1.
 		eye.environment=mist
 	if id!=W.RETURN: return
@@ -228,7 +237,7 @@ func ticket_drift(at: Vector3,row: Dictionary,now: float):
 		var x=Span.Refund.START.x+seed*4.6-t*(2.41+.34*cos(angle))
 		var dx=fposmod(x-at.x+12.,24.)-12.
 		var twist=t*2.94+angle
-		var pos=Vector3(at.x+dx,Span.Refund.START.y+2.33+.36*sin(twist),Span.Refund.START.z+.86*cos(twist))
+		var pos=Vector3(at.x+dx,Span.Refund.START.y+2.33+.36*sin(twist),Span.Refund.START.z+3.45+.91*cos(twist))
 		var basis=Basis(Vector3.UP,twist)*Basis(Vector3.RIGHT,angle+t*4.)
 		var scale=collapse*smoothstep(1.1,2.36,absf(dx))*(1.-smoothstep(9.5,11.9,absf(dx)))
 		pos.y-=2.4*(1.-collapse)
@@ -265,20 +274,30 @@ func display(game):
 		var d=ahead+float(i)*3.26*(1. if returning else -1.)
 		var delta=-d if (on_stairs and not returning) or here<0. else d
 		var pos=at+axis*delta/axis.length_squared()
-		if view==W.MAIN:
-			pos.x=Span.L.RETURNS[0].x+Span.L.RUN*.5+1.71*cos((here+delta)*PI/5.21)
-			pos.z=Span.L.RETURNS[0].z+(.91 if i else -.91)
+		if on_stairs:
+			var well=Span.L.WELLS[view]
+			var arc=-pos.y*PI/Span.L.HALF
+			pos.x=well.x+1.484*clampf(1.92*sin(arc),-1.,1.)
+			pos.z=well.z+4.54+2.429*cos(arc)
 		else:
 			pos.y=W.level(view,pos)
+			if view==W.PRINT: pos.z=W.INLET.z+2.58
+			if view==W.RETURN: pos.z=W.QUEUE.z+2.54
 		light.position=pos+Vector3.UP*(.48 if i else 1.96)
 		light.light_cull_mask=W.view(view)
 		Layers.set_mask(light,W.view(view))
 		light.light_color=Color("ffac59") if returning else color
 		light.light_energy=(.24 if dark else 2.72 if i==0 else 1.37)*(1.-smoothstep(8.,14.,absf(d)))
 	if view==W.PRINT:
+		var develop=now-row.get("dark",INF)
+		var blackout=smoothstep(.132,.284,develop)-smoothstep(1.1,2.533,age)
 		for key in pieces:
-			if key.x!=view or central(key): continue
-			var lift=pieces[key].get_node("Cassette")
+			if key.x!=view: continue
+			var part=pieces[key]
+			for lamp in part.get_meta("lamps"):
+				lamp.light_energy=lamp.get_meta("nominal")*(1.-.981*blackout)
+			if central(key): continue
+			var lift=part.get_node("Cassette")
 			var distance=absf(float(key.y)-2.)*W.GLASS
 			var phase=fposmod(travel-distance,32.)
 			lift.position.y=2.85*(smoothstep(.0,5.7,phase)-smoothstep(15.,21.,phase))

@@ -2,10 +2,12 @@ extends Node
 
 # All operator actions run on the host. The schematic and its diagnostics use
 # the same feed; a replay never borrows live entity positions for its overlays.
-const TITLES=["折返环廊 / 观察厅","接待 / 安保 / 设备仓","配电 / 医务冷链","授权档案 / 收容区","废弃办公区","隔离病区","密集档案库","循环泵房"]
-const SHORT=["折返环廊","值班前区","机电冷链","档案收容","旧办公区","隔离病区","密档库","循环泵房"]
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
+const DECKS=[1,1,3,1,1,2,2,3]
+const TITLES=["B1 · 观察厅 / 安保","B1 · 来访核验","B3 · 配电 / 调度","B1 · 交档 / 密集库","B1 · 人事内勤","B2 · 隔离单元","B2 · 医护 / 留观","B3 · 水务泵房"]
+const SHORT=["观察厅","来访核验","配电调度","交档厅","人事内勤","隔离单元","医护留观","水务泵房"]
 var AREAS: Array[Rect2]=[]
-const ANCHORS=[Vector3(0,-4.2,-19),Vector3(9,0,5),Vector3(17,0,-12),Vector3(-17,0,-12),Vector3(-16,-4.2,-32),Vector3(26,-4.2,-38),Vector3(-17,-8.4,-51),Vector3(8,-8.4,-52)]
+const ANCHORS=[Vector3(0,0,.5),Vector3(-4,0,14),Vector3(-30,-8.4,-7),Vector3(-26,0,2),Vector3(30,0,-13),Vector3(28.5,-4.2,-6),Vector3(-21,-4.2,-5.5),Vector3(30,-8.4,-11)]
 var game: Node
 var cache: Array=[]
 var sample_clock=0.0
@@ -18,13 +20,10 @@ func _ready():
 func build_regions():
 	AREAS.clear()
 	for ch in range(8):
-		var bounds=game.world.layout.BOUNDS if ch==0 else Rect2()
-		var first=ch!=0
+		var bounds=Rect2()
 		for z in game.world.layout.zones:
-			if z.ch!=ch or ch==0: continue
-			for point in z.poly:
-				if first: bounds=Rect2(point,Vector2.ZERO); first=false
-				else: bounds=bounds.expand(point)
+			if z.ch!=ch or z.level!=DECKS[ch] or z.title=="07-乙": continue
+			bounds=bounds.merge(z.bounds) if bounds.has_area() else z.bounds
 		AREAS.append(bounds)
 
 func reset():
@@ -35,7 +34,7 @@ func reset():
 
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 func region(pos: Vector3) -> int:
-	if Levels.private_floor(pos) or pos.y<Levels.height(pos.x,pos.z)-2. or not game.world.layout.contains(Vector2(pos.x,pos.z)): return -1
+	if Levels.private_floor(pos) or pos.y>2.84: return -1
 	return game.world.layout.at(pos).ch
 
 func mimic_cloaked() -> bool:
@@ -47,7 +46,7 @@ func mimic_cloaked() -> bool:
 func radar_contacts(ch: int) -> Array:
 	var result: Array=[]
 	for p in game.players.values():
-		if p.captured or p.hidden or region(p.position)!=ch: continue
+		if p.captured or p.hidden or Passage.lane(game.state,p)>=0 or region(p.position)!=ch: continue
 		result.append({"pos":p.position,"registered":true,"label":p.name_tag.left(5)})
 	for monster in game.state.get("monsters",[]):
 		if region(monster.pos)==ch: result.append({"pos":monster.pos,"registered":false,"label":"未登记"})

@@ -4,10 +4,10 @@ extends RefCounted
 const Air=preload("res://scripts/campaign/safe07_airlock.gd")
 const Cast=preload("res://scripts/campaign/night_cast.gd")
 const Glass=preload("res://shaders/checkpoint_glass.gdshader")
-const Layers=preload("res://scripts/render_layers.gd")
+const VISIT=[Air.A,Air.B,Air.C,Air.D]
 const AMBER=Color("ffaf34")
 const STOP=Color("ff3824")
-const PASS=Color("28e476")
+const PASS=Color("89d7f5")
 var stock: Cast
 var signals={}
 var census=preload("res://scripts/campaign/safe07_census.gd").new()
@@ -20,103 +20,51 @@ var previous=-INF
 var serial=-1
 var office: Node3D
 var passage: Node3D
-var chamber_light: SpotLight3D
+var tray_home: Vector3
 
-func fit(bay,world):
-	# Cast is a Node3D, not a RefCounted resource. The shared lamp materials
-	# are still used after fitting, so retain it for exactly this world's life.
+func fit(map: Node3D,world):
+	# Retain a single stock owner for housings with shared finishes. The
+	# public office and the two complete pressure chambers are native geometry.
 	stock=Cast.new()
 	world.add_child(stock,false,Node.INTERNAL_MODE_BACK)
+	var floor_node=map.get_node("Areas/B1")
+	var pieces=floor_node.get_node("Details")
 	var glass=ShaderMaterial.new()
 	glass.shader=Glass
 	glass.set_shader_parameter("wash",Cast.BEADS)
 	stock.dyes["Glass0"]=glass
-	bay.locate(Vector3.ZERO)
-	office=stock.piece("check_office",bay.room)
-	passage=stock.piece("check_lock",bay.room)
-	tray=stock.piece("check_tray",bay.room,Vector3(-2.931,1.096,5.902))
-	slip=stock.piece("check_receipt",bay.room,Vector3(-2.925,.817,6.727))
+	office=floor_node.get_node("Mounts/registration")
+	passage=floor_node.get_node("Mounts/pad_in")
+	tray=pieces.get_node("registration_tray")
+	slip=pieces.get_node("registration_receipt")
 	slip.hide()
-	# Knee wall and return screens. The eye-height slot above the counter
-	# stays free of ray blockers; all paths under/around the glass are solid.
-	bay.solid(Vector3(-4.686,.535,6.034),Vector3(4.972,1.07,1.271),"counter")
-	bay.solid(Vector3(-7.166,1.11,7.06),Vector3(.15,2.22,2.63))
-	bay.solid(Vector3(-5.145,1.11,7.303),Vector3(.146,2.22,3.079))
-	bay.solid(Vector3(-2.228,1.60,6.484),Vector3(.14,3.20,1.14))
-	bay.solid(Vector3(-1.866,1.60,6.18),Vector3(.718,3.20,.628))
-	bay.solid(Vector3(-2.17,.448,8.034),Vector3(.117,.896,1.55))
-	for side in [-1.,1.]:
-		bay.solid(Vector3(1.519*side,1.6,4.337),Vector3(.182,3.20,4.366))
-		bay.solid(Vector3(1.33*side,.874,4.337),Vector3(.06,.096,4.278),"")
-		for z in Air.RAIL.values():
-			bay.solid(Vector3(side*1.637,1.3,z+.08),Vector3(1.17,2.6,.691))
-	for x in [-6.19,-3.477]:
-		bay.task_light(bay.room,Vector3(x,2.436,6.566),2.91,.83)
-	chamber_light=bay.task_light(bay.room,Vector3(0,2.748,4.336),3.56,1.46,false)
-	# A new survey point, on the same side of the rail as B's original
-	# Area. E can reach both call plates when either pair is shut.
-	world.layout.portal(Air.A,"reception",0.,6.99,Vector2.UP)
-	var root=Node3D.new()
-	root.name="Door_"+Air.A
-	bay.room.add_child(root)
-	root.position=Vector3(0,0,6.99)
-	root.rotation.y=PI*.5
-	world.doors[Air.A]={"root":root,"opened":false,"amount":0.,"angle":PI*.5,
-		"locked":false,"ai_next":0.,"opening_width":2.10}
-	world.target(Air.A,Vector3(0,1.25,6.99),"外闸 A · 气闸通道",Vector3(2.1,2.4,.85))
-	world.targets[Air.A].area.reparent(root)
-	for key in Air.RAIL: gate(world,key)
-
-func gate(world,key: String):
-	var door=world.doors[key]
-	var outer=key==Air.A
-	for part in door.root.get_children():
-		if not part is Area3D: part.free()
-	var frame=stock.piece("check_gate" if outer else "check_inner",door.root,Vector3(.24,0,0))
-	frame.rotation.y=-PI*.5
-	var lamp=frame.find_child("LS_Beacon",true,false)
-	var beacon=StandardMaterial3D.new()
-	beacon.emission_enabled=true
-	beacon.emission_energy_multiplier=2.45
-	beacon.albedo_color=AMBER
-	beacon.emission=AMBER
-	lamp.material_override=beacon
-	door.light=lamp
-	door["opposing"]=Air.other(key)
-	var gauge=Node3D.new()
-	frame.add_child(gauge)
-	gauge.position=Vector3(1.644,1.84,.575) if outer else Vector3(-1.644,1.84,-.421)
-	if not outer: gauge.rotation.y=PI
-	var needle=Node3D.new()
-	gauge.add_child(needle)
-	world.box(Vector3(0,.039,0),Vector3(.007,.112,.005),world.mat("c52614",.21,.35),false,needle)
-	signals[key]={"light":beacon,"needle":needle}
-	var leaves=[]
-	for side in [-1,1]:
-		var closed=Vector3(.24,1.29,side*.525)
-		var leaf=world.box(closed,Vector3(.16,2.56,1.05),world.mats.black,true,door.root)
-		leaf.name="SlidingLeafLeft" if side<0 else "SlidingLeafRight"
-		leaf.get_child(0).collision_layer=8
-		leaf.get_child(0).set_meta("airlock",true)
-		leaf.set_meta("closed_position",closed)
-		leaf.set_meta("slide_offset",Vector3(0,0,side*1.086))
-		# A moveable box is the rail proxy, not a blank plate over the porthole.
-		Layers.set_mask(leaf,0)
-		leaf.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var skin=stock.piece("check_leaf",leaf)
-		skin.rotation.y=-PI*.5
-		if outer: census.fit(skin,stock,side)
-		leaves.append(leaf)
-	door.leaves=leaves
-	door.slab=leaves[0]
+	tray_home=tray.position
+	for key in VISIT:
+		var frame=pieces.get_node(key+"_frame")
+		var lamp=frame.find_child("LS_Beacon",true,false)
+		var beacon=StandardMaterial3D.new()
+		beacon.emission_enabled=true
+		beacon.emission_energy_multiplier=2.45
+		beacon.albedo_color=AMBER
+		beacon.emission=AMBER
+		lamp.material_override=beacon
+		var needle=Node3D.new()
+		frame.add_child(needle)
+		needle.position=Vector3(1.644,1.84,.575)
+		world.box(Vector3(0,.039,0),Vector3(.007,.112,.005),world.mat("c52614",.21,.35),false,needle)
+		signals[key]={"light":beacon,"needle":needle}
+		# The second witness counts the departure lane, never the visitor queue.
+		if key==Air.D:
+			for leaf in world.doors[key].leaves:
+				census.fit(leaf.get_node("Panel"),stock,signi(roundi(leaf.position.x*2.)))
 
 func present(game,delta: float):
 	var s=game.state
-	var cycle=s.get("airlock",{})
-	var phase=cycle.get("phase",Air.IDLE)
-	var pressure=0.
-	if phase==Air.BALANCE: pressure=sin(PI*clampf((cycle.until-s.elapsed)/cycle.get("hold",Air.SEALED),0.,1.))
 	for key in signals:
+		var cycle=s.get(Air.RAIL[key],{})
+		var phase=cycle.get("phase",Air.IDLE)
+		var pressure=0.
+		if phase==Air.BALANCE: pressure=sin(PI*clampf((cycle.until-s.elapsed)/cycle.get("hold",Air.SEALED),0.,1.))
 		var gear=signals[key]
 		var door=game.world.doors[key]
 		var color=AMBER if phase==Air.IDLE or phase==Air.BALANCE else STOP
@@ -140,7 +88,7 @@ func present(game,delta: float):
 		if issued and feed<=0.: game.sound.spatial("drawer_catch",slip.global_position,-13.)
 	insert=move_toward(insert,1. if checked else 0.,1. if fresh else delta*2.23)
 	feed=move_toward(feed,1. if issued else 0.,1. if fresh else delta*2.84)
-	tray.position.z=lerpf(5.902,6.323,smoothstep(0.,1.,insert))
+	tray.position=tray_home+Vector3.BACK*(.342*smoothstep(0.,1.,insert))
 	slip.visible=feed>.001
 	slip.scale=Vector3(1.,maxf(.001,feed),maxf(.001,feed))
 	serial=stamp

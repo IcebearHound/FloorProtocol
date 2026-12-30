@@ -72,7 +72,7 @@ func run():
 	c.model.data.stage="facility"; c.public=c.model.public_view(); c.enter_facility()
 	game.set_physics_process(false)
 	game.director.automatic=false; game.monsters.automatic=false; game.state.rules=[]; game.state.reception_done=false
-	p=game.local_player; p.set_physics_process(false); p.position=Vector3(-3,0,8)
+	p=game.local_player; p.set_physics_process(false); p.position=Vector3(-9.,0.,12.54)
 	game.pointer.focused=true; game.pointer.engaged=true; game.hud.rules_visible=false
 	await physics_frame; await physics_frame
 	game.reception.begin(); await process_frame; await process_frame

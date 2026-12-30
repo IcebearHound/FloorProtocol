@@ -9,13 +9,6 @@ const CARD=preload("res://assets/october88/clock.png")
 const CLEAN=preload("res://assets/late_desk/arrival.png")
 const STUB=preload("res://assets/last_service/check_carbonstub.png")
 const PATCH=preload("res://assets/last_service/check_patchlog.png")
-const ORIGINAL=[
-	Vector3(-6.26,1.49,-9.342), # public face of the observation window
-	Vector3(-14.012,-2.71,-35.72), # east side of the personnel blinds
-	Vector3(-21.235,-6.91,-62.91) # north jamb of the west end-stop
-]
-const RETURN=Vector3(-31.102,-11.11,-34.499)
-const STEP=2.144
 const FOCUS=Vector3(0.,-.04,.164)
 const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
 var key: String
@@ -25,6 +18,7 @@ var counter: Label3D
 var last_count=-1
 var index: int
 var root: Node3D
+var deck: Node3D
 var lens: StandardMaterial3D
 var contacts=[]
 var slips=[]
@@ -38,25 +32,26 @@ static func assemble(map: Node3D,world) -> Array:
 	var machines=[]
 	for i in Case.TAGS.size():
 		for duplicate in [false,true]:
-			var at=RETURN+Vector3.RIGHT*(i*STEP) if duplicate else ORIGINAL[i]
+			var nameplate="carbon_%d"%i if duplicate else Case.TAGS[i]
+			var anchor=world.layout.frames[nameplate]
 			var machine=new()
 			machine.index=i
-			machine.root=pivot(lower if duplicate else upper,Case.TAGS[i],at,.0 if duplicate or i==0 else PI*.5)
+			machine.root=pivot(lower if duplicate else upper,Case.TAGS[i],anchor.global_position,anchor.global_rotation.y)
+			machine.deck=world.layout.floors[3 if duplicate else i]
 			machine.frame()
 			var id=Case.COPIES[i] if duplicate else Case.TAGS[i]
 			machine.key=id
-			var box_size=Vector3(1.51,1.28,.166) if duplicate or i==0 else Vector3(.166,1.28,1.51)
-			world.target(id,machine.root.transform*FOCUS,Case.ACTIONS[i],box_size)
+			world.target(id,machine.root.transform*FOCUS,Case.ACTIONS[i],Vector3(1.51,1.28,.166))
+			world.targets[id].area.rotation.y=anchor.global_rotation.y
 			world.targets[id]["reach"]=Case.REACH
 			world.targets[id]["front"]=machine.root.basis.z
 			machines.append(machine)
-	# North-facing travellers see west on their left. No suspended geometry
-	# projects down into the player's height or into the sliding offices.
-	var rail=pivot(upper,"WestMain",Vector3(-12.92,-5.828,-64.169))
+	# Follow the north wall west, past the cable trunk to 07-乙.
+	var rail=pivot(map.get_node("FalseDuct"),"WestMain",Vector3(-19.094,-5.824,-18.789))
 	var bracket=preload("res://scripts/campaign/october88_cast.gd").new()
 	bracket.casting(Vector3.ZERO,Vector3(1.664,.44,.069),.04,bracket.ZINC)
 	for x in [-.601,.601]:
-		bracket.rod(Vector3(x,.2,0),Vector3(x,.31,0),.016,Color.WHITE,bracket.COPPER)
+		bracket.rod(Vector3(x,.16,0),Vector3(x,.16,-.108),.016,Color.WHITE,bracket.COPPER)
 	bracket.attach(rail,"Flange")
 	sign_at(rail,Vector3(0,0,.036),1.61,1)
 	return machines
@@ -193,6 +188,7 @@ static func feed(leaf: MeshInstance3D,edge: float,height: float,amount: float,cr
 	leaf.material_override.uv1_scale=Vector3(1.,amount*crop,1.)
 
 func present(game,marked: Dictionary):
+	root.visible=deck.visible
 	var s=game.state
 	var row=Case.reel(s,index)
 	var age=s.elapsed-row.get("finish",INF)

@@ -109,7 +109,15 @@ func present() -> bool:
 	return game.phase=="playing" and not game.subway.active() and not (is_instance_valid(game.campaign) and game.campaign.active)
 
 func reachable(p) -> bool:
-	return present() and not p.hidden and not p.captured and p.death_until<=game.state.get("elapsed",0) and game._near(p,"reception") and game.clear_line(p.position+Vector3.UP*1.45,game.world.reception_npc.global_position+Vector3.UP*1.5)
+	if not present() or p.hidden or p.captured or p.death_until>game.state.get("elapsed",0): return false
+	if not game._near(p,"reception"): return false
+	# The glazed screen is solid between 1.33 m and the lintel. Pass
+	# documents across the counter, not through the pane at eye level.
+	var post=game.world.targets.reception.area
+	if post.to_local(p.position).z<.31: return false
+	var gap=post.to_global(Vector3(0,-.135,-.266))
+	var clerk=game.world.reception_npc.global_position+Vector3.UP*1.36
+	return game.clear_line(p.position+Vector3.UP*1.29,gap) and game.clear_line(gap,clerk)
 
 func input(event: InputEvent) -> bool:
 	if talking:

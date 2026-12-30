@@ -20,6 +20,17 @@ func advance():
 		print("FIELD_SIGNAL ",key," at ",game.state.elapsed," time left ",rule[3]," zone ",game.world.layout.at(p.position).id)
 		await floor_test.shot("signal-"+str(recorded.size()))
 
+func resumed_at_saved_position() -> bool:
+	var token=c.member_tokens[p.peer_id]
+	var record=c.model.data.facility_players.get(token,{})
+	var version=preload("res://scripts/campaign/section_relocation.gd").V
+	return record.get("section_revision",0)==version and game.state.section_revision==version and Grades.number(p.position)==1 and p.position.distance_to(saved_feet(record))<.08
+
+func reach_reader() -> bool:
+	var at=game.world.targets.exit.position
+	if not await move_to(Vector2(at.x,at.z-1.6)): return false
+	return check(game._near(p,"exit") and game.world.layout.at(p.position).id=="elevator","walk up to the real B1 dispatch reader")
+
 func drill():
 	if "--through" in OS.get_cmdline_user_args():
 		await super.drill()
@@ -31,7 +42,7 @@ func drill():
 		await grips()
 		return
 	if "--aboard" in OS.get_cmdline_user_args():
-		if not check(game.director.Car.aboard(game.state,p) and roof.stop.collision_layer==0 and not game.subway.active(),"resume at the recorded cabin position with the door open"): return
+		if not check(resumed_at_saved_position() and game.director.Car.aboard(game.state,p) and roof.stop.collision_layer==0 and not game.subway.active(),"resume at the recorded cabin position with the door open"): return
 		await look_at_site(Vector3(0,1.6,15.),"return")
 		await floor_test.wait(4.)
 		check(game.subway.active(),"manifest rechecked on resume")
@@ -40,12 +51,13 @@ func drill():
 		await call_lift()
 		return
 	if "--resumed" in OS.get_cmdline_user_args():
+		if not check(resumed_at_saved_position() and game._near(p,chest.KEY),"restore at B-07, not a different floor or the lobby"): return
 		await floor_test.wait(.63)
 		if not check(roof.visitor.is_empty() and chest.amount==1. and not chest.displays.battery.visible and p.inventory.amount("battery",p)==3,"return: locked, no apparition, battery remains with its owner"): return
 		await floor_test.shot("resumed")
 		return
 	await floor_test.wait(.75)
-	if not check(guide.campaign_facility() and guide.selected=="supply_6" and game.director.automatic and game.monsters.automatic,"active facility targets the actual fuse rack"): return
+	if not check(guide.campaign_facility() and guide.selected=="supply_9" and game.director.automatic and game.monsters.automatic,"active facility targets the actual fuse rack"): return
 	var left=c.public.evidence.has("morning_bowl")
 	var dial=preload("res://scripts/facility_dial.gd")
 	if game.state.has("intake_arrival"):
@@ -54,7 +66,7 @@ func drill():
 		if not check(roof.visitor.is_empty() and roof.status=="联锁跳脱" and roof.tag.text==chest.stamp and roof.fault.quiet(game.state),"the live alarm and B-07 stamp survive reload without a second visitor"): return
 		await floor_test.shot("reloaded-alarm")
 		await floor_test.wait(roof.fault.GUIDE_DELAY-roof.fault.since_trip(game.state)+.18)
-		if not check(dial.incident_lead(game,guide.current()) and not guide.current().cue.area.is_empty(),"first automatic direction names the spare room before the repair order"): return
+		if not check(dial.incident_lead(game,guide.current()) and guide.current().cue.area=="备用配电室","first automatic direction names the spare room before the repair order"): return
 	else:
 		if not check(not roof.visitor.is_empty() and roof.status=="门禁失效" and roof.tag.text==chest.stamp,"registration on the lift matches B-07"): return
 		if not check(roof.visitor.body.appearance==p.avatar.appearance and roof.visitor.item.has_node("RiceAndStew")==left,"the recorded double still carries "+("the marked bowl" if left else "the matching stub")): return
@@ -64,6 +76,7 @@ func drill():
 	await floor_test.wait(1.87)
 	if not check(roof.status=="电梯断电" and roof.visitor.is_empty() and not game.ui_block,"leaves close into the existing live elevator"): return
 	await floor_test.shot("shut")
+	if not await reach_reader(): return
 	await look_at_site(game.world.targets.exit.position,"reader")
 	if not check(p.aim_target()=="exit" and not game.hud.interaction_indicator.visible,"the powered-off reader cannot offer a hold action"): return
 	await key_event(KEY_E,true)
@@ -73,7 +86,7 @@ func drill():
 	await look_at_site(Vector3(0,1.5,11.),"hall")
 	await tap(KEY_R); await floor_test.wait(.47)
 	var plan=c.panel_body.find_child("EvacuationPlan",true,false)
-	if not check(is_instance_valid(plan) and plan.custody.has_area(),"the floor map offers a separate custody target"): return
+	if not check(is_instance_valid(plan) and plan.selected_floor==1 and plan.custody.has_area(),"the floor map offers a separate custody target"): return
 	await floor_test.shot("plan")
 	await click(plan,plan.custody.get_center()); await floor_test.wait(.41)
 	if not check(guide.selected=="supply_campaign","tap the B-07 callout instead of the adjacent fuse"): return
@@ -96,7 +109,7 @@ func drill():
 	await key_event(KEY_E,true); await floor_test.wait(2.45); await key_event(KEY_E,false)
 	var stock=game.state.containers.supply_campaign.items
 	if not check(p.storage_key=="supply_campaign" and chest.amount==1. and chest.displays.battery.visible and stock.battery==3,"opened drawer and actual storage agree"): return
-	if not check(guide.selected=="supply_6","finding the locker hands tracking back to the fuse"): return
+	if not check(guide.selected=="supply_9","finding the locker hands tracking back to the fuse"): return
 	await floor_test.shot("storage")
 	if "--inspect" in OS.get_cmdline_user_args() and not await inspect(chest,stock,left): return
 	var event=InputEventKey.new(); event.keycode=KEY_E; event.physical_keycode=KEY_E; event.shift_pressed=true; event.pressed=true
@@ -114,12 +127,12 @@ func drill():
 	if not check(stock.battery==0 and p.inventory.amount("battery",p)==3 and not chest.displays.battery.visible and chest.displays.aid.visible,"physical pickup empties only the chosen well"): return
 	await floor_test.shot("after")
 	if "--inspect" in OS.get_cmdline_user_args() and not await deposit(chest,stock): return
-	c.facility_story.checkpoint()
+	if not check(c.facility_story.checkpoint() and resumed_at_saved_position(),"save the current landing and exact position"): return
 	var result=FileAccess.open(dir.path_join("checkout.json"),FileAccess.WRITE)
 	result.store_string(FileAccess.get_file_as_string(c.model.save_path)); result.close()
-	if not await operate("supply_6",2.): return
+	if not await operate("supply_9",2.): return
 	await floor_test.wait(.42)
-	check(game.state.team_fuses==1 and guide.selected=="supply_9" and not game.hud.notice.contains("已取出保险丝"),"the first tube fills one slot without a second banner")
+	check(game.state.team_fuses==1 and guide.selected=="supply_6" and Grades.number(p.position)==3 and not game.hud.notice.contains("已取出保险丝"),"the first tube fills one slot without a second banner")
 	check(not dial.incident_lead(game,guide.current()),"taking the first fuse hands over to the real repair state")
 	await floor_test.shot("fuse")
 
@@ -248,12 +261,14 @@ func call_lift():
 		await floor_test.wait(lift.fault.GUIDE_DELAY-lift.fault.since_trip(s)+.12)
 	var contact=game.world.targets.exit
 	if not check(contact.position.distance_to(lift.intake.global_position)<.1 and contact.area.global_position.distance_to(contact.position)<.01,"the original interaction volume is on the installed reader"): return
+	if not await reach_reader(): return
 	await look_at_site(game.world.targets.exit.position,"before")
 	if not check(p.aim_target()=="exit" and game.director.lift_step(p)=="off","real button in reach"): return
 	s.power_done=true; s.fuses_installed=true
 	await floor_test.wait(.22)
 	check(lift.status=="待交接" and not game.hud.interaction_indicator.visible,"reader requires more than power")
 	s.reception_done=true; s.orders_done=s.orders_required; s.archive_done=true
+	s.facility_done.facility_office=true; s.facility_done.facility_dense=true
 	for order in s.orders: order.done=true
 	for key in s.wing_relays: s.wing_relays[key]=true
 	s.case_ground=true; s.case_pos=Vector3(0,.3,13)
@@ -261,9 +276,10 @@ func call_lift():
 	if not check(game.objectives_done() and game.director.lift_step(p)=="lost" and not game.hud.interaction_indicator.visible,"no hold when dossier is missing"): return
 	s.case_ground=false; s.case_carrier=p.peer_id
 	await floor_test.wait(.33)
-	if not game._near(p,"exit"):
-		await tap(KEY_E)
-		if not check(not game.hud.interaction_indicator.visible and p.inventory.equipped!="case","the edge of the hitbox is out of reach"): return
+	if not await move_to(Vector2(contact.position.x,contact.position.z-2.94)): return
+	await look_at_site(contact.position,"edge")
+	await tap(KEY_E)
+	if not check(not game._near(p,"exit") and not game.hud.interaction_indicator.visible and p.inventory.equipped!="case","the edge of the hitbox is out of reach"): return
 	if not await travel("exit"): return
 	await floor_test.wait(.25)
 	await floor_test.shot("take-file")
@@ -313,7 +329,7 @@ func call_lift():
 	await floor_test.wait(.87)
 	await floor_test.shot("arrived")
 	if not check(lift.status=="已到站" and game.director.lift_step(p)=="enter" and not game.hud.interaction_indicator.visible,"walk in; arrival never enables E travel"): return
-	if not await move_to(Vector2(1.66,17.42)): return
+	if not await reach_reader(): return
 	await look_at_site(game.world.targets.exit.position,"after-call")
 	if not check(p.aim_target()=="exit","reader remains physically targetable"): return
 	await key_event(KEY_E,true); await floor_test.wait(2.4); await key_event(KEY_E,false)
@@ -327,7 +343,7 @@ func call_lift():
 	if not await move_to(Vector2(0,21.27)): return
 	face(Vector3(0,1.56,22.41))
 	await floor_test.shot("inside")
-	c.facility_story.checkpoint()
+	if not check(c.facility_story.checkpoint() and resumed_at_saved_position(),"save the current landing and exact position"): return
 	var result=FileAccess.open(dir.path_join("aboard.json"),FileAccess.WRITE)
 	result.store_string(FileAccess.get_file_as_string(c.model.save_path)); result.close()
 	face(Vector3(0,1.52,14.))

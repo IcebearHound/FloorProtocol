@@ -9,8 +9,8 @@ const FIRST=.31
 const STRIKE=1.19
 const FOLLOW=1.31
 const UNWIND=1.78
-const LEDGER=Vector3(.525,2.254,6.75)
-const SCALE=Vector3(-.525,2.254,6.75)
+const LEDGER=Vector3(4.525,2.254,11.)
+const SCALE=Vector3(3.475,2.254,11.)
 var reels=[null,null]
 var prints=[null,null]
 var last=[Vector3.ZERO,Vector3.ZERO]
@@ -20,7 +20,7 @@ static func weigh(game):
 	var book=s.imprints
 	var n=0
 	for p in game.players.values():
-		if not p.captured and not p.hidden and Air.inside(p.position): n+=1
+		if not p.captured and not p.hidden and Air.inside(p.position,Air.D): n+=1
 	var before=book.get("headcount",{}).get("n",0)
 	if n==0 and book.has("rollcall") and not book.has("emptylock") and s.elapsed>=book.rollcall+HOLD:
 		book["emptylock"]=s.elapsed
@@ -28,7 +28,7 @@ static func weigh(game):
 		book["headcount"]={"n":n,"was":before,"change":s.elapsed}
 
 static func returning(s: Dictionary) -> bool:
-	return s.airlock.entry==Air.B and not s.imprints.has("rollcall") and s.get("section_file",{}).get("choice","") in ["sign","withdraw","retire"]
+	return s.get("outlock",{}).get("entry","")==Air.C and not s.imprints.has("rollcall") and s.get("section_file",{}).get("choice","") in ["sign","withdraw","retire"]
 
 # Seek a reel from absolute shift times. The latest of a real crossing and
 # a false click determines its previous page, even after a mid-stroke save.

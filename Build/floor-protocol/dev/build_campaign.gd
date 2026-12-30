@@ -220,17 +220,7 @@ func build():
 	# stores all eight bed reaches, hinges and carrier bodies; running this
 	# legacy residential baker must not revert it to the four-bed prototype.
 	assert(ResourceLoader.exists("res://scenes/safe07_intake.tscn"))
-	scene_root=Node3D.new(); scene_root.name="CampaignFacilities"
-	var definitions=load("res://scripts/campaign/facility_story.gd").TARGETS
-	for key in definitions:
-		var item=definitions[key]
-		target(key,item.title,item.pos)
-		var area=scene_root.get_node("Interact_"+key); area.name=key; area.remove_meta("campaign_target"); area.set_meta("interaction",key)
-		sign_text(item.title,item.pos+Vector3(0,.55,0),0,24)
-	prop("haunted/chest",Vector3(21,0,6),.75)
-	prop("haunted/workbench",Vector3(-17,0,-6.5),1.8,0)
-	prop("office/paper_stack",Vector3(-17,.83,-6.5),.3,-1,0,false)
-	prop("office/desk_phone_with_cable",Vector3(12,.85,17),.25,-1,0,false)
-	save_scene("res://scenes/campaign_facilities.tscn")
+	# The campaign reaches belong to the four surveyed fittings on B1/B3.
+	assert(ResourceLoader.exists("res://scenes/campaign_facilities.tscn"))
 	quit()
 

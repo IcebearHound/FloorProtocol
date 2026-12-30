@@ -326,7 +326,7 @@ static func aimed(p,target: Node3D,range_limit: float=Reach.RANGE) -> bool:
 	range_limit=Reach.limit_for(target_key,range_limit)
 	var eye=p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
 	var forward=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
-	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*range_limit,Passage.sight(p)|4); query.collide_with_areas=true; query.exclude=[p.get_rid()]
+	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*range_limit,Passage.aim_mask(p)); query.collide_with_areas=true; query.exclude=[p.get_rid()]
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(query)
 	# The cabinet's broad UI volume spans its open mouth. Ignore only that
 	# interaction area, retaining every solid leaf, shelf and wall in the ray.

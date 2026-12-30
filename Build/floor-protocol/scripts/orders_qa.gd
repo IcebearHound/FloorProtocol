@@ -1,8 +1,5 @@
 extends RefCounted
 
-const NOTE_APPROACH=[Vector3(-8,0,5),Vector3(7,0,14.5),Vector3(8,0,-13),Vector3(-6,0,14),Vector3(-9,0,-3.5),Vector3(-5.5,0,-14)]
-const CONSOLE_APPROACH=[Vector3(7.5,0,-7),Vector3(8,0,10),Vector3(-8,0,8.5),Vector3(7,0,-14),Vector3(8,0,14.5),Vector3(-4,0,-6.5)]
-
 func run(t):
 	var g=t.game
 	var s=g.state
@@ -18,11 +15,11 @@ func run(t):
 	for i in range(6):
 		var job=s.orders[i]
 		var key="order_console_"+str(i)
-		t.pose(CONSOLE_APPROACH[i],g.world.targets[key].position)
+		t.approach(key)
 		g.request_action("order_digit","%s:0" % i)
 		t.check(job.step==0 and job.values==[0,0,0],"work_order_requires_inspection_"+str(i))
 		key="order_note_"+str(i)
-		t.pose(NOTE_APPROACH[i],g.world.targets[key].position)
+		t.approach(key)
 		await t.wait(.15)
 		t.check(g.local_player.aim_target()==key,"inspection_raycast_"+str(i),g.local_player.aim_target())
 		t.key(KEY_E,true)
@@ -32,7 +29,7 @@ func run(t):
 		if i==1: await t.screenshot("22-inspection-record")
 		g.hud.close_modal()
 		key="order_console_"+str(i)
-		t.pose(CONSOLE_APPROACH[i],g.world.targets[key].position)
+		t.approach(key)
 		await t.wait(.15)
 		t.check(g.hud.modal.is_empty(),"calibration_console_uses_world_keys_"+str(i))
 		if i==0:

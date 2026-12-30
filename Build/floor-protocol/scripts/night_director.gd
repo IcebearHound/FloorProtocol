@@ -5,7 +5,7 @@ const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 # All threat, custody and visitor decisions run on the host. Clients draw state.
 var game: Node
 var automatic=true
-var path: PackedVector2Array=PackedVector2Array()
+var path: PackedVector3Array=PackedVector3Array()
 var path_clock=0.0
 var contact={}
 var dossier: Node3D
@@ -14,7 +14,8 @@ const Car=preload("res://scripts/campaign/dispatch_car.gd")
 const APPOINTMENTS=["041 / 配电检修", "072 / 档案移交", "116 / 医务复核", "209 / 客房回访"]
 
 func build():
-	game.world.target("dossier",Vector3(0,-10,0),"遗落档案 · 按住 E 接手",Vector3(.8,.7,.8))
+	game.world.target("dossier",Vector3(0,-100,0),"遗落档案 · 按住 E 接手",Vector3(.8,.7,.8))
+	game.world.targets.dossier.area.collision_layer=0
 	dossier=preload("res://scripts/held_prop_factory.gd").create("case",game.world.library)
 	game.world.add_child(dossier)
 	case_label=game.world.text3("出 楼 档 案",Vector3.ZERO,24,Color("e6cea0"),0,.006)
@@ -63,7 +64,7 @@ func cue(reason: String):
 	s.phase_until=s.elapsed+7
 	s.blackout=false
 	if not s.get("campaign_mode",false): game.broadcast(reason+" / 听到第三次敲击后，检查身后。",7)
-	game.broadcast_sound("door",Levels.place(Vector3(0,1,-21)))
+	game.broadcast_sound("door",game.world.targets.door_reception.position)
 	game.log_event("异常前兆",reason)
 
 func tick(delta: float):
@@ -92,7 +93,7 @@ func tick(delta: float):
 	if s.night_phase=="omen":
 		var previous=int(ceil(s.phase_until-s.elapsed+delta))
 		var current=int(ceil(s.phase_until-s.elapsed))
-		if current!=previous and current in [4,1]: game.broadcast_sound("door",Levels.place(Vector3(0,1,-21)))
+		if current!=previous and current in [4,1]: game.broadcast_sound("door",game.world.targets.door_reception.position)
 	# A forced hunt already has its own pursuer(s). Don't also summon a
 	# watcher against a random teammate. A scheduled hunt still runs normally.
 	if s.night_phase=="hunt" and not s.get("exposure_wave",false) and not s.mimic_active and s.elapsed>=s.mimic_repel_until and automatic:
@@ -131,13 +132,12 @@ func spawn_mimic() -> bool:
 	if target==null or not game.nav_ready: return false
 	var candidates: Array=[]
 	for pos in game.world.layout.routes: candidates.append(pos)
-	for p in game.world.wing.ROUTE_POINTS: candidates.append(p)
 	# Choose a navigable position at least 6.5 m from every employee.
 	var chosen=Vector3.ZERO
 	var best=-INF
 	for candidate in candidates:
 		var distance=candidate.distance_to(target.position)
-		if distance<7 or distance>17: continue
+		if distance<7 or distance>17 or Levels.number(candidate)!=Levels.number(target.position): continue
 		var safe=true
 		for ally in game.players.values():
 			if not ally.captured and ally.position.distance_to(candidate)<6.5: safe=false
@@ -148,7 +148,7 @@ func spawn_mimic() -> bool:
 		var score=18-distance+(6 if not observing(target,candidate) else 0)
 		if score>best:
 			best=score
-			chosen=Levels.ground(start.x*.5,start.y*.5)
+			chosen=Levels.point(start)
 	if best==-INF:
 		s.mimic_repel_until=s.elapsed+2
 		return false
@@ -248,8 +248,8 @@ func tick_mimic(delta: float):
 			path_clock=0
 			path=game.nav.get_point_path(game.reachable_cell(s.mimic),game.reachable_cell(destination),true)
 		if path.size()>1:
-			var goal=Levels.ground(path[1].x,path[1].y)
-			game.try_ai_door(s.mimic,goal)
+			var goal=path[1]
+			if not game.try_ai_door(s.mimic,goal): goal=s.mimic
 			var next=s.mimic.move_toward(goal,delta*(3.5 if game.monitoring.mimic_cloaked() else 4.4))
 			if game.clear_line(s.mimic+Vector3(0,.9,0),next+Vector3(0,.9,0)):
 				var direction=goal-s.mimic
@@ -319,7 +319,10 @@ func drop_case(p):
 
 func update_case_target():
 	var s=game.state
-	var pos=s.get("case_pos",Vector3.ZERO)+Vector3(0,.48,0) if s.get("case_ground",false) else Vector3(0,-10,0)
+	var dropped=s.get("case_ground",false)
+	var pos=s.get("case_pos",Vector3.ZERO)+Vector3(0,.48,0) if dropped else Vector3(0,-100,0)
+	var layer=4 if dropped else 0
+	if game.world.targets.dossier.area.collision_layer!=layer: game.world.targets.dossier.area.collision_layer=layer
 	game.world.targets.dossier.position=pos
 	game.world.targets.dossier.area.position=pos
 

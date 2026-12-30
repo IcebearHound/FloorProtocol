@@ -44,6 +44,8 @@ static func change(print_face: MeshInstance3D,sheet: String,region: Rect2i,glow:
 		"counterfoil": atlas=preload("res://assets/last_service/check_carbon.png")
 		"storeys": atlas=preload("res://assets/last_service/check_levels.png")
 		"staircases": atlas=preload("res://assets/last_service/check_stair.png")
+		"service03": atlas=preload("res://assets/last_service/atrium_service03.png")
+		"feeders03": atlas=preload("res://assets/last_service/atrium_feeders03.png")
 		_: atlas=load(STOCK%sheet)
 	var enamel=print_face.material_override as StandardMaterial3D
 	var stock=atlas.get_size()
@@ -56,6 +58,9 @@ static func change(print_face: MeshInstance3D,sheet: String,region: Rect2i,glow:
 	enamel.emission_texture=atlas
 	enamel.emission_enabled=glow>0.
 	enamel.emission_energy_multiplier=glow
+
+static func office(index: int) -> Rect2i:
+	return tile([0,768,1536],[0,270,548,796,1024],index)
 
 # Pressed plates: communications, cold, stacks, cameras, the valve pair,
 # both fuse stands, two equipment hazards and both faces of the file aisle.

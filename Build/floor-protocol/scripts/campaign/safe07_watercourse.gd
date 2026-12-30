@@ -7,7 +7,7 @@ const GOING=L.RUN/L.TREADS
 const RISE=L.HALF/L.TREADS
 const LIP=.018
 const MARGIN=.074
-const HALF_WIDTH=1.072
+const HALF_WIDTH=1.199
 const COLUMNS=29
 var points=PackedVector3Array()
 var normals=PackedVector3Array()
@@ -66,14 +66,14 @@ func flight(top: Vector3,down: Vector3):
 
 	# Spread even the coincident lip vertices over the run in arc-length
 	# order. This lets a crest span several steps without inflating the
-	# risers into each other. Both flights run along X; the aprons stay flat.
+	# risers into each other. Runs now follow Z; the aprons stay flat.
 	var entry=top-down*MARGIN
 	var exit_point=top+down*(L.RUN+MARGIN)-Vector3.UP*L.HALF
 	foot_m=length_m+previous.distance_to(exit_point+Vector3.UP*.018)
 	for i in range(first,points.size(),COLUMNS):
 		var t=(uv[i].y-start_m)/(foot_m-start_m)
 		var delta=entry.lerp(exit_point,t)-points[i]
-		for j in COLUMNS: unfold[i+j]=Vector2(delta.x,delta.y)
+		for j in COLUMNS: unfold[i+j]=Vector2(delta.z,delta.y)
 
 func bend(center: Vector3,down: Vector3,radius: float):
 	# A flattened U leaves the full divider and the end wall dry. At the
@@ -88,30 +88,19 @@ func bend(center: Vector3,down: Vector3,radius: float):
 		row(point,Vector3.UP,bank.normalized(),.0,bank.length())
 
 func build(id: int):
-	var east=Vector3.RIGHT
-	if id==W.MAIN:
-		var r=L.RETURNS[0]
-		var radius=r.span*.5
-		var top=L.corner(r,.0,.0,radius)
-		row(top-east*MARGIN,Vector3.UP,Vector3.BACK)
-		flight(top,east)
-		var turn=L.corner(r,L.RUN+MARGIN,-L.HALF,.0)
-		row(turn+Vector3.BACK*radius,Vector3.UP,Vector3.BACK)
-		bend(turn,east,radius)
-		flight(L.corner(r,L.RUN,-L.HALF,-radius),-east)
-		var lower=L.corner(r,-MARGIN,-L.RISE,.0)
-		row(lower+Vector3.FORWARD*radius,Vector3.UP,Vector3.FORWARD)
-		end_index=indices.size()
-		bend(lower,-east,radius)
-	else:
-		var r=L.STRAIGHTS[0]
-		var top=L.corner(r,r.first,.0,.0)
-		row(top-east*MARGIN,Vector3.UP,Vector3.BACK)
-		flight(top,east)
-		var foot=top+Vector3(L.RUN,-L.HALF,.0)
-		for j in 17:
-			row(foot+east*lerpf(MARGIN,r.mid-MARGIN,j/16.),Vector3.UP,Vector3.BACK)
-			if j==5: end_index=indices.size()
+	var well=L.WELLS[id]
+	var radius=1.484
+	var top=L.corner(well,radius,.0,L.EDGE)
+	row(top+Vector3.BACK*MARGIN,Vector3.UP,Vector3.RIGHT)
+	flight(top,Vector3.FORWARD)
+	var turn=L.corner(well,.0,-L.HALF,L.MID-MARGIN)
+	row(turn+Vector3.RIGHT*radius,Vector3.UP,Vector3.RIGHT)
+	bend(turn,Vector3.FORWARD,radius)
+	flight(L.corner(well,-radius,-L.HALF,L.MID),Vector3.BACK)
+	var lower=L.corner(well,.0,-L.RISE,L.EDGE+MARGIN)
+	row(lower+Vector3.LEFT*radius,Vector3.UP,Vector3.LEFT)
+	end_index=indices.size()
+	bend(lower,Vector3.BACK,radius)
 
 # Only the two public thresholds run out onto dry stone. Never taper at
 # an internal landing or at the joint with another repeating span.

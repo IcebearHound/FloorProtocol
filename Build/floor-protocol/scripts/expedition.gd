@@ -173,7 +173,7 @@ func action(p,action_name: String,key: String) -> bool:
 	if action_name=="scan":
 		if p.hidden: return true
 		if not p.detector:
-			game.notify_player(p.peer_id,"安保室的侧桌可领取感应仪。",4)
+			game.notify_player(p.peer_id,"B1 来访前厅东侧，B-07 寄存间可领取感应仪。",4)
 			return true
 		if p.emf_until>0 or p.battery<5 or (p.inventory.busy(p) and p.inventory.action!="bag"): return true
 		p.inventory.begin(p,"scan")

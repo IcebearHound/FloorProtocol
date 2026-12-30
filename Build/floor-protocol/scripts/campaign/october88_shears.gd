@@ -1,11 +1,9 @@
 extends "res://scripts/campaign/october88_cast.gd"
-## 07 occupies the right-hand grille. The glass slots stay independent.
+## Side returns keep the two original drawers and the egress gate free.
 ## Release a partial hold and the blades spring back without breaking silk.
 const Case=preload("res://scripts/campaign/october88_case.gd")
 const File=preload("res://scripts/campaign/safe07_underprint.gd")
 const MEMO=preload("res://assets/october88/memo.png")
-const DRESS=Vector3(3.465,1.425,-.151)
-const SHEARS=Vector3(-3.8245,1.425,-.151)
 const CUT=Vector3(0,.037,.201)
 const RED=Color("ff3920")
 var blades=[]
@@ -21,14 +19,19 @@ var last_title=""
 var last_status=""
 var last_lamps=-1
 
-func install(parent: Node3D,world,desk: Vector3):
-	scissors=pivot(parent,"Post07",desk+SHEARS,PI)
+func install(parent: Node3D,world):
+	var post=world.layout.frames.shears
+	scissors=pivot(parent,"Post07",post.global_position,post.global_rotation.y)
+	scissors.scale=Vector3.ONE*.696
 	var at=scissors.transform*CUT
-	world.target(File.KEYS[2],at,File.CAPTIONS[2]+" · 按住 E",Vector3(1.12,.879,.279))
-	world.targets[File.KEYS[2]]["front"]=Vector3.FORWARD
+	world.target(File.KEYS[2],at,File.CAPTIONS[2]+" · 按住 E",Vector3(.29,.792,.858))
+	world.targets[File.KEYS[2]]["front"]=Vector3.LEFT
 	world.targets[File.KEYS[2]]["reach"]=File.REACH
 	wheel()
-	setting(pivot(parent,"PlaceAtTable",desk+DRESS,PI))
+	var meal=world.layout.frames.meal
+	var altar=pivot(parent,"PlaceAtTable",meal.global_position,meal.global_rotation.y)
+	altar.scale=Vector3.ONE*.744
+	setting(altar)
 
 func wheel():
 	casting(Vector3(0,0,.052),Vector3(2.353,1.696,.102),.186,IRON,BLUE)
@@ -205,4 +208,4 @@ func present(game,file: Dictionary):
 		var pos=scissors.position
 		game.world.imprint.play(game,click+.035,"case_clasp",pos,-1.)
 		game.world.imprint.play(game,click+.367,"drawer_catch",pos,-6.)
-		game.world.imprint.play(game,click+1.102,"desk_chair",pos+Vector3.RIGHT*3.1,-5.)
+		game.world.imprint.play(game,click+1.102,"desk_chair",pos+Vector3.LEFT*2.97,-5.)

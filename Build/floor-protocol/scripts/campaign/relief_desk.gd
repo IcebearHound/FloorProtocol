@@ -13,8 +13,9 @@ var steam: ShaderMaterial
 var contact: StandardMaterial3D
 var last_step=-1
 
-func install(parent: Node3D,at: Vector3):
-	desk=pivot(parent,"PreviousShift",at,PI)
+func install(parent: Node3D,counter: Node3D):
+	desk=pivot(parent,"PreviousShift",counter.global_position,counter.global_rotation.y)
+	desk.scale.x=counter.scale.x
 	sheet=pivot(desk,"Original",LEAF)
 	sheet.rotation.x=-.54
 	var rest=preload("res://scripts/campaign/october88_cast.gd").new()

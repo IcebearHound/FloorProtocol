@@ -1,45 +1,50 @@
 extends RefCounted
 ## Eight unoccupied plates from fixed cameras. They contain no people,
 ## returning lamps or badges; those belong exclusively to the sampled feed.
+# One full, undistorted 1264×616 die per receiver, built by atrium/viewfinder.py.
 const SHEETS=[
-	preload("res://assets/night_round/glass_hall.png"),
-	preload("res://assets/night_round/glass_ward.png")
+	preload("res://assets/last_service/atrium_ch01.jpg"),
+	preload("res://assets/last_service/atrium_ch02.jpg"),
+	preload("res://assets/last_service/atrium_ch03.jpg"),
+	preload("res://assets/last_service/atrium_ch04.jpg"),
+	preload("res://assets/last_service/atrium_ch05.jpg"),
+	preload("res://assets/last_service/atrium_ch06.jpg"),
+	preload("res://assets/last_service/atrium_ch07.jpg"),
+	preload("res://assets/last_service/atrium_ch08.jpg")
 ]
 const GLASS=Rect2(21,51,718,350)
-const EDGE=5.
-# Far edge of clear floor, left edge, right edge and scale of a standing adult.
-# The mail cart and the service pipe occupy opposite corners of CH-04/CH-03.
+# Far floor Y, clear left and right margins at the far end, subject scale.
+# Near limits keep feet in the aisle in front of the desks, not on the
+# induction desk, the folding barrier or an occupied bed.
 const MARKS=[
-	Vector4(226,312,448,.48),
-	Vector4(278,113,652,1.36),
-	Vector4(278,82,623,1.48),
-	Vector4(272,168,657,1.46),
-	Vector4(250,84,658,1.28),
-	Vector4(248,91,663,1.32),
-	Vector4(279,89,655,1.47),
-	Vector4(246,100,657,1.28)
+	Vector4(272,149,582,1.09),Vector4(237,103,375,.94),
+	Vector4(237,326,427,1.11),Vector4(210,449,487,.65),
+	Vector4(214,349,430,.79),Vector4(214,374,433,.74),
+	Vector4(261,183,565,1.1),Vector4(254,430,580,1.12)
+]
+const NEAR=[
+	Vector2(105,594),Vector2(239,606),Vector2(195,466),Vector2(409,530),
+	Vector2(239,501),Vector2(262,509),Vector2(127,563),Vector2(323,650)
 ]
 
 static func crop(camera: int) -> Rect2:
-	var span=SHEETS[camera>>2].get_size()*.5
-	var at=Vector2(camera&1,(camera>>1)&1)*span
-	return Rect2(at,span).grow(-EDGE)
+	return Rect2(Vector2.ZERO,SHEETS[camera].get_size())
 
 static func plate(c: Control,camera: int,flash: bool):
-	c.draw_texture_rect_region(SHEETS[camera>>2],GLASS,crop(camera),Color("effff5") if flash else Color("c4ded8"))
-	if flash: c.draw_rect(GLASS,Color("ddfcd218"))
-	c.draw_rect(GLASS,Color("526460"),false,1.)
+	c.draw_texture_rect_region(SHEETS[camera],GLASS,crop(camera),Color("fff4dc") if flash else Color("adc0d6"))
+	if flash: c.draw_rect(GLASS,Color("ffe0a81c"))
+	c.draw_rect(GLASS,Color("506078"),false,1.)
 
 # Project the same normalised X / depth that drives the floor map. Keep feet
 # on the floor and leave room for hands, name strips and the contact shadow.
 static func project(camera: int,x: float,z: float,creep: float) -> Vector3:
 	var m=MARKS[camera]
 	var depth=clampf(z,0.,1.)
-	var left=lerpf(m.y,99.,depth)
-	var right=lerpf(m.z,652.,depth)
+	var left=lerpf(m.y,NEAR[camera].x,depth)
+	var right=lerpf(m.z,NEAR[camera].y,depth)
 	var at=lerpf(left,right,clampf(x,0.,1.))
 	var y=lerpf(m.x,365.,depth)
-	var factor=lerpf(m.w,1.64 if camera==0 else 1.84,depth)
+	var factor=lerpf(m.w,1.84,depth)
 	if creep>=0.:
 		factor*=1.+.7*minf(creep,1.)
 		y=lerpf(y,365.,.6*minf(creep,1.))

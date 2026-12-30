@@ -7,15 +7,13 @@ var game
 var carbon: Node3D
 var photo
 var lamp: MeshInstance3D
-var handset: MeshInstance3D
-var light: OmniLight3D
+var handset: Node3D
 
-func build(g,scene: Node3D):
+func build(g):
 	game=g
 	var w=game.world; var m=w.mats
-	scene.get_node("office_paper_stack").hide()
 	var folder=Node3D.new(); add_child(folder)
-	folder.position=Vector3(-17,.844,-6.44); folder.rotation.y=.19
+	folder.global_transform=w.layout.frames.manifest.global_transform
 	var paper=w.mat("efe4c4",0,.91,.17)
 	var blue=w.mat("233979",.16,.48,.22)
 	var flat=Basis(Vector3.RIGHT,-PI/2)
@@ -30,29 +28,15 @@ func build(g,scene: Node3D):
 	Press.face(carbon,Vector3(0,.0645,0),Vector2(.319,.389),"records/desk",Rect2i(841,7,408,665),flat)
 	photo=preload("res://scripts/campaign/transfer_print.gd").new()
 	add_child(photo); photo.install(game,folder)
-	var lamp_at=Vector3(-17.63,.84,-6.28)
-	w.box(lamp_at,Vector3(.25,.04,.22),m.black,false,self)
-	w.tube(lamp_at,lamp_at+Vector3(0,.58,0),.018,m.brass,self)
-	w.tube(lamp_at+Vector3(0,.58,0),lamp_at+Vector3(.26,.58,0),.018,m.brass,self)
-	var head=lamp_at+Vector3(.28,.53,0)
-	w.box(head,Vector3(.29,.115,.195),blue,false,self)
-	preload("res://scripts/campaign/clearance_relief.gd").fit(self,lamp_at+Vector3(0,.36,.021),.208)
-	w.box(head-Vector3.UP*.061,Vector3(.235,.01,.14),m.warm_emit,false,self)
-	light=OmniLight3D.new(); add_child(light)
-	light.position=head-Vector3.UP*.14; light.light_color=Color("ffd196")
-	light.omni_range=1.55; light.light_energy=.85
-	# An actual call station beside the escape ladder.
-	var bank=preload("res://scripts/campaign/safe07_levels.gd").place(Vector3(9,1.3,-58.64))
-	w.box(bank,Vector3(.51,.73,.22),m.trim,false,self)
-	w.box(bank+Vector3(0,.06,.12),Vector3(.43,.48,.04),m.black,false,self)
-	for i in 6: w.box(bank+Vector3(.085,.18-i*.032,.15),Vector3(.165,.018,.01),m.trim,false,self)
-	handset=w.box(bank+Vector3(-.105,.04,.19),Vector3(.079,.33,.075),m.red,false,self)
-	for side in [-1,1]: w.box(Vector3(0,.157*side,.03),Vector3(.124,.09,.105),m.red,false,handset)
-	lamp=w.box(bank+Vector3(.08,-.1,.16),Vector3(.095,.059,.023),m.red_emit,false,self)
-	Press.face(self,bank+Vector3(0,-.265,.112),Vector2(.458,.098),"records/emergency",Rect2i(9,1126,1006,207))
-	var phone=scene.get_node("office_desk_phone_with_cable")
-	phone.scale=Vector3.ONE*1.42
-	phone.position.y=.85
+	# The latch below the steel tray belongs to the same issuing office.
+	preload("res://scripts/campaign/clearance_relief.gd").fit(folder,Vector3(.567,-.399,-.095),.184)
+	var phone=Node3D.new(); add_child(phone)
+	phone.global_transform=w.layout.frames.fallback.global_transform
+	handset=w.get_node("Floor07/Areas/B3/Details/hotline")
+	lamp=w.box(Vector3(.107,-.101,.082),Vector3(.157,.034,.007),m.red_emit,false,phone)
+
+func _exit_tree():
+	if is_instance_valid(handset): handset.rotation.x=0.
 
 func _process(delta):
 	if not is_visible_in_tree(): return
@@ -67,4 +51,4 @@ func _process(delta):
 	carbon.rotation.y=-.14*progress
 	photo.inspect_print(game,done,delta)
 	lamp.material_override=game.world.mats.emit if done and s.get("power_done",false) and s.get("wing_relays",{}).get("relay_pump",false) else game.world.mats.red_emit
-	handset.position.z=-58.45+.17*call
+	handset.rotation.x=.46*smoothstep(0.,.43,call)

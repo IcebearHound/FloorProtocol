@@ -1,13 +1,10 @@
 extends RefCounted
 ## The public wall plan remains three storeys. Only the glazed plate beside
-## A has enough space between the ink and the glass for a fourth line.
+## the lift has a spare index below the third engraving.
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
-const Signs=preload("res://scripts/campaign/safe07_signs.gd")
 const Chart=preload("res://shaders/check_sink.gdshader")
-const BACK=Vector3(3.89,1.616,8.5)
-const FACE=Vector3(3.695,1.616,8.579)
+const FACE=Vector3(5.516,1.568,19.619)
 const TRACK=Vector3(-1.385,0.,.174)
-const FLAG=Vector3(1.48,1.053,1.155)
 const PITCH=2.68/1902.
 const STOPS=[374.,523.,679.,793.]
 const OTHER=[374.,504.,618.,736.]
@@ -20,22 +17,16 @@ var prior=-1.
 var last_mask=-1
 var last_power=-1.
 
-func fit(parent: Node3D,world):
-	var stock=world.checkpoint.stock
-	var board=stock.piece("check_cutaway",parent,BACK)
-	board.rotation.y=-PI*.5
+func fit(world):
+	var sheet=world.layout.floors[0]
+	var board=sheet.get_node("Details/junction_chart")
 	var leaf=board.find_child("LS_SurveyInk",true,false)
 	ink.shader=Chart
-	ink.set_shader_parameter("original",stock.store.fetch("res://assets/last_service/check_asbuilt.png"))
-	ink.set_shader_parameter("later",stock.store.fetch("res://assets/last_service/check_asbuilt_recall.png"))
+	ink.set_shader_parameter("original",preload("res://assets/last_service/check_asbuilt.png"))
+	ink.set_shader_parameter("later",preload("res://assets/last_service/check_asbuilt_recall.png"))
 	leaf.material_override=ink
-	# Northbound visitors read LEFT as west, towards the counter. The
-	# opposite face belongs to staff returning to the lift, not a mirror.
-	for side in [1.,-1.]:
-		var at=FLAG+Vector3.RIGHT*.065*side
-		Signs.place(board,at,Vector2(2.151,.389),"来访登记←" if side>0. else "07电梯",Basis(Vector3.UP,side*PI*.5))
 	for i in 4:
-		var unit=stock.piece("check_carrier",board,TRACK)
+		var unit=sheet.piece("check_carrier",board,TRACK)
 		var lamp=StandardMaterial3D.new()
 		lamp.roughness=.194
 		lamp.albedo_color=RED if i==3 else AMBER
@@ -45,7 +36,7 @@ func fit(parent: Node3D,world):
 		pilots.append(lamp)
 		runners.append(unit)
 	for key in ["asbuilt","asbuilt_recall"]:
-		world.depth.notices.pin(key,FACE,Vector3.LEFT)
+		world.depth.notices.pin(key,board.to_global(Vector3(.079,0,.195)),board.global_basis.z)
 	pose(0.,1,.28)
 
 func pose(travel: float,mask: int,glow: float):

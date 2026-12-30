@@ -58,13 +58,13 @@ static func aim(h,key: String):
 	if key.begins_with("door_") and g.world.doors.has(key):
 		var door=g.world.doors[key]
 		if Airlock.return_only(g,key,g.local_player.position):
-			stamp(h,"回程专用　·　登记请走左侧蓝线",INK)
+			stamp(h,Airlock.refused(key),INK)
 		elif key in Airlock.RAIL:
 			var notice=Airlock.status(s,key)
 			if not notice.is_empty(): stamp(h,notice,GOLD)
 			elif g._near(g.local_player,key): Prompt.aim(h.canvas,"E","开启"+Airlock.LABEL[key])
 			else: stamp(h,"靠近门前黄线",DIM)
-		elif door.locked: stamp(h,"门禁锁定",DIM)
+		elif door.locked: stamp(h,preload("res://scripts/sliding_door.gd").SEALED.get(key,"门禁锁定"),DIM)
 		else: Prompt.aim(h.canvas,"E","关门" if door.opened else "开门")
 		return
 	if key.begins_with("hide_"):
@@ -80,6 +80,10 @@ static func aim(h,key: String):
 	if key==preload("res://scripts/campaign/safe07_underprint.gd").FOURTH: return
 	if key.begins_with("cord_"):
 		if g.local_player.station_latched: stamp(h,"松开回铃键")
+		return
+	if key.begins_with("haul_"):
+		var mark=preload("res://scripts/campaign/safe07_freight.gd").status(s,key)
+		if not mark.is_empty() and g._near(g.local_player,key): stamp(h,mark,GOLD)
 		return
 	if key.begins_with("proof_"):
 		if g._near(g.local_player,key): stamp(h,g.world.targets[key].title)

@@ -26,13 +26,13 @@ static func approach(g,p) -> Vector3:
 		for i in 24:
 			var angle=ceilf(i*.5)*PI/12.*(-1. if i%2 else 1.)
 			var sample=center+back.rotated(angle)*radius
-			var cell=Vector2i((sample*2.).round())
+			var cell=Levels.cell(Vector3(sample.x,p.position.y,sample.y))
 			# Snap samples on walls to a nearby aisle, even in narrow wings.
 			if g.nav.is_in_boundsv(cell) and g.nav.is_point_solid(cell):
-				cell=g.reachable_cell(Vector3(sample.x,0,sample.y))
+				cell=g.reachable_cell(Vector3(sample.x,p.position.y,sample.y))
 			if not g.nav.is_in_boundsv(cell) or g.nav.is_point_solid(cell): continue
-			var at=Levels.ground(cell.x*.5,cell.y*.5)
-			if Levels.private_floor(at) or not Levels.flight(Vector2(at.x,at.z)).is_empty(): continue
+			var at=Levels.point(cell)
+			if Levels.private_floor(at) or not Levels.flight(at).is_empty(): continue
 			if g.players.values().any(func(ally):return ally.position.distance_to(at)<RANGE): continue
 			if g.state.monsters.any(func(other):return other.pos.distance_to(at)<1.6): continue
 			var route=g.nav.get_id_path(cell,goal)

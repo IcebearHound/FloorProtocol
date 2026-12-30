@@ -1,28 +1,21 @@
 shader_type spatial;
-render_mode unshaded, cull_back;
+render_mode unshaded, cull_disabled;
 
-uniform float clock;
-uniform float contact = 0.;
+// This monitor has a dedicated glass insert on an ImageGen 3 × 3 sheet.
+// Stay within the two amber phosphor cells, including their 4 px safety margins.
+uniform sampler2D phosphor : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float clock = 0.;
+uniform float contact = 1.;
 uniform float dimmer = 1.;
 
-float bump(float x,float w) {
-	float f=x/w;
-	return exp(-f*f);
-}
-
 void fragment() {
-	// Two pens driven from the same contact, separated in time.
-	float lower=step(.5,UV.y);
-	float head=fract(clock*.412);
-	float tail=fract(head-UV.x);
-	float phase=fract(2.65*UV.x - floor(clock*.412-UV.x)*2.65 - lower*.115);
-	float impulse=.053*bump(phase-.144,.055)-.076*bump(phase-.294,.026)
-		+.381*bump(phase-.33,.024)-.143*bump(phase-.367,.032)+.117*bump(phase-.57,.089);
-	float wave=mix(impulse,.141*sin(phase*6.283185-.87),lower)*contact;
-	float dy=fract(UV.y*2.)-.5+wave;
-	float edge=clamp(.65*fwidth(dy),.005,.176);
-	float trace=(1.-smoothstep(.013,.018+edge,abs(dy)))*(.31+.69*exp(-tail*3.));
-	vec2 grid=abs(fract(UV*vec2(8.,6.)+.5)-.5);
-	vec3 base=vec3(.006,.014,.024)+vec3(.012,.023,.031)*(1.-step(.031,min(grid.x,grid.y)));
-	ALBEDO=base+dimmer*mix(vec3(.65,1.63,2.4),vec3(2.2,.54,.078),lower)*trace;
+	vec2 tube = (UV*1254. - vec2(422.)) / 410.;
+	float sweep = fract(clock * (76./120.) - tube.x);
+	float hot = exp(-6.*sweep);
+	float scan = 1. - .123 * cos(tube.y * 540.) * (1. - smoothstep(.001,.009,fwidth(tube.y)));
+	vec3 living = texture(phosphor, UV).rgb;
+	vec3 held = texture(phosphor, UV+vec2(1./3.,0.)).rgb;
+	vec3 ink = mix(held,living,smoothstep(.07,.89,contact));
+	float beam = 1. + hot * .742 * smoothstep(.295,.43,tube.y) * (1. - smoothstep(.59,.773,tube.y));
+	ALBEDO = ink * (dimmer * 1.467 * scan * beam) + vec3(.008,.005,.004);
 }

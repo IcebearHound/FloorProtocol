@@ -8,10 +8,11 @@ const SEA=Color("3e7061")
 const GLAZED=Color("295949")
 const COAT=Color("988670")
 const RACK=Vector3(-4.278,1.356,2.15)
-const TimerParts=preload("res://scripts/ward_escapement.gd")
-const CLOCK=TimerParts.CLOCK
-const DESK=TimerParts.DESK
-const BELL=TimerParts.BELL
+# Original desk die (registration.res) has its own local datum.
+# The field timer now hangs from a separate socket in the intake bay.
+const CLOCK=Vector3(-2.183,2.206,2.19)
+const DESK=Vector3(-4.79,1.371,6.214)
+const BELL=Vector3(-3.476,1.37,6.35)
 const SHADE_GLASS=13
 
 func surface(finish: int) -> StandardMaterial3D:

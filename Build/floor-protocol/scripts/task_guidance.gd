@@ -3,6 +3,7 @@ const Reach=preload("res://scripts/interaction_reach.gd")
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const ShiftLog=preload("res://scripts/shift_log.gd")
 const Bearing=preload("res://scripts/travel_bearing.gd")
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 
 var game
 var selected=""
@@ -14,7 +15,7 @@ var last_dispatch=-1
 var route_at=0.0
 var turns=preload("res://scripts/route_compass.gd").new()
 var waypoint=Vector3.ZERO
-var route_points=PackedVector2Array()
+var route_points=PackedVector3Array()
 var routed=false
 var page=0
 var had_rescue=false
@@ -44,7 +45,7 @@ func add_task(out: Array,key: String,label: String,optional: bool=false,hint: St
 	var job={"key":key,"label":label,"optional":optional,"pos":game.world.targets[key].position}
 	if key=="exit" and game.director.Car.called(game.state):
 		job.pos=game.director.Car.DEST
-		job.label="走进轿厢" if game.state.elapsed>=game.state.elevator_ready_at else "等电梯到 07 层"
+		job.label="走进轿厢" if game.state.elapsed>=game.state.elevator_ready_at else "等电梯到 B1"
 	if not hint.is_empty(): job.hint=hint
 	if not cue.is_empty(): job.cue=cue
 	out.append(job)
@@ -198,10 +199,10 @@ func handover(out: Array,s: Dictionary) -> Array:
 	var pair=preload("res://scripts/campaign/double_entry.gd")
 	if not s.reception_done: add_task(out,"reception",pair.label(s))
 	elif File.active(s) and not File.witness(s,File.SECOND):
-		add_task(out,"facility_office","B2 · 听值班内线",false,"有人还没下楼，却已经在 B1 签收。按住 E 听内线。医务冷柜、东转运廊的退号存根也能作证。")
+		add_task(out,"facility_office","B1 · 听人事科内线",false,"有人还没下楼，却已经在 B1 签收。按住 E 听内线。医务冷柜、04 窗的退号存根也能作证。")
 		add_task(out,"facility_cold","B2 · 改查冷链留存",true,"按住 E 校准温控，读出同号手环的记录。可替代值班内线。")
 	elif File.active(s) and not File.witness(s,File.THIRD):
-		add_task(out,"facility_dense","B3 · 查封存目录",false,"按住 E 翻出封存目录，查西干管的标高。也可到泵房泄压，或去二号货梯外的电话交换室回铃。")
+		add_task(out,"facility_dense","B1 · 查密集库目录",false,"按住 E 翻出封存目录，查西货梯的标高。也可去 B3 泄压，或在电话交换室回铃。")
 	elif not s.orders[pair.LOCK].done: add_task(out,pair.STATION,"B1 · 拼合 06 号底片")
 	elif not s.archive_done: add_task(out,"archive","取走出楼档案")
 	elif s.case_ground: add_task(out,"dossier","找回遗落档案")
@@ -226,10 +227,20 @@ func extras(out: Array,s: Dictionary,p) -> Array:
 	if p.battery<45: add_task(out,"charge","补给 · 终端充电",true)
 	if campaign_facility():
 		loose(out,s,"tapes")
-		if Care.available(game,p): add_task(out,Care.KEY,"医务冷链室 · 急救站",true)
+		if Care.available(game,p): add_task(out,Care.KEY,"B2 · 诊疗室急救站",true)
 	elif p.exposure>=10 and s.medical_uses>0: add_task(out,"medical_station","补给 · 稳定身份",true)
 	if not p.detector: add_task(out,"emf","装备 · 领取感应仪",true)
 	return out
+
+# Only the selected task has a measured walking trace. When two rooms
+# share XZ but differ in level, the vertical gap is not a walking distance.
+func walking_distance(job: Dictionary) -> int:
+	var feet=game.local_player.position
+	if Passage.lane(game.state,game.local_player)>=0 or Levels.private_floor(feet) or Levels.private_floor(job.pos): return -1
+	if job.key==selected and routed and turns.start<turns.remaining.size():
+		return roundi(feet.distance_to(turns.steps[turns.start])+turns.remaining[turns.start])
+	if Levels.number(feet)!=Levels.number(job.pos): return -1
+	return roundi(feet.distance_to(job.pos))
 
 func current() -> Dictionary:
 	for job in entries:
@@ -328,6 +339,9 @@ func _process(_delta):
 			refresh_at=0.
 	if now>=refresh_at: refresh(); refresh_at=now+.3
 	if selected=="" or not is_instance_valid(game.local_player) or game.local_player.captured: return
+	if Passage.lane(game.state,game.local_player)>=0:
+		if routed or not route_points.is_empty(): update_route()
+		return
 	if now>=route_at: update_route()
 	elif routed:
 		var mark=destination(selected)
@@ -369,7 +383,7 @@ func update_route():
 	var target=mark.position; waypoint=target
 	if game.subway.active() or not game.nav_ready: return
 	var p=game.local_player
-	if Levels.private_floor(p.position) or Levels.private_floor(target): return
+	if Passage.lane(game.state,p)>=0 or Levels.private_floor(p.position) or Levels.private_floor(target): return
 	if selected=="exit" and game.director.Car.called(game.state) and game.world.layout.at(p.position).id=="elevator":
 		waypoint=game.director.Car.DEST
 		return
@@ -380,12 +394,14 @@ func update_route():
 	var candidates=[]
 	for x in range(-4,5):
 		for z in range(-4,5):
-			var cell=Vector2i(roundi(target.x*2)+x,roundi(target.z*2)+z)
+			var cell=Levels.cell(target)+Vector2i(x,z)
 			if not game.nav.is_in_boundsv(cell) or game.nav.is_point_solid(cell): continue
-			var pos=Levels.ground(cell.x*.5,cell.y*.5)
+			var pos=Levels.point(cell)
 			if game.world.layout.at(pos).id=="holding": continue
 			if mark.has("reach") and not game.within_reach(pos,selected): continue
-			if not game.clear_line(pos+Vector3(0,1.45,0),target): continue
+			var eye=pos+Vector3.UP*1.45
+			var face=target if mark.has("pickup") else Reach.nearest(mark.area,eye)
+			if not game.clear_line(eye,face): continue
 			var gap=Vector2(pos.x-target.x,pos.z-target.z).length()
 			if mark.has("pickup") and pos.distance_to(Levels.seated(target))>1.94: continue
 			var score=absf(gap-1.55)+pos.distance_to(p.position)*.12
@@ -393,23 +409,23 @@ func update_route():
 			candidates.append({"cell":cell,"score":score})
 	candidates.sort_custom(func(a,b): return a.score<b.score)
 	for candidate in candidates.slice(0,8):
-		if campaign_facility() and not can_aim(Levels.ground(candidate.cell.x*.5,candidate.cell.y*.5),selected): continue
+		if not can_aim(Levels.point(candidate.cell),selected): continue
 		var path=preload("res://scripts/campaign/safe07_airlock.gd").route(game,from,candidate.cell)
 		if path.is_empty(): continue
 		turns.build(game,path,target)
-		if campaign_facility(): route_points=turns.steps
+		route_points=turns.steps
 		if path.size()>1: turns.steer(self,p,now)
 		return
 
 func draw(h):
 	var p=game.local_player
 	if game.ui_block or p.monitor or p.hidden or p.captured or h.modal!="" or h.rules_visible or h.backpack.visible: return
-	if selected=="" or not game.world.targets.has(selected): return
+	if selected=="" or not game.world.targets.has(selected) or Passage.lane(game.state,p)>=0: return
 	# The field instrument owns both public bearings and loss of signal.
 	if campaign_facility(): return
 	if Levels.private_floor(p.position):
 		if Levels.off_hook(p.position): return
-		h.text(Vector2(55,172),"定位中断  ·  原路上行至西干管" if Levels.unlisted(p.position) else "退号复核  ·  西侧通转运廊",17,Color("efc398"))
+		h.text(Vector2(55,172),"定位中断  ·  沿回程廊找 07-乙",17,Color("efc398"))
 		return
 	var job={}
 	for entry in entries:

@@ -7,8 +7,8 @@ const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
 const Lines=preload("res://scripts/campaign/narrative_voice.gd")
 # Back of the grille is 46.5 mm behind the datum, flush on the jamb.
 const LIFT=Vector3(-2.49,2.65,19.1185)
-const DOOR=Vector3(3.,2.88,11.12)
-const PLANT=Vector3(22.5,2.4,-8.11)
+const DOOR=Vector3(-4.,2.913,11.228)
+const PLANT=Vector3(-18.27,-5.86,-6.673)
 const RED=Color("ff4726")
 const GUIDE_DELAY=10.
 const ALARM=1.08
@@ -17,7 +17,6 @@ const CALL=5.65
 var game
 var beacons=[]
 var circuits=[]
-var downlights=[]
 var strips={}
 var last_age=-INF
 var last_time=-INF
@@ -53,7 +52,8 @@ func install(chapter):
 		beacon.name="Alarm"; beacon.mesh=body
 		beacon.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(beacon)
-		beacon.position=station; beacon.rotation.y=0. if station==DOOR else PI
+		beacon.position=station
+		beacon.rotation.y=0. if station==DOOR else -PI*.5 if station==PLANT else PI
 		var lens=StandardMaterial3D.new()
 		lens.albedo_color=Color("84201b"); lens.emission_enabled=true
 		lens.emission=RED; lens.emission_energy_multiplier=0.; lens.roughness=.2
@@ -67,19 +67,14 @@ func install(chapter):
 		var lobby=game.world.layout.at(item.pos).id=="elevator"
 		circuits.append({"item":item,"lobby":lobby,"from_lift":item.pos.distance_to(LIFT)*.005,
 			"from_board":item.pos.distance_to(game.world.targets.power.position)*.032})
-	var bays=game.world.find_child("FacilityJoinery",true,false)
-	if bays:
-		for bulb in bays.find_children("*","SpotLight3D",true,false):
-			downlights.append([bulb,bulb.light_energy])
-		# All bays share their translucent sign/strip finish.
-		for part in bays.find_children("Millwork","MeshInstance3D",true,false):
-			for i in part.mesh.get_surface_count():
-				var mat=part.get_active_material(i)
-				if mat is StandardMaterial3D and mat.emission_enabled: strips[mat]=mat.emission_energy_multiplier
-	# The fitted signs have independent lamp finishes, including the ones
-	# on the original rails outside FacilityJoinery. Don't cut the power
-	# to the public concourse or the battery-operated indicators.
-	var floor_root=bays.get_parent() if bays else game.world
+	# Warm fluorescent diffusers and lit transparencies run off the same
+	# feeder. Keep exit indicators, patient screens and evidence on battery.
+	var floor_root=game.world.get_node("Floor07")
+	for sheet in floor_root.get_node("Areas").get_children():
+		for key in ["Lamp","AtrGlow","AtrCall","AtrFeed","AtrOptics"]:
+			if not sheet.paints.has(key): continue
+			var rail=sheet.paints[key]
+			strips[rail]=rail.get_shader_parameter("light_output")
 	for insert in get_tree().get_nodes_in_group(&"safe07_enamel"):
 		if not floor_root.is_ancestor_of(insert): continue
 		var lamp=insert.material_override
@@ -105,12 +100,12 @@ func _exit_tree():
 	for branch in circuits:
 		branch.item.erase("feeder")
 		branch.item.erase("backup_tint")
-	for light in downlights:
-		if is_instance_valid(light[0]): light[0].light_energy=light[1]
 	dim_rails(1.)
 
 func dim_rails(factor: float):
-	for mat in strips: mat.emission_energy_multiplier=strips[mat]*factor
+	for mat in strips:
+		if mat is ShaderMaterial: mat.set_shader_parameter("light_output",strips[mat]*factor)
+		else: mat.emission_energy_multiplier=strips[mat]*factor
 
 func crossed(age: float,at: float) -> bool:
 	# Don't drain a queue of historic cues after a late packet or load.
@@ -188,7 +183,6 @@ func follow(s: Dictionary,age: float):
 		item.backup_tint=item.color.lerp(dye,loss*(.81 if branch.lobby else .39))
 	var dim=smoothstep(.04,.19,t)*(1.-ramp)
 	var standby=smoothstep(1.,1.62,t)
-	for light in downlights: light[0].light_energy=light[1]*lerpf(1.,.58*standby,dim)
 	dim_rails(lerpf(1.,.29*standby,dim))
 
 static func casting() -> ArrayMesh:

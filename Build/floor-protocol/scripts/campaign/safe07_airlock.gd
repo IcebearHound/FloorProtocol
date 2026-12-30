@@ -1,67 +1,107 @@
 extends RefCounted
-## Authority owns the relay, the physical leaves still use SlidingDoor.
-## The pressure accumulator still works during a blackout. Only the
-## entry side, cycle phase and deadline travel with the door commands.
+## Six independent pressure relays. A and B belong to inbound registration;
+## C and D weigh departures. The transfer and patient lobbies have shorter
+## timing and their own safety beams. Only commands and clocks replicate.
 const A="door_screening"
 const B="door_reception"
-const RAIL={A:6.75,B:1.76}
-const LABEL={A:"外闸 A",B:"内闸 B"}
-const BEAM=.57
+const C="door_entry_side"
+const D="door_entry"
+const PAIRS={
+	"airlock":[A,B],"outlock":[C,D],
+	"transfer_lock":["door_b2_44","door_b2_59"],
+	"patient_1":["door_b2_55","door_b2_56"],
+	"patient_2":["door_b2_57","door_b2_58"],
+	"reserve_lock":["door_b2_48","door_b2_49"]
+}
+const RAIL={
+	A:"airlock",B:"airlock",C:"outlock",D:"outlock",
+	"door_b2_44":"transfer_lock","door_b2_59":"transfer_lock",
+	"door_b2_55":"patient_1","door_b2_56":"patient_1",
+	"door_b2_57":"patient_2","door_b2_58":"patient_2",
+	"door_b2_48":"reserve_lock","door_b2_49":"reserve_lock"
+}
+const LABEL={
+	A:"入闸外门",B:"入闸内门",C:"出闸内门",D:"出闸外门",
+	"door_b2_44":"转运外门","door_b2_59":"转运内门",
+	"door_b2_55":"一室缓冲门","door_b2_56":"一室病房门",
+	"door_b2_57":"二室缓冲门","door_b2_58":"二室病房门",
+	"door_b2_48":"应急西门","door_b2_49":"应急东门"
+}
+# A positive direction follows the plan normal (+Z on a horizontal opening,
+# +X on a vertical one). A nurse enters in PPE and exits through wash-down.
+const ONEWAY={A:-1,B:-1,C:1,D:1,"door_b2_47":1,"door_b2_51":-1,"door_b2_53":-1}
+const BOUNDS={
+	"airlock":Rect2(-6.,2.,4.,9.),"outlock":Rect2(2.,2.,4.,9.),
+	"transfer_lock":Rect2(18.,-4.,9.,3.),"reserve_lock":Rect2(36.,-19.,3.,3.),
+	"patient_1":Rect2(30.,-16.,3.,6.),"patient_2":Rect2(30.,-10.,3.,6.)
+}
+const BEAM=.59
 const SEALED=.84
 enum {IDLE,BOARD,SEAL,BALANCE,LEAVE,PARK}
 
-# On the double-entry shift the lift hall has no exterior return handle.
-# People on the staff side can open the double doors for their team.
-static func return_only(game,key: String,at: Vector3) -> bool:
-	return key=="door_entry" and game.state.has("double_entry") and at.z>10.76 and not game.world.doors[key].opened
-
 static func route(game,start: Vector2i,end: Vector2i) -> Array[Vector2i]:
-	var nav=game.nav
-	if not return_only(game,"door_entry",Vector3(0.,0.,start.y*.5)) or end.y>=22:
-		return nav.get_id_path(start,end)
-	# One directional restriction, local to this route query. Patrols and
-	# the return trip still see the full opening; no global nav rebake.
-	var clear: Array[Vector2i]=[]
-	for x in range(-4,5):
-		var cell=Vector2i(x,21)
-		if not nav.is_point_solid(cell):
-			clear.append(cell)
-			nav.set_point_solid(cell,true)
-	var path=nav.get_id_path(start,end)
-	for cell in clear: nav.set_point_solid(cell,false)
-	return path
+	return game.nav.get_id_path(start,end)
 
 static func other(key: String) -> String:
-	return B if key==A else A
+	var pair=PAIRS[RAIL[key]]
+	return pair[1] if key==pair[0] else pair[0]
 
-static func trips(at: Vector3,key: String) -> bool:
-	return absf(at.x)<1.39 and absf(at.z-RAIL[key])<=BEAM
+static func return_only(game,key: String,at: Vector3) -> bool:
+	if not ONEWAY.has(key): return false
+	var door=game.world.doors[key]
+	# Release and reversal from inside a lock always work, including when
+	# the player loaded between the two leaves and no cycle survived.
+	if RAIL.has(key) and inside(at,key): return false
+	var delta=at-door.root.global_position
+	return Vector2(delta.x,delta.z).dot(door.normal)*ONEWAY[key]>.19
 
-static func inside(at: Vector3) -> bool:
-	return absf(at.x)<1.47 and at.z>RAIL[B]+BEAM and at.z<RAIL[A]-BEAM
+static func refused(key: String) -> String:
+	match key:
+		D: return "出闸只从内侧开启。进区请走 07 窗旁的入闸。"
+		B: return "单向入闸。回前厅请走另一侧的出闸。"
+		"door_b2_47": return "穿戴间单向进入。离开病区请经脱卸、洗消。"
+		_: return "清洁区单向门。请从穿戴间进入病区。"
+
+static func inside(at: Vector3,key: String=A) -> bool:
+	var channel=RAIL[key]
+	var visit=channel in ["airlock","outlock"]
+	if absf(at.y-(0. if visit else -4.2))>1.98: return false
+	var room: Rect2=BOUNDS[channel]
+	if not room.has_point(Vector2(at.x,at.z)): return false
+	if visit: return at.z>room.position.y+BEAM and at.z<room.end.y-BEAM
+	return at.x>room.position.x+BEAM and at.x<room.end.x-BEAM
+
+static func trips(game,at: Vector3,key: String) -> bool:
+	var door=game.world.doors[key]
+	var p=door.root.to_local(at)
+	var depth=.84 if door.mechanism=="fold" else BEAM
+	return absf(p.y)<1.98 and absf(p.x)<door.opening_width*.5+.32 and absf(p.z)<=depth
 
 static func reachable(game,at: Vector3,key: String) -> bool:
-	# No operating the inner door through the office or the east glass.
-	if absf(at.x)>1.86: return false
-	if trips(at,key): return true
-	var eye=at+Vector3.UP*1.33
-	var jamb=Vector3(0.,eye.y,RAIL[key]+signf(at.z-RAIL[key])*.21)
-	return game.clear_line(eye,jamb)
+	var door=game.world.doors[key]
+	var p=door.root.to_local(at)
+	if absf(p.y)>1.98 or absf(p.x)>door.opening_width*.5+.79: return false
+	# Reach a reader on this face, not through a side window or another
+	# leaf. A beam or a body already at the seam must be able to back out.
+	if absf(p.z)<.26 and absf(p.x)<door.opening_width*.5: return true
+	var point=Vector3(clampf(p.x,-.38,.38),1.33,signf(p.z)*.17)
+	return game.clear_line(at+Vector3.UP*1.33,door.root.to_global(point),1)
 
 static func drive(game,key: String,open: bool):
 	var door=game.world.doors[key]
 	if door.opened==open: return
 	door.opened=open
 	game.state.doors[key]=open
-	game.broadcast_sound("door" if open else "lift_seal",Vector3(0,1.65,RAIL[key]))
+	game.broadcast_sound("door" if open else "lift_seal",door.root.global_position+Vector3.UP*1.65)
 
 static func request(game,key: String,at: Vector3) -> bool:
+	if return_only(game,key,at): return false
 	var s=game.state
-	var cycle=s.get("airlock",{})
+	var channel=RAIL[key]
+	var cycle=s.get(channel,{})
+	var aboard=inside(at,key)
 	if not cycle.is_empty():
-		# A held release can be reversed from the chamber. Never shut a
-		# door on another player in response to a second button press.
-		if cycle.phase==LEAVE and key==cycle.entry and inside(at):
+		if cycle.phase==LEAVE and key==cycle.entry and aboard:
 			cycle.entry=other(key)
 			cycle.phase=BOARD
 			cycle.until=s.elapsed
@@ -69,33 +109,41 @@ static func request(game,key: String,at: Vector3) -> bool:
 		return false
 	var opposite=game.world.doors[other(key)]
 	if opposite.opened or opposite.amount>0.: return false
-	s["airlock"]={"entry":key,"phase":LEAVE if inside(at) else BOARD,"until":s.elapsed+5.2}
-	if inside(at): s.airlock.entry=other(key)
+	s[channel]={"entry":other(key) if aboard else key,"phase":LEAVE if aboard else BOARD,"until":s.elapsed+5.2}
 	drive(game,key,true)
 	return true
 
 static func occupants(game) -> Array[Vector3]:
 	var group: Array[Vector3]=[]
 	for p in game.players.values():
-		# A downed teammate still breaks the safety beam.
-		if not p.captured and not p.hidden: group.append(p.position)
+		# A downed teammate still breaks a safety beam.
+		if not p.captured and not p.hidden and p.collision_mask&9: group.append(p.position)
 	var s=game.state
 	for m in s.get("monsters",[]): group.append(m.pos)
 	if s.get("mimic_active",false) or s.get("mimic_execute_until",0)>s.elapsed: group.append(s.mimic)
 	return group
 
 static func tick(game):
+	var group: Array[Vector3]=[]
+	var sampled=false
+	for channel in PAIRS:
+		if not game.state.has(channel): continue
+		if not sampled:
+			group=occupants(game)
+			sampled=true
+		step(game,channel,group)
+
+static func step(game,channel: String,group: Array[Vector3]):
 	var s=game.state
-	if not s.has("airlock"): return
-	var cycle=s.airlock
+	var cycle=s[channel]
 	var entry=cycle.entry
 	var exit=other(entry)
 	var occupied=false
 	var crossing=false
 	var opening=exit if cycle.phase in [LEAVE,PARK] else entry
-	for at in occupants(game):
-		occupied=occupied or inside(at)
-		crossing=crossing or trips(at,opening)
+	for at in group:
+		occupied=occupied or inside(at,entry)
+		crossing=crossing or trips(game,at,opening)
 	match cycle.phase:
 		BOARD:
 			if not crossing and (occupied or s.elapsed>=cycle.until):
@@ -108,14 +156,15 @@ static func tick(game):
 				cycle.until=s.elapsed+1.
 			elif game.world.doors[opening].amount<=0.:
 				if not occupied:
-					s.erase("airlock")
+					s.erase(channel)
 				else:
-					# Someone boarded through the release door as it shut.
 					cycle.entry=opening
 					cycle.erase("hold")
 					cycle.phase=BALANCE
 					cycle.until=s.elapsed+SEALED
-					game.broadcast_sound("safe07_bleed",Vector3(0.,2.48,4.33))
+					var center: Vector2=BOUNDS[channel].get_center()
+					var y=game.world.doors[entry].root.global_position.y
+					game.broadcast_sound("safe07_bleed",Vector3(center.x,y+2.48,center.y))
 		BALANCE:
 			if s.elapsed>=cycle.until:
 				cycle.phase=LEAVE
@@ -127,7 +176,7 @@ static func tick(game):
 				cycle.phase=PARK
 
 static func status(s: Dictionary,key: String) -> String:
-	var cycle=s.get("airlock",{})
+	var cycle=s.get(RAIL[key],{})
 	if cycle.is_empty(): return ""
 	var entry=cycle.entry
 	match cycle.phase:
@@ -139,16 +188,19 @@ static func status(s: Dictionary,key: String) -> String:
 	return ""
 
 static func resume(s: Dictionary):
-	# Old saves have only B. Settle interrupted closing strokes to their
-	# saved command, then resume the single open side or the pressure timer.
-	var flags=s.doors
-	var cycle=s.get("airlock",{})
-	if not flags.has(A) or not flags.has(B): return
-	if flags[B] and flags[A]: flags[A]=false
-	if not flags[A] and not flags[B]:
-		if cycle.get("phase",IDLE) not in [SEAL,BALANCE,PARK] or not RAIL.has(cycle.get("entry","")):
-			s.erase("airlock")
-		return
-	var open=A if flags[A] else B
-	if cycle.get("phase",IDLE)==LEAVE and cycle.get("entry","")==other(open): return
-	s["airlock"]={"entry":open,"phase":BOARD,"until":s.elapsed+4.}
+	# An interrupted stroke settles onto exactly one end of its own lane.
+	for channel in PAIRS:
+		var pair=PAIRS[channel]
+		var flags=s.doors
+		var cycle=s.get(channel,{})
+		if not flags.has(pair[0]) or not flags.has(pair[1]):
+			s.erase(channel)
+			continue
+		if flags[pair[0]] and flags[pair[1]]: flags[pair[0]]=false
+		if not flags[pair[0]] and not flags[pair[1]]:
+			if cycle.get("phase",IDLE) not in [SEAL,BALANCE,PARK] or cycle.get("entry","") not in pair:
+				s.erase(channel)
+			continue
+		var open=pair[0] if flags[pair[0]] else pair[1]
+		if cycle.get("phase",IDLE)==LEAVE and cycle.get("entry","")==other(open): continue
+		s[channel]={"entry":open,"phase":BOARD,"until":s.elapsed+4.}

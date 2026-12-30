@@ -1,6 +1,6 @@
 extends SceneTree
-## Three spot colours plus the old paper. Draw the survey from the same
-## metre coordinates as the bound stage, not an approximate evacuation map.
+## The two archival print runs. The floor survey is now the measured
+## section in atrium/waybook.py, with a separate locator per installation.
 const TYPE=preload("res://assets/fonts/horror_font.tres")
 const SANS=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const NARROW=preload("res://assets/fonts/Oswald-Variable.ttf")
@@ -12,8 +12,7 @@ const MAIN=Color("29645e")
 const MID=Color("e4c89e")
 const WIDTH=1024
 const SIZE=Vector2i(WIDTH,1440)
-const PLATES=["roster","survey","return"]
-const Annexes=preload("res://scripts/campaign/safe07_annexes.gd")
+const PLATES=["roster","return"]
 
 class Body extends Node2D:
 	var subject=0
@@ -35,45 +34,6 @@ class Body extends Node2D:
 		for u in [50,974]:
 			for v in [50,1390]:
 				draw_circle(Vector2(u,v),9.,INK)
-	func survey():
-		var plan=preload("res://scripts/floor_plan.gd").new()
-		plan.define()
-		for key in Annexes.DECKS:
-			plan.corridors.append(Annexes.footprint(plan,key))
-		type(67,168,794,"夜 班 值 守 分 区 图",73,INK,TYPE,1.6)
-		field(832,69,121,118,COPPER)
-		type(832,159,121,"07",74,BONE,NARROW,1.6)
-		field(78,207,870,5,INK)
-		# North is -Z. Project before placing the numbered punches.
-		var frame=Transform2D(Vector2(9.47,0),Vector2(0,9.47),Vector2(521,842))
-		for room in plan.corridors:
-			var shape=frame*room
-			draw_colored_polygon(shape,HAZE)
-		for i in plan.zones.size():
-			var zone=plan.zones[i]
-			var shape=frame*zone.poly
-			var tone=COPPER if i==0 else MAIN
-			draw_colored_polygon(shape,tone)
-			shape.append(shape[0])
-			draw_polyline(shape,INK,3.,true)
-			var rect=Rect2(shape[0],Vector2.ZERO)
-			for v in shape: rect=rect.expand(v)
-			var center=rect.get_center()+{1:Vector2(-4,-13),4:Vector2(-14,0),10:Vector2(-21,-11)}.get(i,Vector2.ZERO)
-			draw_circle(center,22.,BONE)
-			type(center.x-26,center.y+12,52,"%02d"%(i+1),29,tone,NARROW,1.)
-			if i==0:
-				draw_polyline(PackedVector2Array([Vector2(299,1039),Vector2(422,1039),center+Vector2(-20,8)]),COPPER,4.)
-				type(143,1051,146,"您在此处",31,COPPER,SANS,1.)
-		var names=["电梯","接待","安保","休息室","设备仓","观察厅","档案室","核验室","配电室","冷链室","办公区","病区","档案库","泵房"]
-		for i in names.size():
-			var x=99+i%4*217; var y=1097+i/4*61
-			field(x,y,52,44,COPPER if i==0 else INK)
-			type(x,y+34,52,"%02d"%(i+1),29,BONE,NARROW)
-			type(x+56,y+35,138,names[i],34,INK,SANS,1.)
-		draw_line(Vector2(75,1075),Vector2(951,1075),INK,4.)
-		type(536,1315,383,"○  认准房间名称",30,COPPER,SANS,1.)
-		type(100,1378,824,"检 修 处 印 制　　　　07     /     夜 间 通 道",27,INK)
-		plan.free()
 	func roster():
 		field(75,73,874,107,INK)
 		type(75,146,874,"夜  间  来  访   •   请  出  示  证  件",45,BONE,SANS,1.)
@@ -147,7 +107,6 @@ class Body extends Node2D:
 		clear_sheet()
 		match subject:
 			0: roster()
-			1: survey()
 			_: bleed()
 
 func _initialize(): paint.call_deferred()

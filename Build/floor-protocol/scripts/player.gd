@@ -924,7 +924,7 @@ func aim_target() -> String:
 	# still needs to be within arm's reach.
 	var read_train: bool=game.state.get("metro",{}).get("stage","")=="docked"
 	var to=from-camera.global_basis.z*(Reach.LOOK_RANGE if read_train else Reach.RANGE)
-	var query=PhysicsRayQueryParameters3D.create(from,to,Passage.sight(self)|4)
+	var query=PhysicsRayQueryParameters3D.create(from,to,Passage.aim_mask(self))
 	query.collide_with_areas=true
 	query.exclude=[get_rid()]
 	var result=get_world_3d().direct_space_state.intersect_ray(query)

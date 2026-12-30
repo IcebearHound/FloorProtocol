@@ -1,5 +1,5 @@
 extends SceneTree
-## Only the real panel, monitor service and plan.define(), no world build.
+## Only the console and the three native indices. No director or session.
 ## FLOOR_PROTOCOL_QA_DIR enables captures on graphical runners.
 const Pad=preload("res://scripts/pad_caps.gd")
 const Desk=preload("res://scripts/campaign/desk_cursor.gd")
@@ -40,21 +40,28 @@ class Host extends Node:
 	var live=[]
 	func _ready():
 		add_child(local_player); add_child(world.layout)
-		world.layout.define()
+		world.layout.set_meta("section_stream",true)
+		for n in range(1,4):
+			var sheet=load("res://scenes/section/b%d.tscn"%n).instantiate()
+			sheet.position=sheet.get_meta("survey_offset")
+			for branch in sheet.get_children():
+				if branch.name not in [&"Index",&"Bodies"]: branch.free()
+			world.layout.add_child(sheet)
+			world.layout.register_index(sheet)
 		local_player.position=Vector3(8,0,4)
 		live=[{"pos":local_player.position,"type":"player","peer":4,"badge":true},{"pos":Vector3(3,0,7),"type":"monster"}]
 		state.monsters=[live[1]]
-		world.reception_npc={"position":Vector3(-10,0,6)}
+		world.reception_npc={"position":Vector3(-9,0,11.27)}
 		world.targets.reception=world.reception_npc
-		world.targets.archive={"position":Vector3(-17,0,-12)}
-		world.targets.power={"position":Vector3(17,0,-12)}
+		world.targets.archive={"position":Vector3(-33.,0.,-.74)}
+		world.targets.power={"position":Vector3(-18.49,-8.4,-6.67)}
 		world.wing={"RELAY_POS":{"relay_pump":true},"RELAY_NAMES":{"relay_pump":"泵房回路"}}
-		world.targets.relay_pump={"position":Vector3(8,0,-52)}
+		world.targets.relay_pump={"position":Vector3(22.516,-6.923,10.703)}
 		state.containers={}
 		for i in [1,2]:
 			var key="supply_"+str(i)
 			state.containers[key]={"items":{"fuse":1}}
-			world.targets[key]={"position":Vector3(21+i,0,5)}
+			world.targets[key]={"position":Vector3(11.+i,0,16)}
 		monitoring.game=self; add_child(monitoring); monitoring.reset()
 	func toggle_monitor(): local_player.monitor=not local_player.monitor
 	func request_action(command,value):

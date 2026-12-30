@@ -14,7 +14,7 @@ var round_id=-1
 const Porter=preload("res://scripts/campaign/night_porter.gd")
 const MELEE_REACH=1.65
 const Rush=preload("res://scripts/campaign/rush_line.gd")
-const SPAWNS=[Vector3(-17,0,-33),Vector3(28,0,-39),Vector3(8,0,-54)]
+const SPAWNS=preload("res://scripts/floor_plan.gd").MONSTER_SPAWNS
 const HINTS={"borrower":"它借用了同事的脸。用监控雷达核对登记身份，别只相信外貌。","listener":"它在听。松开 Shift，低姿离开；诱饵能转移它。", "watcher":"它朝着光走来。关闭手电，离开视线。", "brute":"它正在蓄力。躲到侧面或墙后。", "stalker":"它盯上了落单者。与同事会合，或用感应仪争取时间。"}
 
 func kind_for(key: String) -> String:
@@ -44,7 +44,7 @@ func spawn_slot(slot: int):
 	cursor+=1
 	var pos=Levels.seated(SPAWNS[slot])
 	if game.nav_ready:
-		var c=game.reachable_cell(pos); pos=Levels.ground(c.x*.5,c.y*.5)
+		var c=game.reachable_cell(pos); pos=Levels.point(c)
 	var item={"key":key,"kind":kind_for(key),"pos":pos,"yaw":0.0,"mode":"idle","until":s.elapsed+5,"target":0,"home":slot,"spawned":s.elapsed,"seen":s.elapsed,"serial":cursor,"heading":Vector3.ZERO,"hit":false,"patrol":slot*17,"patrol_until":s.elapsed+25}
 	if s.monsters.size()<=slot: s.monsters.append(item)
 	else: s.monsters[slot]=item
@@ -53,7 +53,7 @@ func spawn_slot(slot: int):
 
 func spawn_borrower():
 	var pool=game.cast.pool("staff")
-	var item={"key":pool[game.rng.randi_range(0,pool.size()-1)].key,"kind":"borrower","pos":Vector3(-22,0,-13),"yaw":0.0,"mode":"idle","until":game.state.elapsed+5,"target":0,"home":3,"spawned":game.state.elapsed,"seen":game.state.elapsed,"serial":100000,"heading":Vector3.ZERO,"hit":false,"patrol":42,"patrol_until":game.state.elapsed+25,"copied_peer":0,"disguise_target":-1}
+	var item={"key":pool[game.rng.randi_range(0,pool.size()-1)].key,"kind":"borrower","pos":Vector3(-30,0,-7),"yaw":0.0,"mode":"idle","until":game.state.elapsed+5,"target":0,"home":3,"spawned":game.state.elapsed,"seen":game.state.elapsed,"serial":100000,"heading":Vector3.ZERO,"hit":false,"patrol":42,"patrol_until":game.state.elapsed+25,"copied_peer":0,"disguise_target":-1}
 	game.state.monsters.append(item)
 
 func borrow_face(m,victim):
@@ -127,10 +127,10 @@ func move_actor(slot: int,m,destination: Vector3,speed: float,delta: float):
 		var start=game.reachable_cell(m.pos); var goal=game.reachable_cell(destination)
 		if not game.nav.is_in_boundsv(start) or not game.nav.is_in_boundsv(goal): return
 		paths[slot]=game.nav.get_point_path(start,goal,true)
-	var path=paths.get(slot,PackedVector2Array())
+	var path=paths.get(slot,PackedVector3Array())
 	if path.size()<2: return
-	var target=Levels.ground(path[1].x,path[1].y)
-	game.try_ai_door(m.pos,target)
+	var target=path[1]
+	if not game.try_ai_door(m.pos,target): return
 	var next=m.pos.move_toward(target,speed*delta)
 	if game.clear_line(m.pos+Vector3(0,.9,0),next+Vector3(0,.9,0)):
 		var direction=target-m.pos
@@ -183,7 +183,7 @@ func recoil(m: Dictionary,delta: float):
 	# the actor catches the shove, without shortening the stagger.
 	var step=m.recoil.limit_length(4.2*delta)
 	var to=Levels.seated(m.pos+step)
-	var cell=Vector2i(roundi(to.x*2),roundi(to.z*2))
+	var cell=Levels.cell(to)
 	if game.nav.is_in_boundsv(cell) and not game.nav.is_point_solid(cell) and game.clear_line(m.pos+Vector3.UP,to+Vector3.UP+step.normalized()*.25):
 		m.pos=to
 		m.recoil-=step
@@ -222,7 +222,7 @@ func tick(delta: float):
 		if m.mode in ["attack","charge"]:
 			if m.mode=="charge":
 				var next=Levels.seated(m.pos+m.heading*7.0*delta)
-				var c=Vector2i(roundi(next.x*2),roundi(next.z*2))
+				var c=Levels.cell(next)
 				if not game.nav.is_in_boundsv(c) or game.nav.is_point_solid(c) or not game.clear_line(m.pos+Vector3(0,1,0),next+Vector3(0,1,0)):
 					m.mode="recover"; m.until=s.elapsed+3
 					game.broadcast_sound("door",m.pos)

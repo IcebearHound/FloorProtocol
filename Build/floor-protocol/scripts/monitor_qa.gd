@@ -57,16 +57,17 @@ func _ready():
 	var s=game.state
 	await get_tree().create_timer(.3).timeout
 	for ch in range(8): check(m.region(m.ANCHORS[ch])==ch,"coverage_anchor_"+str(ch))
-	# The new office extends to z=-38; the southern link connects the
-	# security room and the supply room. Exercise both sides of each wall.
-	check(m.region(Levels.ground(-14.5,-40))==0 and m.region(Levels.ground(-14.5,-35))==4,"west_loop_not_confused_with_office")
-	check(m.region(Vector3(17,0,6))==0 and m.region(Vector3(11.7,0,7))==1,"south_loop_not_confused_with_reception")
-	check(m.region(Vector3(6.6,0,8))==1,"security_room_has_monitor_coverage")
-	check(m.region(Vector3(0,-100,0))==-1,"out_of_floor_entity_not_visible")
-	check(game.world.targets.values().all(func(target): return (m.region(target.position)==-1 if Levels.private_floor(target.position) else target.position.y<Levels.height(target.position.x,target.position.z)-2. or m.region(target.position)>=0)),"all_facilities_have_a_covered_channel")
+	# One plumb line passes through three distinct channels at the same XZ.
+	check(m.region(Vector3(-24,0,-5.5))==3 and m.region(Vector3(-24,-4.2,-5.5))==6 and m.region(Vector3(-24,-8.4,-5.5))==2,"three_channels_on_one_plumb_line")
+	check(m.region(Vector3(30,0,-13))==4 and m.region(Vector3(30,-4.2,-13))==5 and m.region(Vector3(30,-8.4,-13))==7,"east_wing_coverage")
+	check(m.region(game.world.targets.security.position)==0,"security_room_has_monitor_coverage")
+	check(m.region(Vector3(-27,-8.4,-22))==-1 and m.region(Vector3(-24,-12.6,-5.5))==-1,"no_impossible_coverage")
+	for key in ["power","security","supply_8","archive","reception","exit","relay_office","relay_ward","relay_pump"]:
+		var pos=game.world.targets[key].position
+		check(m.region(pos)>=0 and m.DECKS[m.region(pos)]==Levels.number(pos),"channel_matches_"+key)
 	p.battery=100
 	p.channel=1
-	var desk=game.world.targets.security.position*Vector3(1,0,1)+Vector3(0,0,1.6)
+	var desk=game.world.targets.security.position*Vector3(1,0,1)+Vector3(0,0,1.34)
 	p.position=desk
 	p.monitor=false
 	game.request_action("verify","1")
@@ -90,7 +91,7 @@ func _ready():
 	s.pollution=true; s.polluted_channel=1
 	s.replay_time=s.elapsed-7
 	s.replay_entities=[{"pos":Vector3(-5.5,0,8),"type":"player","peer":p.peer_id,"moving":false,"badge":false}]
-	p.position=desk+Vector3(0,0,.7); p.badge=true
+	p.position=m.ANCHORS[1]+Vector3(0,0,.7); p.badge=true
 	m.cache.clear()
 	var replay=m.feed(1)
 	check(replay.entities[0].pos==Vector3(-5.5,0,8),"replay_retains_recorded_position")
@@ -137,10 +138,12 @@ func _ready():
 	check(m.tasks(1).any(func(task): return task.key=="reception"),"uncompleted_reception_listed")
 	s.reception_done=true
 	check(not m.tasks(1).any(func(task): return task.key=="reception"),"completed_task_disappears")
-	for i in range(6):
-		if s.orders[i].active and not s.orders[i].seen:
-			var c=m.region(game.orders.NOTES[i])
-			check(m.tasks(c).any(func(task): return task.key=="order_note_"+str(i) and "尚未" in task.detail),"unknown_order_keeps_solution_hidden_"+str(i))
+	if not s.has("double_entry"):
+		for i in range(6):
+			if s.orders[i].active and not s.orders[i].seen:
+				var key="order_note_"+str(i)
+				var c=m.region(game.world.targets[key].position)
+				check(m.tasks(c).any(func(task): return task.key==key and "尚未" in task.detail),"unknown_order_keeps_solution_hidden_"+str(i))
 	p.stationary_monitor=true
 	p.position=Vector3(0,0,12)
 	var before=s.monitor_lure_next
@@ -163,7 +166,7 @@ func _ready():
 	check(s.noise_active,"delayed_lure_starts_playback")
 	# An actual listener follows the navigation path toward the remote source.
 	var listener=s.monsters[0]
-	listener.kind="listener"; listener.pos=Levels.ground(-6,-35); listener.home=0; listener.mode="walk"
+	listener.kind="listener"; listener.pos=Vector3(30,0,-6); listener.home=0; listener.mode="walk"
 	var old_position=listener.pos
 	var old_distance=listener.pos.distance_to(s.noise_pos)
 	game.monsters.automatic=true

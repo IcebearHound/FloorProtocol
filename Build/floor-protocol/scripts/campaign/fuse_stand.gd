@@ -19,9 +19,7 @@ var snapped=false
 func install(world,key: String):
 	name="FuseRack_"+key
 	channel=key
-	world.add_child(self)
-	position=world.targets[key].position-Vector3(0,.33,.05)
-	if key=="supply_9": rotation.y=PI
+	world.layout.frames[key].add_child(self)
 	plate(self,Vector3(0,.055,0),Vector3(.46,.10,.313),CAST)
 	plate(self,Vector3(0,.11,0),Vector3(.427,.023,.29),INK)
 	for side in [-1,1]:

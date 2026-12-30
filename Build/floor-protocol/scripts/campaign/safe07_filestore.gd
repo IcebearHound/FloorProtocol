@@ -5,7 +5,7 @@ const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Mount=preload("res://scripts/campaign/safe07_mount.gd")
 const Avatar=preload("res://scripts/staff_avatar.gd")
-const AISLE=Rect2(-24.46,-52.28,13.53,2.56)
+const AISLE=Rect2(-38.35,-15.57,3.06,6.84)
 const PITCH=.134
 const CENTRE=Vector3(0,1.48,1.119)
 const WINDOW=Vector3(0,1.25,.981)
@@ -19,16 +19,14 @@ static func cut(index: int) -> Rect2i:
 
 func install(map: Node3D,world):
 	var stock=world.checkpoint.stock
-	var room=map.get_node("FacilityJoinery/Stacks")
-	Mount.retire(map,"dense",["haunted/rack"])
-	for z in [-53.,-49.]:
-		stock.piece("check_track",room,Vector3(-20.67,.0,z)).scale.x=7.995
-		stock.piece("check_track",room,Vector3(-13.386,.0,z)).scale.x=5.554
-	for x in [-14.,-18.,-22.]:
-		for j in 2:
-			var body=carriage(stock,room,Vector3(x,0,-53.+j*4.),PI*j,cases.size())
-			cases.append(body)
-		Mount.light(room,Vector3(x,2.72,-51.117),Color("ffecd0"),3.13,1.173)
+	var room=map.get_node("Areas/B1/Details")
+	for i in 10:
+		var body=room.get_node("roller_%d"%i)
+		var crank=room.get_node("crank_%d"%i)
+		var blind=room.get_node("blind_%d"%i)
+		crank.rotation.z=.739*i
+		var sign=Press.face(blind,Vector3(0,-.203,.042),Vector2(.376,.368),"folio",cut(i),Basis.IDENTITY,.31)
+		if i<6: cases.append({"body":body,"crank":crank,"blind":blind,"sign":sign,"ink":i})
 	model=stock.piece("check_model_room",room)
 	stock.piece("check_window",model)
 	model.name="StoredRoom"
@@ -38,31 +36,6 @@ func install(map: Node3D,world):
 	Mount.light(model,Vector3(.69,2.54,-4.014),Color("e1ecff"),.493,.615)
 	model.hide()
 
-func upstairs(map: Node3D,world):
-	var stock=world.checkpoint.stock
-	var room=map.get_node("FacilityJoinery/Records")
-	for key in ["supply","security","archive"]: Mount.retire(map,key,["haunted/rack"])
-	carriage(stock,room,Vector3(-22.,0,-16.),0.,6)
-	carriage(stock,room,Vector3(-22.,0,-11.),PI,7)
-	carriage(stock,room,Vector3(-16.,0,-17.8),-PI*.5,12)
-	for z in [1.,4.]:
-		stock.piece("check_bins",map.get_node("FacilityJoinery/Stores"),Vector3(24,0,z)).rotation.y=-PI*.5
-	stock.piece("check_bins",map.get_node("FacilityJoinery/Guard"),Vector3(13.,0,6.6),.949)
-	var cot=stock.piece("check_patient_bed",room,Vector3(-33.5,0,-5.))
-	cot.rotation.y=PI*.5
-	stock.piece("check_quilt",cot)
-	Mount.retire(map,"holding",["haunted/bed","haunted/mattress"])
-	Press.face(cot,Vector3(.088,.644,1.038),Vector2(.278,.1853),"folio",cut(14))
-
-func carriage(stock,parent: Node3D,at: Vector3,yaw: float,index: int) -> Dictionary:
-	var body=stock.piece("check_carriage",parent,at)
-	body.rotation.y=yaw
-	var crank=stock.piece("check_crank",body,Vector3(0,.853,1.18))
-	crank.rotation.z=.739*index
-	var blind=stock.piece("check_roller",body,Vector3(0,1.684,1.039))
-	var sign=Press.face(blind,Vector3(0,-.203,.042),Vector2(.376,.368),"folio",cut(index),Basis.IDENTITY,.31)
-	return {"body":body,"crank":crank,"blind":blind,"sign":sign,"ink":index}
-
 func tick(game):
 	var s=game.state
 	var book=s.imprints
@@ -70,7 +43,7 @@ func tick(game):
 	if job.has("sealed") or s.elapsed<book.get("until",0.) or s.get("elevator_called",false): return
 	var watching=false
 	for p in game.players.values():
-		if not Cues.awake(s,p) or not AISLE.has_point(Vector2(p.position.x,p.position.z)): continue
+		if not Cues.awake(s,p) or absf(p.position.y)>.7 or not AISLE.has_point(Vector2(p.position.x,p.position.z)): continue
 		for i in cases.size():
 			if not job.is_empty() and i!=job.index: continue
 			var frame=cases[i].body

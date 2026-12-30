@@ -39,13 +39,12 @@ func run():
 	var before=s.duplicate(true)
 	var bounds={}
 	for i in 8:
-		var tex=Plate.SHEETS[i>>2]
+		var tex=Plate.SHEETS[i]
 		var crop=Plate.crop(i)
-		check(Rect2(Vector2.ZERO,tex.get_size()).encloses(crop) and crop.size.x>710 and crop.size.y>340,"full die with a bleed guard")
-		for other in bounds.get(i>>2,[]):
-			check(not other.intersects(crop),"different channel, different room")
-		if not bounds.has(i>>2): bounds[i>>2]=[]
-		bounds[i>>2].append(crop)
+		check(Rect2(Vector2.ZERO,tex.get_size())==crop and crop.size.x>=1260 and crop.size.y>=610,"full die, no resampling strip")
+		check(not bounds.has(tex.resource_path),"different channel, different room")
+		bounds[tex.resource_path]=crop
+		check(absf(crop.size.aspect()-Plate.GLASS.size.aspect())<.01,"correct screen proportions")
 		for x in [-.1,.5,1.1]:
 			for z in [-.1,.45,1.1]:
 				for creep in [-1.,.4,1.]:

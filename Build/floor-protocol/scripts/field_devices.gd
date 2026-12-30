@@ -14,14 +14,8 @@ func _ready():
 
 func build():
 	if is_instance_valid(power_display): return
-	for signpost in game.world.find_children("*","Label3D",true,false):
-		if signpost.text=="主大门  ·  按 E 抽拉开启": signpost.text="07   /   夜班入口"
 	for key in ["supply_6","supply_9"]:
-		# Both the authored floor and its packed equivalent carry these anchors.
-		var world=game.world; var dresser=world.dressing
-		if not dresser.collected_nodes.has(key): continue
-		dresser.supply_lights[key].hide()
-		dresser.collected_nodes[key].hide()
+		var world=game.world
 		var stand=preload("res://scripts/campaign/fuse_stand.gd").new()
 		stand.install(world,key)
 		refills[key]=stand
@@ -32,7 +26,7 @@ func build():
 	for i in range(6):
 		var key="order_console_"+str(i); var label=game.orders.labels[key]
 		label.position.y+=.10
-		build_switches(key,label.global_position-Vector3.UP*.10,label.rotation.y)
+		build_switches(key,label.global_position-Vector3.UP*.10,label.global_rotation.y)
 
 	seal=preload("res://scripts/campaign/archive_seal.gd").new()
 	game.world.add_child(seal); seal.build(game)
@@ -44,7 +38,7 @@ func build_switches(key: String,at: Vector3,angle: float):
 	var parts=[]
 	for i in range(3):
 		var knob=MeshInstance3D.new(); knob.mesh=CylinderMesh.new(); knob.mesh.top_radius=.037; knob.mesh.bottom_radius=.043; knob.mesh.height=.028; knob.rotation.x=PI/2; knob.position=Vector3((i-1)*.15,-.15,0); housing.add_child(knob)
-		var material=StandardMaterial3D.new(); material.albedo_color=Color("535e58"); material.metallic=.6; material.roughness=.45; knob.material_override=material
+		var material=StandardMaterial3D.new(); material.albedo_color=Color("5b6273"); material.metallic=.6; material.roughness=.45; knob.material_override=material
 		var needle=MeshInstance3D.new(); needle.mesh=BoxMesh.new(); needle.mesh.size=Vector3(.008,.008,.052); knob.add_child(needle); needle.position.y=.016
 		var ink=StandardMaterial3D.new(); ink.albedo_color=Color("dcd7ad"); needle.material_override=ink
 		parts.append(knob)
@@ -158,7 +152,7 @@ func _process(delta):
 		for i in range(3):
 			var knob=switches[key].knobs[i]
 			var engaged=job.done or job.step>i
-			knob.material_override.albedo_color=Color("89bc93") if engaged else Color("535e58")
+			knob.material_override.albedo_color=Color("89bc93") if engaged else Color("5b6273")
 			var value=1 if engaged else 0
 			if int(key.get_slice("_",2))%2==1: value=job.values[i]
 			knob.get_child(0).rotation.y=value*PI/2

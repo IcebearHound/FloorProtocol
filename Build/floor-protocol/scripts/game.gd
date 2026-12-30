@@ -7,7 +7,6 @@ const VERSION = "0.24.0-dev.20261229"
 # Separate, timestamped motion samples for occupied rides and flying drones.
 # Several dogs of one breed now have distinct interaction and snapshot IDs.
 # The two interlocked leaves add a door ID to the replicated floor.
-# Terraced walk samples and the two independent freight shafts.
 # Two-way seams keep view and gait and carry dashboard state for each visitor.
 # Unlisted return wickets and lower inspections change walkable geometry.
 # Five corners around a square: quarter-turn seam and two switchboard keys.
@@ -19,8 +18,10 @@ const VERSION = "0.24.0-dev.20261229"
 # would still wait for a manual inspection at the restaurant window.
 # Peers share the canned drink IDs, sip animation and personal recovery clock.
 # All peers need the snack keys, bite models and shared boost rules.
+# HY-07 uses a sorted physical door register, stacked flights and a three-stop F1.
 # The 07 relief contact, personal wristbands and B4 shears need matching peers.
-const NETWORK_PROTOCOL = 135
+const NETWORK_PROTOCOL = 136
+const Sliding=preload("res://scripts/sliding_door.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
@@ -128,11 +129,10 @@ var history_clock=0.0
 var history: Array = []
 var _sight_ray=PhysicsRayQueryParameters3D.create(Vector3.ZERO,Vector3.ZERO,9)
 var rng=RandomNumberGenerator.new()
-var nav=AStarGrid2D.new()
+var nav=preload("res://scripts/campaign/section_paths.gd").new()
 var nav_ready=false
 var nav_subway_enabled=false
 var nav_clock=0.0
-var warden_path: PackedVector2Array = PackedVector2Array()
 var patrol_index=0
 var patrol_points=[Vector3(0,0,-15),Vector3(.7,0,-7),Vector3(-.5,0,2),Vector3(.5,0,10),Vector3(-.7,0,3),Vector3(0,0,-9)]
 var chase_peer=0
@@ -219,8 +219,6 @@ func _ready():
 	world=load("res://scripts/world.gd").new()
 	world.game=self
 	add_child(world)
-	if OS.has_environment("FLOOR_BAKE_MAP"):
-		world.build(); return
 	boot_trace.mark("world")
 	if has_meta("boot_loader"): await get_meta("boot_loader").step("接通值班广播",88)
 	sound=load("res://scripts/sound.gd").new()
@@ -898,8 +896,7 @@ func start_round(round_seed: int=0,residential_entry: bool=false,campaign_facili
 		var index=rng.randi_range(0,rule_pool.size()-1)
 		selected.append(rule_pool.pop_at(index))
 	var sequences=[[1,3,2],[2,1,3],[3,2,1],[2,3,1]]
-	state={"terraced":true,"section_file":{},"seed":seed_value,"elapsed":0.0,"remaining":720.0,"rules":selected,"power_done":false,"archive_done":false,"reception_done":false,"repair_step":0,"sequence":sequences[rng.randi_range(0,3)],"repair_next":0.0,"visitor_index":0,"visitor_checked":false,"visitor_number":rng.randi_range(170,990),"parity":rng.randi_range(0,1),"warden":Vector3(0,-100,0),"warden_yaw":0.0,"warden_moving":false,"mimic":Vector3(0,0,-7),"mimic_yaw":0.0,"mimic_active":false,"polluted_channel":rng.randi_range(0,7),"pollution":false,"lamp_tests":{},"replay_entities":[],"result":"","captures":0,"violations":0,"verified":0,"doors":{"door_archive":false,"door_power":false}}
-	state.doors.clear()
+	state={"terraced":true,"section_revision":3,"section_file":{},"seed":seed_value,"elapsed":0.0,"remaining":720.0,"rules":selected,"power_done":false,"archive_done":false,"reception_done":false,"repair_step":0,"sequence":sequences[rng.randi_range(0,3)],"repair_next":0.0,"visitor_index":0,"visitor_checked":false,"visitor_number":rng.randi_range(170,990),"parity":rng.randi_range(0,1),"warden":Vector3(0,-100,0),"warden_yaw":0.0,"warden_moving":false,"mimic":Vector3(-5,-8.4,-2.5),"mimic_yaw":0.0,"mimic_active":false,"polluted_channel":rng.randi_range(0,7),"pollution":false,"lamp_tests":{},"replay_entities":[],"result":"","captures":0,"violations":0,"verified":0,"doors":{}}
 	# The shared round still owns the roster, equipment, doors and legacy
 	# state, but a residential arrival is not a facility shift announcement.
 	# Travel with the existing boot packet, including for late joiners.
@@ -973,9 +970,11 @@ func _apply_round_start():
 	if authority and is_instance_valid(campaign_loading.plate): campaign_loading.plate.cancel_label=""
 	ui_block=false
 	for key in world.doors:
-		world.doors[key].opened=false
-		world.doors[key].amount=0.0
-		load("res://scripts/sliding_door.gd").tick(world.doors[key],0)
+		var door=world.doors[key]
+		door.ai_next=0.
+		door.opened=state.get("doors",{}).get(key,false)
+		door.amount=1. if door.opened else 0.
+		Sliding.tick(door,0.)
 	hud.show_game()
 	hud.rules_visible=false
 	hud.rules_until=0
@@ -1289,7 +1288,7 @@ func _physics_process(delta):
 		state["net_supply_check"]=true
 		state.blackout=true
 		state.case_ground=true
-		state.case_pos=Vector3(0,0,10)
+		state.case_pos=Vector3(0,0,14)
 		for id in players:
 			if id!=1:
 				players[id].supplies.battery=1
@@ -1314,14 +1313,17 @@ func _physics_process(delta):
 		f.store_string(JSON.stringify({"players":players.size(),"clients_with_authoritative_battery_drain":drained,"clients_with_replicated_item_consumption":inventory_consumed,"clients_verified_cast_and_night_state":net_cast_acks.size(),"clients_verified_monitor_marks_and_probes":net_monitor_acks.size(),"invalid_remote_equipment_pickups_rejected":invalid_pickups==0,"invalid_remote_interactions_rejected":not state.visitor_checked,"snapshot_max_bytes":snapshot_max_bytes,"reliable_fallback_threshold":1150,"passed":ok},"  "))
 		get_tree().quit(0 if ok else 1)
 
-@rpc("any_peer","call_remote","reliable")
 func send_field_snapshot(delta: float):
 	net_clock+=delta
 	if net_clock>=.066:
 		net_clock=0
 		var recipients=room_peers()
 		if not recipients.is_empty():
-			var raw=var_to_bytes([state,_player_snapshots()])
+			# A hundred closed doors used to cost more than all player poses.
+			# The save stays keyed by name; only the repeated wire image is packed.
+			var fields=state.duplicate()
+			fields.doors=Sliding.pack(world,state.doors)
+			var raw=var_to_bytes([fields,_player_snapshots()])
 			var payload=PackedByteArray()
 			payload.resize(8)
 			snapshot_sequence+=1
@@ -1333,6 +1335,7 @@ func send_field_snapshot(delta: float):
 				if payload.size()<1150: _snapshot.rpc_id(peer,payload)
 				else: _snapshot_reliable.rpc_id(peer,payload)
 
+@rpc("any_peer","call_remote","reliable")
 func _test_cast_ack(skin: String,monster_keys: Array,ground: bool,blackout: bool):
 	if not authority or not boot_args.has("--host-test"): return
 	var id=multiplayer.get_remote_sender_id()
@@ -1529,7 +1532,9 @@ func _apply_snapshot(payload: PackedByteArray):
 	if raw.size()!=decoded_size: return
 	var decoded=bytes_to_var(raw)
 	if not decoded is Array or decoded.size()!=2: return
+	if not decoded[0] is Dictionary or not decoded[1] is Dictionary: return
 	if not state.is_empty() and decoded[0].get("seed",0)!=state.get("seed",0): return
+	if not Sliding.unpack(world,decoded[0]): return
 	last_snapshot_sequence=sequence
 	state=decoded[0]
 	var poses=decoded[1]
@@ -1631,7 +1636,7 @@ func _tick_players(delta):
 		if p.monitor and not p.stationary_monitor:
 			p.battery=maxf(0,p.battery-delta*(.67 if p.role==3 else .86))
 			if p.battery<=0: p.monitor=false
-		var corridor=world.layout.at(p.position).ch==0 and world.layout.at(p.position).id not in ["elevator","counterfoil"]
+		var corridor=world.layout.at(p.position).hall
 		if corridor and world.depth and world.depth.caught(state,p): corridor=false
 		var breaking=""
 		var part=fmod(state.elapsed,48.0)
@@ -1639,7 +1644,7 @@ func _tick_players(delta):
 			breaking="第二声铃响后仍在移动。"
 		if is_yellow() and part>=32 and corridor and p.effective_flashlight():
 			breaking="黄灯期间的手电被摄像机记录。"
-		var gate=absf(p.position.z-world.layout.GATE.z)<.4 and absf(p.position.x-world.layout.GATE.x)<1.6
+		var gate=absf(p.position.y)<1.84 and absf(p.position.z-world.layout.GATE.z)<.4 and absf(p.position.x-world.layout.GATE.x)<1.5
 		if state.rules.has("crouch") and gate and not p.gate_inside and not p.crouching:
 			violate(p,25,"红框门记录到未按低姿通行。")
 		p.gate_inside=gate
@@ -1707,10 +1712,14 @@ func within_reach(at: Vector3,key: String,distance: float=Reach.RANGE) -> bool:
 
 func _near(p,key: String,distance: float=Reach.RANGE) -> bool:
 	if not world.targets.has(key) or p.captured or not Passage.allows(p,key) or not within_reach(p.position,key,distance): return false
-	var target=world.targets[key].position
 	if key in Airlock.RAIL: return Airlock.reachable(self,p.position,key)
-	if key.begins_with("door_"): return true
-	return clear_line(p.position+Vector3(0,1.45,0),target,Passage.sight(p))
+	var item=world.targets[key]
+	var eye=p.position+Vector3.UP*(1.04 if p.crouching else 1.45)
+	var face=Reach.nearest(item.area,eye)
+	# Closed leaf = layer 8. It is the object being opened, not a wall
+	# through which one can reach another room.
+	var mask=1 if world.doors.has(key) else Passage.sight(p)
+	return clear_line(eye,face,mask)
 
 func request_action(action: String,value: String=""):
 	if not is_instance_valid(local_player): return
@@ -1753,9 +1762,9 @@ func _action(id: int,action: String,value: String):
 		"door":
 			if world.doors.has(value) and _near(p,value):
 				if world.doors[value].locked:
-					notify_player(id,"收容门由复核系统控制。请使用门外复核面板。",3); return
+					notify_player(id,Sliding.SEALED.get(value,"门禁已锁定。"),3.); return
 				if Airlock.return_only(self,value,p.position):
-					notify_player(id,"回程门只从内侧开启。出电梯左转，沿蓝线到核验窗。",3.)
+					notify_player(id,Airlock.refused(value),3.)
 					return
 				if value in Airlock.RAIL:
 					if Airlock.request(self,value,p.position): p.inventory.begin(p,"interact")
@@ -1765,7 +1774,6 @@ func _action(id: int,action: String,value: String):
 				state.doors[value]=world.doors[value].opened
 				p.inventory.begin(p,"interact")
 				broadcast_sound("door",world.targets[value].position)
-				_update_door_navigation(value)
 		"install_fuse":
 			if state.fuses_installed or p.inventory.equipped!="fuse" or p.inventory.amount("fuse",p)<1 or p.inventory.busy(p) or p.inventory.bag_open: return
 			if not load("res://scripts/campaign/physical_items.gd").aimed(p,world.targets.get("power",{}).get("area")): return
@@ -1832,106 +1840,49 @@ func objectives_done() -> bool:
 	return state.get("power_done",false) and state.get("reception_done",false) and world.wing.complete()
 
 func _refresh_round_navigation():
-	# Round resets do not change the static floor geometry. Keep its already
-	# sampled grid; switching metro collision geometry still requires a rebuild.
 	if nav_ready and nav_subway_enabled==subway.enabled: return
-	if not nav_ready:
-		# A lazy facility has just entered the physics world. Sample only after
-		# its new bodies have synchronized, as the old eager startup did.
+	if subway.enabled:
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		if quitting: return
 	_build_navigation()
 
 func _build_navigation():
-	var trace=preload("res://scripts/campaign/loading_trace.gd").new("facility_navigation")
-	nav.region=Rect2i(-76,-134,154,276)
-	nav.cell_size=Vector2(.5,.5)
-	nav.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	nav.update()
-	# Rasterise each current room only inside its own bounds. The transfer
-	# car can change the lobby polygon, so never reuse a previous floor mask.
-	nav.fill_solid_region(nav.region,true)
-	var cells={}
-	for room in world.layout.zones: _mark_walkable(cells,room.poly)
-	for corridor in world.layout.corridors: _mark_walkable(cells,corridor)
-	for section in subway.PLATFORM:
-		var bounds=_grid_bounds(section)
-		for x in range(bounds.position.x,bounds.end.x):
-			for z in range(bounds.position.y,bounds.end.y):
-				var cell=Vector2i(x,z)
-				if section.has_point(Vector2(cell)*nav.cell_size): cells[cell]=true
-	trace.mark("floor_mask")
-	var shape=BoxShape3D.new()
-	shape.size=Vector3(.44,1.0,.44)
-	var query=PhysicsShapeQueryParameters3D.new()
-	query.shape=shape
-	query.collision_mask=1
-	var space=get_world_3d().direct_space_state
-	for cell in cells:
-		var point=Vector2(cell)*nav.cell_size
-		if not Levels.survey(point): continue
-		query.transform=Transform3D(Basis.IDENTITY,Levels.ground(point.x,point.y)+Vector3.UP*.85)
-		if space.intersect_shape(query,1).is_empty(): nav.set_point_solid(cell,false)
+	# The four storeys were bound incrementally under the curtain. Only
+	# deployed rolling stock depends on the live physics space.
+	nav.station_survey(subway,get_world_3d().direct_space_state)
 	nav_ready=true
 	nav_subway_enabled=subway.enabled
-	trace.mark("rebuild")
 
-func _grid_bounds(bounds: Rect2) -> Rect2i:
-	# Polygon edges are inclusive; Rect2i.end is exclusive.
-	var start=Vector2i((bounds.position/nav.cell_size).floor())
-	var end=Vector2i((bounds.end/nav.cell_size).ceil())+Vector2i.ONE
-	return Rect2i(start,end-start).intersection(nav.region)
-
-func _mark_walkable(cells: Dictionary,polygon: PackedVector2Array):
-	if polygon.is_empty(): return
-	var bounds=Rect2(polygon[0],Vector2.ZERO)
-	for point in polygon: bounds=bounds.expand(point)
-	var area=_grid_bounds(bounds)
-	for x in range(area.position.x,area.end.x):
-		for z in range(area.position.y,area.end.y):
-			var cell=Vector2i(x,z)
-			if not cells.has(cell) and Geometry2D.is_point_in_polygon(Vector2(cell)*nav.cell_size,polygon):
-				cells[cell]=true
-
-func _inside_floor(p: Vector2) -> bool:
-	return world.layout.contains(p) or (is_instance_valid(subway) and subway.contains(p))
-
-func _update_door_navigation(_key):
-	# Operable doors remain traversable in path planning, but block physics and sight.
-	# AI opens a reached door and waits for the physical slab to clear.
-	pass
-
-func try_ai_door(from: Vector3,to: Vector3):
-	for key in world.doors:
-		var d=world.doors[key]
-		if d.locked or d.opened or state.elapsed<float(d.ai_next): continue
-		var center=Levels.seated(world.targets[key].position)
-		if center.distance_to(from)>2.5: continue
-		var toward=to-from
-		if toward.dot(center-from)<0: continue
-		if key in Airlock.RAIL:
-			if Airlock.reachable(self,from,key): Airlock.request(self,key,from)
-			continue
-		d.opened=true; state.doors[key]=true; d.ai_next=state.elapsed+3
-		broadcast_sound("door",center)
+func try_ai_door(from: Vector3,to: Vector3) -> bool:
+	for gate in world.layout.portals:
+		var center=gate.pos
+		if absf(center.y-from.y)>1.6 or center.distance_squared_to(from)>6.25: continue
+		var d=world.doors[gate.key]
+		var reach=d.root.to_local(from)
+		var heading=d.root.to_local(to)-reach
+		if absf(heading.z)<.01 or reach.z*heading.z>=-.001: continue
+		if absf(reach.x)>gate.width*.5+.25 or absf(reach.z)>1.94: continue
+		# A patrol walking parallel to a ward never opens it from the far
+		# side of the wall. Wait behind the safety beam until the leaf clears.
+		if absf(reach.x+heading.x*absf(reach.z/heading.z))>gate.width*.5: continue
+		if d.locked or Airlock.return_only(self,gate.key,from): return false
+		if not d.opened and state.elapsed>=float(d.ai_next) and Airlock.reachable(self,from,gate.key):
+			if gate.key in Airlock.RAIL:
+				Airlock.request(self,gate.key,from)
+			else:
+				d.opened=true
+				state.doors[gate.key]=true
+				d.ai_next=state.elapsed+3.
+				broadcast_sound("door",center)
+		if d.amount<.92 and absf(reach.z)<(1.14 if d.mechanism=="swing" else .89): return false
+	return true
 
 func sees_player(_p) -> bool:
 	return false
 
 func reachable_cell(pos: Vector3) -> Vector2i:
-	var center=Vector2i(roundi(pos.x*2),roundi(pos.z*2))
-	var chosen=center
-	var closest=INF
-	for dx in range(-4,5):
-		for dz in range(-4,5):
-			var cell=center+Vector2i(dx,dz)
-			if not nav.is_in_boundsv(cell) or nav.is_point_solid(cell): continue
-			var distance=Vector2(cell).distance_squared_to(Vector2(pos.x*2,pos.z*2))
-			if distance<closest:
-				chosen=cell
-				closest=distance
-	return chosen
+	return nav.closest(pos)
 
 func _tick_warden(_delta):
 	pass
@@ -1969,7 +1920,7 @@ func capture_player(p):
 	if p.local:
 		hud.close_modal()
 		sound.effect("threat",-8)
-	broadcast("%s 已被收容。到西侧待核验室门外，按住 E 办理解封。" % p.name_tag,8)
+	broadcast("%s 已被收容。到 B1 八角观察厅北面的待核验室门外，按住 E 办理解封。" % p.name_tag,8)
 	log_event("员工收容",p.name_tag)
 
 func release_player(p):
@@ -2092,7 +2043,7 @@ func _spatial_sound(key: String,pos: Vector3):
 func _live_entities() -> Array:
 	var entities: Array=[]
 	for p in players.values():
-		if p.hidden: continue
+		if p.hidden or Passage.lane(state,p)>=0: continue
 		entities.append({"pos":p.position,"peer":p.peer_id,"type":"player","crouch":p.crouching,"badge":p.badge,"moving":Vector2(p.velocity.x,p.velocity.z).length()>.2})
 	for m in state.get("monsters",[]): entities.append({"pos":m.pos,"type":"monster","moving":m.mode in ["walk","run","charge"]})
 	if not state.get("reception_done",false): entities.append({"pos":world.reception_npc.position,"type":"visitor","moving":false})

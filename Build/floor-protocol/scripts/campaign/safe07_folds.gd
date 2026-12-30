@@ -1,57 +1,50 @@
 extends RefCounted
-## Count actual landings; both flights stay under the ordinary controller.
+## A and W: real switchbacks in two identical concrete wells. The next
+## landing may be the same one again. Neither walking nor time frees it.
 const Walk=preload("res://scripts/campaign/safe07_walk.gd")
 const L=preload("res://scripts/campaign/safe07_levels.gd")
 const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Water=preload("res://scripts/campaign/safe07_relief.gd")
-const Stair=preload("res://scripts/campaign/safe07_stairs.gd")
-const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Flow=preload("res://scripts/campaign/safe07_backflow.gd")
-const SILL=Vector3(.5,-4.69,-43.94)
+const SILL=Vector3(0.,-4.73,-25.624)
 const Avatar=preload("res://scripts/staff_avatar.gd")
 var flows=[]
 var twin
-var current_plate=-1
 var manifold=Water.new()
 
-func fit(depth):
+func fit(map: Node3D,world):
 	var field=Flow.eddies()
 	for id in 2:
+		var well=L.WELLS[id]
+		var riser=Node3D.new()
+		riser.name="WaterPan"+L.LETTERS[id]
+		riser.position=L.corner(well,2.358,-L.HALF,.135)
+		map.get_node("Staircases").add_child(riser)
+		world.depth.risers[id]=riser
 		var flow=Flow.new()
-		flow.fit(depth.risers[id],id,field)
+		flow.fit(riser,id,field)
 		flows.append(flow)
+	manifold.mount(map,world)
 
 static func leg(at: Vector3) -> int:
-	return L.flight(Vector2(at.x,at.z)).get("tag",-1)
+	return L.flight(at).get("tag",-1)
 
-static func edge(at: Vector3,id: int) -> float:
-	# Distance to the outside sill. Exclude the flat part of W.
-	if id==0: return at.x-L.RETURNS[0].x
-	var r=L.STRAIGHTS[0]
-	var u=at.x-r.x-r.first
-	return minf(u,2.*L.RUN+r.mid-u)
+static func entry(p,id: int) -> bool:
+	# Cross a whole tread, not a floor-number boundary; a person on
+	# the second descent below us shares X and Z but not our water.
+	var uv=L.local(L.WELLS[id],p.position)
+	if uv.x<.2 or uv.y<L.MID or uv.y>L.EDGE-.84: return false
+	var y=p.position.y+L.drop(uv)
+	return y>-.43 and y<1.37 and p.velocity.z<-.025
 
-static func direction(at: Vector3,id: int) -> int:
-	if id==0: return 1 if at.z<L.RETURNS[0].z else -1
-	var r=L.STRAIGHTS[0]
-	return 1 if at.x>r.x+r.first+L.RUN else -1
-
-static func landing(game,p,b: Dictionary,id: int):
+func landing(game,p,b: Dictionary,id: int):
 	var at=p.position
 	var w=b.water
-	var run=Walk.phase(id,at)
-	# A changes direction on a level slab at either end of the well.
-	# W continues along +X. Count one arrival even if the visitor stops,
-	# shuffles or peers over the handrail there.
-	var index=roundi(run)
-	if id==Walk.MAIN:
-		var x=at.x-L.RETURNS[0].x
-		if x>.025 and x<L.RUN-.025: return
-		if absf(at.y+index*L.HALF)>.28: return
-	else:
-		if fposmod(run,1.)*L.SHAFT_SPAN<L.RUN-.025: return
-		index=ceili(run)
+	var uv=L.local(L.WELLS[id],at)
+	if uv.y>L.MID+.025 and uv.y<L.EDGE-.025: return
+	var index=roundi(Walk.phase(id,at))
+	if absf(at.y+index*L.HALF)>.28: return
 	if not w.has("landings"): w["landings"]={}
 	if w.landings.get(p.peer_id,1)==index: return
 	w.landings[p.peer_id]=index
@@ -60,8 +53,8 @@ static func landing(game,p,b: Dictionary,id: int):
 	w["crossed"]=now
 	if not b.has("folded"):
 		b["folded"]=now
-		game.log_event("水准复测","中间平台  /  −08.40 → −10.50  /  下行多出十二级")
-		game.notify_player(p.peer_id,"又多了一跑。回头看，水正沿着台阶往上爬。",3.7)
+		game.log_event("水准复测",L.LETTERS[id]+" 梯  /  上行 −08.40，下行 −08.40。两块牌子写着同一个数。")
+		game.notify_player(p.peer_id,"又是这扇门。回头看，水正沿着台阶往上爬。",3.7)
 	elif w.count==3:
 		game.notify_player(p.peer_id,"阀箱上钉着检修图。哪一根管子在倒灌？",4.1)
 
@@ -75,8 +68,7 @@ func tick(game):
 		if id<0: id=leg(p.position)
 		if id!=0 and id!=1: continue
 		if not b.has("water") and not b.has("extra") and (not p.focus_blocked or p.monitor):
-			var d=edge(p.position,id)
-			if d<3.12 and d>.0 and direction(p.position,id)==1 and p.velocity.x*(1 if id else -1)>.0 and s.elapsed>=b.get("until",.0) and Cues.calm(s,p):
+			if entry(p,id) and s.elapsed>=b.get("until",.0) and Cues.calm(s,p):
 				b["flight"]=id
 				Water.open(b,s.seed,id,s.elapsed)
 				Cues.enter(s,p,"extra",4.29)
@@ -88,48 +80,46 @@ func tick(game):
 	for p in game.players.values():
 		if not Cues.awake(s,p): continue
 		if b.has("ahead") or p.focus_blocked: continue
-		# Sight through two panes can't use an ordinary ray against their
-		# collision. Project both sightlines through the actual apertures.
+		# The fire screen is one continuous two-storey pane. Meet the
+		# visitor in the other well exactly at the turn of the stairs.
 		var at=p.position
-		if absf(at.z-SILL.z)>1.83 or absf(at.x-SILL.x)>3.85: continue
+		var i=leg(at)
+		if i not in [2,3] or absf(at.z-SILL.z)>2.31 or absf(at.x)>3.49: continue
 		var eye=at+Vector3.UP*(1.04 if p.crouching else 1.64)
-		var dir=Vector3(-sin(p.yaw)*cos(p.pitch),sin(p.pitch),-cos(p.yaw)*cos(p.pitch))
-		var side=signf(eye.x-SILL.x)
-		if absf(eye.y-SILL.y)>.95 or dir.dot(eye.direction_to(SILL))<.634: continue
-		if absf(eye.x-SILL.x)<.78: continue
-		var mark=eye.lerp(SILL,1.-.74/absf(eye.x-SILL.x))
-		if absf(mark.z-SILL.z)>.81 or absf(mark.y-SILL.y)>.75: continue
+		var yaw=p.yaw if p.local else p.target_yaw
+		var dir=Vector3(-sin(yaw)*cos(p.pitch),sin(p.pitch),-cos(yaw)*cos(p.pitch))
+		if absf(eye.y-SILL.y)>1.04 or absf(eye.x)<.68 or dir.dot(eye.direction_to(SILL))<.682: continue
 		if not Cues.calm(s,p): continue
-		b["other"]=3 if side<0 else 2
+		b["other"]=3 if i==2 else 2
 		b["owner"]=p.avatar.appearance
-		b["ascending"]=at.z<SILL.z
+		b["ascending"]=i==2
 		Cues.enter(s,p,"ahead",4.7)
 		game.log_event("防火玻璃","C / D  另一跑的脚步先到了平台。")
 		return
 
-func display(game,depth):
+func display(game,_depth):
 	var b=game.state.get("imprints",{})
 	var now=game.state.elapsed
 	manifold.display(game)
-	var active=int(b.get("flight",-1)) if Water.engaged(b) else -1
-	if active!=current_plate:
-		if current_plate>=0: Press.change(depth.datums[current_plate],"section",Stair.crop(3,1),.32)
-		if active>=0: Press.change(depth.datums[active],"section",Stair.crop(3,2),.43)
-		current_plate=active
 	for flow in flows: flow.display(now,b.get("water",{}))
-	if b.has("extra"):
+	if b.has("extra") and b.get("flight",-1) in [0,1]:
 		var sound=game.world.imprint
-		var at=depth.datums[b.flight].global_position
-		var main=b.flight==Walk.MAIN
-		var r=L.RETURNS[0] if main else L.STRAIGHTS[0]
-		# The first surge breaks over the bottom two treads, not at
-		# the valve panel. Keep the handwheel and pipe cues separate.
-		var x=L.RUN/6. if main else r.first+r.mid+2.*L.RUN-L.RUN/6.
-		var foot=L.corner(r,x,-L.RISE+L.HALF/6.+Flow.CHANNEL_DEPTH,-r.span*.5 if main else .0)
+		var id=b.flight
+		var at=manifold.banks[id].sheet.global_position+Vector3.UP*1.1
+		var foot=L.corner(L.WELLS[id],-1.484,-L.RISE+L.HALF/6.+Flow.CHANNEL_DEPTH,L.EDGE-L.RUN/6.)
 		sound.play(game,b.extra+.34,"lung_wash",foot,-8.)
 		sound.play(game,b.extra,"case_clasp",at,-7.)
 		sound.play(game,b.extra+.427,"step_wet",at-Vector3.UP,-6.)
 		sound.play(game,b.extra+1.217,"desk_knock",at,-9.)
+		var state=b.get("water",{})
+		# Each barred door gives back the last footfall, followed by a
+		# single answering knock on the side of the original platform.
+		var p=game.local_player
+		if is_instance_valid(p) and Walk.lane(game.state,p)==id and state.has("crossed"):
+			var landing_no=state.get("landings",{}).get(p.peer_id,1)
+			var behind=L.corner(L.WELLS[id],-.22,-landing_no*L.HALF+1.32,8.872 if landing_no%2==0 else .103)
+			sound.play(game,state.crossed+.34,"step_wet",behind,-8.)
+			sound.play(game,state.crossed+.89,"door_knock",behind+(Vector3.UP if landing_no>1 else Vector3.DOWN),-6.)
 	mirror(game,b,now)
 
 func mirror(game,b: Dictionary,now: float):
@@ -141,18 +131,19 @@ func mirror(game,b: Dictionary,now: float):
 		twin=Avatar.new(); twin.name="OtherLanding"; game.world.add_child(twin)
 		twin.build(false,0,b.owner)
 	elif twin.appearance!=b.owner: twin.change_appearance(b.owner)
-	var r=L.RETURNS[1 if b.other==2 else 2]
+	var r=L.WELLS[b.other]
 	var side=-1. if b.ascending else 1.
-	var head=clampf(t/1.14,0.,1.)
-	var tail=clampf((t-1.99)/1.04,0.,1.)
-	var leave=clampf((t-3.03)/1.37,0.,1.)
-	var u=(1.-head-tail)*side
-	var at=L.corner(r,4.29-3.13*leave,0.,u*r.span*.52)
-	twin.position=L.seated(at)
-	var yaw=PI if side>0 else 0.
-	var look=PI*.5*r.sign
-	yaw=lerp_angle(yaw,look,smoothstep(.68,1.15,t)-smoothstep(1.84,2.27,t))
-	twin.rotation.y=lerp_angle(yaw,-look,smoothstep(2.58,3.12,t))
+	var enter=1.-smoothstep(.0,1.13,t)
+	var cross=smoothstep(1.97,3.28,t)
+	var leave=smoothstep(3.28,4.47,t)
+	var uv=Vector2(side*1.48*(1.-2.*cross),2.172+1.917*enter+3.147*leave)
+	twin.position=L.corner(r,uv.x,L.datum(2)-L.drop(uv),uv.y)
+	# Staff avatars face local +Z. Approach the pane looking north;
+	# pause facing the witness before crossing to the opposite flight.
+	var look=PI*.5*side
+	var yaw=lerp_angle(PI,look,smoothstep(.68,1.15,t))
+	yaw=lerp_angle(yaw,-look,smoothstep(1.91,2.39,t))
+	twin.rotation.y=lerp_angle(yaw,.0,smoothstep(3.09,3.56,t))
 	twin.moving=t<1.12 or t>1.98
 	twin.show()
 	var audio=game.world.imprint

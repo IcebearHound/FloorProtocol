@@ -6,10 +6,10 @@ const Admission=preload("res://scripts/campaign/replacement.gd")
 const PALM=preload("res://assets/late_desk/palm.png")
 const BREATH=preload("res://assets/late_desk/breath.png")
 const MAIN=preload("res://assets/late_desk/main.png")
-const PAD=Vector3(-1.821,1.595,-.043)
+const PAD=Vector3(-1.531,1.708,.046)
 const ROUTE=[
-	Vector3(-4.75,-5.971,-62.649),
-	Vector3(-15.57,-5.971,-62.649)
+	Vector3(-12.,-5.894,-17.50),
+	Vector3(-18.,-5.894,-17.50)
 ]
 const COLORS=[Color("5eabff"),Color("ffb477")]
 const PREVIEW=["两联一起抹掉","对方值班","只剪岗号"]
@@ -126,12 +126,12 @@ func try_cuff(game,pending: Dictionary,t: float):
 	hand.number.modulate=Color("092654").lerp(Color("ac28110a"),drained)
 
 
-func install(parent: Node3D,world,desk: Vector3,panel: Node3D):
-	var glass=pivot(parent,"SamePalm",desk,PI)
+func install(parent: Node3D,world,desk: Vector3,west: Node3D):
+	var glass=pivot(parent,"SamePalm",desk)
 	var point=glass.transform*(PAD+Vector3.BACK*.116)
 	world.target(File.PALM,point,"落印",Vector3(.64,.709,.265))
 	world.targets[File.PALM]["reach"]=File.REACH
-	world.targets[File.PALM]["front"]=Vector3.FORWARD
+	world.targets[File.PALM]["front"]=Vector3.BACK
 	# Two spring rings separated by a rubber gasket. Set the id in each
 	# groove independently: the letters line up exactly under pressure.
 	turn(PAD,[Vector2(.31,-.023),Vector2(.31,.009),Vector2(.298,.028),
@@ -153,10 +153,14 @@ func install(parent: Node3D,world,desk: Vector3,panel: Node3D):
 	pilot=jewel(glass,PAD+Vector3.UP*.314+Vector3.BACK*.026,.027,GOLD)
 	# Mist is in front of the glass but leaves the sightline to the
 	# right-hand window, its intercom and both existing legends clear.
-	mist=decal(glass,Vector3(.78,2.023,-.064),Vector2(.908,.455),BREATH,CREAM,4)
+	mist=decal(glass,Vector3(.46,1.956,.033),Vector2(.908,.455),BREATH,CREAM,4)
 	mist.material_override.uv1_scale=Vector3(1.,.5,1.)
 	attach(glass,"Thumbwheel")
-	# The fixed west end panel retracts with its own lettering and lamps.
+	# Mount the lamps wholly on the right-hand leaf. The plate must
+	# follow the contact into the jamb rather than bridge the opening.
+	var gate=world.doors.door_survey
+	var panel=pivot(gate.leaves[1],"UncountedStop",Vector3(0,.638,-.005))
+	panel.scale=Vector3.ONE*.675
 	var scale_at=Vector3(0,1.20,.184)
 	var casting_set=preload("res://scripts/campaign/october88_cast.gd").new()
 	casting_set.casting(scale_at,Vector3(1.127,.312,.052),.043,IRON,NIGHT)
@@ -164,7 +168,7 @@ func install(parent: Node3D,world,desk: Vector3,panel: Node3D):
 		var at=scale_at+Vector3((i-1.5)*.258,.042,.031)
 		lamps.append(casting_set.jewel(panel,at,.051,GOLD if i<3 else SILK))
 		letters(panel,at+Vector3.DOWN*.125,"B"+str(i+1),.065)
-	casting_set.seal(panel,Vector3(-1.177,1.695,.189),0,.191,MAIN,1)
+	casting_set.seal(panel,Vector3(0,1.985,.189),0,.224,MAIN,1)
 	casting_set.attach(panel,"HydraulicStops")
 	# Even up close there is no fourth number until the two records meet.
 	var cap_plate=preload("res://scripts/campaign/october88_cast.gd").new()
@@ -173,7 +177,7 @@ func install(parent: Node3D,world,desk: Vector3,panel: Node3D):
 	blind=cap_plate.attach(panel,"BlankStop")
 	blind.position=scale_at+Vector3(.387,.0,.112)
 	for at in ROUTE:
-		var support=pivot(panel.get_parent(),"MainValve",at,PI*.5)
+		var support=pivot(west,"MainValve",at,PI*.5)
 		var sign=preload("res://scripts/campaign/october88_cast.gd").new()
 		sign.rod(Vector3(0,.233,-.031),Vector3(0,.435,-.031),.023,Color.WHITE,COPPER)
 		sign.rod(Vector3(0,.386,-.031),Vector3(0,.421,-.031),.092,Color.WHITE,ZINC)

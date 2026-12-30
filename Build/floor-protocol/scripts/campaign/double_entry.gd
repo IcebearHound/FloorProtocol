@@ -55,8 +55,8 @@ static func sealed(s: Dictionary) -> bool:
 
 static func next_line(s: Dictionary) -> String:
 	if not Depth.active(s): return "去档案室。把 06 号底片洗出来。"
-	if not Depth.witness(s,Depth.SECOND): return "B2 有人在用他的名字。查内线、医务冷柜，或者去东边的转运廊退掉重号。"
-	if not Depth.witness(s,Depth.THIRD): return "查西干管的标高。B3 密档、泵房都有记录。二号货梯外还有间电话交换室。"
+	if not Depth.witness(s,Depth.SECOND): return "有人在用他的名字。查 B1 内线、交档厅 04 窗的存根，或到 B2 查医务冷柜。"
+	if not Depth.witness(s,Depth.THIRD): return "查西干管的标高。B1 密集库、B3 泵房都有记录，双梯前室南侧也有电话交换室。"
 	return "履历齐了。回 B1 冲印 06 号底片。"
 
 static func label(s: Dictionary) -> String:

@@ -87,13 +87,13 @@ func _ready():
 	check(not p.held_detector.visible,"monitor_stows_detector"); await shot("09-monitor")
 	game.toggle_monitor(); await settle()
 	check(not p.held_arms.visible and p.held_light.visible and not game.pointer.engaged,"monitor_restores_equipment_without_recapturing_pointer")
-	p.position=game.world.targets.hide_archive.position+Vector3(0,-1.28,.7); p.last_safe=p.position
+	p.position=game.world.dressing.lockers.hide_archive.exit_position(); p.last_safe=p.position
 	game.request_action("extra","hide_archive"); await settle()
 	check(p.hidden,"locker_entry_succeeds")
 	concealed("locker"); await shot("10-locker")
 	game.request_action("extra","hide_archive"); await settle()
 	check(not p.hidden and not p.held_arms.visible,"locker_exit_restores_hands")
-	p.position=Vector3(1.20,0,12); p.yaw=-PI/2; p.pitch=-.15
+	p.position=Vector3(-2.6,0,6.); p.yaw=-PI/2; p.pitch=-.15
 	await settle(); alignment("near_wall"); await shot("11-near-wall")
 	var to_lamp=PhysicsRayQueryParameters3D.create(p.camera.global_position,p.lamp.global_position,1)
 	check(p.get_world_3d().direct_space_state.intersect_ray(to_lamp).is_empty(),"light_origin_does_not_cross_wall")

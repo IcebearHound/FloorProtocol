@@ -127,7 +127,7 @@ func current_bell_zone(p,now_ms: int) -> BellZone:
 		room_entry_ms=-1
 		return BellZone.UNKNOWN
 	var area: Dictionary=layout.at(p.position)
-	if area.ch==0 and area.id!="elevator":
+	if area.hall:
 		# Entering the corridor always removes the move instruction now.
 		bell_zone=BellZone.CORRIDOR; room_entry_ms=-1
 	elif bell_zone==BellZone.CORRIDOR:

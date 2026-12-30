@@ -177,7 +177,7 @@ func landing_at(p,rows: Dictionary,item: String,start: Vector3,yaw: float) -> Ar
 			var hit=line(p,above,above-Vector3.UP*1.15)
 			if hit.is_empty() or hit.normal.y<.72: continue
 			var at=hit.position+Vector3.UP*(.003 if not story() and hit.normal.y>.999 else .014)
-			if fixed_floor and Passage.lane(game.state,p)<0 and Levels.in_car(Vector2(at.x,at.z),width*.5+.083)>=0: continue
+			if fixed_floor and Passage.lane(game.state,p)<0 and Levels.in_freight(at,width*.5+.083): continue
 			if not line(p,start,at+Vector3.UP*.07).is_empty(): continue
 			test.transform=Transform3D(facing,at+Vector3.UP*(width*.5+.012))
 			if not space.intersect_shape(test,1).is_empty(): continue
@@ -318,7 +318,7 @@ func transact(p,action: String,value: String):
 		var lane=-1 if story() else Passage.lane(game.state,p)
 		if lane>=0 and Passage.finished(game.state,lane):
 			notify(id,"走回原路再放，别把东西留在这里。"); return
-		if not story() and lane<0 and Levels.on_site(game.state) and Levels.in_car(Vector2(p.position.x,p.position.z))>=0:
+		if not story() and lane<0 and Levels.on_site(game.state) and Levels.in_freight(p.position):
 			notify(id,"轿厢里放不稳。走出货梯再放。")
 			return
 		var at=landing(p,rows,item)

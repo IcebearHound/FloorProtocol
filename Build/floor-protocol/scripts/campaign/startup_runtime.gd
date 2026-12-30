@@ -15,7 +15,7 @@ const FACILITY_TYPES=[
 ]
 # Keep the paged shell type (and its NeighborhoodPackage base class)
 # first: only once both are resident can the loader stream street pages.
-# editable_floor owns safe07_plant; facility_story owns the transfer print,
+# editable_floor streams the survey; facility_story owns the transfer print,
 # intake band and ward fittings. Their desk callers only need them in play.
 # Only the menu's common reader and entry routes load these services.
 const ROUND_SERVICES=[

@@ -1,6 +1,6 @@
-extends "res://scripts/campaign/safe07_joinery.gd"
-## B3's public landing and two concealed sections. The collision on an
-## unattended section stays in place even when the listener cannot see it.
+extends RefCounted
+## The public exchanger is furniture on the B3 sheet. Only the two
+## concealed sections get new walls, with identical casing and clearances.
 const Line=preload("res://scripts/campaign/safe07_circuit.gd")
 const L=Line.L
 const TONES=["b3_tap","b3_burr"]
@@ -17,6 +17,7 @@ var headset: Node3D
 var cue: OmniLight3D
 var trouble: OmniLight3D
 var lit=-2
+var plant
 
 static func bulb(parent: Node3D,at: Vector3,color: String,power: float,radius: float) -> OmniLight3D:
 	var light=OmniLight3D.new()
@@ -30,70 +31,92 @@ static func bulb(parent: Node3D,at: Vector3,color: String,power: float,radius: f
 	return light
 
 func install(map: Node3D,world):
-	begin(map,"TelephoneExchange",{})
-	var stock=world.checkpoint.stock
+	plant=world.layout.floors[2]
+	var room=Node3D.new()
+	room.name="TelephoneExchange"
+	map.add_child(room)
 	for section in Line.SIDES.size():
 		var hub=Node3D.new()
 		hub.name=["Public","Held","Extra"][section]
-		room.add_child(hub); decks.append(hub)
-		var center=Line.centre(section)
-		stock.piece("check_cordfloor",hub,center)
-		locate(center)
-		var d=L.EXTERIOR*2.
-		solid(Vector3(0,-.095,0),Vector3(d,.19,d),"")
-		solid(Vector3(0,2.946,0),Vector3(d,.18,d),"")
-		solid(Vector3(0,1.43,0),Vector3(7.54,2.86,7.54),"")
-		# Panels run all the way round. Only the public 01 has a door
-		# opposite it; the rest have crown conduit over four cabinets.
+		room.add_child(hub)
+		decks.append(hub)
+		if section: shell(hub,section)
 		var offices=[]
 		for edge in 4:
 			var number=Line.SIDES[section][edge]
 			var frame=Line.face(section,edge)
-			pose=frame
-			var bay=stock.piece("check_switchroom",hub)
-			bay.transform=frame
-			stock.piece("check_jack"+str(number),bay,Vector3(0,2.556,.089))
-			var outside=frame*Vector3(0,0,L.EXTERIOR-L.CORE)
-			var side=stock.piece("check_pilot",hub,outside)
-			side.rotation.y=Line.ELBOW*edge+PI
-			if section==0 and edge==0:
-				portal(hub,stock,outside)
+			var bay: Node3D
+			if section==0:
+				# The four handsets and wires were placed by the prop sheet.
+				bay=Node3D.new()
+				hub.add_child(bay)
+				bay.transform=plant.get_node("Details/cord_bay_%d"%edge).global_transform
+				frame=bay.transform
 			else:
-				stock.piece("check_relay",side)
-				solid(Vector3(0,1.429,2.784),Vector3(d,2.858,.424),"")
-				solid(Vector3(0,1.153,2.567),Vector3(2.662,2.306,.181),"")
-			solid(Vector3(0,.766,.274),Vector3(2.015,1.532,.378),"")
-			bulb(bay,Vector3(0,2.279,1.263),"ffd5b0" if number==5 else "fff0dc",1.64,3.71)
-			bulb(bay,Vector3(0,2.283,-1.311),"ffdcac",1.07,2.471)
-			bulb(bay,Vector3(4.896,2.424,1.336),"ffecd1",.98,3.24)
-			world.depth.notices.pin("ring",frame*Vector3(1.611,1.644,.157),frame.basis.z)
+				bay=plant.piece("check_switchroom",hub)
+				bay.transform=frame
+				plant.piece("check_jack"+str(number),bay,Vector3(0,2.556,.089))
+				var outside=frame*Vector3(0,0,2.76)
+				var side=plant.piece("check_pilot",hub,outside)
+				side.basis=frame.basis.rotated(Vector3.UP,PI)
+				plant.piece("check_relay",side)
+				bulb(bay,Vector3(0,2.279,1.263),"ffd5b0" if number==5 else "ffebcc",1.327,3.614)
+				bulb(bay,Vector3(0,2.283,-1.311),"ffdda7",.851,2.494)
+				bulb(bay,Vector3(4.921,2.26,1.247),"ffefa6",.841,3.121)
+			world.depth.notices.pin("ring",frame*Vector3(1.611,1.644,.157),frame.basis.z.normalized())
 			if number==5:
-				desk(world,stock,bay)
+				desk(world,plant,bay)
 				continue
-			stock.piece("check_caller",bay)
-			var handset=stock.piece("check_receiver",bay,Vector3(-.248,1.042,.229))
+			var handset: Node3D
+			if section==0:
+				handset=plant.get_node("Details/cord_receiver_%d"%edge)
+			else:
+				plant.piece("check_caller",bay)
+				handset=plant.piece("check_receiver",bay,Vector3(-.248,1.042,.229))
 			var lenses=[]
 			for name in BULBS:
-				var lens=stock.piece(name,bay,INDICATOR)
+				var lens=plant.piece(name,bay,INDICATOR)
 				lens.hide(); lenses.append(lens)
 			var lamp=bulb(bay,INDICATOR+Vector3.BACK*.166,"ffb551",0.,1.143)
 			offices.append({"number":number,"signal_at":frame*INDICATOR,"handset":handset,"lamp":lamp,"lenses":lenses})
 			if section==0 and edge==0:
-				call_slip=stock.piece("check_patchlog",bay,TRAY)
+				call_slip=plant.piece("check_patchlog",bay,TRAY)
 				call_slip.hide()
 		panels.append(offices)
 		hub.visible=section==0
 
-func portal(hub,stock,outside: Vector3):
-	var collar=stock.piece("check_call_hall",hub,outside)
-	bulb(collar,Vector3(0,2.36,1.266),"fff1cc",1.32,3.376)
-	bulb(collar,Vector3(0,2.167,2.931),"fff0d6",.64,2.72)
-	for side in [-1,1]:
-		solid(Vector3(side*3.778,1.43,2.796),Vector3(5.117,2.86,.445),"")
-		solid(Vector3(side*1.341,1.43,3.933),Vector3(.246,2.86,2.353),"")
-	solid(Vector3(0,-.095,3.93),Vector3(2.821,.19,2.35),"")
-	solid(Vector3(0,2.943,3.93),Vector3(2.821,.186,2.35),"")
-	solid(Vector3(0,2.548,5.074),Vector3(2.901,.641,.437),"")
+static func block(body: StaticBody3D,at: Vector3,span: Vector3):
+	var shape=BoxShape3D.new()
+	shape.size=span
+	var collider=CollisionShape3D.new()
+	collider.shape=shape
+	collider.position=at
+	body.add_child(collider)
+
+func shell(hub: Node3D,section: int):
+	var center=Line.centre(section)
+	var floor_panel=plant.piece("check_cordfloor",hub,center+Vector3.UP*.022)
+	floor_panel.rotation.y=PI
+	floor_panel.scale=Vector3(L.REDUCTION,1.,L.REDUCTION)
+	var body=StaticBody3D.new()
+	hub.add_child(body)
+	body.position=center
+	var d=L.EXTERIOR*2.
+	block(body,Vector3(0,-.095,0),Vector3(d,.19,d))
+	block(body,Vector3(0,2.968,0),Vector3(d,.18,d))
+	block(body,Vector3(0,1.453,0),Vector3(7.541*L.REDUCTION,2.861,7.541*L.REDUCTION))
+	for sign_value in [-1.,1.]:
+		# These are the same profiles as the 01–04 cores, with a strip
+		# of relay cabinets in place of the entrance.
+		var rail=sign_value*L.EXTERIOR
+		var lip=sign_value*3.827*L.REDUCTION
+		var jack=sign_value*6.296*L.REDUCTION
+		block(body,Vector3(0,1.45,rail),Vector3(d,2.88,.347))
+		block(body,Vector3(rail,1.45,0),Vector3(.347,2.88,d))
+		block(body,Vector3(0,.682,lip),Vector3(1.76,1.331,.291))
+		block(body,Vector3(lip,.682,0),Vector3(.291,1.331,1.76))
+		block(body,Vector3(0,1.452,jack),Vector3(2.375,2.826,.375))
+		block(body,Vector3(jack,1.452,0),Vector3(.375,2.826,2.375))
 
 func desk(world,stock,bay):
 	stock.piece("check_respond",bay)
@@ -106,7 +129,7 @@ func desk(world,stock,bay):
 		keys.append(stock.piece("check_dotkey" if digit==0 else "check_dashkey",bay,pos))
 		var key=Line.KEYS[digit]
 		world.target(key,bay.transform*pos,["回短铃","回长铃"][digit],Vector3(.123,.254,.768))
-		world.targets[key]["front"]=bay.basis.z
+		world.targets[key]["front"]=bay.basis.z.normalized()
 		world.targets[key]["reach"]=Line.REACH
 	for i in 4:
 		var row=[]
@@ -170,7 +193,7 @@ func display(game):
 	var here=game.local_player.position
 	var section=Line.room_index(here)
 	# Keep the exterior in view on the whole approach from the stairs.
-	var visible_section=section if section>0 else 0 if here.distance_squared_to(L.EXCHANGE)<599. else -1
+	var visible_section=section if section>0 else 0 if plant.visible and here.distance_squared_to(L.EXCHANGE)<599. else -1
 	if lit!=visible_section:
 		for k in 3: decks[k].visible=k==visible_section
 		lit=visible_section

@@ -2,13 +2,12 @@ extends RefCounted
 ## The rolling save owns progress and inventory. Only a failed shift's
 ## explicit death retry uses these muster points, never Continue or a revive.
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
-const Plant=preload("res://scripts/campaign/safe07_plant.gd")
 const GRACE=8.
 const ENTRANCES={
-	"power_done":"door_power",
+	"power_done":"door_power_south",
 	"relay_office":"door_office_east",
-	"relay_ward":"door_ward",
-	"relay_pump":"door_pump",
+	"relay_ward":"door_b2_64",
+	"relay_pump":"door_b3_46",
 	"archive_done":"door_archive",
 	"case_delivered":""
 }
@@ -23,19 +22,19 @@ static func record(s: Dictionary):
 		elif key not in history: history.append(key)
 	s["refuges"]=history
 
-static func formation(layout,door: Dictionary,count: int) -> Array[Vector3]:
-	# Start inside the room, facing its exit. Reserve distinct capsule
-	# footprints on the fixed floor, not on a leaf, stair or moving car.
+static func formation(layout,door: Dictionary,count: int,side: float=-1.) -> Array[Vector3]:
 	var slots: Array[Vector3]=[]
-	var normal: Vector2=door.normal
-	var side=Vector2(-normal.y,normal.x)
-	var at=Vector2(door.pos.x,door.pos.z)
-	for row in [1.45,2.3,3.15,4.0]:
-		for column in [0.,-.84,.84,-1.68,1.68]:
-			var point=at-normal*row+side*column
-			if not Levels.survey(point) or not Levels.flight(point).is_empty(): continue
-			var pos=Levels.ground(point.x,point.y)
-			if layout.at(pos).id!=door.zone or Plant.obstructed(point,Plant.occupied,.36): continue
+	var room=door.positive if side>0 else door.negative
+	var axis=Vector3(door.normal.x,0.,door.normal.y)
+	var across=Vector3(axis.z,0.,-axis.x)
+	for row in range(4,13):
+		for column in [0.,-1.,1.,-2.,2.,-3.,3.]:
+			var at=door.pos+axis*(row*.5*side)+across*column
+			var cell=Levels.cell(at)
+			if layout.world.game.nav.is_point_solid(cell): continue
+			var pos=Levels.point(cell)
+			if layout.at(pos).id!=room.id or not Levels.flight(pos).is_empty(): continue
+			if slots.any(func(slot):return slot.distance_squared_to(pos)<.82): continue
 			slots.append(pos)
 			if slots.size()==count: return slots
 	return []
@@ -49,9 +48,10 @@ static func destination(layout,s: Dictionary,count: int) -> Dictionary:
 		if not ENTRANCES.has(key): continue
 		for door in layout.portals:
 			if door.key!=ENTRANCES[key]: continue
-			var slots=formation(layout,door,count)
+			var side=1. if key in ["relay_ward","relay_pump"] else -1.
+			var slots=formation(layout,door,count,side)
 			if not slots.is_empty():
-				return {"slots":slots,"title":layout.named(door.zone).title,"yaw":atan2(-door.normal.x,-door.normal.y)}
+				return {"slots":slots,"title":layout.at(slots[0]).title,"yaw":atan2(door.normal.x*side,door.normal.y*side)}
 	# Same footprint used by ChapterDirector.enter_facility outside car 07.
 	var entry=[]
 	for i in count:
@@ -81,8 +81,7 @@ static func stand_down(game,slots: Array):
 			var pos=Levels.seated(routes[index])
 			if slots.any(func(at): return at.distance_to(pos)<14.): continue
 			if s.monsters.any(func(other): return other.pos.distance_to(pos)<2.): continue
-			var point=Vector2(pos.x,pos.z)
-			if not Levels.survey(point) or not Levels.flight(point).is_empty() or Plant.obstructed(point,Plant.occupied,.4): continue
+			if not Levels.survey(pos) or not Levels.flight(pos).is_empty() or game.nav.is_point_solid(Levels.cell(pos)): continue
 			m.pos=pos; m.patrol=index
 			break
 

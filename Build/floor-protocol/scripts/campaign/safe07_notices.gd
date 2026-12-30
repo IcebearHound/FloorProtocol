@@ -13,9 +13,10 @@ const CELL=4.
 const STOCK={
 	"ring":[Rect2(4,4,1246,1246),"回铃规程 · 电话交换室","逐窗听铃，按号记下。\n圆点是短铃，横线是长铃。\n第五窗，照原样回铃。"],
 	"valve":[Rect2(3,3,621,621),"平台检修图 · 回水联锁","先止倒灌，再通空管。"],
-	"refund":[Rect2(630,3,621,621),"退号须知 · 转运窗口","03 → 02 → 01\n逐窗站定，见章再走。"],
+	"refund":[Rect2(630,3,621,621),"退号须知 · 交档厅","03 → 02 → 01\n逐窗站定，见章再走。"],
 	"sounding":[Rect2(3,630,621,621),"下梯作业 · 水准点","面朝上层，倒退十二级。"],
-	"negative":[Rect2(630,630,621,621),"停电复核 · 照明总闸","一人一影。关灯后再数。"]
+	"negative":[Rect2(630,630,621,621),"停电复核 · 照明总闸","一人一影。关灯后再数。"],
+	"monthly":[Rect2(3,3,762,1018),"F1 · 货梯月检记录","十月十六、二十一、二十七日，三次月检还是赵建新签的名。下面有人用铅笔圈了五个字：「少算了一层」。"]
 }
 var cells={}
 var held={}
@@ -40,9 +41,9 @@ func sight(game,p,known: Dictionary) -> Dictionary:
 	var lane=Passage.lane(game.state,p)
 	var offset=Vector3.ZERO
 	if lane==Passage.RETURN:
-		offset=Vector3.RIGHT*Passage.WINDOW*3.*(floori(Passage.phase(lane,p.position)/3.)-1)
+		offset=Vector3.RIGHT*Passage.WINDOW*floori(Passage.phase(lane,p.position))
 	elif lane==Passage.STAFF:
-		offset=Passage.L.INTERVAL*(floori(Passage.phase(lane,p.position))-1)
+		offset=Passage.L.INTERVAL*floori(Passage.phase(lane,p.position))
 	var id=cell(p.position-offset)
 	if not cells.has(id): return {}
 	if p.monitor or p.focus_blocked or (p.local and (game.ui_block or game.hud.rules_visible)): return {}
@@ -53,11 +54,15 @@ func sight(game,p,known: Dictionary) -> Dictionary:
 	for indexed in cells[id]:
 		if indexed.tag in October.TAGS: continue # Filed by the hand-operated machines only.
 		if lane>=0 and indexed.tag!=Passage.TAGS[lane]: continue
+		if lane<0 and indexed.tag in ["sounding","refund"]: continue
 		var sheet=indexed
 		if offset!=Vector3.ZERO:
 			sheet=indexed.duplicate()
 			sheet.at+=offset
 		if known.has(sheet.tag) or eye.distance_squared_to(sheet.at)>DISTANCE*DISTANCE: continue
+		if sheet.tag=="monthly":
+			var car=s.get("shafts",[])
+			if car.is_empty() or car[0].depart>=0. or Passage.L.number(p.position)!=car[0].dock+1: continue
 		if sheet.tag in ["negative","sounding"] and not s.get("section_file",{}).has("opened"): continue
 		if sheet.tag=="asbuilt_recall":
 			if not known.has("asbuilt") or not s.get("section_file",{}).has("choice"): continue
@@ -87,6 +92,9 @@ func observe(game):
 			known[sheet.tag]=t
 			book["notices"]=known
 			if sheet.tag=="asbuilt_recall": Cues.enter(game.state,p,"overprint",5.44)
+			elif sheet.tag=="monthly":
+				game.log_event(STOCK.monthly[1],STOCK.monthly[2])
+				game.notify_player(id,"月检表上有一行铅笔字：少算了一层。",3.47)
 			held.erase(id)
 
 static func append(out: Dictionary,marks: Dictionary,day: int):
@@ -113,7 +121,7 @@ static func cutting(key: String) -> Texture2D:
 	if key=="patchlog": return load("res://assets/last_service/check_patchlog.png")
 	var spec=["ringing" if key=="ring" else "notices",STOCK[key][0]] if STOCK.has(key) else CUTTINGS[key]
 	var leaf=AtlasTexture.new()
-	leaf.atlas=load("res://assets/last_service/check_"+spec[0]+".png")
+	leaf.atlas=load("res://assets/last_service/atrium_freightfolio03.png") if key=="monthly" else load("res://assets/last_service/check_"+spec[0]+".png")
 	leaf.region=spec[1]
 	leaf.filter_clip=true
 	return leaf

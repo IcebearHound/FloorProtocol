@@ -3,14 +3,10 @@ extends RefCounted
 ## dimensions are local metres. The visitor elevator is a separate system.
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Car=preload("res://scripts/campaign/safe07_freight.gd")
-const Stairs=preload("res://scripts/campaign/safe07_stairs.gd")
 const Returns=preload("res://scripts/campaign/safe07_lost_property.gd")
-const Plant=preload("res://scripts/campaign/safe07_plant.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 var spans=preload("res://scripts/campaign/safe07_spans.gd").new()
 var risers={}
-var datums={}
-var lamps={}
 var cars=[]
 var exchange=preload("res://scripts/campaign/safe07_switchroom.gd").new()
 var chart=preload("res://scripts/campaign/safe07_cutaway.gd").new()
@@ -23,24 +19,19 @@ var records=preload("res://scripts/campaign/safe07_carbon.gd").new()
 const File=preload("res://scripts/campaign/safe07_underprint.gd")
 
 func fit(map: Node3D,world):
-	preload("res://scripts/campaign/safe07_section.gd").new().settle(map,world)
-	Stairs.fit(map,world)
-	chart.fit(map.get_node("FacilityJoinery"),world)
-	folds.fit(self)
-	folds.manifold.mount(map,world)
+	chart.fit(world)
+	folds.fit(map,world)
 	exchange.install(map,world)
 	records.install(map,world)
 	contact.install(map,world,records)
 	refund.install(map,world)
 	sounding.install(map,world)
-	var metals={}
-	for i in Levels.CARS.size(): cars.append(Car.make(map,world,i,metals))
-	Plant.record_footprints(map,map.get_node("FacilityJoinery"))
+	cars.append(Car.make(map,world))
 	spans.fit(map,self)
 
 func tick(game):
 	var s=game.state
-	if not s.has("shafts"): s["shafts"]=[Car.parked(),Car.parked()]
+	if not s.has("shafts"): s["shafts"]=[Car.parked()]
 	for car in cars: car.tick(game)
 	if not s.has("imprints"): return
 	folds.tick(game)
@@ -54,7 +45,7 @@ func tick(game):
 		var stop=Returns.case_stop(Vector3.ZERO,id)+Vector3.UP*.025
 		Returns.collect(s,s.imprints.water,Rect2(),stop,1,id)
 	if s.imprints.get("negative",{}).has("clear") and not s.imprints.negative.has("returned"):
-		Returns.collect(s,s.imprints.negative,Rect2(),Passage.INLET+Vector3(-.61,.025,.98),3,Passage.PRINT)
+		Returns.collect(s,s.imprints.negative,Rect2(),Passage.INLET+Vector3(1.16,.025,2.976),4,Passage.PRINT)
 	spans.release(game)
 	spans.sync(game)
 	File.October.tick(game)
@@ -100,6 +91,7 @@ func isolated(game) -> bool:
 	return held
 
 func hold(game,p,key: String,delta: float) -> bool:
+	if key.begins_with("haul_"): return cars[0].hold(game,p,key,delta)
 	return folds.manifold.hold(game,p,key,delta) or refund.feed.hold(game,p,key,delta) or contact.hold(game,p,key,delta) or exchange.circuit.hold(game,p,key,delta) or File.October.hold(game,p,key,delta) or File.hold(game,p,key,delta)
 
 func display(game):
@@ -126,18 +118,6 @@ static func resume(s: Dictionary):
 	if marks.has("sounding"): marks.sounding["readers"]={}
 	marks.erase("crossing"); marks.erase("revision")
 	File.reset_transient(s)
-	var moved=s.get("terraced",false)
+	preload("res://scripts/campaign/section_relocation.gd").relocate(s)
 	s["terraced"]=true
-	if s.get("metro",{}).get("stage","floor")!="floor": return
-	if moved:
-		preload("res://scripts/campaign/safe07_lost_property.gd").settle_cars(s)
-		return
-	for actor in s.get("monsters",[]):
-		actor.pos=Car.safe_landing(Levels.seated(actor.pos))
-	for key in ["case_pos","noise_pos","mimic"]:
-		if s.get(key) is Vector3: s[key]=Car.safe_landing(Levels.seated(s[key]))
-	for row in s.get("ground",{}).values():
-		if row.region!="facility": continue
-		var xyz=row.at
-		var at=Car.safe_landing(Levels.place(Vector3(xyz[0],xyz[1],xyz[2])))
-		row.at=[at.x,at.y,at.z]
+	if Levels.on_site(s): Returns.settle_cars(s)

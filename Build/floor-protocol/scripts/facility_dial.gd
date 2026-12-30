@@ -1,7 +1,7 @@
 extends RefCounted
 const Frame=preload("res://scripts/field_frame.gd")
 ## One instrument for motion and progress. The needle follows the next
-## traversable bend; distance always refers to the actual tracked object.
+## traversable bend; distance includes each run to the selected floor.
 const PAPER=Color("f6ecdf")
 const DIM=Color("c4cbe1")
 const AMBER=Color("ffc185")
@@ -111,11 +111,11 @@ static func dispatch(h,guide,p,job: Dictionary,objective: String):
 		h.line(Vector2(85,84),Vector2(91,76),PAPER,2.)
 	h.text(Vector2(129,111),objective,21,PAPER)
 	if waiting:
-		var f=car.floor_number(s)
-		h.text(Vector2(290,111),"%02d"%f,26,ink)
-		h.text(Vector2(326,110),"/ 07",17,DIM)
-		for i in 7:
-			h.rect(Rect2(130+32*i,134,26,8),ink if i<f else EDGE)
+		var remaining=car.eta(s)
+		h.text(Vector2(290,111),"%02d"%remaining,26,ink)
+		h.text(Vector2(326,110),"秒",17,DIM)
+		for i in 10:
+			h.rect(Rect2(130+22*i,134,17,8),ink if i<10-remaining else EDGE)
 		if cos(p.yaw)<-.8 and p.can_pivot() and p.turn_phase==1. and p.position.z>14. and absf(p.position.x)<4. and preload("res://scripts/pursuit_cue.gd").mark(g,p).is_empty():
 			h.rect(Rect2(42,156,144,36),SMOKE)
 			keycap(h,Vector2(50,162),"C")
@@ -172,10 +172,10 @@ static func route(h,guide,p,job,ink):
 	Signs.stamp(c,Vector2(138,135),Signs.symbol(job.key),19,ink)
 	h.text(Vector2(155,141),label,16,DIM)
 	var edge=168+h.font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
-	var meters=roundi(p.position.distance_to(job.pos))
-	number(c,Vector2(edge,142),"%d m"%meters,18,ink)
+	var meters=guide.walking_distance(job)
+	if meters>=0: number(c,Vector2(edge,142),"%d m"%meters,18,ink)
 	if show_gate:
-		edge+=61
+		edge+=61 if meters>=0 else 18
 		h.line(Vector2(edge-8,127),Vector2(edge-8,142),Color("91989391"))
 		Signs.stamp(c,Vector2(edge+10,135),"door",17,MINT)
 		h.text(Vector2(edge+26,141),guide.turns.passage,16,MINT)
@@ -196,19 +196,21 @@ static func draw(h,objective: String):
 	var g=h.game; var guide=g.guidance; var state=g.state; var p=g.local_player
 	clock(h,state.remaining)
 	var job=guide.current()
-	if Levels.private_floor(p.position):
+	var lane=guide.Passage.lane(state,p)
+	if lane>=0 or Levels.private_floor(p.position):
 		if p.monitor or g.ui_block or h.modal!="" or p.task_hold: return
 		Frame.dock(h.canvas,Frame.NW)
 		Ink.corner(h.canvas,Rect2(0,0,424,154))
 		h.text(Vector2(45,61),"07  /  信标中断",19,AMBER)
 		var back=state.get("section_file",{}).has("choice")
 		var line="沿原梯返回西干管" if back else "最后读数   −14.70 m"
-		if Levels.off_hook(p.position): line="电话交换室   ·   −14.70 m"
-		elif not Levels.unlisted(p.position):
-			var receipt=state.get("imprints",{}).get("refund",{})
-			line="退号完毕  ·  西侧通转运廊" if receipt.has("released") else "最后读数   −10.50 m"
+		if lane in [guide.Passage.MAIN,guide.Passage.WEST]:
+			line="梯间    ·    两次读数相同"
+		elif lane==guide.Passage.RETURN:
+			line="交档厅    ·    04 窗停止叫号"
 			if preload("res://scripts/campaign/safe07_paper_feed.gd").offered(state):
-				line="04 窗有纸  ·  西侧可返回"
+				line="04 窗有纸    ·    请取回存根"
+		elif Levels.off_hook(p.position): line="电话交换室   ·   −14.70 m"
 		h.text(Vector2(45,96),line,20,PAPER)
 		Frame.dock(h.canvas)
 		return
@@ -230,7 +232,7 @@ static func draw(h,objective: String):
 			Ink.shade(h.canvas,Rect2(54,41,248,41))
 			Signs.stamp(h.canvas,Vector2(64,63),"power",31,RED)
 			h.text(Vector2(97,55),"07 层    /    故障记录",17,AMBER)
-			h.text(Vector2(97,84),"东侧配电室：备用回路断开。",19,PAPER)
+			h.text(Vector2(97,84),"B3 西区：备用回路断开。",19,PAPER)
 			Frame.dock(h.canvas)
 			return
 	Frame.dock(h.canvas,Frame.NW)

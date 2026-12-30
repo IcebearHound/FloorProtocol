@@ -11,7 +11,7 @@ func drill():
 	var menu=r.textbox.choices
 	var original=s.visitor_skin
 	game.set_physics_process(false); p.set_physics_process(false)
-	floor_test.pose(Vector3(-3.,0,8.03),game.world.targets.reception.position)
+	floor_test.pose(Vector3(-9.,0.,12.54),game.world.targets.reception.position)
 	await floor_test.wait(.35)
 	if not check(r.reachable(p) and p.aim_target()=="reception","at the counter"): return
 	for i in 2:

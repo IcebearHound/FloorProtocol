@@ -21,6 +21,8 @@ class Bench extends Node3D:
 		get: return self
 	var subway:
 		get: return self
+	var font=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+	var doors={}
 	var targets={}
 	var order_labels={}
 	var rng=RandomNumberGenerator.new()
@@ -31,11 +33,11 @@ class Bench extends Node3D:
 	func sync(_game,_delta): pass
 	func bind(layout):
 		add_child(layout)
-		for key in layout.registry.order_labels:
-			order_labels[key]=layout.get_node(layout.registry.order_labels[key])
-		for area in layout.find_children("*","Area3D",true,false):
-			var key=area.get_meta("interaction","")
-			if order_labels.has(key): targets[key]={"area":area,"position":area.global_position}
+		for sheet in layout.get_node("Areas").get_children():
+			sheet.finish_step()
+			for area in sheet.get_node("Targets").get_children():
+				var key=String(area.get_meta("interaction"))
+				if key.begins_with("order_"): targets[key]={"area":area,"position":area.global_position}
 		rng.seed=817
 		orders.game=self
 		orders.reset()
@@ -44,12 +46,14 @@ class Bench extends Node3D:
 		add_child(field_devices.power_display)
 		field_devices.cabinet=self
 		field_devices.seal=self
+		field_devices.spare=Node3D.new()
+		add_child(field_devices.spare)
 	func switches():
 		for i in 6:
 			var key="order_console_"+str(i)
 			var panel=order_labels[key]
 			panel.position.y+=.10
-			field_devices.build_switches(key,panel.global_position-Vector3.UP*.10,panel.rotation.y)
+			field_devices.build_switches(key,panel.global_position-Vector3.UP*.10,panel.global_rotation.y)
 	func refresh():
 		orders._process(0.)
 		field_devices._process(0.)
@@ -73,24 +77,24 @@ func ray(a: Vector3,b: Vector3,mask: int):
 	return g.get_world_3d().direct_space_state.intersect_ray(q).get("collider")
 
 func passage(layout):
-	var leaf=layout.get_node("Areas/medical/Props/Door_door_medical_north/SlidingLeafRight")
-	var door={"amount":0.,"opened":false,"leaves":[leaf]}
+	var gate=layout.get_node("Areas/B2/Doors/door_medical_north")
+	var door=Slide.register(g,gate)
 	for away in [false,true,false]:
 		door.opened=away
-		Slide.tick(door,.75)
+		Slide.tick(door,1.)
 		await physics_frame
 		await physics_frame
 		for side in [-1,1]:
-			for x in [7.4,8.,8.6]:
-				var p=Levels.place(Vector3(x,1.46,-36.))
-				var offset=Vector3(0,0,1.25*side)
+			for fraction in [-.25,0.,.25]:
+				var p=gate.to_global(Vector3(door.opening_width*fraction,1.46,0))
+				var offset=gate.global_basis.z*.64*side
 				check((ray(p-offset,p+offset,9)==null)==away,"travel through medical doorway "+str(away))
-		for key in [COLD,"order_note_2"]:
-			var at=g.targets[key].position
-			var eye=Levels.place(Vector3(at.x+.56,1.61,-34.25))
-			check(ray(eye,at,13)==g.targets[key].area,"medical aim "+key)
+		for key in [COLD,"order_note_3"]:
+			var t=g.targets[key]
+			var eye=t.area.to_global(Vector3(0,.03,1.28))
+			check(ray(eye,t.position,13)==t.area,"medical aim "+key)
 			var mount=g.order_labels[key].get_child(0)
-			check((mount.global_transform*mount.get_aabb()).end.x<6.8,"fixture outside passage")
+			check((mount.global_transform*mount.get_aabb()).get_center().distance_to(gate.global_position)>door.opening_width,"fixture outside passage")
 
 func capture(key: String,target: Vector3,offset: Vector3,fov=53.):
 	if folder.is_empty() or DisplayServer.get_name()=="headless": return
@@ -104,30 +108,24 @@ func capture(key: String,target: Vector3,offset: Vector3,fov=53.):
 func test():
 	root.add_child(g)
 	var layout=load("res://scenes/floor_07.tscn").instantiate()
-	layout.get_node("Areas/medical").position.y=Levels.datum(2)
 	g.bind(layout)
 	g.add_child(camera)
 	camera.current=true
-	var plate=layout.get_node("Areas/medical/Props/MeshInstance3D_027")
-	var station=Levels.place(g.orders.CONSOLES[3])
-	check(plate.global_position.is_equal_approx(station),"authored plate already clears the door")
-	# Also retain the migration case for old editable copies at the jamb.
-	var at=Levels.place(Vector3(8,1.5,-35.7))
-	plate.global_position=at
-	g.order_labels[COLD].global_position=at+Vector3.BACK*.045
-	g.targets[COLD].area.global_position=at+Vector3.BACK*.1
-	g.targets[COLD].position=g.targets[COLD].area.global_position
+	var plate=g.targets[COLD].area
+	check(plate.get_parent().get_parent()==layout.get_node("Areas/B2") and Levels.number(plate.global_position)==2,"authored cold chain on B2")
+	# A room editor may move the Area before initial binding. Use its live
+	# wall normal and position for the physical knob train AND its readout.
 	var negative=g.targets[NEGATIVE].position
-	plate.position.x+=.04
+	var station=plate.to_global(Vector3(.04,0,0))
+	plate.global_position=station
+	g.targets[COLD].position=station
 	g.orders.build()
-	check(g.targets[COLD].position.x==at.x,"respect an edited mount")
-	plate.position.x-=.04
 	g.orders.build()
-	check(plate.global_position.is_equal_approx(station),"cold chain moved to wall")
-	check(g.targets[COLD].position.is_equal_approx(station+Vector3.BACK*.1) and g.targets[COLD].position==g.targets[COLD].area.global_position,"actual ray and target agree")
+	check(g.orders.CONSOLES.size()==6 and g.orders.CONSOLES[3].is_equal_approx(station),"single binding respects a moved mount")
+	check(g.order_labels[COLD].get_parent()==plate and g.targets[COLD].position.is_equal_approx(plate.global_position),"actual ray and target agree")
 	g.switches()
 	var cold=g.field_devices.switches[COLD].root
-	check(cold.position.is_equal_approx(station+Vector3.BACK*.045),"switches follow the same move")
+	check(cold.position.is_equal_approx(plate.to_global(Vector3.BACK*.034)) and cold.basis.z.is_equal_approx(plate.global_basis.z),"switches follow the same move")
 	g.state["double_entry"]={}
 	var hidden=g.order_labels.order_note_4
 	hidden.hide()
@@ -142,7 +140,7 @@ func test():
 	hidden.show()
 	await passage(layout)
 	var screen=g.order_labels.order_note_1
-	await capture("slip-blank",screen.global_position,Vector3(.19,.085,-.87))
+	await capture("slip-blank",screen.global_position,screen.global_basis*Vector3(.19,.085,.87))
 	for i in 6:
 		var job=g.state.orders[i]
 		var note=g.order_labels["order_note_"+str(i)]
@@ -181,10 +179,12 @@ func test():
 		job.next=0.
 		g.refresh()
 		check(not meter.text.contains("复位中"),"recovered")
-	await capture("slip-read",screen.global_position,Vector3(-.14,.082,-.87))
-	await capture("pulse-02",g.field_devices.switches.order_console_0.root.position,Vector3(.28,.102,.89))
-	await capture("rotary",cold.position,Vector3(-.23,.11,.91))
-	await capture("north-door",Levels.place(Vector3(6.68,1.53,-35.7)),Vector3(-.28,.09,2.33),66.)
+	await capture("slip-read",screen.global_position,screen.global_basis*Vector3(-.14,.082,.87))
+	var pulse=g.field_devices.switches.order_console_0.root
+	await capture("pulse-02",pulse.position,pulse.basis*Vector3(.28,.102,.89))
+	await capture("rotary",cold.position,cold.basis*Vector3(-.23,.11,.91))
+	var door=g.doors.door_medical_north.root
+	await capture("north-door",door.to_global(Vector3(0,1.53,0)),door.global_basis*Vector3(-.28,.09,2.33),66.)
 	var original=cold.transform
 	g.state.orders[3].done=true
 	g.refresh()

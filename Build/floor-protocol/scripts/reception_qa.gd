@@ -19,7 +19,7 @@ func press(code: int,echo: bool=false):
 func new_visitor(number: int=246,claim: int=1,expected: int=1):
 	game.reception.finish(false); game.director.roll_visitor()
 	var s=game.state; s.reception_done=false; s.visitor_required=99; s.visitor_number=number; s.visitor_claim=claim; s.visitor_expected=expected; s.parity=0
-	pose(Vector3(-3,0,8),game.world.targets.reception.position)
+	pose(Vector3(-9.,0.,12.54),game.world.targets.reception.position)
 	await wait(.1)
 
 func _ready():
@@ -69,7 +69,7 @@ func _ready():
 	await new_visitor(); serial=s.visitor_serial
 	pose(Vector3(0,0,12),Vector3.ZERO); count=s.dialogue_log.size(); game.request_action("visit",str(serial)+":check")
 	check(not s.visitor_checked and s.dialogue_log.size()==count,"remote request has no effect or transcript")
-	pose(Vector3(-3,0,8),game.world.targets.reception.position)
+	pose(Vector3(-9.,0.,12.54),game.world.targets.reception.position)
 	var blocker=game.world.box((p.position+Vector3.UP*1.45+game.world.reception_npc.position+Vector3.UP*1.5)*.5,Vector3(.5,1,.3),game.world.mats.black,true)
 	await get_tree().physics_frame; await get_tree().physics_frame; await press(KEY_E)
 	game.request_action("visit",str(serial)+":check"); check(not r.talking and not s.visitor_checked,"wall blocks view and server interaction")
@@ -114,7 +114,7 @@ func reception_network():
 	s.parity=0; s.visitor_number=246; s.visitor_claim=1; s.visitor_expected=1; s.visitor_required=2
 	var serial=s.visitor_serial; var ids=game.players.keys().filter(func(id): return id!=1)
 	await wait(.8)
-	for id in ids: game.players[id].position=Vector3(-3,0,8); game.players[id].target_pos=Vector3(-3,0,8); game.players[id].last_safe=Vector3(-3,0,8)
+	for id in ids: game.players[id].position=Vector3(-9.,0.,12.54); game.players[id].target_pos=Vector3(-9.,0.,12.54); game.players[id].last_safe=Vector3(-9.,0.,12.54)
 	for stage in [0,1,2]:
 		reception_acks.clear()
 		for id in ids: reception_probe.rpc_id(id,stage,serial)
@@ -130,7 +130,7 @@ func reception_network():
 
 @rpc("authority","call_remote","reliable")
 func reception_probe(stage: int,serial: int):
-	game.local_player.set_physics_process(false); pose(Vector3(-3,0,8),game.world.targets.reception.position)
+	game.local_player.set_physics_process(false); pose(Vector3(-9.,0.,12.54),game.world.targets.reception.position)
 	await wait(.3)
 	if stage==0:
 		await press(KEY_E); await wait(.4); await press(KEY_Q); await wait(.35); await press(KEY_C); await wait(.5)

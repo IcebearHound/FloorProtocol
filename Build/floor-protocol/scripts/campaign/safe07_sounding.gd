@@ -1,24 +1,23 @@
-extends "res://scripts/campaign/safe07_stairs.gd"
-## The levelling flight beyond the unmarked turn. The benchmark loses
-## 2.10 m on EVERY new landing, even if you are climbing. A single person
-## has to walk a complete flight under the twelve handrail contacts.
+extends RefCounted
+## The benchmark moves down even when the visitor climbs. Twelve physical
+## tread contacts read a complete backward descent, not a key or a timer.
+const L=preload("res://scripts/campaign/safe07_levels.gd")
 const Walk=preload("res://scripts/campaign/safe07_walk.gd")
 const Returns=preload("res://scripts/campaign/safe07_lost_property.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
-const ENTRY=.834
+const ENTRY=.64
+const VISIBLE=17
 const CUT=.411
 const GLOW=Color("ff7d36")
 const BITS=[63,6,91,79,102,109,125,7,127,111]
 const OFFSETS=[Vector2(0,.056),Vector2(.027,.028),Vector2(.027,-.028),Vector2(0,-.056),Vector2(-.027,-.028),Vector2(-.027,.028),Vector2(0,0)]
-var ends: Node3D
-var gate: CollisionShape3D
-var fixtures=[]
+var room: Node3D
 var leds: MultiMesh
 var nosings: MultiMesh
 var display_offset=Vector2i(-9999,0)
 
 static func phase(at: Vector3) -> float:
-	return (L.LIP.x-at.x)/L.SHAFT_SPAN
+	return Walk.phase(Walk.STAFF,at)
 
 static func reading(book: Dictionary,p) -> Array:
 	var row=book.sounding.readers.get(p.peer_id,{})
@@ -27,53 +26,16 @@ static func reading(book: Dictionary,p) -> Array:
 	if row.get("arm")!=null: status="扶手接点   %02d  /  12"%row.steps
 	return ["B4  /  水准复测",status]
 
-func landing(point: Vector3) -> Vector3:
-	ramp_support(point,-1.,2.92)
-	var rest=point+Vector3(-4.35,-RISE,0.)
-	solid(rest+Vector3.DOWN*.09,Vector3(1.74,.18,3.10),"")
-	solid(rest+Vector3.UP*3.017,Vector3(1.74,.325,3.10),"")
-	var soffit=solid(point+Vector3(-L.RUN*.5,1.961,0),Vector3(4.067,.302,3.1),"")
-	soffit.rotation.z=atan(RISE/L.RUN)
-	for side in [-1,1]:
-		solid(point+Vector3(-2.61,.354,side*1.548),Vector3(L.SHAFT_SPAN,5.16,.18),"")
-		solid(rest+Vector3(0,1.633,side*1.408),Vector3(1.619,.936,.266),"")
-	return rest
-
 func install(map: Node3D,world):
-	stock=world.checkpoint.stock
-	begin(map,"RepeatingStaff",{})
-	var treads=[]
-	var walls=[]
-	for i in L.SHAFT_RUNS:
-		var point=L.LIP+L.INTERVAL*i
-		var frame=Basis(Vector3.UP,PI).scaled(Vector3(1.,1.,2.92/2.16))
-		treads.append(Transform3D(frame,point))
-		walls.append(Transform3D(Basis.IDENTITY,point))
-		var rest=landing(point)
-		world.depth.notices.pin("sounding",rest+Vector3(0,1.657,1.352),Vector3.FORWARD)
-		var lamp=OmniLight3D.new()
-		lamp.position=rest+Vector3(0,2.145,-.871)
-		lamp.light_color=Color("ffe7cc")
-		lamp.omni_range=4.77; lamp.omni_attenuation=1.165
-		lamp.distance_fade_enabled=true; lamp.distance_fade_begin=12.; lamp.distance_fade_length=4.1
-		room.add_child(lamp)
-		fixtures.append(lamp)
-	series("check_sounding",walls)
-	series("check_flight",treads)
-	var last=L.LIP+L.SHAFT_RUNS*L.INTERVAL
-	partition(last+Vector3.UP*1.422,Vector3(.135,2.902,3.1),OXIDE,"")
-	var seal=L.LIP+L.INTERVAL
-	ends=stock.piece("check_bulkhead_end",room,seal)
-	ends.rotation.y=PI*.5
-	ends.hide()
-	gate=solid(seal+Vector3(.055,1.417,0),Vector3(.305,2.864,3.1),"")
-	gate.disabled=true
-	leds=diodes(35*L.SHAFT_RUNS,GLOW)
-	nosings=diodes(2*L.TREADS,Color("ffc24e"))
-	finish()
-	room.get_node("Millwork").visibility_range_end=0.
+	room=Node3D.new()
+	room.name="RepeatingStaff"
+	map.add_child(room)
+	for i in range(-1,2):
+		world.depth.notices.pin("sounding",L.LIP+L.INTERVAL*i+Vector3(1.37,1.657-L.HALF,-4.852),Vector3.LEFT)
+	leds=diodes(35*VISIBLE,GLOW,Walk.view(Walk.STAFF))
+	nosings=diodes(2*L.TREADS,Color("ffc24e"),1|Walk.view(Walk.STAFF))
 
-func diodes(total: int,tint: Color) -> MultiMesh:
+func diodes(total: int,tint: Color,layers: int) -> MultiMesh:
 	var material=StandardMaterial3D.new()
 	material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color=tint*1.91
@@ -87,13 +49,9 @@ func diodes(total: int,tint: Color) -> MultiMesh:
 	parts.instance_count=total
 	parts.visible_instance_count=0
 	host.multimesh=parts
-	host.layers=1|Walk.view(Walk.STAFF)
+	host.layers=layers
 	room.add_child(host)
 	return parts
-
-func trim(done: bool):
-	ends.visible=done
-	if gate.disabled==done: gate.disabled=not done
 
 func tick(game):
 	var s=game.state
@@ -102,11 +60,8 @@ func tick(game):
 	var dial=book.get("sounding",{})
 	var finished=dial.has("restored")
 	var cut=now-dial.get("restored",INF)>=CUT
-	trim(cut)
 	if cut and not dial.has("returned"):
-		var folded=L.SHAFT
-		folded.size.x-=L.SHAFT_SPAN-.43
-		var n=Returns.collect(s,dial,folded,L.LIP+Vector3(.583,.027,0),5,Walk.STAFF)
+		var n=Returns.collect(s,dial,Rect2(),L.LIP+Vector3(-1.19,.027,1.331),5,Walk.STAFF)
 		if n:
 			game.log_event("失物收转","接点闭合时，%d 件失物落在上行转角。"%n)
 			game.broadcast("观测梯的失物已退到上面，留置室转角。",4.)
@@ -116,7 +71,9 @@ func tick(game):
 		var lane=Walk.lane(s,p)
 		if lane!=-1 and lane!=Walk.STAFF: continue
 		if not Seam.member(game,p): continue
-		if lane<0 and (not L.SHAFT.has_point(Vector2(p.position.x,p.position.z)) or phase(p.position)<ENTRY): continue
+		if lane<0:
+			if not s.get("section_file",{}).has("opened") or p.position.y>L.LIP.y-.5: continue
+			if not L.SHAFT.has_point(Vector2(p.position.x,p.position.z)) or phase(p.position)<ENTRY: continue
 		if dial.is_empty():
 			dial={"at":now,"readers":{},"deepest":1}
 			book["sounding"]=dial
@@ -150,7 +107,8 @@ static func footfall(game,p,record: Dictionary,dial: Dictionary):
 	# halfway, run up, jump from the landing, or start on the last step.
 	var above=p.position.y-Walk.level(Walk.STAFF,p.position)
 	var airborne=not p.grounded and (p.velocity.y>.4 or absf(above)>.185)
-	if -sin(p.yaw)<.72 or absf(above)>.342 or airborne or p.monitor or p.focus_blocked:
+	var yaw=p.yaw if p.local else p.target_yaw
+	if -cos(yaw)<.72 or absf(above)>.342 or airborne or p.monitor or p.focus_blocked:
 		disarm(record,t)
 		return
 	if record.arm==i:
@@ -180,8 +138,9 @@ func lettering(offset: int,first:=0):
 	if display_offset==span: return
 	display_offset=span
 	var n=0
-	for i in range(first,first+L.SHAFT_RUNS):
-		var center=L.LIP+L.INTERVAL*i+Vector3(-4.35,-RISE+1.496,-1.299)
+	var axes=Basis(Vector3.UP,PI*.5)
+	for i in range(first,first+VISIBLE):
+		var center=L.LIP+L.INTERVAL*i+Vector3(-1.349,-L.HALF+1.496,-4.852)
 		var centimeters=1890+210*maxi(1,i+1+offset)
 		var digits="%05d"%(centimeters%100000)
 		for j in 5:
@@ -192,7 +151,7 @@ func lettering(offset: int,first:=0):
 				if not (bits & (1<<k)): continue
 				var p2=OFFSETS[k]
 				var dims=Vector3(.048,.01,.004) if k in [0,3,6] else Vector3(.009,.047,.004)
-				leds.set_instance_transform(n,Transform3D(Basis.from_scale(dims),center+Vector3(x+p2.x,p2.y,0)))
+				leds.set_instance_transform(n,Transform3D(axes*Basis.from_scale(dims),center+axes*Vector3(x+p2.x,p2.y,0)))
 				n+=1
 	leds.visible_instance_count=n
 
@@ -202,8 +161,8 @@ func lights(id,steps: int):
 		var at=L.LIP+L.INTERVAL*id
 		for i in steps:
 			for side in [-1,1]:
-				var point=at+Vector3(-(i+.424)*.29,-(i+.5)*.175+.011,side*.969)
-				nosings.set_instance_transform(n,Transform3D(Basis.from_scale(Vector3(.041,.005,.315)),point))
+				var point=at+Vector3(side*.98,-(i+.5)*.175+.025,-(i+.5)*.29)
+				nosings.set_instance_transform(n,Transform3D(Basis.from_scale(Vector3(.31,.006,.041)),point))
 				n+=1
 	nosings.visible_instance_count=n
 
@@ -215,18 +174,17 @@ func display(game):
 	var dial=s.get("imprints",{}).get("sounding",{})
 	var age=clock-dial.get("restored",INF)
 	var cut=age>=CUT
-	trim(cut)
 	var extended=Walk.lane(s,p)==Walk.STAFF
-	room.visible=extended or (p.position.x< -19.43 and p.position.z< -49.6 and p.position.y< -7.16)
+	room.visible=extended or (cut and p.position.distance_squared_to(L.LIP)<12.*12.)
 	if not room.visible: return
 	var trace=dial.get("readers",{}).get(p.peer_id,{})
 	var index=trace.get("last",0)
 	var offset=trace.get("landings",0)-index-1 if trace.has("last") else 0
-	var first=floori(phase(p.position))-8 if extended else 0
-	lettering(0 if cut else offset,first)
-	lights(0 if cut else trace.get("arm"),L.TREADS if cut else trace.get("steps",0))
-	for i in fixtures.size():
-		fixtures[i].light_energy=.0 if extended or (cut and i>0) else 1.93
+	if extended:
+		lettering(0 if cut else offset,floori(phase(p.position))-8)
+		lights(floori(phase(p.position)) if cut else trace.get("arm"),L.TREADS if cut else trace.get("steps",0))
+	else:
+		lights(0,L.TREADS)
 	var sound=game.world.imprint
 	var back=L.LIP+L.INTERVAL+Vector3.UP*1.37
 	if age>=.0:
@@ -236,9 +194,9 @@ func display(game):
 	if trace.has("click"): sound.play(game,trace.click,"click",p.position+Vector3.BACK*.627,-14.)
 	if trace.has("slip"): sound.play(game,trace.slip,"spindle_return",p.position+Vector3.UP*.67,-8.)
 	if not trace.has("last") or age>=.0: return
-	var landing=L.LIP+L.INTERVAL*index+Vector3(-4.35,-.61,-1.26)
+	var landing=L.LIP+L.INTERVAL*index+Vector3(-1.32,-.604,-4.852)
 	sound.play(game,trace.arrived,"case_clasp",landing,-7.)
 	# An answer travels up the next flight, one wet step too many.
 	for k in 3:
-		var position=landing+Vector3(-3.93+.59*k,-3.17+.36*k,1.25)
+		var position=landing+Vector3(1.379,-3.17+.36*k,-4.76+.59*k)
 		sound.play(game,trace.arrived+.459+.312*k,"step_wet",position,-9.+k*1.3)

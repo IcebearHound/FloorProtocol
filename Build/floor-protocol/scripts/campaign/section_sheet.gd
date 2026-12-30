@@ -12,6 +12,13 @@ var paints: Dictionary={}
 var pending: Array[Node]=[]
 var finished:=false
 
+# Filaments are replaceable, the metalwork is not. Give only each
+# independently switched strip its own material, within the normal budget.
+var diffusers: Dictionary={}
+
+static func ceiling_key(at: Vector3) -> Vector2i:
+	return Vector2i(roundi(at.x*100.),roundi(at.z*100.))
+
 func _ready():
 	if Engine.is_editor_hint() or not get_parent().has_meta("section_stream"):
 		finish_step()
@@ -43,12 +50,24 @@ func coat(piece: Node3D):
 	var reach:=float(piece.get_meta("reach",0))
 	for part in piece.find_children("*","MeshInstance3D",true,false):
 		var key:=String(part.name).trim_prefix("LS_")
-		part.material_override=coating(key)
+		var paint:=coating(key)
+		if key=="Lamp" and String(piece.name).begins_with("atrium_light_") and name in [&"B1",&"B2",&"B3"]:
+			paint=paint.duplicate() as ShaderMaterial
+			diffusers[ceiling_key(piece.position)]=paint
+		part.material_override=paint
 		part.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if key in NO_SHADOW else GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		if reach>0:
 			part.visibility_range_end=reach
 			part.visibility_range_end_margin=1.4
+
+# Hinges and clasps use the same finish library as the bench they sit on.
+func piece(key: String,parent: Node3D,at:=Vector3.ZERO) -> Node3D:
+	var model=load("res://assets/last_service/"+key+".glb").instantiate()
+	model.position=at
+	parent.add_child(model)
+	coat(model)
+	return model
 
 func finish_step(until_usec: int=0) -> bool:
 	if finished: return true

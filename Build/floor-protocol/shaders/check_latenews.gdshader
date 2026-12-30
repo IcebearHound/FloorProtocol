@@ -16,7 +16,9 @@ float snow(vec2 cell) {
 void fragment() {
 	vec2 centered = UV*2.0 - 1.0;
 	vec2 curve = centered * (1.0+.052*dot(centered, centered));
-	vec2 px = .5 + .47*curve;
+	// Both negatives were exposed at 16:9 through the TV aerial.
+	// Crop horizontally for the curved 4:3 tube.
+	vec2 px = .5 + vec2(.35, .47)*curve;
 	float envelope = smoothstep(.71, .94, slip) - smoothstep(1.04, 1.38, slip);
 	float raster = floor(field_time*23.976);
 	vec2 block = floor(px * vec2(367., 244.));

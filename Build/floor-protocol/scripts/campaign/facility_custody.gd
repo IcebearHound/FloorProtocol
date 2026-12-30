@@ -28,18 +28,10 @@ func badge(at: Vector3,yaw: float,size: Vector2):
 
 func build(chapter,scene):
 	game=chapter.game
-	var chest=scene.get_node("haunted_chest")
-	# Preserve the baked body and footprint. The old pickup volume started
-	# 70 cm above the floor: looking at the actual number plate missed it.
-	chest.get_node("chest").hide()
-	position=chest.position; rotation.y=-PI/2
+	global_transform=game.world.layout.frames.deposit.global_transform
 	name="CustodyB07"
 	stamp="S-"+str(chapter.public.code)
 	var target=scene.get_node(KEY)
-	target.position.y=.805
-	var hit=target.get_child(0)
-	hit.shape=BoxShape3D.new(); hit.shape.size=Vector3(.74,.78,.9)
-	hit.position.y=-.36
 	target_lid=CollisionShape3D.new()
 	target_lid.shape=BoxShape3D.new(); target_lid.shape.size=Vector3(.88,.141,.65)
 	target.add_child(target_lid)
@@ -48,8 +40,7 @@ func build(chapter,scene):
 	clasps.install(stock,self,Vector3(.291,.613,.328))
 	for side in [-1,1]:
 		badge(Vector3(0,.335,side*.312),PI if side<0 else 0.,Vector2(.396,.244))
-	# The aisle approaches the narrow end. Seat the third plate below
-	# its carrying handle, rather than floating a number in front of it.
+	# The narrow plate is visible approaching from the eastern bank.
 	badge(Vector3(.425,.221,0),PI/2,Vector2(.274,.18))
 	tray=stock.piece("check_deposit_tray",self,Vector3(0,.556,0))
 	# Put the pin at the true centre of the cast hinge. The inspection

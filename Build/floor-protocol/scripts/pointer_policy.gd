@@ -36,7 +36,7 @@ func _desktop_capture_allowed() -> bool:
 	# Rendering/QA scripts can simulate gameplay but must never lock the user's
 	# desktop, even if a fixture sets engaged or injects a mouse event.
 	var args=OS.get_cmdline_args()
-	return DisplayServer.get_name()=="headless" or not (args.has("--script") or args.has("-s") or game.qa_mode or OS.has_environment("FLOOR_BAKE_MAP"))
+	return DisplayServer.get_name()=="headless" or not (args.has("--script") or args.has("-s") or game.qa_mode)
 
 func owns_focus() -> bool:
 	# A stale focus signal or a delayed loading callback must never capture the

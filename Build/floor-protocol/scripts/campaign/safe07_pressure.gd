@@ -2,38 +2,27 @@ extends RefCounted
 ## The first valve closes the intake. The water goes back UP, and reflects
 ## the waiting room instead of the pumps. Venting the pipe drains both skins.
 const Mount=preload("res://scripts/campaign/safe07_mount.gd")
-const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
-const HERE=Rect2(1.27,-59.91,12.1,5.98)
-const CATCH=Vector3(7.494,0,-56.295)
-const HALO=Vector3(0,3.646,0)
+const HERE=Rect2(18.,-16.,10.5,12.)
+const CATCH=Vector3(23.109,-8.4,-10.)
+const HALO=Vector3(0,3.347,0)
 const Water=preload("res://scripts/campaign/safe07_water.gd")
 var patch: Node3D
 var ground: ShaderMaterial
 var roof: ShaderMaterial
 var fall: ShaderMaterial
 var glint: OmniLight3D
+var drives=preload("res://scripts/campaign/section_drives.gd").new()
 
-func install(map: Node3D,world):
-	var stock=world.checkpoint.stock
-	var engine=map.get_node("FacilityJoinery/Switchroom")
-	var pump=map.get_node("FacilityJoinery/Waterworks")
-	for key in ["power","pump"]: Mount.retire(map,key,["haunted/generator"])
-	for x in [14.,17.,20.]:
-		var set_body=stock.piece("check_standby",engine,Vector3(x,0,-18.6))
-		Press.face(set_body,Vector3(.663,1.078,.756),Vector2(.537,.091),"lift/plant",Press.plant(9))
-		Mount.light(set_body,Vector3(0,2.321,1.176),Color("fff2dc"),2.246,.655)
-	stock.piece("check_overhead",pump,Vector3(7.5,0,-56.8))
-	for i in 2:
-		var skid=stock.piece("check_pump",pump,Vector3(4.+i*7.,0,-56.8))
-		Mount.plate(skid,Vector3(.641,1.576,.903),1.08,4+i)
-		Press.face(skid,Vector3(.684,1.361,.814),Vector2(.746,.123),"lift/plant",Press.plant(8))
-		Mount.light(skid,Vector3(.537,1.511,.691),Color("ffe5b9"),1.214,.688)
-		Mount.light(skid,Vector3(.099,2.558,-.386),Color("e7edff"),3.42,1.427)
+func install(_map: Node3D,world):
+	# Wet side of the intake only. Gravity reverses here, not in the dry
+	# electrical plant, the adjacent return line or the ward one slab above.
+	drives.install(world)
+	var pump=world.layout.frames.water_inlet
 	patch=Node3D.new()
 	patch.name="WrongReflection"
 	pump.add_child(patch)
-	patch.position=CATCH
+	patch.position=Vector3(0,0,.616)
 	ground=skin(false)
 	roof=skin(true)
 	fall=rain()
@@ -95,7 +84,7 @@ func tick(game):
 		return
 	if book.has("inversion"): return
 	for p in game.players.values():
-		if Cues.awake(s,p) and HERE.has_point(Vector2(p.position.x,p.position.z)):
+		if Cues.awake(s,p) and absf(p.position.y-CATCH.y)<.71 and HERE.has_point(Vector2(p.position.x,p.position.z)):
 			book.inversion=s.elapsed
 			return
 
@@ -124,10 +113,10 @@ func present(game,book: Dictionary):
 	fall.set_shader_parameter("flow",flow)
 	glint.light_energy=(.846+.093*sin(t*4.21)+bleed*.795)*flow
 	var bottom=patch.global_position
-	show.play(game,at+.31,"bed_drip",bottom+Vector3(-2.01,.05,.326),-7.)
+	show.play(game,at+.31,"bed_drip",patch.to_global(Vector3(-2.01,.05,.326)),-7.)
 	show.play(game,at+1.54,"lung_wash",bottom+HALO,-9.)
 	var stride=maxi(0,floori((t-2.13)/1.18))
 	var step=at+2.13+stride*1.18
-	if stride<12 and step<stop: show.play(game,step,"step_wet",bottom+HALO+Vector3((stride%5-2)*.601,0,.278*(stride%2)),maxf(-22.,-9.-stride*1.4))
+	if stride<12 and step<stop: show.play(game,step,"step_wet",patch.to_global(HALO+Vector3((stride%5-2)*.601,0,.278*(stride%2))),maxf(-22.,-9.-stride*1.4))
 	show.play(game,stop+.28,"lung_drip",bottom+HALO,-8.)
 	show.play(game,stop+2.028,"lift_seal",bottom+HALO,-13.)

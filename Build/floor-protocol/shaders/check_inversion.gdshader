@@ -78,7 +78,7 @@ void fragment() {
 	float strip = exp(-94.*ray.x*ray.x)*smoothstep(.34,.85,ray.y);
 	vec3 sheen = vec3(.75,.88,1.) * (.23*strip + .06*grazing + light);
 	if (overhead) {
-		vec2 lens = vec2(.5) + vec2(plane.x,-plane.y)*.218 - .085*world_view.xz
+		vec2 lens = vec2(.5) + vec2(plane.x,-plane.y)*vec2(.12,.211) - .085*world_view.xz
 			+ vec2(slope.x,-slope.y)*.174;
 		vec3 chairs = texture(queue,lens).rgb*vec3(.34,.52,.81);
 		image = mix(image,chairs,.68+.27*grazing);

@@ -27,9 +27,9 @@ func fit(world,window: Node3D,stock):
 	lamp.light_color=Color("fff0dc")
 	lamp.omni_range=1.57; lamp.light_energy=.0
 	window.add_child(lamp)
-	world.target(File.FOURTH,window.transform*SLOT,"04 窗 · 抽取退号存根",Vector3(.184,.271,.408))
+	world.target(File.FOURTH,window.transform*SLOT,"04 窗 · 抽取退号存根",Vector3(.408,.271,.184))
 	var target=world.targets[File.FOURTH]
-	target["front"]=Vector3.LEFT
+	target["front"]=Vector3.BACK
 	target["reach"]=REACH
 	field=target.area
 	field.collision_layer=0
@@ -91,7 +91,7 @@ func display(game,p,record: Dictionary,age: float):
 	var lift=smoothstep(.12,.91,travel)
 	duplicate.visible=lift>.0
 	if duplicate.visible:
-		var side=clampf((p.position.z-field.position.z)*.64,-.475,.475)
+		var side=clampf((p.position.x-field.position.x)*.64,-.475,.475)
 		duplicate.position=Vector3(side*lift,.817+.728*lift,-1.495)
 		duplicate.rotation.z=-.047*lift
 	var imprint=game.world.imprint

@@ -244,7 +244,7 @@ static func facility(g,p,selection: Dictionary) -> String:
 	if arrival.has("trip_at") and float(s.elapsed)-float(arrival.trip_at)<10.: return "outage"
 	if is_instance_valid(g.reception) and g.reception.talking: return "listen"
 	if not selection.get("metro",false) and s.has("terraced"):
-		var spatial=Section.cue(s,p.position)
+		var spatial=Section.cue(s,p.position,Section.Walk.lane(s,p))
 		if spatial!="": return spatial
 	match selection.get("area",""):
 		"ward","medical": return "eaves"
@@ -304,7 +304,7 @@ func advance(g,selection: Dictionary,delta: float):
 	selection.level=spec[1]
 	if spec[0] in Section.THEMES:
 		selection["hy07"]=true
-		selection.level+=Section.adjustment(g.state,cue,g.local_player.position)
+		selection.level+=Section.adjustment(g.state,cue,g.local_player.position,Section.Walk.lane(g.state,g.local_player))
 	if fresh and cue!=previous and cooldown<=0. and spec[2]!="" and not g.ui_block:
 		selection.cut=spec[2]
 		cooldown=7.

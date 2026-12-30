@@ -31,12 +31,12 @@ func disk(root: Node3D,at: Vector3,radius: float,color: Color,depth: float):
 func build(g):
 	add_child(projection); projection.setup()
 	var station=g.world.targets[Pair.STATION]
-	face=mount(self,station.position,-PI/2)
+	face=mount(self,station.position,station.area.global_rotation.y)
 	# The old square hit area ends just above the new rollers. Add a
 	# second shape on the same station so both authority rays see it.
 	roller_band.shape=BoxShape3D.new()
-	roller_band.shape.size=Vector3(.18,.20,.60)
-	roller_band.position=Vector3(-.115,ROLLER_Y,0)
+	roller_band.shape.size=Vector3(.60,.20,.18)
+	roller_band.position=Vector3(0,ROLLER_Y,.115)
 	roller_band.disabled=true
 	station.area.add_child(roller_band)
 	# Extend only the back of the optical gate into its wall recess.
@@ -74,7 +74,7 @@ func build(g):
 		Press.face(face,Vector3(x,ROLLER_Y,.162),Vector2(.045,.047),"records/desk",DIALS[i])
 		lamps.append(lit(plate(face,Vector3(x,-.239,.095),Vector3(.13,.014,.03),WIRE),GOLD))
 	light(face,Vector3(0,.23,.49),Color("f9eacb"),.42,1.48)
-	var desk=mount(self,g.world.labels.archive_box.global_position+Vector3.DOWN*.008,PI/2)
+	var desk=mount(self,g.world.labels.archive_box.global_position+Vector3.DOWN*.008,g.world.layout.frames.seal.global_rotation.y)
 	plate(desk,Vector3.ZERO,Vector3(.59,.095,.475),CAST)
 	plate(desk,Vector3(0,.14,-.072),Vector3(.47,.233,.13),Clearance.BLUE)
 	plate(desk,Vector3(0,.182,.014),Vector3(.446,.35,.022),INK).rotation.x=-.53

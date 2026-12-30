@@ -65,7 +65,8 @@ func transfer(c):
 	var p=game.local_player
 	var car=game.subway
 	s.power_done=true; s.wing_relays.relay_pump=true; s.campaign_manifest=true
-	p.position=c.facility_story.TARGETS.campaign_service.pos-Vector3.UP*1.3
+	var phone=game.world.layout.frames.fallback
+	p.position=phone.to_global(Vector3(0,-1.312,1.17))
 	p.hold_progress=0.
 	c.facility_story.hold(p,"campaign_service",3.1)
 	while game.campaign_loading.busy: await process_frame

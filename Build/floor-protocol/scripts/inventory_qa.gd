@@ -96,24 +96,9 @@ func approach(key: String) -> bool:
 	if not game.world.targets.has(key):
 		print("INV_MISSING_TARGET ",key)
 		return false
-	var target=game.world.targets[key].area
-	var at=target.global_position
-	var walkable=0; var nearby=0; var visible_hits=0
-	var p=game.local_player
-	for x in range(-5,6):
-		for z in range(-5,6):
-			var pos=Vector3(roundf(at.x*2)*.5+x*.5,0,roundf(at.z*2)*.5+z*.5)
-			var cell=Vector2i(roundi(pos.x*2),roundi(pos.z*2))
-			if not game.nav.is_in_boundsv(cell) or game.nav.is_point_solid(cell): continue
-			if game.world.layout.at(pos).id=="holding": continue
-			walkable+=1
-			pose(pos,at)
-			if not game._near(p,key): continue
-			nearby+=1
-			if p.aim_target()!=key: continue
-			visible_hits+=1
-			if Physical.aimed(p,target): return true
-	print("INV_RAY_MISS ",key," at=",at," walkable=",walkable," near=",nearby," reticle=",visible_hits," live=",Physical.live(p)," world=",game.world.visible)
+	var hit=preload("res://scripts/section_probe.gd").find(game,key,false)
+	if not hit.is_empty(): return true
+	print("INV_RAY_MISS ",key," at=",game.world.targets[key].position," live=",Physical.live(game.local_player)," world=",game.world.visible)
 	return false
 
 # Solo time is stepped explicitly. Never reset the action or its cooldown.

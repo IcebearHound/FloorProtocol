@@ -112,7 +112,7 @@ func run():
 	# restore campaign mode and exercise its progressive verification.
 	var campaign_mode=game.state.campaign_mode
 	game.state.campaign_mode=false
-	p=game.local_player; p.set_physics_process(false); p.position=Vector3(-3,0,8); game.pointer.focused=true; game.pointer.engaged=true; game.hud.rules_visible=false
+	p=game.local_player; p.set_physics_process(false); p.position=Vector3(-9.,0.,12.54); game.pointer.focused=true; game.pointer.engaged=true; game.hud.rules_visible=false
 	await physics_frame; await physics_frame
 	var r=game.reception; r.begin(); await process_frame; await process_frame; menu=r.textbox.choices
 	check(r.talking and menu.rows.size()==6,"reception exposes six Galgame choices")
