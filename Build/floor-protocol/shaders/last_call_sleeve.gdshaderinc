@@ -1,6 +1,7 @@
 // The skinned elbow, its two outgoing axes and the inverse of the actual
 // handset transform. Distances to the receiver and joint are in metres.
 uniform vec4 call_elbow = vec4(0.);
+uniform float call_fold = 0.;
 uniform vec3 call_upper;
 uniform vec3 call_lower;
 uniform mat4 call_receiver;
@@ -36,21 +37,32 @@ void call_cut(inout vec3 p, inout vec3 n, mat4 model, vec2 chart, vec4 tint) {
 		// Fold up the sewn edge without displacing the bare wrist.
 		float d = (tint.g-.5)*284.;
 		float hem = smoothstep(-42.,-18.,d)*(1.-smoothstep(-7.,4.,d));
-		p += n * (hem * (.0048 + .0013*sin(chart.y*.089+d*.12)) * inversesqrt(scale2));
-		if (held > 0.) {
-			// Replace the stretched outer corner of the bent arm with a soft
-			// cap about the two real bones. Leave the inside fold alone.
+		// On this fitted arm the elbow is 516 mm below the eye in the
+		// rest chart. At full flexion the two bones nearly overlap: the
+		// nearest-bone rule pulls the cuff onto the wrong side of the fold.
+		float station = (chart.y-516.)*.001;
+		if (call_fold > 0. && chart.x > 145. && abs(station) < .176) {
 			vec3 v = at - call_elbow.xyz;
-			float a = dot(v,call_upper);
-			float b = dot(v,call_lower);
-			vec3 offset = v - (a>b ? call_upper : call_lower)*max(0.,max(a,b));
+			vec3 link = normalize(mix(call_upper,call_lower,smoothstep(-.025,.025,station)));
+			vec3 offset = v - link*max(0.,dot(v,link));
 			float r = length(offset);
 			vec3 outward = offset / max(r,.001);
-			float cap = held * (1.-smoothstep(.057,.129,length(v))) * smoothstep(.016,.038,r);
-			float delta = clamp(.046-r,-.014,.006) * cap;
-			p += (outward * axes) * (delta / scale2);
-			n = normalize(mix(n,(outward * axes)*inversesqrt(scale2),cap*.68));
+			vec3 hinge = cross(call_upper,call_lower);
+			float side = dot(outward,hinge)/max(length(hinge),.001);
+			// A narrow olecranon, wider across the two condyles. Rebuild
+			// the triceps and flexor belly separately, then taper to the
+			// existing wrist before its split seam. Retain the inner crease.
+			float triceps = smoothstep(.007,.103,-station);
+			float flexor = smoothstep(.005,.071,station);
+			float taper = smoothstep(.073,.171,station);
+			float radius = .031+.006*side*side+.014*triceps+.007*flexor-.010*taper;
+			float sleeve_to_wrist = smoothstep(-.144,-.106,station)*(1.-smoothstep(.117,.176,station));
+			float support = call_fold*sleeve_to_wrist*smoothstep(.006,.021,r);
+			float adjust = clamp(radius-r,-.026,.013)*support;
+			p += (outward * axes)*(adjust/scale2);
+			n = normalize(mix(n,(outward * axes)*inversesqrt(scale2),support*.73));
 		}
+		p += n * (hem * (.0048 + .0013*sin(chart.y*.089+d*.12)) * inversesqrt(scale2));
 	}
 }
 

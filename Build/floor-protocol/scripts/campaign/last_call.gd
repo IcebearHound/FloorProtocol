@@ -14,6 +14,9 @@ var upper: Array[int]=[]
 var call_time=-1.
 var face: MeshInstance3D
 var finish: CloseUp
+var clavicle=-1
+var upper_hinge: Vector3
+var lower_hinge: Vector3
 var socket: Transform3D
 var reach=0.
 var lift=0.
@@ -24,6 +27,15 @@ var wrist_error=INF
 func install(host,phone,counter: bool=false):
 	bind(host)
 	name="LastCall"
+	if counter:
+		var arm=chains.left
+		clavicle=rig.get_bone_parent(arm.arm)
+		var shoulder=rig.get_bone_global_rest(arm.arm)
+		var elbow=rig.get_bone_global_rest(arm.forearm)
+		var wrist=rig.get_bone_global_rest(arm.hand).origin
+		var hinge=(elbow.origin-shoulder.origin).cross(wrist-elbow.origin).normalized()
+		upper_hinge=shoulder.basis.orthonormalized().inverse()*hinge
+		lower_hinge=elbow.basis.orthonormalized().inverse()*hinge
 	if counter and is_instance_valid(host.detailed_face):
 		finish=CloseUp.new()
 		finish.fit(host.detailed_face)
@@ -123,6 +135,24 @@ func look_and_listen(head_pose: Transform3D,listen: float,brace: float,ask: floa
 		if voice is Vector2: jaw=maxf(jaw,voice.x*at_ear*(.72+.32*ask))
 	face.set_instance_shader_parameter(&"expression",-jaw)
 
+# The two shortest swings in bend() place the joints, but leave different
+# rolls on either side of the elbow. Align their rest hinge in the solved
+# plane. Twist only about each link, so neither endpoint walks off its mark.
+func align_elbow(arm: Dictionary,fold: float):
+	var shoulder=world_pose(arm.arm)
+	var elbow=world_pose(arm.forearm)
+	var down=(elbow.origin-shoulder.origin).normalized()
+	var up=(world_pose(arm.hand).origin-elbow.origin).normalized()
+	var hinge=down.cross(up)
+	if hinge.length_squared()<.001: return
+	hinge=hinge.normalized()
+	var a=shoulder.basis.orthonormalized()
+	var b=elbow.basis.orthonormalized()
+	var roll=(a*upper_hinge).signed_angle_to(hinge,down)
+	var turn=(b*lower_hinge).signed_angle_to(hinge,up)
+	orient(arm.arm,Basis(down,roll*fold)*a)
+	orient(arm.forearm,Basis(up,turn*fold)*b)
+
 func _process_modification_with_delta(_delta: float):
 	if not active: return
 	var body=actor.global_basis.orthonormalized()
@@ -159,14 +189,21 @@ func _process_modification_with_delta(_delta: float):
 	var palm=-pose.basis.y.slide(fingers).normalized()
 	var grip=pose.origin-palm*.042-fingers*(.074+.026*lift)
 	var target=actor.to_global(Vector3(.236,.94,.023)).lerp(grip,reach)
-	reach_with_clavicle(chains.left,target)
 	var arm=chains.left
+	# Ease the shoulder back as the receiver clears the counter. Looking
+	# straight down both links used to bury the sleeve behind the elbow.
+	var fold=smoothstep(.42,.99,lift) if clavicle>=0 else 0.
+	if fold>0.:
+		orient(clavicle,Basis(body.y,.31*fold)*world_pose(clavicle).basis.orthonormalized())
+	reach_with_clavicle(arm,target)
 	var pole=Vector3(.65,-1.,-.18).lerp(Vector3(.19,-1.,.6),lift)
+	pole=pole.lerp(Vector3(.46,-1.,.36),fold)
 	bend(arm.arm,arm.forearm,arm.hand,target,body*pole)
+	if fold>0.: align_elbow(arm,fold)
 	if reach>.05: orient_grip("left",Basis(palm,fingers,palm.cross(fingers)))
 	var wrist=world_pose(arm.hand).origin
 	if finish:
-		finish.hold(pose,world_pose(arm.arm).origin,world_pose(arm.forearm).origin,wrist,smoothstep(.84,1.,reach),brace,ask)
+		finish.hold(pose,world_pose(arm.arm).origin,world_pose(arm.forearm).origin,wrist,smoothstep(.84,1.,reach),fold,brace,ask)
 	wrist_error=grip.distance_to(wrist)
 	ear_error=ear.distance_to(handset.to_global(Vector3(0,-.04,-.086)))
 

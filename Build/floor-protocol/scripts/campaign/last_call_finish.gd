@@ -40,9 +40,10 @@ func fit(body: MeshInstance3D):
 	shirt.set_shader_parameter(&"call_plate",portrait.get_shader_parameter(&"plate"))
 	shirt.set_shader_parameter(&"call_cheek",portrait.get_shader_parameter(&"cheek"))
 
-func hold(pose: Transform3D,shoulder: Vector3,elbow: Vector3,wrist: Vector3,grip: float,brace: float,ask: float):
+func hold(pose: Transform3D,shoulder: Vector3,elbow: Vector3,wrist: Vector3,grip: float,fold: float,brace: float,ask: float):
 	portrait.set_shader_parameter(&"call_tension",Vector2(brace+.72*ask,.48*brace+ask))
 	shirt.set_shader_parameter(&"call_elbow",Vector4(elbow.x,elbow.y,elbow.z,grip))
+	shirt.set_shader_parameter(&"call_fold",fold)
 	shirt.set_shader_parameter(&"call_upper",(shoulder-elbow).normalized())
 	shirt.set_shader_parameter(&"call_lower",(wrist-elbow).normalized())
 	shirt.set_shader_parameter(&"call_receiver",pose.affine_inverse())
@@ -50,6 +51,7 @@ func hold(pose: Transform3D,shoulder: Vector3,elbow: Vector3,wrist: Vector3,grip
 func reset():
 	portrait.set_shader_parameter(&"call_tension",Vector2.ZERO)
 	shirt.set_shader_parameter(&"call_elbow",Vector4.ZERO)
+	shirt.set_shader_parameter(&"call_fold",0.)
 
 func detach():
 	if not is_instance_valid(model): return
