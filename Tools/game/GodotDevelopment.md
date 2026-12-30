@@ -274,6 +274,14 @@ $editor = "$engine/windows-editor/godot.windows.editor.x86_64.exe"
 - 新增、删除文件，改版本、引擎、模板、静态资产、资源引用或白名单外逻辑时，用 `-Incremental` 允许重新全量构建。脚本错误和验证错误直接失败。保留已验证的素材与文件时间，不要在导出中同时改工程；大型资产按文件元数据识别变更。不要用此模式复用手工替换过内容并保留原时间的底包或素材。
 - 离线用例：`py -B Tools/game/patches/test_incremental.py -v`（模拟引擎和 PCK）。统一验收时分别修改事件和物品，检查日志仅含对应文件、脚本为 .gdc，独立运行核对两处改动，再验证静态资源变化触发严格模式拒绝。新候选照常实测，不能继承旧包验收记录。
 
+用独立包实测事件标题和物品价格，例如：
+
+```powershell
+py -B Tools/game/Test-GamePlayer.py ../Base/FloorProtocol.exe --case catalog --expect-catalog D1-01 "周师傅修网络" flashlight 39
+```
+
+对增量包重复这条命令，换成实际改过的事件、标题、物品和价格。进程只接收两个 ID，从包内的剧情表和已编译的物品目录读取数据；两项都匹配才通过。最后再用原值核对基线。
+
 ## 正式发布的合并验收入口
 
 在本机完成导入后，关闭游戏和编辑器，从仓库根目录运行：

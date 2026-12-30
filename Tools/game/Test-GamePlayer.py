@@ -74,7 +74,7 @@ BAD = re.compile(r'^(?:ERROR:|SCRIPT ERROR:|FAIL\b|FATAL:|FLOOR_FAIL|CrashHandle
 DIRECT = 'boot'
 CLOSE_CASES = {'close-read': '--during-read', 'close-home': '--apartment'}
 CASES = {**dict.fromkeys(CLOSE_CASES, 'quality_close'), 'cancel': 'loading_cancel_steps',
-         'readers': 'pack_readers', 'menu': 'registry_entry', 'entry': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
+         'readers': 'pack_readers', 'catalog': 'runtime_catalog', 'menu': 'registry_entry', 'entry': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'triage': 'triage_walk', 'train': 'last_carriage', 'retry': 'grip_retry', 'locker': 'shelter',
          'compass': 'live_compass', 'ward': 'ward_night', 'stamp': 'stamp', 'counter': 'counter_relay',
          'setting': 'setting_relay',
@@ -251,7 +251,7 @@ def arguments(options, log, side):
     # whole street twice on a single laptop adapter. Keep separate profiles,
     # identical match settings and the normal arrival deadlines.
     adapter = options.guest_gpu if side == 'guest' and options.guest_gpu is not None else options.gpu
-    offline_mapping = options.case in ('tunnel', 'readers') or (options.case == 'mapping' and not options.captures)
+    offline_mapping = options.case in ('tunnel', 'readers', 'catalog') or (options.case == 'mapping' and not options.captures)
     if offline_mapping or side == 'third' or (side == 'host' and options.headless_host):
         args += ['--headless']
     elif adapter is not None:
@@ -282,6 +282,9 @@ def arguments(options, log, side):
             args += ['--camera', '--profiles']
     elif options.profile_loading:
         args += ['--profile-loading']
+    if options.case == 'catalog':
+        # Only send the lookup keys. The expected values stay outside the player.
+        args += ['--event-id=' + options.expect_catalog[0], '--item-id=' + options.expect_catalog[2]]
     if options.case == 'train':
         args += ['--check-legacy', '--check-new']
     if options.case == 'triage':
@@ -330,6 +333,17 @@ def validate(options, side, code, log, folder, sent):
                 and 'INBREATH_FAIL' not in log)
     if options.case == 'tunnel':
         return bool(re.search(r'^SAKURA_FRP [1-9]\d* checks; failures=0\b', log, re.M))
+    if options.case == 'catalog':
+        event, title, item, price = options.expect_catalog
+        sample = re.search(r'^RUNTIME_CATALOG (\{[^\r\n]*\})\s*$', log, re.M)
+        if not sample:
+            return False
+        try:
+            data = json.loads(sample[1])
+        except json.JSONDecodeError:
+            return False
+        return (data == dict(event=event, title=title, item=item, price=int(price))
+                and type(data['price']) is int)
     if options.case == 'readers':
         return ('Released 8 idle main PCK readers' in log
                 and bool(re.search(r'^PACK_READERS pairs=[1-9]\d* remounted=true\s*$', log, re.M)))
@@ -603,7 +617,7 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
         print('PLAYER_TIMING', side, json.dumps(result['processTiming']))
         (output / (side + '.json')).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf8')
         for line in log.splitlines():
-            if BAD.search(line) or line.startswith(('FLOOR_PROTOCOL_READY ', 'REGISTRY_ENTRY ', 'FIVE_DAY_CONTINUOUS ',
+            if BAD.search(line) or line.startswith(('FLOOR_PROTOCOL_READY ', 'REGISTRY_ENTRY ', 'RUNTIME_CATALOG ', 'FIVE_DAY_CONTINUOUS ',
                                                    'SAKURA_FRP ', 'HALLWAY ', 'PHONE_GLASS ', 'RELAY_END ', 'CARRIAGE ', 'MAINTENANCE ', 'PAD_SHIFT ', 'SHIFT_LIVE ', 'INBREATH_MAP ',
                                                    'CLOSE_DESKTOP_MS ', 'CLOSE_TREE_MS ', 'CANCEL_STEPS ',
                                                    'PLUS_STREET ', 'PLUS_NEGATIVE_', 'PLUS_OK', 'INBREATH_FAIL ')):
@@ -718,6 +732,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('player', type=Path, help='Unpacked FloorProtocol.exe')
     parser.add_argument('--case', choices=[DIRECT, *CASES], default=DIRECT)
+    parser.add_argument('--expect-catalog', nargs=4, metavar=('EVENT', 'TITLE', 'ITEM', 'PRICE'),
+                        help='For --case catalog: check event data and a compiled item price in the running player')
     parser.add_argument('--episode', choices=['Blackout', 'Receipt', 'Laundry', 'Alley', 'Storm', 'Ward', 'Procession', 'Windows', 'Pulse'],
                         help='For --case inbreath: visit one anomaly in the actual loaded neighbourhood')
     parser.add_argument('--danger-choice', choices=['accuse', 'speaker', 'enter', 'retreat'],
@@ -746,6 +762,10 @@ def main():
     options = parser.parse_args()
     if os.name != 'nt':
         parser.error('Windows player required')
+    if bool(options.expect_catalog) != (options.case == 'catalog'):
+        parser.error('--case catalog requires --expect-catalog EVENT TITLE ITEM PRICE and vice versa')
+    if options.expect_catalog and not re.fullmatch(r'[0-9]+', options.expect_catalog[3]):
+        parser.error('Expected a nonnegative integer item price')
     if bool(options.episode) != (options.case == 'inbreath'):
         parser.error('--case inbreath requires --episode and vice versa')
     if options.danger_choice and options.case != 'danger':

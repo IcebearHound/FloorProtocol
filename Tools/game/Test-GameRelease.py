@@ -98,6 +98,22 @@ class PlayerTimingTests(unittest.TestCase):
                            ('checks=12 failures=0', True)]:
             self.assertEqual(player['validate'](args, 'run', 0, notice + 'CANCEL_STEPS ' + marker, None, False), ok)
 
+    def test_catalog_checks_data_and_compiled_items(self):
+        args = argparse.Namespace(case='catalog', renderer='forward_plus', gpu=None, profile_loading=False, captures=False,
+                                  expect_catalog=['D1-01', '试验标题', 'flashlight', '934'])
+        flags = player['arguments'](args, 'run.log', 'run')
+        self.assertIn('--headless', flags)
+        self.assertIn('--event-id=D1-01', flags)
+        self.assertIn('--item-id=flashlight', flags)
+        self.assertNotIn('试验标题', flags)
+        self.assertNotIn('934', flags)
+        notice = 'RELEASE_ENTRY true true game\n'
+        row = 'RUNTIME_CATALOG {"event":"D1-01","title":"试验标题","item":"flashlight","price":934}\n'
+        for bad in ['', row.replace('934', '39'), row.replace('试验标题', '旧标题'),
+                    row.replace('D1-01', 'D1-02'), row.replace('flashlight', 'battery'), 'RUNTIME_CATALOG {x}']:
+            self.assertFalse(player['validate'](args, 'run', 0, notice + bad, None, False))
+        self.assertTrue(player['validate'](args, 'run', 0, notice + row, None, False))
+
     def test_retire_player_links(self):
         busy = PermissionError('image still mapped')
         busy.winerror = 32
