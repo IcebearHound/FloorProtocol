@@ -138,7 +138,8 @@ func show_menu():
 	recorder.clear()
 	clear_menu()
 	close_modal(false)
-	feed.visible=false
+	# The monitor is not installed until the first round.
+	if is_instance_valid(feed): feed.hide()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	menu_controls=Control.new()
 	menu_controls.theme=menu_theme()
@@ -154,7 +155,7 @@ func show_game():
 	recorder.clear()
 	clear_menu()
 	close_modal(false)
-	feed.visible=false
+	if is_instance_valid(feed): feed.hide()
 
 func toggle_rules():
 	rules_visible=not rules_visible
@@ -330,7 +331,7 @@ func show_result():
 	notice_until=0.0
 	clear_menu()
 	close_modal(false)
-	feed.visible=false
+	if is_instance_valid(feed): feed.hide()
 	menu_controls=Control.new()
 	canvas.add_child(menu_controls)
 	if game.state.get("campaign_mode",false) and game.state.get("result","")=="failed" and is_instance_valid(game.campaign) and game.campaign.enabled and not game.campaign.active:
