@@ -31,6 +31,7 @@ var hand=preload("res://scripts/field_hand.gd").new()
 var driver_hand=preload("res://scripts/field_hand.gd").new()
 const Contact=preload("res://scripts/walk_contact.gd")
 const CartGrip=preload("res://scripts/campaign/battery_cart_grip.gd")
+var station_grip=preload("res://scripts/campaign/power_station_grip.gd").new()
 var contact=Contact.new()
 var presented_contact=false
 var glass_part: Node3D
@@ -476,8 +477,8 @@ func update_pose(delta: float,running: bool):
 			var face=model.get_child(0)
 			if is_instance_valid(chapter) and chapter.active:
 				preload("res://scripts/campaign/five_day_charge_panel.gd").readout(face,chapter.public)
-			var basis=Basis.from_euler(Vector3(.14,-.03,-.075))*Basis(Vector3.UP,PI)
-			model.transform=Transform3D(basis,Vector3(.303,-.198,-.71)+shift+lower)
+			model.transform=station_grip.pose(self,chapter,model,shift,lower,stow)
+			continue
 		if model.visible and Props.BUNDLES.has(key):
 			var pile=key=="dirty_laundry"
 			var pose=Vector3(.20 if pile else .31,-.20,-.055)
@@ -928,7 +929,8 @@ func bind_sleeve(equipment,serving: String="",portion: Node3D=null):
 
 func carry_hand(equipment,key: String,shown: Node3D):
 	prepare_hand(equipment)
-	grip_error=hand.carry(key,shown,player.held_item.lowered)
+	if key=="portable_power": station_grip.hold(self,shown)
+	else: grip_error=hand.carry(key,shown,player.held_item.lowered)
 	player.held_arms.show()
 
 # Sampling the outfit reads mesh and texture data back from the GPU.
