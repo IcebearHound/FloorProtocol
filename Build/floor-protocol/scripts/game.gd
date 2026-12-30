@@ -221,24 +221,6 @@ func _ready():
 	if OS.has_environment("FLOOR_BAKE_MAP"):
 		world.build(); return
 	boot_trace.mark("world")
-	expedition=load("res://scripts/expedition.gd").new()
-	expedition.game=self; expedition.cabinets.game=self
-	add_child(expedition)
-	director=load("res://scripts/night_director.gd").new()
-	director.game=self
-	add_child(director)
-	director.set_process(false)
-	orders=load("res://scripts/work_orders.gd").new()
-	orders.game=self
-	add_child(orders)
-	monsters=load("res://scripts/encounters.gd").new()
-	monsters.game=self
-	add_child(monsters)
-	lockers=load("res://scripts/locker_pressure.gd").new()
-	lockers.game=self; add_child(lockers)
-	monitoring=load("res://scripts/monitor_system.gd").new()
-	monitoring.game=self
-	add_child(monitoring)
 	if has_meta("boot_loader"): await get_meta("boot_loader").step("接通值班广播",88)
 	sound=load("res://scripts/sound.gd").new()
 	sound.game=self
@@ -276,13 +258,10 @@ func _ready():
 	add_child(hud)
 	boot_trace.mark("hud")
 	if has_meta("boot_loader"): await get_meta("boot_loader").step("检查值班设备",94)
-	subway=load("res://scripts/subway.gd").new(); subway.name="Subway"; subway.game=self; add_child(subway)
-	field_devices=load("res://scripts/field_devices.gd").new(); field_devices.game=self; add_child(field_devices)
 	speech=load("res://scripts/speech.gd").new(); speech.name="Speech"; speech.game=self; add_child(speech)
-	reception=load("res://scripts/reception_dialogue.gd").new(); reception.name="ReceptionDialogue"; reception.game=self; add_child(reception)
-	facilities=load("res://scripts/facility_tasks.gd").new(); facilities.game=self; add_child(facilities)
 	guidance=load("res://scripts/task_guidance.gd").new(); guidance.game=self; add_child(guidance)
-	spectator=load("res://scripts/spectator.gd").new(); spectator.game=self; add_child(spectator)
+	# Direct scene boots and explicit test entries keep their synchronous contract.
+	if not has_meta("boot_loader") or not supports_background_loading(): install_round_services()
 	boot_trace.mark("gameplay_services")
 	if has_meta("boot_loader"): await get_meta("boot_loader").step("核对值班记录",96)
 	campaign=load("res://scripts/campaign/chapter_director.gd").new(); campaign.name="Campaign"; campaign.game=self; add_child(campaign)
@@ -838,13 +817,47 @@ func _spawn_player(id: int):
 		local_player=p
 		preview_camera.current=false
 
+# The desk, settings and save chooser never need a floor, cameras or
+# threat systems. The normal loader owns their scripts before we install
+# them; a direct round / network boot can still enter synchronously.
+var round_services_ready=false
+func install_round_services():
+	if round_services_ready: return
+	expedition=load("res://scripts/expedition.gd").new()
+	expedition.game=self; expedition.cabinets.game=self
+	add_child(expedition)
+	director=load("res://scripts/night_director.gd").new()
+	director.game=self
+	add_child(director)
+	director.set_process(false)
+	orders=load("res://scripts/work_orders.gd").new()
+	orders.game=self
+	add_child(orders)
+	monsters=load("res://scripts/encounters.gd").new()
+	monsters.game=self
+	add_child(monsters)
+	lockers=load("res://scripts/locker_pressure.gd").new()
+	lockers.game=self; add_child(lockers)
+	monitoring=load("res://scripts/monitor_system.gd").new()
+	monitoring.game=self
+	add_child(monitoring)
+	subway=load("res://scripts/subway.gd").new(); subway.name="Subway"; subway.game=self; add_child(subway)
+	field_devices=load("res://scripts/field_devices.gd").new(); field_devices.game=self; add_child(field_devices)
+	reception=load("res://scripts/reception_dialogue.gd").new(); reception.name="ReceptionDialogue"; reception.game=self; add_child(reception)
+	facilities=load("res://scripts/facility_tasks.gd").new(); facilities.game=self; add_child(facilities)
+	spectator=load("res://scripts/spectator.gd").new(); spectator.game=self; add_child(spectator)
+	hud.install_monitor()
+	round_services_ready=true
+
 func ensure_facility():
+	install_round_services()
 	# Network round packets and non-menu starts still need a synchronous
 	# entry point. Complete (rather than repeat) any interrupted warmup.
 	while not facility_ready: prepare_facility_step()
 
 func prepare_facility_step():
 	if facility_ready: return
+	install_round_services()
 	match facility_step:
 		0:
 			world.hide()
@@ -859,9 +872,16 @@ func prepare_facility_step():
 	facility_step+=1
 	facility_ready=facility_step==FACILITY_STEPS
 
+# A residential solo round needs the authored spawn/door/relay registry,
+# not a second live level. Never take this shortcut for a network packet.
+func has_floor_registry() -> bool:
+	var floor=world.staged_floor
+	return facility_ready or (is_instance_valid(floor) and floor.binding>floor.Binding.REGISTRY)
+
 func start_round(round_seed: int=0,residential_entry: bool=false,campaign_facility: bool=false):
 	if not authority: return
-	ensure_facility()
+	if not (residential_entry and practice and phase=="menu" and has_floor_registry() and campaign_loading.busy):
+		ensure_facility()
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		multiplayer.multiplayer_peer.refuse_new_connections=false
 	hud.backpack.close(false)
@@ -1989,7 +2009,7 @@ func _finish_rpc(data: Dictionary):
 
 func return_menu():
 	if is_instance_valid(speech): speech.close()
-	reception.finish(false)
+	if is_instance_valid(reception): reception.finish(false)
 	if is_instance_valid(campaign) and campaign.enabled and not campaign.active and is_instance_valid(campaign.facility_story): campaign.facility_story.checkpoint()
 	# Send the departure before unloading the map, which can stall on cold
 	# resources. Keep the roster and peer identity until cleanup is complete.

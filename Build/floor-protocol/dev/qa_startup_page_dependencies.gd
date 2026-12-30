@@ -96,6 +96,16 @@ func queue_checks(failures: Array):
 	if index.queue_geometry(props)!=["model","b","d"] or not writer.scripted_pages.has_all([3,4]):
 		failures.append("Read-ahead must cross gaps without loading a scripted page")
 
+	index.page_centers=PackedVector3Array([Vector3.ZERO,Vector3(2,0,0),Vector3(5,0,0),Vector3(9,0,0)])
+	index.page_slots.assign([PackedInt32Array([0]),PackedInt32Array([1]),PackedInt32Array([2]),PackedInt32Array([3])])
+	index.geometry_prefix=2
+	index.geometry_tail=PackedInt32Array([3])
+	var focus=Vector3(9,0,0)
+	if index.read_order(focus)!=[0,3,2,1] or index.read_order(null)!=[0,1,2,3]:
+		failures.append("Regional priority must keep the shell anchor and a deterministic fallback")
+	if index.queue_geometry(props,focus)!=["a","d","model","b"] or props!=["model"]:
+		failures.append("Nearest scripted pages cannot enter geometry read-ahead")
+
 func page_checks(failures: Array):
 	var writer=preload("res://dev/startup_page_writer.gd")
 	var mesh=triangle()
@@ -115,6 +125,12 @@ func page_checks(failures: Array):
 	first.pieces.assign([a,c]); first.parents.assign([NodePath("A"),NodePath("C")])
 	var second=preload("res://scripts/campaign/neighborhood_package.gd").new()
 	second.pieces.assign([b]); second.parents.assign([NodePath("B")])
+	var reverse=index.page_reader()
+	var pending=reverse.ordered(second,1)
+	var flushed=reverse.ordered(first,0)
+	if not pending or not pending.pieces.is_empty() or not flushed or flushed.pieces!=[a,b,c] or flushed.parents!=[NodePath("A"),NodePath("B"),NodePath("C")]:
+		failures.append("A nearer page must wait for its original parent slots")
+	if reverse.ordered(second,1)!=null: failures.append("A physical page cannot be replayed twice")
 	var stream=index.page_reader()
 	var start=stream.ordered(first,0)
 	var retry=index.page_reader()
@@ -199,6 +215,8 @@ func run():
 		var path="res://assets/prepared/startup_"+renderer+".res"
 		var package=load(path)
 		fitting_checks(package.fitting_patterns,failures,renderer)
+		if package.page_centers.size()!=package.pages.size() or package.page_slots.size()!=package.pages.size():
+			failures.append("Missing regional page index: "+renderer)
 		if package.geometry_prefix<0 or package.geometry_prefix>package.pages.size():
 			failures.append("Invalid geometry prefix: "+renderer)
 		var previous=package.geometry_prefix

@@ -223,6 +223,8 @@ func start(resume: bool=false, recover_facility_entry: bool=false, local_facilit
 			if not game.practice or recover_facility_entry or local_facility_resume.save_path!=model.save_path or local_facility_resume.data.get("stage","")!="facility":
 				game.hud.notify("没有可用的战役存档，或存档版本不兼容。",8); return
 			model.data=local_facility_resume.data
+		elif game.phase=="menu" and game.campaign_loading.busy:
+			if not model.load_entry(game.campaign_loading.archive_reads): game.hud.notify(model.error,8); return
 		elif not model.load_game(): game.hud.notify(model.error,8); return
 		if recover_facility_entry:
 			if not model.can_recover_facility_entry(game.reconnect_token.sha256_text()):
@@ -2645,7 +2647,25 @@ func build_vent_view():
 	var texture=TextureRect.new(); texture.custom_minimum_size=Vector2(820,270); texture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; texture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; texture.texture=vent_view.get_texture(); panel_body.add_child(texture)
 	paragraph("通风格栅外的洗衣间与内门外侧 · 自然观察不耗电。" if Layout.active(self) else "通风格栅外的客厅 · 自然观察不耗电。")
 
+func collect_entry_targets(root: Node):
+	if not root.has_meta("startup_targets"):
+		collect_targets(root); return
+	var live=[]
+	for path in root.get_meta("startup_targets"):
+		var node=root.get_node_or_null(path)
+		if not node:
+			collect_targets(root); return
+		live.append(node)
+	for node in live: bind_target(node)
+	# The cast and any other dynamic roots arrived after the static pages.
+	for i in range(root.get_meta("startup_children"),root.get_child_count()):
+		collect_targets(root.get_child(i))
+
 func collect_targets(n: Node):
+	bind_target(n)
+	for child in n.get_children(): collect_targets(child)
+
+func bind_target(n: Node):
 	if n is Area3D and n.has_meta("campaign_target") and not n.get_meta("door_secondary",false): targets[n.get_meta("campaign_target")]=n
 	if n is Area3D:
 		var radius=4.0
@@ -2659,7 +2679,6 @@ func collect_targets(n: Node):
 		var basis=n.global_basis
 		n.set_meta("reach_basis_scale",Vector3(basis.x.length(),basis.y.length(),basis.z.length()))
 	if n is Node3D and n.get_meta("hinge",false): door_nodes[str(n.get_meta("door_key",n.name))]=n
-	for c in n.get_children(): collect_targets(c)
 
 func create_npc(kind: String):
 	var skins=game.cast.pool("staff")

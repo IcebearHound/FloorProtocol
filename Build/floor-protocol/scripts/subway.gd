@@ -73,7 +73,8 @@ func clear_views():
 		game.world.targets.erase(key)
 		if is_instance_valid(people[key]): people[key].queue_free()
 	people.clear(); seen_cycle=-1; seen_stage=""; travel=0; client_travel=0; doors_amount=0
-	set_enabled(active())
+	# A solo residential round can have the registry without a platform.
+	if is_instance_valid(scene): set_enabled(active())
 
 func reset():
 	game.state["metro"]={"stage":"floor"}

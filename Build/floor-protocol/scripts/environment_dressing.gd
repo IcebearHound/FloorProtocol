@@ -84,12 +84,15 @@ func mark_locker(n: Node):
 	for child in n.get_children(): mark_locker(child)
 
 func upgrade_baked_lockers():
+	# The baked closets are static. Search the floor once, before each rig
+	# adds its own hardware and interactive nodes to the same tree.
+	var closets=world.find_children("Closet","MeshInstance3D",true,false)
 	for key in world.targets.keys():
 		if not key.begins_with("hide_") or lockers.has(key): continue
 		var pos: Vector3=world.targets[key].inside+Vector3(0,0,.10)
 		var nearest: MeshInstance3D
 		var distance=3.0
-		for mesh in world.find_children("Closet","MeshInstance3D",true,false):
+		for mesh in closets:
 			var b: AABB=mesh.global_transform*mesh.mesh.get_aabb()
 			var d=Vector2(b.get_center().x-pos.x,b.get_center().z-pos.z).length()
 			if d<distance: nearest=mesh; distance=d

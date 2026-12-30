@@ -64,10 +64,34 @@ static func restore_legacy_city(map: Node3D):
 	if backdrop: backdrop.set_meta("distance_materials",haze)
 	map.remove_meta("low_city_rows"); map.remove_meta("city_quality")
 
+# The page owns both immutable MultiMeshes (same materials, opposite index
+# tiers). Store paths, not pointers into the baker's temporary scene tree.
+static func bake_city(map: Node3D):
+	prepare_city(map)
+	if not map.has_meta("native_city_rows"): return
+	var paths: Array[NodePath]=[]
+	for row in map.get_meta("native_city_rows"):
+		row[0].set_meta("startup_distance_pair",[row[1],row[2]])
+		paths.append(map.get_path_to(row[0]))
+	map.remove_meta("native_city_rows")
+	map.set_meta("startup_city_paths",paths)
+
+static func restore_city(map: Node3D) -> bool:
+	if not map.has_meta("startup_city_paths"): return false
+	var rows=[]
+	for path in map.get_meta("startup_city_paths"):
+		var node=map.get_node_or_null(path) as MultiMeshInstance3D
+		if not node: return false
+		var pair=node.get_meta("startup_distance_pair",[])
+		if pair.size()!=2 or node.multimesh!=pair[0] or not pair[1] is MultiMesh: return false
+		rows.append([node,pair[0],pair[1]])
+	map.set_meta("native_city_rows",rows)
+	return true
+
 static func prepare_city(map: Node3D):
 	if map.get_meta("layout_revision","")!="huaiyin-v6": return
 	restore_legacy_city(map)
-	if map.has_meta("native_city_rows"): return
+	if map.has_meta("native_city_rows") or restore_city(map): return
 	var rows=[]; var sources=city_sources(map); var instances={}
 	for source in sources:
 		var mesh=city_lod(source)
@@ -82,6 +106,7 @@ static func prepare_city(map: Node3D):
 static func prepare_city_async(map: Node3D,loading,ticket: int) -> bool:
 	if ticket!=loading.generation or not is_instance_valid(map): return false
 	if map.get_meta("layout_revision","")!="huaiyin-v6" or map.has_meta("native_city_rows"): return true
+	if restore_city(map): return true
 	# Build locally; cancellation never installs a partial cache or changes
 	# visible meshes. This runs after static capture, before gameplay input.
 	var rows=[]; var sources=city_sources(map); var instances={}

@@ -232,6 +232,11 @@ func complete_crossing(ticket: int,place: String):
 			await get_tree().process_frame
 	elif place=="intake":
 		if timing: timing.mark("settle")
+		# The existing covered street -> intake transition is the last safe
+		# boundary before the lift. No construction during a playable tick.
+		if not game.facility_ready:
+			if not await finish_intake_floor(ticket): return
+			if timing: timing.mark("facility")
 		await finish_sensors(ticket)
 		if ticket!=generation: return
 		if timing: timing.mark("sensors")
@@ -348,8 +353,23 @@ func select_save_path(path: String):
 		activation_previous.model.save_path=path
 	game.campaign.model.save_path=path
 
+# Only a priority hint. The authoritative pose still goes through migration,
+# a physics sync and the normal collision / refuge checks on activation.
+var entry_focus: Variant=null
+func focus_for(saved) -> Variant:
+	if saved==null or saved.data.get("stage","")!="home": return null
+	var member=saved.data.get("members",{}).get(game.reconnect_token.sha256_text(),{})
+	var point=member.get("position",[])
+	if member.get("stage","")!="home" or not point is Array or point.size()!=3: return null
+	for value in point:
+		if not (value is float or value is int) or not is_finite(float(value)): return null
+	return Vector3(point[0],point[1],point[2])-game.campaign.ORIGIN
+
+# Scoped to the chooser/entry, never a persistent copy of a player's save.
+var archive_reads={}
 func resume_reader():
 	var saved=game.campaign.State.new()
+	saved.entry_reads=archive_reads
 	saved.save_path=game.campaign.model.save_path
 	return saved
 
@@ -368,7 +388,10 @@ func startup(force_residential: bool=false) -> bool:
 	if not force_residential:
 		# The menu only predicts where Continue will land. The button still validates the actual save.
 		var saved=resume_reader()
-		if saved.load_game() and (saved.data.stage in RECEPTION or saved.data.stage in ["facility","complete"]): return false
+		entry_focus=null
+		if saved.load_game():
+			if saved.data.stage in RECEPTION or saved.data.stage in ["facility","complete"]: return false
+			entry_focus=focus_for(saved)
 	generation+=1
 	var ticket=generation
 	integrated_pipelines=not Cache.recording and background_pipelines() and RenderingServer.get_video_adapter_type()==RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
@@ -499,7 +522,7 @@ func prepare_runtime(ticket: int) -> bool:
 			elif resources.has(startup_package_path):
 				# The first script in RUNTIME owns the page type. Nothing
 				# with an attached script may race the story compiler.
-				imports=resources[startup_package_path].queue_geometry(imports)
+				imports=resources[startup_package_path].queue_geometry(imports,entry_focus)
 				queued_geometry=true
 		# On a source build the gardens and outbuildings cost much more
 		# than small props. Stream them alongside the story, only after the
@@ -517,6 +540,8 @@ func prepare_runtime(ticket: int) -> bool:
 		push_error("Failed to load gameplay script: "+job.fault)
 		finish(false); game.hud.notify("读取故事内容失败，请检查游戏文件。",8); return false
 	if not pending.is_empty() and not await read_resources([pending],ticket): return false
+	if ticket!=generation: return false
+	game.install_round_services()
 	# Finish the same index request even when the script lane won the race.
 	# Facility/intake-only saves must not read a street index for these props.
 	if preloading:
@@ -631,7 +656,7 @@ func prepare_activation(ticket: int) -> bool:
 	chapter.map=staged; chapter.map_kind="home"; chapter.model=initial; chapter.public=initial.public_view()
 	chapter.targets={}; chapter.door_nodes={}; chapter.cameras={}; chapter.npc=null
 	chapter.wardrobe.c=chapter; chapter.wardrobe.reset()
-	chapter.collect_targets(staged); chapter.compound_gates.setup(chapter)
+	chapter.collect_entry_targets(staged); chapter.compound_gates.setup(chapter)
 	queue_surfaces()
 	await get_tree().process_frame
 	if ticket!=generation: return false
@@ -828,12 +853,15 @@ func warm_startup_map(ticket: int) -> bool:
 		complete=await chapter.home_lighting.warmup(self,ticket,staging_view,lighting_progress)
 	trace.mark("shader_views")
 	if complete and ticket==generation:
-		var camera=Camera3D.new(); camera.far=120
-		staging_parent().add_child(camera)
-		camera.global_position=prepared_map.get_node("Spawn").global_position+Vector3(0,1.67,0)
-		camera.cull_mask|=load("res://scripts/campaign/home_lighting.gd").LAYER
-		complete=await finish_sensors(ticket,camera)
-		if is_instance_valid(camera): camera.free()
+		# A claimed load will submit the real camera immediately. Keep the
+		# speculative thermal preview for idle-menu preparation only.
+		if preloading and not foreground_claimed:
+			var camera=Camera3D.new(); camera.far=120
+			staging_parent().add_child(camera)
+			camera.global_position=prepared_map.get_node("Spawn").global_position+Vector3(0,1.67,0)
+			camera.cull_mask|=load("res://scripts/campaign/home_lighting.gd").LAYER
+			complete=await finish_sensors(ticket,camera)
+			if is_instance_valid(camera): camera.free()
 		# A settings change can supersede the static sampler pass during
 		# the room or sensor draws. Finish that ticket before handoff.
 		while complete and ticket==generation and game.render_quality_ticket!=null and not game.render_quality_ticket.done:
@@ -894,12 +922,14 @@ func begin(resume: bool=false):
 			# a member or write the save. Lobby boots still use the shared round.
 			if preloading or startup_complete: cancel()
 			game.authority=true; game.practice=true
+			archive_reads.clear()
 			game.campaign.apply_completed_result(saved.data)
 			game.phase="result"; game.hud.show_result()
 			return
 		if saved.data.stage in RECEPTION: path=SCENES[1]
 		facility=saved.data.stage=="facility"
 		resume_prepared=not facility and path==SCENES[0] and saved.FiveDay.active(saved.public_view())
+	entry_focus=focus_for(saved)
 	if (facility or path!=SCENES[0]) and (preloading or startup_complete):
 		# A different slot may have started a speculative street. Invalidate
 		# its callbacks now; drain its reads below before binding this save.
@@ -1071,11 +1101,46 @@ func prepare_entry_session(ticket: int,restoring_facility: bool=false) -> bool:
 	progress.value=maxf(progress.value,98.)
 	await get_tree().process_frame
 	if ticket!=generation: return false
-	# Binding is incremental, but the main viewport is paused. Submit each
-	# completed facility batch before the roster and close-up view arrive.
+	# Shared room packets, headless hosts, direct boots and the offline
+	# material collector still need a complete facility before the roster.
+	var home_only=not restoring_facility and plate.destination=="home" and game.phase=="menu" and game.startup_preparation_allowed() and RenderingServer.render_loop_enabled and not Cache.recording
+	if not await bind_floor(ticket,home_only): return false
+	caption.text="交接钥匙" if plate.destination=="home" else "同步人员与任务"
+	progress.value=99
+	return true
+
+func finish_intake_floor(ticket: int) -> bool:
+	var own_view=not is_instance_valid(staging_view)
+	if not await bind_floor(ticket,false): return false
+	# These departments were not present during the residential sampler
+	# pass. Finish the new branch only, without interrupting a settings job.
+	while ticket==generation and game.render_quality_ticket!=null and not game.render_quality_ticket.done:
+		await get_tree().process_frame
+	if ticket!=generation: return false
+	var quality=game.DeferredQuality.scene_deferred(game.world,game.graphics_quality,5000,game.graphics_detail)
+	quality.material_batch.connect(queue_surfaces)
+	while ticket==generation and not quality.done: await get_tree().process_frame
+	quality.material_batch.disconnect(queue_surfaces)
+	if ticket!=generation:
+		quality.cancel()
+		return false
+	if background_pipelines():
+		queue_surfaces()
+		await get_tree().process_frame
+		if ticket!=generation: return false
+		await drain_materials(ticket,"intake")
+	if ticket!=generation: return false
+	if own_view and is_instance_valid(staging_view):
+		staging_view.queue_free(); staging_view=null
+	return true
+
+func bind_floor(ticket: int,registry_only: bool) -> bool:
+	# Resume at the last completed binding, including after cancellation.
+	# A source-only floor has no intermediate registry and binds as before.
 	var submit_facility=not game.facility_ready and background_pipelines() and not Cache.recording
 	if submit_facility: staging_parent()
-	while not game.facility_ready:
+	while ticket==generation and not game.facility_ready:
+		if registry_only and game.has_floor_registry(): break
 		# Only a staged scene needs incremental binding. Keep the synchronous
 		# build path for maps without a baked floor and for direct round boots.
 		var staged=game.world.staged_floor
@@ -1083,15 +1148,14 @@ func prepare_entry_session(ticket: int,restoring_facility: bool=false) -> bool:
 		var trace=preload("res://scripts/campaign/loading_trace.gd").new("entry_facility")
 		if not is_instance_valid(staged) or staged.bind_step(game.world,FRAME_BUDGET_US):
 			game.prepare_facility_step()
-			if submit_facility: queue_surfaces()
+		if submit_facility: queue_surfaces()
 		trace.mark(facility_slice)
-		progress.value=maxf(progress.value,98.+.9*game.facility_step/game.FACILITY_STEPS)
+		if not plate.transferring: progress.value=maxf(progress.value,98.+.9*game.facility_step/game.FACILITY_STEPS)
 		await get_tree().process_frame
 		if ticket!=generation: return false
 	facility_slice=""
-	caption.text="交接钥匙" if plate.destination=="home" else "同步人员与任务"
-	progress.value=99
-	return true
+	return ticket==generation
+
 # The desk already streamed the floor on a normal launch. Let its single
 # resource reader move on to props while the main thread paints icons, but
 # join both before touching a map. A retry gets a new, ticket-local pass.
@@ -1455,7 +1519,9 @@ func prepare_neighborhood(ticket: int):
 	if ticket!=generation: return
 	if not startup_package_path.is_empty() and not package.pages.is_empty():
 		assembly_budget_start=Time.get_ticks_usec()
-		var page_paths=Array(package.pages)
+		var order=package.read_order(entry_focus)
+		var page_paths=[]
+		for number in order: page_paths.append(package.pages[number])
 		var reader=package.page_reader(prepared_map)
 		var ahead=0
 		for page_index in page_paths.size():
@@ -1481,7 +1547,7 @@ func prepare_neighborhood(ticket: int):
 			caption.text="槐荫里 · 街道"
 			# The file groups shared geometry; restore the authored order
 			# before replaying the parent slots checked during the bake.
-			var page=reader.ordered(resources[page_paths[page_index]],page_index)
+			var page=reader.ordered(resources[page_paths[page_index]],order[page_index])
 			if not page:
 				push_error("Invalid startup page order: "+page_paths[page_index])
 				finish(false); game.hud.notify("街区场景不完整，请重新入住。",8); return
@@ -1752,6 +1818,7 @@ func finish(playing: bool,keep_prepared: bool=false):
 	if background_only: hide(); return
 	busy=false; game.ui_block=false
 	if playing:
+		archive_reads.clear()
 		progress.value=100
 		if game.campaign.active:
 			game.campaign.refresh_loaded_hud()

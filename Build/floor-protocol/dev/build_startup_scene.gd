@@ -65,13 +65,18 @@ func free_partition_sources():
 	var cleanup=sizes.keys(); sizes.clear(); locals.clear()
 	for node in cleanup:
 		if is_instance_valid(node) and not node.get_parent(): node.free()
-func split(node: Node,parent: NodePath):
+func split(node: Node,parent: NodePath,frame: Transform3D=Transform3D.IDENTITY):
+	# No tree, camera or player pose is needed to partition a static copy.
+	if node is Node3D: frame=node.transform if node.top_level else frame*node.transform
+	var center=frame.origin
+	if node is MeshInstance3D and node.mesh: center=frame*node.get_aabb().get_center()
+	package.piece_centers.append(center)
 	var children=[]
 	if sizes[node]>preload("res://scripts/campaign/incremental_scene.gd").NATIVE_LIMIT and node.get_script()==null and not locals[node]:
 		children=node.get_children()
 		for child in children: node.remove_child(child)
 	package.pieces.append(pack(node)); package.parents.append(parent)
-	for child in children: split(child,NodePath(str(parent)+"/"+str(node.name)))
+	for child in children: split(child,NodePath(str(parent)+"/"+str(node.name)),frame)
 func snapshot(node: Node,path: String,out: Dictionary):
 	var fields={}
 	for property in node.get_property_list():
@@ -130,12 +135,33 @@ func capture(map: Node3D):
 	pending_static_capture=pack(map)
 	preload("res://scripts/campaign/vent_geometry_cut.gd").record_startup=true
 	print("STARTUP_BAKE deferred_static_data=true")
+# Relative paths are resolved against each fresh instance. Keep the exact
+# authored traversal order, including hinges without a campaign_target.
+func index_bindings(copy: Node3D):
+	var targets: Array[NodePath]=[]
+	for node in copy.find_children("*","Node3D",true,false):
+		if node is Area3D or node.get_meta("hinge",false): targets.append(copy.get_path_to(node))
+	copy.set_meta("startup_targets",targets)
+	copy.set_meta("startup_children",copy.get_child_count())
+	var visual=copy.get_node("Buildings/A02")
+	var bulbs: Array[NodePath]=[]
+	var panels: Array[NodePath]=[]
+	for mesh in visual.find_children("*","MeshInstance3D",true,false):
+		var id=str(mesh.get_meta("source_node",mesh.name))
+		if id.begins_with("Focus_"): bulbs.append(visual.get_path_to(mesh))
+		if id.begins_with("Light_switch"): panels.append(visual.get_path_to(mesh))
+	visual.set_meta("startup_bulbs",bulbs)
+	visual.set_meta("startup_panels",panels)
+	print("STARTUP_BINDINGS targets=",targets.size()," bulbs=",bulbs.size()," switches=",panels.size()," distance_pairs=",copy.get_meta("startup_city_paths",[]).size())
+
 func partition_copy(copy: Node3D):
 	for path in copy.get_meta("prepared_residents",[]):
 		var resident=copy.get_node_or_null(path)
 		if resident: resident.free()
 	copy.remove_meta("prepared_residents")
 	copy.process_mode=Node.PROCESS_MODE_INHERIT; copy.show()
+	preload("res://scripts/campaign/huaiyin_render_budget.gd").bake_city(copy)
+	index_bindings(copy)
 	package=preload("res://scripts/campaign/startup_scene_data.gd").new()
 	package.source_nodes=scan(copy)
 	if invalid_storage:

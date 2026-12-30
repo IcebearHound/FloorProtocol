@@ -510,6 +510,16 @@ func _decode(bytes: PackedByteArray) -> Dictionary:
 	if parsed.get("checkpoint") is Dictionary: lift.recover_inactive_legacy_stop(parsed.checkpoint)
 	return parsed if valid(parsed) else {}
 
+# Menu previews, Continue and final binding share a bounded decoded snapshot.
+# Always reopen the primary before the backup. Compare actual bytes: saves
+# can be replaced within one filesystem clock tick or by another process.
+var entry_reads: Variant=null
+func load_entry(cache: Dictionary) -> bool:
+	entry_reads=cache
+	var loaded=load_game()
+	entry_reads=null
+	return loaded
+
 func load_game(path: String="") -> bool:
 	finish_hand()
 	if path.is_empty(): path=save_path
@@ -518,13 +528,23 @@ func load_game(path: String="") -> bool:
 	for candidate in [path,path+".bak"]:
 		if not FileAccess.file_exists(candidate): continue
 		var bytes=FileAccess.get_file_as_bytes(candidate)
-		var parsed=_decode(bytes)
-		if parsed.is_empty(): continue
+		var prior=entry_reads.get(candidate) if entry_reads!=null else null
+		var snapshot: Dictionary
+		if prior!=null and prior.bytes==bytes:
+			# The live chapter mutates inventory and member poses on bind.
+			snapshot=prior.snapshot.duplicate(true)
+		else:
+			var parsed=_decode(bytes)
+			if parsed.is_empty(): continue
+			snapshot=normalize_json(parsed)
+			if entry_reads!=null:
+				if entry_reads.size()>=6 and not entry_reads.has(candidate): entry_reads.clear()
+				entry_reads[candidate]={"bytes":bytes,"snapshot":snapshot.duplicate(true)}
 		if path==save_path: deposit={}
 		loaded_backup=candidate!=path
 		if not loaded_backup: _written_primary=bytes
 		error=""
-		data=normalize_json(parsed)
+		data=snapshot
 		watch_link={}
 		# Later-day saves retain their previous torch as an owned inventory item.
 		if int(data.day)>1 and not data.supplies.has("flashlight"): data.supplies["flashlight"]=1

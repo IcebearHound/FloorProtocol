@@ -21,6 +21,7 @@ var juxin=preload("res://scripts/campaign/phone_juxin.gd").new()
 var lock=preload("res://scripts/campaign/phone_lock.gd").new()
 var exchange=preload("res://scripts/campaign/phone_exchange.gd").new()
 var app_icons={}
+var handset_profile=[]
 var debug_money: Label
 var debug_count: Label
 var debug_receipt: Label
@@ -241,6 +242,11 @@ func warmup(loading,ticket: int,quiet: bool=false):
 	if app_icons.is_empty():
 		for app in APPS: app_icons[app[0]]=apps.Glass.glyph(app[0],true)
 	if DisplayServer.get_name()=="headless": return
+	# Catalog holes and the current backpack are always checked above.
+	# Only the unchanged handset's offscreen glyph draw is redundant.
+	var profile=[device.get_instance_id() if is_instance_valid(device) else 0,glass.default_font,
+		c.game.graphics_quality,c.game.graphics_detail.duplicate(),app_icons.duplicate()]
+	if profile==handset_profile: return
 	var surface: SubViewport
 	if quiet:
 		surface=SubViewport.new(); surface.size=Vector2i(900,180); surface.render_target_update_mode=SubViewport.UPDATE_ONCE; chapter.add_child(surface)
@@ -259,6 +265,7 @@ func warmup(loading,ticket: int,quiet: bool=false):
 	layer.queue_free()
 	if is_instance_valid(surface): surface.queue_free()
 	if ticket!=loading.generation: return
+	handset_profile=profile
 
 # The first object on the left is a real, lit 3D model. Prime that one
 # viewport once behind the load curtain, without opening the bag, writing

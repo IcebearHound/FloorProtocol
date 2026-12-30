@@ -17,7 +17,23 @@ const FACILITY_TYPES=[
 # first: only once both are resident can the loader stream street pages.
 # editable_floor owns safe07_plant; facility_story owns the transfer print,
 # intake band and ward fittings. Their desk callers only need them in play.
-const SHARED=["res://scripts/campaign/startup_scene_data.gd"]+FACILITY_TYPES+[
+# Only the menu's common reader and entry routes load these services.
+const ROUND_SERVICES=[
+	"res://scripts/expedition.gd",
+	"res://scripts/night_director.gd",
+	"res://scripts/work_orders.gd",
+	"res://scripts/encounters.gd",
+	"res://scripts/locker_pressure.gd",
+	"res://scripts/monitor_system.gd",
+	"res://scripts/subway.gd",
+	"res://scripts/field_devices.gd",
+	"res://scripts/reception_dialogue.gd",
+	"res://scripts/facility_tasks.gd",
+	"res://scripts/spectator.gd",
+	"res://scripts/monitor_panel.gd",
+	"res://scripts/surveillance.gd",
+]
+const SHARED=["res://scripts/campaign/startup_scene_data.gd"]+FACILITY_TYPES+ROUND_SERVICES+[
 	"res://scripts/campaign/incremental_scene.gd",
 	"res://scripts/campaign/startup_scene_cache.gd",
 	"res://scripts/menu_resource_indicator.gd",

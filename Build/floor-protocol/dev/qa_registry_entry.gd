@@ -232,6 +232,7 @@ func run():
 	game.pointer=MenuPointer.new(); game.pointer.game=game
 	await process_frame
 	check(game.campaign._five_day==null and game.campaign._home_lighting==null and not game.campaign.active,"first menu frame does not construct the campaign or lighting")
+	check(not game.round_services_ready and not is_instance_valid(game.hud.monitor_panel),"first desk frame does not need round services or monitors")
 	check(loader.preloading and not loader.foreground_claimed,"menu owns one background job")
 	var ticket=loader.generation
 	var button=game.menu_stage.buttons.get("new")
@@ -400,7 +401,10 @@ func enter(loader,ticket: int,at: int):
 		check(not loader.startup_package_path.is_empty() and c.map.get_meta("prepared_runtime_layout",false),"paged map consumed")
 		check(not early_source and not loader.resources.has(loader.PACKAGE),"prepared pages never request the source shell")
 		check(observed_heat and c.handbook.phone.camera_app.thermal_scene.prepared,"thermal map bound")
-		check(ready_floor and cuts.cache_misses==misses and game.world.dressing.lockers.size()==5,"five floor lockers use prepared geometry")
+		check(ready_floor and cuts.cache_misses==misses and game.has_floor_registry(),"spawn and relay registry does not recut geometry")
+		check(game.round_services_ready and is_instance_valid(game.hud.monitor_panel),"round services are ready before input")
+		if ResourceLoader.exists(loader.FLOOR):
+			check(not game.facility_ready and game.world.dressing.lockers.is_empty(),"solo home leaves facility joinery to the covered transfer")
 		check(shift and protected,"round binding and final sensor frame remain behind the curtain")
 		if RenderingServer.get_current_rendering_method()=="forward_plus":
 			var quality=game.render_quality_ticket

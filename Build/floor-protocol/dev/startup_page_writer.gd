@@ -100,6 +100,37 @@ static func affinity(scene: PackedScene):
 		if not geometry and (item is ArrayMesh or item is Shape3D): geometry=item
 	return geometry
 
+# Keep neighboring pieces on disk together. Coalesce small fringe cells,
+# and keep the original slot numbers so the tree never depends on the read order.
+static func regional_layout(package) -> Array[PackedInt32Array]:
+	var cells={}
+	for slot in package.pieces.size():
+		var p=package.piece_centers[slot]
+		var cell=Vector2i(floori(p.x/48.),floori(p.z/48.))
+		cells.get_or_add(cell,[]).append(slot)
+	var layout: Array[PackedInt32Array]=[]
+	var cluster=[]
+	for cell in cells:
+		cluster.append_array(cells[cell])
+		if cluster.size()>=PAGE_SIZE/4:
+			append_region(package,cluster,layout)
+			cluster=[]
+	if not cluster.is_empty(): append_region(package,cluster,layout)
+	return layout
+
+static func append_region(package,cluster: Array,layout: Array[PackedInt32Array]):
+	var local=[]
+	for slot in cluster: local.append(package.pieces[slot])
+	for batch in page_layout(local):
+		var slots=PackedInt32Array()
+		var center=Vector3.ZERO
+		for i in batch:
+			var slot=cluster[i]
+			slots.append(slot)
+			center+=package.piece_centers[slot]
+		layout.append(slots)
+		package.page_centers.append(center/slots.size())
+
 static func page_layout(pieces: Array) -> Array[PackedInt32Array]:
 	# A Dictionary preserves first encounter order. Matching by resource
 	# identity (not by name or dimensions) can't merge distinct geometry.
@@ -189,7 +220,7 @@ func write(package,path: String,can_publish: Callable=Callable()) -> Dictionary:
 	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(directory)) or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))!=OK:
 		push_error("Cannot create startup page directory: "+directory); return {}
 	for value in [package.shell,package.motion_libraries,package.cast_profiles,package.geometry_cuts,package.geometry_inputs,package.fitting_patterns,package.entry_props]: collect(value,-1)
-	package.page_slots=page_layout(package.pieces)
+	package.page_slots=regional_layout(package) if package.piece_centers.size()==package.pieces.size() else page_layout(package.pieces)
 	for number in package.page_slots.size():
 		for i in package.page_slots[number]: collect(package.pieces[i],number)
 	package.geometry_prefix=package.page_slots.size() if first_scripted_page<0 else first_scripted_page

@@ -286,7 +286,7 @@ func tick(_delta: float):
 		elif mark.target!="" and not tasks(mark.ch).any(func(job): return job.key==mark.target): s.monitor_marks.erase(id)
 
 func _process(delta):
-	if game.phase!="playing": return
+	if game.phase!="playing" or not game.facility_ready: return
 	if round_seed!=game.state.get("seed",-1):
 		round_seed=game.state.get("seed",-1); cache.clear(); status_sound=""
 	sample_clock+=delta

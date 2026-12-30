@@ -17,10 +17,8 @@ const ROOM="res://scenes/night_registry_menu.tscn"
 const SOUND="res://scripts/sound.gd"
 const SCRIPTS=[
 	SOUND, "res://scripts/campaign/loading_screen.gd", MAIN,
-	"res://scripts/world.gd", "res://scripts/expedition.gd",
-	"res://scripts/night_director.gd", "res://scripts/work_orders.gd",
-	"res://scripts/encounters.gd", "res://scripts/locker_pressure.gd",
-	"res://scripts/monitor_system.gd", "res://scripts/menu_anomalies.gd",
+	"res://scripts/world.gd",
+	"res://scripts/menu_anomalies.gd",
 	"res://scripts/menu_stage.gd", "res://scripts/settings_ui.gd"
 ]
 const SERVICES=[
@@ -29,11 +27,10 @@ const SERVICES=[
 	"res://scripts/campaign/nutrition_rules.gd", "res://scripts/campaign/household_tasks.gd",
 	"res://scripts/campaign/five_day_delivery.gd", "res://scripts/campaign/domestic.gd",
 	"res://scripts/campaign/safe07_intake.gd", "res://scripts/campaign/campaign_state.gd",
-	"res://scripts/hud.gd", "res://scripts/monitor_panel.gd",
-	"res://scripts/surveillance.gd", "res://scripts/subway.gd", "res://scripts/field_devices.gd",
-	"res://scripts/speech.gd", "res://scripts/reception_dialogue.gd",
-	"res://scripts/facility_tasks.gd", "res://scripts/task_guidance.gd",
-	"res://scripts/spectator.gd", "res://scripts/campaign/survival.gd",
+	"res://scripts/hud.gd",
+	"res://scripts/speech.gd",
+	"res://scripts/task_guidance.gd",
+	"res://scripts/campaign/survival.gd",
 	"res://scripts/campaign/nutrition_view.gd", "res://scripts/campaign/campaign_inventory.gd",
 	"res://scripts/campaign/item_introduction.gd", "res://scripts/campaign/scene_actions.gd",
 	"res://scripts/campaign/phone_facility.gd",

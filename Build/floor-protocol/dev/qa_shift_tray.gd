@@ -59,10 +59,16 @@ func run():
 	if reader.data.stage=="home":
 		check(Files.scan(game)[0].chapter=="第 %d 天"%int(reader.data.day),"the cover date follows the saved calendar, including after midnight")
 	var disk=reader.data.seed
+	var snapshots={}
+	var probe=c.State.new()
+	probe.save_path=base
+	check(probe.load_entry(snapshots) and snapshots.has(base),"entry records a successful decode")
+	probe.data.seed+=1
+	check(probe.load_entry(snapshots) and probe.data.seed==disk and probe.entry_reads==null,"live edits cannot change a cached save")
 	var broken=cases[2]
 	if not reader.save_game(broken+".bak"): missing("seed backup");return
 	damage(broken)
-	var recover=c.State.new()
+	var recover=game.campaign_loading.resume_reader()
 	check(recover.load_game(broken) and recover.loaded_backup and recover.data.seed==disk,"truncated primary falls back to the valid copy")
 	var safe=Files.imprint(broken)[1]
 	recover.data.seed+=3
@@ -71,6 +77,7 @@ func run():
 	var intact=Files.imprint(broken)[0]
 	check(reader.save_game(broken) and Files.imprint(broken)[1]==intact,"ordinary rotation resumes after repair")
 	damage(broken);damage(broken+".bak")
+	check(not recover.load_game(broken),"damaged primary and backup cannot reuse the last valid bytes")
 	Menu.sync_resume(desk)
 	await create_timer(.53).timeout
 	await click(desk.buttons.new); await create_timer(.65).timeout

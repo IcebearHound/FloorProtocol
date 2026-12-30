@@ -71,6 +71,11 @@ func _ready():
 	get_viewport().size_changed.connect(fit_canvas)
 	interaction_indicator=preload("res://scripts/interaction_indicator.gd").new()
 	canvas.add_child(interaction_indicator)
+	if not game.has_meta("boot_loader") or not game.supports_background_loading(): install_monitor()
+	show_menu()
+
+func install_monitor():
+	if is_instance_valid(monitor_panel): return
 	monitor_panel=load("res://scripts/monitor_panel.gd").new()
 	monitor_panel.game=game
 	monitor_panel.position=Vector2(48,132)
@@ -78,7 +83,6 @@ func _ready():
 	monitor_panel.visible=false
 	canvas.add_child(monitor_panel)
 	feed=monitor_panel.feed
-	show_menu()
 
 func style(color: Color,border: Color=Color.TRANSPARENT) -> StyleBoxFlat:
 	var s=StyleBoxFlat.new()
@@ -430,10 +434,11 @@ func _process(_delta):
 		rules_visible=false
 		rules_until=0
 	var p=game.local_player
-	monitor_panel.visible=game.phase=="playing" and is_instance_valid(p) and p.monitor and modal=="" and not (is_instance_valid(game.campaign) and game.campaign.enabled) and not p.captured and p.death_until<=game.state.get("elapsed",0)
-	feed.visible=monitor_panel.visible and not monitor_panel.radar_mode
-	monitor_panel.radar.visible=monitor_panel.visible and monitor_panel.radar_mode
-	if monitor_panel.visible: feed.channel=p.channel
+	if is_instance_valid(monitor_panel):
+		monitor_panel.visible=game.phase=="playing" and is_instance_valid(p) and p.monitor and modal=="" and not (is_instance_valid(game.campaign) and game.campaign.enabled) and not p.captured and p.death_until<=game.state.get("elapsed",0)
+		feed.visible=monitor_panel.visible and not monitor_panel.radar_mode
+		monitor_panel.radar.visible=monitor_panel.visible and monitor_panel.radar_mode
+		if monitor_panel.visible: feed.channel=p.channel
 	game.pointer.refresh()
 	canvas.queue_redraw()
 
@@ -532,7 +537,7 @@ func _draw():
 	var phone_up=game.phase=="playing" and is_instance_valid(game.campaign) and game.campaign.enabled and is_instance_valid(game.campaign.panel) and game.campaign.panel.visible
 	if now<notice_until and modal!=CAMPAIGN_OVERWRITE and not phone_up and not (game.phase=="playing" and is_instance_valid(game.reception) and game.reception.talking):
 		var y=98 if game.phase=="playing" else 31
-		if monitor_panel.visible: y=31
+		if is_instance_valid(monitor_panel) and monitor_panel.visible: y=31
 		elif rules_visible and preload("res://scripts/shift_log.gd").standalone(game): y=744
 		if game.phase=="playing" and is_instance_valid(game.campaign) and game.campaign.enabled and not game.campaign.active and is_instance_valid(game.local_player) and game.local_player.monitor: y=22
 		var width=564.

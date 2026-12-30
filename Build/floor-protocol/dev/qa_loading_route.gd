@@ -67,6 +67,18 @@ func run():
 	else:
 		phase="continue_"+saved
 		await resume_route(loader,saved)
+		if saved=="home" and "--repeat-home" in OS.get_cmdline_user_args() and failures.is_empty():
+			var lighting=game.campaign.home_lighting
+			check(lighting.warmup_draws==8 and lighting.reused_views==0,"first entry presents every light state")
+			phase="repeat_home"; last_value=-1.
+			game.return_menu()
+			await process_frame
+			await resume_route(loader,saved)
+			lighting=game.campaign.home_lighting
+			check(lighting.warmup_draws+lighting.reused_views==8 and lighting.warmed_map_id==lighting.map_id and not lighting.entry_pending,"second home has a complete warmup before control")
+			if lighting.reused_views:
+				check(not loader.startup_package_path.is_empty() and loader.background_pipelines() and lighting.warmup_draws==2,"reuse still draws the two real entrance states")
+			print("LOAD_METRICS repeat_home drawn=",lighting.warmup_draws," reused=",lighting.reused_views)
 	report()
 	print("TRAVEL_RESULT ",JSON.stringify(failures))
 	game.request_quit()
@@ -76,6 +88,11 @@ func verify_fittings(loader,map: Node3D):
 	if not index or index.fitting_patterns.is_empty():
 		check(not prepared and loader.fitting_patterns.has("elapsed_us"),"source or legacy route completed the CPU job")
 		return
+	if prepared:
+		check(not map.get_meta("startup_targets",[]).is_empty() and map.has_meta("startup_children"),"street has the offline interaction index")
+		var visual=map.get_node("Buildings/A02")
+		check(not visual.get_meta("startup_bulbs",[]).is_empty() and not visual.get_meta("startup_panels",[]).is_empty(),"fixtures have baked paths")
+		check(map.has_meta("startup_city_paths") and map.get_meta("startup_city_paths",[]).size()==map.get_meta("native_city_rows",[]).size(),"distance tiers restored from the street")
 	var patterns=index.fitting_patterns
 	check(not index.parent_slots.is_empty() and loader.incremental_scene.native_scenes>=index.parent_slots.size(),"native street replay completed")
 	check(loader.pattern_task<0 and is_same(patterns,loader.fitting_patterns),"prepared street uses the index without a pattern worker")
@@ -138,12 +155,13 @@ func resume_route(loader,saved: String):
 		verify_fittings(loader,c.map)
 		# A shorter curtain is not useful if the first live frames inherit
 		# the compiler stall. Keep this separate from click-to-control.
-		phase="resumed_living_room"
+		phase="repeat_living_room" if phase=="repeat_home" else "resumed_living_room"
 		var before=pipelines()
 		for i in 90: await RenderingServer.frame_post_draw
 		var delta=pipelines()
 		for key in delta: delta[key]-=before[key]
 		print("LOAD_METRICS resumed_pipelines ",JSON.stringify(delta))
+		verify_residential_boundary(loader)
 		return
 	check(loader.startup_package_path.is_empty() and not loader.resources.keys().any(func(path): return "/page_" in path),"no residential pages requested")
 	if place=="intake":
@@ -179,6 +197,11 @@ func resume_route(loader,saved: String):
 		await loader.drain_requests()
 		check(not FileAccess.file_exists(other) and not c.active and not game.ui_block,"the new volume was only staged")
 
+func verify_residential_boundary(loader):
+	if not ResourceLoader.exists(loader.FLOOR): return
+	var floor=game.world.staged_floor
+	check(game.has_floor_registry() and not game.facility_ready and is_instance_valid(floor) and floor.binding==floor.Binding.LOCKERS,"no hidden facility construction during play")
+
 func route(loader):
 	var c=game.campaign
 	var deadline=Time.get_ticks_msec()+240000
@@ -195,7 +218,10 @@ func route(loader):
 	verify_fittings(loader,c.map)
 	phase="living_room"
 	for i in 90: await RenderingServer.frame_post_draw
+	verify_residential_boundary(loader)
 	phase="intake"
+	var cuts=preload("res://scripts/campaign/vent_geometry_cut.gd")
+	var misses=cuts.cache_misses
 	var old=weakref(c.map)
 	var at=Time.get_ticks_usec()
 	c.model.transition("intake")
@@ -203,7 +229,10 @@ func route(loader):
 	print("TRAVEL_COMMIT ",phase," ms=",(Time.get_ticks_usec()-at)/1000.)
 	await settle(loader)
 	if not check(not old.get_ref() and c.map_kind=="intake" and c.safe07.enabled() and c.targets.has("register") and not game.ui_block,"reception reachable after train handoff"): return
-	if prepared: check(c.handbook.phone.camera_app.source_roots[0]==c.map,"reception camera rebound to the new map")
+	check(game.facility_ready and not is_instance_valid(game.world.staged_floor),"the transfer completes facility binding before input")
+	if prepared:
+		check(c.handbook.phone.camera_app.source_roots[0]==c.map,"reception camera rebound to the new map")
+		check(cuts.cache_misses==misses and game.world.dressing.lockers.size()==5,"five floor lockers use prepared geometry")
 	c.update_stage()
 	check(not loader.busy and not loader.visible,"ordinary updates on the same map have no curtain")
 	phase="reception"

@@ -11,6 +11,9 @@ extends "res://scripts/campaign/neighborhood_package.gd"
 # identify more geometry that is safe to read while scripts compile.
 @export var geometry_prefix=-1
 @export var geometry_tail: PackedInt32Array=[]
+# Only store one map-local centroid per page. The builder drops per-piece positions.
+var piece_centers=PackedVector3Array()
+@export var page_centers: PackedVector3Array=[]
 
 # For each physical page, store the original slot of each packed scene.
 # Readers are per loading attempt: cancelling one cannot affect a retry.
@@ -22,6 +25,7 @@ extends "res://scripts/campaign/neighborhood_package.gd"
 class PageReader:
 	var index
 	var next=0
+	var received={}
 	# Slots are dense and known at bake time. Avoid allocating a dictionary
 	# entry and a [scene, parent] pair for every piece in the street.
 	var pieces: Array[PackedScene]=[]
@@ -40,6 +44,8 @@ class PageReader:
 		if not page or page.parents.size()!=page.pieces.size(): return null
 		if index.page_slots.is_empty(): return page if index.parent_slots.is_empty() else null
 		if index.page_slots.size()!=index.pages.size(): return null
+		if number<0 or number>=index.pages.size() or received.has(number): return null
+		received[number]=true
 		if not index.parent_slots.is_empty() and index.parent_slots.size()!=pieces.size(): return null
 		var slots=index.page_slots[number]
 		if slots.size()!=page.pieces.size(): return null
@@ -50,7 +56,7 @@ class PageReader:
 			if mounted.is_empty(): parents[slot]=page.parents[i]
 		var start=next
 		while next<pieces.size() and pieces[next]!=null: next+=1
-		if number==index.pages.size()-1 and next!=pieces.size(): return null
+		if received.size()==index.pages.size() and next!=pieces.size(): return null
 		var ready=preload("res://scripts/campaign/neighborhood_package.gd").new()
 		ready.pieces=pieces.slice(start,next)
 		if mounted.is_empty(): ready.parents=parents.slice(start,next)
@@ -72,15 +78,35 @@ class PageReader:
 		mounted.append(piece)
 		return piece
 
-func queue_geometry(props: Array) -> Array:
+# Prioritize the saved position, not an assumed first-day spawn. Retain
+# page zero as the parent anchor. Limit out-of-order replay to two pages,
+# otherwise dozens of already-read pieces could wait for their parent.
+func nearest_pages(numbers: Array,focus: Variant) -> Array:
+	if not focus is Vector3 or page_centers.size()!=pages.size() or page_slots.size()!=pages.size(): return numbers
+	var distances=[]
+	for i in numbers:
+		var delta=page_centers[i]-focus
+		distances.append([-1. if i==0 else delta.length_squared(),i])
+	distances.sort_custom(func(a,b): return a[1]<b[1] if a[0]==b[0] else a[0]<b[0])
+	var result=[]
+	for pair in distances: result.append(pair[1])
+	return result
+
+func read_order(focus: Variant) -> Array:
+	var physical=range(pages.size())
+	var first=nearest_pages(physical,focus).slice(0,3)
+	for number in first: physical.erase(number)
+	return first+physical
+
+func queue_geometry(props: Array,focus: Variant=null) -> Array:
 	var count=mini(2 if geometry_prefix<0 else geometry_prefix,pages.size())
-	var first=mini(2,count)
-	# Keep the small models responsive. Use only the spare part of the
-	# story compilation window for more pages, on the same reader.
-	var queue=Array(pages.slice(0,first))+props+Array(pages.slice(first,count))
+	var safe=range(count)
 	for number in geometry_tail:
-		if number>count and number<pages.size(): queue.append(pages[number])
-	return queue
+		if number>count and number<pages.size(): safe.append(number)
+	var queue=[]
+	for number in nearest_pages(safe,focus): queue.append(pages[number])
+	var first=mini(2,count)
+	return queue.slice(0,first)+props+queue.slice(first)
 
 func page_reader(root: Node=null):
 	return PageReader.new(self,root)

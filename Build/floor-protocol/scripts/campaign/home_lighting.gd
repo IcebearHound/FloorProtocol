@@ -67,6 +67,10 @@ var warming=false
 var warmed_map_id=0
 var entry_pending=false
 var warmup_draws=0
+var reused_views=0
+# Only a completed sweep in this rendering process is evidence. A driver
+# cache file by itself does not prove that any particular permutation exists.
+var completed_profile=[]
 var prepared_bulbs=0
 var lifecycle_epoch=0
 var warmup_generation=0
@@ -439,10 +443,22 @@ func bulb_center(mesh: MeshInstance3D,home: Node3D,cache: Dictionary,record: boo
 	if record: mesh.set_meta("startup_bulb",{"inputs":key,"center":cache[key]})
 	return home.to_local(mesh.to_global(cache[key]))
 
+# Only the authored fixture candidates are static. Resolve each against
+# this map; materials, circuits and moving receivers remain instance-local.
+func fixture_candidates(visual: Node3D,key: StringName) -> Array:
+	if visual.has_meta(key):
+		var nodes=[]
+		for path in visual.get_meta(key):
+			var mesh=visual.get_node_or_null(path)
+			if not mesh is MeshInstance3D: return visual.find_children("*","MeshInstance3D",true,false)
+			nodes.append(mesh)
+		return nodes
+	return visual.find_children("*","MeshInstance3D",true,false)
+
 func bind_authored_bulbs(holder: Node3D,home: Node3D,visual: Node3D):
 	prepared_bulbs=0
 	var groups={}; var centers={}; var casings={}
-	for mesh in visual.find_children("*","MeshInstance3D",true,false):
+	for mesh in fixture_candidates(visual,"startup_bulbs"):
 		if not mesh.mesh or not str(mesh.get_meta("source_node",mesh.name)).begins_with("Focus_"): continue
 		var box: AABB=home.global_transform.affine_inverse()*mesh.global_transform*mesh.get_aabb()
 		if box.position.z< -7.1: continue
@@ -480,7 +496,7 @@ func bind_authored_bulbs(holder: Node3D,home: Node3D,visual: Node3D):
 
 func bind_wall_switches(holder: Node3D,home: Node3D,visual: Node3D):
 	var designs=Wall.parts()
-	for mesh in visual.find_children("*","MeshInstance3D",true,false):
+	for mesh in fixture_candidates(visual,"startup_panels"):
 		var name=str(mesh.get_meta("source_node",mesh.name))
 		if not name.begins_with("Light_switch"): continue
 		var box: AABB=home.global_transform.affine_inverse()*mesh.global_transform*mesh.get_aabb()
@@ -661,7 +677,7 @@ func reset():
 	fixtures.clear(); windows.clear(); memory=null; c=null; map_id=0
 	dial=Clock.new()
 	environment_signature=[]; circuit_signature=[]; shadow_signature=[]; shadow_order=[]
-	warming=false; warmed_map_id=0; entry_pending=false; warmup_draws=0; prepared_bulbs=0
+	warming=false; warmed_map_id=0; entry_pending=false; warmup_draws=0; reused_views=0; prepared_bulbs=0
 
 func _warmup_owned(ctx,tree,world_map,instance_id: int,epoch: int,run_id: int) -> bool:
 	return lifecycle_epoch==epoch and warmup_generation==run_id and c==ctx and is_instance_valid(ctx) and not ctx.is_queued_for_deletion() and ctx.is_inside_tree() and is_instance_valid(tree) and ctx.get_tree()==tree and is_instance_valid(world_map) and not world_map.is_queued_for_deletion() and world_map.is_inside_tree() and ctx.map==world_map and world_map.get_instance_id()==instance_id and map_id==instance_id
@@ -672,6 +688,19 @@ func _warmup_loading(loading) -> bool:
 
 func _warmup_current(ctx,tree,world_map,instance_id: int,epoch: int,run_id: int,loading,ticket: int) -> bool:
 	return _warmup_owned(ctx,tree,world_map,instance_id,epoch,run_id) and _warmup_loading(loading) and ticket==loading.generation
+
+func room_profile(loading,view: SubViewport) -> Array:
+	if not is_instance_valid(view) or not loading is CanvasLayer or not loading.has_method("background_pipelines"): return []
+	if not loading.background_pipelines() or loading.Cache.recording or loading.startup_package_path.is_empty(): return []
+	var game=loading.game
+	var index=loading.resources.get(loading.startup_package_path)
+	if not is_instance_valid(index): return []
+	return [index.get_instance_id(),game.graphics_quality,game.graphics_detail.duplicate(),
+		game.neighborhood_shadows,view.msaa_3d,view.use_occlusion_culling,fixtures.size()]
+
+func pipeline_counts() -> Array:
+	return [Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH),Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE),
+		Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW),Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)]
 
 func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callable=Callable()) -> bool:
 	var ctx=c
@@ -748,6 +777,12 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 	warming=true
 	var complete=true
 	var drawn=0
+	var profile=room_profile(loading,background_view)
+	var repeat=not profile.is_empty() and profile==completed_profile and int(RenderingServer.call("get_pending_mesh_pipelines"))==0
+	# A cancelled or superseded draw must not certify a later attempt.
+	completed_profile=[]
+	reused_views=0
+	var before=pipeline_counts() if repeat else []
 	for sample in samples:
 		if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket) or not is_instance_valid(camera) or not is_instance_valid(home):
 			complete=false; break
@@ -798,6 +833,11 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 				if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket) or not is_instance_valid(camera) or not is_instance_valid(main_view):
 					complete=false; break
 		if not complete: break
+		# Always present both entrance states. Any compiler activity, changed
+		# settings or queue pressure retains all remaining views under cover.
+		if repeat and drawn==2 and pipeline_counts()==before and int(RenderingServer.call("get_pending_mesh_pipelines"))==0 and profile==room_profile(loading,background_view):
+			reused_views=total_draws-drawn
+			break
 	var restore_camera=is_instance_valid(camera) and is_instance_valid(main_view) and main_view.get_camera_3d()==camera
 	# Even stale work owns these two local temporary nodes, never new caches.
 	if is_instance_valid(glyphs): glyphs.free()
@@ -825,6 +865,9 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 	if complete and _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket):
 		entry_pending=stage_gl
 		if not entry_pending: warmed_map_id=instance_id
+		if not profile.is_empty() and drawn+reused_views==8 and profile==room_profile(loading,background_view): completed_profile=profile
+		if "--profile-loading" in OS.get_cmdline_user_args():
+			print("ROOM_VIEWS drawn=",drawn," reused=",reused_views," deferred=",entry_pending)
 	return complete and ticket_current
 
 func operable(key: String) -> bool:
