@@ -1156,7 +1156,11 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D3-01/place": items.cloth=false
 		"D3-02/kit": items.medical_kit=true; items.medical_card=true; items.nurse_channel=true
 		"D3-03/share": effects.append("meal:all")
-		"D3-03/pack": model.data.supplies["pizza"]=int(model.data.supplies.get("pizza",0))+maxi(1,who.get("online",[1]).size())
+		"D3-03/pack":
+			# Keep the covers from dinner if somebody reconnects at the till.
+			# The uninvited place is on the receipt, never in the inventory.
+			var portions=int(f.world.get("pizza",{}).get("covers",who.get("online",[1]).size()))
+			model.data.supplies["pizza"]=int(model.data.supplies.get("pizza",0))+clampi(portions,1,8)
 		"D3-04/arrive": f.gate_remaining=45.0
 		"D3-04/lock": f.branches.compound_locked=true; f.gate_remaining=-1.0
 		"D3-05/materials": items.repair_stock=4

@@ -289,8 +289,10 @@ func supper():
 	check(not s.get("toasts",{}).is_empty(),"the ordinary F prompt raises the real glass")
 	await take("reply")
 	await step(119)
-	await take("teeth")
-	if visual: check(w.air.other.stage.jaws.size()==1,"the other three tables are quiet")
+	await take("fissure")
+	if visual:
+		var stage=w.air.other.stage
+		check(stage.rift.is_visible_in_tree() and stage.sight==0 and stage.rift.global_position.distance_to(w.pizza.food[0].global_position)<.025,"one split flush with the occupied tray")
 	await step(246)
 	print("PLUS_MEAL share=",c.model.data.five_day.done," cups=",s.get("souvenir")," covers=",s.get("covers"))
 	check(s.eaten and not s.active and s.covers==1 and c.model.has_fact("five_hungry_table"),"one meal, one responding guest")

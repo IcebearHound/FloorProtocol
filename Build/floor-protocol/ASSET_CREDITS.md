@@ -375,7 +375,7 @@ assets/fieldwork/exchange/ 的夜班接线员、总机和一〇一回话由本�
 
 小区门外、花园与电梯厅的摄影广告（`street_lift.png`、`street_avenue.png`）及对应异常画面（`street_lift_after.png`、`street_avenue_after.png`）由 OpenAI ImageGen 为本项目生成，人物、产品与场景为虚构。灯箱内的笑容、楼层灯光、海浪、视线、车灯、床单、脉搏和水面动作由游戏着色器驱动。
 
-邻里餐馆与洗衣店（shopfronts）、六一二便利店与小满披萨（storefronts）、门楣与汤面灯箱（market_glass）、便利店营业吊牌（market_hours）、照相馆与落闸（studio_shutter）、手写黑板（pizza_chalk）、带走餐盒（pizza_carton）、烤饼表面（oven_pie）、双款汽水杯纸（xiaoman_soda）、店铺旧海报（xiaoman_prints）与虚构街坊的八张合照和随拍（xiaoman_album）由 OpenAI ImageGen 为本作生成。灯箱、挂架、霓虹灯管、餐盒装配和切片截面由工程程序建模。沿用原街区建筑、门窗与交互位置；原场景和物品授权见对应条目。
+邻里餐馆与洗衣店（shopfronts）、六一二便利店与小满披萨（storefronts）、门楣与汤面灯箱（market_glass）、便利店营业吊牌（market_hours）、照相馆与落闸（studio_shutter）、手写黑板（pizza_chalk）、带走餐盒（pizza_carton）、烤饼表面及其裂口（oven_pie、last_supper_open）、双款汽水杯纸（xiaoman_soda）、店铺旧海报（xiaoman_prints）与虚构街坊的八张合照和随拍（xiaoman_album）由 OpenAI ImageGen 为本作生成。灯箱、挂架、霓虹灯管、餐盒装配和切片截面由工程程序建模。沿用原街区建筑、门窗与交互位置；原场景和物品授权见对应条目。
 
 ### 近景人物 · assets/cast_detail
 

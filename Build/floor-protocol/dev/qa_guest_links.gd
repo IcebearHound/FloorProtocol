@@ -44,6 +44,8 @@ func supper_count():
 	await sync(true)
 	var state=guest.public.inbreath.guest.view
 	check(state.places==[0,1] and state.count==2 and state.answer,"a real second table is occupied, the other two are still")
+	var split=w.air.other.stage
+	check(split.witness(f.world.pizza,1,state.places)==0 and split.witness(f.world.pizza,remote,state.places)==1,"each witness sees just one opening, at their own place")
 	f.world.pizza.active=false
 	f.world.pizza.eaten=true
 	f.world.pizza.seats={}

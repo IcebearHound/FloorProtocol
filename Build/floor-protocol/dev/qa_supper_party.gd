@@ -63,7 +63,17 @@ func run():
 		for p in host.game.players.values():
 			check(meal.pose(p) and p.avatar.locomotion=="seated","booth pose after JSON snapshot")
 			seats[p.avatar.global_position]=true
-		check(seats.size()==n,"one place per guest")
+		check(seats.size()==n and s.covers==n,"one place per guest")
+		var settings=meal.Booth.places(host.public.five_day.world.pizza,1)
+		var across=meal.Booth.vacant(settings)
+		var extra=meal.Booth.extra_piece(settings)
+		check(settings.size()==n and (across>=0)==bool(n%2),"with even parties the extra cup is at the short end")
+		var portions=[extra]
+		for seat in settings:
+			var held=Vector2i(meal.Booth.tray(seat),6 if (seat&2)==0 else 2)
+			check(held not in portions,"the extra bite is never taken out of a human hand")
+			portions.append(held)
+		check(portions.size()==n+1,"one unclaimed portion, not one per occupied table")
 		if n>=2: check(s.seats.values().has(2),"two diners face each other")
 		meal.toast(999)
 		check(not s.has("toasts") or s.toasts.is_empty(),"outsider cannot move a cup")
@@ -96,7 +106,7 @@ func run():
 		meal.tick(3.5 if n>1 and n%2 else 4.); host.commit()
 		check(not meal.can_raise(last.peer_id),"no cue when there is not enough time to raise and set down a cup")
 		meal.cancel(last.peer_id)
-		check(not s.has("toasts") and not meal.can_raise(1),"cancellation clears the whole table")
+		check(not s.has("toasts") and not s.has("covers") and not meal.can_raise(1),"cancellation clears the whole table")
 		check(not s.active and host.completed==0 and meal.Nutrition.state(data,1).hunger==23.,"any guest may leave before completion")
 		for p in host.game.players.values(): check(not meal.pose(p) and not p.avatar.top_level,"return to body")
 		if n>1:
@@ -109,6 +119,7 @@ func run():
 		meal.start(who); meal.toast(1)
 		check(not s.active and not s.has("toasts"),"late inputs cannot restart a served meal")
 		check(host.completed==1 and s.eaten,"single completion after rejoining")
+		check(s.covers==n and meal.Booth.places(s,1).size()==n,"a departure at the till cannot rewrite the receipt")
 		for p in host.game.players.values():
 			check(meal.Nutrition.state(data,p.peer_id).hunger==68. and p.stamina==120.,"one portion per identity")
 			p.free()

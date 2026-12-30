@@ -878,6 +878,9 @@ func station_context(id: int,station: String,reach: float) -> Dictionary:
 		if ally.downed: all_here=false
 		elif station=="bed": all_here=all_here and c.residential_space.inside_home(c,ally.global_position)
 		else: all_here=all_here and ally.global_position.distance_to(target.global_position)<5.0
+	# The far corner of the last booth is over five metres from the first
+	# pie. Only the player starting dinner needs to be within hand reach.
+	if station=="pizza_table": all_here=pizza.together()
 	if station=="compound_gate": all_here=camp.all_inner()
 	if station=="garage_inner" and c.model.data.five_day.event=="D3-06": all_here=night.safe_group()
 	if station=="bed" and c.model.data.five_day.event in preparation.sleep.NIGHTS: all_here=preparation.sleep.ready()

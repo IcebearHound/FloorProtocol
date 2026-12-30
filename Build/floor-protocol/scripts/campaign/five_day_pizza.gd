@@ -18,10 +18,11 @@ var radio: Node3D
 var fittings: Node3D
 var modifiers={}
 var slices={}
-var drinks=preload("res://scripts/campaign/booth_toast.gd").new()
+const Booth=preload("res://scripts/campaign/booth_toast.gd")
+var drinks=Booth.new()
 var food_segments=[]
 const Signs=preload("res://scripts/campaign/shop_signs.gd")
-const SEATS=[0,2,1,3,4,6,5,7]
+const SEATS=Booth.SEATS
 const Slice=preload("res://scripts/campaign/five_day_pizza_slice.gd")
 const Hands=preload("res://scripts/campaign/five_day_pizza_hands.gd")
 
@@ -40,7 +41,7 @@ func set_tables():
 	for segment in 8:
 		wedges.append(Slice.build(source,0,segment))
 	source.free()
-	for front in [0,1,4,5]:
+	for front in Booth.TRAYS:
 		var at=drinks.place(front)+Vector3(0,.835,-.79)
 		var node=Node3D.new(); props.add_child(node); node.position=Space.point(c,"B06",at); food.append(node)
 		var segments=[]
@@ -76,7 +77,7 @@ func start(who: Dictionary,publish: bool=true) -> bool:
 	if not together(): c.send_message(int(who.id),"请让全队走进店内卡座旁，再一起分享这顿饭。"); return true
 	s.seats={}; var ids=c.game.players.keys(); ids.sort()
 	for i in ids.size(): s.seats[str(ids[i])]=SEATS[i]
-	s.active=true; s.elapsed=0.0; s.initiator=int(who.id); s.toasts={}
+	s.active=true; s.elapsed=0.0; s.initiator=int(who.id); s.toasts={}; s.covers=ids.size()
 	if publish: w.commit()
 	return true
 
@@ -94,6 +95,7 @@ func toast(id: int):
 
 func stand(s: Dictionary):
 	s.active=false; s.seats={}; s.erase("toasts")
+	if not s.eaten: s.erase("covers")
 
 func cancel(id: int):
 	var s=c.model.data.five_day.world.get("pizza",{})
@@ -117,7 +119,7 @@ func effect(event: String,task: String,who: Dictionary):
 		start(who,false)
 	elif task=="share":
 		s.souvenir=drinks.keepsake(s)
-		stand(s); s.eaten=true
+		s.covers=s.seats.size(); s.eaten=true; stand(s)
 		for id in c.game.players:
 			if not c.model.data.get("nutrition",{}).has(str(id)): Nutrition.bind(c.model.data,id,c.member_tokens.get(id,"five-meal-"+str(id)))
 			var profile=Nutrition.state(c.model.data,id); profile.hunger=minf(100,float(profile.hunger)+45)
@@ -162,7 +164,7 @@ func pose(p) -> bool:
 	var yaw=drinks.facing(seat)
 	p.velocity=Vector3.ZERO; p.avatar.top_level=true; p.avatar.global_position=at; p.avatar.global_rotation=Vector3(0,yaw,0); p.avatar.locomotion="seated"; p.avatar.moving=false
 	if p.local:
-		if entering: p.yaw=wrapf(yaw+PI,-PI,PI); p.pitch=-.349
+		if entering: p.yaw=wrapf(yaw+PI,-PI,PI); p.pitch=-.435
 		p.arm_motion.conceal(); p.lamp.visible=false
 		p.camera.global_position=at+Basis(Vector3.UP,yaw)*Vector3(0,1.253,-.092); p.camera.global_rotation=Vector3(p.pitch,p.yaw,0)
 	return true
@@ -190,23 +192,31 @@ func visuals(delta: float=0.):
 	Signs.menu(c.map,not s.is_empty() or "D3-03" in f.get("history",[]) or int(c.public.day)>3)
 	props.visible=not s.is_empty() and f.event in ["D3-03","D3-04"]
 	if props.visible and not is_instance_valid(fittings): set_tables()
+	var settings=Booth.places(s,c.game.players.size()) if props.visible else []
 	if is_instance_valid(fittings):
 		fittings.sync(self,s,delta)
-		drinks.sync(s,props.visible)
+		drinks.sync(s,props.visible,settings)
 	if not props.visible:
 		for p in c.game.players.values(): release(p)
 		return
 	if s.active: ensure_hands()
 	var eaten=s.get("eaten",false); var active=s.get("active",false); var elapsed=float(s.get("elapsed",0))
-	# Only the shared tray reflects the reply. No inventory portion is created.
-	var occupied=drinks.served(s)
+	# Exactly one more portion than hands. An answering cup and the
+	# uninvited bite refer to the same wedge, even when a toast comes late.
+	var occupied=Booth.served(s)
+	var extra=Booth.extra_piece(settings)
+	var pull=smoothstep(4.86,5.73,elapsed) if active else 0.
 	for row in food.size():
-		food[row].visible=not s.get("packed",false)
-		var front=occupied.has(row%2+4*int(row/2))
-		var back=occupied.has(row%2+4*int(row/2)+2)
+		var seat=int(Booth.TRAYS[row])
+		food[row].visible=not s.get("packed",false) and (seat in settings or seat+2 in settings)
 		for segment in 8:
-			var held=(front and segment==6) or (back and segment==2)
-			food_segments[row][segment].visible=not eaten and not (active and elapsed>.35 and held)
+			var piece=food_segments[row][segment]
+			var held=(seat in occupied and segment==6) or (seat+2 in occupied and segment==2)
+			var drawn=active and row==extra.x and segment==extra.y
+			piece.visible=not eaten and not (active and elapsed>.35 and held) and not (drawn and pull>=1.)
+			if segment in [2,4,6]:
+				var depth=pull if drawn else 0.
+				piece.position=piece.basis.x*(.002-.115*depth)-Vector3.UP*(.029*depth*depth)
 	for id in slices:
 		var pieces=slices[id]; var bite_index=bite()
 		for index in pieces.size(): pieces[index].visible=active and s.get("seats",{}).has(str(id)) and elapsed>.35 and elapsed<6.1 and index==bite_index

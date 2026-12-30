@@ -3,9 +3,12 @@ extends RefCounted
 ## only moves if its own player raises a cup. No task, loot or timer bonus.
 const Album=preload("res://scripts/campaign/booth_album.gd")
 const Objects=preload("res://scripts/campaign/route_objects.gd")
+const SEATS=[0,2,1,3,4,6,5,7]
+const TRAYS=[0,1,4,5]
 const REST=Vector3(.286,.808,.512)
 const DURATION=1.9
 var cups=[]
+var unclaimed: MeshInstance3D
 var taps=[]
 var cleared={}
 var serving=false
@@ -29,6 +32,27 @@ static func occupied(s: Dictionary,seat: int) -> bool:
 static func age(s: Dictionary,seat: int) -> float:
 	var start=s.get("toasts",{}).get(str(seat))
 	return float(s.elapsed)-float(start) if start!=null else -1.
+
+static func tray(seat: int) -> int:
+	return (seat&1)+2*int(seat/4)
+
+# Seat order fills opposite places first. With no opposite vacancy (even
+# at eight), set down an extra cup at the short end, never on a human rig.
+static func places(s: Dictionary,present: int) -> Array:
+	if s.get("active",false): return s.seats.values().map(func(seat): return int(seat))
+	var count=int(s.get("covers",present)) if s.get("eaten",false) else present
+	return SEATS.slice(0,clampi(count,1,SEATS.size()))
+
+static func vacant(seats: Array) -> int:
+	for seat in seats:
+		var across=int(seat)^2
+		if not seats.has(across): return across
+	return -1
+
+static func extra_piece(seats: Array) -> Vector2i:
+	var empty=vacant(seats)
+	if empty<0: return Vector2i(0,4)
+	return Vector2i(tray(empty),6 if (empty&2)==0 else 2)
 
 static func served(s: Dictionary) -> Array:
 	var places=[]
@@ -98,6 +122,12 @@ func build(meal):
 		var cup=b.mount(setting,"Soda")
 		Album.sleeve(cup,(seat&2)==0)
 		cups.append(cup)
+		if seat==2:
+			unclaimed=cup.duplicate()
+			unclaimed.name="Unclaimed"
+			meal.food[0].add_child(unclaimed)
+			unclaimed.position=Vector3(-.285,.023,-.046)
+			unclaimed.rotation.y=1.12
 		taps.append(meal.fittings.sound(cup,clip,Vector3.UP*.08,-14.))
 
 func set_table(here: bool):
@@ -108,15 +138,17 @@ func set_table(here: bool):
 
 func clear():
 	set_table(false)
-	cleared.clear(); played.clear(); cups.clear(); taps.clear()
+	cleared.clear(); played.clear(); cups.clear(); taps.clear(); unclaimed=null
 
-func sync(s: Dictionary,here: bool):
+func sync(s: Dictionary,here: bool,seats: Array):
 	set_table(here)
 	if not here: return
+	var empty=vacant(seats)
+	unclaimed.visible=not s.packed and empty<0
 	if not s.active: played.clear()
 	for seat in cups.size():
 		var cup=cups[seat]
-		cup.visible=not s.packed
+		cup.visible=not s.packed and (seat==empty or seat in seats)
 		cup.transform=motion(s,seat) if s.active else Transform3D(Basis.IDENTITY,base(seat))
 		if not s.active: continue
 		var reply=not occupied(s,seat)
