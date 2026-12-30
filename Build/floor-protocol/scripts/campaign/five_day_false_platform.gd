@@ -359,7 +359,8 @@ func effect(task: String,who: Dictionary):
 				crowd[i].position=at
 				row.position=[at.x,at.y,at.z]
 		state().opened=true
-		c.send_message(int(who.id),"横杆已移到盖板旁。对准原梯道按 E，然后按住 S 下行，W可反向返回。地铁方向分隔闸可用 E 开合。")
+		var opening="黄环横杆已放回箱边。" if c.model.data.five_day.branches.get("extra_bar",false) else "盖板打开了。"
+		c.send_message(int(who.id),opening+"对准梯口按 E，按住 S 下行，W 返回。地铁分隔闸用 E 开关。")
 	elif task=="back":
 		state().returned=true; state().opened=false
 		# The authoritative input can precede the next rendered frame
@@ -494,7 +495,9 @@ func tick(delta: float):
 		# Old already-committed saves retain their existing gradual gate phase.
 		# Caught or disconnected identities never donate or erase their danger.
 		if not group_sealed and row.phase in ["warning","chase"] and not p.downed and not p.hidden and not p.traversing and Space.legacy(c,"B10",p.global_position-c.ORIGIN).x<LINE-.3:
-			s.danger.erase(token); s.votes.clear(); c.send_message(int(id),"已退回内线外。沿原路返回卫生间后仍可补听正式更正。"); continue
+			s.danger.erase(token); s.votes.clear()
+			c.send_message(int(id),"退回白线外了。沿原路回卫生间，最后一人过闸后关好分隔闸。")
+			continue
 		row.elapsed=minf(CHASE+WARNING,float(row.elapsed)+dt)
 		if row.phase=="warning" and row.elapsed>=WARNING: row.phase="chase"; row.elapsed=0.0
 		if row.phase=="chase":
@@ -601,8 +604,6 @@ func visuals():
 	if visible: cues.present(self,s)
 	else: cues.reset()
 	refresh_retry_panel()
-	if visible and s.get("opened",false) and f.world.get("hatch_brace",{}).get("mode","")=="installed":
-		var rod=w.underground.brace.body; rod.position=w.underground.brace.STOCK; rod.rotation.z=0; rod.collision_layer=0
 
 func restore():
 	visuals_initialized=false; near_line.clear(); cues.reset()

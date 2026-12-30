@@ -411,6 +411,7 @@ func route_pin(apps,body,place: String,target: String,preview: String):
 
 func decision_card(apps,group: String,options: Array):
 	var f=c.public.five_day
+	if group=="broadcast_choice" and f.done.has("correction"): return
 	var body=VBoxContainer.new()
 	body.name="Decision_"+group
 	body.add_theme_constant_override("separation",10)
@@ -421,11 +422,11 @@ func decision_card(apps,group: String,options: Array):
 		options=options.filter(func(t): return t.station=="aunt_threshold")+options.filter(func(t): return t.station!="aunt_threshold")
 	apps.text(body,question,20)
 	if group=="broadcast_choice":
-		if not f.done.has("archive"):
-			route_pin(apps,body,"有线扩音端","five_wired_speaker","按 Q 对照白天的通告")
-		else:
-			route_pin(apps,body,"电池收音机","pipe","新通告到了，听完再决定" if f.correction_published else "继续守听，或试着接通串进来的电话")
-		route_pin(apps,body,"活地板","five_hatch","下去看看有没有车")
+		# Until the two comparisons are in, their own tiles already lead
+		# to the speaker and receiver. Keep the receiver after they retire.
+		if f.done.has_all(["archive","radio"]):
+			route_pin(apps,body,"电池收音机","pipe","按 Q 加速守听，或按 E 查看频道")
+		route_pin(apps,body,"活地板","five_hatch","下去看看，白线外还能原路返回")
 		return
 	var pins={}
 	for task in options:

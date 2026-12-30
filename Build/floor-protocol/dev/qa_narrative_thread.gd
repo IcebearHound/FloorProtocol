@@ -185,6 +185,34 @@ func paired_witnesses():
 	for reader in ["patient","helper"]:
 		check("00:32" in leaf(data,"D5-07",reader).body,"shared time after writing it down: "+reader)
 
+func fifth_day_traces():
+	const Brief=preload("res://scripts/campaign/field_brief.gd")
+	var m=fresh(); var f=m.data.five_day
+	f.history=["D1-03","D3-02","D5-02"]
+	m.data.evidence.five_blueprint={}
+	Rules.enter(m,"D5-03")
+	f.done.module=true
+	f.world.well_repair={"call_sent":false}
+	check("上来吧" not in leaf(m.data,"D5-03").body and "上来吧" not in Brief.story(f)[1],"the bypass module cannot speak before the call")
+	f.world.well_repair.call_sent=true
+	check("上来吧" in leaf(m.data,"D5-03").body and "没锁" in Brief.story(f)[1],"the call contradicts the unfinished latch")
+	Rules.enter(m,"D5-06")
+	for installed in [false,true]:
+		f.branches.extra_bar=installed
+		var trace=leaf(m.data,"D5-06").thread
+		check_thread(trace)
+		check(trace.back=="D5-02" and ("黄环" in trace.second[1])==installed and ("黄环" in Brief.story(f)[1])==installed,"rust is common, the brace is optional")
+	Rules.enter(m,"D5-07")
+	f.world.clinic={"recorded":false}
+	f.world.medical_care={"outside_voice":false,"guidance":"card"}
+	check(not leaf(m.data,"D5-07").has("thread") and "图示卡" in Brief.story(f)[1],"the card does not imply a visitor or a nurse call")
+	f.world.medical_care.outside_voice=true
+	var door=leaf(m.data,"D5-07").thread
+	check_thread(door)
+	check(door.back=="D1-03" and "开门" in door.second[1],"only the actual voice recalls the first doorstep")
+	f.done.dress=true
+	check("图示卡" in leaf(m.data,"D5-07").body,"no invented nursing lesson after dressing")
+
 func station_handoff():
 	const Brief=preload("res://scripts/campaign/field_brief.gd")
 	var m=fresh()
@@ -241,7 +269,10 @@ func notebook():
 	var job={"id":"observe","title":Rules.ACTION_WORDS.get("E-01/observe","检查双闸，确认通路净空"),"choice":false,"busy":false,"tracked":false,"label":"","route":"","have":false}
 	check(not leaf(data,"D5-05").has("thread"),"no future correction from generated codes")
 	Rules.record_refuge_correction(m)
+	var batch="第"+f.codes.batch+"批"
+	check("第　批" in leaf(data,"D5-05").body and batch not in leaf(data,"E-01").body,"the correction gives a time, not the batch")
 	play(m,["radio"])
+	check(batch in leaf(data,"E-01").body and "抄件" in leaf(data,"E-01").body,"the dawn call completes the blank; the section is printed")
 	var before=m.data.duplicate(true)
 	var stack=Pages.pages(data)
 	page.bind(stack,[job],slip,false,true,true)
@@ -286,6 +317,7 @@ func run():
 	coverage()
 	paper_trail()
 	paired_witnesses()
+	fifth_day_traces()
 	station_handoff()
 	walkthrough()
 	await notebook()

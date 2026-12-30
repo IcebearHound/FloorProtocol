@@ -586,13 +586,14 @@ func _interaction_hint(key: String) -> String:
 			var f=c.public.five_day
 			if not f.world.get("false_platform",{}).get("opened",false):
 				if not f.done.has("wire"): return "先听清有线端的通知"
-				if f.branches.has("broadcast_choice"): return "活地板已锁好 · 去收音机旁守听"
+				if f.branches.has("broadcast_choice") or f.done.has("correction"): return "活地板已锁好 · 去收音机旁守听"
 				return "[ E ] 打开活地板，查看站台"
 			if Rules.available(c.public,Rules.find_task(c.public,"back")) and c.game.players.values().all(func(player):return c.Layout.in_bathroom(c,player.global_position)) and float(f.world.underground.gates.metro)<.01:
 				return "[ E ] 关好活地板 · 要下去请对准梯口"
 			return c.access.hint(underground.DESCENT,"沿梯道下行 · W / S 攀爬")
 		if key=="five_wired_speaker":
 			var f=c.public.five_day
+			if not f.done.has("wire") and f.correction_published: return "[ E ] 补看有线通知"
 			var paired=f.done.has("wire") and refuge_radio.Film.Media.matches(f.codes)
 			return "[ E ] 听有线广播  [ Q ] "+("对照录音" if paired else "白天通告")
 		if key=="pipe":

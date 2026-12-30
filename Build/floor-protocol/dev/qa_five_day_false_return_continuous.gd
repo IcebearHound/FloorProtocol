@@ -38,6 +38,10 @@ func route():
 	if not await refuge_drink(): return
 	if not c.public.five_day.done.has("wire") and not await refuge_device("wire"): return
 	if not await physical("descend"): return
+	var brace=c.five_day.underground.brace
+	if c.public.five_day.branches.get("extra_bar",false):
+		if not check(brace.body.visible and brace.body.position.is_equal_approx(brace.STOCK) and brace.body.collision_layer==0,"the paid brace parks clear of the open ladder"): return
+	elif not check(not brace.body.visible and brace.body.collision_layer==0,"no spare on a skipped installation"): return
 	if not check(c.handbook.destination()=="five_false_platform" and c.goal_text().contains("白线外"),"choosing inspection points at the platform rather than a device upstairs"): return
 	if not await rail(false): return
 	for at in [Vector3(-2.15,-10.07639,-27.93884),Vector3(-2.15,-9.305532,-30.5)]:
@@ -102,6 +106,9 @@ func finish_platform():
 		if not await walk_line("original dry branch to refuge ladder",c.ORIGIN+at): return
 	if not await rail(true): return
 	if not await physical("back"): return
+	if c.public.five_day.branches.get("extra_bar",false):
+		var brace=c.five_day.underground.brace
+		if not check(brace.body.position.is_equal_approx(brace.SEATED) and brace.body.collision_layer==1,"sealing the hatch reinstates the spare"): return
 	if not check(not is_instance_valid(c.five_day.false_platform.cues.rig),"return releases the platform light and sound sources"): return
 	if not check(c.handbook.destination()=="pipe","returning from inspection points at the independent radio"): return
 	if not check(not c.public.five_day.world.false_platform.opened and c.public.five_day.branches.broadcast_choice=="wait","actual return closes refuge without failure"): return

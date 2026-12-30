@@ -88,7 +88,6 @@ func primary(key: String) -> Dictionary:
 		if event=="D3-05" and str(task.id).ends_with("_fit") and w.reinforcement.needs_handle(str(task.id).get_slice("_",0)): continue
 		if event=="D3-05" and task.id=="rest" and not Workflow.waiting_latch(w.c.public.five_day).is_empty(): continue
 		if event=="D3-05" and task.id=="weakness" and w.c.public.flags.get("garden_door_left_open",false): continue
-		if event=="D5-05" and task.id=="cross": continue # The physical line is crossed on foot, never by pressing E.
 		if not automatic(event,task) and not door_action(event,task) and task.mode not in ["broadcast","ride"]:
 			if event=="D5-02" and task.id=="lock" and w.c.public.five_day.world.get("underground",{}).get("locks",[]).size()==3:
 				var confirm=task.duplicate()
@@ -203,7 +202,10 @@ func tick(delta: float):
 			# A closed front door and actual isolation are the evidence. The
 			# household need not stay within handle reach as the leaf settles.
 			# Optical outcomes likewise use their own camera/session evidence.
-			if name in ["D1-02/escape","D1-05/map","D3-02/door","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
+			# After a full receiver receipt, staying behind a closed hatch is
+			# observable without walking over to the handle that opens it.
+			var stayed=name=="D5-05/wait" and f.done.has("correction")
+			if stayed or name in ["D1-02/escape","D1-05/map","D3-02/door","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
 				var p=c.game.players[id]
 				if not p.downed and not p.hidden and not p.traversing:
 					who={"id":int(id),"online":c.game.players.keys(),"station":str(task.station),"all_here":name=="E-02/board","token":c.member_tokens.get(id,"")}

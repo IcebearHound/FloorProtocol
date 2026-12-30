@@ -110,4 +110,9 @@ static func tracked_zone(tracked_event: String,place: String,id: String) -> Stri
 func ordered(c) -> Array:
 	var tasks=Rules.tasks(c.public); var first=current(c)
 	if first.is_empty(): return tasks
+	# The notebook and phone list destinations, not every still playable
+	# recording. Use the same live route as the map when a bulletin breaks.
+	if c.public.five_day.event=="D5-05" and c.public.five_day.correction_published:
+		var goal=Rules.refuge_goal(c.public.five_day)
+		return tasks.filter(func(task): return task.id==goal)
 	return [first]+tasks.filter(func(task): return task.id!=first.id)

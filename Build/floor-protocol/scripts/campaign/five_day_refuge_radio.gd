@@ -276,7 +276,7 @@ func visuals():
 	if c.modal_key=="five_refuge_radio" and c.panel.visible and not c.paused and not c.failure:
 		# Follow the live programme at the first syllable, even if nobody
 		# touches Q. A deliberate trip back to the older record stays put.
-		if page=="radio" and is_instance_valid(deck) and not deck.latest and f.correction_published and powered(c.public) and f.done.has("radio"):
+		if page=="radio" and is_instance_valid(deck) and not deck.latest and f.correction_published and powered(c.public):
 			open("correction")
 			return
 		if is_instance_valid(band): band.update_view()

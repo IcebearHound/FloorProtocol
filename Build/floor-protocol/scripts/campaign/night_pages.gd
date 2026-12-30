@@ -56,10 +56,10 @@ const END={
 	"D4-03":"录像断在车库。切回实时画面，\n卧室外面，站着人。",
 	"D4-04":"机器狗最后传回来的是北巷的地面。\n屋里都查过了。我还给它留着充电的地方。",
 	"D5-01":"电视里说，暂定零点半撤离。\n外面挤满了人。地面上哪还有路？",
-	"D5-02":"检修图画到地铁闸那一笔，纸磨薄了。\n屋里的指示窗说，那道闸已经失电。",
+	"D5-02":"三处锁扣都能扳动。只有三号锁座，\n在我掌心留了一弯红锈。",
 	"D5-03":"摇到最后几圈，手掌都硌麻了。\n我把拓印折好，夹回原图的同一段。",
 	"D5-04":"把门从里面锁好了。\n食水、图纸、工具，全挨在脚边。",
-	"D5-05":"收音机把出发时间改到了六点。\n催得最急的那个声音，后来一句也没再说。",
+	"D5-05":"我把零点半划掉，改成六点。\n「第　批」中间，还是空的。",
 	"D5-06":"闩扣上了。我好不容易抽回胳膊，\n袖口下多了一排牙印。",
 	"D5-07":"我把伤情卡放在最上面，给接手的人看。\n等我再抬头，天亮了。",
 	"E-01":"照着拓印选了路，一直走到桥那头。\n回头点人时，我又从头数了一遍。",
@@ -196,17 +196,27 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 		"D5-01":
 			if d.has("broadcast"): return "我把「预计」两个字圈了起来。\n零点半。什么时候动身，还要等通知。"
 		"D5-02":
-			if d.has("indicator"): return END[id]
+			if d.has("route"):
+				if 2 in world.get("underground",{}).get("locks",[]): return "三号锁座上的锈，沾了我一手。\n图上画得倒和另外两处一样结实。"
+				return "我拿指甲沿着市政那条线往回划。\n没经过地铁闸，就划到脚底下了。"
+			if d.has("indicator"): return "我把图纸举到指示窗旁。\n地铁那一头，正好是没电的那一头。"
 			if d.has("folder"): return "图上的线一直通到地铁。\n起点就在我每天刷牙的地方。"
 		"D5-03":
+			if not active and world.get("well_repair",{}).get("call_sent",false):
+				return "那声「上来吧」响起时，闸还没锁。\n我把拓印折好，夹回原图的同一段。"
 			if d.has("rubbing"): return END[id]
+			if d.has("crank") and world.get("well_repair",{}).get("cough_sent",false): return "红轮拧到底，闸终于合上了。\n舱门外，有人咳了一声。"
+			if active and world.get("well_repair",{}).get("call_sent",false):
+				return "「好了，上来吧。」\n那声催得太早。红轮还没摇到底。"
 		"D5-04":
 			if b.get("extra_bar",false): return "我多扣了一道横杆。\n坐下来时，后脚跟正好挨着它。"
 		"D5-05":
 			if d.has("back"): return "盖板又合上了。以前听着嫌吵的电流声，\n这会儿还好没关。"
 			if d.has("inspect"): return "白线那边一直不见动静。\n喇叭催得倒急。"
-			if d.has("radio"): return "墙上的喇叭催人走，收音机叫人等。\n两边说的都是槐荫里。"
-			if d.has("wire"): return "我听得很清楚。免检。\n那白天说的那些检查呢？"
+			if d.has("correction"): return END[id]
+			if d.has("radio"): return "墙上的喇叭催人走，收音机叫人等。\n喇叭要我关掉的，正是这一台。"
+			if d.has("archive"): return "白天说，没检查过的人不能进站台。\n现在又说，连检查都省了。"
+			if d.has("wire"): return "「本批人员」。我在纸上写了个「第」。\n笔尖停在那儿，等他往下念。"
 		"D5-06":
 			if active and d.has("release"): return "手抽出来了。横杆还在颤。\n门闩只差那么一点。"
 			if active and d.has("pin"):
@@ -215,7 +225,8 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 			if not active and companion(f,reader):
 				return "闩扣上了。同伴卷起袖子。\n我看见一排牙印。"
 		"D5-07":
-			if d.has("dress") and not d.has("record"): return "纱布上没再渗血。我摊开那张卡，\n找到林护士指给我看的那一格。"
+			var lesson=world.get("clinic",{}).get("recorded",true)
+			if d.has("dress") and not d.has("record"): return "纱布上没再渗血。我摊开那张卡，\n找到林护士指给我看的那一格。" if lesson else "我翻过图示卡，背面还有几栏空着。\n头一栏要填时间。"
 			if active and not d.has("record") and companion(f,reader):
 				return "同伴的袖口还在滴血。\n我记得那张卡，夹在医疗包里。"
 			if d.has("record") or not active:
@@ -225,9 +236,12 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 					match b.get("power_priority"):
 						"power_light": line="灯下看得清了。门外的事只能靠听。"
 						"power_camera": line="监控还亮着。我用手电又照了一遍卡。"
-					return "前臂，%02d:%02d。林护士教我填过这张卡。\n%s"%[minute/60,minute%60,line]
+					var memory="林护士教我填过这张卡。" if lesson else "我照着图示卡填好了。"
+					return "前臂，%02d:%02d。%s\n%s"%[minute/60,minute%60,memory,line]
 		"E-01":
-			if d.has("radio"): return "收音机报了批次。我把手指按在拓印上，\n等它把维护段号再念一遍。"
+			if d.has("radio") and facts.has("five_wire_notice") and f.get("codes",{}).has("batch"):
+				return "「第%s批」。我把昨晚那一格填上。\n又把抄件和拓印上的段号对了一遍。"%f.codes.batch
+			if d.has("radio"): return "收音机报了批次和口令。\n我把抄件和拓印摊在一起，核对段号。"
 		"E-02":
 			if not active: return END[id]
 			if world.get("evacuation",{}).get("card_return",{}).get("returned",false):
@@ -274,6 +288,8 @@ static func live_key(f: Dictionary,reader: String) -> Array:
 	var platform=w.get("false_platform",{})
 	return [f.event,f.get("done",{}).keys(),f.get("branches",{}).duplicate(),
 		w.get("hospital_visit",{}).get("collected",false),w.get("pizza",{}).get("souvenir"),
+		2 in w.get("underground",{}).get("locks",[]),w.get("well_repair",{}).get("call_sent",false),
+		w.get("medical_care",{}).get("outside_voice",false),f.get("correction_published",false),
 		companion(f,reader),w.get("evacuation",{}).get("card_return",{}).get("returned",false),
 		float(platform.get("seen",{}).get(reader,0.))>=3.,platform.get("returned",false)]
 

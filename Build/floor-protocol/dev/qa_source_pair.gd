@@ -7,7 +7,24 @@ func route():
 		await step()
 	if not check(strip.visible and strip.kind=="wire" and not strip.words.text.is_empty(),"actual opening syllable is accompanied by the line receiver"): return
 	await capture_endpoint("line-in")
+	if OS.get_environment("FLOOR_PROTOCOL_SIDEBAND")=="late":
+		await no_comparison()
+		return
 	await fifth_day_refuge_route()
+
+func no_comparison():
+	if not await refuge_drink(): return
+	if not c.public.five_day.done.has("wire") and not await refuge_device("wire"): return
+	for i in 8000:
+		if c.public.five_day.correction_published: break
+		if i%60==0 and not await Survival.bottle(self,"waiting for the live update without using the archive",45): return
+		await step()
+	var f=c.public.five_day
+	if not check(f.correction_published and not f.done.has("archive") and not f.branches.has("broadcast_choice"),"no comparison or choice was fabricated at airtime"): return
+	if not check(c.handbook.destination()=="pipe","the receiver replaces the unreviewed archive"): return
+	if not await refuge_device("correction"): return
+	if not check(c.public.five_day.event=="D5-06" and c.public.five_day.branches.get("broadcast_choice")=="wait","the crew stayed by the receiver without touching the hatch"): return
+	await boundary_checkpoint("D5-06")
 
 func aim_receiver_surface() -> bool:
 	await aim(c.targets.pipe)

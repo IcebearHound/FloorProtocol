@@ -58,7 +58,9 @@ func visuals():
 	var stowed=mode in ["ready","installed"] and Struggle.dawn_braces_stowed(f)
 	# A spare left in storage must not overlap the red emergency bar.
 	body.visible=mode=="installed" or stowed or (mode=="ready" and f.event=="D5-04")
-	var seated=mode=="installed" and not stowed
+	# The optional fitting stays paid for. While the crew is below, park
+	# it at the case; closing the lid seats it again without another part.
+	var seated=mode=="installed" and not stowed and not w.underground.hatch_open(f)
 	var progress=clampf(float(f.holds.get("bar",{}).get("progress",0))/3,0,1) if f.event=="D5-04" else 0.0
 	if mode=="carried" and progress>0:
 		body.visible=true; body.position=SEATED+Vector3.UP*.3*(1-progress); body.rotation.z=PI/2
@@ -66,7 +68,6 @@ func visuals():
 		body.position=Struggle.spare_dock(c.targets.five_final_bar.position) if stowed else SEATED if seated else STOCK
 		body.rotation.z=PI/2 if seated else 0.0
 	# A parked tool uses the same nonblocking stock convention as before.
-	# The installed spare remains a solid barrier until authorized opening.
 	body.collision_layer=1 if seated else 0
 	c.targets[KEY].collision_layer=4 if available(f) else 0
 func restore(): body=null

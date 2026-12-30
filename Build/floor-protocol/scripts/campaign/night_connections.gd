@@ -86,6 +86,9 @@ static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
 		"D4-04":
 			if facts.has("five_cut_shadow") and facts.has("five_red_cord"):
 				return pair("它还记得",["喜门 · 红绸","我照着她的样子行礼。"],["戏门 · 剪线以前","我站直了，影子还在行礼。"],"在喜门前，是我学她。","D2-04")
+		"D5-02":
+			if facts.has("five_blueprint") and facts.has("five_bypass_indicator") and (d.has("route") or not active):
+				return pair("另一条线",["蓝图 · 地铁方向","分隔闸，旁路失电。"],["蓝图 · 市政方向","隔离栅，另一路。"],"锁上地铁闸，挡得住哪边？")
 		"D5-03":
 			if facts.has("five_blueprint") and facts.has("five_plate") and codes.has("section"):
 				var plate="维护段　"+str(codes.section)
@@ -100,12 +103,19 @@ static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
 				return pair("两种声音",["墙上的喇叭","免检上车，关闭其他通信设备。"],["电池收音机 · 正式频道","原地待命。"],"要是我听话关了它呢？","D5-01")
 			if (d.has("archive") or not active) and facts.has("five_tv_baseline"):
 				return pair("哪一条作准",["白天 · 电视","先核验，保持通信。"],["墙上的喇叭","免检，关闭其他通信设备。"],"总得留一个声音，听听它怎么说。","D5-01")
+		"D5-06":
+			if facts.has("five_blueprint") and "D5-02" in history:
+				var held=b.get("extra_bar",false)
+				return pair("先动的那一角",["白天 · 三号锁座","扳一下，掉了一手锈。"],["夜里 · 盖板下沿","黄环横杆替锁座撑了一阵。" if held else "盖板从旧锁座那头翘起来。"],"那条市政支路，没经过地铁闸。","D5-02")
 		"D5-07":
 			if facts.has("five_injury_record") and "D3-02" in history:
 				var minute=int(f.get("injury",{}).get("time",-1))
 				if minute>=0:
 					var cue=["第三天 · 林护士","要是真伤着了，记一下几点。"] if w.get("clinic",{}).get("recorded",true) else ["第三天 · 应急包","卡片上单留了一格，填时间。"]
 					return pair("留白的那一格",cue,["伤情卡 · 时间","%02d:%02d　前臂咬伤"%[minute/60,minute%60]],"这回，我记得该填哪一格。","D3-02")
+			if active and w.get("medical_care",{}).get("outside_voice",false) and "D1-03" in history:
+				var knock="开一下门，就拿个东西。" if not b.get("aunt_exposed",false) else "东西给我。"
+				return pair("又隔着一道门",["第一天 · 家门外",knock],["今夜 · 卫生间门外","开门，阿姨给你看看。"],"上回她站在屋外。这回只隔一道内门。","D1-03")
 		"E-01":
 			if facts.has("five_correction") and facts.has("five_dawn_broadcast") and codes.has("batch"):
 				return pair("等到了",["夜里 · 更正通告","推迟到今天六点。"],["清晨 · 正式频道","第"+str(codes.batch)+"批，黄线后核验。"],"这回终于说到我们了。","D5-05")

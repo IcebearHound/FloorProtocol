@@ -29,6 +29,34 @@ func execute(model,task_id: String,actor: int=1) -> Dictionary:
 		for i in ceili(float(task.seconds)/.25): Rules.hold_tick(model,.25,inputs)
 	return Rules.act(model,model.data.five_day.event,task_id,who)
 
+func late_bulletin():
+	# Same initial receipt, two locations when the FM bulletin starts.
+	for away in [false,true]:
+		var m=fresh(); Rules.enter(m,"D5-05")
+		var f=m.data.five_day
+		execute(m,"wire")
+		if away: execute(m,"descend")
+		var previous=Rules.find_task(m.data,Rules.refuge_goal(f))
+		check(previous.id==("inspect" if away else "archive"),"before airtime the crew can investigate either source")
+		for i in ceili(Rules.Film.correction_delay(f)*4): Rules.tick(m,.25,[1])
+		check(Rules.guide_station(f,previous).is_empty() and not m.has_fact("five_correction"),"the old pin retires without inventing a listening receipt")
+		if away:
+			f.world.underground={"gates":{"metro":1.0}}
+			check(Rules.refuge_goal(f)=="back" and "分隔闸" in Rules.objective(m.data) and "没有列车" not in Rules.objective(m.data),"return before inspection without claiming to have seen the tracks")
+			check(not execute(m,"correction").ok and not f.done.has("inspect"),"a new bulletin cannot teleport someone home")
+			f.world.underground.gates.metro=0.
+			check(execute(m,"back").ok,"retreat does not require inspecting the platform")
+		else:
+			check(not Rules.available(m.data,Rules.find_task(m.data,"wait")) and Rules.available(m.data,Rules.find_task(m.data,"descend")),"publication alone neither signs the decision nor locks the player in")
+		check(Rules.refuge_goal(f)=="correction" and execute(m,"correction").ok,"the live update takes priority over old recordings")
+		if not away:
+			var saved=JSON.parse_string(JSON.stringify(m.data))
+			var resume=State.new(); resume.data=saved
+			check(Rules.available_rows(saved).map(func(t): return t.id)==["wait"],"a saved receipt leaves only the closed-lid outcome")
+			check(execute(resume,"wait").ok,"the confirmed bulletin replaces the obsolete standby comparison")
+			m=resume
+		check(m.data.five_day.event=="D5-06" and m.data.five_day.branches.broadcast_choice=="wait" and m.has_fact("five_correction") and not m.has_fact("five_radio_standby"),"both paths continue without claiming an unheard standby")
+
 func task_receipts():
 	var m=fresh()
 	var receipts=[]
@@ -387,12 +415,14 @@ func edge_cases():
 	for i in roundi(delay*4)-1: Rules.tick(m,.25,[1])
 	check(not m.data.five_day.correction_published,"correction not early on the last tick before airtime")
 	execute(m,"descend"); execute(m,"inspect")
+	check(not Rules.available_rows(m.data).any(func(row): return row.id=="cross") and Rules.available(m.data,Rules.find_task(m.data,"cross")),"the fatal line is a physical hazard, never a trackable errand")
 	Rules.tick(m,.25,[1])
 	check(m.data.five_day.correction_published and m.has_fact("five_correction")!=(m.data.five_day.has("correction_delay")),"transmission alone does not count as evidence in current broadcasts")
 	check(not execute(m,"correction").ok,"correction does not teleport a false-platform player into hatch QTE")
 	execute(m,"back")
 	check(m.data.five_day.branches.broadcast_choice=="wait","players may retreat before false platform barrier")
 	check(execute(m,"correction").ok and m.data.five_day.event=="D5-06" and m.has_fact("five_correction"),"safe retreat allows continuation")
+	late_bulletin()
 	m=fresh(); Rules.enter(m,"D5-05"); execute(m,"wire"); execute(m,"descend"); execute(m,"inspect")
 	var cross=Rules.find_task(m.data,"cross"); who=context(cross); who.online=[1,2]; who.all_here=false
 	check(not Rules.act(m,"D5-05","cross",who).ok and not m.data.five_day.failed,"one player cannot kill teammates remaining in House")

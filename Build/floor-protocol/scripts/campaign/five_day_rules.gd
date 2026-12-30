@@ -183,6 +183,11 @@ static func available(data: Dictionary,task: Dictionary) -> bool:
 	if f.failed or task.is_empty() or (task.id!="watch" and f.done.has(task.id)) or not applicable(data,task): return false
 	if task.id=="seventh": return hall_night(f)>0
 	if task.has("group") and f.branches.has(task.group): return false
+	# A verified correction supersedes the optional pre-air comparisons.
+	# Keep the normal closed-lid outcome, including saves made between
+	# receiving the correction and registering that the team stayed put.
+	if f.event=="D5-05" and f.done.has("correction") and not f.branches.has("broadcast_choice"):
+		return task.id=="wait" and f.done.has("wire") and f.correction_published and not f.get("world",{}).get("false_platform",{}).get("opened",false)
 	for need in task.needs:
 		if need=="visit_line" and prior_lesson(f): continue
 		if need=="rollcall" and Forecourt.precleared(f): continue
@@ -215,6 +220,8 @@ static func available_rows(data: Dictionary,station: String="") -> Array:
 	var result=[]
 	for task in current(data).tasks:
 		if (not station.is_empty() and task.station!=station) or not available(data,task): continue
+		# Crossing the physical line is a hazard, never a trackable errand.
+		if data.five_day.event=="D5-05" and task.id=="cross": continue
 		# Keep the call available at the handset for a second player, but
 		# never make it the escapee's next destination.
 		if task.id=="watch" or (station.is_empty() and data.five_day.event in ["D2-01","D4-01"] and task.id in ["escape","slit"]):
@@ -370,8 +377,10 @@ const ACTION_WORDS={
 	"D5-04/delay":"用警报和门挡拖住它们",
 	"D5-04/bar":"把横杆顶在旧锁座上",
 	"D5-05/wire":"听完扩音器里的通知",
-	"D5-05/archive":"听听白天的通告怎么说",
+	"D5-05/archive":"在扩音器旁按 Q，对照白天的通告",
 	"D5-05/inspect":"留在白线外，看轨道、批次屏和安检区",
+	"D5-05/back":"回到卫生间，等人到齐再扣上盖板",
+	"D5-05/correction":"到电池收音机旁核对新通告",
 	"D5-06/bar":"拔出箱边的红把横杆",
 	"D5-06/pin":"把横杆压进销座",
 	"D5-06/release":"抽回手臂",
@@ -381,7 +390,7 @@ const ACTION_WORDS={
 	"D5-07/rest":"靠墙歇到天亮",
 	"D5-07/comfort":"喝水或坐稳，缓一口气",
 	"D5-07/dress":"稳住手臂，包扎伤口",
-	"E-01/radio":"听清批次、区段和问答",
+	"E-01/radio":"听清批次和口令，核对抄件上的段号",
 	"E-01/observe":"在活地板旁检查双闸",
 	"E-01/open":"打开地铁闸",
 	"E-01/steps":"停下，回头看闸后",
@@ -484,7 +493,7 @@ const RESULTS={
 	"D5-04/delay":"脚步声远了","D5-04/cache":"图纸和工具已装箱","D5-04/bar":"横杆已扣紧",
 	"D5-04/gather":"人都到齐了，内门已锁",
 	"D5-05/wire":"有线广播说提前了","D5-05/archive":"白天说要先核验","D5-05/radio":"正式频道还在待命",
-	"D5-05/wait":"活地板仍然锁着","D5-05/descend":"活地板打开了","D5-05/inspect":"看清了栅栏那边",
+	"D5-05/wait":"活地板仍然锁着","D5-05/descend":"活地板打开了","D5-05/inspect":"轨道上没车，屏上也没批次",
 	"D5-05/back":"都退回卫生间了","D5-05/cross":"越过了栅栏线","D5-05/correction":"更正号已核对",
 	"D5-06/press":"盖板压下去了","D5-06/bar":"横杆在手","D5-06/pin":"手被拽住了",
 	"D5-06/release":"手抽出来了","D5-06/latch":"盖板扣住了",
@@ -631,18 +640,22 @@ static func guide_station(f: Dictionary,task: Dictionary) -> String:
 	# These stations identify the physical target of the live link, not
 	# a safe place for the player to stand during the fourth night.
 	if f.event=="D4-04" and task.get("id","") in ["bot","handoff","outside","distance","signal"]: return "phone"
-	if f.event=="D5-05" and platform_sealed(f): return ""
-	if f.event=="D5-05" and task.get("id","")=="wait": return "portable_radio"
+	if f.event=="D5-05":
+		# A pin set before the bulletin must not keep leading the crew
+		# towards the platform. The actual devices still allow replays.
+		if platform_sealed(f) or (f.correction_published and task.get("id","")!=refuge_goal(f)): return ""
+		if task.get("id","")=="wait": return "portable_radio"
 	return str(task.get("station",""))
 
 static func refuge_goal(f: Dictionary) -> String:
 	if not f.done.has("wire"): return "wire"
 	if f.branches.get("broadcast_choice","")=="descend":
-		return "back" if f.done.has("inspect") else "inspect"
-	if f.branches.has("broadcast_choice"): return "correction" if f.correction_published else "radio"
+		return "back" if f.done.has("inspect") or f.correction_published else "inspect"
+	if f.correction_published: return "wait" if f.done.has("correction") else "correction"
+	if f.branches.has("broadcast_choice"): return "radio"
 	if not f.done.has("archive"): return "archive"
 	if not f.done.has("radio"): return "radio"
-	return "correction" if f.correction_published else "wait"
+	return "wait"
 
 static func running_home(f: Dictionary) -> bool:
 	return f.get("event","")=="D2-04" and f.done.has("light") and not f.done.has("escape")
@@ -697,14 +710,17 @@ static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> Str
 		for row in platform.get("danger",{}).values():
 			if peer>0 and int(row.get("peer",0))==peer and row.phase!="caught" and (row.phase=="chase" or row.elapsed>.12): return "趁栅栏还开着，退回白线外！"
 		match refuge_goal(f):
+			"wire":
+				if f.correction_published: return "到扩音器旁补看有线通知\n再去收音机核对新通告"
+				return ACTION_WORDS["D5-05/wire"]
 			"inspect": return "在白线外核对列车与批次\n也可以沿原路返回"
 			"back":
-				if float(f.get("world",{}).get("underground",{}).get("gates",{}).get("metro",0))>.01: return "没有列车。沿原路返回\n最后一人关好地铁分隔闸"
+				if float(f.get("world",{}).get("underground",{}).get("gates",{}).get("metro",0))>.01: return "沿原路返回，最后一人过闸后\n关好地铁分隔闸"
 				return "沿梯道回到卫生间\n全员到齐后关好活地板"
-			"archive": return "在扩音器旁核对白天通告\n也可以打开活地板"
-			"radio": return "守在收音机旁，等正式通告" if f.branches.has("broadcast_choice") else "核对收音机的正式频道\n也可以打开活地板"
-			"wait": return DECISIONS.broadcast_choice
-			"correction": return "到收音机旁核对新通告"
+			"archive": return "在扩音器旁按 Q 对照录音\n也可以去收音机旁守听"
+			"radio": return "守在收音机旁，等正式通告" if f.branches.has("broadcast_choice") else "对准电池收音机，核对正式频道"
+			"wait": return "保持盖板闭锁" if f.done.has("correction") else DECISIONS.broadcast_choice
+			"correction": return ACTION_WORDS["D5-05/correction"]
 	if not task.is_empty():
 		if task.required: return field_action(data,task,peer)
 		if task.has("group"): return DECISIONS.get(task.group,task.title)
@@ -1036,7 +1052,8 @@ static func special_guard(model,event_id: String,task_id: String,who: Dictionary
 			if int(f.cage_claim)!=0 and int(f.cage_claim)!=int(who.id): return result(false,"梯笼仅容一人，请在屋内协助观察。")
 		elif int(f.cage_claim)!=int(who.id): return result(false,"请由当前井下操作者完成，或等待梯笼复位。")
 	if key=="D5-05/cross" and not who.get("all_here",false): return result(false,"身后栅栏即将落下。可以立即退回；独自深入需由全队确认重试。",["local_danger"])
-	if key=="D5-05/correction" and f.branches.get("broadcast_choice")=="descend" and not f.done.has("back"): return result(false,"正式频道已更新：车站未开放。请从未封锁的路线返回卫生间。")
+	if key=="D5-05/correction" and (f.branches.get("broadcast_choice")=="descend" or f.get("world",{}).get("false_platform",{}).get("opened",false)):
+		return result(false,"新通告已收到。等全员退回卫生间，扣好活地板。")
 	if key=="D5-06/bar" and not who.get("pressure_held",false): return result(false,"先压稳盖板，单人可踩住止挡再取横杆。")
 	if key=="D5-06/release" and int(who.id)!=int(f.injury.get("actor",0)) and not who.get("assisting",false): return result(false,"靠近伤者肩侧才能协助挣脱。")
 	if event_id=="E-02" and f.world.get("evacuation",{}).has("junction"):
@@ -1222,7 +1239,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D4-02/cache","D4-04/cache","D5-04/cache": items.bathroom_stock=true
 		"D4-04/signal": f.branches.bot_destroyed=true; items.spiderbot=false
 		"D4-04/repair": f.branches.safe_repair_complete=true
-		"D5-01/broadcast": evidence(model,"tv_baseline","国家应急广播 · "+f.codes.notice,"预计次日00:30，正式开始另行通知。维护通道外核验区先检查，核对批次、列车和SAFE-07。保持通信。正式频道 "+f.codes.frequency)
+		"D5-01/broadcast": evidence(model,"tv_baseline","国家应急广播 · "+f.codes.notice,"预计次日 00:30 在槐荫站接应。出发前另报批次和集合地点。先核验，再确认列车开往 SAFE-07。保持联络，继续收听。正式频道："+f.codes.frequency)
 		"D5-02/folder": items.blueprint=true; evidence(model,"blueprint","车库里的检修图","卫生间活地板—干式支路—排水井旁步道—地铁维护通道。地铁分隔闸与市政隔离栅是两个部件。维护段 "+f.codes.section)
 		"D5-02/indicator":
 			evidence(model,"bypass_indicator","屋内机械指示窗","地铁方向闸门失电，旁路位置与原图相符。")
@@ -1239,8 +1256,8 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D5-04/bar": f.branches.extra_bar=true
 		"D5-05/wire":
 			if float(f.wire_finished_at)<0: f.wire_finished_at=float(f.elapsed)
-			evidence(model,"wire_notice","卫生间有线扩音端 · 提前通知","撤离提前。前往二号站台，免检直接登车，关闭其他通信设备。")
-		"D5-05/radio": evidence(model,"radio_standby","独立电池收音机 · "+f.codes.frequency,"正式频道仍在播报待命，尚未宣布启动。")
+			evidence(model,"wire_notice","卫生间有线扩音端 · 提前通知",Film.wire_time(f.codes)+"，催人去二号站台。「本批人员免检，请直接登车。」还要求关闭其他通信设备。")
+		"D5-05/radio": evidence(model,"radio_standby","独立电池收音机 · "+f.codes.frequency,Film.wire_time(f.codes)+" 的值守记录：撤离尚未启动，请保持联络，继续待命。")
 		"D5-05/back": f.branches.broadcast_choice="wait"
 		"D5-05/correction":
 			if f.has("correction_delay"): record_refuge_correction(model)
@@ -1249,7 +1266,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D5-06/latch": f.branches.hatch_fixed=true
 		"D5-07/dress": f.injury.treated=true; items.medical_kit=false
 		"D5-07/record": items.medical_record=true; evidence(model,"injury_record","现场医疗记录卡","受伤时间 %02d:%02d，前臂咬伤，已使用密封用品包扎；交接时接受观察。"%[int(f.injury.time)/60,int(f.injury.time)%60])
-		"E-01/radio": evidence(model,"dawn_broadcast","电池收音机正式频道","06:00，第"+f.codes.batch+"批，维护段"+f.codes.section+"，黄线后先核验。当次识别信息："+f.codes.answer+"。目的地SAFE-07。")
+		"E-01/radio": evidence(model,"dawn_broadcast","电池收音机正式频道","06:00，第"+f.codes.batch+"批。识别信息："+f.codes.answer+"。抄件上的维护段："+f.codes.section+"。黄线后先核验，再上开往 SAFE-07 的列车。")
 		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","07 号门。接应车里不该有人、积水或红灯笼。按没有掌印的开门键。")
 		"E-02/train": evidence(model,"train_observed","实际车厢与站台现场","开关压了下去。手印还留在另一边的玻璃上。")
 	return effects

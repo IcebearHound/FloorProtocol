@@ -220,51 +220,66 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("fixed"): return ["等脚步下楼","楼下警报响了。\n先看门前有没有人留下。"]
 			return ["引开卧室外的人","白天练过两种响声。\n先让他们离开卧室门口。"]
 		"D5-01":
-			if d.has("broadcast"): return ["查看撤离路线","广播说撤离还要等通知，\n先看看屋外能不能走。"]
+			if d.has("broadcast"): return ["看看北窗外","零点半只是预计时间。\n出发前，电台还会报批次。"]
 			if facts.has("five_cut_shadow"): return ["清晨的电视声","剪了红线，影子跟回了家。\n北巷的画面却始终没回来。"]
 			return ["清晨的电视声","北巷的画面断了一夜。\n天刚亮，电视里响起了提示音。"]
 		"D5-02":
-			if d.has("route"): return ["检查活地板","撤离要走这条路，\n先试试锁扣还能不能用。"]
+			if d.has("route"): return ["检查活地板","两条路都通到脚下。\n盖板靠三处锁扣撑着。"]
 			if d.has("indicator"): return ["查清地下闸门","地铁闸没电了，\n得对照图纸找出它的位置。"]
 			if d.has("folder"): return ["检查地下通道","图上通往地铁的路，\n始于一楼卫生间的活地板。"]
 			return ["寻找地下退路","街上走不通。社区说你家下面\n有一条检修道，能通到地铁。"]
 		"D5-03":
 			if d.has("rubbing"): return ["安全返回地面","拓印拿到了，井口未必安全。"]
 			if d.has("crank"): return ["带回区段凭证","闸锁上了。地下有岔路，\n得把这里的段号带回去。"]
-			if d.has("module"): return ["锁紧地铁闸","旁路接通了，最后一段得手摇。"]
-			return ["重新锁好地铁闸","通往车站的闸失了电。\n得先能锁住，才能守住这条路。"]
+			if d.has("module"):
+				if f.get("world",{}).get("well_repair",{}).get("call_sent",false):
+					return ["锁紧地铁闸","「好了，上来吧。」\n可最后一段还没锁上。"]
+				return ["锁紧地铁闸","旁路刚通电。等红针回位，\n最后一段得手摇。"]
+			return ["给地铁闸送电","图上有条旁路，开关在井下。\n梯笼一次只能下去一个人。"]
 		"D5-04":
-			if d.has("bar"): return ["守住避难间","横杆扣上了，内门还没锁。"]
-			if d.has("cache"): return ["守住避难间","旧锁座锈了。锁门前还可以\n加一道横杆。"]
+			if d.has("bar"): return ["守住避难间","黄环横杆顶住了旧锁座。\n还差卫生间这道门。"]
+			if d.has("cache"):
+				var stock=f.get("world",{}).get("reserve",{}).get("goods",{})
+				if int(stock.get("parts",0))<2: return ["守住避难间","剩下的材料得留给锁销。\n进卫生间，锁好内门。"]
+				return ["守住避难间","旧锁座锈了。锁门前还可以\n加一道黄环横杆。"]
 			if d.has("delay"): return ["转移物资","脚步声远了一点。\n趁现在把东西搬到活地板旁。"]
-			return ["转移到卫生间","地铁闸锁住了。等通知时，\n一楼卫生间还有条退路。"]
+			return ["转移到卫生间","锁上的是地铁闸。\n市政那一头还通着。"]
 		"D5-05":
 			if Rules.platform_sealed(f): return ["退路被封","栅栏已经落到底。"]
 			if b.get("broadcast_choice")=="descend":
-				if d.has("inspect"): return ["撤回避难间","二号站台没有接应列车。"]
-				return ["核实接应列车","扩音器催人登车。\n站台那边真的有车吗？"]
+				if d.has("inspect"): return ["撤回避难间","没有接应列车，批次屏是空的。\n可人已经排好了队。"]
+				if f.get("correction_published",false): return ["回去听新通告","楼上的收音机有新消息。\n不必走到站台才回头。"]
+				return ["核实接应列车","喇叭说车快开了。\n白线外就能看清轨道。"]
+			if not d.has("wire") and f.get("correction_published",false): return ["核对两路通知","有线通知已经播完。\n收音机也收到了新通告。"]
 			if not d.has("wire"): return ["提前响起的喇叭","白天说预计零点半。\n还没到点，墙上的喇叭就响了。"]
-			if f.get("correction_published",false): return ["核实最新通告","正式频道有了新消息。\n先听清更正号。"]
+			if d.has("correction"): return ["留在卫生间","六点才走。盖板还扣着。"]
+			if f.get("correction_published",false): return ["核实最新通告","正式频道报时了。\n听清这次的通告编号。"]
 			if d.has("back"): return ["等候正式通知","活地板又扣好了。\n电池收音机还能用。"]
+			if d.has("archive") and d.has("radio"): return ["第几批？","电视说会报批次，电台还在待命。\n喇叭只说了「本批人员」。"]
 			if d.has("radio"): return ["核实撤离时间","墙上的喇叭催人上车，\n正式频道却还在播待命。"]
-			if d.has("archive"): return ["到底听谁的","白天说先核验。墙上的喇叭\n却让大家关掉电台，直接上车。"]
-			return ["提前撤离？","喇叭说可以免检，\n还叫大家关掉其他通信设备。"]
+			if d.has("archive"): return ["到底听谁的","电视说先核验，喇叭说免检。\n它还让人关掉收音机。"]
+			return ["提前撤离？","喇叭催人去二号站台，\n还叫大家关掉其他通信设备。"]
 		"D5-06":
 			if d.has("release"): return ["锁紧活地板","手臂抽出来了，盖板还没锁。"]
 			if d.has("pin"): return ["挣脱拉扯","横杆压住了，手臂却被拽住。"]
-			return ["压住活地板","更正通告说六点才走。\n下面已经有东西在顶了！"]
+			if b.get("extra_bar",false): return ["压住活地板","黄环横杆还撑得住一会儿。\n旧锁座那边又往上顶了！"]
+			return ["压住活地板","六点才走。\n锈掉的那一角先翘起来了！"]
 		"D5-07":
 			if d.has("comfort"): return ["守到天亮","伤者安顿好了，等清晨的广播。"]
 			if b.get("power_priority")=="power_camera": return ["安顿伤者","门外还能看监控。\n床边只剩一支手电。"]
 			if b.get("power_priority")=="power_light": return ["安顿伤者","床边的灯保住了。\n门外得靠耳朵听。"]
 			if d.has("record"): return ["分配剩余电力","余电不够同时照明和维持监控。"]
-			if d.has("dress"): return ["记录伤情","血止住了，交接时\n还要告诉医生受伤时间。"]
+			if d.has("dress"): return ["记录伤情","卡上留给时间的那一格，\n填的是被咬的时刻。"]
+			var care=f.get("world",{}).get("medical_care",{})
+			if care.get("outside_voice",false): return ["照顾伤者","门外的人也在问「伤哪儿了」。\n门不用开。"]
+			if care.get("guidance","")=="card": return ["处理前臂咬伤","医疗包里那张图示卡，\n现在用得上了。"]
 			return ["处理前臂咬伤","守住了盖板，手臂却被咬伤。\n林护士给的医疗包就在手边。"]
 		"E-01":
 			if d.has("sign"): return ["全员过桥","段号对上了，过桥要照应伤者。"]
 			if d.has("steps"): return ["确认站台方向","地下有岔路，拓印上有段号。"]
 			if d.has("open"): return ["确认身后安全","地铁闸已开，得防着有人跟上。"]
-			if d.has("radio"): return ["走地下通道撤离","正式批次已公布，\n得确认通道安全才能开闸。"]
+			if d.has("observe"): return ["只开地铁闸","市政那头的隔离栅落下了。\n井下修好的旁路现在能用了。"]
+			if d.has("radio"): return ["检查地下通道","批次记下了。昨晚还开着的\n那道市政隔离栅呢？"]
 			return ["确认出发批次","六点了。昨夜只更正了时间，\n还得听清这次让谁走。"]
 		"E-02":
 			var trip=f.get("world",{}).get("evacuation",{})

@@ -286,7 +286,7 @@ func refresh(view: Dictionary):
 	if recorded or is_instance_valid(replay_audio): indicator="回放中"
 	if page=="radio":
 		if not radio.powered(view): indicator="供电中断"; caption="装好独立电池，再试一次。"
-		elif latest: indicator="收到新通告"; caption="新的报时信号。按 Q 接听。"
+		elif latest: indicator="先前的待命记录"; caption="撤离尚未启动，请保持联络，继续待命。\n按 Q 回到更正通告。"
 		elif is_instance_valid(radio.band) and radio.band.watching:
 			var total=radio.c.game.players.size()
 			var ready=radio.votes()
@@ -301,7 +301,13 @@ func refresh(view: Dictionary):
 		indicator="播出结束"
 		caption="重播原片，或查看原文。" if approval else "记录已留存。按 C 查看原文。"
 	if page=="wire" and f.correction_published and not recorded:
-		indicator="收音机有新消息"; caption="到电池收音机旁核对新通告。"
+		# The receiver owns the audio now. Keep the missed message readable
+		# instead of crediting time spent looking at a redirect to the radio.
+		if not f.done.has("wire"):
+			indicator="有线原文 · 电台有新消息"
+			caption=script_text.text
+		else:
+			indicator="收音机有新消息"; caption="到电池收音机旁核对新通告。"
 	if caption!=current_caption:
 		subtitle.text=caption; current_caption=caption
 	var saved=checked>=duration-.05
