@@ -8,6 +8,7 @@ var eye_skin
 var walk_near=0.
 var walk_mask=0
 var seen=0
+var grip_only=false
 
 func after_lens():
 	# SceneTree flushes deferred calls between process_frame and _process.
@@ -183,6 +184,56 @@ func driver_lenses(rec: Dictionary):
 	rides.Rider.place(p,rec,.016); await staged_frame(rec)
 	check(instruments(rec,true) and skin_visible() and is_equal_approx(p.camera.fov,fov),v.code+" return from rear to grips")
 
+# Inspect what the renderer skinned, not the wrist target or the pose track
+# that Skeleton3D has already restored. The eye mesh retains unused vertices:
+# only count hand vertices referenced by a visible triangle on this layer.
+func grip_pixels(rec: Dictionary,label: String):
+	if DisplayServer.get_name()=="headless" or rec.v.code!="elva" or rec.seat!=0: return
+	var e=p.equipment
+	var bounds=root.get_visible_rect()
+	var hands={"left":PackedVector3Array(),"right":PackedVector3Array()}
+	if not check(is_instance_valid(eye_skin) and eye_skin.is_visible_in_tree(),label+" local eye mesh present"): return
+	for piece in eye_skin.pieces:
+		var node: MeshInstance3D=piece.copy
+		if not node.is_visible_in_tree() or not (node.layers&p.camera.cull_mask): continue
+		var baked=node.bake_mesh_from_current_skeleton_pose()
+		if not check(baked!=null,label+" submitted skeleton pose"): return
+		for surface in baked.get_surface_count():
+			var arrays=node.mesh.surface_get_arrays(surface)
+			var points=baked.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			var used=PackedByteArray(); used.resize(points.size())
+			for index in arrays[Mesh.ARRAY_INDEX]: used[index]=1
+			var bones=arrays[Mesh.ARRAY_BONES]
+			var stride=int(bones.size()/points.size())
+			for side in hands:
+				var members=PackedByteArray()
+				for bind in node.skin.get_bind_count():
+					var bone=node.skin.get_bind_bone(bind)
+					if bone<0: bone=e.rig.find_bone(node.skin.get_bind_name(bind))
+					members.append(int(e.belongs_to(bone,e.chains[side].hand)))
+				for vertex in e.contact_vertices(bones,arrays[Mesh.ARRAY_WEIGHTS],stride,members):
+					if used[vertex]: hands[side].append(node.global_transform*points[vertex])
+	# Elva's neutral ring has a 170 mm radius, with the grip just above
+	# the horizontal spoke. Require both proximity in 3D and in the frame.
+	var wheel=rec.v.steering.global_transform.orthonormalized()
+	var axis=rec.v.wheel_axis
+	var rim=wheel.basis*Basis(Vector3.RIGHT,-atan2(axis.y,axis.z))
+	for side in hands:
+		var target=wheel.origin+rim*Vector3(-.17 if side=="left" else .17,.027,0.)
+		var pixel=p.camera.unproject_position(target)
+		var gap=INF; var distance=INF; var low=INF; var high=-INF; var count=0
+		for point in hands[side]:
+			if p.camera.is_position_behind(point): continue
+			var screen=p.camera.unproject_position(point)
+			if not bounds.has_point(screen): continue
+			count+=1
+			low=minf(low,screen.y); high=maxf(high,screen.y)
+			gap=minf(gap,screen.distance_to(pixel))
+			distance=minf(distance,point.distance_to(target))
+		var dy=(low+high)*.5-pixel.y if count else INF
+		print("CABIN_GRIP ",label," ",side," n=",count," rim_px=",pixel," gap_px=",gap," dy_px=",dy," distance_m=",distance)
+		check(count>0 and bounds.has_point(pixel) and distance<.048 and gap<bounds.size.y*.045 and absf(dy)<bounds.size.y*.085,label+" "+side+" visible hand on steering rim")
+
 # Inspect the FIRST exposure, not the settled screenshot a few ticks later.
 func first_eye(rec: Dictionary,label: String):
 	if rec.v.car: rec.measure=[]
@@ -191,10 +242,16 @@ func first_eye(rec: Dictionary,label: String):
 		if rec.cabin.active: break
 	var solved=rec.bones.get("rig")==p.equipment.rig.get_instance_id()
 	if rec.v.car:
-		solved=solved and rec.measure.size()==4 and absf(rec.measure[0].x-rec.hip.x)<.025 and absf(rec.measure[0].z-rec.hip.z)<.025
+		solved=solved and rec.measure.size()==4
+		if solved:
+			var delta_hip=rec.measure[0]-rec.hip
+			# Closed roofs allow at most the solver's 118 mm downward fit.
+			var drop=.005 if rec.v.code in ["elva","spagattialfresco"] else .123
+			solved=absf(delta_hip.x)<.025 and absf(delta_hip.z)<.025 and delta_hip.y>=-drop and delta_hip.y<.005
 	check(rec.cabin.active and solved and skin_visible(),label+" first eye frame uses this seat's solved body and animated root")
 	if shots and label in ["elva-0","take-wheel"]:
-		root.get_texture().get_image().save_png(OS.get_environment("FLOOR_PROTOCOL_QA_DIR").path_join("ride-eye-first-"+label+".png"))
+		check(root.get_texture().get_image().save_png(OS.get_environment("FLOOR_PROTOCOL_QA_DIR").path_join("ride-eye-first-"+label+".png"))==OK,label+" first exposure saved")
+	grip_pixels(rec,"first-"+label)
 	rides.gauge.present(rec)
 
 func seat_sample(v,seat: int):
@@ -231,7 +288,8 @@ func seat_sample(v,seat: int):
 		check(local.y>1.4 and (local.z<.2 if seat==0 else local.z>.54 and absf(local.x)>.16),label+" pilot or over-shoulder pillion")
 	await capture_view("eye-"+label)
 	if seat==0:
-		if v.code in ["elva","spagattishu","frackwarden"]: await driver_lenses(rec)
+		if shots: grip_pixels(rec,label)
+		if not grip_only and v.code in ["elva","spagattishu","frackwarden"]: await driver_lenses(rec)
 		rides.Rider.look(p,rec,Vector2(0,280 if not game.invert_y else -280))
 		await capture_view("eye-controls-"+label)
 	if v.code=="elva" and seat==1:
@@ -269,7 +327,8 @@ func parked_fleet():
 		for model in Cars.MODELS:
 			check(model in models,"full fleet includes "+model)
 	var expected=0
-	for model in ["motorcycle"]+models:
+	var samples=["elva"] if grip_only else ["motorcycle"]+models
+	for model in samples:
 		var number=Cars.seat_count(model) if model!="motorcycle" else 2
 		expected+=number
 		var key_name=Desk.next_key(c.model.data.watch_round,model)
@@ -280,8 +339,12 @@ func parked_fleet():
 			await seat_sample(v,seat)
 		rides.retire(key_name)
 		c.model.data.watch_round.erase(key_name)
-	check(seen==expected,"all installed seats including both motorcycle positions")
-	print("CABIN_SEATS cars=",models.size()," sampled=",seen+1," including board; optional models absent=",Cars.MODELS.size()-models.size())
+	if grip_only:
+		check(seen==2,"Elva direct entry and passenger handover")
+		print("CABIN_FIRST_GRIP sampled=",seen)
+	else:
+		check(seen==expected,"all installed seats including both motorcycle positions")
+		print("CABIN_SEATS cars=",models.size()," sampled=",seen+1," including board; optional models absent=",Cars.MODELS.size()-models.size())
 	native_route_scheduler=was_native
 	game.set_physics_process(was_running)
 
@@ -290,6 +353,8 @@ func route():
 	c.close_panel(); c.actions.finish(true); game.ui_block=false; c.paused=false
 	rides=c.rides; origin=p.global_position; baseline=c.model.data.duplicate(true)
 	shots="--photos" in OS.get_cmdline_user_args()
+	grip_only="--first-grip" in OS.get_cmdline_user_args()
+	if grip_only and not check(DisplayServer.get_name()!="headless" and "--full-fleet" not in OS.get_cmdline_user_args(),"--first-grip requires graphics and excludes --full-fleet"): return
 	if shots and not check(DisplayServer.get_name()!="headless","seat photos require a renderer"): return
 	walk_near=p.camera.near; walk_mask=p.camera.cull_mask
 	# Same open northbound job as qa_watch_round; restore D1-01 below.
@@ -298,7 +363,8 @@ func route():
 	story.order={"number":story.codes.order,"camera":2,"glass":false,"due_day":2,"delivery":"door","status":"paid"}
 	story.history=["D1-01","D1-02","D1-03","D1-04"]
 	Events.enter(c.model,"D1-05"); c.sync_state()
-	if check(rides.vehicles.has("board"),"fresh board available"): await board_view()
+	if grip_only: game.ride_first_person=true
+	elif check(rides.vehicles.has("board"),"fresh board available"): await board_view()
 	Input.action_release(Rear); Input.action_release("forward")
 	if failures.is_empty(): await parked_fleet()
 	rides.reset(); c.model.data=baseline; c.sync_state()
