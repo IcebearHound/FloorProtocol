@@ -7,6 +7,8 @@ SceneTree driver. Never put override.cfg or test saves in the distribution.
 PLAYER_TIMING uses Windows process timestamps for each side. The original
 seconds field also includes waiting for peers and collecting their reports.
 Use boot for WM_CLOSE to exit, or menu for the split at final render sync.
+Use entry for two immediate starts with separate saves and the same graphics
+cache. It does not reset caches owned by the graphics driver.
 The optional CPU sample starts delayMs after sync; it totals all threads
 over wallMs, so CPU time may exceed wall time. See processTiming in --output.
 """
@@ -67,7 +69,7 @@ FIXTURE = re.compile(r"""["'](?:res://dev/|\./)([a-zA-Z0-9_]+\.gd)["']""")
 BAD = re.compile(r'^(?:ERROR:|SCRIPT ERROR:|FAIL\b|FATAL:|FLOOR_FAIL|CrashHandlerException)|'
                  r'leaked at exit|resources still in use at exit|RID allocations', re.M)
 DIRECT = 'boot'
-CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
+CASES = {'menu': 'registry_entry', 'entry': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry', 'locker': 'shelter',
          'compass': 'live_compass', 'ward': 'ward_night', 'stamp': 'stamp', 'counter': 'counter_relay',
          'rain': 'rain_cards', 'rainwalk': 'rain_route', 'rainrelay': 'rain_relay', 'inbreath': 'inbreath_street',
@@ -247,6 +249,8 @@ def arguments(options, log, side):
         args += ['--gpu-index', str(adapter)]
     if options.case in (DIRECT, 'tunnel'):
         return args
+    if options.case == 'entry':
+        args += ['--verbose']  # Report the actual PSO cache size at startup.
     args += ['--', '--skip-helper-digest']
     if options.case != 'route':
         args += ['--development', '--five-day-dev', '--prepared']
@@ -259,7 +263,9 @@ def arguments(options, log, side):
         args += ['--relay-' + side]
         if side == 'third':
             args += ['--relay-guest']
-    if options.case == 'menu':
+    if options.case == 'entry':
+        args += ['--controls', '--profile-loading']
+    elif options.case == 'menu':
         args += ['--exercise-exits', '--controls', '--profile-loading']
         if options.optics:
             args += ['--camera', '--profiles']
@@ -301,7 +307,7 @@ def validate(options, side, code, log, folder, sent):
         return bool(re.search(r'^RELAY_END side=host checks=[1-9]\d* failures=0\b', log, re.M))
     if side != 'run':
         return bool(re.search(rf'RELAY_END side={side} checks=[1-9]\d* failures=0\b', log))
-    if options.case == 'menu':
+    if options.case in ('entry', 'menu'):
         entry = re.search(r'^REGISTRY_ENTRY (\{[^\r\n]*\})\s*$', log, re.M)
         if not entry:
             return False
@@ -375,7 +381,25 @@ def player_stamp(exe):
     return {p.name: [p.stat().st_size, p.stat().st_mtime_ns] for p in files}
 
 
-def exercise(options, tmp, guest_tmp=None):
+def copy_graphics_cache(previous, profile):
+    # Nothing from the real player profile. In particular a save, graphics
+    # preference or last-session marker would change the second entry path.
+    count = 0
+    for path in previous.rglob('*.cache'):
+        relative = path.relative_to(previous)
+        if 'shader_cache' not in relative.parts and not path.match('vulkan/pipelines.*.cache'):
+            continue
+        if path.resolve() != path or not path.is_file():
+            raise ValueError(f'Unexpected cache file: {path}')
+        target = profile / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+        count += 1
+    if not count:
+        raise RuntimeError('No graphics cache found after the first entry')
+
+
+def exercise(options, tmp, guest_tmp=None, *, previous=None):
     exe = options.player
     stamp = player_stamp(exe)
     guest = options.guest_player
@@ -433,6 +457,8 @@ def exercise(options, tmp, guest_tmp=None):
             profile, cache = user / 'profile', user / 'local'
             profile.mkdir(parents=True)
             cache.mkdir()
+            if previous is not None:
+                copy_graphics_cache(previous, profile)
             env = dict(environment, APPDATA=str(profile), LOCALAPPDATA=str(cache), TEMP=str(cache), TMP=str(cache))
             if link and side == 'third':
                 env['FLOOR_RELAY_PORT'] = str(link.sock.getsockname()[1])
@@ -464,7 +490,7 @@ def exercise(options, tmp, guest_tmp=None):
             if options.memory and time.monotonic() >= next_sample:
                 next_sample = time.monotonic() + .5
                 memory.extend(memory_sample(jobs))
-            if options.case == 'menu':
+            if options.case in ('entry', 'menu'):
                 # Reuse this single player's existing 500 ms wait, with no
                 # extra renderer, log polling or profiler process.
                 at = time.time_ns() // 1_000_000
@@ -541,6 +567,42 @@ def exercise(options, tmp, guest_tmp=None):
     return ok
 
 
+def entry_pair(options, tmp):
+    previous = None
+    report = {}
+    for label in ('fresh', 'restart'):
+        work, output = tmp / label, options.output / label
+        work.mkdir()
+        output.mkdir()
+        args = argparse.Namespace(**vars(options))
+        args.output = output
+        if not exercise(args, work, previous=previous):
+            return False
+        log = (output / 'run.log').read_text(encoding='utf8')
+        pso = re.search(r'^Startup PSO cache \(([0-9.]+) MiB\)', log, re.M)
+        entry = re.search(r'^REGISTRY_ENTRY (\{[^\r\n]*\})', log, re.M)
+        if not entry or not pso:
+            raise RuntimeError('Missing entry timing or Vulkan cache diagnostics')
+        times = json.loads(entry[1])['times']
+        proc = json.loads((output / 'run.json').read_text(encoding='utf8'))['processTiming']
+        row = {name: times[name] for name in ('menu_ms', 'start_ms', 'engine_ms', 'longest_frame_ms', 'cache')}
+        # menu_ms starts at the launcher card. Include engine initialization
+        # separately, using the same monotonic origin as the playable frame.
+        row['engine_menu_ms'] = times['engine_ms'] - times['play_ms'] + times['menu_ms']
+        row.update(startup_pso_mib=float(pso[1]), close_ms=proc['closeToExitMs'])
+        report[label] = row
+        print('ENTRY_TIMING', label, json.dumps(row))
+        previous = work / 'run' / 'profile'
+    (options.output / 'entry.json').write_text(json.dumps(report, indent=2), encoding='utf8')
+    if report['fresh']['startup_pso_mib'] or not report['restart']['startup_pso_mib']:
+        print('Expected an empty first PSO cache and a nonempty restart cache')
+        return False
+    if report['fresh']['cache'] != report['restart']['cache']:
+        print('Prepared scene changed between the two entries')
+        return False
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('player', type=Path, help='Unpacked FloorProtocol.exe')
@@ -590,6 +652,8 @@ def main():
         options.profile_loading = True
     if options.profile_loading and options.case == DIRECT:
         parser.error('Use --profile-loading with a QA driver, not standalone boot')
+    if options.case == 'entry' and (not options.output or options.renderer != 'forward_plus'):
+        parser.error('Use --case entry with Forward+ and --output for the two startup traces')
     if options.optics and options.case != 'menu':
         parser.error('--optics requires --case menu')
     if options.quality is not None and options.case != 'route':
@@ -647,6 +711,8 @@ def main():
     with ExitStack() as stack:
         folders = [Path(stack.enter_context(tempfile.TemporaryDirectory(dir=p.parent.parent, prefix='fp-player-check-')))
                    for p in players]
+        if options.case == 'entry':
+            return 0 if entry_pair(options, folders[0]) else 1
         return 0 if exercise(options, *folders) else 1
 
 

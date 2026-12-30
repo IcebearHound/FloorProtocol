@@ -165,6 +165,8 @@ python Tools/game/Test-GamePlayer.py $exe --case route --output ../fp-check/rout
 python Tools/game/Test-GamePlayer.py $exe --case lobby --output ../fp-check/lobby
 ```
 
+比较启动速度时，用 `python Tools/game/Test-GamePlayer.py $exe --case entry --output ../fp-check/entry`。它会在 Forward+ 下连续两次进值班室、立即点击开始、实际移动并退出。两次用独立空存档，只把首次生成的图形缓存带到第二次。看 `entry.json` 的 `engine_menu_ms`（引擎启动到菜单）、`start_ms`（点击到可操作）、`engine_ms`（启动到可操作）、`longest_frame_ms`（进图最长帧）和 `close_ms`（请求退出到进程结束）。工具会核对启动时的管线缓存大小，不清理显卡驱动缓存。
+
 验收回潮时，给 `Test-GamePlayer.py` 传入玩家包的 EXE 和 `--case inbreath --episode Laundry`。依次可选 `Blackout`、`Receipt`、`Laundry`、`Alley`、`Storm`、`Ward`、`Procession`、`Windows`、`Pulse`。加 `--captures --output` 并指定空目录可以查看关键帧。源码快速换场检查用 `./Tools/game/Start-InbreathPreview.ps1 -Check`。
 
 正式版统一验收「多一位」时，用 `--case guest` 在玩家包里走完 20 个场景视角，拿前两条线索测试手机对照与原图。源码换场用 `./Tools/game/Start-InbreathPreview.ps1 -Guest -Check -Rendered`，覆盖三卷菜单、按键入席与举杯。只想玩「一比十」用 `-Guest -Shot 16`，换到屋外用 `-Guest -Shot 17`。
