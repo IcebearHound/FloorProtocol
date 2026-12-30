@@ -37,7 +37,7 @@ func route():
 	await capture_endpoint("held")
 	if not await walk("original bathroom shelf",point("bath_storage")):return
 	await aim(c.targets.five_lower_stock)
-	if not check(c.aim()=="five_lower_stock","supply box under the original receiver shelf"):return
+	if not check(c.aim()=="five_lower_stock","supply box beside the washer, clear of the receiver"):return
 	key(KEY_E); key(KEY_E,false); await step(36)
 	if not check(deployed.visible and c.Domestic.radio_location(c.public)=="bathroom" and not pocket.contents().has("radio") and not p.held_item.shows("radio"),"the original tall antenna returns when placed; no second item remains equipped"):return
 	await aim(c.targets.pipe)

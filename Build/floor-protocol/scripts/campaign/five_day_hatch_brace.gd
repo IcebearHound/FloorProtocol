@@ -4,7 +4,7 @@ const KEY="five_brace_stock"
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Struggle=preload("res://scripts/campaign/five_day_hatch_struggle.gd")
 var STOCK:
-	get: return Space.point(c,"A02",Vector3(-11.6,1.106,-29.07))
+	get: return Space.point(c,"A02",w.preparation.reserve.CASE_FLOOR+Vector3(1.075,.629,0))
 var SEATED:
 	get: return Space.point(c,"A02",Vector3(-11.91205,.62,-27.93884))
 var _world: WeakRef
@@ -19,7 +19,7 @@ func setup(world):
 	var model=preload("res://scripts/asset_library.gd").new().instantiate("urban/pipe"); w.root.add_child(model); model.global_transform=Transform3D.IDENTITY
 	w.underground.well.fitted(model,body,Vector3(.075,1.25,.075),Vector3(-.0375,-.625,-.0375)); model.free()
 	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.075,1.25,.075); body.add_child(shape)
-	w.anchor(KEY,"备用横杆 · 可选预加固",STOCK,Space.point(c,"A02",Vector3(-12.15,.57,-28.74)))
+	w.anchor(KEY,"备用横杆 · 可选预加固",STOCK,Space.point(c,"A02",w.preparation.reserve.AISLE))
 	c.targets[KEY].get_child(0).shape.size=Vector3(.16,1.20,.16)
 	var grip=preload("res://scripts/campaign/hatch_sleeve.gd").new()
 	grip.fit(body,true)

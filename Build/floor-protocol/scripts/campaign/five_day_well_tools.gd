@@ -7,7 +7,7 @@ var END:
 	get: return Space.point(c,"A02",Vector3(-20.4,1.05,-26.5))
 const KEY="five_well_toolbox"
 var STORED:
-	get: return Space.point(c,"A02",Vector3(-11.40,.73,-28.94))
+	get: return Space.point(c,"A02",w.preparation.reserve.CASE_FLOOR+Vector3(.77,.15,.20))
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null

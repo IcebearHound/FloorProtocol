@@ -81,9 +81,17 @@ func setup(world):
 	w.root.add_child(beacon); beacon.position=ALARM; beacon.rotation.y=PI/2
 	beacon.build(alarm_model)
 	var box=preload("res://scripts/campaign/reserve_case.gd").new()
-	w.root.add_child(box); box.position=Space.point(c,"A02",Vector3(-11.74,.477,-28.73)); box.build()
-	w.anchor("five_lower_stock","一楼卫生间 · 应急储备",box.position+Vector3(.08,.53,0),Space.point(c,"A02",Vector3(-11.95,.57,-28.5)))
-	c.targets.five_lower_stock.get_child(0).shape.size=Vector3(.57,.27,.36)
+	w.root.add_child(box); box.position=Space.point(c,"A02",reserve.CASE_FLOOR); box.build()
+	var aisle=Space.point(c,"A02",reserve.AISLE)
+	# Aim between the kit and dressing. Fit the sensor to the case, not the air above it.
+	w.anchor("five_lower_stock","一楼卫生间 · 洗衣机旁的储备箱",box.position+Vector3(.02,box.LID,0),aisle)
+	var sensor=c.targets.five_lower_stock.get_child(0)
+	sensor.shape.size=Vector3(2*box.HALF_WIDTH,box.LID+.03,.406)
+	sensor.position=Vector3(-.02,(.03-box.LID)*.5,0)
+	# The former radio stance would put the player's feet inside the case.
+	# The receiver and treatment surface stay on the real washer.
+	var receiver=c.targets.pipe
+	receiver.set_meta("approach",receiver.get_parent().to_local(w.root.to_global(aisle)))
 	reserve.setup(w,box)
 	stock=preload("res://scripts/campaign/parcel_loan_case.gd").new()
 	w.root.add_child(stock)

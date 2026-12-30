@@ -1835,7 +1835,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 			ticket+="ok"
 			response=Till.Rules.Catalog.title(value)+"  ×1"
 	if action=="radio" and value=="pickup" and five_day.enabled() and Domestic.radio_location(model.data)=="packed":
-		response="收好收音机了。储备箱在一楼卫生间。"
+		response="收好收音机了。储备箱在一楼卫生间的洗衣机旁。"
 	if float(model.data.health)!=legacy_health:
 		var change=float(model.data.health)-legacy_health
 		if change<0: vitals.damage(p,-change)

@@ -108,11 +108,13 @@ func run():
 	var restored=State.new(); var path="user://qa-clinic-medical-card.json"
 	var saved=c.model.save_game(path); var loaded=restored.load_game(path); print("CLINIC_SAVE saved=",saved," loaded=",loaded," valid=",c.model.valid(c.model.data))
 	check(saved and loaded and restored.data.five_day.world.clinic.get("recorded",false) and restored.data.five_day.world.clinic.get("kit",false) and not restored.data.five_day.world.clinic.has("demo"),"actual checkpoint preserves completed original clinic flags without new required fields")
-	var box=preload("res://scripts/campaign/reserve_case.gd").new(); w.root.add_child(box); box.build()
+	var box=preload("res://scripts/campaign/reserve_case.gd").new(); w.root.add_child(box); box.position=Vector3(1.2,.47,-2.6); box.build()
 	w.preparation.reserve.setup(w,box)
 	check(w.preparation.reserve.documents.medical_card==original,"bathroom reserve reuses exact hospital paper identity")
 	f.world.reserve={"goods":{},"gear":{"medical_card":true},"radio_cell":false}; Rules.enter(c.model,"D5-04"); view(); w.preparation.reserve.visuals()
 	check(original.get_parent()==w.root and original.visible and provider.owner=="reserve","stored same paper appears at original reserve location")
+	var card_slot=box.to_local(original.global_position)
+	check(absf(card_slot.x)+Card.SIZE.x*.5<box.HALF_WIDTH and absf(card_slot.z)+Card.SIZE.y*.5<.203 and card_slot.y>box.LID and card_slot.y<box.LID+.03,"paper follows the moved lid and stays inside its edges")
 	var buildings=Node3D.new(); buildings.name="Buildings"; c.map.add_child(buildings); var room=Node3D.new(); room.name="A02"; buildings.add_child(room)
 	# The bedside rack temporarily moves the existing receiver, marker and
 	# wall unit. Give this small fixture those same three distinct nodes.

@@ -37,10 +37,17 @@ var start: Vector3
 var end: Vector3
 var at: Vector3
 func state() -> Dictionary: return e.state().get("route",{})
+func stored_point() -> Vector3:
+	# At dawn the smaller carrying mesh replaces the guided chest. Keep its feet
+	# on the same floor; cargo positions are measured 5 cm below the mesh centre.
+	var point: Vector3=e.w.underground.tools_line.STORED
+	var bounds: AABB=case.get_meta("box_bounds")
+	point.y=e.w.preparation.reserve.locker.position.y+bounds.size.y*case.scale.y*.5-.05+.005
+	return point
 func create() -> Dictionary:
 	var tools=e.w.underground.tools_line
 	var stock=tools.state()
-	var point=tools.STORED if stock.get("mode","")=="stored" else tools.START.lerp(tools.END,float(stock.get("progress",0)))
+	var point=stored_point() if stock.get("mode","")=="stored" else tools.START.lerp(tools.END,float(stock.get("progress",0)))
 	var holder=""
 	if stock.get("mode","")=="taken":
 		for id in e.c.game.players:
@@ -62,6 +69,13 @@ func adopt_toolbox():
 	# Older bridge checkpoints hid the case before reaching the train.
 	# Restore that same conserved case at its recorded far-bank landing.
 	if s.cargo.mode=="packed" and not e.state().get("boarded",false): s.cargo.mode="ground"
+	# Only relocate the old untouched bathroom spawn, never a player's drop.
+	if s.cargo.mode=="ground" and not s.cargo.crossed:
+		var pos=s.cargo.position
+		var old_stock=e.Space.point(e.c,"A02",Vector3(-11.40,.73,-28.94))
+		if Vector3(pos[0],pos[1],pos[2]).distance_to(old_stock)<.001:
+			var at_stock=stored_point()
+			s.cargo.position=[at_stock.x,at_stock.y,at_stock.z]
 	if s.cargo.mode=="ground" and not e.Space.active(e.c):
 		var drop=s.cargo.position
 		var old=Vector3(drop[0],drop[1],drop[2])

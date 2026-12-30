@@ -1,6 +1,9 @@
 extends RefCounted
-const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Separate physical stock, conserved by host transactions at the lower bathroom.
+# A02: against the tiled back wall, one hand's width clear of the washer.
+# All three pieces of stored equipment share this floor and the same clear aisle.
+const CASE_FLOOR=Vector3(-11.98,.477,-30.64)
+const AISLE=CASE_FLOOR+Vector3(.03,.093,.88)
 const GOODS={"bread":"乡村面包","water":"饮水","battery":"备用电池","parts":"维修材料"}
 const GEAR={"medical_kit":"医疗包","portable_power":"便携电源"}
 const EVAC_GEAR={"blueprint":"旧检修图纸","plate_rubbing":"现场区段拓印","medical_card":"医疗图示卡","well_tools":"封板工具箱"}
@@ -19,17 +22,18 @@ var documents={}
 var medical_card_at=Vector3.ZERO
 
 func setup(world,box: Node3D):
-	w=world; c=w.c; packing.clear()
+	w=world; c=w.c; packing.clear(); documents.clear()
 	locker=box
 	kit=preload("res://scripts/campaign/field_clinic.gd").kit(.26); w.root.add_child(kit)
 	var library=preload("res://scripts/asset_library.gd").new()
-	kit.position=box.position+Vector3(-.119,box.LID+.002-library.bounds(kit).position.y,0)
+	kit.position=box.position+Vector3(-.119,box.LID+.002-library.bounds(kit).position.y,-.066)
+	var papers=box.position+Vector3(-.198,box.LID+.009,.081)
 	for key in ["blueprint","plate_rubbing","medical_card"]:
 		if key=="medical_card":
-			documents[key]=w.clinic.medical_card.paper; medical_card_at=Space.point(c,"A02",Vector3(-12.03,.93,-28.73)); continue
+			documents[key]=w.clinic.medical_card.paper; medical_card_at=papers+Vector3.UP*.012; continue
 		var paper=library.instantiate("office/paper_single_sheet"); w.root.add_child(paper)
 		var bounds=library.bounds(paper); paper.scale=Vector3.ONE*(.18/maxf(bounds.size.x,bounds.size.z))
-		paper.position=Space.point(c,"A02",Vector3(-12.03,.918+documents.size()*.006,-28.73))-bounds.get_center()*paper.scale
+		paper.position=papers+Vector3.UP*(documents.size()*.006)-bounds.get_center()*paper.scale
 		documents[key]=paper
 
 func visuals():
@@ -235,7 +239,7 @@ func guard() -> String:
 	if needs_connection(c.model.data.five_day): return "先把便携电源接到厨房的备用线路，再来封箱。"
 	for key in ["bread","water"]:
 		var gap=int(needs[key])-int(s.goods.get(key,0))
-		if gap>0: return "一楼储备还差 %d 份%s。对准柜子按 Q 打开储备箱。"%[gap,GOODS[key]]
+		if gap>0: return "一楼储备还差 %d 份%s。对准洗衣机旁的储备箱按 Q。"%[gap,GOODS[key]]
 	for key in GEAR:
 		if not c.model.data.five_day.items.get(key,false) or not s.gear.get(key,false): return "请把"+str(GEAR[key])+"存入一楼卫生间储物处。"
 	var minimum=needs.parts

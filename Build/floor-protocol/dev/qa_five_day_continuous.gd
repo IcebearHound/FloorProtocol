@@ -3382,7 +3382,7 @@ func fifth_day_refuge_route():
 			if not check(c.five_day.underground.brace.state().mode=="carried","normal E takes actual optional reinforcement bar"): return
 			if not await physical("bar"): return
 			await capture_endpoint("day5-brace-installed")
-		if not await walk("inside lower bathroom before refuge lock",point("bath_storage")): return
+		if not await walk("inside lower bathroom before refuge lock",point("bath")+Vector3.BACK*.45): return
 		await aim(c.targets.bath_door)
 		if c.model.flag("bath_door_open"): key(KEY_E); key(KEY_E,false); await step(120)
 		if not check(not c.model.flag("bath_door_open"),"normal E closes original bathroom door from interior"): return

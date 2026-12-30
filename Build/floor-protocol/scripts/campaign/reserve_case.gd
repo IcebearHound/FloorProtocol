@@ -1,9 +1,9 @@
 extends Node3D
-## A low moulded case on the dry strip between the laundry and the hatch.
-## Local X is the long edge. The three sight windows face the lid reader.
+## The long edge runs along the tiled wall beside the washer.
+## The seal, print and sight windows face the aisle (+Z).
 const Coating=preload("res://scripts/campaign/casting_surface.gd")
 const SEAL=preload("res://assets/fieldwork/shelter_tag.png")
-const FACE=Basis(Vector3.BACK,Vector3.RIGHT,Vector3.UP)
+const FACE=Basis(Vector3.RIGHT,Vector3.FORWARD,Vector3.UP)
 const HALF_WIDTH=.415
 const LID=.422
 const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
@@ -87,7 +87,7 @@ func clasp(side: int,z: float):
 func tag():
 	# A real top-facing enamelled plate. Only the worn print is baked;
 	# the town name and the three stock windows remain sharp at arm's length.
-	var metal=piece(Vector3(.168,LID+.0015,0),Vector3(.254,.003,.28),"a59062",.16)
+	var metal=piece(Vector3(.168,LID+.0015,0),Vector3(.28,.003,.254),"a59062",.16)
 	var card=MeshInstance3D.new(); var face=QuadMesh.new()
 	face.size=Vector2(.274,.25)
 	var mat=StandardMaterial3D.new()
@@ -99,13 +99,13 @@ func tag():
 	card.mesh=face; card.material_override=mat
 	card.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(card); card.position=metal.position+Vector3.UP*.0025; card.basis=FACE
-	ink("槐 荫 里    /    0 1",Vector3(.26,LID+.006,0),.025,"eadbb8")
-	ink("避难储备",Vector3(.176,LID+.006,.042),.036,"152524")
+	ink("槐 荫 里    /    0 1",Vector3(.168,LID+.006,-.092),.025,"eadbb8")
+	ink("避难储备",Vector3(.21,LID+.006,-.008),.036,"152524")
 	for i in 3:
-		var z=(i-1)*.083; var key=["bread","water","parts"][i]
-		ink(["食 物","饮 水","维 修"][i],Vector3(.098,LID+.007,z),.018,"26292b")
-		piece(Vector3(.067,LID+.005,z),Vector3(.02,.004,.057),"242724")
-		tabs[key]=piece(Vector3(.067,LID+.008,z),Vector3(.012,.003,.047),"65645c",.16)
+		var x=.168+(i-1)*.083; var key=["bread","water","parts"][i]
+		ink(["食 物","饮 水","维 修"][i],Vector3(x,LID+.007,.07),.018,"26292b")
+		piece(Vector3(x,LID+.005,.101),Vector3(.057,.004,.02),"242724")
+		tabs[key]=piece(Vector3(x,LID+.008,.101),Vector3(.047,.003,.012),"65645c",.16)
 
 func handles(opened: bool):
 	var next=move_toward(travel,1. if opened else 0.,get_process_delta_time()*6.)

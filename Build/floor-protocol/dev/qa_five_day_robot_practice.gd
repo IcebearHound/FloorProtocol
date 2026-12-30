@@ -176,18 +176,27 @@ func run():
 	c.model.data.supplies.bread=bread
 	check(c.model.valid(c.model.data),"practice state and robot inventory validate for saves")
 	var copy=JSON.parse_string(JSON.stringify(s)); check(copy.fetch_returned and copy.lure_tested,"finished practices survive JSON reconstruction")
-	await approach("bath_storage"); check(c.five_day.station_target("bath_storage").global_position.y<2,"story reserve is in ground-floor bathroom")
+	await approach("bath_storage")
+	var lower=c.five_day.station_target("bath_storage")
+	var reserve=c.five_day.preparation.reserve
+	var shell=reserve.locker.get_node("EnamelShell")
+	var case_bounds: AABB=shell.global_transform*shell.mesh.get_aabb()
+	var lid=c.map.get_node("Buildings/A02/Washing_machine_d_02")
+	var washer: AABB=lid.global_transform*lid.mesh.get_aabb()
+	var gap=case_bounds.position.x-washer.end.x
+	check(lower.global_position.y<2 and case_bounds.grow(.01).has_point(lower.global_position),"ground-floor storage prompt stays on the case")
+	check(gap>.04 and gap<.24 and absf(case_bounds.position.y-c.five_day.refuge_radio.washroom.global_position.y)<.01 and case_bounds.end.z<washer.get_center().z,"case stands on the floor beside the washer, clear of the doorway")
 	c.close_panel(); c.five_day.set_door("bath_door",true)
 	for i in 150: await step()
 	game.local_player.position=c.ORIGIN+preload("res://scripts/campaign/campaign_space.gd").point(c,"A02",Vector3(-11.9,.57,-25.5))
-	for at in [Vector3(-11.9,.57,-26.1),Vector3(-11.9,.57,-27.1),Vector3(-11.95,.57,-28.5)]: await walk_to(at)
-	check(c.Reach.accessible(game.local_player,c.five_day.station_target("bath_storage")),"walked player reaches actual downstairs stock")
+	for at in [Vector3(-11.9,.57,-26.1),Vector3(-11.9,.57,-27.1),Vector3(-11.95,.57,-28.5),reserve.AISLE]: await walk_to(at)
+	check(c.Reach.accessible(game.local_player,lower) and c.Reach.accessible(game.local_player,c.targets.pipe),"walked player reaches both reserve and washer from the aisle")
 	if DisplayServer.get_name()!="headless":
 		c.close_panel(); c.five_day.set_door("bath_door",true)
 		for i in 150: await step()
 		var viewport=SubViewport.new(); viewport.size=Vector2i(1280,800); viewport.world_3d=c.map.get_world_3d(); root.add_child(viewport)
 		var camera=Camera3D.new(); camera.cull_mask=1048571; viewport.add_child(camera); camera.current=true; viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
-		for shot in [["garage-dock",Vector3(-16,1.8,-20.8),Vector3(-15.7,.6,-25)],["lower-stock",Vector3(-11.8,1.9,-27),Vector3(-11.3,1,-28.5)]]:
+		for shot in [["garage-dock",Vector3(-16,1.8,-20.8),Vector3(-15.7,.6,-25)],["lower-stock",lower.global_position-c.ORIGIN+Vector3(.08,1.06,2.34),lower.global_position-c.ORIGIN]]:
 			camera.global_position=c.ORIGIN+shot[1]; camera.look_at(c.ORIGIN+shot[2]); await frames(10); await RenderingServer.frame_post_draw; viewport.get_texture().get_image().save_png("res://qa/five-day-"+shot[0]+".png")
 		viewport.queue_free()
 	FileAccess.open("user://qa-practice-result.json" if "--assist" in OS.get_cmdline_user_args() else "res://qa/five-day-robot-practice.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"\t"))
