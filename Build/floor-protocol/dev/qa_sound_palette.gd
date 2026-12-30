@@ -5,6 +5,7 @@ const Sound=preload("res://scripts/sound.gd")
 const UI=preload("res://scripts/ui_sound.gd")
 const World=preload("res://scripts/world_interaction_audio.gd")
 const Steps=preload("res://scripts/shoe_contact.gd")
+const Treads=preload("res://scripts/enemy_treads.gd")
 const Hearing=preload("res://scripts/nearby_sounds.gd")
 
 class Room extends Node3D:
@@ -17,6 +18,13 @@ class Room extends Node3D:
 	var reception: Node
 	var ui_block=false
 	var local_player: Node3D
+	var blocked=false
+	var state={}
+	var monsters={"views":{}}
+	var world={"layout":self}
+	var material="tile"
+	func clear_line(_from,_to) -> bool: return not blocked
+	func at(_point) -> Dictionary: return {"floor":material}
 
 class Chapter extends Node:
 	const ORIGIN=Vector3.ZERO
@@ -73,6 +81,7 @@ func run():
 		sound.drone.stop()
 		catalogue()
 		if failures==0:
+			footfalls()
 			await mix()
 			interactions()
 			feedback()
@@ -145,6 +154,67 @@ func catalogue():
 		var one=load("res://assets/audio/registry_rain/"+key+".ogg")
 		check(not one.loop and one.get_length()>(.8 if key=="latch" else .23),"one shot and key-rack seek: "+key)
 	check(Hearing.kind("lift_chime")==Hearing.BELL and Hearing.kind("door_knock")==Hearing.IMPACT and Hearing.kind("door_pound")==Hearing.IMPACT,"nearby sound categories")
+
+func footfalls():
+	var fx=sound.treads
+	for key in Treads.paths():
+		var clip=sound.samples[key]
+		check(Hearing.kind(key)==Hearing.TREAD and Sound.effect_priority(key)==0,"footstep cue routing: "+key)
+		check(clip.mix_rate==48000 and clip.loop_mode==AudioStreamWAV.LOOP_DISABLED and clip.get_length()>.3,"positional one-shot: "+key)
+	var travel=Treads.Travel.new()
+	var left=Vector3(-1,0,-2)
+	check(not travel.advance(left,.1,.75,1.59),"no sound on spawn")
+	check(travel.advance(left+Vector3.RIGHT*.36,.35,.75,.02) and travel.side==0,"left heel phase wraps")
+	check(not travel.advance(left+Vector3.RIGHT*.36,.39,.75,1.2),"moving clip at a blocked door is silent")
+	check(travel.advance(left+Vector3.RIGHT,.68,.75,1.01) and travel.side==1,"right heel contact")
+	check(not travel.advance(left,.71,0.) and not travel.advance(left,.75,.75),"no attack or skid step")
+	check(not travel.advance(left+Vector3.DOWN*4.2,.82,.75),"floor change is not a stride")
+	check(not travel.advance(left,.2,.75) and not travel.advance(left+Vector3.RIGHT,.2,.75),"rewind and held packet")
+	check(not travel.advance(left+Vector3.RIGHT,.99,.75),"no catch-up after suspension")
+	check(Treads.floor_at(room,Vector3(3.,-.3,-17.53))=="vault" and Treads.floor_at(room,Vector3(-17.,0.,-23.39))=="metal","concrete stairs and lift car")
+
+	var m={"kind":"watcher","serial":16,"home":0,"mode":"walk","pos":left,"yaw":0.}
+	room.state={"elapsed":1.,"monsters":[m],"rules":[]}
+	var before=sound.voice_serial
+	fx.facility(sound)
+	m.pos.x+=.48; room.state.elapsed+=.3
+	room.blocked=true
+	fx.facility(sound); fx.facility(sound)
+	check(sound.voice_serial==before+1,"exactly one spatial voice for a shoe, its floor, and a repeated snapshot")
+	if sound.voices.is_empty(): return
+	var shoe=sound.voices.back()
+	var bus=AudioServer.get_bus_index(Treads.SCREEN)
+	check(bus>=0 and AudioServer.get_bus_send(bus)=="SFX" and AudioServer.get_bus_effect(bus,0) is AudioEffectLowPassFilter,"partition obeys SFX volume")
+	check(shoe.bus==Treads.SCREEN and shoe.volume_db<Treads.LEVEL.watcher-4.,"door masks the footfall")
+	var pair=shoe.stream
+	check(pair is AudioStreamSynchronized and pair.get_sync_stream(0)==sound.samples.step_hunt_watcher_0 and pair.get_sync_stream(1)==sound.samples.step_tile_0,"first shoe plus actual floor")
+	var planted=shoe.global_position
+	m.pos.z-=.2; room.state.elapsed+=.12
+	fx.facility(sound)
+	check(shoe.global_position==planted,"a step stays where it landed")
+	shoe.stop(); sound.finish_effect_voice(shoe)
+	room.blocked=false
+	sound.spatial("handset",left)
+	check(sound.voices.back()==shoe and shoe.bus=="SFX" and is_equal_approx(shoe.pitch_scale,1.),"reused voice loses obstruction and pitch")
+	shoe.stop(); sound.finish_effect_voice(shoe)
+	before=sound.voice_serial
+	room.state.rules=["bell"]; room.state.elapsed=40.1
+	m.pos.x+=.81; fx.facility(sound)
+	room.state.elapsed=44.2; fx.facility(sound)
+	m.serial+=1; m.pos.x+=.8; room.state.elapsed+=.2; fx.facility(sound)
+	room.state.campaign_mode=true
+	m.pos.x+=.8; room.state.elapsed+=.2; fx.facility(sound)
+	check(sound.voice_serial==before and fx.patrol.is_empty(),"bell, recycled patrol and uniform ownership are silent in the fallback")
+	room.state.monsters=[]; room.state.mimic_active=true
+	room.state.mimic=left
+	fx.facility(sound)
+	room.state.mimic.x+=.61; room.state.elapsed+=.15; fx.facility(sound)
+	room.state.mimic_watched=true
+	room.state.mimic.x+=1.1; room.state.elapsed+=.24; fx.facility(sound)
+	check(sound.voice_serial==before+1 and fx.patrol.is_empty(),"one wet contact, then a held stare")
+	for voice in sound.voices.duplicate():
+		voice.stop(); sound.finish_effect_voice(voice)
+	room.state={}
 
 func interactions():
 	var at=Vector3(1,0,-2)

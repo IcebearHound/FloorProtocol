@@ -8,6 +8,8 @@ var echo=Echo.new()
 var bearings: Control
 const EnemyVoices=preload("res://scripts/enemy_voices.gd")
 var enemies=EnemyVoices.new()
+const Treads=preload("res://scripts/enemy_treads.gd")
+var treads=Treads.new()
 
 var game: Node
 var samples={}
@@ -82,6 +84,7 @@ static func effects(ids: Array) -> Dictionary:
 	paths.merge(Wall.effects())
 	paths.merge(Echo.paths(Echo.TEXTURES))
 	paths.merge(EnemyVoices.paths())
+	paths.merge(Treads.paths())
 	paths.merge(preload("res://scripts/campaign/guest_foley.gd").paths())
 	for key in ["throat","teeth","wash","shutter","drag","squall","tangle","draw","spit","drip","chest","joists","filament","parcel"]:
 		paths["lung_"+key]="res://assets/inhale/"+key+".res"
@@ -128,6 +131,7 @@ func _ready():
 	samples["step_wet"]=preload("res://assets/landing-step_wet.res")
 	samples["bed_drip"]=preload("res://assets/landing-bed_drip.res")
 	samples["bed_ring"]=preload("res://assets/landing-bed_ring.res")
+	Treads.prepare_bus()
 	prepare_effect_pools()
 	music_paths=tracks()
 	# Cache library tracks before gameplay so a breach never loads a WAV on demand.
@@ -197,6 +201,7 @@ func _exit_tree():
 	if is_instance_valid(drone):
 		drone.stop()
 		drone.stream=null
+	treads.pairs.clear()
 	samples.clear()
 	music_streams.clear()
 
@@ -293,14 +298,18 @@ func spatial(key: String,pos: Vector3,volume: float=-10,source: Node3D=null):
 	elif key.begins_with("enemy_") and EnemyVoices.Voice.active_players>0:
 		volume-=4. if priority==2 else 6.
 	if not samples.has(key): return
+	play_point(key,pos,volume,samples[key],.65 if key.begins_with("locker_") else 1.,source,false,priority)
+
+func play_point(key: String,pos: Vector3,volume: float,stream: AudioStream,pitch: float,source: Node3D,screened: bool,priority: int=-1):
 	# Inaudible sources do not consume a voice or displace nearby feedback.
 	if is_instance_valid(game.local_player) and game.local_player.global_position.distance_to(pos)>22: return
-	var p=take_effect_voice(spatial_pool,key,priority)
+	var p=take_effect_voice(spatial_pool,key,effect_priority(key) if priority<0 else priority)
 	if p==null: return
 	if is_instance_valid(game.local_player) and game.local_player.global_position.distance_to(pos)<14:
-		duck_for_cue(key,samples[key].get_length())
-	p.stream=samples[key]
-	p.pitch_scale=.65 if key.begins_with("locker_") else 1.0
+		duck_for_cue(key,stream.get_length())
+	p.stream=stream
+	p.bus=Treads.SCREEN if screened else &"SFX"
+	p.pitch_scale=pitch
 	# Even directly beneath a siren, leave headroom for the lift motor.
 	p.max_db=-8. if key.begins_with("safe07_") else 3.
 	p.volume_db=volume
@@ -356,8 +365,11 @@ func _process(delta):
 	if is_instance_valid(drone):
 		if game.phase=="playing" and not drone.playing: drone.play()
 		elif game.phase!="playing" and drone.playing: drone.stop()
-	if not game or game.phase!="playing" or not is_instance_valid(game.local_player): return
+	if not game or game.phase!="playing" or not is_instance_valid(game.local_player):
+		treads.patrol.clear()
+		return
 	if is_instance_valid(game.campaign) and game.campaign.active:
+		treads.patrol.clear()
 		var bed=-39. if game.campaign.public.stage in ["intake","safe_night"] else -30.
 		drone.volume_db=lerpf(drone.volume_db,bed-12.*hush,minf(delta,1.))
 		return
@@ -405,13 +417,8 @@ func moved(id: String,pos: Vector3,stride: float) -> bool:
 	return true
 
 func movement_audio():
+	treads.facility(self)
 	var live=[]
-	for m in game.state.get("monsters",[]):
-		# The uniformed patrol emits its own footsteps exactly on footfall.
-		if game.state.get("campaign_mode",false) and preload("res://scripts/campaign/night_uniform.gd").DYES.has(m.kind): continue
-		var id="monster_"+str(m.serial); live.append(id)
-		if moved(id,m.pos,.82 if m.kind=="brute" else .66) and m.mode not in ["kill","attack","windup","stun"]:
-			spatial("step_heavy" if m.kind=="brute" else "step_scrape",m.pos,-15 if m.kind=="brute" else -21)
 	for p in game.players.values():
 		if p.local: continue
 		if p.death_until>game.state.elapsed:
@@ -424,9 +431,6 @@ func movement_audio():
 		var id="peer_"+str(p.peer_id); live.append(id)
 		if moved(id,p.position,.64 if not p.crouching else .72) and not p.captured and not p.hidden and p.death_until<=game.state.elapsed:
 			spatial("step",p.position,-33 if p.crouching else -23)
-	if game.state.get("mimic_active",false):
-		live.append("mimic")
-		if moved("mimic",game.state.mimic,.66): spatial("step_scrape",game.state.mimic,-22)
 	for id in movement_tracks.keys():
 		if id not in live: movement_tracks.erase(id)
 	if execution_tracks.size()>24: execution_tracks.clear()

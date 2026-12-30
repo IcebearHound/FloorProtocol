@@ -89,6 +89,7 @@ BACKROOMS 包的两张表面贴图用于新翼区；该用户提供的本地归�
 以下成品使用 OpenAI Sound 生成的音源，经离线选段、分层、均衡及电平调整后入库。游戏直接读取成品，不依赖生成服务。
 
 - `assets/audio/enemy/`：36 段敌人发声，包括巡游吐息、寻人低语、舌响、发现目标时的呼号、冲刺嘶吼、凝视客的复调喉音和受惊退缩。使用 OpenAI Sound 生成的非语言音源，分层变调、剪辑并加入短反射，混为单声道供场景空间定位。夜班预警、手铃与对白仍使用各自的独立音轨。
+- `assets/audio/footfalls/`：本项目用 OpenAI Sound 制作两组无对白拟音，剪出重靴、搭扣、硬跟、布料、橡胶、湿掌和拖擦七组声音。重组为八种步态，每种四个 48 kHz 单声道落脚声。凝视客另取工程 `assets/treads/water_*.wav` 中的水花。制作源见 [heels.py](../../Tools/game/last_service/heels.py) 和同目录 `sole_cuts.wav`。
 - `assets/audio/field/`：锁具、卷帘、储物柜、抽屉和货物的 13 种动作；门把回弹与触底、轻敲与撞门、柜内动静、电梯到站、电话、收音机、录音、判定提示和值班室桌面拟音。
 - `assets/audio/field/clock_*.wav`：一楼挂钟的两声擒纵、餐厅吊扇与楼板受力声。用 OpenAI Sound 生成三段原始拟音，剪成四条 24 kHz 单声道素材；吊扇做了交叠循环，转速跟随实际扇叶。
 - `assets/audio/desk/`：通用 UI 的 11 种反馈；`assets/ui/registry/register_*.wav`：设置页的翻纸、扣合与刻度。背包开合复用 `bag_open`、`bag_close`，在 UI 总线上播放。
@@ -531,6 +532,8 @@ A02 客厅木刻版画《槐荫路上》（assets/threshold_lane/crossing.png）
 暂停菜单的打孔票纸（`assets/ui/registry/shift_stub.png`）由本项目使用 OpenAI ImageGen 原创生成。文字、日期、印章和读数均由游戏现场绘制。
 
 槐荫里站的陶板壁画《过江》、水磨石骨料与 24 款导向和设备标牌（`assets/fieldwork/huaiyin_{dawn,aggregate,signpost,services,marquee,portals,returns,fittings}.png`）由本项目使用 OpenAI ImageGen 原创生成。站厅拱肋、值班室、灯箱、屏蔽门和壁画分片按站体尺寸构造；车次与交接状态由游戏实时绘制。
+
+七号设施的周转箱、寄存箱、内衬和五金由本项目在 [dispatch.py](../../Tools/game/last_service/dispatch.py) 建模。号牌、领用存根、搭扣封签、漆面与提带（`assets/last_service/check_issue.png`、`check_pledge.png`、`check_lacquer.png`）由本项目用 OpenAI ImageGen 原创生成。
 
 末班接应的岛式站台、车厢、剪票员、八种异常遭遇、返程隔离闸、接应厅和地面接应处（`assets/last_service/*.glb`）由本项目在 `Tools/game/last_service/` 建模。瓷砖与锈蚀层、婚服与行李皮面、面模、阅片灯与寄存票、剪票员面模与暗房底片等五张图集（`salt.png`、`passage.png`、`effigies.png`、`carbon.png`、`silver_halide.png`）由本项目使用 OpenAI ImageGen 原创生成。车身钢材、站内版画、纱布和旧面具复用工程已有的 `assets/fieldwork/` 素材；站名、信号、回执和人员数量由游戏按本局状态显示。
 

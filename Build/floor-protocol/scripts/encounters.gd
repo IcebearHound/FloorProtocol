@@ -330,6 +330,7 @@ func _process(delta):
 		for v in views.values(): v.visible=false
 		return
 	var live=[]
+	var still=s.has("rules") and preload("res://scripts/night_director.gd").second_bell_active(s)
 	for m in s.get("monsters",[]):
 		var id=str(m.home)
 		live.append(id)
@@ -348,7 +349,8 @@ func _process(delta):
 			else: v.build(true,3,m.key)
 			views[id]=v
 			v.position=m.pos
-		if m.has("pursuing") and not v.visible:
+		if (uniform or m.has("pursuing")) and not v.visible:
+			if uniform: v.last=-1.
 			v.position=m.pos
 			v.rotation.y=m.yaw
 		if v.appearance!=m.key:
@@ -359,7 +361,12 @@ func _process(delta):
 		if is_instance_valid(game.local_player):
 			var victim=game.local_player
 			if victim.death_until>s.elapsed and victim.death_serial==m.serial: v.visible=false
+		if uniform and v.serial!=m.serial:
+			v.serial=m.serial
+			v.last=-1.; v.phase=0.; v.landings=0
+			v.position=m.pos; v.rotation.y=m.yaw
 		if uniform and v.position.distance_squared_to(m.pos)>2.25:
+			v.last=-1.
 			v.position=m.pos
 			v.rotation.y=m.yaw
 		v.position=v.position.lerp(m.pos,minf(1,delta*16))
@@ -370,8 +377,8 @@ func _process(delta):
 			# body but never predict a second attack or a hit.
 			if not game.authority and v.last>=now and v.last-now<.16:
 				now=minf(v.last+delta,now+.09)
-			if v.pose(m,now,windup(m)) and game.phase=="playing" and v.is_visible_in_tree():
-				game.sound.spatial("step_heavy" if m.kind=="brute" else "step_scrape",v.position,-16 if m.kind=="brute" else -22)
+			if v.pose(m,now,windup(m),still) and game.phase=="playing" and v.is_visible_in_tree():
+				game.sound.treads.porter(game.sound,v,m)
 			continue
 		v.locomotion="run" if m.mode in ["run","charge"] else "walk" if m.mode=="walk" else "inspect" if m.mode=="inspect" else "idle"
 		if m.mode=="kill":

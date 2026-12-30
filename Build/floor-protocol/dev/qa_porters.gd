@@ -83,12 +83,24 @@ func run():
 		print("SOLE ",m.kind," min=",min_y," max=",max_y)
 		expect(min_y>-.012 and max_y<.03,"feet stay on floor "+m.kind)
 		expect(steps==(11 if i==0 else 6),"one footfall per planted step "+m.kind)
+		expect(v.landings==steps,"contact variants only advance with the boot "+m.kind)
 		var planted=v.phase
 		expect(not v.pose(m,3.5,1.) and v.phase==planted,"no step while blocked "+m.kind)
 		v.position.z=0.
 		expect(not v.pose(m,3.51,1.) and v.phase==planted,"no step on warp "+m.kind)
+		m.mode="inspect"
+		v.position.z+=.54
+		expect(not v.pose(m,3.52,1.,true) and v.phase==planted,"a bell silences even visual interpolation "+m.kind)
+		var heard=0
+		for j in 30:
+			v.position.z+=.017
+			if v.pose(m,3.53+j/60.,1.):
+				heard+=1
+				var boot=v.limbs[0 if v.phase<.5 else 1].boot
+				expect(absf(boot.global_position.y-Porter.ANKLE)<.04,"the sounding shoe is planted "+m.kind)
+		expect(heard>=1 and heard<=2,"approaching a locker has a stride "+m.kind)
 		m.mode="stun"; m.until=6.
-		for tick in 12: v.pose(m,3.53+tick/60.,1.)
+		for tick in 12: v.pose(m,4.04+tick/60.,1.)
 	await shot("stun")
 	set_view(Vector3(0,1.16,-4.8),Vector3(0,1.,0))
 	await shot("back")

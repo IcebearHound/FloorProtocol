@@ -148,6 +148,7 @@ var false_platform=preload("res://scripts/campaign/five_day_false_platform.gd").
 var hatch_struggle=preload("res://scripts/campaign/five_day_hatch_struggle.gd").new()
 var medical_care=preload("res://scripts/campaign/five_day_medical_care.gd").new()
 var evacuation=preload("res://scripts/campaign/five_day_evacuation.gd").new()
+# Per-body stride samplers, never part of the saved/public world.
 var foot_clocks={}
 var media=preload("res://scripts/campaign/five_day_media.gd").new()
 var wound_visuals=preload("res://scripts/campaign/five_day_wound_visuals.gd").new()
@@ -283,6 +284,7 @@ func prepare(chapter,loading,ticket: int) -> bool:
 func reset():
 	clear_hold_attempt(); hold_feedback_sent={}
 	physical_sources.clear()
+	foot_clocks.clear()
 	chase_lanes.clear()
 	prepared_structure=false
 	clinks.restore()
@@ -2140,15 +2142,8 @@ func update_visuals(delta: float):
 		if key=="aunt":
 			window_pose(body,state)
 			invitation.doorstep(body)
-		if body.visible and body.moving:
-			foot_clocks[key]=float(foot_clocks.get(key,0))+delta
-			var fleeing=key.begins_with("camp_flee_")
-			if fleeing: body.avatar.locomotion="run"
-			var stride=.26+.023*int(key.right(1)) if fleeing else (.28 if rush or state.chasing and body.avatar.locomotion=="run" else .55)
-			if float(foot_clocks[key])>stride:
-				foot_clocks[key]=0.0
-				if rush: c.game.sound.spatial("step_heavy",body.global_position,-13)
-				else: c.game.sound.spatial("step",body.global_position,-19 if fleeing else (-25 if state.chasing else -31))
+		if body.moving and key.begins_with("camp_flee_"): body.avatar.locomotion="run"
+		c.game.sound.treads.resident(c,body,key,state,rush,foot_clocks)
 	if trace: trace.mark("visuals/story_actors")
 	visitors.visuals()
 	if trace: trace.mark("visuals/visitors")

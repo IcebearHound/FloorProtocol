@@ -168,3 +168,9 @@ Sound 原创无声乐录音，105 秒。工程直接使用三段 Ogg Vorbis 循�
 - 沿用上面的 Blender 命令，选用 `mill.py -- dispatch`。三种箱体共用包角、转轴、六格底托、双连杆搭扣和一张沿箱缝分成两段的封签。箱盖导出原点是轴销；搭扣和钢丝圈分别绕自身轴销转动。B-07 另带升降托盘和滑锁，屏幕仍用寄存人的实时机位。
 - ImageGen 原稿：`check_issue.png` 的物资号按 00、01、02、03、04、05、07、08 排列。06 和 09 保留保险丝取用架。`check_pledge.png` 分区为开箱记录、机牌、封签和搬运标志；`check_lacquer.png` 上半为浅色烤漆，下半为织物。B-07 箱牌、存根和出楼档案使用同一张 `safe07/printing/records/custody.png`。
 - 统一验收入口：`scripts/upgrade_qa.gd` 检查八个锚点、半程松手、开盖、取空及放回；`dev/qa_facility_dispatch.gd --inspect` 核对滑锁、监视器、托盘、双向交接与读档。联机两端同时看一只箱，检查一边取走的物资在另一边消失，已开箱重连不重放搭扣声。
+
+### 隔门听脚步
+
+- 重制音效：在仓库根目录用前述 CPython 3.14.5、NumPy 2.5.3 执行 `py -3.14 Tools/game/last_service/heels.py`。输入为同目录的 `sole_cuts.wav`（两组 Sound 拟音剪成七组，每组四次独立动作）、工程既有四种 `water_*.wav` 水花和 `handset.wav.import` 的参数模板。运行游戏只读取 `assets/audio/footfalls/` 内的成品和已有地面声。
+- 制服巡员在靴底着地时发声。普通局和前五天的追兵按位移计步；看得见的鞋跟随步行动画落地，镜外继续按步幅走。脚下材质和鞋声共用一个声源，一次落脚只发一个听觉提示。每名玩家按自己与落脚点之间的遮挡听到直达声或门后的闷响。借脸者沿用同事的脚步，近身暴露由原有攻击提示负责。
+- 统一验收入口：`dev/qa_sound_palette.gd`（`--audio-qa`）核对声源、遮挡、复用、站定、切层、凝视和第二声铃；`dev/qa_porters.gd` 核对落脚与柜前检查。再按 `dev/qa_enemy_room.gd` 和 `dev/qa_alley_escape.gd` 的场景复核急停、追赶与砸门。联机在同一扇门两侧监听，确认门开时恢复高频，转身背对追兵声源不消失，读档或暂停恢复不补播。

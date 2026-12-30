@@ -15,6 +15,8 @@ var aperture=0.
 var badge: Node3D
 var limbs=[]
 var phase=0.
+var landings=0
+var serial=-1
 var lean=0.
 var moving=0.
 var lunge=0.
@@ -39,6 +41,7 @@ func part(parent: Node3D,cut: String,offset=Vector3.ZERO) -> MeshInstance3D:
 
 func fit(m: Dictionary):
 	kind=m.kind
+	serial=m.get("serial",-1)
 	appearance=m.key
 	name="Porter_"+str(m.home)
 	if kind=="brute": normal_width=1.32
@@ -66,7 +69,7 @@ func fit(m: Dictionary):
 	rotation.y=m.yaw
 	previous=m.pos
 
-func pose(m: Dictionary,now: float,windup: float) -> bool:
+func pose(m: Dictionary,now: float,windup: float,still:=false) -> bool:
 	var dt=clampf(now-last,0.,.12)
 	var jump=last<0. or now<last or now-last>.35 or previous.distance_squared_to(position)>2.25
 	if not jump and dt<=0.: return false
@@ -75,10 +78,11 @@ func pose(m: Dictionary,now: float,windup: float) -> bool:
 	# Each stride follows metres travelled, not a wall-clock animation.
 	var rush=m.mode=="charge"
 	var fast=m.mode=="run" or rush
-	var walking=fast or m.mode=="walk"
+	var walking=not still and (fast or m.mode in ["walk","inspect"])
 	var stride=1.88 if rush else 1.34 if fast else .98
 	var landing=walking and floori(phase*2.)<floori((phase+travel/stride)*2.)
 	if walking: phase=fposmod(phase+travel/stride,1.)
+	if landing: landings+=1
 	var blend=1. if jump else 1.-exp(-dt*19.)
 	moving=lerpf(moving,1. if walking and travel>.0001 else 0.,blend)
 	run=lerpf(run,1. if fast else 0.,blend)
