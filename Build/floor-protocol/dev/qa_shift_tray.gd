@@ -21,6 +21,11 @@ func action(read: bool=false):
 	launch_count+=1
 	last_read=read
 
+func tray_shot(id: String):
+	# Let the cover, keys and opening fade settle even at high frame rates.
+	await create_timer(.2).timeout
+	await shot(id)
+
 func missing(s: String):
 	check(false,s)
 	print("BOOKS_FAILED ",failures)
@@ -90,17 +95,21 @@ func run():
 	check(tray.cards[0].record.ready and not tray.cards[2].record.ready and tray.cards[2].record.used,"damaged book isn't described as blank")
 	check(tray.cards[0].record.beat==reader.FiveDay.field_title(reader.data),"document face follows actual chapter")
 	await shot("open")
+	var ask_rect=tray.overwrite.get_rect()
 	await click(tray.overwrite)
 	check(tray.confirming and tray.back.has_focus() and "确认覆盖 01" in tray.take.text and Files.imprint(base)==first,"overwrite requires confirmation and defaults to Cancel")
-	await shot("replace")
+	check(tray.back.get_rect().encloses(ask_rect) and not tray.take.get_rect().intersects(ask_rect),"a second click anywhere on the old overwrite key lands on Cancel")
+	await tray_shot("replace")
 	await tap(KEY_ESCAPE)
 	check(not tray.confirming and tray.overwrite.visible and "读取" in tray.take.text,"Escape cancels only the pending overwrite")
 	await click(tray.overwrite)
 	await click(tray.cards[2])
 	check(not tray.confirming and tray.take.disabled and tray.overwrite.visible,"changing books disarms confirmation; damaged book can only be replaced")
+	check(tray.take.focus_mode==Control.FOCUS_NONE,"unreadable action is skipped by keyboard navigation")
+	await tray_shot("unreadable")
 	await click(tray.cards[1])
-	check(not tray.take.disabled and "启用 02" in tray.take.text and not tray.overwrite.visible,"blank volume only offers a new investigation")
-	await shot("blank")
+	check(not tray.take.disabled and tray.take.focus_mode==Control.FOCUS_ALL and "启用 02" in tray.take.text and not tray.overwrite.visible,"blank volume restores keyboard access to a new investigation")
+	await tray_shot("blank")
 	await tap(KEY_ESCAPE)
 	check(h.modal.is_empty() and c.model.save_path==base and Files.imprint(base)==first,"cancel preserves path and every byte")
 	h._open_books(action,Files.Mode.CHOOSE); await frames()
@@ -116,9 +125,9 @@ func run():
 	tray=h.modal_controls
 	if not is_instance_valid(tray) or tray.mode!=Files.Mode.CHOOSE: missing("Start offers both playable volumes");return
 	check(tray.cards[1].record.backup and tray.cards[tray.index].record==Files.latest(Files.scan(game),base),"most recent readable book suggested, including a backup")
-	await click(tray.cards[1]); await create_timer(.2).timeout
+	await click(tray.cards[1])
 	check("备份" in tray.take.text and "02" in tray.take.text,"real action and slot number")
-	await shot("copy")
+	await tray_shot("copy")
 	if "--read-copy" in OS.get_cmdline_user_args():
 		await click(tray.take)
 		await wait_ready()
@@ -137,6 +146,7 @@ func run():
 		h.request_resume_campaign(); await frames()
 		tray=h.modal_controls
 		check(tray.cards[2].disabled and not tray.overwrite.visible,"read-only picker cannot replace damaged books")
+		await tray_shot("read-only")
 		await tap(KEY_ESCAPE)
 		game.campaign_loading.select_save_path(cases[1])
 		h.request_new_campaign(action)
@@ -225,6 +235,7 @@ func walk_review(source: String,reader,base: String):
 	check(ticket.has_focus() and Files.imprint(base)==pristine,"projection returns to the same ticket without writing the case")
 	await tap(KEY_ESCAPE)
 	check(h.modal==h.CAMPAIGN_OVERWRITE and tray.ribbon.has_focus(),"first Escape closes the book only")
+	await tray_shot("review-key")
 	await click(tray.ribbon)
 	folio=tray.folio
 	await click(folio.enter)
