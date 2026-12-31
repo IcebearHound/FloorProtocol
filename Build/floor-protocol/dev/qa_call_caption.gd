@@ -11,7 +11,8 @@ class Device extends RefCounted:
 	var rest=Vector2(430,10)
 
 class Recording extends RefCounted:
-	func get_length(): return 21.12
+	var seconds=21.12
+	func get_length(): return seconds
 
 class Take extends RefCounted:
 	var now=0.
@@ -81,6 +82,51 @@ func shot(tag: String):
 	if dir.is_empty() or DisplayServer.get_name()=="headless": return
 	await RenderingServer.frame_post_draw
 	check(root.get_texture().get_image().save_png(dir.path_join("call-"+tag+".png"))==OK,"capture "+tag)
+
+func check_walking_cues():
+	glass.raised=false
+	audio.current_voice=Voice.new()
+	var player=audio.current_voice.player
+	var token=50
+	box.apply_captions({"subtitle_size":2,"dark_subtitles":true})
+	for text in Box.WALK_CUES:
+		var cues=Box.WALK_CUES[text]
+		player.stream.seconds=cues[-1][0]
+		var whole=""
+		show_line("值班员",text,token,"phone")
+		box.complete(false)
+		var deadline=actions.transcript_until
+		for i in cues.size()-1:
+			player.now=cues[i][0]+.01
+			box.follow_walk(audio)
+			box.place_walk(true)
+			var part=box.body.get_parsed_text()
+			whole+=part
+			check(not part.is_empty() and part[-1] in "。，！？…" and box.line_span(part)<=984,"one breath at large size: "+part)
+			check(box.source_text==text and box.identity==str(token) and actions.transcript_until==deadline,"one serial, transcript and deadline")
+		check(whole==text,"the walk never loses punctuation, IDs or an instruction")
+		token+=1
+	# Move from walking to a full handset and back on the same take.
+	player.stream.seconds=21.12; player.now=0.
+	show_line("社区值班员",ROUTE,token,"phone")
+	box.follow_walk(audio); box._process(.34)
+	check(box.reveal and box.walk_beat==0,"a short opening does not finish the whole reveal")
+	glass.raised=true
+	await settle()
+	check(box.on_line and box.body.get_parsed_text()==ROUTE and box.body.visible_characters==20,"raising mid-word keeps the original reveal clock")
+	box.complete(false)
+	glass.raised=false
+	await settle()
+	player.now=10.
+	box.follow_walk(audio)
+	check(box.walk_beat==2 and box.body.get_parsed_text().begins_with("主折叠门"),"stowing resumes at the active phrase")
+	player.stream=null
+	box.follow_walk(audio)
+	check(box.walk_beat==0,"pending audio waits at the first phrase")
+	audio.current_voice.active=false
+	box.follow_walk(audio)
+	check(box.walk_beat<0 and box.body.get_parsed_text().replace("\n","")==ROUTE,"missing take keeps the entire caption")
+	box.place_walk(false)
 
 func run():
 	screen.size=Vector2(1440,900)
@@ -177,6 +223,7 @@ func run():
 	box.hide()
 	actions.layout_handset_caption(false)
 	check(actions.handset_caption_layer.is_empty() and box.size.x==1040 and box.bottom_limit==865,"skip or hide releases layout")
+	await check_walking_cues()
 	print("CALL_CAPTION checks=",checks," failures=",failures)
 	screen.free()
 	quit(0 if failures==0 else 1)

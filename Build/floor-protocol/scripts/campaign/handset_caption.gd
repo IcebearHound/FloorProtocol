@@ -1,7 +1,22 @@
 extends "res://scripts/dialogue/ev_textbox.gd"
 ## A skin for the live campaign textbox, never a second transcript. Paragraph
 ## tags shape separate baselines but add zero characters to Ev's reveal clock.
-const ROUTE=preload("res://scripts/campaign/five_day_story_feedback.gd").SPOKEN["D4-02/route"][0][1]
+const SPOKEN=preload("res://scripts/campaign/five_day_story_feedback.gd").SPOKEN
+const ROUTE=SPOKEN["D4-02/route"][0][1]
+# [source second, first character] at breaths in the original recordings.
+# The last pair is the end of the take. No copied script, extra player or
+# wall clock: changing playback speed, pausing or skipping moves one line.
+const WALK_CUES={
+	SPOKEN["D1-01/pliers_request"][0][1]:[[0.,0],[5.81,24],[10.47,41],[13.20,53]],
+	SPOKEN["D2-04/call"][0][1]:[[0.,0],[4.30,17],[7.22,28],[11.68,45]],
+	SPOKEN["D3-01/ask"][0][1]:[[0.,0],[3.03,12],[7.97,30],[12.00,49]],
+	SPOKEN["D3-01/hospital"][0][1]:[[0.,0],[5.81,26],[9.74,44],[12.08,57]],
+	SPOKEN["D3-02/trolley"][0][1]:[[0.,0],[4.49,17],[9.53,37],[12.16,48]],
+	ROUTE:[[0.,0],[3.24,12],[9.40,37],[17.31,62],[21.12,78]],
+	SPOKEN["D4-02/pickup"][0][1]:[[0.,0],[4.39,23],[8.80,43]],
+	SPOKEN["E-02/train_pa"][0][1]:[[0.,0],[4.18,19],[7.61,33],[11.44,51]]
+}
+var walk_beat=-1
 var receiver=PackedVector2Array([
 	Vector2(1,3),Vector2(5,1),Vector2(8,7),Vector2(6,10),Vector2(9,14),
 	Vector2(13,17),Vector2(16,15),Vector2(22,18),Vector2(20,22),
@@ -41,7 +56,60 @@ func walk_rect() -> Rect2:
 func align_rows():
 	mast.get_parent().position.x=get_theme_stylebox("panel").get_margin(SIDE_LEFT)+walk_dx
 
+func present(name_tag: String,value: String,token: String="",animate: bool=true,trusted_styles: bool=false):
+	if token!=identity or value!=source_text: walk_beat=-1
+	super(name_tag,value,token,animate,trusted_styles)
+
+func reveal_length() -> int:
+	# The first phrase can be shorter than the 60 cps reveal. A phone
+	# raised mid-word must still inherit the original count and deadline.
+	return source_text.length() if walk_beat>=0 else super()
+
+func follow_walk(audio):
+	if not WALK_CUES.has(source_text) or decorated or on_line: return
+	var clip=audio.current_voice
+	if str(audio.current.get("id",""))!=identity or not is_instance_valid(clip):
+		clear_walk_beat()
+		return
+	var player=clip.player
+	if not is_instance_valid(player):
+		clear_walk_beat()
+		return
+	# Hold the opening phrase while a take loads. A missing recording
+	# instead gets the full text, and a finished one retains its last cue.
+	if not clip.active:
+		if not player.stream: clear_walk_beat()
+		return
+	var cues=WALK_CUES[source_text]
+	var at=0.
+	if player.stream:
+		if cues[-1][1]!=source_text.length() or absf(player.stream.get_length()-clip.in_point-cues[-1][0])>.08:
+			clear_walk_beat()
+			return
+		at=player.get_playback_position()-clip.in_point
+	var index=0
+	while index+2<cues.size() and at>=cues[index+1][0]: index+=1
+	if walk_beat==index: return
+	walk_beat=index
+	set_walk_copy(source_text.substr(cues[index][1],cues[index+1][1]-cues[index][1]))
+
+func set_walk_copy(value: String):
+	# A shorter run can clamp visible_characters. Count against the shared
+	# Ev clock, not the number of characters that fit in the last phrase.
+	var count=mini(source_text.length(),int(elapsed*Pace.TEXT_RATE)) if reveal else -1
+	row_break=-1
+	body.text=escaped(value)
+	body.visible_characters=count
+	queue_redraw()
+
+func clear_walk_beat():
+	if walk_beat<0: return
+	walk_beat=-1
+	set_walk_copy(source_text)
+	measure_band()
+
 func place_walk(active: bool,dx:=0.):
+	if not active: clear_walk_beat()
 	if walking==active and walk_dx==dx: return
 	if walk_dx!=dx:
 		walk_dx=dx
@@ -50,6 +118,7 @@ func place_walk(active: bool,dx:=0.):
 	queue_redraw()
 
 func beside(audio,until: int,left_edge: float) -> bool:
+	clear_walk_beat()
 	var entry: Dictionary=audio.current
 	var reply=entry.get("voice_source","")=="player" and not str(entry.get("community_call","")).is_empty()
 	if str(entry.get("id",""))!=identity or decorated or source_text.is_empty() or not (reply or audio.remote_call(entry)):
@@ -106,6 +175,7 @@ func leave_handset():
 	measure_band()
 
 func reflow():
+	if walk_beat>=0: return
 	if on_line:
 		if source_text==ROUTE and typeset_width!=body.size.x: typeset()
 		queue_redraw()
@@ -141,6 +211,15 @@ func style_call():
 
 func split_at_stops():
 	phrases.clear()
+	# Raising a phone mid-call keeps the same beat, now highlighted amid
+	# the complete transcript. Only the presentation changes.
+	var cues=WALK_CUES.get(source_text,[])
+	if not cues.is_empty() and cues[-1][1]==source_text.length():
+		marks=PackedFloat32Array([0.])
+		for i in cues.size()-1:
+			phrases.append(source_text.substr(cues[i][1],cues[i+1][1]-cues[i][1]))
+			marks.append(cues[i+1][0]/cues[-1][0])
+		return
 	var start=0
 	for i in source_text.length():
 		if i+1<source_text.length() and (source_text[i] not in "。；！？" or source_text[i+1] in "」』”’！？…"): continue
@@ -155,10 +234,6 @@ func split_at_stops():
 	for phrase in phrases:
 		used+=phrase.length()
 		marks.append(float(used)/source_text.length())
-	# Original 21.12 s take. Change emphasis in the pauses before the next
-	# attack (2.37–3.38, 8.67–9.55, 16.69–17.47), not at the typing rate.
-	if route_take():
-		marks=PackedFloat32Array([0.,3.24/21.12,9.40/21.12,17.31/21.12,1.])
 
 func route_take() -> bool:
 	return source_text==ROUTE and source_text.length()==78 and phrases.size()==4

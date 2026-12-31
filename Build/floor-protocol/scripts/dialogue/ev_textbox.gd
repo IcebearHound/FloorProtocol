@@ -252,6 +252,9 @@ func complete(stop_speech: bool=true) -> bool:
 	if not reveal: return false
 	reveal=false; body.visible_characters=-1; voice.stop(); return true
 
+func reveal_length() -> int:
+	return body.get_total_character_count()-int(row_break>0)
+
 func _process(delta):
 	if spatial_actor!=null:
 		var actor=spatial_actor.get_ref()
@@ -267,7 +270,7 @@ func _process(delta):
 	if not is_visible_in_tree() or not reveal: return
 	elapsed+=delta
 	var speech_length=qwen_voice.duration() if is_instance_valid(qwen_voice) else 0.0
-	var length=body.get_total_character_count()-int(row_break>0)
+	var length=reveal_length()
 	var rate=maxf(Pace.TEXT_RATE,length/maxf(speech_length,.4)) if speech_length>0 else Pace.TEXT_RATE
 	var count=mini(length,int(elapsed*rate))
 	body.visible_characters=visible_letters(count)

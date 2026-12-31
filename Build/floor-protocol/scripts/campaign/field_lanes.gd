@@ -210,6 +210,8 @@ func fit_walking(surface: Control):
 	if not line.is_visible_in_tree() or line.bottom_limit<=0. or line.reply_height>0. or line.decorated or line.facts.visible:
 		line.place_walk(false)
 		return
+	# Shape the live phrase before reserving space for it and the player's hands.
+	line.follow_walk(c.dialogue_audio)
 	var box=line.walk_rect()
 	var origin=line.position.x+box.position.x-line.walk_dx
 	box.position.y=line.position.y
