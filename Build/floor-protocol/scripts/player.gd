@@ -101,8 +101,12 @@ var exposure=0.0:
 			exposure_retry_at=0.
 var battery = 100.0
 var flashlight = true
-var monitor = false
 var stationary_monitor = false
+var monitor = false:
+	set(value):
+		monitor=value
+		# Knockdown, capture and forced UI changes all end the desk session.
+		if not value: stationary_monitor=false
 var channel = 0
 var bob = 0.0
 var foot_clock = 0.0

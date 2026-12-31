@@ -1245,8 +1245,9 @@ func _unhandled_input(event):
 		var key=local_player.aim_target()
 		if key=="security":
 			hud.rules_visible=false
-			local_player.monitor=not local_player.monitor
-			local_player.stationary_monitor=local_player.monitor
+			local_player.stationary_monitor=true
+			local_player.monitor=monitoring.can_operate(local_player)
+			if not local_player.monitor: return
 			if is_instance_valid(campaign) and campaign.enabled: campaign.phone_facility.enter_station()
 			sound.ui("open" if local_player.monitor else "close")
 		elif key=="exit" and director.lift_step(local_player)=="equip" and _near(local_player,key):
@@ -1267,20 +1268,20 @@ func _unhandled_input(event):
 		elif key.begins_with("hide_") or key in ["emf","coffee","radio"]: request_action("extra",key)
 
 func toggle_monitor():
+	if not is_instance_valid(local_player) or phase!="playing": return
+	if not local_player.monitor and (local_player.hidden or local_player.captured or local_player.downed or local_player.death_until>state.get("elapsed",0)): return
 	if is_instance_valid(campaign) and campaign.enabled and not campaign.active:
-		if campaign.modal_key=="handbook": campaign.close_panel()
+		if is_instance_valid(campaign.phone_facility.station): campaign.phone_facility.leave_station()
+		elif campaign.modal_key=="handbook": campaign.close_panel()
 		else: campaign.handbook.open("terminal")
 		return
-	if not is_instance_valid(local_player) or phase!="playing": return
 	if not local_player.monitor and not local_player.inventory.available("terminal",local_player): return
-	if local_player.hidden or local_player.captured or local_player.death_until>state.get("elapsed",0): return
 	hud.rules_visible=false
 	if local_player.monitor:
 		local_player.monitor=false
-		local_player.stationary_monitor=false
 	elif local_player.battery>0:
+		if not monitoring.can_operate(local_player): return
 		local_player.monitor=true
-		local_player.stationary_monitor=false
 	else: hud.notify("终端电量耗尽。安保室可免费查看并充电。",4)
 	sound.ui("open" if local_player.monitor else "close")
 
@@ -1579,10 +1580,9 @@ func _accept_input(id: int,packet: Dictionary):
 	p.badge=p.inventory.available("badge",p) and bool(packet.get("badge",false))
 	p.crouching=bool(packet.get("crouch",false))
 	p.flashlight=bool(packet.get("flashlight",true))
-	# A reliable terminal drop and a pose sent with the old inventory
-	# travel on different channels. Only a real desk can replace the handset.
-	p.stationary_monitor=bool(packet.get("stationary",false)) and _near(p,"security")
-	p.monitor=bool(packet.get("monitor",false)) and not p.captured and (p.stationary_monitor or p.inventory.mobile_monitor_available(p))
+	# Preserve the requested source until validated, even if the desk is out of reach.
+	p.stationary_monitor=bool(packet.get("stationary",false))
+	p.monitor=bool(packet.get("monitor",false)) and monitoring.can_operate(p)
 	p.channel=clampi(int(packet.get("channel",0)),0,7)
 	if p.station_latched and not packet.get("grasp",packet.get("hold",false)): p.station_latched=false
 	p.task_hold=bool(packet.get("hold",false)) and not p.captured and not p.inventory.bag_open and not p.inventory.busy(p)
@@ -1590,7 +1590,6 @@ func _accept_input(id: int,packet: Dictionary):
 	if p.hidden: expedition.cabinets.breathe(p,not p.focus_blocked and bool(packet.get("quiet",false)))
 	if p.revive_target!=0: p.task_hold=false
 	if p.downed or p.hidden or p.death_until>state.elapsed:
-		p.monitor=false
 		p.flashlight=false
 		p.task_hold=false
 
@@ -1693,7 +1692,7 @@ func _apply_snapshot(payload: PackedByteArray):
 			p.target_yaw=s.yaw
 			p.pitch=s.get("pitch",0.0); p.flashlight=s.get("flashlight",false)
 			p.crouching=s.crouch
-		if p.local and p.monitor and not p.stationary_monitor and not p.inventory.mobile_monitor_available(p): p.monitor=false
+		if p.local and p.monitor and not monitoring.can_operate(p): p.monitor=false
 	for key in state.get("doors",{}): world.doors[key].opened=state.doors[key]
 	if boot_args.has("--join-test") and state.get("net_supply_check",false) and net_test_stage==0 and is_instance_valid(local_player) and local_player.supplies.battery>0:
 		net_test_stage=1
@@ -1719,6 +1718,7 @@ func _tick_players(delta):
 	var alive=0
 	for id in players:
 		var p=players[id]
+		if p.monitor and not monitoring.can_operate(p): p.monitor=false
 		if p.hold_key in RosterClock.PRESS and (p.captured or p.hidden or p.death_until>state.elapsed):
 			RosterClock.reset(p)
 		if p.captured: continue
@@ -1806,10 +1806,14 @@ func within_reach(at: Vector3,key: String,distance: float=Reach.RANGE) -> bool:
 	return not item.has("front") or (at-target).dot(item.front)>maxf(.32,.57*gap)
 
 func _near(p,key: String,distance: float=Reach.RANGE) -> bool:
-	if not world.targets.has(key) or p.captured or not Passage.allows(p,key) or not within_reach(p.position,key,distance): return false
+	if not world.targets.has(key) or p.captured or not Passage.allows(p,key): return false
+	# A remote capsule trails its accepted pose. Don't extend desk access
+	# until that interpolation catches up.
+	var at=p.last_safe if key=="security" and not p.local else p.position
+	if not within_reach(at,key,distance): return false
 	if key in Airlock.RAIL: return Airlock.reachable(self,p.position,key)
 	var item=world.targets[key]
-	var eye=p.position+Vector3.UP*(1.04 if p.crouching else 1.45)
+	var eye=at+Vector3.UP*(1.04 if p.crouching else 1.45)
 	var face=Reach.nearest(item.area,eye)
 	# Closed leaf = layer 8. It is the object being opened, not a wall
 	# through which one can reach another room.

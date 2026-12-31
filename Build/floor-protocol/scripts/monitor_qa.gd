@@ -46,6 +46,54 @@ func tap(code: int):
 		Input.parse_input_event(key)
 		await get_tree().process_frame
 
+func deliver_pose(p,changes: Dictionary):
+	var state=game.state.duplicate()
+	state.doors=game.Sliding.pack(game.world,state.doors)
+	var poses=game._player_snapshots()
+	poses[p.peer_id].merge(changes,true)
+	var raw=var_to_bytes([state,poses])
+	var payload=PackedByteArray()
+	payload.resize(8)
+	payload.encode_u32(0,raw.size()); payload.encode_u32(4,game.last_snapshot_sequence+1)
+	payload.append_array(raw.compress(FileAccess.COMPRESSION_ZSTD))
+	game._apply_snapshot(payload)
+
+func interrupted_links(p,desk: Vector3):
+	var s=game.state
+	var station={"monitor":true,"stationary":true}
+	var away=game.world.layout.SPAWN
+	var count=p.inventory.counts.terminal
+	p.position=desk; p.inventory.counts.terminal=0; p.battery=0.
+	game._accept_input(p.peer_id,station)
+	game.request_action("verify","0")
+	check(p.monitor and p.stationary_monitor and s.monitor_probes.has(0) and p.battery==0.,"hardwired_probe_needs_neither_terminal_nor_charge")
+	p.inventory.counts.terminal=count; p.battery=10.; p.position=away
+	game.request_action("monitor_scan","4")
+	check(not p.monitor and not p.stationary_monitor and not s.radar_scans.has(4) and p.battery==10.,"late_desk_action_cannot_spend_portable_charge")
+	game._accept_input(p.peer_id,station)
+	check(not p.monitor and not p.stationary_monitor,"stale_desk_pose_cannot_fall_back_to_mobile")
+	game._accept_input(p.peer_id,{"monitor":true})
+	p.inventory.counts.terminal=0
+	game.request_action("monitor_scan","4")
+	check(not p.monitor and not s.radar_scans.has(4) and p.battery==10.,"terminal_lost_between_pose_and_action")
+	p.inventory.counts.terminal=count
+	game.toggle_monitor()
+	game.request_action("monitor_scan","4")
+	game.request_action("monitor_alert","4")
+	check(s.radar_scans.has(4) and p.battery==0. and not p.monitor and s.monitor_marks.is_empty(),"final_paid_scan_stands_but_followup_mark_is_rejected")
+	await advance(.1)
+	check(not game.hud.monitor_panel.visible and not game.pointer.blocked(),"empty_terminal_releases_panel_and_pointer")
+	p.position=desk
+	game._accept_input(p.peer_id,station)
+	deliver_pose(p,{"downed":true})
+	check(p.downed and not p.monitor and not p.stationary_monitor,"guest_knockdown_revokes_desk_before_next_pose")
+	deliver_pose(p,{"downed":false})
+	game._accept_input(p.peer_id,station)
+	deliver_pose(p,{"captured":true})
+	check(p.captured and not p.monitor and not p.stationary_monitor,"guest_custody_revokes_desk_before_next_pose")
+	deliver_pose(p,{"captured":false})
+	check(not p.monitor and not game.pointer.blocked(),"release_does_not_reopen_guest_desk")
+
 func _ready():
 	if OS.has_environment("FLOOR_PROTOCOL_QA_DIR"): output_dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	DirAccess.make_dir_recursive_absolute(output_dir)
@@ -79,6 +127,7 @@ func _ready():
 	p.monitor=false
 	game.request_action("verify","1")
 	check(s.verified==0,"closed_terminal_cannot_operate")
+	var entry_cursor=Input.mouse_mode
 	game.toggle_monitor()
 	await advance(.1)
 	check(Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"monitor_releases_cursor")
@@ -158,7 +207,8 @@ func _ready():
 	game.request_action("monitor_lure","4")
 	check(s.monitor_lure_next==before,"remote_cannot_spoof_fixed_console")
 	p.position=desk
-	check(m.fixed(p),"operator_is_at_the_physical_security_desk")
+	game._accept_input(p.peer_id,{"monitor":true,"stationary":true})
+	check(p.monitor and m.fixed(p),"operator_is_at_the_physical_security_desk")
 	s.power_done=false
 	game.request_action("monitor_lure","4")
 	check(s.monitor_lure_next==before,"lure_requires_power")
@@ -214,9 +264,9 @@ func _ready():
 		await click(Vector2(48+1190,132+31))
 		check(not p.monitor,"close_button_returns_to_world")
 		await advance(.1)
-		check(Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"closing_restores_mouse_look")
+		check(not game.pointer.blocked() and Input.mouse_mode==entry_cursor,"closing_restores_entry_cursor_without_forcing_capture")
 	else:
-		skipped.append_array(["close_button_returns_to_world", "closing_restores_mouse_look"])
+		skipped.append_array(["close_button_returns_to_world", "closing_restores_entry_cursor_without_forcing_capture"])
 		game.toggle_monitor()
 	p.monitor=true; p.hidden=true
 	var old=s.verified
@@ -232,6 +282,7 @@ func _ready():
 	p.death_until=0
 	game.monitoring.reset()
 	check(s.monitor_marks.is_empty() and s.monitor_probes.is_empty() and s.monitor_lure_next==0,"new_round_resets_operator_state")
+	await interrupted_links(p,desk)
 	var file=FileAccess.open(output_dir.path_join("monitor-report.json"),FileAccess.WRITE)
 	file.store_string(JSON.stringify({"checks":checks,"failed":failed,"skipped":skipped,"renderer":RenderingServer.get_current_rendering_method(),"resolution":str(get_viewport().size),"logical_resolution":str(get_viewport().get_visible_rect().size)},"  "))
 	print("MONITOR_COMPLETE checks=",checks.size()," failed=",failed)

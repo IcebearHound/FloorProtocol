@@ -97,6 +97,7 @@ func cursor(at: Vector2):
 	hover=at
 
 func _gui_input(event):
+	if not is_instance_valid(game.local_player) or not game.local_player.monitor: return
 	if event is InputEventMouseMotion: cursor(event.position)
 	if not event is InputEventMouseButton or not event.pressed: return
 	if event.button_index==MOUSE_BUTTON_RIGHT:

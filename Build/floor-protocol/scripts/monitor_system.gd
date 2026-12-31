@@ -56,8 +56,8 @@ func radar_contacts(ch: int) -> Array:
 		result.append({"pos":game.state.mimic,"registered":false,"label":"无影像回波" if mimic_cloaked() else "未登记"})
 	return result
 
-func radar_action(p,action_name: String,ch: int):
-	var s=game.state; var t=float(s.elapsed); var external=fixed(p)
+func radar_action(p,action_name: String,ch: int,external: bool):
+	var s=game.state; var t=float(s.elapsed)
 	if not available(ch): return
 	if action_name=="monitor_scan":
 		if t<float(s.radar_next.get(ch,0)) or (not external and p.battery<10): return
@@ -137,6 +137,17 @@ func lamp_visible(ch: int) -> bool:
 func fixed(p) -> bool:
 	return p.stationary_monitor and game._near(p,"security",preload("res://scripts/interaction_reach.gd").RANGE)
 
+# A delayed desk request must never fall through to a portable, paid action.
+# Recheck the same link on pose receipt, before an action and after a snapshot.
+func can_operate(p) -> bool:
+	if p.downed or p.captured or p.hidden or p.revive_target!=0 or p.restrained() or p.death_until>game.state.elapsed: return false
+	if not p.local and Time.get_ticks_msec()/1000.0-p.last_packet>.5: return false
+	var c=game.campaign
+	if is_instance_valid(c) and c.active: return false
+	if p.stationary_monitor: return fixed(p)
+	if not p.inventory.mobile_monitor_available(p): return false
+	return not is_instance_valid(c) or not c.enabled or (c.phone_power.carried(p.peer_id) and c.phone_power.level_for(p.peer_id)>0.)
+
 func append_log(ch: int,message: String):
 	game.state.monitor_log.push_front({"time":game.state.elapsed,"ch":ch,"message":message})
 	while game.state.monitor_log.size()>4: game.state.monitor_log.pop_back()
@@ -146,13 +157,15 @@ func action(p,action_name: String,value: String) -> bool:
 	var parts=value.split(":",true,1)
 	if parts.is_empty() or not parts[0].is_valid_int(): return true
 	var ch=int(parts[0])
-	if ch<0 or ch>7 or not p.monitor or p.hidden or p.captured or p.death_until>game.state.elapsed: return true
+	if ch<0 or ch>7 or not p.monitor: return true
+	if not can_operate(p):
+		p.monitor=false
+		return true
 	var s=game.state
 	var t=float(s.elapsed)
-	var is_fixed=fixed(p)
-	if not is_fixed and p.battery<=0: return true
+	var is_fixed=p.stationary_monitor
 	if action_name in ["monitor_scan","monitor_reveal"]:
-		radar_action(p,action_name,ch)
+		radar_action(p,action_name,ch,is_fixed)
 	elif action_name=="verify":
 		if not available(ch): return true
 		var prior=s.monitor_probes.get(ch,{})
@@ -221,6 +234,7 @@ func action(p,action_name: String,value: String) -> bool:
 		game.expedition.noise(p,ANCHORS[ch])
 		append_log(ch,"扬声器将在 3 秒后播放")
 		game.broadcast("CH-%02d 扬声器将在 3 秒后播放。听声实体会被吸引，立即离开该区域。" % (ch+1),5)
+	if not is_fixed and p.battery<=0: p.monitor=false
 	cache.clear()
 	return true
 

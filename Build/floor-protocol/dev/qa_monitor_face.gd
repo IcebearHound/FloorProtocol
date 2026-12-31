@@ -14,6 +14,12 @@ var panel=TestFace.new()
 var desk=Desk.new()
 
 class Operator extends Node3D:
+	var game
+	var inventory=preload("res://scripts/inventory.gd").new()
+	var local=true
+	var downed=false
+	var revive_target=0
+	func restrained() -> bool: return false
 	var peer_id=4
 	var channel=1
 	var battery=100.
@@ -26,6 +32,7 @@ class Operator extends Node3D:
 
 class Host extends Node:
 	var phase="fixture"
+	var campaign
 	var local_player=Operator.new()
 	var players={4:local_player}
 	var roster={4:{"name":"丁"}}
@@ -39,6 +46,7 @@ class Host extends Node:
 	var sounds=[]
 	var live=[]
 	func _ready():
+		local_player.game=self
 		add_child(local_player); add_child(world.layout)
 		world.layout.set_meta("section_stream",true)
 		for n in range(1,4):
