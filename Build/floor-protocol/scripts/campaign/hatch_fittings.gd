@@ -6,8 +6,10 @@ const BOLT=preload("res://assets/five-day/authored/east-bolt.wav")
 const CLACK=preload("res://assets/five-day/authored/forecourt-contact.wav")
 const PULL=preload("res://assets/five-day/authored/linen-fold.wav")
 const THUD=preload("res://assets/five-day/authored/laundry-knuckle.wav")
+const Foley=preload("res://scripts/campaign/strike_foley.gd")
 var pads=[]
 var plate_mount: Node3D
+var lip=preload("res://scripts/campaign/hatch_lip.gd").new()
 var split: Node3D
 var latch: Node3D
 var catch_handle: Node3D
@@ -22,6 +24,7 @@ var last_effort=-1
 var previous=-1
 var next_hit=-1.
 var last_hit=-1
+var last_reach=-1.
 var breach: Tween
 
 func speaker(at: Vector3,db: float) -> AudioStreamPlayer3D:
@@ -33,9 +36,12 @@ func speaker(at: Vector3,db: float) -> AudioStreamPlayer3D:
 func build(h):
 	h.w.root.add_child(self); position=h.at; hide()
 	plate_mount=mount(self,Vector3.ZERO)
+	align_treadles(h.pin_visual)
+	plate_mount.add_child(lip)
+	lip.fit(h.w.underground.cover)
 	for i in h.edges.size():
 		var spot=h.c.targets[h.edges[i]].position-h.at
-		var bracket=mount(plate_mount,Vector3(spot.x,0,spot.z),[0.,PI/2,PI][i])
+		var bracket=mount(lip if spot.z>lip.CUT else plate_mount,Vector3(spot.x,0,spot.z),[0.,PI/2,PI][i])
 		plate(bracket,Vector3(0,.01,0),Vector3(.225,.02,.143),INK)
 		var shoe=mount(bracket,Vector3(0,.021,-.055))
 		plate(shoe,Vector3(0,0,.058),Vector3(.185,.022,.122),PAINT)
@@ -43,22 +49,22 @@ func build(h):
 			plate(shoe,Vector3(-.059+.038*j,.012,.058),Vector3(.017,.006,.082),INK).rotation.y=-.32
 		var light_strip=lit(plate(shoe,Vector3(0,.015,.11),Vector3(.162,.006,.013),GOLD),GOLD)
 		pads.append({"shoe":shoe,"lamp":light_strip})
-	# A split opens on the seam, clear of the nearest treadle.
-	split=mount(plate_mount,Vector3(-.30,.009,.50))
-	plate(split,Vector3.ZERO,Vector3(.34,.012,.075),Color("06060a"))
+	# The sleeve comes from below the loose edge, not a mark on top of it.
+	split=mount(plate_mount,Vector3(-.30,.067,.512))
+	var fracture=mount(lip,Vector3(-.30,-.029,.544))
 	for i in 7:
 		var offset=.15-.05*i
-		var chip=plate(split,Vector3(offset,.008,-.038),Vector3(.043,.014,.078 if i%2==0 else .045),Color("1c1111"))
-		chip.rotation=Vector3(-.12*(i%3),.18*i,0)
-		var rim=plate(split,Vector3(offset,.016,.046),Vector3(.047,.012,.022),Color("75412a"))
-		rim.rotation.z=.07*(i%3)
+		var chip=plate(fracture,Vector3(offset,-.016,0),Vector3(.043,.016,.042 if i%2==0 else .022),Color("351c14"))
+		chip.rotation=Vector3(-.12*(i%3),.08*i,0)
+		var rim=plate(fracture,Vector3(offset,.008,.004),Vector3(.047,.014,.008),Color("825032"))
+		rim.rotation.z=.13*(i%3)
 	# Recessed until the pin snaps home. The visible red crosspiece is
 	# also the grip target; its two exposed bands show the lever travel.
-	var seat=mount(plate_mount,Vector3(-.27,.009,.31))
+	var seat=mount(lip,Vector3(-.27,.009,.31))
 	plate(seat,Vector3.ZERO,Vector3(.108,.018,.138),INK)
 	for side in [-1,1]:
 		plate(seat,Vector3(.04*side,.022,0),Vector3(.018,.039,.067),TRIM)
-	latch=mount(plate_mount,Vector3(-.27,.042,.31))
+	latch=mount(lip,Vector3(-.27,.042,.31))
 	plate(latch,Vector3.ZERO,Vector3(.109,.032,.032),CAST)
 	plate(latch,Vector3(0,0,.052),Vector3(.044,.035,.107),TRIM)
 	var crosspiece=plate(latch,Vector3(0,0,.102),Vector3(.226,.045,.048),RED)
@@ -95,12 +101,13 @@ func break_free(h):
 		lid.rotation.z=angle
 		align_treadles(pin)
 	breach=create_tween()
-	breach.tween_method(swing,lid.rotation.z,1.24,.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	breach.tween_method(swing,1.24,.97,.23).set_trans(Tween.TRANS_SINE)
-	breach.tween_method(swing,.97,1.08,.16).set_trans(Tween.TRANS_SINE)
+	breach.tween_method(swing,lid.rotation.z,-1.24,.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	breach.tween_method(swing,-1.24,-.97,.23).set_trans(Tween.TRANS_SINE)
+	breach.tween_method(swing,-.97,-1.08,.16).set_trans(Tween.TRANS_SINE)
 
 func cancel_breach():
 	if breach!=null: breach.kill(); breach=null
+	lip.lift(0.)
 
 func fit_grip(h,bent: bool):
 	stem.visible=h.rod.visible
@@ -145,11 +152,31 @@ func sync(h,f: Dictionary,s: Dictionary):
 		next_hit=now+lerpf(2.25,.73,pressure)+.22*sin(now)
 	var contact=1. if f.done.has("press") else h.fraction("press")
 	var knock=sin(now*42.)*.009 if strike.playing else 0.
-	h.w.underground.cover.rotation.z+=knock*(1.-.75*contact)
+	# The original bathroom hinge is on +X. A positive angle would bury
+	# the opposite edge in the floor. The seated bar stops the full swing.
+	var swing=(.048+.048*pressure+knock)*(1.-contact) if stage<3 else 0.
+	h.w.underground.cover.rotation.z-=swing
 	align_treadles(h.pin_visual)
+	var latch_work=h.fraction("latch") if stage==4 else 0.
+	var angle=(.16+.10*pressure)*(1.-contact)+.09*pressure
+	if stage==3:
+		var seconds=float(s.get("load_seconds",2.))
+		var t=seconds/lip.GRASP_TIME
+		if seconds<=lip.GRASP_TIME+.25 and multiplayer.get_unique_id()==int(f.injury.get("actor",0)):
+			Foley.advance(h.c.game.sound,"hatch",last_reach,t)
+		last_reach=t
+		var heave=smoothstep(.16,.53,seconds)
+		var recoil=smoothstep(.53,.75,seconds)
+		angle=lerpf(angle,.58,heave)-.085*recoil+knock
+		angle=lerpf(angle,.26,smoothstep(.86,1.,lip.retreat(s.get("escape",{}))))
+	else:
+		last_reach=-1.
+		if stage==4: angle=.26*(1.-smoothstep(0.,.91,latch_work))
+	lip.lift(maxf(0.,angle))
 	var pulse=.72+.28*sin(now*5.6)
-	glow.light_color=Color("72a4b0") if stage==3 else Color("ffd5aa")
-	glow.light_energy=.09+.06*pulse if stage==3 else .18+pressure*.17+knock*5.
+	glow.position=Vector3(-.23,.46,.74) if stage==3 else Vector3(-.18,.89,.23)
+	glow.light_color=Color("b2ceff") if stage==3 else Color("ffd5aa")
+	glow.light_energy=.26+.05*pulse if stage==3 else .18+pressure*.17+knock*5.
 	rack.light_energy=.42 if stage==1 else .08
 	var pulling=h.fraction("bar") if stage==1 else 0.
 	if stage==1:
@@ -168,4 +195,4 @@ func sync(h,f: Dictionary,s: Dictionary):
 	pin_light.emission=GREEN if stage>=3 else GOLD
 	pin_light.emission_energy_multiplier=3.*pulse if stage==2 else .12
 	latch.visible=stage==4
-	latch.rotation.x=-1.12*(1.-h.fraction("latch"))
+	latch.rotation.x=-1.12*(1.-latch_work)

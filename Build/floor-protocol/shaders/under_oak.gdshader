@@ -5,12 +5,17 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 // independently; the fine creases and nail beds must not swim over them.
 uniform sampler2D salt : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D twill : source_color, repeat_enable, filter_linear_mipmap;
+uniform vec3 elbow_arc = vec3(0.0);
 varying vec3 local_point;
 varying vec3 local_axis;
 
 void vertex() {
 	local_point = VERTEX;
 	local_axis = NORMAL;
+	// The sleeve is authored from x=0 (wrist) to x=.1 (opening).
+	// Leave both sockets fixed as the arm hooks around the raised rim.
+	float along = VERTEX.x * 10.0;
+	VERTEX += elbow_arc * smoothstep(.07,.81,along) * (1.0-smoothstep(.81,1.0,along));
 }
 
 void fragment() {

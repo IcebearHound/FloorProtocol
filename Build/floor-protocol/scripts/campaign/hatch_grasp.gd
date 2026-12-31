@@ -12,6 +12,7 @@ var digits=[]
 var spacer: Node3D
 var shoulder: Node3D
 var vertices=0
+var extension=1.
 
 func build(parent: Node3D):
 	parent.add_child(self)
@@ -83,7 +84,8 @@ func build(parent: Node3D):
 			var a=Vector3(segment[0],segment[1]+i*(6.+segment[0]*.33),segment[2])
 			path.append([a,segment[3],segment[3],Color("bea580")])
 		sweep(surface,path,true)
-	limb=part(surface,mat)
+	limb=part(surface,mat.duplicate())
+	limb.extra_cull_margin=.35
 	# Folded tab at the exposed end of the shim. One installed part,
 	# independent of which rescuer is currently holding it open.
 	spacer=mount(self,Vector3(.062,.012,.05)); spacer.hide()
@@ -163,12 +165,34 @@ func loosen(escape: Dictionary):
 	for i in digits.size():
 		var pivot: Vector3=digits[i][1]
 		var start=2.55-.61*i
-		var peel=smoothstep(start,start+.69,effort)
+		var peel=maxf(smoothstep(start,start+.69,effort),1.-smoothstep(.76+.035*i,1.,extension))
 		var sway=sin(PI*peel)
-		var twist=Basis(Vector3.UP,-.52*peel-help)*Basis(Vector3.RIGHT,sway*(.06-.042*i))
+		var spread=1.-smoothstep(.66,.94,extension)
+		var twist=Basis(Vector3.UP,-.52*peel-help-.42*spread)*Basis(Vector3.RIGHT,(sway+spread)*(.06-.042*i))
 		digits[i][0].transform=Transform3D(twist,pivot-twist*pivot)
 
-func anchor(gap: Vector3):
-	var delta=to_local(gap)-WRIST
+func anchor(split: Node3D):
+	# The cuff belongs to the patient (parent). Move only the intruder:
+	# lead with the nails, roll the wrist over the edge, then close on skin.
+	visible=extension>0.
+	if not visible: return
+	if extension>=1.:
+		transform=Transform3D.IDENTITY
+	else:
+		var target: Transform3D=get_parent().global_transform
+		var crawl=smoothstep(0.,.31,extension)
+		var hook=smoothstep(.25,.59,extension)
+		var close_in=smoothstep(.50,.94,extension)
+		var wrist=split.to_global(Vector3(-.028*hook,.024+.134*hook,-.17+.163*crawl+.119*hook))
+		wrist=wrist.lerp(target*WRIST,close_in)
+		var palm=split.global_basis*Basis(Vector3.DOWN,Vector3.RIGHT,Vector3.BACK)
+		var facing=palm.slerp(target.basis,smoothstep(.29,.91,extension))
+		global_transform=Transform3D(facing,wrist-facing*WRIST)
+	var delta=to_local(split.global_position)-WRIST
 	var turn=Basis(Quaternion(Vector3.RIGHT,delta.normalized()))
 	limb.transform=Transform3D(turn*Basis.from_scale(Vector3(delta.length()/.1,1,1)),WRIST)
+	# A teammate's wrist can be over the far side of the plank. Route
+	# the sleeve up and over its lip rather than straight through the wood.
+	var behind=smoothstep(.0,.48,-split.to_local(to_global(WRIST)).z)
+	var arc=Vector3(0,.05+.16*behind,.066+.16*behind)*smoothstep(.34,.69,extension)
+	limb.material_override.set_shader_parameter("elbow_arc",limb.global_basis.inverse()*arc)

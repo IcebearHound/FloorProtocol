@@ -184,7 +184,7 @@ func follow_arm():
 	if trapped:
 		grip.global_transform=pose
 		fingers.shoulder.global_position=equipment.world_pose(arm.arm).origin
-		fingers.anchor(split.global_position)
+		fingers.anchor(split)
 	else:
 		wound.global_transform=pose
 		dressing.global_transform=pose.scaled_local(dressing.scale)

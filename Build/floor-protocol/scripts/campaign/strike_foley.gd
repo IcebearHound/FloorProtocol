@@ -13,7 +13,7 @@ const CUES={
 	"drain":[[0.,"strike_gulp",-13.,.94],[.19,"lung_spit",-17.,.81],[.51,"lung_drip",-23.,.78]],
 	"mist":[[0.,"strike_vacuum",-13.,1.07],[.19,"lung_chest",-16.,.81],[.5,"lung_spit",-19.,1.08]],
 	"procession":[[0.,"strike_hush",-13.,1.02],[.18,"lung_teeth",-17.,.97],[.37,"attack_breath",-18.,.71]],
-	"hatch":[[0.,"strike_ratchet",-13.,1.13],[.14,"lung_teeth",-17.,.9],[.49,"step_metal",-19.,1.31]],
+	"hatch":[[0.,"strike_ratchet",-13.,1.13],[.39,"step_metal",-19.,1.31],[.92,"lung_teeth",-17.,.9]],
 	"brute":[[0.,"strike_bolt",-13.,.96],[.19,"attack_grab",-17.,.73],[.382,"lung_teeth",-15.,.77]],
 	"watcher":[[0.,"strike_motor",-15.,1.16],[.18,"lung_shutter",-14.,.84],[.382,"lung_filament",-16.,1.26]],
 	"listener":[[0.,"strike_receiver",-16.,.91],[.17,"lung_teeth",-18.,1.42],[.382,"lung_draw",-20.,1.37]],

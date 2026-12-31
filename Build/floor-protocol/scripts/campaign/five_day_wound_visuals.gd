@@ -1,6 +1,7 @@
 extends RefCounted
 ## Presentation only. Injury identity and dressing consumption remain host owned.
 const Contact=preload("res://scripts/campaign/hatch_contact.gd")
+const Lip=preload("res://scripts/campaign/hatch_lip.gd")
 var contact
 const Identity=preload("res://scripts/campaign/five_day_care_identity.gd")
 var _world: WeakRef
@@ -502,6 +503,9 @@ func visuals():
 	var insertion=w.hatch_struggle.fraction("pin") if night and s.get("bar","")=="carried" else 0.
 	var p=w.c.game.players.get(int(s.holder if insertion>0. else injury.get("actor",0)))
 	var trapped=night and s.get("grabbed",false)
+	if trapped:
+		fingers.extension=Lip.reach(s)
+		fingers.visible=fingers.extension>0.
 	var bedside=f.get("event","")=="D5-07"
 	var treated: bool=injury.get("treated",false)
 	var progress=float(f.get("holds",{}).get("dress",{}).get("progress",0))/DRESS_SECONDS
@@ -554,9 +558,11 @@ func visuals():
 	else:
 		var e=f.world.hatch_struggle.get("escape",{})
 		var reach=Contact.strain(e,w.c.public.total_time)+Vector3(-.055,.034,0)
+		var draw_back=1.-smoothstep(0.,.57,float(s.get("load_seconds",2.)))+Lip.retreat(e)
+		reach+=Vector3(.19,-.29,.05)*draw_back
 		pose=patient_arm_pose(p,0.,false,false,null,reach)
-		view_light.light_energy=.14
-		view_light.global_position=p.camera.to_global(Vector3(.04,.12,-.18))
+		view_light.light_energy=.31
+		view_light.global_position=p.camera.to_global(Vector3(-.09,.09,-.29))
 	view_light.show()
 	forearm.show(); forearm.global_transform=pose
 	for part in ["Sleeve","Forearm","Hand"]: forearm.get_node(part).hide()
@@ -567,7 +573,8 @@ func visuals():
 		grip.show()
 		grip.global_transform=pose
 		fingers.loosen(s.get("escape",{}))
-		fingers.anchor(w.hatch_struggle.fittings.split.global_position)
+		fingers.anchor(w.hatch_struggle.fittings.split)
+		forearm.get_node("Wound").visible=float(s.get("load_seconds",2.))>=1.16
 		return
 	if bedside:
 		var mode="water" if bottle else "rest" if resting else "treat" if progress>0 and not treated else "guard"

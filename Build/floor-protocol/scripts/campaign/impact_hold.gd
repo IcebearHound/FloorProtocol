@@ -21,6 +21,9 @@ func begin(p,hit: Dictionary):
 	kind=Portrait.contact_style(hit.kind,str(hit.get("skin","")))
 	left=Portrait.duration(kind)
 	pin(p)
+	# Keep the short restraint and remote motion correction. The hatch
+	# already has a real attacker under the player's hands.
+	if kind=="hatch": return
 	if not p.local or DisplayServer.get_name()=="headless": return
 	shot=Portrait.new()
 	p.add_child(shot)

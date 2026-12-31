@@ -106,6 +106,9 @@ func feedback(id: int,kind: String,hit: Dictionary={}):
 			if c.actions.talking!="": c.actions.finish(true)
 			if c.panel.visible: c.close_panel()
 		p.impact.begin(p,hit)
+	# At the hatch, the mark appears on the actual arm as the fingers
+	# close. A centre-screen hit decal would cover the opening instead.
+	if hit.get("kind","")=="hatch": return
 	# The Unit 101 forearm solver still owns the two actors' real wrists.
 	# Do not replace their pose, report a counterstrike or draw blood.
 	if kind=="grip": return

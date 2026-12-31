@@ -86,6 +86,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			var loss=8. if protected_arm else 18.
 			print("BITE before=",hp," after=",p.health," guarded=",protected_arm)
 			if not check(is_equal_approx(p.health,maxf(1.,hp-loss)),"guarded and bare bites have different damage floors"): return false
+			if not await opening_sequence(h,wound): return false
 			if not check(protected_arm==(is_instance_valid(wound.guard) and wound.guard.is_visible_in_tree() and wound.guard.layers==2),"only a collected cuff appears on the patient's own first-person arm"): return false
 			if not check(wound.grip.visible and wound.fingers.is_visible_in_tree() and wound.patient_arm.visible and not c.panel.visible,"the trapped arm is the local player's skinned arm, not a popup"): return false
 			var cloth=wound.rolled
@@ -108,10 +109,37 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			return await test_pull(h)
 		"latch":
 			await step(5)
+			if not check(h.fittings.lip.boards.all(func(row):return row.board.mesh==row.original and not row.front.visible),"latch restores the unsplit painted leaf and its thickness"): return false
 			if not check(not w.wound_visuals.grip.visible and h.escape.poses.is_empty(),"release restores the camera and frees the injured arm"): return false
 			if not check(not h.fittings.visible and not c.interaction_indicator.escape_cue.is_visible_in_tree(),"dawn clears the rescue cues and fitting lights"): return false
 			if not check(not c.hatch_meter.is_visible_in_tree() and c.campaign_inventory.slots.visible and c.handbook.quickbar.visible and c.crosshair.visible,"no pressure meter after latching and field controls return"): return false
 			if not check(h.state().latched and int(w.preparation.reserve.state().goods.parts)==before,"latch never spends a second pin"): return false
+	return true
+
+func opening_sequence(h,wound) -> bool:
+	var lip=h.fittings.lip
+	var split=h.fittings.split
+	for mark in [.38,.84,1.32]:
+		for i in 100:
+			if float(h.state().load_seconds)>=mark: break
+			await step()
+		if DisplayServer.get_name()=="headless": await process_frame
+		else: await RenderingServer.frame_post_draw
+		if not check(not is_instance_valid(p.impact.shot) and p.camera.current,"the real hatch stays in view at %.2f"%mark): return false
+		if mark<.48:
+			if not check(lip.boards.size()==2 and lip.boards.all(func(row):return row.front.is_visible_in_tree() and row.board.mesh==row.back),"both original wood surfaces buckle in front of the bar"): return false
+			var wood=lip.boards[1].front
+			var edge=wood.to_global(wood.mesh.get_aabb().end)
+			if not check(edge.y-h.fittings.global_position.y>.11 and not wound.fingers.is_visible_in_tree(),"edge rises before any fingers emerge"): return false
+			await capture_endpoint("hatch-lift")
+		elif mark<1.:
+			var palm=wound.fingers.global_position
+			if not check(wound.fingers.is_visible_in_tree() and palm.distance_to(wound.grip.global_position)>.14,"hand travels from the gap before catching the wrist"): return false
+			for point in [split.global_position,palm,wound.grip.global_position]:
+				if not check(p.camera.is_position_in_frustum(point),"opening, moving palm and patient's arm share the frame"): return false
+			await capture_endpoint("hatch-reach")
+		else:
+			if not check(wound.fingers.global_position.distance_to(wound.grip.global_position)<.001,"the same moving palm closes on the skinned arm"): return false
 	return true
 
 # Simulated local roles for one host tick, not ENet clients. Join after
@@ -171,10 +199,15 @@ func test_pull(h) -> bool:
 	if not check(e.state().mode=="hold" and e.state().progress==0. and e.state().phase==0,"H changes mode and restarts just this step"): return false
 	key(KEY_E,true,true)
 	var observed=[]
+	var withdrawing=false
 	for i in 390:
 		if c.public.five_day.done.has("release"): break
 		held_poll(KEY_E); await step()
 		var phase=int(e.state().phase)
+		if phase==2 and not withdrawing and e.state().progress>1.04:
+			await capture_endpoint("hatch-withdraw")
+			var hand=c.five_day.wound_visuals.fingers
+			withdrawing=hand.extension>0. and hand.extension<.85 and hand.position.length()>.08
 		if phase<3 and e.state().progress>.25 and phase not in observed:
 			observed.append(phase)
 			# Check the presented hand, not the previous render's skeleton.
@@ -183,4 +216,6 @@ func test_pull(h) -> bool:
 			var angle=fingers.digits[3][0].rotation.y
 			if not check(angle<-.33 if phase>=1 else absf(angle)<.04,"index finger peels off with actual effort: "+str(phase)): return false
 	key(KEY_E,false,true); await step(4)
+	check(withdrawing and h.fittings.lip.bent and not c.five_day.wound_visuals.grip.visible,"the arm withdraws but the edge stays up until the latch is pulled")
+	await capture_endpoint("hatch-unlatched")
 	return check(observed==[0,1,2] and c.public.five_day.done.has("release") and c.public.five_day.injury.token==c.member_tokens[p.peer_id],"one continuous hold traverses all three steps and preserves the real patient's identity")

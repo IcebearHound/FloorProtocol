@@ -22,11 +22,9 @@ func key(code: int,pressed: bool=true,_poll: bool=false):
 func wants_after(_event: String) -> bool: return false
 
 func capture_endpoint(tag: String="endpoint"):
-	# The pin is inserted on the physics tick. Headless shot() has no
-	# post-draw fence; let one complete presentation process the new injury.
-	if tag=="hatch-pin" and DisplayServer.get_name()=="headless":
-		await process_frame
-		await process_frame
+	if tag=="hatch-pin":
+		check(not is_instance_valid(game.local_player.impact.shot),"the operator never cuts to an impact portrait")
+		if not await wait_for(func():return c.five_day.wound_visuals.fingers.is_visible_in_tree() and c.five_day.wound_visuals.fingers.extension>=1.,"the hand reaches the operator",4.): return
 	await shot(tag)
 	if tag=="hatch-pin":
 		var arm=c.five_day.wound_visuals
@@ -132,7 +130,7 @@ func at_hatch(tag: String):
 	await shot(tag)
 
 func failure_roles():
-	if not await wait_for(func():return c.five_day.underground.cover.rotation.z>.9,"cover breaks free on "+side,3.): return
+	if not await wait_for(func():return c.five_day.underground.cover.rotation.z<-.9,"free edge breaks upward on "+side,3.): return
 	await create_timer(.55).timeout
 	await shot("failure")
 	var lesson=c.panel_body.find_child("HatchRetryRoles",true,false)
@@ -326,6 +324,9 @@ func observe_struggle():
 	trace_pads()
 	var h=c.five_day.hatch_struggle
 	if not await wait_for(func():return is_instance_valid(view.contact) and view.grip.is_visible_in_tree(),"contact appears on guest",3.): return
+	if not await wait_for(func():return view.fingers.is_visible_in_tree() and view.fingers.extension<.94,"guest sees the hand emerge before contact",3.): return
+	await shot("emerging")
+	if not await wait_for(func():return view.fingers.extension>=1.,"guest sees the grip close",3.): return
 	await shot("holding")
 	check(c.hatch_meter.pads==1 and c.hatch_meter.is_visible_in_tree() and c.public.five_day.injury.actor==1,"guest keeps live pedal while host struggles")
 	check(c.hatch_meter.patient==victim.name_tag and not c.milestone_receipt.visible,"no success tick for being grabbed")

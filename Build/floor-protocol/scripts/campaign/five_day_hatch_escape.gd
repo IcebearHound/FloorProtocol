@@ -3,6 +3,7 @@ const FieldInput=preload("res://scripts/field_mouse.gd")
 ## Directional escape uses server time and fresh physical input, not client durations.
 const DIRECTIONS=["left","up","right"]
 const CODES=[KEY_LEFT,KEY_UP,KEY_RIGHT]
+const Lip=preload("res://scripts/campaign/hatch_lip.gd")
 var _h: WeakRef
 var h:
 	get: return _h.get_ref() if _h else null
@@ -165,20 +166,34 @@ func pose(p) -> bool:
 	var f=h.c.public.get("five_day",{}); var s=f.get("world",{}).get("hatch_struggle",{}); var e=s.get("escape",{})
 	var active=f.get("event","")=="D5-06" and s.get("grabbed",false) and p.peer_id==int(f.get("injury",{}).get("actor",0)) and not e.is_empty()
 	if not active: release(p); return false
-	if not poses.has(p.peer_id): poses[p.peer_id]={"avatar":p.avatar.transform,"camera":p.camera.transform if p.local else Transform3D.IDENTITY}
+	if not poses.has(p.peer_id):
+		poses[p.peer_id]={"avatar":p.avatar.transform,"camera":p.camera.transform if p.local else Transform3D.IDENTITY,"yaw":p.yaw,"pitch":p.pitch}
 	p.velocity=Vector3.ZERO; p.position=h.c.ORIGIN+Vector3(e.position[0],e.position[1],e.position[2]); p.avatar.moving=false; p.avatar.locomotion="hatch_trapped"
 	if p.local:
-		var effort=clampf(float(e.progress)/1.5,0.,1.)
-		var shift=mini(int(e.phase),2)+effort
-		var lean=sin(shift*PI/3)
-		p.camera.position=Vector3(0,.73+.07*lean,-.14)
-		p.camera.rotation=Vector3(-1.31+.08*lean,0,.048*lean)
 		p.rotation.y=float(e.yaw); p.arm_motion.conceal()
+		frame_opening(p,s,e)
 	return true
+
+# Look across the broken edge, not vertically down at the operator's feet.
+# Blend from the actual aim, without taking a cross product against a
+# vertical sightline when approaching from the other side of the bar.
+func frame_opening(p,s: Dictionary,e: Dictionary):
+	var shift=mini(int(e.phase),2)+clampf(float(e.progress)/1.5,0.,1.)
+	var lean=sin(shift*PI/3)
+	var weight=smoothstep(0.,.46,float(s.get("load_seconds",2.)))*(1.-smoothstep(2.76,3.,shift))
+	var start: Transform3D=p.global_transform*poses[p.peer_id].camera
+	var at: Vector3=h.w.root.to_global(h.at)
+	var eye=at+Vector3(.15,.735+.045*lean,.88)
+	var focus=at+Vector3(-.076,.143+.043*lean,.544)
+	var closeup=Transform3D(Basis.looking_at(focus-eye,Vector3.UP),eye)
+	p.camera.global_transform=start.interpolate_with(closeup,weight)
+
 func release(p):
 	if not poses.has(p.peer_id): return
 	var old=poses[p.peer_id]; p.avatar.transform=old.avatar; p.avatar.locomotion="idle"
-	if p.local: p.camera.transform=old.camera
+	if p.local:
+		p.yaw=old.yaw; p.pitch=old.pitch
+		p.camera.transform=old.camera
 	poses.erase(p.peer_id)
 func restore():
 	if h and h.c:

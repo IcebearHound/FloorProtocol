@@ -456,14 +456,14 @@ func visuals():
 	fittings.fit_grip(self,seated and not stowed)
 	if active:
 		w.underground.cover.transform=cover_pose
-		var lifted=1.-(1.0 if s.get("stop",false) or seated else fraction("press"))
-		w.underground.cover.rotation.z+=deg_to_rad(1.9*lifted+float(f.pressure)*.115)
 		fittings.sync(self,f,s)
-	else: fittings.hide()
+	elif fittings.visible:
+		fittings.cancel_breach()
+		fittings.hide()
 	if f.event=="D5-07" and s.get("latched",false):
 		fittings.sound_load(float(s.get("settle_seconds",7)),true)
 		w.underground.cover.transform=cover_pose
-		w.underground.cover.rotation.z+=impact*.01
+		w.underground.cover.rotation.z-=impact*.01
 func restore():
 	waiting.clear(); wait_until=0
 	if is_instance_valid(fittings): fittings.cancel_breach()
