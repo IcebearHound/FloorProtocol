@@ -69,7 +69,12 @@ func restore_position(chapter,pos: Vector3,fallback: Vector3) -> Vector3:
 				if transfer!=null:
 					var local=chapter.map.to_local(next)
 					if transfer.restore_point(local,called)!=local: continue
-				if clear_position(chapter,next): return next
+				if chapter.map_kind=="home":
+					# The sweep can leave furniture already overlapping the save.
+					# A thin closed leaf can overlap the starting capsule too;
+					# keep the centre on its original side in that case.
+					if valid_motion(chapter,pos,next) and chapter.game.clear_line(pos+Vector3.UP,next+Vector3.UP,9): return next
+				elif clear_position(chapter,next): return next
 		# The 2013 interior replaced some formerly empty bays with a lift
 		# shaft, beds and cabinets. Keep old saves on the same storey rather
 		# than returning a stranded visitor all the way to the housing estate.

@@ -54,6 +54,18 @@ func shared_landing():
 	await physics_frame
 	check(recovery.beside_party(c,p,at)==at,"never cross the wall of a tiny landing just to separate the team")
 
+	box("Cabinet",Vector3(.2,.72,.2),at+Vector3.UP*.36)
+	var fallback=at+Vector3.BACK*3.
+	await physics_frame
+	check(not space.clear_position(c,at) and space.restore_position(c,at,fallback)==fallback,"a save embedded in furniture cannot escape a sealed landing through its walls")
+	fixtures.get_node("Partition2").free()
+	var leaf=fixtures.get_node("Partition0")
+	leaf.collision_layer=8
+	leaf.position.x=at.x+.18
+	await physics_frame
+	var restored=space.restore_position(c,at,fallback)
+	check(space.clear_position(c,at+Vector3.RIGHT*.5) and restored.x<at.x-.4 and restored.distance_to(at)<1.51 and space.clear_position(c,restored),"escape the cabinet to the open side, not through a closed leaf already touching the starting capsule")
+
 	await pair()
 	var pivot=Node3D.new()
 	fixtures.add_child(pivot)
