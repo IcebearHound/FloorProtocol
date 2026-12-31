@@ -73,6 +73,9 @@ static func steps(map: Node3D,layer: int,patterns: Dictionary={},drawings: Dicti
 		jobs.append(preload("res://scripts/campaign/enamel_bath.gd").install.bind(home,visual,layer))
 	if not home.has_node("PictureRail"):
 		jobs.append(preload("res://scripts/campaign/bedroom_paper.gd").dress.bind(home,visual,layer))
+	if not home.has_node("HomeComputer"):
+		# Move the hardback before RiverEditions copies its position.
+		jobs.append(preload("res://scripts/campaign/home_tabletop.gd").computer.bind(home,visual,layer))
 	if not home.has_node("ReadingRoom"):
 		jobs.append(preload("res://scripts/campaign/oak_flight.gd").fit.bind(home,visual,layer))
 		jobs.append(bedrooms.bind(home,visual,layer,patterns.get("linen",{})))
@@ -244,9 +247,10 @@ static func bedroom_linen() -> Dictionary:
 		north_pillow(b,side)
 	b.throw_over(Vector3(1.971,4.53,-5.015),1.615,.593,Color("ad6141"),-PI/2)
 	b.throw_over(Vector3(1.675,4.47,5.367),1.643,.63,Color("476077"),PI/2)
-	b.book(Vector3(.321,4.648,2.667),b.CLAY,.08)
-	b.book(Vector3(.307,4.684,2.661),b.JADE,-.073,.87)
-	b.mug(Vector3(.499,4.648,2.879),b.IVORY,.25)
+	# Table_18: notebooks on the lower shelf, cup beyond the mouse mat.
+	b.book(Vector3(.13,3.858,2.667),b.CLAY,.08)
+	b.book(Vector3(.116,3.894,2.661),b.JADE,-.073,.87)
+	b.mug(Vector3(.365,4.6485,2.557),b.IVORY,.55)
 	b.pot(Vector3(-.36,4.81,-4.15),b.JADE,.762)
 	b.book(Vector3(-.397,4.811,-5.412),b.CLAY,.16)
 	b.mug(Vector3(-.261,4.811,-5.137),b.IVORY)

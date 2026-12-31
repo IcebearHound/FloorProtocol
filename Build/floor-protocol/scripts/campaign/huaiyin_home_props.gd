@@ -18,9 +18,19 @@ static func interaction(g: Node3D,house: String,key: String,box: AABB,approach: 
 # The original frame and fridge door use a common 60 cm trigger. On a
 # television it sits in front of the radio; on the fridge it misses the
 # top freezer. Resolve the authored meshes for both fresh and paged maps.
-# Leave the approach marker, station, hinge and all solid bodies intact.
+# The computer's station doubles as its HUD pin; move it with the glass.
 static func fit_sights(c):
 	if c.map.get_meta("layout_revision","")!="huaiyin-v6": return
+	var terminal: Area3D=c.targets.computer
+	var monitor: Node3D=c.map.get_node("Buildings/HouseA/HomeComputer/Monitor")
+	# In the office CRT mesh the glass spans Y=.1126–.4921 at Z=.2518.
+	# Include its bezel, but don't keep the old cube over the desk.
+	terminal.global_transform=Transform3D(monitor.global_basis.orthonormalized(),monitor.to_global(Vector3(0,.30235,.2518)))
+	var face=Vector3(.6022,.49,.07)*monitor.global_basis.get_scale()
+	fit_surface(terminal,AABB(-face*.5,face))
+	# Walking routes end behind the backrest, not on the chair or the desk.
+	var seat=local_bounds(terminal.get_parent(),c.map.get_node("Buildings/A02/Chair_11"))
+	terminal.set_meta("approach",Vector3(seat.end.x+.58,seat.position.y+.03,terminal.position.z))
 	var set_box=c.targets.get("television")
 	var screen=c.map.get_node_or_null("Buildings/A02/TV_03")
 	if set_box and screen:

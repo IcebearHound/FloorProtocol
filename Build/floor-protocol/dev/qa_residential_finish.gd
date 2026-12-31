@@ -55,6 +55,30 @@ func check_apartments():
 		check(is_zero_approx(cloth.emission_energy_multiplier),"lampshade stops glowing with its lamp")
 		light.show()
 
+func check_computer():
+	var pc=home.get_node("HomeComputer")
+	var desk=c.map.get_node("Buildings/A02/Table_18")
+	var top: AABB=desk.global_transform*desk.get_aabb()
+	var library=preload("res://scripts/asset_library.gd").new()
+	for part in ["Monitor","Tower","Keyboard","Mouse"]:
+		var model=pc.get_node(part)
+		var bounds=library.bounds(model,pc.global_transform)
+		var base=top.end.y+(.004 if part=="Mouse" else 0.)
+		check(model.is_visible_in_tree() and bounds.has_volume() and absf(bounds.position.y-base)<.002,part+" rests on the desk or mat")
+	var monitor=pc.get_node("Monitor")
+	var terminal=c.targets.computer
+	var sensor=c.Reach.first_box(terminal)
+	var glass=monitor.to_global(Vector3(0,.30235,.2518))
+	check(terminal.global_position.distance_to(glass)<.002 and sensor.global_position.distance_to(glass)<.002,"HUD pin and interaction both centered on CRT glass")
+	var stand=terminal.get_parent().to_global(terminal.get_meta("approach"))
+	await photo(home,"computer",home.to_local(stand)+Vector3.UP*1.64,home.to_local(glass),56)
+	check(c.aim()=="computer" and c.Reach.accessible(p,terminal),"standing at route end reaches the monitor over the chair")
+	p.camera.look_at(glass+Vector3.UP*.45)
+	check(c.aim()!="computer","empty wallpaper above the CRT does not open the terminal")
+	var seat="furniture_a02_Chair_11"
+	p.camera.look_at(c.targets[seat].global_position)
+	check(c.aim()==seat,"aiming down at the chair still selects sit")
+
 func check_pads():
 	var power=c.phone_power
 	power.set_process(false)
@@ -145,6 +169,7 @@ func prepare_residence() -> bool:
 func run():
 	if not await prepare_residence(): return
 	check_apartments()
+	await check_computer()
 	await check_pads()
 	for row in c.home_lighting.fixtures.values(): c.home_lighting.present(row,true)
 	for i in 4:

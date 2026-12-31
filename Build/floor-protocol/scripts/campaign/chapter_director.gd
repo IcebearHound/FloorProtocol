@@ -2350,6 +2350,9 @@ func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,p
 		# gaps around the telephone, screen, receiver and seat.
 		var compact: bool=base_key in ["journal","phone","television","portable_radio","fridge","five_hall_set"] or key.begins_with("five_tv_") or key.begins_with("furniture_") or key.begins_with("water_")
 		var pad:=Focus.margin(distance,compact)
+		# Only assist a near miss on the bezel, not the lamp or empty wall.
+		if base_key=="computer":
+			compact=true; pad=.045
 		# Measure a small switch from the edges of its plate. No attraction
 		# across a wall corner, or from a broad story cone on a missed switch.
 		if key.begins_with("home_light_"):
