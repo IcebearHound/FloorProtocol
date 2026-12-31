@@ -68,11 +68,19 @@ func click_button(label: String) -> bool:
 	point.position=at; point.global_position=at; root.push_input(point,true)
 	var sent=[false]
 	b.pressed.connect(func(): sent[0]=true,CONNECT_ONE_SHOT)
+	var signing=label=="ArcConfirm" and gallery().channel=="desk"
 	for down in [true,false]:
 		var ev=InputEventMouseButton.new()
 		ev.position=at; ev.global_position=at; ev.pressed=down; ev.button_index=MOUSE_BUTTON_LEFT
 		root.push_input(ev,true)
+		if signing and down:
+			var balance=cash.cents
+			await step(35)
+			if not check(c.signatures.jobs.has(p.peer_id) and cash.cents==balance,"a half-signed quotation cannot spend money"): return false
+			await photo("14-signature")
+			await step(115)
 	await step(9)
+	if signing: return check(gallery().page=="receipt","hold to sign a counter order")
 	if sent[0]: return true
 	await photo("missed-"+label)
 	return check(false,"mouse missed "+label+" at "+str(at)+", hovered: "+str(root.gui_get_hovered_control()))

@@ -5,6 +5,8 @@ extends SkeletonModifier3D
 const Props=preload("res://scripts/held_prop_factory.gd")
 const Grip=preload("res://scripts/equipment_grip.gd")
 const Document=preload("res://scripts/story_document_model.gd")
+const Signing=preload("res://scripts/campaign/form_signature.gd")
+var signature
 # Published only from the final original Skeleton3D/Skin callback.
 var flashlight_pose={}
 var grip_pose=Grip.new()
@@ -443,6 +445,15 @@ func prepare_carried(key: String):
 
 func _process_modification_with_delta(_delta: float):
 	if not is_instance_valid(player) or not is_instance_valid(actor): return
+	var form=Signing.current(player)
+	if not form.is_empty() and chains.has("left") and chains.has("right"):
+		current_item=""; carrying=false; sync_items()
+		if not is_instance_valid(signature):
+			signature=Signing.new(); signature.mount(actor,4 if player.local else 1)
+		signature.present(player,form,_delta,false)
+		signature.world_hands(self)
+		return
+	if is_instance_valid(signature) and signature.sheet.visible: signature.lower()
 	if actor.has_meta("refuge_pose"):
 		current_item=""; carrying=false; sync_items(); return
 	if rest_motion:

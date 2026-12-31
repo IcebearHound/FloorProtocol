@@ -387,6 +387,7 @@ func request(id: int,value: String,station: String):
 		if station!=RUSH or not reachable(id,RUSH): c.send_message(id,"请到自家门外，靠近无人机急送纸箱。"); return
 		var row=first_express(s)
 		if row.is_empty() or str(int(row.id))!=argument: return
+		if not c.signatures.authorize(c,id,"five_delivery",value,station,str(row.number)): return
 		title="急送签收 · "+str(row.number)
 		response=claim(c.model,row)
 	elif verb=="dispatch":
@@ -401,6 +402,7 @@ func request(id: int,value: String,station: String):
 		if row.is_empty() or row.status!="station": c.send_message(id,"本单不在柜台待取。请先正常取消或拒收预约来访，原货随后回站。"); return
 		var waiting=s.orders.filter(func(entry): return entry.status=="station")
 		if waiting.is_empty() or int(waiting[0].id)!=int(row.id) or not row.get("station_examined",false): c.send_message(id,"先看清柜台上这只箱子的面单。"); return
+		if not c.signatures.authorize(c,id,"five_delivery",value,station,str(row.number)): return
 		title="自提 · "+str(row.number)
 		response=claim(c.model,row)
 	elif verb in ["ask","examine","reject","admit","callback","door_claim"]:
@@ -448,6 +450,7 @@ func request(id: int,value: String,station: String):
 				if visit.mimic or row.status!="door": c.send_message(id,"包装与订单不符，无法签收。本单真实货物仍在驿站。"); return
 				if not visit.examined or not visit.checked: c.send_message(id,"请先查看面单并用原站点号码核对本次配送。"); return
 				if actor.get("phase","") not in ["waiting","leaving","left"]: c.send_message(id,"先等快递员放下箱子并实际后退。"); return
+				if not c.signatures.authorize(c,id,"five_delivery",value,station,str(row.number)): return
 				title="签收 · "+str(row.number)
 				response=claim(c.model,row)
 				if row.status=="claimed" and actor.get("phase","")!="left": actor.phase="leaving"
@@ -489,18 +492,18 @@ static func first_express(s: Dictionary) -> Dictionary:
 func hint(key: String) -> String:
 	if key==RUSH and operating(c.public):
 		var row=first_express(c.public.five_day.get("delivery",{}))
-		if not row.is_empty(): return "[ E ] 取无人机急送  ·  "+str(row.number)
+		if not row.is_empty(): return "[ 按住 E ] 签收无人机急送  ·  "+str(row.number)
 	if key==PICKUP and operating(c.public):
 		var boxes=c.public.five_day.get("delivery",initial()).orders.filter(func(row):return row.status=="station")
 		if boxes.is_empty(): return "[ 左键 ] 查待取件"
-		return ("[ E ] 取柜台包裹" if boxes[0].get("station_examined",false) else "看清纸箱面单")+"   [ 左键 ] 看取件联"
+		return ("[ 按住 E ] 签收柜台包裹" if boxes[0].get("station_examined",false) else "看清纸箱面单")+"   [ 左键 ] 看取件联"
 	if key==PACKAGE:
 		var s=c.public.five_day.get("delivery",{})
 		if current_visit(s).get("status","")!="door": return ""
 		if not s.visit.examined: return "看清纸箱面单   [ 左键 ] 看取件联"
 		if not s.visit.checked: return "[ 左键 ] 打开取件联，回拨驿站"
 		if c.public.five_day.world.actors.get(ACTOR,{}).get("phase","")=="backing": return "等快递员退开。"
-		return "[ E ] 取门边包裹   [ 左键 ] 看取件联"
+		return "[ 按住 E ] 签收门边包裹   [ 左键 ] 看取件联"
 	return ""
 func input(event: InputEvent) -> bool:
 	var code=FieldInput.pressed(event)
@@ -509,13 +512,13 @@ func input(event: InputEvent) -> bool:
 	if key not in [PICKUP,PACKAGE,RUSH] or hint(key).is_empty(): return false
 	if key==RUSH:
 		if code!=KEY_E: return false
-		c.request("five_delivery","rush:"+str(int(first_express(c.public.five_day.delivery).id)),RUSH)
+		c.signatures.press(c,"five_delivery","rush:"+str(int(first_express(c.public.five_day.delivery).id)),RUSH)
 		return true
 	if code==KEY_E:
-		if key==PACKAGE: c.request("five_delivery",visit_id(current_visit(c.public.five_day.delivery),"door_claim"),PACKAGE)
+		if key==PACKAGE: c.signatures.press(c,"five_delivery",visit_id(current_visit(c.public.five_day.delivery),"door_claim"),PACKAGE)
 		else:
 			for row in c.public.five_day.get("delivery",initial()).orders:
-				if row.status=="station": c.request("five_delivery","pickup:"+str(row.id),PICKUP); break
+				if row.status=="station": c.signatures.press(c,"five_delivery","pickup:"+str(row.id),PICKUP); break
 		return true
 	if code==MOUSE_BUTTON_LEFT: c.open_panel(key); return true
 	return false

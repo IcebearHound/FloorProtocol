@@ -198,6 +198,7 @@ var residential_life: Node
 var household_view: Node
 var residential_space=preload("res://scripts/campaign/residential_space.gd").new()
 var safe07=preload("res://scripts/campaign/safe07_intake.gd").new()
+var signatures=preload("res://scripts/campaign/signature_work.gd").new()
 var district_view=preload("res://scripts/campaign/district_view.gd").new()
 
 func _init():
@@ -350,6 +351,7 @@ func _boot(view: Dictionary):
 	furniture.c=self
 	furniture.reset(prepared_start)
 	safe07.reset()
+	signatures.reset()
 	dialogue_audio.reset()
 	life_view.reset()
 	item_intro.pending.clear(); item_intro.current={}
@@ -1528,6 +1530,7 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	if game.players[id].restrained() and action not in ["retry","save","menu","pause_vote","leave"]: return
 	# A phone request from the street must not arrive as a facility move.
 	if action=="unstuck" and (epoch>=0)!=active: return
+	if action=="paper_pen" and epoch<0: return
 	# A social cue must never rewrite the avatar's pose or enter a wallet transaction.
 	if action=="team_slap":
 		if epoch==session_clock_epoch: slap.receive(self,id,value,station,revision,look)
@@ -1619,6 +1622,9 @@ func perform(id: int,action: String,value: String,station: String):
 		return
 	if action=="five_exchange":
 		if _five_day!=null and active and enabled and game.authority: five_day.transact(id,action,value,station)
+		return
+	if action=="paper_pen":
+		if active and enabled and game.authority: signatures.sample(self,id,value,station)
 		return
 	# Up to eight live lenses send short pulses together. An observation
 	# cannot transfer an item or spend money; use the same world guards
@@ -3206,6 +3212,7 @@ func _process(delta: float):
 		# can regain focus and receive a fresh E before that tick runs.
 		cancel_stock_selection()
 		if is_instance_valid(campaign_inventory.belt) and campaign_inventory.belt.visible: campaign_inventory.belt.cancel()
+		signatures.suspend()
 		if _five_day!=null:
 			if not _five_day.local_hold.is_empty() or not _five_day.inputs.is_empty(): _five_day.suspend_holds()
 			silence_street()
@@ -3536,6 +3543,7 @@ func tick(delta: float):
 	aircraft.tick(delta)
 	if paused or failure:
 		rides.suspend()
+		signatures.suspend()
 		if five_day.enabled():
 			five_day.suspend_holds()
 			five_day.tv.cinema.finish(); five_day.siege.close_peek()
@@ -3545,6 +3553,7 @@ func tick(delta: float):
 	fence_vault.tick(delta)
 	rides.tick(delta)
 	if trace: trace.mark("access")
+	signatures.tick(self,delta)
 	safe07.c=self; safe07.tick(delta)
 	if not active: return # The transfer completed on this very tick.
 	if trace: trace.mark("safe07")
@@ -3727,6 +3736,7 @@ func sync_state(reliable: bool=true):
 		positions[id].append(fence_vault.sessions.get(id,{}))
 		positions[id].append(p.trail_revision)
 		positions[id].append(vitals.Life.snapshot(p))
+		if signatures.poses.has(id): positions[id].append(signatures.poses[id])
 	# Each peer receives a baseline in _campaign_ready. If a revision
 	# changed outside an explicit action, publish that baseline first too.
 	if reliable or published_revision!=int(public.get("revision",0)):
@@ -3834,6 +3844,8 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 		if not game.roster.has(id): continue
 		if not game.players.has(id): game._spawn_player(id)
 		var p=game.players[id]; var pose=positions[id]
+		if pose.size()>25: signatures.poses[id]=pose[25]
+		else: signatures.poses.erase(id)
 		furniture.receive(p,previous_furniture.get(str(id),{}),pose[0])
 		if pose.size()>17:
 			if p.downed!=bool(pose[15]):

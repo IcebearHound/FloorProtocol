@@ -4,7 +4,7 @@ extends RefCounted
 const Intake=preload("res://scripts/campaign/safe07_intake.gd")
 const STAGES=["intake","safe_night","morning"]
 const CARE=[
-	["register","接待台","到接待台签收保管清单","接待员在核对清单"],
+	["register","接待台","到接待台按住 E 签接待登记单","按住 E 签名，松开停笔"],
 	["medical","医务台","去医务台找陈医生做体检","陈医生正在给你做检查"],
 	["meal","配餐台","到配餐台领取你的热饭","配餐员正在递给你热饭"],
 	["safe_meal_table","餐桌","把碗放在中排空座的蓝餐垫上","趁热吃"]
@@ -79,6 +79,9 @@ static func step(view: Dictionary,peer: int,inside: bool) -> Dictionary:
 	if row.is_empty(): return point("","交接区","等候接待员分配床位")
 	if view.stage=="intake":
 		var action=safe.get("activities",{}).get(str(peer),{}).get("station","")
+		if row.get("needs_signer",false): return point("register","接待台","到台前核对腕带，请队友代签")
+		if row.get("register",false) and not row.get("ready",false) and (not row.get("meal_taken",false) or row.get("meal",false)) and Intake.applicant(safe.live,peer)>0:
+			return point("register","接待台","和伤员一起到台前，按住 E 代签")
 		var fields=["register","medical","meal_taken","meal"]
 		for i in fields.size():
 			if not row.get(fields[i],false):

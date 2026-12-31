@@ -40,11 +40,11 @@ static func strike(safe,id: int,value: String,station: String):
 	var chapter=safe.c
 	if not chapter.game.authority or not safe.enabled() or station!="register" or value!=RESIDENT: return
 	if not pending(chapter.model.data) or not safe.operable(id,station) or safe.work.has(id): return
-	if safe.profile(id).get("register",true) or chapter.Household.carrying(chapter.model.data,id): return
+	if safe.applicant(chapter.model.data.safe07.live,id)==0 or chapter.Household.carrying(chapter.model.data,id): return
 	if safe.work.values().any(func(task): return task.station==station): return
 	chapter.model.fact("line_verified","接待台 · 交班簿","划掉住户联上那个夏禾。检修道响了三声，工牌从门底下递了出来。")
-	# Walking away can interrupt admission, not undo the shared strike.
-	safe.perform(id,"safe07","register",station)
+	# Crossing out the duplicate is not a signature on the admission form.
+	safe.commit()
 
 func install(chapter):
 	c=chapter

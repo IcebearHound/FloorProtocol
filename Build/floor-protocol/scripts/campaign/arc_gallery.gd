@@ -190,8 +190,18 @@ func submit():
 	render()
 	c.request(Catalog.ACTION,sku if verb=="buy" else unit,quote)
 
+func sign_order(button: BaseButton):
+	if pending or page!="review": return
+	pending=true; sent_at=Time.get_ticks_msec()
+	c.signatures.confirm=button
+	c.signatures.press(c,Catalog.ACTION,sku,quote)
+
+func release_order():
+	if c.signatures.local_station==Catalog.DESK: c.signatures.lift(c)
+	if page=="review": pending=false
+
 func receive(text: String,kind: String) -> bool:
-	if not pending: return false
+	if not pending and not (page=="review" and channel=="desk" and kind.begins_with("arc:ok:")): return false
 	pending=false
 	if kind=="arc:error":
 		c.game.sound.ui("error")
@@ -418,10 +428,17 @@ func confirmation():
 	var delivery="西侧交车，满位则入库。"
 	if buy and plan: delivery+="余款在「我的车」手动还。"
 	elif not buy: delivery="仅扣本次金额，不自动续扣。"
+	if channel=="desk": delivery="按住「确认支付」签字，写完才扣款。"
 	caption(Rect2(at.x,y+83,width,32),"正在办理，请稍候…" if pending else delivery,16 if mobile else 17,SUB)
 	var b=454 if mobile else 551
 	press("ArcEdit",Rect2(at.x,b,130,51),"返回",back,not pending)
 	var confirm=press("ArcConfirm",Rect2(at.x+142,b,width-142,51),"确认支付",submit,not pending and last_service)
+	if channel=="desk":
+		confirm.pressed.disconnect(submit)
+		confirm.button_down.connect(sign_order.bind(confirm))
+		confirm.button_up.connect(release_order)
+		confirm.mouse_exited.connect(release_order)
+		confirm.accessibility_name="按住签字并支付"
 	confirm.accessibility_name+=" "+Catalog.money(amount)
 
 func receipt():

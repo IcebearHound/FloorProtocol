@@ -108,6 +108,9 @@ static func request(c,id: int,key: String,detail: String):
 		return
 	if amount<=0 or int(wallet.cents)<amount:
 		decline(c,id,"零钱不足，还差 "+Catalog.money(amount-int(wallet.cents))+"。"); return
+	if buying and channel=="desk":
+		var serial=Catalog.title(sku)+"|"+title+"|"+Catalog.money(amount)
+		if not c.signatures.authorize(c,id,Catalog.ACTION,key,detail,serial): return
 	# Keep an undo copy of just this account. Never create a live chassis
 	# or publish the new balance before the save leaf has committed.
 	var before=wallet.duplicate(true)

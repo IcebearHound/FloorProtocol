@@ -687,8 +687,9 @@ func _interaction_hint(key: String) -> String:
 			if path.ends_with("_latch"): return "[ 按住 E ] 扣紧后门锁片"
 			var count=Rules.Work.count_left(c.public.five_day,path.get_slice("/",1))
 			return "[ 按住 E ] 一起拉下 %d 扇木帘"%count if count>1 else "[ 按住 E ] 拉下木帘"
+		if path=="D1-02/parcel": return "[ 按住 E ] 核对取件码，签交接单"
 		if path=="D4-02/pickup":
-			return "[ E ] "+Rules.Run.pickup_text(c.public,c.game.players.size())
+			return "[ 按住 E ] 签交接单 · "+Rules.Run.pickup_text(c.public,c.game.players.size())
 		if path=="D4-02/food":
 			var quote=Rules.Run.quote(c.public,"food",c.game.players.size(),int(c.social.money()))
 			return "[ E ] 买"+quote.items+"　"+quote.price if not quote.goods.is_empty() else ""
@@ -920,6 +921,9 @@ func input(event: InputEvent) -> bool:
 			if aimed=="five_router": c.request("cabinet","toggle",str(c.targets.five_router.get_meta("cabinet_proxy"))); return true
 			return narrative_station(aimed)
 		if code!=work_button(aimed,task.id): return false
+		if item_path in c.signatures.PICKUPS:
+			c.signatures.press(c,"five_act",item_path,task.station)
+			return true
 		if task.id in ["entry_camera","side_camera"]:
 			c.camera_install.c=c; c.camera_install.begin(task.station); return true
 		if task.mode=="hold":
@@ -1260,6 +1264,11 @@ func transact(id: int,action: String,value: String,station: String):
 	if event=="D5-07" and task=="rest" and action in ["five_hold","five_act"]: medical_care.rest.request(id,true); return
 	var rule_check=Rules.guard(c.model,event,task,who)
 	if not rule_check.ok: task_refusal(id,action,event,task,attempt,rule_check.text); return
+	if event+"/"+task in c.signatures.PICKUPS:
+		if action!="five_act" or value!=event+"/"+task or station!="parcel_desk": return
+		var ledger=c.model.data.five_day
+		var serial=str(ledger.codes.parcel if task=="parcel" else ledger.local_order.number)
+		if not c.signatures.authorize(c,id,action,value,station,serial): return
 	if event=="D3-02":
 		if task=="visit_note" and (action!="five_act" or value!="D3-02/visit_note/read"): return
 		if task=="visit_line" and (action!="five_act" or not clinic.visit_request(who,value)): return

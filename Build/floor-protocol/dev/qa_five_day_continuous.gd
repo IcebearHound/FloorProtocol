@@ -1089,7 +1089,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		return await night_door(task)
 	if event=="D1-02" and task_id in ["parcel","store"]:
 		var item_hint=c.five_day.hint(c.aim())
-		var expected_hint="[ E ] "+("把 101 的包裹放在餐桌上" if task_id=="store" else "核对取件码")
+		var expected_hint="[ E ] 把 101 的包裹放在餐桌上" if task_id=="store" else "[ 按住 E ] 核对取件码，签交接单"
 		if not check(item_hint==expected_hint,"actual parcel hint shows only the action that works now: "+task_id): return false
 		# ReviewPointer deliberately never captures the desktop. Its disengaged
 		# HUD has the ordinary resume-click prompt, so compare the production hint
@@ -1236,7 +1236,21 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			if not check(p.inventory.equipped==part and p.inventory.amount(part,p)==stock and not game.ui_block and not c.public.five_day.done.has(task_id),"first E readies but never installs or spends "+part): return false
 	if event=="D4-02" and task_id in ["board_east","board_south","board_west_front"]:
 		await capture_endpoint("release-"+task_id)
-	key(work_key,true,task.mode=="hold"); await step()
+	var signing=event+"/"+task_id in c.signatures.PICKUPS
+	key(work_key,true,task.mode=="hold" or signing); await step()
+	if signing:
+		await step(35)
+		var writing=p.arm_motion.signature
+		if not check(not c.public.five_day.done.has(task_id) and is_instance_valid(writing) and writing.sheet.visible and writing.pen.visible and writing.ink.get_surface_count()>0,"real signature precedes the handoff"): return false
+		var marked=c.signatures.poses[p.peer_id][2]
+		key(work_key,false,true); await step(4)
+		if not check(not c.signatures.jobs.has(p.peer_id) and not c.public.five_day.done.has(task_id),"lift without taking the package"): return false
+		key(work_key,true,true); await step(2)
+		if not check(c.signatures.poses[p.peer_id][2]>=marked,"same signer resumes the same waybill"): return false
+		for i in 170:
+			if c.public.five_day.done.has(task_id): break
+			if i%6==0: held_poll(work_key)
+			await step()
 	if event=="D3-02" and task_id in ["visit_note","visit_line"]:
 		key(KEY_E,false)
 		if not HospitalVisit.exclusive(self,aimed): return false
@@ -1497,7 +1511,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(c.panel.visible and c.modal_key=="five_group_replay","computer 左键 opens actual stored optical replay"): return false
 		if not await inspect_motion(): return false
 		if c.panel.visible: key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-	key(work_key,false,task.mode=="hold"); await step(3)
+	key(work_key,false,task.mode=="hold" or signing); await step(3)
 	if event=="D3-02" and task_id in ["trolley","wheelchair"] and not c.public.five_day.done.has(task_id):
 		var body=c.five_day.clinic.cart if task_id=="trolley" else c.five_day.clinic.chair
 		for i in body.get_slide_collision_count():
@@ -4229,18 +4243,25 @@ func safe_intake_route():
 		if job.action=="eat": nutrition_before_eat=c.model.data.get("nutrition",{}).get(str(id),{}).duplicate(true)
 		var before_health=float(p.health); var started=float(c.model.data.total_time)
 		var dialogue_before=int(c.public.get("dialogue_serial",0))
-		key(KEY_E); key(KEY_E,false); await step()
 		if job.action=="register" and safe.Roll.pending(c.public):
+			key(KEY_E); key(KEY_E,false); await step()
 			var ledger=c.panel_body.get_node_or_null("OperatorRoll")
 			if not check(ledger and c.panel.visible and c.modal_key==safe.Roll.KEY,"the brake opens the reception desk instead of bypassing the two entries"): return
 			key(KEY_2); key(KEY_2,false); await step(20)
 			if not check(ledger.reverse and safe.Roll.pending(c.public) and not safe.work.has(id),"the operator keeps her job; turning the badge does not admit a second copy"): return
 			key(KEY_1); key(KEY_1,false)
 			for frame in 100:
-				if safe.work.has(id) and not c.panel.visible: break
+				if not c.panel.visible: break
 				await step()
-			if not check(c.public.evidence.has("line_verified") and not c.panel.visible,"cross the resident entry, keep the staff badge and put down the pen"): return
+			if not check(c.public.evidence.has("line_verified") and not c.panel.visible and not safe.work.has(id),"crossing out the duplicate is not a signature"): return
+		started=float(c.model.data.total_time)
+		if job.action=="register":
+			key(KEY_E,true,true)
+		else:
+			key(KEY_E); key(KEY_E,false)
+		await step()
 		if not check(safe.work.has(id) and safe.work[id].token==token and safe.work[id].action==job.action,"normal E starts real timed SAFE-07 work: "+str(job.action)): return
+		started-=safe.work[id].elapsed
 		await step(maxi(1,ceili(float(safe.DURATIONS[job.action])*60*.35)))
 		var observed=await safe07_observe("safe07-"+str(job.action)+"-processing",job.action,id,token)
 		if not observed.observation_valid: return
@@ -4259,7 +4280,9 @@ func safe_intake_route():
 			if not check(observed.bowl_instance==bowl_id and observed.bowl_visible and local_bowl.distance_to(c.map.marker("setting").origin+Vector3.UP*.041)<.035,"same actual serving bowl rests on the assigned mat while eating"): return
 		for frame in 600:
 			if safe07_read_profile(token).get(job.field,false): break
+			if job.action=="register" and frame%6==0: held_poll(KEY_E)
 			await step()
+		if job.action=="register": key(KEY_E,false,true)
 		var row=safe07_read_profile(token)
 		var completed=row.get(job.field,false) and not safe.work.has(id)
 		if not check(completed and c.member_tokens.get(id,"")==token and float(c.model.data.total_time)-started>=float(safe.DURATIONS[job.action])-2*DT,"real SAFE-07 timed work completes for same token: "+str(job.action)): return

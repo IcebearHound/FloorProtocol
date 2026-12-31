@@ -242,7 +242,35 @@ func legacy():
 	check(Book.public_card(other)==expected.replacement and expected.replacement.name=="乘客2","fallback is stable across roster order")
 	check("乘客2" in expected.evidence.morning_list.text and expected.evidence.morning_stub.time==39,"legacy receipt keeps its original evidence time")
 
+func signature_assignment():
+	var host=State.new()
+	host.begin(944)
+	host.transition("intake")
+	var patient="2".repeat(64)
+	var members={1:"1".repeat(64),3:patient}
+	var players={1:true,3:true}
+	host.connected_members=members
+	var ward=Intake.new()
+	ward.c={"model":host,"member_tokens":members,"game":{"players":players,"roster":{}}}
+	ward.migrate()
+	host.data.five_day={"injury":{"actor":3,"token":patient}}
+	ward.refresh_live()
+	var live=host.data.safe07.live
+	check(Intake.applicant(live,3)==0 and Intake.applicant(live,1)==1,"the injured applicant waits while the helper signs their own line")
+	var helper=ward.profile(1)
+	helper.register=true
+	ward.refresh_live()
+	check(Intake.applicant(host.data.safe07.live,1)==3 and not ward.profile(3).register,"next sheet belongs to the injured resident and has not been granted")
+	players.erase(3); members.erase(3)
+	players[12]=true; members[12]=patient
+	ward.refresh_live()
+	check(Intake.applicant(host.data.safe07.live,1)==12 and Intake.applicant(host.data.safe07.live,12)==0,"delegation follows the wound record, not a stale peer number")
+	players.erase(1); members.erase(1)
+	ward.refresh_live()
+	check(Intake.applicant(host.data.safe07.live,12)==12,"the last resident can still finish alone")
+
 func _initialize():
+	signature_assignment()
 	for count in range(1,9): reconnect(count)
 	late_beds()
 	dinner_roll()

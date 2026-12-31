@@ -17,6 +17,7 @@ func desired(p) -> String:
 		var gate=preload("res://scripts/campaign/double_entry.gd").STATION
 		if p.game.within_reach(p.position,gate) and p.aim_target()==gate: return "none"
 	var chapter=p.game.campaign
+	if is_instance_valid(chapter) and chapter.active and chapter.signatures.poses.has(p.peer_id): return "none"
 	if p.inventory.equipped=="fixed_alarm" and is_instance_valid(chapter) and chapter.active:
 		var f=chapter.public.get("five_day",{})
 		if f.get("event")=="D4-02" and f.get("holds",{}).get("alarm",{}).get("actor",0)==p.peer_id and f.world.preparation.get("alarm_on",false): return "none"

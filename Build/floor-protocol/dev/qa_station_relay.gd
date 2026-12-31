@@ -146,5 +146,5 @@ func play_scene():
 	# motion or a second action can refresh it.
 	var rows=c.public.get("safe07",{}).get("live",{})
 	if not check(rows.size()==2 and rows.has(str(p.peer_id)) and rows.values()[0].bed!=rows.values()[1].bed,"first reception packet includes both bed assignments"): return
-	if not check("[ E ]" in c.actions.context_hints("register") and not c.safe07.live_row(p.peer_id).register,"the personal registration prompt is available on arrival"): return
+	if not check("[ 按住 E ]" in c.actions.context_hints("register") and not c.safe07.live_row(p.peer_id).register,"the personal registration prompt is available on arrival"): return
 	await join_at("end")

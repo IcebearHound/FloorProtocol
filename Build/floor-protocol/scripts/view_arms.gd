@@ -4,6 +4,8 @@ extends RefCounted
 # The local hand has its own skinned grip clips. World actors keep their own rigs.
 const Grip=preload("res://scripts/equipment_grip.gd")
 const Reader=preload("res://scripts/campaign/induction_meter.gd")
+const Signing=preload("res://scripts/campaign/form_signature.gd")
+var signature
 const Props=preload("res://scripts/held_prop_factory.gd")
 # Keep the tail indicator above the action rail, including at a jog.
 const LIGHT_POSITION=Vector3(.224,-.168,-.475)
@@ -234,6 +236,9 @@ func forecourt_focus(chapter,f: Dictionary) -> bool:
 
 func update_pose(delta: float,running: bool):
 	if is_instance_valid(driver_hand.model): driver_hand.model.hide()
+	if is_instance_valid(signature) and signature.sheet.visible:
+		signature.sheet.hide()
+		if is_instance_valid(hand.model): hand.model.hide()
 	if player.held_item.current!="repair_stock": driver_age=0.
 	# Equipment belongs to the player's eyes. A fixed observation or narrative
 	# camera has no first-person hands layered over its image.
@@ -242,7 +247,10 @@ func update_pose(delta: float,running: bool):
 	if not loading and player.get_viewport().get_camera_3d()!=player.camera: conceal(); return
 	var chapter=player.game.campaign
 	if player.game.state.get("metro",{}).has("escort") and player.game.hud.rules_visible: conceal(); return
-	if is_instance_valid(chapter) and chapter.enabled and is_instance_valid(chapter.panel) and chapter.panel.visible: conceal(); return
+	var form=Signing.current(player)
+	overlay.layer=90 if not form.is_empty() and form[0]=="sale" else 0
+	if is_instance_valid(chapter) and chapter.enabled and is_instance_valid(chapter.panel) and chapter.panel.visible:
+		if form.is_empty() or form[0]!="sale" or chapter.modal_key!=chapter.Arc.COUNTER: conceal(); return
 	if is_instance_valid(chapter) and chapter.active and is_instance_valid(chapter.safe07.service_view) and chapter.safe07.service_view.comparing>0.:
 		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and not chapter.five_day.camp.operating(player.peer_id).is_empty():
@@ -255,6 +263,19 @@ func update_pose(delta: float,running: bool):
 	if player.dev_third_person or (is_instance_valid(player.game.campaign) and player.game.campaign.active and not player.game.campaign.actions.talking.is_empty()): conceal(); return
 	if player.hidden or player.captured or player.death_until>player.game.state.get("elapsed",0): conceal(); return
 	overlay.show(); player.held_arms.hide()
+	var lifting=form.is_empty() and is_instance_valid(signature) and signature.rise>0. and signature.progress<.85
+	if (lifting or not form.is_empty()) and is_instance_valid(player.equipment):
+		for model in item_models.values(): model.hide()
+		player.held_light.hide(); player.held_detector.hide()
+		if not is_instance_valid(signature):
+			signature=Signing.new(); signature.mount(stage,2)
+		if lifting:
+			signature.sheet.visible=signature.pose_pen(signature.progress,false,delta,true)
+		else: signature.present(player,form,delta,true)
+		if signature.sheet.visible:
+			signature.closeup(self)
+			return
+	if is_instance_valid(signature): signature.lower()
 	if player.traversing and is_instance_valid(chapter) and chapter.active:
 		var drain=chapter.access.drain(player)
 		if drain:
@@ -936,6 +957,7 @@ func pull_line(c,item: String):
 # its visible counterpart, not the proportions or orientation of the world rig.
 func bind_sleeve(equipment,serving: String="",portion: Node3D=null):
 	if not is_instance_valid(stage) or not overlay.visible or not player.local or player.captured or player.death_until>player.game.state.get("elapsed",0): return
+	if is_instance_valid(signature) and signature.sheet.visible: return
 	# Called after push.present. Slot raising can overlap the pull-in;
 	# only draw the original eye sleeves once they inherit the load.
 	if counter_lift.active and equipment.push.active:

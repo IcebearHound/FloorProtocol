@@ -813,6 +813,7 @@ static func input(c,event: InputEvent) -> bool:
 	# The lower drawer first opens in the world. Its adapter only requests
 	# the grant once the moving paper is reachable, not on the opening E.
 	if task.id in ["entry_camera","side_camera"] or path=="D5-02/folder": return false
+	if path in c.signatures.PICKUPS: return false # The desk owns the pen until the handoff.
 	if task.mode=="hold": return false
 	c.request("five_act",path,str(task.station)); return true
 static func hint(c) -> String:

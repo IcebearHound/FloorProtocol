@@ -164,6 +164,7 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 		number.text=row.serial
 		papers.reprint(number.text,own(c).portion)
 	var action=str(task.get("action",""))
+	if action=="register" and is_instance_valid(p) and task.get("subject",p.peer_id)!=p.peer_id: action="assist"
 	var held=is_instance_valid(dish) and action!="eat"
 	var age=float(c.public.total_time)-float(task.get("started",0))
 	var t=clampf(age/float(c.safe07.DURATIONS.get(action,1)),0.,1.)
@@ -182,6 +183,9 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 	setting.sync(c,task,row,delta)
 	if inspecting: return # The counter close-up owns this arm until release.
 	hide_view()
+	# The two-handed signing rig owns the original. Only the applicant
+	# receives the stamped counterfoil after the host accepts the last stroke.
+	if action in ["register","assist"]: return
 	if at_slot(c,p,row):
 		comparing=minf(1.,comparing+delta*2.6)
 		seal.visible=row.get("medical",false)
@@ -202,7 +206,7 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 	if not held and action not in ["register","medical","take"] and settle<=0.: return
 	if not prepare_arm(p): return
 	var serve=action=="take"
-	var signing=action=="register" or (action=="" and settle>0. and settled_action=="register")
+	var signing=action=="" and settle>0. and settled_action=="register"
 	var up=held or serve or signing
 	var extension=smoothstep(.0,.23,age) if not action.is_empty() else smoothstep(0.,.44,settle)
 	var reach=Vector3(-.312,.103-.32*(1.-extension),-.044)
@@ -210,7 +214,7 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 	if signing:
 		# Turn the carbon copy towards the clerk and pull it back when
 		# the host returns the signed number. Keep the eyes free to look.
-		offer=smoothstep(.39,.80,t) if action=="register" else smoothstep(.84,1.34,settle)
+		offer=smoothstep(.84,1.34,settle)
 		reach=Vector3(.043,.050,.007)+Vector3(-.159,.056,-.110)*offer
 		# Lead with the thumb, then let the wrist settle under the paper.
 		reach.y+=.012*sin(offer*PI)-.56*(1.-extension)
@@ -233,7 +237,7 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 	arm.view_light.global_position=p.camera.to_global(Vector3(.023,.019,-.25))
 	arm.view_light.light_energy=.10 if comparing>0. else .17; arm.view_light.show()
 	if injured: arm.dress_forearm(pose)
-	if row.get("register",false) or action=="register" and t>.27:
+	if row.get("register",false):
 		seal.visible=row.get("medical",false)
 		reader.visible=action=="medical"
 		if reader.visible:

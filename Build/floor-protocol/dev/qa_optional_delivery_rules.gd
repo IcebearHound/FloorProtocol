@@ -7,6 +7,9 @@ class LocalDelivery extends "res://scripts/campaign/five_day_delivery.gd":
 	func reachable(_id: int,_key: String) -> bool: return true
 	func phone_allowed(_id: int) -> bool: return true
 	func seeing_label(_id: int,key: String,_face: Label3D) -> bool: return key==PICKUP
+class CounterPen extends "res://scripts/campaign/signature_work.gd":
+	func in_place(c,id: int) -> bool:
+		return c.member_tokens.get(id,"")==jobs[id].token and c.module.reachable(id,jobs[id].station)
 class Host extends RefCounted:
 	var active=false
 	var model
@@ -15,6 +18,19 @@ class Host extends RefCounted:
 	var public={}
 	var notices=[]
 	var member_tokens={}
+	var signatures=CounterPen.new()
+	var paused=false
+	var failure=false
+	var module
+	func perform(id: int,action: String,value: String,station: String):
+		if action=="five_delivery": module.request(id,value,station)
+	func write(parcel,id: int,station: String):
+		module=parcel
+		for pulse in 23:
+			if not signatures.jobs.has(id): break
+			signatures.jobs[id].pending+=.1
+			signatures.sample(self,id,"down",station)
+		module=null
 	func send_message(_id: int,text: String,_kind: String=""): notices.append(text)
 class World extends RefCounted:
 	var c
@@ -90,7 +106,10 @@ func run():
 	var reject_id=Delivery.visit_id(s.orders[0],"reject")
 	module.request(1,claim_id,"visitor")
 	check(m.data.supplies.battery==before and s.orders[0].status=="door","a conversation is not physical collection")
+	host.member_tokens[1]="a".repeat(64)
 	module.request(1,claim_id,Delivery.PACKAGE)
+	check(m.data.supplies.battery==before and host.signatures.jobs.has(1),"the checked parcel remains outside until signed")
+	host.write(module,1,Delivery.PACKAGE)
 	check(m.data.dialogue_log.back().kind=="activity" and m.data.dialogue_log.back().speaker.contains(s.orders[0].number),"one order receipt, not an NPC line")
 	module.request(1,claim_id,Delivery.PACKAGE); module.request(1,reject_id,"visitor"); module.request(1,"pickup:1",Delivery.PICKUP)
 	check(m.data.supplies.battery==before+1 and s.orders[0].status=="claimed","request-level claim/reject/pickup replay cannot reopen terminal order")
@@ -203,7 +222,9 @@ func recipient_retry():
 		var world=World.new(); world.c=host
 		var module=LocalDelivery.new(); module.w=world; module.c=host
 		m.begin_wallet(signer)
-		module.request(7,"pickup:1",Delivery.PICKUP); module.request(7,"pickup:1",Delivery.PICKUP)
+		module.request(7,"pickup:1",Delivery.PICKUP)
+		host.write(module,7,Delivery.PICKUP)
+		module.request(7,"pickup:1",Delivery.PICKUP)
 		m.end_wallet()
 		check(row.status=="claimed" and Delivery.Physical.owned(m.data,7).get("battery")==1,"the actual signer receives the parcel exactly once")
 		if not m.restore_checkpoint(): check(false,"paid airframe and signer must form a valid retry: "+m.error); return
@@ -255,7 +276,7 @@ func rebook():
 	check(row.status=="reserved" and row.attempts==2 and m.data.funds==funds,"a saved rebooking dispatches once after departure without paying again")
 	caller=m.data.five_day.world.actors[Delivery.ACTOR]
 	caller.phase="backing"; row.status="door"; s.visit.examined=true; world.commit()
-	check("[ E ]" not in module.hint(Delivery.PACKAGE) and "回拨" in module.hint(Delivery.PACKAGE),"reading the waybill alone never promises E collection")
+	check("按住 E" not in module.hint(Delivery.PACKAGE) and "回拨" in module.hint(Delivery.PACKAGE),"reading the waybill alone never promises E collection")
 	module.request(2,Delivery.visit_id(old,"callback"),"phone")
 	check(not s.visit.checked,"old phone action cannot verify the replacement visitor")
 	module.request(1,Delivery.visit_id(row,"callback"),"phone")
@@ -264,7 +285,7 @@ func rebook():
 	module.request(2,Delivery.visit_id(old,"door_claim"),Delivery.PACKAGE)
 	module.request(2,Delivery.visit_id(old,"admit"),"visitor")
 	module.request(2,Delivery.visit_id(old,"reject"),"visitor")
-	check(row.status=="door" and world.opened==0 and "[ E ]" in module.hint(Delivery.PACKAGE),"old handoff actions cannot claim, admit or return today's package")
+	check(row.status=="door" and world.opened==0 and "[ 按住 E ]" in module.hint(Delivery.PACKAGE),"old handoff actions cannot claim, admit or return today's package")
 	m.data.five_day.event="D3-01"; module.tick(.1)
 	module.request(2,Delivery.visit_id(row,"admit"),"visitor")
 	check(not s.visit.is_empty() and row.status=="door" and caller.phase=="left" and world.opened==0,"retaining a real delivery does not bypass the hospital visitor's locked door")

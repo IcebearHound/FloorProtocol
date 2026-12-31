@@ -110,6 +110,7 @@ static func valid(data: Dictionary) -> bool:
 		for field in ["register","medical","meal_taken","meal","ready"]:
 			if not row.get(field) is bool: return false
 		if row.meal and not row.meal_taken: return false
+		if not row.get("needs_signer",false) is bool: return false
 		if not valid_mark(row): return false
 		var bed=row.get("bed")
 		if not (bed is int or bed is float) or not is_finite(float(bed)) or bed!=floor(float(bed)) or bed<0 or bed>7 or slots.has(int(bed)): return false
@@ -119,6 +120,9 @@ static func valid(data: Dictionary) -> bool:
 		var task=s.activities[peer]
 		if not task is Dictionary: return false
 		var action=task.get("action","")
+		if task.has("subject"):
+			if action!="register" or typeof(task.subject) not in [TYPE_INT,TYPE_FLOAT]: return false
+			if not is_finite(float(task.subject)) or task.subject!=int(task.subject) or not s.live.has(str(int(task.subject))): return false
 		if action not in DURATIONS or task.get("station","")!={"register":"register","medical":"medical","take":"meal","eat":"safe_meal_table"}[action]: return false
 		var started=task.get("started")
 		if not (started is int or started is float) or not is_finite(float(started)) or started<0: return false
@@ -246,6 +250,7 @@ func refresh_live() -> bool:
 	for id in residents:
 		var bed=int(residents[id].bed)
 		if bed>=0 and not claimed.has(bed): claimed[bed]=id
+	var injury=c.model.data.get("five_day",{}).get("injury",{})
 	for id in residents:
 		var row=residents[id]
 		var bed=int(row.bed)
@@ -257,6 +262,8 @@ func refresh_live() -> bool:
 		claimed[bed]=id; row.bed=bed
 		next[str(id)]={"register":row.register,"medical":row.medical,"meal_taken":row.meal_taken,"meal":row.meal,"bed":bed,"ready":ready.has(id)}
 		next[str(id)].serial=bands[str(id)].serial
+		if not row.register and residents.size()>1 and injury.get("token","")==token(id):
+			next[str(id)].needs_signer=true
 		if row.get("rested_sticks",false): next[str(id)].rested_sticks=true
 	s.live=next
 	var was_fed=c.model.flag("meal")
@@ -334,6 +341,25 @@ func operable(id: int,station: String,range_limit: float=2.0) -> bool:
 func handles(action: String) -> bool:
 	return enabled() and action in ["safe07","intake","sleep","wake"]
 
+# A clerk issues the band to the applicant, not to the hand holding the
+# pen. A helper first signs their own line, then the injured resident's.
+static func applicant(live: Dictionary,id: int) -> int:
+	var self_row=live.get(str(id),{})
+	if self_row.is_empty() or self_row.get("needs_signer",false): return 0
+	if not self_row.get("register",false): return id
+	for peer in live:
+		if live[peer].get("needs_signer",false): return int(peer)
+	return 0
+
+func valid_signature(id: int) -> bool:
+	var job=work.get(id,{})
+	if job.get("action","")!="register" or c.model.data.stage!="intake": return false
+	var live=c.model.data.safe07.live
+	if applicant(live,id)!=job.subject or token(job.subject)!=job.subject_token: return false
+	if live[str(job.subject)].serial!=job.serial: return false
+	if not operable(id,"register") or not operable(job.subject,"register"): return false
+	return c.game.players[id].global_position.distance_to(job.position)<=.9 and not c.Household.carrying(c.model.data,id)
+
 func perform(id: int,action: String,value: String,station: String):
 	if not c.game.authority: return
 	if action!="safe07":
@@ -346,6 +372,11 @@ func perform(id: int,action: String,value: String,station: String):
 		owner.rested_sticks=true
 		commit()
 		return
+	var subject=id
+	if value.begins_with("assist:"):
+		subject=int(value.get_slice(":",1))
+		if subject<=0 or subject==id: return
+		value="register"
 	if c.model.data.stage=="morning" or not owns_station(value,station) or not operable(id,station): return
 	refresh_live()
 	var row=profile(id)
@@ -356,8 +387,10 @@ func perform(id: int,action: String,value: String,station: String):
 		c.send_message(id,"医护正在照看同伴，稍等一下。" if value=="medical" else "工作人员正在接待同伴，稍等一下。"); return
 	if value=="bed": settle(id,station); return
 	if c.model.data.stage!="intake": return
-	if value=="register" and row.register: c.send_message(id,"接待员：登记副联在你手里，去陈医生那里检查一下。"); return
-	if value=="register" and Roll.pending(c.model.data): return
+	if value=="register":
+		if Roll.pending(c.model.data) or applicant(c.model.data.safe07.live,id)!=subject: return
+		if not operable(subject,station): c.send_message(id,"请伤员一起到接待台核对腕带。"); return
+		if row.meal_taken and not row.meal: c.send_message(id,"先用完手里的晚餐。"); return
 	if value!="register" and not row.register: c.send_message(id,"先到接待员那里核对保管清单。"); return
 	if value=="medical" and row.medical: c.send_message(id,"陈医生：体检结束，去领一碗热饭吧。"); return
 	if value in ["take","eat"] and not row.medical: c.send_message(id,"配餐员：先接受陈医生检查，饭给你留着。"); return
@@ -367,7 +400,16 @@ func perform(id: int,action: String,value: String,station: String):
 		c.send_message(id,"先到配餐员面前领热饭。" if not row.meal_taken else "你已经吃完这份热饭了。"); return
 	if c.Household.carrying(c.model.data,id): c.send_message(id,"先把手中的东西放下。"); return
 	work[id]={"token":token(id),"action":value,"station":station,"elapsed":0.0,"position":c.game.players[id].global_position}
-	c.model.data.safe07.activities[str(id)]={"action":value,"station":station,"started":float(c.model.data.total_time)}
+	var activity={"action":value,"station":station,"started":float(c.model.data.total_time)}
+	if value=="register":
+		var serial=c.model.data.safe07.live[str(subject)].serial
+		if not c.signatures.start(c,id,"safe07",value,station,serial,DURATIONS.register):
+			work.erase(id); return
+		work[id].subject=subject; work[id].subject_token=token(subject); work[id].serial=serial
+		work[id].elapsed=c.signatures.jobs[id].seconds
+		activity.subject=subject
+		activity.started=maxf(0.,activity.started-work[id].elapsed)
+	c.model.data.safe07.activities[str(id)]=activity
 	var speech=value
 	if value=="medical" and CounterService.record_for(c.model.data,token(id)).is_empty():
 		speech="medical_routine"
@@ -473,11 +515,17 @@ func tick(delta: float):
 				if Knock.deliver(c.model,row): dirty=true
 		for id in work.keys():
 			var task=work[id]
-			if token(id)!=task.token or not operable(id,task.station) or c.game.players[id].global_position.distance_to(task.position)>.9:
+			if task.action=="register":
+				if not c.signatures.jobs.has(id) or not valid_signature(id):
+					c.signatures.stop(id)
+					work.erase(id); c.model.data.safe07.activities.erase(str(id)); dirty=true; continue
+				task.elapsed=c.signatures.jobs[id].seconds
+			elif token(id)!=task.token or not operable(id,task.station) or c.game.players[id].global_position.distance_to(task.position)>.9:
 				work.erase(id); c.model.data.safe07.activities.erase(str(id)); dirty=true; continue
-			task.elapsed+=delta
+			else: task.elapsed+=delta
 			if task.elapsed>=DURATIONS[task.action]:
-				finish_work(id,task); work.erase(id); c.model.data.safe07.activities.erase(str(id)); dirty=true
+				if task.action=="register": c.signatures.stop(id,true)
+				finish_work(task.get("subject",id),task); work.erase(id); c.model.data.safe07.activities.erase(str(id)); dirty=true
 		for id in ready.keys():
 			var slot=int(ready[id].bed)
 			var player=c.game.players.get(id)
@@ -535,11 +583,16 @@ func station_hint(key: String) -> String:
 	if row.is_empty(): return "等候分配床位"
 	var activity=c.public.safe07.get("activities",{}).get(str(id),{})
 	if not activity.is_empty() and activity.station==key:
-		return {"register":"核对腕带…","medical":"伸出手臂…","take":"接过热饭…","eat":"热气扑在脸上。"}[activity.action]
+		return {"register":"按住 E 签名，松开停笔","medical":"伸出手臂…","take":"接过热饭…","eat":"热气扑在脸上。"}[activity.action]
 	if key!="register" and not row.get("register",false): return "先到接待台登记"
 	if key not in ["register","medical"] and not row.get("medical",false): return "先到医务台找陈医生"
-	if key=="register" and Roll.pending(c.public): return offer(key,"[ E ] 翻开昨晚的交班簿")
-	if key=="register": return offer(key,"[ E ] 核对清单并签名") if not row.get("register",false) else ""
+	if key=="register":
+		if row.get("needs_signer",false): return "在台前等队友代签，核对你的腕带"
+		if Roll.pending(c.public): return offer(key,"[ E ] 翻开昨晚的交班簿")
+		var subject=applicant(c.public.safe07.live,id)
+		if subject==0: return ""
+		if subject!=id: return offer(key,"[ 按住 E ] 替伤员 "+live_row(subject).serial+" 签接待登记单")
+		return offer(key,"[ 按住 E ] 核对清单，签接待登记单")
 	if key=="medical": return offer(key,"[ E ] 接受陈医生检查") if not row.get("medical",false) else ""
 	if key=="meal": return offer(key,"[ E ] 接过碗和餐票") if not row.get("meal_taken",false) else ""
 	if key=="safe_meal_table":
@@ -578,10 +631,15 @@ func input(key: String,code: int) -> bool:
 	var row=live_row(c.game.multiplayer.get_unique_id())
 	var completed={"register":"register","medical":"medical","take":"meal_taken"}.get(action,"")
 	var opening=key=="register" and Roll.pending(c.public)
-	if not opening and not completed.is_empty() and row.get(completed,false): return true
+	if key!="register" and not completed.is_empty() and row.get(completed,false): return true
+	if key=="register" and row.get("needs_signer",false): return true
 	var tip=reach_tip(key)
 	if not tip.is_empty(): c.message(tip,2.,"activity")
 	elif opening: c.open_panel(Roll.KEY)
+	elif key=="register":
+		var id=c.game.multiplayer.get_unique_id()
+		var subject=applicant(c.public.safe07.live,id)
+		if subject>0: c.signatures.press(c,"safe07","register" if subject==id else "assist:"+str(subject),key)
 	else: c.request("safe07",action,key)
 	return true
 
@@ -605,7 +663,7 @@ func release_counters(active: Dictionary,live: Dictionary):
 		if is_instance_valid(actor) and actor.action==old.motion:
 			actor.action_until=actor.clock
 		var field="meal_taken" if old.action=="take" else old.action
-		if not live.get(peer,{}).get(field,false):
+		if not live.get(str(old.get("subject",peer)),{}).get(field,false):
 			c.dialogue_audio.cancel_service(int(peer),old.station)
 
 func visuals(delta: float):
@@ -677,6 +735,7 @@ func visuals(delta: float):
 		if not staff_work.has(id):
 			var motion="inspect" if index==1 else "offer"
 			staff_work[id]={"index":index,"motion":motion,"started":task.started,"action":task.action,"station":task.station}
+			if task.has("subject"): staff_work[id].subject=task.subject
 			actor.play_action(motion,DURATIONS[task.action])
 		if not is_instance_valid(counters): continue
 		var age=maxf(0,float(c.public.total_time)-float(task.started))
@@ -701,6 +760,8 @@ func visuals(delta: float):
 	if is_instance_valid(service_view):
 		var local_id=c.game.multiplayer.get_unique_id()
 		var local_task=active_work.get(str(local_id),{})
+		for activity in active_work.values():
+			if activity.get("subject",0)==local_id: local_task=activity
 		var local_record=CounterService.record_for(c.public,patient_token(local_id))
 		service_view.sync(c,local_task,live.get(str(local_id),{}),bowls.get(local_id),not local_record.is_empty(),delta)
 	if is_instance_valid(afterimage): afterimage.sync(self,registering)

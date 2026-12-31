@@ -129,7 +129,11 @@ func route():
 	print("PORCH aim=",c.aim()," reach=",box.reachable(1,box.RUSH)," at=",p.global_position," box=",c.targets[box.RUSH].global_position)
 	check(c.aim()==box.RUSH,"porch carton in reach and under crosshair")
 	game.pointer.engaged=true
-	key(KEY_E); key(KEY_E,false)
+	key(KEY_E,true,true)
+	await step(40)
+	check(box.rush_box.visible and f.delivery.orders[0].status!="claimed","no inventory grant partway through signing")
+	await step(110)
+	key(KEY_E,false,true)
 	await step(8)
 	check(not box.rush_box.visible and f.delivery.orders[0].status=="claimed","physical receipt into inventory")
 	var saved=c.State.new()

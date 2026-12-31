@@ -178,7 +178,10 @@ func drill():
 	await physics_frame; await physics_frame
 	look(stand,orders.parcel.global_position+Vector3(-.343,0,0),orders.PACKAGE)
 	c.update_interaction_prompt()
-	check("取门边包裹" in c.prompt.text,"edge of the grey carton advertises pickup")
-	await tap(KEY_E)
+	check("签收门边包裹" in c.prompt.text,"edge of the grey carton advertises signing")
+	await key_event(KEY_E,true)
+	for frame in 144: c.signatures.tick(c,1./60.)
+	await key_event(KEY_E,false)
+	c.signatures.tick(c,1./60.)
 	check(ledger.orders[0].status=="claimed" and int(c.model.data.supplies.get("battery",0))==before+1,"E collects one verified order")
 	ladder_covers()

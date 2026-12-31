@@ -178,25 +178,20 @@ func travel(code: String,slot: int):
 	band.setting.sounds.clear()
 	var paper=band.papers
 	sync(.78,"register")
-	check(paper.copy.is_visible_in_tree() and not paper.stamp.visible and paper.assigned.text=="待 核","no pre-stamp")
-	check(paper.counts.map(func(label):return label.text)==["2","3","2"],"actual manifest")
+	check(not paper.copy.visible and not band.cuff.visible,"only the signing rig may show the original before acceptance")
 	for part in paper.copy.find_children("*","GeometryInstance3D",true,false): check(part.layers==2,"local optics only")
-	support(); optical()
-	await photo("waiting" if slot==0 else "waiting-"+code)
-	var held=p.camera.to_local(paper.copy.global_position)
-	view.custody.parts=12
-	sync(1.31,"register"); support()
-	check(paper.counts[2].text=="12","live count")
-	view.custody.parts=2
-	sync(2.38,"register"); support(); optical()
-	check(held.distance_to(p.camera.to_local(paper.copy.global_position))>.05,"extend the real copy")
-	var out=paper.copy.global_basis
+	sync(2.38,"register")
 	row.register=true; row.bed=slot
 	sync(2.44,"",.04); support(); optical()
+	check(paper.counts.map(func(label):return label.text)==["2","3","2"],"actual manifest")
+	var out=paper.copy.global_basis
 	check(paper.stamp.is_visible_in_tree() and paper.assigned.text=="%02d  床"%(slot+1) and paper.stamp.get_children().any(func(n):return n is Label3D and n.text==band.number.text),"confirmed bed and same S-code")
-	check(out.y.angle_to(paper.copy.global_basis.y)>.04,"short recoil on the existing cue")
 	if slot==0: await photo("pressed")
+	view.custody.parts=12
 	sync(2.99,"",.55); support(); optical()
+	check(out.y.angle_to(paper.copy.global_basis.y)>.04,"short recoil on the existing cue")
+	check(paper.counts[2].text=="12","live count")
+	view.custody.parts=2
 	check(band.setting.sounds==["cloth","switch"],"same cues once")
 	if slot==0: await photo("signed")
 	sync(3.78,"",.79)
@@ -212,7 +207,7 @@ func travel(code: String,slot: int):
 	check(not paper.copy.visible and not band.arm.patient_arm.visible,"no passing the hand to another lens")
 	p.camera.current=true; remote.free()
 	sync(.91,"register")
-	check(paper.copy.visible and not paper.stamp.visible,"back on the local unconfirmed copy")
+	check(not paper.copy.visible and not band.cuff.visible,"changing camera cannot issue a second copy")
 	sync(.94,"")
 	check(not paper.copy.visible and not band.cuff.visible and not band.ticket.visible,"cancellation releases the hand")
 	row.register=true; row.bed=slot
