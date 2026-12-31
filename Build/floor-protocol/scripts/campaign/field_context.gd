@@ -21,7 +21,7 @@ func configure(words: String,limit: float,key: String=""):
 	refresh_caps()
 
 func refresh_caps():
-	accessibility_name=(Pad.label(Prompt.legend(binding))+" "+text).strip_edges()
+	accessibility_name=(Pad.label(binding)+" "+text).strip_edges()
 	inset=42. if binding.is_empty() else Prompt.key_width(binding)+26.
 	copy.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
 	copy.width=available-inset-15.
