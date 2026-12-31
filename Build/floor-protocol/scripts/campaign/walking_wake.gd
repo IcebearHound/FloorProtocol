@@ -4,7 +4,8 @@ extends RefCounted
 const Ground=preload("res://scripts/campaign/rain_ground.gd")
 const Street=preload("res://scripts/campaign/updraft.gd")
 const View=preload("res://scripts/campaign/procession_view.gd")
-const LEGACY_MAX_SEEN=4
+const Record=preload("res://scripts/campaign/home_record.gd")
+const LEGACY_MAX_SEEN=Record.LEGACY_MAX_SEEN
 const SAMPLE=1./15.
 const STILL=.38
 const DISSOLVE=.66
@@ -37,7 +38,7 @@ func remove_visuals():
 	stage=null
 
 static func spent(f: Dictionary) -> bool:
-	return f.get("world",{}).get("procession",{}).get("seen",0)>0
+	return Record.procession_spent(f)
 
 static func on_errand(f: Dictionary) -> bool:
 	return f.event=="D4-02" and not f.failed and not f.done.has("pickup")
@@ -59,10 +60,7 @@ func present(w,row: Dictionary,delta: float):
 	stage.present(w.c,row,delta,self)
 
 static func valid(record: Variant) -> bool:
-	if not record is Dictionary: return false
-	if record.is_empty(): return true
-	var count=record.get("seen")
-	return (count is int or count is float) and is_finite(count) and count>=1 and count<=LEGACY_MAX_SEEN and int(count)==count and record.get("claimed") is bool
+	return Record.procession(record)
 
 func measure(c,dt: float):
 	for id in strides.keys():

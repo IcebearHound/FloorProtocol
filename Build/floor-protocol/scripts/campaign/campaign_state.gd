@@ -628,7 +628,7 @@ func restore_checkpoint() -> bool:
 	# A retry rewinds the errand and health, not a crossing already seen.
 	# Keep the checkpoint's own outcome if it was taken after the encounter.
 	var day=data.get("five_day",{})
-	var passed=day.get("event","")=="D4-02" and preload("res://scripts/campaign/walking_wake.gd").spent(day)
+	var passed=day.get("event","")=="D4-02" and FiveDay.HomeRecord.procession_spent(day)
 	var seen=data.get("advert_seen",{})
 	data=snapshot.duplicate(true)
 	tv_lamps=[]

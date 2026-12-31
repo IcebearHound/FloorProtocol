@@ -10,7 +10,7 @@ const Storage=preload("res://scripts/storage.gd")
 const Native=preload("res://scripts/campaign/cargo_release.gd")
 const REACH=Physical.Reach.RANGE
 const PICKUP_OFFSET=Vector3.UP*.09
-const LIMIT=512
+const LIMIT=Physical.GROUND_LIMIT
 var game
 var visuals={}
 var hint_frame=-1
@@ -52,26 +52,7 @@ static func position(row: Dictionary) -> Vector3:
 	return Vector3(row.at[0],row.at[1],row.at[2])
 
 static func valid(store: Dictionary) -> bool:
-	var rows=store.get("ground",{})
-	if not rows is Dictionary or rows.size()>LIMIT: return false
-	var serial=store.get("ground_serial",0)
-	if not (serial is int or serial is float) or serial<0 or not is_finite(serial) or serial!=floor(serial): return false
-	for id in rows:
-		var row=rows[id]
-		if not id is String or not id.is_valid_int() or int(id)<=0 or int(id)>serial or not row is Dictionary: return false
-		if not row.get("item") is String or not row.item.is_valid_identifier() or row.item.length()>80 or row.item=="none": return false
-		if not row.get("region") in ["home","intake","facility"] or not row.get("at") is Array or row.at.size()!=3: return false
-		var yaw=row.get("yaw",0.)
-		if not (yaw is int or yaw is float) or not is_finite(yaw): return false
-		for n in row.at:
-			if not (n is int or n is float) or not is_finite(n) or absf(n)>100000: return false
-		if row.has("owner") and (not row.owner is String or row.owner.length()!=64): return false
-		if row.has("charge"):
-			# JSON decodes whole numbers as floats. Array.has compares types.
-			if row.item!="powerbank" or not (row.charge is int or row.charge is float): return false
-			if row.charge!=0 and row.charge!=1 and row.charge!=2: return false
-		if row.item=="tapes" and not row.get("tape") is String: return false
-	return true
+	return Physical.valid_ground(store)
 
 # Wrist cords relax onto the floor instead of sticking out in the grip
 # pose. Form one cord and ferrule per casting; include them in its bounds.

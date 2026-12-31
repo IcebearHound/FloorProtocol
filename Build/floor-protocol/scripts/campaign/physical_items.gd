@@ -955,10 +955,36 @@ static func facility_give(p,key: String,recipient: int=0) -> bool:
 	c.introduce_items(p.peer_id,[{"key":key,"flow":"give"}])
 	c.introduce_items(to,[{"key":key,"flow":"receive"}])
 	return true
+
+# Book scans must be able to validate dropped items without constructing
+# their renderer, held props or handset. Both regions use this ledger.
+const GROUND_LIMIT=512
+static func valid_ground(store: Dictionary) -> bool:
+	var rows=store.get("ground",{})
+	if not rows is Dictionary or rows.size()>GROUND_LIMIT: return false
+	var serial=store.get("ground_serial",0)
+	if not (serial is int or serial is float) or serial<0 or not is_finite(serial) or serial!=floor(serial): return false
+	for id in rows:
+		var row=rows[id]
+		if not id is String or not id.is_valid_int() or int(id)<=0 or int(id)>serial or not row is Dictionary: return false
+		if not row.get("item") is String or not row.item.is_valid_identifier() or row.item.length()>80 or row.item=="none": return false
+		if not row.get("region") in ["home","intake","facility"] or not row.get("at") is Array or row.at.size()!=3: return false
+		var yaw=row.get("yaw",0.)
+		if not (yaw is int or yaw is float) or not is_finite(yaw): return false
+		for n in row.at:
+			if not (n is int or n is float) or not is_finite(n) or absf(n)>100000: return false
+		if row.has("owner") and (not row.owner is String or row.owner.length()!=64): return false
+		if row.has("charge"):
+			# JSON decodes whole numbers as floats. Array.has compares types.
+			if row.item!="powerbank" or not (row.charge is int or row.charge is float): return false
+			if row.charge!=0 and row.charge!=1 and row.charge!=2: return false
+		if row.item=="tapes" and not row.get("tape") is String: return false
+	return true
+
 static func valid(data: Dictionary) -> bool:
 	if not data.has("physical_items"): return true
 	var ledger=data.physical_items
-	if not ledger is Dictionary or not load("res://scripts/ground_items.gd").valid(ledger) or not ledger.get("bags") is Dictionary or not ledger.get("members") is Dictionary or ledger.bags.size()>64: return false
+	if not ledger is Dictionary or not valid_ground(ledger) or not ledger.get("bags") is Dictionary or not ledger.get("members") is Dictionary or ledger.bags.size()>64: return false
 	for token in ledger.bags:
 		if not token is String or token.length()!=64 or not ledger.bags[token] is Dictionary or ledger.bags[token].size()>128: return false
 		for key in ledger.bags[token]:

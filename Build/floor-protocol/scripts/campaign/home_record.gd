@@ -9,6 +9,17 @@ const FREE_SECONDS=1.1
 const REPAIR_SECONDS=41.0
 const FINISHED_CUE=9
 
+const LEGACY_MAX_SEEN=4
+
+static func procession(record: Variant) -> bool:
+	if not record is Dictionary: return false
+	if record.is_empty(): return true
+	var count=record.get("seen")
+	return (count is int or count is float) and is_finite(count) and count>=1 and count<=LEGACY_MAX_SEEN and int(count)==count and record.get("claimed") is bool
+
+static func procession_spent(f: Dictionary) -> bool:
+	return f.get("world",{}).get("procession",{}).get("seen",0)>0
+
 static func visitors(world: Variant) -> bool:
 	if not world is Dictionary or not world.get("actors",{}) is Dictionary: return false
 	if not Door.valid(world.get("door_topics",[])): return false

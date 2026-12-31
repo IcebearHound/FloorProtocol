@@ -1509,7 +1509,7 @@ static func valid(value: Variant) -> bool:
 	if value.has("world") and not value.world is Dictionary: return false
 	if value.get("world",{}).get("backwash","") not in ["","dry","wet"]: return false
 	if value.get("world",{}).get("updraft","") not in ["","grounded","taken"]: return false
-	if not preload("res://scripts/campaign/walking_wake.gd").valid(value.get("world",{}).get("procession",{})): return false
+	if not HomeRecord.procession(value.get("world",{}).get("procession",{})): return false
 	var alley=value.get("world",{}).get("alley",{})
 	if not alley is Dictionary: return false
 	var cut=alley.get("cut",0)

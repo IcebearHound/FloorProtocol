@@ -27,7 +27,7 @@ static func read(data: Dictionary) -> Dictionary:
 	if data.get("stage")!="facility": return {}
 	var world=unpack(data.get("facility_snapshot"))
 	if world.get("campaign_mode")!=true or not world.get("monsters") is Array or not world.get("containers") is Dictionary: return {}
-	if not load("res://scripts/ground_items.gd").valid(world): return {}
+	if not preload("res://scripts/campaign/physical_items.gd").valid_ground(world): return {}
 	if not actors_ready(world): return {}
 	for drawer in world.containers.values():
 		if not drawer is Dictionary or not stock(drawer.get("items")): return {}
