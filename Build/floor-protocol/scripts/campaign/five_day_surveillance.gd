@@ -32,7 +32,6 @@ var w:
 var c
 var mounts={}
 var rings={}
-var sessions={}
 var watch_key=""
 var watch_action=""
 var watch_at=-1.0
@@ -47,7 +46,7 @@ var monitor: Monitor
 var suggested=""
 
 func setup(world):
-	w=world; c=w.c; mounts={}; rings={}; sessions={}; watch_key=""; watch_at=-1.0
+	w=world; c=w.c; mounts={}; rings={}; watch_key=""; watch_at=-1.0
 	sites_on_map=site_layout()
 	var sites=sites_on_map
 	for key in sites:
@@ -83,7 +82,7 @@ func restore():
 	power_unit=null
 	monitor=null
 	calls.restore()
-	active_sites=null; suggested=""; mounts={}; rings={}; sessions={}; watch_key=""; watch_at=-1.0; archive_at=-1.0
+	active_sites=null; suggested=""; mounts={}; rings={}; watch_key=""; watch_at=-1.0; archive_at=-1.0
 
 func required() -> Array:
 	return Posts.required(w.preparation.rooms(),c.game.players.size())
@@ -113,31 +112,7 @@ func viewed(id: int,action: String,key: String):
 	shift.receive(c,id,action,key)
 	if action.begins_with("signal:"): return
 	if c.model.data.five_day.event=="D4-04": w.lure.viewed(id,action,key); return
-	if action=="stop":
-		if sessions.get(id,{}).get("key","")==key: sessions.erase(id)
-		return
-	if c.model.data.five_day.event=="D4-03": w.intrusion.viewed(id,action,key); return
-	var p=c.game.players.get(id); var f=c.model.data.five_day
-	if f.event!="D4-02" or not f.world.get("preparation",{}).get("backup_connected",false): return
-	if not c.phone_power.household_link(id) and not c.phone_power.online(id): sessions.erase(id); return
-	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or float(c.phone_power.state(id).get("level",100))<=0 or key not in SITES or not c.model.data.cameras.has(key): return
-	if not preload("res://scripts/campaign/household_tasks.gd").camera_online(c.model.data,key): c.send_message(id,"当前画面已离线，请检查备用电源和这台摄像头的状态。"); return
-	if action not in ["start","watch"]: return
-	var now=float(c.model.data.total_time); var token=c.member_tokens.get(id,"")
-	var s=sessions.get(id,{})
-	if s.get("key","")!=key or s.get("token","")!=token or now-float(s.get("last",-1))>.65:
-		s={"key":key,"at":now,"last":now,"token":token}; sessions[id]=s
-	s.last=now
-	if action!="watch" or now-float(s.at)<1.5: return
-	var state=f.world.get("preparation",{})
-	if not state.has("viewed"): state["viewed"]=[]
-	if key in state.viewed: return
-	state.viewed.append(key)
-	# A short inspection may finish while teammates are still looking.
-	# Don't ask the resident to switch away and break a live vote.
-	if not Shift.pending(f,c.game.players.size()):
-		c.send_message(id,"车库已检查，其他摄像头会自动检测。" if key=="garage" else "已看清"+str(SITES[key][3])+"。")
-	w.commit()
+	if action!="stop" and c.model.data.five_day.event=="D4-03": w.intrusion.viewed(id,action,key)
 
 # A click names one person in one exposure. It is never a relay pulse,
 # a camera installation check, or evidence of an empty door.
@@ -311,7 +286,7 @@ func observe_visuals():
 	else: archive_at=-1.
 	# Only the live viewport sends continuing observations. Lure and refuge
 	# have separate empty-route checks; a green target never counts as clear.
-	if f.event not in ["D4-02","D4-03"]: watch_key=""; return
+	if f.event!="D4-03" and (f.event!="D4-02" or not f.world.has("watch_link")): watch_key=""; return
 	if key not in mounts: key=""
 	var action="watch"
 	if f.event=="D4-03":
@@ -345,9 +320,16 @@ func monitor_controls(toolbar: Container=null):
 			else: c.paragraph("接入时机身状态灯会亮。看看每间住人的卧室门外。")
 		return
 	if c.channel not in SITES or c.public.five_day.event!="D4-02": return
-	if toolbar!=null: c.switchboard.hint.text="车库已检查，其他摄像头会自动检测。" if "garage" in state.get("viewed",[]) else "看车库出口的画面，保持 1.5 秒。"
-	else: c.paragraph("检查门前与通道。镜头看不到墙后。")
-	c.request("five_view","start",c.channel)
+	if toolbar!=null: c.switchboard.hint.text="已接入备用电源" if state.get("backup_connected",false) else "市电供电"
+
+static func power_warning(s: Dictionary,count: int) -> String:
+	if not s.get("backup_connected",false): return "请先将便携电源接回监控备用线路。"
+	var needed=180*monitor_load(s,count)
+	var remaining=float(s.get("backup_seconds",0))
+	if remaining<needed: return "监控电量不足三分钟。带一节电池到厨房，对准备用电源按左键补电。"
+	if s.get("priority","")=="lens" and remaining<needed+preload("res://scripts/campaign/house_priority.gd").RECORD_COST:
+		return "加强监控后电量不足三分钟。对准厨房备用电源，用电池按左键补电或按 R 取消加强。"
+	return ""
 
 func guard(task: String) -> String:
 	var s=c.model.data.five_day.world.preparation
@@ -357,23 +339,14 @@ func guard(task: String) -> String:
 			if not c.model.data.cameras.has(key): return "还需安装"+str(SITES[key][3])+"摄像头。到现场安装位按 E。"
 			var why=installation_guard(key)
 			if not why.is_empty(): return why
-		# View confirmation belongs after connecting backup; otherwise a
-		# pre-existing blackout would deadlock cameras -> power prerequisites.
 	if task in ["cache","rest"]:
-		if not s.get("backup_connected",false): return "请先将便携电源接回监控备用线路。"
-		var needed=180*monitor_load(s,c.model.data.cameras.size())
-		var remaining=float(s.get("backup_seconds",0))
-		if remaining<needed: return "监控电量不足三分钟。带一节电池到厨房，对准备用电源按左键补电。"
-		if s.get("priority","")=="lens" and remaining<needed+preload("res://scripts/campaign/house_priority.gd").RECORD_COST:
-			return "加强监控后电量不足三分钟。对准厨房备用电源，用电池按左键补电或按 R 取消加强。"
-		var relay=Shift.guard(c)
-		if not relay.is_empty(): return relay
+		var warning=power_warning(s,c.model.data.cameras.size())
+		if not warning.is_empty(): return warning
 		for key in required():
 			if not c.model.data.cameras.has(key): return "还缺"+str(SITES[key][3])+"的镜头。"
 			var why=installation_guard(key)
 			if not why.is_empty(): return why
 			if not preload("res://scripts/campaign/household_tasks.gd").camera_online(c.model.data,key): return str(SITES[key][3])+"摄像头已离线。请检查机位和备用供电。"
-		if "garage" not in s.get("viewed",[]): return "打开车库出口的监控，看满 1.5 秒。其他摄像头会自动检测。"
 		if not preload("res://scripts/campaign/household_tasks.gd").cameras_online(c.model.data): return "监控供电已经耗尽。到厨房物资台按左键，用备用电池恢复监控专用电源。"
 	return ""
 

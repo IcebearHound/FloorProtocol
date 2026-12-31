@@ -68,13 +68,14 @@ func screens():
 		var spare=Flow.FRONT[0] if bank==Flow.ROOMS else Flow.ROOMS[0]
 		check(not Rules.find_task(m.data,spare).required and allowed(m,spare),"second circuit stays voluntary")
 		f.done.merge({"windows":true,"power":true,"cameras":true,"alarm":true})
-		check(not allowed(m,"cache"),"actual battery fetch retained")
-		f.done.fetch=true
+		check(Rules.find_task(m.data,"fetch").is_empty(),"battery transport is not a story task")
 		check(allowed(m,"cache") and allowed(m,"lure") and not f.done.has("lure"),"route recording stays voluntary")
 		var cache=Rules.find_task(m.data,"cache")
-		check(Rules.guide_station(f,cache)=="phone","check the garage first")
-		prep.viewed=["garage"]
-		check(Rules.guide_station(f,cache)=="bath_storage","stored proof returns guidance to the box")
+		check(Rules.guide_station(f,cache)=="bath_storage","the reserve is at the box without a live viewing receipt")
+		f.done.cache=true
+		check(allowed(m,"rest"),"no shift, cell or rehearsal before sleep")
+		f.done.rest=true
+		check(Rules.complete(m.data),"day ends without optional activities")
 		for step in Screens.TASKS: assembly.effect("board_"+step)
 		check(prep.board_kits==0 and prep.boarding.size()==10,"all ten original fittings remain possible")
 
@@ -124,9 +125,7 @@ func priority_copy():
 		check(Plan.offer(null,view,station).hint=="[ R ] 取消加强","active fixture offers cancellation: "+station)
 		previous=choice
 	check("取消" in Plan.notice(previous,previous),"cancellation does not advertise a new benefit")
-	check("1.5 秒" in Rules.action_words(view,{"id":"cache"}),"garage check appears when stocking supplies")
-	f.world.preparation.viewed=["garage"]
-	check(Rules.guide_station(f,{"id":"cache","station":"bath_storage"})=="bath_storage","completed garage check returns to the box")
+	check(Rules.guide_station(f,{"id":"cache","station":"bath_storage"})=="bath_storage","the reserve never requires looking at a camera")
 
 func priority():
 	check(Plan.valid({}) and not Plan.valid({"priority":"bogus"}) and not Plan.valid({"priority_rev":1.5}),"legacy accepted; malformed seat rejected")

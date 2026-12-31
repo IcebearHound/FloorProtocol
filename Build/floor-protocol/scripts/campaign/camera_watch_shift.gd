@@ -51,16 +51,7 @@ static func unchecked(c) -> Array:
 		if not f.done.has("record") or f.done.has("live") or pending(f,c.game.players.size()): return []
 	elif f.event=="D4-04":
 		if not prep.get("alarm_on",false) or f.done.has("clear") or pending(f,c.game.players.size()): return []
-	elif f.event=="D4-02" and not prep.get("watch",{}).has(f.event):
-		if f.done.has("power") and c.game.players.size()==1 and "garage" not in prep.get("viewed",[]): return ["garage"]
-		return []
-	elif not prep.get("watch",{}).has(f.event): return []
-	if f.event=="D4-02":
-		if pending(f,c.game.players.size()) or not f.done.has("cameras"): return []
-		# Stay on the glass to let the relay check spare feeds in parallel.
-		# Once garage is real, backing out never blocks the reserve.
-		var required=c.five_day.preparation.surveillance.required()
-		return patrol(c,required.filter(func(k): return k not in prep.get("viewed",[])))
+	else: return []
 	var visited=f.world.intrusion.viewed if f.event=="D4-03" else f.world.lure.clear_views
 	var remaining=[]
 	for room in f.world.intrusion.rooms:
@@ -94,6 +85,7 @@ static func alarm_shortcut(f: Dictionary) -> bool:
 	return remote_alarm(f) and not f.world.get("preparation",{}).get("alarm_on",false)
 
 static func objective(c) -> String:
+	if c.public.five_day.event=="D4-02": return ""
 	var post=assigned(c)
 	if not post.is_empty(): return "Tab 看"+Posts.LABELS[post]+"\n"+Relay.TITLES[c.public.five_day.event]
 	var f=c.public.five_day
@@ -101,9 +93,6 @@ static func objective(c) -> String:
 		return "Tab 回看车库断线前的录像" if f.world.intrusion.inner_broken else "Tab 看车库入口"
 	if alarm_shortcut(f):
 		return "留在自己的卧室\nTab 打开监控，E 开启固定警报"
-	# A solo camera check belongs to the supply-box task. Don't replace
-	# the current alarm or robot instruction with the unrelated Tab shortcut.
-	if f.event=="D4-02": return ""
 	var remaining=unchecked(c)
 	if not remaining.is_empty(): return "Tab 看"+Posts.LABELS[remaining[0]]
 	return ""

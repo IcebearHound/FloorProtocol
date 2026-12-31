@@ -34,7 +34,7 @@ func evidence(at: Vector2,done: bool,video: bool):
 		draw_arc(at+Vector2(10,-11),18,PI*.52,PI*.98,18,ink,3.8,true)
 		draw_line(at+Vector2(-8,-8),at+Vector2(-3,-5),ink,5.,true)
 		draw_line(at+Vector2(4,2),at+Vector2(8,8),ink,5.,true)
-	var text=("录像已看" if watched else "查录像") if video else ("已回拨" if called else "回拨社区")
+	var text=("录像已看" if watched else "录像可选") if video else ("已回拨" if called else "回拨社区")
 	draw_string(Ink.BODY,at+Vector2(19,7),text,HORIZONTAL_ALIGNMENT_LEFT,-1,18,ink)
 
 func _draw():
@@ -50,6 +50,6 @@ func _draw():
 	draw_arc(hinge,42,0,PI*.5,18,Color(INSIDE,.33),1.4,true)
 	draw_line(hinge,hinge+Vector2.RIGHT.rotated(PI*.5*shut)*42,INSIDE,4.,true)
 	draw_circle(hinge,3.2,Ink.INK)
-	draw_string(Ink.BODY,Vector2(194,33),"隔门拒绝" if called and watched else "把三人留在门外",HORIZONTAL_ALIGNMENT_LEFT,-1,23,Ink.INK)
+	draw_string(Ink.BODY,Vector2(194,33),"隔门拒绝" if called else "把三人留在门外",HORIZONTAL_ALIGNMENT_LEFT,-1,23,Ink.INK)
 	evidence(Vector2(205,63),called,false)
 	evidence(Vector2(330,63),watched,true)

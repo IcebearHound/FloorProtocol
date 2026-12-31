@@ -50,8 +50,6 @@ func destination() -> String:
 		var boards=c.five_day.window.emergency
 		var kit=boards.destination(c.public)
 		if not kit.is_empty() and is_instance_valid(c.targets.get(kit)): return kit
-	if key=="spider_dock" and c.five_day.enabled() and c.five_day.preparation.robot.at_shutter("garage_front") and not c.public.flags.get("garage_front_open",false):
-		return "garage_front"
 	if key=="five_camera_console" and c.public.get("five_day",{}).get("event")=="D4-02":
 		var mount=c.five_day.preparation.surveillance.socket()
 		if not mount.is_empty(): return mount

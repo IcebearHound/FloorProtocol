@@ -86,7 +86,10 @@ func power_on() -> bool:
 		c.close_panel()
 		await step(16)
 		if not check(not c.panel.visible,"no forced reopen"): return false
-		await action(KEY_TAB)
+	if not check(not c.panel.visible,"power does not force the camera app"): return false
+	c.handbook.open("terminal")
+	if not await wait_for(func():return is_instance_valid(button()),"optional assigned post in Family",8.): return false
+	if not await opening_click(button(),"opt into daytime watch",button): return false
 	return await staff("D4-02")
 
 func dusk():
@@ -97,10 +100,10 @@ func dusk():
 	f.items.medical_kit=true
 	f.doors={}
 	for door in w.reinforcement.DOORS: f.doors[door]={"reinforced":true,"damage":"none"}
-	for key in ["food","water","windows","alarm","fetch","lure","cache"]: f.done[key]=true
+	for key in ["food","water","windows","alarm","lure","cache"]: f.done[key]=true
 	s.boarding={}
 	for key in w.preparation.boarding.TASKS: s.boarding[key]=true; f.done["board_"+key]=true
-	s.merge({"alarm_tested":true,"alarm_energy":100.,"alarm_seconds":3.,"alarm_on":false,"fetch_returned":true,"lure_tested":true,"escape_practiced":true},true)
+	s.merge({"alarm_tested":true,"alarm_energy":100.,"alarm_seconds":3.,"alarm_on":false,"lure_tested":true,"escape_practiced":true},true)
 	data.flags.radio_location="bathroom"
 	var reserve=w.preparation.reserve.state()
 	reserve.gear.medical_kit=true; reserve.radio_cell=true
@@ -241,11 +244,9 @@ func play_scene():
 	await shot("fault")
 	if not await answer_reading("D4-02"): return
 	check(c.public.five_day.world.preparation.backup_seconds<=1192.,"wrong answer draws real reserve")
-	var extra=Shift.unchecked(c)
-	check(extra.size()==3 and extra[0]==("room1" if host else "garage"),"remaining checks suggest different feeds to both players")
-	if host: check(not c.five_day.preparation.surveillance.guard("cache").is_empty(),"reward does not replace camera inspection")
-	if not await wait_for(func():return c.public.five_day.world.preparation.viewed.size()==5,"each of the five real views settles",30.): return
-	if not check(c.public.five_day.done.has("watch") and c.public.five_day.world.preparation.uphill.size()==1,"the rain is part of the main task history"): return
+	check(Shift.unchecked(c).is_empty(),"no daytime inspection queue")
+	if host: check(c.five_day.preparation.surveillance.guard("cache").is_empty(),"live hardware passes without a garage dwell")
+	if not check(c.public.five_day.done.has("watch") and c.public.five_day.world.preparation.uphill.size()==1,"the voluntary rain award is saved"): return
 	c.close_panel()
 	await step(24)
 	if not await join_at("dusk"): return

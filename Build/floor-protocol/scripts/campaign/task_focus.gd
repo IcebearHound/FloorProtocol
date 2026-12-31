@@ -77,7 +77,7 @@ func current(c) -> Dictionary:
 func preferred_row(c,id: String) -> Dictionary:
 	var f=c.public.five_day
 	var tasks=Rules.available_rows(c.public)
-	if not tasks.is_empty() and tasks[0].id=="watch": return tasks[0]
+	if not tasks.is_empty() and tasks[0].id=="watch" and tasks[0].required: return tasks[0]
 	if c.handbook.tracked_event==id:
 		for task in tasks:
 			if id=="D3-05" and task.id in Workflow.INSPECTIONS and Workflow.template_ready(f): continue

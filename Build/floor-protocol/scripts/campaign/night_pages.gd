@@ -179,9 +179,9 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 				return "我在心里数到十，又多等了一会儿。\n谁先挤进来的？我居然记不起来了。"
 			if active and d.has("camera") and not b.has("visitors"):
 				return "我把画面停在他们走进镜头的时候。\n登记表上，有一栏写得特别小。"
-			if d.has("camera") or not active and b.get("visitors")=="reject":
+			if d.has("camera") or facts.has("five_group_camera"):
 				return "表上填着「同行：无」。录像停下来，\n三个人的脚都落在同一条路上。"
-			if d.has("callback"): return "门外三个人抢着答话。\n社区的回答倒很短。今天不入户。"
+			if d.has("callback") or facts.has("five_group_callback"): return "门外三个人抢着答话。\n社区的回答倒很短。今天不入户。"
 		"D4-02":
 			if active and facts.has("five_watch_rain") and not d.has("lure"):
 				return "两路画面的钟，一秒也没差。\n雨点却朝两个方向走。"

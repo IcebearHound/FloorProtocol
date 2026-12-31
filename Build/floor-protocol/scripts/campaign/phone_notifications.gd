@@ -284,6 +284,8 @@ func observe():
 		# receipts after a chase, but keep the other player's message.
 		interrupt_preview(teammate(toast_row) or (not busy and Time.get_ticks_msec()-toast_started<1200))
 		next_toast_at=Time.get_ticks_msec()+TOAST_GAP_MSEC
+	if d.get("stage","")=="home" and d.get("five_day",{}).get("event","")=="D4-02":
+		push("daylight:4:"+str(d.get("seed",0)),"做足准备","今晚的准备清单已送达。点开查看全队进度。","tasks","邻里互助")
 	var facts=services.facts()
 	for key in facts:
 		var fact=facts[key]

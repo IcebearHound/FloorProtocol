@@ -45,7 +45,7 @@ func check(ok: bool,label: String):
 func _initialize(): call_deferred("run")
 
 func lane(known: int) -> Dictionary:
-	var prep={"fetch_returned":true,"route_index":0,"lure_tested":false,"bot_alarm":false}
+	var prep={"route_index":0,"lure_tested":false,"bot_alarm":false}
 	var f={"event":"D4-02","world":{"preparation":prep},"done":{"power":true}}
 	c.model.data={"five_day":f,"spiderbot":{"battery":85.,"packed":false},"total_time":0.}
 	c.public=c.model.data

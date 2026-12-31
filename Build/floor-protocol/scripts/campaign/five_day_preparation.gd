@@ -122,13 +122,16 @@ func rooms() -> Array:
 		if room not in result: result.append(room)
 	result.sort(); return result
 
+func robot_home(device: Dictionary) -> bool:
+	return device.get("owned",false) and device.paired and not device.packed and is_instance_valid(c.spiderbot.actor) and c.spiderbot.actor.position.distance_to(robot.DOCK)<=.85
+
 # Bedside previews read the replicated state. The host repeats the same
 # physical checks when everyone has settled and throughout the sleep shot.
 func bedtime_blocker(view: Dictionary) -> String:
 	var device=view.spiderbot
 	if not device.get("owned",false): return "先去驿站领取机器狗。"
 	if not device.paired or device.packed: return "到车库充电座按 E 放下并配对机器狗。"
-	if not is_instance_valid(c.spiderbot.actor) or c.spiderbot.actor.position.distance_to(robot.DOCK)>.85:
+	if not robot_home(device):
 		return "先把机器狗送回车库充电座。"
 	if float(device.battery)<Plan.MIN_ROBOT:
 		if not c.phone_power.chargers_powered(view):
@@ -156,7 +159,6 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if task=="alarm" and float(c.model.data.five_day.world.preparation.get("alarm_seconds",0))<2.95: return "按住 E，让警报响满 3 秒。"
 	if task in ["cache","rest"]:
 		var preparation=c.model.data.five_day.world.preparation
-		if not preparation.get("fetch_returned",false): return "把机器狗和电池一起送回充电座。"
 		if preparation.get("bot_alarm",false): return "先关掉机器狗的警报。"
 		if task=="rest" and preparation.get("priority","")=="store" and reserve.amount()>reserve.CAPACITY-2*Plan.RATIONS: return "请给储备箱腾出四格放面包和水，或对准箱子按 R 取消加强。"
 		for key in ["bread","water"]:
@@ -245,7 +247,7 @@ func tick(delta: float):
 	if f.event in sleep.NIGHTS and f.event!="D4-02": sleep.tick()
 	if f.event!="D4-02": return
 	if f.done.has("windows") and not boarding.guard("windows").is_empty(): f.done.erase("windows")
-	if f.done.has("lure") and not robot.completed(f.world.preparation): f.done.erase("lure"); f.done.erase("cache")
+	if f.done.has("lure") and not robot.completed(f.world.preparation): f.done.erase("lure")
 	robot.tick(delta)
 	Rules.Run.refresh(c.model.data,c.game.players.size())
 	reserve.refresh()

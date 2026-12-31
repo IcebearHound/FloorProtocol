@@ -47,10 +47,10 @@ func at_shutter(key: String) -> bool:
 	if key!="garage_front" or c.public.five_day.event!="D4-02": return false
 	if c.public.five_day.done.has("lure"): return c.public.flags.get("garage_front_open",false)
 	var s=c.public.five_day.world.get("preparation",{})
-	return s.get("fetch_returned",false) and int(s.get("route_index",0))<2 and not c.public.spiderbot.packed
+	return c.public.five_day.done.has("power") and int(s.get("route_index",0))<2 and not c.public.spiderbot.packed
 
 func can_lift(s: Dictionary,bot: Node3D) -> bool:
-	return not s.get("fetch_returned",false) and not s.get("cargo",false) and bot.position.distance_to(FETCH)<=.65 and c.game.clear_line(bot.global_position+Vector3.UP*.28,c.ORIGIN+FETCH)
+	return s.get("stock_received",false) and not s.get("lure_tested",false) and not s.get("fetch_returned",false) and not s.get("cargo",false) and bot.position.distance_to(FETCH)<=.65 and c.game.clear_line(bot.global_position+Vector3.UP*.28,c.ORIGIN+FETCH)
 
 # Keep the service pack in front of the pickup forks, not under the
 # chassis. Only remove inward motion: backing off and steering still work.
@@ -75,9 +75,7 @@ static func valid_turn(s: Dictionary) -> bool:
 		if not (n is float or n is int) or not is_finite(float(n)) or n!=floor(n) or n<0: return false
 	if s.turn_back>=5 or s.turn_back!=s.get("escape_index",0) or s.get("route_index",0)!=3: return false
 	if s.get("return_index",0)>4+s.turn_back or s.get("escape_practiced",false): return false
-	for field in ["fetch_returned","lure_tested"]:
-		if not s.get(field) is bool or not s[field]: return false
-	return true
+	return s.get("lure_tested",false) is bool and s.get("lure_tested",false)
 
 static func going_home(s: Dictionary) -> bool:
 	return s.get("escape_practiced",false) or s.has("turn_back")
@@ -85,7 +83,7 @@ static func going_home(s: Dictionary) -> bool:
 func can_return(s: Dictionary,bot: Node3D) -> bool:
 	if s.get("bot_alarm",false): return false
 	if s.get("cargo",false): return true
-	if not s.get("lure_tested",false) or not s.get("fetch_returned",false): return false
+	if not s.get("lure_tested",false): return false
 	return bot.position.distance_to(DOCK)>.7 or int(s.get("return_index",0))<return_route(s).size()
 
 func return_route(s: Dictionary={}) -> Array:
@@ -100,7 +98,7 @@ func completed(s: Dictionary) -> bool:
 	return s.get("escape_practiced",false) or (s.has("turn_back") and valid_turn(s) and int(s.get("return_index",0))>=return_route(s).size())
 
 func recorded(s: Dictionary) -> int:
-	if not s.get("lure_tested",false) or not s.get("fetch_returned",false): return 0
+	if not s.get("lure_tested",false): return 0
 	return clampi(int(s.get("escape_index",0)),0,w.lure.AWAY.size())
 
 func can_follow(f: Dictionary) -> bool:
@@ -302,10 +300,9 @@ func robot_action(id: int,action: String) -> bool:
 	if not w.enabled() or c.model.data.five_day.event!="D4-02": return false
 	var f=c.model.data.five_day; var s=f.world.preparation; var bot=c.spiderbot.actor
 	if not c.spiderbot.controls(id): return true
-	if not f.done.has("power"): c.send_message(id,"先到厨房接好备用电源，再遥控机器狗取电池。"); return true
+	if not f.done.has("power"): c.send_message(id,"先接好厨房备用电源。"); return true
 	if action=="inspect":
 		if s.get("cargo",false) or s.get("lure_tested",false): toggle_return(id,s); return true
-		if s.get("fetch_returned",false): c.send_message(id,"电池已送回。可以结束了，也可以升起卷帘门，去侧院测试机器狗的警报。"); return true
 		if not can_lift(s,bot): return true
 		s["cargo"]=true; c.spiderbot.mark_action(id,"取回电池"); w.commit(); return true
 	if action=="alarm":
@@ -329,7 +326,7 @@ func tick(delta: float):
 		s.cargo=false; s.fetch_returned=true; c.model.data.supplies.battery+=1
 		for entry in c.spiderbot.sessions.values(): entry.erase("pilot")
 		c.spiderbot.mix_inputs(); w.commit()
-	if s.get("fetch_returned",false):
+	if f.done.has("power") and not s.get("cargo",false):
 		var index=int(s.get("route_index",0))
 		if index<ROUTE.size() and bot.position.distance_to(ROUTE[index])<.9:
 			s["route_index"]=index+1; w.commit()
@@ -367,10 +364,9 @@ func packed():
 
 func guard(task: String) -> String:
 	var s=c.model.data.five_day.world.preparation
-	if task=="fetch" and not s.get("fetch_returned",false): return "把机器狗放上车库充电座，按 R 遥控它取电池。"
 	if task=="lure":
-		if not s.get("lure_tested",false): return "打开车库卷帘，把机器狗驶到侧院标记点，按 R 测试警报。"
-		if not going_home(s): return "按 E 返回充电座，或开进北巷录下路线。夜里机器狗能沿这条路自动行驶。"
+		if not s.get("lure_tested",false): return "遥控机器狗靠近卷帘，按 E 升起。到侧院标记点按 R 试响。"
+		if not going_home(s): return "按 E 直接回充，或往北巷开。走过的路，夜里可以循迹。"
 		if int(s.get("return_index",0))<return_route(s).size(): return "带机器狗沿原路回到车库。"
 		if c.model.data.spiderbot.packed or c.spiderbot.actor.position.distance_to(DOCK)>.85: return "把机器狗驶回充电座。"
 	return ""
@@ -378,7 +374,7 @@ func guard(task: String) -> String:
 # The clock and the contextual test switch require the same position.
 # An active alarm can always be silenced even after driving out.
 func alarm_available(s: Dictionary,bot: Node3D) -> bool:
-	return s.get("bot_alarm",false) or (s.get("fetch_returned",false) and not s.get("lure_tested",false) and in_alarm_test_area(s,bot))
+	return s.get("bot_alarm",false) or (not s.get("cargo",false) and not s.get("lure_tested",false) and in_alarm_test_area(s,bot))
 
 func in_alarm_test_area(s: Dictionary,bot: Node3D) -> bool:
 	return int(s.get("route_index",0))==ROUTE.size() and bot.position.distance_to(ROUTE[2])<1
@@ -397,7 +393,7 @@ func navigation() -> Dictionary:
 			guide.cargo=true
 			return waypoint(guide,"运送电池" if auto else "送回充电座",[DOCK],0)
 		if can_lift(s,bot): return {"mode":"lift","title":"电池就位"}
-		return waypoint(guide,"备用电池",[FETCH],0)
+	if not night and f.done.has("lure"): return {}
 	if not night and going_home(s):
 		var progress=int(s.get("return_index",0)); var home=return_route(s)
 		if progress>=home.size() and c.spiderbot.dock_contact(c.public.spiderbot):
@@ -413,7 +409,7 @@ func navigation() -> Dictionary:
 	var index=int(state.get("route_index",0))
 	if not night and index<2:
 		var key=w.reinforcement.DOORS.shutter
-		if not c.public.flags.get(key+"_open",false): return {"mode":"shutter","title":"收起手机，升起卷帘","alarm":sounding}
+		if not c.public.flags.get(key+"_open",false): return {"mode":"shutter","title":"靠近卷帘，按 E 升起","alarm":sounding}
 		if w.reinforcement.opening("shutter")<.98: return {"mode":"wait","title":"卷帘上升中","alarm":sounding}
 	if night and f.done.has("handoff"): return {"mode":"stay","title":"观察侧院监控","alarm":sounding}
 	var near=bot.position.distance_to(ROUTE[-1])<=1.5 if night else in_alarm_test_area(s,bot)

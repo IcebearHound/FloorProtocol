@@ -544,57 +544,6 @@ func oilskin(with_peer: bool):
 	check(stage.shared.is_empty() and not p.restrained() and not p.downed,"an empty rescue line cannot prevent gathering")
 	Places.release(c)
 
-func spider():
-	var stage=w.air.other.stage
-	var unit=w.preparation.robot
-	var bot=c.spiderbot.actor
-	var pack=unit.item
-	var amount=c.model.data.supplies.battery
-	var at=c.ORIGIN+unit.FETCH+Vector3.UP*.18
-	if not check(is_instance_valid(stage) and stage.shared.mode==0 and pack.visible,"reserve pack still on floor"): return
-	game.tap_to_crouch=false
-	Input.action_press("crouch")
-	await step(58)
-	await face(at)
-	await step(51)
-	render_sample()
-	await take("legs")
-	print("PLUS_CELL lamp=",p.effective_flashlight()," body=",p.global_position-c.ORIGIN," battery=",unit.FETCH," bot=",bot.position," guide=",w.air.guide(c))
-	check(stage.ribs.size()==8 and not stage.shared.lit and stage.answer>.94 and stage.shared.shed<0.,"the casing twitches, matching receipt absent")
-	p.toggle_flashlight()
-	await step(56)
-	await take("torch")
-	check(stage.shared.lit and stage.lit_for>=.54 and pack.visible,"beam hits the physical casing")
-	p.toggle_flashlight()
-	await step(27)
-	await take("dark")
-	check(stage.shared.shed>=0. and c.model.has_fact("five_hatch"),"the light goes out before contact")
-	Input.action_release("crouch")
-	await step(27)
-	c.handbook.phone.lock.load_profile()
-	c.handbook.phone.lock.configured=true
-	c.handbook.phone.lock.unlocked=true
-	c.spiderbot.transact(1,"connect","")
-	await step(20)
-	await take("drone")
-	if not check(c.spiderbot.controls(1) and unit.can_lift(c.model.data.five_day.world.preparation,bot),"live camera is close enough for collection"): return
-	c.spiderbot.transact(1,"inspect","")
-	await step(16)
-	check(pack.get_parent()==bot and stage.shared.mode==1,"only the physical battery leaves with the robot")
-	c.spiderbot.transact(1,"inspect","")
-	for i in 620:
-		await physics_frame
-		if stage.shared.mode==2: break
-	c.close_panel()
-	await step(13)
-	await face(c.ORIGIN+unit.DOCK)
-	await step(32)
-	await take("second")
-	print("PLUS_MOULT ",stage.shared," bot=",bot.position," real=",c.model.data.supplies.battery," before=",amount)
-	check(stage.shared.mode==2 and not pack.visible and c.model.data.supplies.battery==amount+1,"the second arrival cannot add a battery")
-	await step(542)
-	check(stage.shared.is_empty() and c.model.data.supplies.battery==amount+1,"the moult cannot take the charge back")
-
 func well():
 	var stage=w.air.other.stage
 	var r=w.underground.repair
@@ -821,7 +770,6 @@ func run():
 				"Listener": await listener()
 				"Slip","Sign": await slip(episode=="Sign")
 				"Oilskin","Team": await oilskin(episode=="Team")
-				"Spider": await spider()
 				"Well": await well()
 				"Bridge": await bridge()
 				"Freight": await freight()

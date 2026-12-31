@@ -288,8 +288,8 @@ func refresh_signal():
 			elif mine in world.preparation.get("uphill",[]): hint.text="白天往上流的那道水痕又出现了。"
 			elif mine.begins_with("room"): hint.text="你没开门。外面的人却知道你在看。"
 			else: hint.text="纸地图背面：我一回头，红伞就停。" if f.items.get("paper_map",false) else "红伞一停，楼上的脚步也停了。"
-		elif f.event=="D4-02" and world.get("preparation",{}).has("watch"):
-			hint.text="车库出口看清了，其他机位会自检。" if "garage" in world.preparation.get("viewed",[]) else "切到车库出口，停稳 1.5 秒。"
+		elif f.event=="D4-02" and f.done.has("power"):
+			hint.text="备用电源已接通 · 机位自动检查"
 		elif f.event=="D4-03" and f.done.has("record") and world.get("intrusion",{}).has("watch_until"):
 			var seconds=ceili(float(world.intrusion.watch_until)-float(c.public.total_time))
 			hint.text="它们正盯着镜头。还有 %d 秒，看看别的门口。"%seconds if seconds>0 else "又开始砸门了。别开门。"
@@ -315,7 +315,7 @@ func was_seen(key: String) -> bool:
 	if not c.five_day.enabled(): return false
 	var f=c.public.five_day
 	match f.event:
-		"D4-02": return key in f.world.get("preparation",{}).get("viewed",[])
+		"D4-02": return f.done.has("power") and c.Household.camera_online(c.public,key)
 		"D4-03": return key in f.world.get("intrusion",{}).get("viewed",[])
 		"D4-04": return key in f.world.get("lure",{}).get("clear_views",[]) or (key=="yard" and f.done.has("outside"))
 		"D5-04": return key in f.world.get("refuge_pressure",{}).get("viewed",[])

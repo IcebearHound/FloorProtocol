@@ -247,7 +247,7 @@ func run():
 		var door=Rules.find_task(old.data,id)
 		check(Rules.guide_station(old.data.five_day,door)==door.station,"post-loss recovery keeps its walking target: "+id)
 	var practice=model_for("D4-02")
-	check(Rules.guide_station(practice.data.five_day,Rules.find_task(practice.data,"fetch"))=="spider_dock","daytime deployment still leads to the physical cradle")
+	check(Rules.find_task(practice.data,"fetch").is_empty(),"no daytime collection task")
 	check(Rules.guide_station(practice.data.five_day,Rules.find_task(practice.data,"lure"))=="spider_lure","daytime practice keeps its garage route")
 	old.data.five_day.world={"actors":{},"cargo":{},"serial":0,"window":{"broken":false,"boarded":false}}
 	old.data.five_day.holds.patch_side={"actor":1,"station":"side_window","progress":1.2}
@@ -310,14 +310,14 @@ func run():
 	check(chapter.handbook.unscoped_destination()=="five_board_south" and chapter.handbook.tracked_place.is_empty(),"no free work on selected floor releases it without stealing another player's job")
 	chapter.handbook.tracked_place="five_board_east"; chapter.handbook.tracked_event=""
 	check(chapter.handbook.unscoped_destination()=="five_board_east","ordinary map landmark is not converted into construction tracking")
-	# A pending garage preview must not replace the alarm instruction.
+	# The reserve follows the alarm even without opening a single feed.
 	chapter.handbook.tracked_place=""
-	work.done={"route":true,"order":true,"pickup":true,"food":true,"water":true,"cameras":true,"power":true,"windows":true,"fetch":true}
+	work.done={"route":true,"order":true,"pickup":true,"food":true,"water":true,"cameras":true,"power":true,"windows":true}
 	for id in Workflow.FRONT+Workflow.ROOMS+["board_west_front"]: work.done[id]=true
-	work.world.preparation={"backup_connected":true,"viewed":[]}
-	check(chapter.goal_text()=="测试楼下警报器 3 秒","alarm and not the deferred garage preview owns the HUD")
+	work.world.preparation={"backup_connected":true}
+	check(chapter.goal_text()=="测试楼下警报器 3 秒","alarm remains actionable")
 	work.done.alarm=true
-	check(chapter.goal_text().contains("车库出口监控"),"garage preview is the first supply-box step")
+	check(chapter.goal_text().contains("过夜物资"),"go straight to the supply box")
 	# One adapter spans multiple days. A lookup must not freeze the current
 	# physical target when a gate closes or the lift returns.
 	var world=chapter.five_day

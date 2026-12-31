@@ -18,8 +18,6 @@ static func destination(c) -> String:
 	if not post.is_empty(): return post
 	if Shift.needs_record(f):
 		return "garage" if f.world.intrusion.shutter_broken else "yard"
-	if f.event=="D4-02" and f.done.has("power") and not Shift.pending(f,c.game.players.size()):
-		return "" if "garage" in f.world.get("preparation",{}).get("viewed",[]) else "garage"
 	var rest=Shift.unchecked(c)
 	if not rest.is_empty(): return rest[0]
 	# Solo residents and older saves have no cooperative watch award.
@@ -63,7 +61,7 @@ func present(c):
 	if not viewing:
 		# Only a live team shift can call a resident to the handset.
 		# Solo players choose when to watch, including after a reload.
-		var called=not post.is_empty() or (cut and Shift.pending(f,c.game.players.size()))
+		var called=(f.event!="D4-02" and not post.is_empty()) or (cut and Shift.pending(f,c.game.players.size()))
 		if changed and called and not c.panel.visible and hands_free(c): open(c)
 		return
 	if replay or is_instance_valid(c.switchboard.tape) or not c.handbook.phone.device_online("monitor"): return
@@ -75,7 +73,7 @@ func present(c):
 		follow_at=-1.
 		if not post.is_empty() or not Shift.pending(f,c.game.players.size()): c.switchboard.follow(destination(c))
 		return
-	if changed and not post.is_empty():
+	if changed and f.event!="D4-02" and not post.is_empty():
 		c.switchboard.follow(post)
 		return
 	if not entry or c.channel not in ["yard","garage"]: return

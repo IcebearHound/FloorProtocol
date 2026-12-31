@@ -10,7 +10,6 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 	var link=f.get("world",{}).get("watch_link",{})
 	if not link.is_empty():
 		match f.event:
-			"D4-02": return ["备用电接通了","门外没有窗，卧室的镜头上\n怎么也有雨？"]
 			"D4-03":
 				if not f.world.get("intrusion",{}).get("inner_broken",true): return ["有人进了车库","楼下还有脚步声。\n看分给你的监控，别开门。"]
 				if facts.has("five_watch_rain"): return ["脚步上楼了","车库的线断了。白天往上流的\n那道水痕又出现了。"]
@@ -186,22 +185,16 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("open") and not d.has("escape"): return ["甩开追兵","被盯上的人各自躲满十秒。\n别让他们看见你躲进柜子。"]
 			if d.has("slit"):
 				if not d.has("callback"): return ["核实入户检查","三人已经走远。\n今天的工单，社区能查。"]
-				return ["核对三人的来路","社区没派人来。门前录像里，\n他们从哪边过来的？"]
+				return ["守住入口","社区没派人来。"]
 			if b.has("visitors"):
 				if f.get("world",{}).get("group_visit",{}).get("slit",false): return ["守住入口","侧窗帘拉好了，脚步还没走远。"]
 				return ["守住入口","来人还在外面，把侧窗帘拉严。"]
-			if d.has("camera") and d.has("callback"): return ["决定是否开门","三个人还在等答复。"]
+			if d.has("callback"): return ["决定是否开门","社区没派人来。三个人还在等答复。"]
 			if d.has("camera"): return ["核实入户检查","社区今天安排了什么？"]
-			if d.has("callback"): return ["核实入户检查","他们是怎么来的？"]
 			if d.has("ask"): return ["三份证词","他们都说认识对方。\n还有谁能证明？"]
 			if facts.has("five_hot_rice"): return ["查明访客来意","昨晚席签上写着「当值人」。\n天一亮，门前来了三个人。"]
 			return ["查明访客来意","窗边的气声停了。\n天一亮，门前来了三个人。"]
-		"D4-02":
-			if Rules.Run.waiting(f) and not d.has("food") and focus in ["pickup","food"]:
-				return ["去驿站取面包","昨天的帆布做成了担架。\n林护士把回礼捎到驿站了。"]
-			if focus=="pickup" and not f.get("world",{}).get("preparation",{}).has("supplement"): return ["去驿站领设备","按 E 免费领设备。\n还缺面包或水，可按 R 代买。"]
-			if focus=="cache" and "garage" not in f.get("world",{}).get("preparation",{}).get("viewed",[]): return ["先看车库监控","打开车库出口的画面。\n其他摄像头会自动检测。"]
-			return preparation(d,focus)
+		"D4-02": return ["做足准备","手机「邻里互助」里有今晚的准备清单。"]
 		"D4-03":
 			if d.has("record") and facts.has("five_watch_shadow"): return ["门外还有谁","红伞一停，门上的手也停了。\n还有哪扇门没看过？"]
 			if d.has("record"):
@@ -325,18 +318,3 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				return ["留在黄线后","等接应员亮出证件。\n手里的抄件上有批次。"]
 			return ["槐荫里站","沿灯带找核验区。\n检修图还在工具箱里。"]
 	return ["",""]
-
-static func preparation(d: Dictionary,focus: String) -> Array:
-	if focus=="route" or d.is_empty(): return ["确认补给路线","昨夜封了东门。要出去取货，\n得先问清今天哪条路能走。"]
-	match focus:
-		"cameras": return ["补齐监控盲区","打开手机「家庭」，点空位。\n地图会标出摄像头安装点。"]
-		"power": return ["保障监控供电","备用电源给监控和充电座供电。\n手机也可以用充电宝。"]
-		"alarm": return ["测试楼下警报器","对准标记按 E 拿出警报器，\n再按住 E 测试 3 秒。"]
-		"fetch": return ["用机器狗取电池","把机器狗放上车库充电座，\n按 R 遥控它去取电池。"]
-		"lure": return ["测试机器狗警报","在侧院测试后可以直接返回，\n也可以去北巷录下夜间路线。"]
-		"cache": return ["备好过夜物资","一楼卫生间有内锁。\n万一出不去，得在那里过夜。"]
-		"rest": return ["入睡前集合","关好门，机器狗回座充到 60%。\n建议充好手机，备一节电池。"]
-		"board_latch": return ["装好后门锁片","关上后门，\n扣紧玻璃旁的防撬锁片。"]
-		"board_release": return ["更换车库门锁罩","去车库外面，\n找卷帘门旁生锈的锁罩。"]
-	if focus.begins_with("board_") or focus=="windows": return ["封好门窗","西卧室北窗的木帘要单独拉。\n客厅和卧室的木帘再选一组。"]
-	return ["备齐今晚的补给","南侧人行门夜里就会关闭，\n物资和设备得趁现在带回来。"]

@@ -21,7 +21,7 @@ const OBSERVE={
 }
 const OUTCOMES=["D1-01/close","D1-02/escape","D1-05/refuse","D1-05/map","D1-05/store",
 	"D3-01/close","D3-02/lane","D3-02/door",
-	"D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D4-04/close","D5-01/siege","D5-03/return","D5-04/delay","D5-04/gather","D5-05/wait",
+	"D4-02/windows","D4-02/cameras","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D4-04/close","D5-01/siege","D5-03/return","D5-04/delay","D5-04/gather","D5-05/wait",
 	"E-01/observe","E-01/bridge","E-02/board"]
 const DOOR_ACTIONS=["D1-01/admit","D1-03/open","D2-01/open","D4-01/open"]
 const PASSIVE=["D3-03/window","D1-03/isolate","D2-01/escape","D4-01/escape","E-01/sign","D3-04/arrive","D2-02/admin","D2-02/voice","D2-02/leave","D2-03/empty","D3-06/breach","D3-06/chicken","D3-06/shutter","D4-04/clear",
@@ -205,7 +205,7 @@ func tick(delta: float):
 			# After a full receiver receipt, staying behind a closed hatch is
 			# observable without walking over to the handle that opens it.
 			var stayed=name=="D5-05/wait" and f.done.has("correction")
-			if stayed or name in ["D1-02/escape","D1-05/map","D3-02/door","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
+			if stayed or name in ["D1-02/escape","D1-05/map","D3-02/door","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
 				var p=c.game.players[id]
 				if not p.downed and not p.hidden and not p.traversing:
 					who={"id":int(id),"online":c.game.players.keys(),"station":str(task.station),"all_here":name=="E-02/board","token":c.member_tokens.get(id,"")}

@@ -156,6 +156,8 @@ func signature() -> int:
 	var street=[]
 	if c.handbook.page=="home" and c.five_day.enabled() and c.public.five_day.event=="D4-02":
 		street=[c.public.five_day.done,c.public.supplies,c.public.five_day.world.get("reserve",{}).get("goods",{}),c.game.players.size()]
+	if c.handbook.page=="tasks" and c.five_day.enabled() and c.public.five_day.event=="D4-02":
+		street=preload("res://scripts/campaign/daylight_list.gd").live_status(c)
 	var pets_clock=0
 	return hash([online(),device_online(c.handbook.page),c.services.revision,c.game.roster,energy,street,washing,pets_clock,c.public.get("revision",0),c.campaign_inventory.contents(),c.game.state.get("dialogue_log",[]),c.game.state.get("monitor_log",[]),c.game.state.get("orders",[]),c.game.state.get("facility_done",{})])
 func setup(chapter,handbook):

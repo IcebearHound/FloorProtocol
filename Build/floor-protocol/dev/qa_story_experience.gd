@@ -89,11 +89,9 @@ func check_briefs():
 	check("保温箱" in Brief.story(f)[1],"compare the parcel with the station after seeing both")
 	f=view("D4-02").five_day
 	f.done={"route":true,"pickup":true}
-	check("监控" in Brief.story(f,"cameras")[0] and "门窗" in Brief.story(f,"board_west")[0],"simultaneous work follows the selected station")
-	check("备用电源" in Brief.story(f,"power")[1] and "充电宝" in Brief.story(f,"power")[1],"distinguish the shared backup from a personal phone bank")
-	var alarm=Brief.story(f,"alarm")
-	check(alarm[0]=="测试楼下警报器" and "按住 E" in alarm[1] and "3 秒" in alarm[1] and "加强" not in alarm[1],"alarm setup keeps the optional upgrade out of the objective")
-	check("60%" in Brief.story(f,"rest")[1] and "电池" in Brief.story(f,"rest")[1],"sleep reminder names robot threshold and spare cell")
+	for job in ["route","cameras","board_west","power","alarm","cache","rest"]:
+		var brief=Brief.story(f,job)
+		check(brief[0]=="做足准备" and "邻里互助" in brief[1],"daylight checklist remains in the same place: "+job)
 	f=view("D4-04").five_day
 	f.done.outside=true
 	check("失联" not in Brief.story(f,"close")[1] and "关好四道门" in Brief.story(f,"close")[0],"doors can be closed before losing the signal")
@@ -152,7 +150,7 @@ func check_inquiry():
 		["D1-01",["wifi_check","data_pack","repair_sms","ask"],"slip","维修单"],
 		["D2-01",["ask"],"label","面单"],
 		["D3-02",["cargo","trolley","lane","label","wheelchair","door","extension","visit_note"],"visit_line","敲击"],
-		["D4-01",["ask","callback"],"camera","录像"],
+		["D4-01",["ask","callback"],"reject","隔门答复"],
 		["D5-05",["wire","archive"],"radio","收音机"],
 		["E-01",["radio","observe","open","steps"],"sign","分流器"]
 	]:

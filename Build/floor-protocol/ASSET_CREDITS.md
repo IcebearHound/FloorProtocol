@@ -576,3 +576,5 @@ A02 客厅木刻版画《槐荫路上》（assets/threshold_lane/crossing.png）
 
 回潮的借气人、负一层门井、灯丝心室、缝下的眼齿与钩指（`assets/inhale/{tenant,sublevel,filament_lamp,unsealed}.res`）由本项目用 `dev/bake_airless.gd`、`dev/bake_sublevel.gd`、`dev/bake_filament.gd`、`dev/bake_last_shift.gd` 构造。呼吸、牙关、逆雨、热敏纸、灯丝、地板搏动、听筒啸叫与伞骨弹开等 26 段非音乐音效由 `Tools/game/Breathe-Foley.py` 原创合成。门内的人、设施怪物和街上来客沿用本项目已有的角色与动作。
 空床调拨的变形床单由 `shaders/orderly_sheet.gdshader` 实时生成，织纹复用病床铺具已有的 Fabric028。
+
+第四天「做足准备」手机清单题图（assets/night_round/prepared.png）为本项目使用 OpenAI ImageGen 原创生成。标题与暮色街景为一体插画，进度和勾选状态由游戏实时显示。

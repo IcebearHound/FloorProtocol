@@ -105,7 +105,7 @@ func _initialize():
 	check(Shift.pending(f,2) and Shift.unchecked(home).is_empty(),"new night still needs the team relay before the door sweep")
 	check(is_equal_approx(Optics.monitor_load(f.world.preparation,9),.84) and is_equal_approx(Optics.monitor_load({},9),1.02),"per-device 25 percent power saving")
 	f.event="D4-02"
-	check(not Shift.pending(f,2) and Shift.pending(f,3),"new day arrival must also take a shift")
+	check(not Shift.pending(f,2) and Shift.pending(f,3),"new day arrival may also take a shift")
 	var joined={"public":{"five_day":f},"game":{"players":{1:{},2:{},3:{}}}}
 	check(Shift.unchecked(joined).is_empty(),"an old award cannot direct the bigger party to inspect unfitted lenses")
 	line.bind("D4-03",posts,people)
@@ -139,15 +139,13 @@ func test_phone_entry():
 	var phone={"c":chapter}
 	var story=preload("res://scripts/campaign/five_day_phone.gd").new()
 	f.event="D4-02"
-	f.world={"preparation":{"viewed":[]}}
+	f.world={"preparation":{}}
+	check(story.entry_page(phone)=="tasks","the preparation starts on the illustrated checklist")
 	for step in ["route","order","pickup","food","water","windows","board_west_front","board_south","board_west","board_north_room","cameras","power","alarm"]:
 		f.done[step]=true
 	check(story.entry_page(phone)=="home","a packed robot must be deployed in person")
 	data.spiderbot.packed=false
-	check(story.entry_page(phone)=="spiderbot","daylight fetch comes before checking the garage")
-	f.done.fetch=true
-	check(story.entry_page(phone)=="monitor" and chapter.channel=="garage","the supply check needs the garage")
-	f.world.preparation.viewed.append("garage")
+	check(chapter.task_focus.current(chapter).id=="cache" and chapter.channel=="yard","no camera or battery detour for a deployed robot")
 	check(story.entry_page(phone)=="home","packing the box is a physical job")
 	f.event="D4-04"; f.done={"fixed":true}
 	f.world={"preparation":{"alarm_on":true},"intrusion":{"rooms":[0,1]},"lure":{"clear_views":["room0"]}}
@@ -245,8 +243,11 @@ func test_story(event: String,n: int):
 	f.done.erase(before)
 	check(not Rules.available(data,watch),"no cut before "+before)
 	f.done[before]=true
-	check(watch.required and Rules.available_rows(data)[0].id=="watch" and not Rules.available(data,next),"main objective between "+before+" and "+after)
-	if event=="D4-02": check(not Rules.available(data,Rules.find_task(data,"fetch")),"neither exercise can start early")
+	if event=="D4-02":
+		check(not watch.required and Rules.available(data,watch) and Rules.available(data,next),"the alarm does not wait for a voluntary shift")
+		check(Rules.find_task(data,"fetch").is_empty() and Rules.available(data,Rules.find_task(data,"lure")),"the optional route has no fetch prerequisite")
+	else:
+		check(watch.required and Rules.available_rows(data)[0].id=="watch" and not Rules.available(data,next),"night objective between "+before+" and "+after)
 	check(not Rules.act(model,event,"watch",{"id":int(first),"station":watch.station}).ok,"a plain handset tap is not evidence")
 	model.watch_link=line.board.duplicate(true)
 	model.watch_link.live.erase(first)
@@ -259,4 +260,4 @@ func test_story(event: String,n: int):
 	if event=="D4-02" and n<8:
 		f.done.watch=true
 		data.housing["7788"]={"slot":n}
-		check(Rules.available(data,watch) and not Rules.available(data,next),"a new seat invalidates yesterday's count")
+		check(Rules.available(data,watch) and Rules.available(data,next),"a new seat reopens only the optional daylight shift")

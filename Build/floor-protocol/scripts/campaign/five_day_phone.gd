@@ -31,7 +31,7 @@ func entry_page(phone) -> String:
 	if f.event+"/"+task.id in ["D1-04/incoming","D2-04/call","D4-02/order"]: return "home"
 	if f.event=="D4-01" and task.id=="camera": return monitor_page(phone,"entry",true)
 	if f.event=="D4-02" and task.id=="cameras": return "terminal"
-	if f.event=="D4-02" and task.id in ["fetch","lure"]:
+	if f.event=="D4-02" and task.id=="lure":
 		var bot=chapter.public.get("spiderbot",{})
 		if not bot.get("paired",false) or bot.get("packed",true) or bot.get("destroyed",false): return "home"
 		return "spiderbot"
@@ -50,7 +50,7 @@ func monitor_page(phone,lens: String,recorded: bool=false) -> String:
 	return "terminal" if chapter.public.cameras.is_empty() else "monitor"
 
 func task_page(phone,f: Dictionary,task: Dictionary) -> String:
-	if f.event=="D4-02" and task.id=="cache": return monitor_page(phone,"garage")
+	if f.event=="D4-02" and task.id=="route": return "tasks"
 	if f.event=="D4-04":
 		if task.station=="spider_lure": return "spiderbot"
 		if task.station in ["fixed_alarm","outdoor_monitor"]: return monitor_page(phone,"yard")
@@ -75,6 +75,7 @@ func render(apps,page: String):
 	var f=c.public.five_day
 	if page in ["messages","shop"] and not apps.phone.online(): apps.text(c.panel_body,"手机离线 · 可以查看已有记录；联网操作需在设置中恢复连接。",15,apps.MUTED)
 	if page=="tasks" and str(f.event) in Workflow.WORK_EVENTS:
+		if f.event=="D4-02": preload("res://scripts/campaign/daylight_list.gd").show_list(apps)
 		next_sheet(apps,f)
 		night_notes(apps)
 		WatchDesk.errands(apps)
@@ -279,7 +280,7 @@ func night_notes(apps):
 func next_sheet(apps,f: Dictionary):
 	var root: Control=c.panel_body
 	var ordered=c.task_focus.ordered(c)
-	if not ordered.is_empty() and ordered[0].id=="watch":
+	if not ordered.is_empty() and ordered[0].id=="watch" and ordered[0].required:
 		task_row(apps,root,f,ordered.pop_front(),true)
 		if ordered.is_empty(): return
 	var construction=ordered.filter(func(t): return not Workflow.zone(f.event,t.id).is_empty())
@@ -317,6 +318,8 @@ func next_sheet(apps,f: Dictionary):
 # the destination handles read receipts, sending and purchase decisions.
 func app_action(apps,f: Dictionary,task: Dictionary) -> Dictionary:
 	var go=func(): apps.phone.open(task_page(apps.phone,f,task))
+	if f.event=="D4-02" and task.id=="route":
+		return {"title":"确认补给路线","go":apps.c.request.bind("five_phone","D4-02/route","phone")}
 	if f.event=="D4-04" and task.id=="fixed":
 		return {"title":"打开警报控制","go":go}
 	if task.id=="record" and Flow.Shift.needs_record(f):
@@ -390,8 +393,6 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 		var tv=c.five_day.tv
 		if tv.live() and tv.can_receive(): button.call("看应急直播",tv.watch_phone)
 		else: button.call("电视回放",tv.open_record)
-	elif f.event=="D4-02" and task.id=="cache" and Rules.guide_station(f,task)=="phone":
-		button.call("看车库出口",func(): apps.phone.open(task_page(apps.phone,f,task)))
 	elif f.event=="D4-04" and task.station in ["spider_lure","fixed_alarm","outdoor_monitor"]:
 		var labels={"outdoor_monitor":"打开侧院监控","fixed_alarm":"打开固定警报控制","spider_lure":"遥控机器狗"}
 		button.call(labels[task.station],func(): apps.phone.open(task_page(apps.phone,f,task)))

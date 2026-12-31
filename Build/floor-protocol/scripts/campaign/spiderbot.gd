@@ -164,7 +164,7 @@ static func recall_mode(data: Dictionary) -> String:
 	if f.event=="D4-04": return "night"
 	if f.event=="D4-02" and not f.done.has("lure"):
 		var prep=f.world.get("preparation",{})
-		if prep.get("cargo",false) or prep.get("fetch_returned",false): return "course"
+		if prep.get("cargo",false) or int(prep.get("route_index",0))>0 or prep.get("lure_tested",false): return "course"
 	return "direct"
 
 func recall(id: int,s: Dictionary):
@@ -229,7 +229,7 @@ func deploy(s: Dictionary,station: String):
 	actor.safe=actor.global_position; actor.ready_to_restore=true
 	if c.five_day.enabled() and c.model.data.five_day.event=="D4-02":
 		var practice=c.five_day.preparation.robot
-		var goal=practice.ROUTE[0] if c.model.data.five_day.world.get("preparation",{}).get("fetch_returned",false) else practice.FETCH
+		var goal=practice.ROUTE[0]
 		actor.rotation.y=atan2(at.x-goal.x,at.z-goal.z)
 	s.position=[at.x,at.y,at.z]; s.yaw=actor.rotation.y; s.speed=0.
 
@@ -246,7 +246,7 @@ func catch_drop(p,world_at: Vector3) -> bool:
 func transact(id: int,value: String,station: String):
 	if not c.game.authority or not is_instance_valid(actor): return
 	if value=="release": release(id); commit(id,"",false); return
-	if value in ["connect","jump","lamp","inspect","alarm","report"] and not local_link(id): c.send_message(id,"无法连接机器狗，请检查手机电量、Wi-Fi 开关和设备距离。"); return
+	if value in ["connect","jump","lamp","inspect","alarm","report","door_open","door_close"] and not local_link(id): c.send_message(id,"无法连接机器狗，请检查手机电量、Wi-Fi 开关和设备距离。"); return
 	if not usable(id): return
 	var s=c.model.data.spiderbot; var p=c.game.players[id]
 	if value=="dock" and s.get("packed",false):
@@ -302,6 +302,12 @@ func transact(id: int,value: String,station: String):
 				actor.request_jump(); mark_action(id,"小跳")
 		"lamp":
 			if controls(id): s.lamp=not s.lamp; mark_action(id,"切换灯光"); commit(id,"",false)
+		"door_open","door_close":
+			# Explicit desired state: a delayed click or a second operator
+			# must never reverse a door the first operator just opened.
+			if not controls(id) or not c.door_nodes.has(station): return
+			if c.model.flag(station+"_open")==(value=="door_open"): return
+			c.door_action(id,station,false,"",true)
 		"inspect":
 			if not controls(id): return
 			if c.five_day.enabled() and c.five_day.preparation.robot.robot_action(id,"inspect"): return
@@ -456,6 +462,41 @@ func inspection_route(s: Dictionary,docked: bool) -> Dictionary:
 	var base=dock()
 	return {"mode":"road","title":"返回充电座","target":base,"points":[base],"index":0,"checked":s.checked.size()}
 
+# The control strip and the host use the same low, forward-facing reach.
+# Fixed frames remain operable when their leaves have swung or rolled away.
+const DOOR_RANGE=1.6
+func door_target() -> String:
+	var eye: Vector3=actor.global_position+Vector3.UP*.28
+	var forward: Vector3=-actor.global_basis.z
+	var best=INF
+	var choice=""
+	for key in c.door_nodes:
+		var base=c.Layout.base_key(key)
+		if not base.begins_with("interior_Door_") and base not in ["hall_door","home_door","bedroom_door","bath_door","garden_door_left","garden_door_right","garage_front","garage_rear"]: continue
+		var target=c.targets.get(key)
+		if not is_instance_valid(target) or not c.Reach.may_be_near(target,eye,DOOR_RANGE): continue
+		var at: Vector3=c.Reach.nearest(target,eye)
+		var offset=at-eye
+		var distance=offset.length()
+		if distance>DOOR_RANGE: continue
+		offset.y=0.
+		var facing=forward.dot(offset.normalized())
+		if offset.length()>.12 and facing<.48: continue
+		var score=distance+.5*(1.-facing)
+		if score>=best: continue
+		var ray=PhysicsRayQueryParameters3D.create(eye,at,9,[actor.get_rid()])
+		var hit=actor.get_world_3d().direct_space_state.intersect_ray(ray)
+		if not hit.is_empty() and hit.collider.get_meta("campaign_target","")!=key and not c.door_nodes[key].is_ancestor_of(hit.collider): continue
+		choice=key; best=score
+	return choice
+
+func context_action():
+	if not viewing() or not is_instance_valid(console): return
+	if console.leaf.is_empty():
+		c.request("spider","inspect","")
+	else:
+		c.request("spider","door_close" if console.closing else "door_open",console.leaf)
+
 func update_controls() -> Dictionary:
 	var available={}
 	if not is_instance_valid(console) or console.dead: return available
@@ -487,6 +528,17 @@ func update_controls() -> Dictionary:
 					for key in Rules.RELAYS:
 						var target=relay_node(key)
 						if target and key not in s.checked and actor.global_position.distance_to(target.global_position)<=.85 and c.game.clear_line(actor.to_global(Vector3(0,.28,-.22)),target.global_position): available["inspect"]=true
+	console.leaf=""
+	if available.has("move") and not available.has("handoff"):
+		var leaf=door_target()
+		if not leaf.is_empty():
+			var opened=c.public.flags.get(leaf+"_open",false)
+			# Keep E for takeover during an assisted drive. At a closed
+			# door manual pilots can reopen a blocked return route.
+			var pilot=c.public.spiderbot.get("inputs",{}).values().any(func(row): return row.get("returning",false) or row.get("following",false))
+			if not available.has("inspect") or (not opened and not pilot):
+				console.leaf=leaf; console.closing=opened
+				available["inspect"]=true
 	console.legends.visible=available.has("move")
 	console.feed.set_look_enabled(available.has("turn") and c.game.pointer.focused and not PadMotion.active)
 	for action in console.buttons:
@@ -498,7 +550,10 @@ func update_controls() -> Dictionary:
 		elif action=="alarm": title="停止鸣笛" if c.public.five_day.world.get("preparation",{}).get("bot_alarm",false) else "试鸣" if c.public.five_day.event=="D4-02" else "鸣笛"
 		elif action=="inspect":
 			title="装载电池" if c.five_day.enabled() and c.public.five_day.event=="D4-02" else "检修"
-			if available.has("follow"):
+			if not console.leaf.is_empty():
+				var shutter=c.Layout.base_key(console.leaf) in ["garage_front","garage_rear"]
+				title=("降下卷帘" if console.closing else "升起卷帘") if shutter else ("关门" if console.closing else "开门")
+			elif available.has("follow"):
 				title="手动接管" if c.five_day.preparation.robot.following(state()) else "沿线行驶"
 			elif available.has("return"):
 				var trip=c.public.five_day.world.preparation

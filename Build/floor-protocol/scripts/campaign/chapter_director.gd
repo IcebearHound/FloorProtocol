@@ -882,7 +882,7 @@ func refresh_objective_hud(delta: float=0.0):
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
 	var work=Workflow.work_progress(public) if home_story else {}
-	if home_story and public.five_day.get("world",{}).has("watch_link"):
+	if home_story and public.five_day.event!="D4-02" and public.five_day.get("world",{}).has("watch_link"):
 		var link=public.five_day.world.watch_link
 		var present=link.live.size(); var total=link.posts.size()
 		work={"text":"已打开监控 %d / %d"%[present,total],"fraction":float(present)/total,"bars":[[present,total]]}
@@ -905,7 +905,7 @@ func refresh_objective_hud(delta: float=0.0):
 		if not coverage.is_empty():
 			work=coverage
 			brief=FieldBrief.story(public.five_day,"cameras",public.get("evidence",{}))
-			brief[0]="安装摄像头 · %d/%d"%coverage.bars[0]
+			brief[1]="联防机位 · %d/%d"%coverage.bars[0]
 			# At the tester the socket diagram is already beside the keys.
 			# Keep the heading and bearing; take the strip along when leaving.
 			on_tester=is_instance_valid(icon_hints) and icon_hints.is_visible_in_tree() and not icon_hints.drawn_sites.is_empty()
@@ -2473,7 +2473,7 @@ func request_door(key: String,source: String=""):
 func _door_request(key: String,source: String=""):
 	if game.authority: door_action(multiplayer.get_remote_sender_id(),key,false,source)
 
-func door_action(id: int,key: String,push: bool=false,source: String=""):
+func door_action(id: int,key: String,push: bool=false,source: String="",by_robot: bool=false):
 	if slap.stunned(self,id): return
 	if game.players.has(id) and game.players[id].restrained(): return
 	if push: return # Doors only respond to deliberate interaction.
@@ -2482,7 +2482,14 @@ func door_action(id: int,key: String,push: bool=false,source: String=""):
 	var target=targets[key]
 	if not source.is_empty() and source!=key:
 		if not targets.has(source) or str(targets[source].get_meta("door_proxy",""))!=key: return
-	if not Reach.accessible(game.players[id],target):
+	var operator_position=game.players[id].global_position
+	if by_robot:
+		if not game.authority or not spiderbot.controls(id) or not spiderbot.window_transfer.is_empty(): return
+		if spiderbot.door_target()!=key: return
+		if five_day.enabled() and not five_day.visitor_gate(model.data,key).is_empty():
+			send_message(id,"有人在门外，请亲自答复。"); return
+		operator_position=spiderbot.actor.global_position
+	elif not Reach.accessible(game.players[id],target):
 		send_message(id,"请靠近门扇或对应锁扣操作。"); return
 	if game.players[id].downed or game.players[id].revive_target!=0: return
 	if safe07.enabled() and key in safe07.DOORS and public.stage=="safe_night" and public.get("sleep_scene",{}).has("safe07_points"):
@@ -2492,7 +2499,7 @@ func door_action(id: int,key: String,push: bool=false,source: String=""):
 		# decision can instead turn the real leaf inside the interceptor.
 		var tested=key=="home_door" and five_day.latch_held(public,key)
 		if five_day.door_intercept(id,key):
-			if not tested: touch_door(id,key)
+			if not tested and not by_robot: touch_door(id,key)
 			return
 	if push and model.flag(key+"_open"): return
 	if key.begins_with("npc_") and not neighbor_access(key,id):
@@ -2505,10 +2512,11 @@ func door_action(id: int,key: String,push: bool=false,source: String=""):
 		send_message(id,"机器狗正在通过窗户，请稍候。"); return
 	var to_angle=0.0
 	if not model.flag(key+"_open") and pivot:
-		to_angle=float(pivot.get_meta("open_angle")) if pivot.get_meta("door_motion","") in ["overhead","shutter","sliding","bath_window"] else load("res://scripts/campaign/door_swing.gd").opening_angle(pivot,targets[key],game.players[id].global_position)
+		to_angle=float(pivot.get_meta("open_angle")) if pivot.get_meta("door_motion","") in ["overhead","shutter","sliding","bath_window"] else load("res://scripts/campaign/door_swing.gd").opening_angle(pivot,targets[key],operator_position)
 	model.data.flags[key+"_angle"]=to_angle
 	model.data.flags[key+"_open"]=not model.flag(key+"_open")
-	publish_door(key,id)
+	if by_robot: spiderbot.mark_action(id,"开门" if model.flag(key+"_open") else "关门")
+	publish_door(key,0 if by_robot else id)
 
 # A host-triggered shutter shares the manual door state and spatial cue.
 # Operator zero omits the hand animation on every peer.

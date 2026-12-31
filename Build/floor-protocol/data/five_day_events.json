@@ -1588,22 +1588,11 @@
           "mode": "interact"
         },
         {
-          "id": "camera",
-          "station": "computer",
-          "title": "回看三名来人的门前来路录像",
-          "needs": [
-            "ask"
-          ],
-          "required": true,
-          "mode": "interact"
-        },
-        {
           "id": "reject",
           "station": "visitor",
           "title": "保持关闭，拒绝入户",
           "needs": [
-            "callback",
-            "camera"
+            "callback"
           ],
           "required": false,
           "mode": "interact",
@@ -1643,6 +1632,16 @@
           "required": true,
           "mode": "hold",
           "seconds": 1.5
+        },
+        {
+          "id": "camera",
+          "station": "computer",
+          "title": "选看 · 三名来人的门前录像",
+          "needs": [
+            "ask"
+          ],
+          "required": false,
+          "mode": "interact"
         }
       ],
       "groups": [
@@ -1654,12 +1653,12 @@
       "id": "D4-02",
       "day": 4,
       "minute": 660,
-      "title": "最后采购与设备演练",
+      "title": "做足准备",
       "tasks": [
         {
           "id": "route",
           "station": "phone",
-          "title": "核对社区巡查与现场摄像：有限采购路开放",
+          "title": "确认今天的补给路线",
           "needs": [],
           "required": true,
           "mode": "interact"
@@ -1837,7 +1836,7 @@
         {
           "id": "power",
           "station": "pantry",
-          "title": "接入备用供电，查看监控时间与死角",
+          "title": "在厨房接好备用电源",
           "needs": [
             "cameras"
           ],
@@ -1847,12 +1846,12 @@
         {
           "id": "watch",
           "station": "bedroom_monitor",
-          "title": "倒雨 · 看清各路玻璃上的水往哪儿流",
+          "title": "选做 · 和同伴辨认倒雨",
           "needs": [
             "cameras",
             "power"
           ],
-          "required": true,
+          "required": false,
           "mode": "interact"
         },
         {
@@ -1860,30 +1859,18 @@
           "station": "fixed_alarm",
           "title": "试响楼下警报",
           "needs": [
-            "power",
-            "watch"
+            "power"
           ],
           "required": true,
           "mode": "hold",
           "seconds": 3
         },
         {
-          "id": "fetch",
-          "station": "spider_dock",
-          "title": "遥控机器狗取回小件物资并返回充电座",
-          "needs": [
-            "power",
-            "watch"
-          ],
-          "required": true,
-          "mode": "interact"
-        },
-        {
           "id": "lure",
           "station": "spider_lure",
-          "title": "走通车库、侧院与北侧诱导通道，测试警报并返回",
+          "title": "选做 · 在侧院试响，沿北巷录路",
           "needs": [
-            "fetch"
+            "power"
           ],
           "required": false,
           "mode": "interact"
@@ -1896,8 +1883,7 @@
             "food",
             "water",
             "windows",
-            "alarm",
-            "fetch"
+            "alarm"
           ],
           "required": true,
           "mode": "interact"

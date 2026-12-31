@@ -106,6 +106,8 @@ class Command extends Keycap:
 			"handoff": return Marks.icon("cctv")
 			"inspect":
 				match caption:
+					"升起卷帘","降下卷帘": return Marks.icon("garage")
+					"开门","关门": return Marks.icon("door")
 					"装载电池": return Art.icon("cell")
 					"手动接管": return Art.icon("manual")
 					"沿线行驶": return Marks.icon("route")

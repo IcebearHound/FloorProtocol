@@ -116,7 +116,6 @@ func update(replay: bool,loss: String):
 			hide(); return
 		elif c.channel in remaining and not replay and loss.is_empty():
 			caption="停留观察 · "+Posts.LABELS[c.channel]+"    /    剩 %d 路"%remaining.size()
-			if c.public.five_day.event=="D4-02" and "garage" not in remaining: caption="车库看清了 · 可以收起手机"
 			if c.public.five_day.event=="D4-03": caption="看门外的人影 · "+Posts.LABELS[c.channel]+"    /    剩 %d 路"%remaining.size()
 			if c.public.five_day.event=="D4-04": caption="等门前空了再离开画面    /    剩 %d 路"%remaining.size()
 		else:

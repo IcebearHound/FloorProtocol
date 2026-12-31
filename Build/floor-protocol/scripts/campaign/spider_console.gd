@@ -40,6 +40,8 @@ var strip: Container
 var legends: Drive.Steering
 var horizon: Control
 var buttons={}
+var leaf=""
+var closing=false
 var dead=false
 var heading=0
 var echo
@@ -100,7 +102,7 @@ func build(bot):
 		strip.add_child(legends); legends.hide()
 		for item in [["Space","接入操控","connect"],["Space","小跳","jump"],["F","开灯","lamp"],["R","鸣笛","alarm"],["E","检修","inspect"],["Q","旁观","release"]]:
 			if item[2]=="alarm" and not c.five_day.enabled(): continue
-			add_key(item[0],item[1],item[2],c.request.bind("spider",item[2],""))
+			add_key(item[0],item[1],item[2],bot.context_action if item[2]=="inspect" else c.request.bind("spider",item[2],""))
 		# An outstanding turn would immediately cancel E's return or route assist.
 		buttons.inspect.pressed.connect(feed.release_drag)
 		if c.five_day.enabled() and c.public.five_day.event=="D4-04":
@@ -464,7 +466,7 @@ func guidance(area: Vector2):
 		for i in 4: line(center+Vector2(-19,-18+i*8),center+Vector2(19,-18+i*8),tint,3)
 		if nav.mode=="shutter":
 			label="升起车库卷帘"
-			sub=("B" if Drive.Pad.active else "Esc")+"  收起手机"
+			sub="靠近卷帘，按 E 操作"
 	caption(origin+Vector2(92,36 if sub else 52),label,Glass.INK,21,Glass.emphasis())
 	if sub: caption(origin+Vector2(92,64),sub,tint,17)
 

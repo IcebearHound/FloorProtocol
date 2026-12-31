@@ -5,7 +5,7 @@ const Items=Marks.Items
 const STOPS={"Carton":"D1-02","Extension":"D1-04","Exposure":"D2-01","Convoy":"D2-03","Collar":"D3-01","Witness":"D3-01","Supper":"D3-03",
 	"Glass":"D3-05","Berth":"D4-04","Listener":"D5-05",
 	"Slip":"D4-01","Sign":"D4-01","Oilskin":"D5-04","Team":"D5-04",
-	"Spider":"D4-02","Plan":"D5-02","Visitor":"D5-02",
+	"Plan":"D5-02","Visitor":"D5-02",
 	"Well":"D5-03","Bridge":"E-01","Freight":"E-02"}
 
 # Only a local, disposable preview uses a stand-in. Not a network bot.
@@ -210,26 +210,6 @@ static func place(c,episode: String):
 				here=w.approach("home_door")+Vector3(2.91,0,-.44)
 				facing=here+Vector3(-1.57,1.21,0.)
 				companion(c,here+Vector3(-3.14,0.,0.),-PI*.5)
-		"Spider":
-			if "D4-01" not in f.history: f.history.append("D4-01")
-			f.done={"route":true,"food":true,"water":true,"order":true,"pickup":true,"windows":true,"cameras":true,"power":true,"alarm":true}
-			f.local_order={"status":"received","fulfillment":"community_stock","camera_count":3}
-			for site in w.preparation.surveillance.required():
-				c.model.data.cameras[site]={"battery":120.,"online":true}
-			f.world.preparation.merge({"stock_received":true,"alarm_tested":true,"backup_connected":true,"backup_seconds":1200.},true)
-			var unit=w.preparation.robot
-			var bot=c.spiderbot.actor
-			var start=unit.FETCH+unit.FETCH.direction_to(unit.DOCK)*.56
-			bot.position=start
-			bot.rotation.y=0.
-			bot.velocity=Vector3.ZERO
-			bot.safe=bot.global_position
-			c.model.data.spiderbot.merge({"owned":true,"paired":true,"packed":false,"battery":99.,"position":[start.x,start.y,start.z],"yaw":0.},true)
-			here=c.ORIGIN+unit.FETCH+Vector3(1.06,.05,.72)
-			facing=c.ORIGIN+unit.FETCH+Vector3.UP*.14
-			c.model.data.supplies.flashlight=2
-			p.inventory.equipped="none"
-			p.flashlight=false
 		"Plan","Visitor":
 			c.model.data.evidence.erase("five_scale_room")
 			f.done.folder=true
@@ -275,7 +255,7 @@ static func place(c,episode: String):
 	aim(p,facing-here-Vector3.UP*1.57)
 	Items.reconcile(c,p.peer_id)
 	c.public=c.model.public_view()
-	if episode in ["Witness","Spider"]: c.campaign_inventory.equip("flashlight")
+	if episode=="Witness": c.campaign_inventory.equip("flashlight")
 	if episode=="Plan": c.campaign_inventory.equip("blueprint")
 	if episode in ["Bridge","Freight"]: c.equip_owned_item(1,"evac_toolbox")
 	c.update_stage()

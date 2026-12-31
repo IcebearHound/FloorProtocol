@@ -166,8 +166,8 @@ static func prior_lesson(f: Dictionary) -> bool:
 
 static func applicable(data: Dictionary,task: Dictionary) -> bool:
 	if task.id in ["visit_note","visit_line"] and prior_lesson(data.five_day): return false
-	# A solo household and an older night without street lenses keep the
-	# original route. A larger daytime crew must test its additional lines.
+	# Daytime viewing is voluntary. A crew can opt into the shared shift.
+	if data.five_day.event=="D4-01" and task.id=="camera" and data.five_day.branches.has("visitors"): return false
 	if task.id=="watch": return Watch.pending(data.five_day,data.get("housing",{}).size())
 	if task.id=="rollcall" and Forecourt.precleared(data.five_day): return false
 	# An older third-night save can already be awake at the window.
@@ -232,7 +232,7 @@ static func available_rows(data: Dictionary,station: String="") -> Array:
 		if data.five_day.event=="D5-05" and task.id=="cross": continue
 		# Keep the call available at the handset for a second player, but
 		# never make it the escapee's next destination.
-		if task.id=="watch" or (station.is_empty() and data.five_day.event in ["D2-01","D4-01"] and task.id in ["escape","slit"]):
+		if (task.id=="watch" and task.required) or (station.is_empty() and data.five_day.event in ["D2-01","D4-01"] and task.id in ["escape","slit"]):
 			result.push_front(row)
 		else: result.append(row)
 	return result
@@ -336,18 +336,17 @@ const ACTION_WORDS={
 	"D3-06/seventh":"去楼梯转角，推开白门",
 	"D3-06/face":"窗外有呼吸声，用手电照一照",
 	"D4-01/callback":"回拨社区，问今天有没有人上门",
-	"D4-01/camera":"回看门前录像，看看三个人从哪儿来",
+	"D4-01/camera":"选看 · 回看三名来人的门前录像",
 	"D4-01/escape":"甩开追你的伪人，躲好十秒",
 	"D4-01/slit":"拉下侧窗帘",
-	"D4-02/route":"对照巡查消息和监控，确认出门的路",
+	"D4-02/route":"在手机上确认今天的补给路线",
 	"D4-02/food":"去饭店买今晚的面包",
 	"D4-02/order":"在手机首页免费预约应急设备",
 	"D4-02/cameras":"打开手机「家庭」，点空位找摄像头安装点",
 	"D4-02/power":"去厨房接上备用电源",
 	"D4-02/windows":"确认西卧室北窗和另一组木帘都拉好了",
-	"D4-02/watch":"看监控，判断水是往上还是往下流",
+	"D4-02/watch":"选做 · 和同伴辨认倒雨",
 	"D4-02/alarm":"测试楼下警报器 3 秒",
-	"D4-02/fetch":"遥控机器狗取电池，送回充电座",
 	"D4-02/lure":"让机器狗在侧院鸣笛三秒",
 	"D4-03/wake":"床边有一道黑影",
 	"D4-03/record":"看清谁进了车库",
@@ -484,7 +483,7 @@ const RESULTS={
 	"D4-02/board_bath":"二楼卫生间外窗已封","D4-02/board_latch":"后门锁片扣紧了","D4-02/board_release":"外面的锁罩换好了",
 	"D4-02/windows":"西卧室北窗和另一组木帘都拉好了","D4-02/cameras":"镜头已装齐","D4-02/power":"监控已接上备用电源",
 	"D4-02/watch":"雨停了，监控电流稳了下来",
-	"D4-02/alarm":"楼下警报器测试通过","D4-02/fetch":"电池已送回充电座","D4-02/lure":"警报测试完成，机器狗已回到充电座",
+	"D4-02/alarm":"楼下警报器测试通过","D4-02/lure":"警报测试完成，机器狗已回到充电座",
 	"D4-02/cache":"储备箱封好了","D4-02/rest":"睡下了",
 	"D4-03/wake":"醒了，敲击声还在","D4-03/record":"有人进了车库","D4-03/watch":"门外的人同时抬起了头","D4-03/live":"门外有人",
 	"D4-04/fixed":"楼下的警报响了","D4-04/watch":"楼下警报已恢复正常","D4-04/clear":"脚步声下楼了","D4-04/bot":"侧院响了",
@@ -537,7 +536,7 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 		if task.id=="rollcall": return Forecourt.inquiry(data.five_day,Forecourt.first_contact(data.five_day))
 	if data.five_day.event=="D1-04" and task.id=="checkout":
 		return "订两台摄像头和量好的侧窗玻璃" if data.five_day.branches.get("broken_window",false) else "订两台摄像头，一台照前门，一台照侧院"
-	if (data.five_day.event=="D4-02" and task.id in ["fetch","lure"]) or (data.five_day.event=="D4-04" and task.id in ["bot","handoff","outside","distance"]):
+	if (data.five_day.event=="D4-02" and task.id=="lure") or (data.five_day.event=="D4-04" and task.id in ["bot","handoff","outside","distance"]):
 		var device=data.get("spiderbot",{})
 		if device.get("packed",false): return "到车库充电座放下机器狗"
 		if not device.get("destroyed",false) and float(device.get("battery",100))<=0: return "带电池靠近机器狗，按左键更换"
@@ -548,12 +547,11 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 		if task.id=="pickup" and Run.waiting(data.five_day) and not data.five_day.done.has("food"):
 			return "到驿站领设备包和面包"
 		if task.id=="pickup" and (not data.five_day.done.has("food") or not data.five_day.done.has("water")): return "到驿站领设备 · 可一起买口粮"
-		if task.id=="cache" and guide_station(data.five_day,task)=="phone": return "Tab 看车库出口监控，保持 1.5 秒"
 		if task.id=="lure":
 			var s=data.five_day.get("world",{}).get("preparation",{})
 			if s.get("escape_practiced",false) or s.has("turn_back"): return "把机器狗开回充电座"
-			if s.get("lure_tested",false): return "返回充电座，或沿北巷录制路线"
-			if s.get("fetch_returned",false) and not data.get("flags",{}).get("garage_front_open",false) and int(s.get("route_index",0))<2: return "升起车库卷帘，给机器狗让路"
+			if s.get("lure_tested",false): return "回充，或沿北巷录制夜间路线"
+			if not data.get("flags",{}).get("garage_front_open",false) and int(s.get("route_index",0))<2: return "遥控机器狗靠近卷帘，按 E 升起"
 		if task.id=="board_bath" and data.get("flags",{}).get("bath_window_open",false): return "合上二楼卫生间外窗"
 		if task.id=="board_latch" and data.get("flags",{}).get("garden_door_left_open",false): return "合上后门"
 	if data.five_day.event=="D3-05" and task.id=="rest":
@@ -670,7 +668,6 @@ static func guide_station(f: Dictionary,task: Dictionary) -> String:
 	if f.event=="D3-05" and task.get("id","")=="rest":
 		var leaf=Work.waiting_latch(f)
 		if not leaf.is_empty(): return Work.DOORS[leaf]
-	if f.event=="D4-02" and task.get("id","")=="cache" and "garage" not in f.get("world",{}).get("preparation",{}).get("viewed",[]): return "phone"
 	# These stations identify the physical target of the live link, not
 	# a safe place for the player to stand during the fourth night.
 	if f.event=="D4-04" and task.get("id","") in ["bot","handoff","outside","distance","signal"]: return "phone"
@@ -775,7 +772,7 @@ static func field_title(data: Dictionary) -> String:
 		"D1-01":"断线","D1-02":"101 的委托","D1-03":"门外的人","D1-04":"第二通电话","D1-05":"最后一支手电",
 		"D2-01":"另一张面单","D2-02":"洗衣房","D2-03":"备用电源","D2-04":"后巷的三盏灯",
 		"D3-01":"蓝布边","D3-02":"多敲一下","D3-03":"趁热吃","D3-04":"最后过门的人","D3-05":"四道门","D3-06":"车库异响",
-		"D4-01":"三份证词","D4-02":"最后的补给","D4-03":"枕边","D4-04":"楼下的警报",
+		"D4-01":"三份证词","D4-02":"做足准备","D4-03":"枕边","D4-04":"楼下的警报",
 		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"修复地铁闸","D5-04":"最后一间房",
 		"D5-05":"浴室里的广播","D5-06":"脚下的敲门声","D5-07":"等天亮",
 		"E-01":"清晨六点","E-02":"黄线那边"
@@ -1280,7 +1277,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 			items.spiderbot=true; items.fixed_alarm=true
 			publish_story_sms(model,"D4-02/night_shift","周师傅","西卧室北窗的木帘要单独拉，再选客厅或卧室拉下一组。今晚只能加强一处：后门、监控、储备箱或警报器。对准目标按 R，再按取消。要加强监控，找厨房的备用电源。睡前都能改。")
 			if who.get("online",[]).size()>1:
-				publish_story_sms(model,"D4-02/split_line","周师傅 · 通讯录","趁还在驿站，先把雨棚底下那台装上。回家接好电，你们一人看一路。奇怪，我在屋里，怎么听见雨打在卧室门上？")
+				publish_story_sms(model,"D4-02/split_line","周师傅 · 通讯录","趁还在驿站，先把雨棚底下那台装上。回家通电后，想省电可以一起看各自的画面。奇怪，卧室门上怎么有雨声？")
 		"D4-02/cache","D4-04/cache","D5-04/cache": items.bathroom_stock=true
 		"D4-04/signal": f.branches.bot_destroyed=true; items.spiderbot=false
 		"D4-04/repair": f.branches.safe_repair_complete=true
@@ -1463,6 +1460,8 @@ static func valid(value: Variant) -> bool:
 	var definition=catalog()[value.event]
 	var ids=definition.tasks.map(func(t): return str(t.id))
 	for key in value.done:
+		# Older daytime saves may contain the retired collection receipt.
+		if value.event=="D4-02" and key=="fetch" and value.done[key] is bool: continue
 		if value.event=="D2-03" and key=="tag" and value.done[key] is bool: continue # Migrated on entry.
 		if str(key) not in ids or not value.done[key] is bool: return false
 	for key in value.holds:

@@ -45,6 +45,10 @@ class Phone extends Node:
 	var players={1:{"downed":false,"captured":false,"hidden":false,"lift_riding":false,"dev_flying":false,"dev_noclip":false,"death_until":0.,"position":Vector3.ZERO,"global_position":Vector3.ZERO}}
 	var roster={1:{"name":"小林"},2:{"name":"小许"}}
 	var public={"day":4,"spiderbot":{"owned":true,"paired":true,"battery":78.,"lamp":true,"packed":false,"inputs":{"1":{}}},"five_day":{"event":"D4-02","done":{"power":true},"world":{"preparation":{},"lure":{}}}}
+	const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
+	const Reach=preload("res://scripts/interaction_reach.gd")
+	var door_nodes={}
+	var targets={}
 	var active=true
 	var map_kind="home"
 	var paused=false
@@ -197,7 +201,7 @@ func test():
 		context.render_target_update_mode=SubViewport.UPDATE_DISABLED
 		root.add_child(context)
 	context.add_child(phone)
-	bot.c=phone; bot.actor=Node3D.new(); phone.add_child(bot.actor)
+	bot.c=phone; bot.actor=CharacterBody3D.new(); phone.add_child(bot.actor)
 	bot.viewport=SubViewport.new(); bot.viewport.size=Vector2i(960,448)
 	bot.viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	phone.add_child(bot.viewport)
@@ -241,7 +245,20 @@ func test():
 		check(drive.motion==row[0] and drive.travel==row[1] and drive.yaw==row[2],"local "+row[1]+row[2])
 	await layout(1296,"keys")
 	press(KEY_SPACE,"jump"); press(KEY_F,"lamp"); press(KEY_E,"inspect")
-	course.lift=false; course.home=true; course.assist=true
+	course.lift=false
+	var inner=Node3D.new(); phone.add_child(inner)
+	phone.targets.hall_door=inner; phone.door_nodes.hall_door=inner
+	phone.public.flags={}; inner.position=Vector3(0,.28,-1)
+	refresh()
+	check(screen.leaf=="hall_door" and screen.buttons.inspect.caption=="开门","ordinary door from the robot camera")
+	press(KEY_E,"door_open")
+	phone.public.flags.hall_door_open=true; refresh()
+	check(screen.buttons.inspect.caption=="关门","opened door switches action")
+	press(KEY_E,"door_close")
+	inner.position.z=1; refresh()
+	check(screen.leaf.is_empty() and not screen.buttons.inspect.visible,"no door behind the robot")
+	phone.door_nodes.clear(); phone.targets.clear(); inner.free()
+	course.home=true; course.assist=true
 	bot.input_vector=Vector3.RIGHT
 	refresh()
 	check(screen.status.text=="自动回充","assisted return is not manual drive")

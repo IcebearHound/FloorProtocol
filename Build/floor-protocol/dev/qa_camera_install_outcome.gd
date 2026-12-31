@@ -162,13 +162,9 @@ func run():
 	c.targets.pantry=supply; await physics_frame; await physics_frame
 	w.finish_task("D4-02","power",{"id":1,"online":[1],"station":"pantry","token":c.member_tokens[1]})
 	check(c.model.data.five_day.done.has("power") and Household.cameras_online(c.model.data),"production power outcome connects actual finite backup")
-	check(not s.guard("cache").is_empty(),"backup alone cannot bypass real feed observations")
-	for key in s.required():
-		s.viewed(1,"start",key)
-		for i in 6: c.model.data.total_time+=.25; s.viewed(1,"watch",key)
-	check(s.guard("cache").is_empty(),"production timed feed observations satisfy surveillance coverage")
+	check(s.guard("cache").is_empty() and s.guard("rest").is_empty(),"installed powered feeds pass without a viewing session")
 	c.model.data.cameras.yard.online=false
-	check(not s.guard("cache").is_empty(),"previously viewed but now offline individual camera still blocks cache")
+	check(not s.guard("cache").is_empty(),"now offline individual camera still blocks cache")
 	c.model.data.cameras.yard.online=true; c.model.data.five_day.world.preparation.backup_seconds=0
 	check(not s.guard("cache").is_empty(),"exhausted backup remains a real refusal")
 	reset_fixture(); install_all(); w.interaction.tick(.1)
