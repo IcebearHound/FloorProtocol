@@ -22,10 +22,11 @@ func shot(id: String):
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_webp(output.path_join(id+".webp"),false,.89)
-func click(control: Control):
+func click(control: Control,ctrl=false):
 	check(control.is_visible_in_tree() and root.get_visible_rect().encloses(control.get_global_rect()),str(control.name)+" is reachable")
 	for pressed in [true,false]:
 		var event=InputEventMouseButton.new(); event.button_index=MOUSE_BUTTON_LEFT; event.pressed=pressed
+		event.ctrl_pressed=ctrl
 		event.position=control.get_global_rect().get_center(); event.global_position=event.position; root.push_input(event,true)
 		await process_frame
 func run():
@@ -93,7 +94,7 @@ func campaign():
 	check(c.panel.visible and c.handbook.phone.inventory_view.visible,"inventory grid opens")
 	var occupied=phone.inventory_bag_slots.filter(func(b):return not b.item.is_empty() and b.is_visible_in_tree())
 	if occupied.size()>1:
-		await click(occupied[1])
+		await click(occupied[1],true)
 		check(phone.selected_item==occupied[1].item and phone.inventory_detail.text.contains(c.campaign_inventory.item_title(occupied[1].item)),"item selection updates the detail panel")
 	var viewport_rect=c.panel_body.get_parent().get_global_rect()
 	check(viewport_rect.encloses(phone.inventory_count.get_global_rect()) and viewport_rect.encloses(phone.inventory_quick_slots[5].get_global_rect()),"capacity and all shortcuts fit beside the selected item without scrolling")

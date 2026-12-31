@@ -45,7 +45,7 @@ func dropped_kit(bag: Dictionary):
 	await click(entry)
 	var slot=inv.order.find("paper_map")
 	if not check(slot>=0 and slot<inv.bag_buttons.size() and inv.bag_buttons[slot].is_visible_in_tree(),"selectable paper copy in the bag"): return
-	await click(inv.bag_buttons[slot])
+	await select_stack(inv.bag_buttons[slot])
 	if not check(phone.selected_item=="paper_map" and phone.inventory_use.is_visible_in_tree(),"paper map has a real use action"): return
 	await tap(KEY_E)
 	check(c.handbook.page=="map" and c.phone_power.mode=="standby" and not phone.device.raised and c.social.local_pose.is_empty(),"E unfolds the map without waking the dropped phone")

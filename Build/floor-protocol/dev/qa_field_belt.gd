@@ -151,7 +151,7 @@ func drill():
 	var shown=inv.bag_buttons.filter(func(b):return b.is_visible_in_tree())
 	check(shown.size()==2 and shown.all(func(b): return b.item in ["water","food"]),"only food and water are projected")
 	var water=inv.bag_buttons[packed.find("water")]
-	await click(water)
+	await select_stack(water)
 	check(phone.selected_item=="water","click uses original slot index")
 	var drag=TextureRect.new()
 	drag.texture=inv.item_icon("water")

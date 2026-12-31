@@ -11,6 +11,11 @@ var fold:Button
 var target:Label
 var stamp:Label
 var stroke:Tween
+var gestures=Label.new()
+var single=Timer.new()
+var tapped:Button
+var tapped_item=""
+var second=false
 
 func mount(sheet,head:HBoxContainer):
 	phone=sheet
@@ -18,6 +23,16 @@ func mount(sheet,head:HBoxContainer):
 	add_theme_constant_override("separation",11)
 	size_flags_vertical=SIZE_SHRINK_CENTER
 	head.add_child(self)
+	Ink.type(gestures,Ink.BODY,16,Ink.WARM)
+	gestures.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	gestures.mouse_filter=MOUSE_FILTER_IGNORE
+	add_child(gestures)
+	single.one_shot=true
+	single.wait_time=.36
+	single.ignore_time_scale=true
+	single.timeout.connect(finish_single)
+	add_child(single)
+	visibility_changed.connect(cancel_click)
 	transfer=button("MoveStack","Q",162,move_stack)
 	fold=button("GroupStacks","F",148,arrange)
 	target=transfer.get_node("Centre/Legend/Verb")
@@ -53,8 +68,19 @@ func button(id:String,key:String,span:int,action:Callable) -> Button:
 
 func captions():
 	if not is_instance_valid(fold): return
+	gestures.visible=not Pad.active and not gestures.text.is_empty()
 	transfer.accessibility_name=target.text+" · "+Pad.label("Q")
 	fold.accessibility_name=stamp.text+" · "+Pad.label("F")
+
+func show_gestures(selected:bool,has_use:bool,waiting:bool):
+	var text=""
+	if selected and not waiting:
+		if phone.selected_item in phone.c.campaign_inventory.quick:
+			text="T 拿取　·　E 使用" if has_use else "E 拿取"
+		else:
+			text="单击 / T 拿取　·　双击 / E 使用" if has_use else "单击 / E 拿取"
+	gestures.text=text
+	gestures.visible=not Pad.active and not text.is_empty()
 
 func reflect():
 	if not is_instance_valid(fold): return
@@ -110,16 +136,69 @@ func arrange():
 		stroke.tween_property(icon,"scale",Vector2.ONE,.15).set_delay(wait).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		wait=minf(.09,wait+.012)
 
+func cancel_click():
+	single.stop()
+	tapped=null
+	second=false
+
+# Cancel on the next press, before GUI dispatch. Holding the second press
+# for a drag must not let the first release equip the stack underneath it.
+func _input(event:InputEvent):
+	if tapped==null or not (event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton): return
+	if not event.is_pressed() or event.is_echo(): return
+	second=not single.is_stopped() and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT
+	single.stop()
+	if not second: tapped=null
+
+func press_slot(slot:Button,event:InputEvent):
+	if not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT: return
+	if Pad.active or event.ctrl_pressed or event.shift_pressed or event.alt_pressed or event.meta_pressed:
+		cancel_click()
+		return
+	second=second and tapped==slot and tapped_item==slot.item
+	tapped=slot
+	tapped_item=slot.item
+
+func select_slot(slot:Button):
+	if slot.was_dragged or not available(): return
+	if tapped==slot and tapped_item!=slot.item: return
+	phone.selected_item=slot.item
+	phone.refresh_inventory_detail()
+	# Ctrl-click, keyboard focus activation and the pad only select.
+	if tapped!=slot or tapped_item.is_empty() or phone.inventory_use.disabled:
+		cancel_click()
+		return
+	if second:
+		activate(false)
+	else:
+		single.start()
+
+func finish_single():
+	if not is_instance_valid(tapped) or not tapped.is_visible_in_tree() or tapped.was_dragged: return
+	if tapped.item==tapped_item and phone.selected_item==tapped_item:
+		activate(true)
+
+func activate(hold_only:bool):
+	cancel_click()
+	if not available() or phone.inventory_inspection.turning or not phone.c.game.pointer.focused: return
+	var inv=phone.c.campaign_inventory
+	var item=phone.selected_item
+	if item.is_empty() or item not in inv.contents(): return
+	# Refresh against live health, power and handling time, not the previous
+	# frame's caption. A cooling-down Use is never an implicit equip.
+	phone.refresh_inventory_detail()
+	var use=phone.inventory_use
+	if use.visible and use.disabled: return
+	if use.visible and not hold_only: use.pressed.emit()
+	else: inv.take_in_hand(item)
+
 func key_input(event:InputEvent) -> bool:
 	if not event is InputEventKey or not event.pressed or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if code not in [KEY_E,KEY_F,KEY_Q]: return false
+	if code not in [KEY_E,KEY_T,KEY_F,KEY_Q]: return false
 	if event.echo or not available(): return true
 	match code:
-		KEY_E:
-			var use=phone.inventory_use
-			if use.is_visible_in_tree() and not use.disabled and not phone.inventory_inspection.turning:
-				use.pressed.emit()
+		KEY_E,KEY_T: activate(code==KEY_T)
 		KEY_F: arrange()
 		KEY_Q: move_stack()
 	return true

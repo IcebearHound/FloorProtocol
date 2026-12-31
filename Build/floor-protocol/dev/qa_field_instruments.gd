@@ -53,11 +53,11 @@ func pack_drill():
 	check(held==inv.contents() and inv.settings.get_value(inv.context,"quick",[])==original and inv.settings.get_value(inv.context,"bag",[])==packed,"return persists without affecting supplies")
 	var food=inv.order.find("food")
 	if food>=0:
-		await click(phone.inventory_bag_slots[food])
+		await select_stack(phone.inventory_bag_slots[food])
 		await capture("pack-food")
 		var box=Rect2(Vector2.ZERO,c.panel.get_parent().size)
 		check(phone.field_benefit.visible and box.encloses(phone.inventory_use.get_global_rect()) and box.encloses(pocket.get_global_rect()),"benefits and both actions fit")
-		await click(phone.inventory_bag_slots[packed.find(selected)])
+		await select_stack(phone.inventory_bag_slots[packed.find(selected)])
 		await click(phone.inventory_inspection.lens)
 		await capture("pack-lens")
 		check(phone.inventory_inspection.enlarged and phone.inventory_inspection.visible,"selected prop enlarged on the work mat")

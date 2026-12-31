@@ -24,7 +24,7 @@ func route():
 			if tile.item==item: slot=tile; break
 		if not check(is_instance_valid(slot) and counts.get(item,0)>0,"original inventory contains "+item): return
 		if not slot in pocket.bag_buttons: continue # Quick cells return items; they do not select.
-		if not await opening_click(slot,"select "+item): return
+		if not await select_stack(slot,"select "+item): return
 		if not check(mat.current==item and is_instance_valid(mat.rig) and mat.lens.is_visible_in_tree(),"same prop available for inspection: "+item): return
 		var rig=mat.rig
 		var original=mat.get_parent()

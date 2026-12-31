@@ -134,7 +134,7 @@ func play_scene():
 		await step(12); await take(KEY_B)
 		var slots=c.campaign_inventory.bag_buttons.filter(func(b):return b.item=="defibrillator")
 		if not check(slots.size()==1,"device in owner bag"): return
-		if not await opening_click(slots[0],"inspect device"): return
+		if not await select_stack(slots[0],"inspect device"): return
 		check(c.handbook.phone.inventory_inspection.current=="defibrillator" and is_instance_valid(c.handbook.phone.inventory_inspection.rig),"real pocket unit on inspection mat")
 		check(c.handbook.phone.field_benefit.rescue and c.handbook.phone.field_benefit.visible,"device preview carries the rescue control")
 		await shot("pack")

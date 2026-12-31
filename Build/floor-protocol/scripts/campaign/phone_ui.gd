@@ -1047,10 +1047,10 @@ func build_inventory_view(loading=null,ticket: int=0):
 	for i in range(60):
 		var slot=inv.make_slot("",0,i,"bag",Vector2(74,82),true); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL; grid.add_child(slot)
 		inventory_bag_slots.append(slot)
+		slot.gui_input.connect(func(event):
+			if is_instance_valid(pack_lid): pack_lid.press_slot(slot,event))
 		slot.pressed.connect(func():
-			if slot.was_dragged: return
-			selected_item=slot.item
-			refresh_inventory_detail())
+			if is_instance_valid(pack_lid): pack_lid.select_slot(slot))
 		if loading!=null and i%6==5:
 			await loading.get_tree().process_frame
 			if ticket!=loading.generation:
@@ -1060,7 +1060,7 @@ func build_inventory_view(loading=null,ticket: int=0):
 	field_benefit=preload("res://scripts/campaign/field_benefit.gd").new()
 	left.add_child(field_benefit)
 	inventory_use=button("使用",func(): inv.use(selected_item)); inventory_use.name="InventoryUse"; inventory_use.icon=null; left.add_child(inventory_use)
-	inventory_equip=button("拿在手里",func(): inv.equip(selected_item)); inventory_equip.name="InventoryEquip"; inventory_equip.icon=null; left.add_child(inventory_equip)
+	inventory_equip=button("拿在手里",func(): inv.take_in_hand(selected_item)); inventory_equip.name="InventoryEquip"; inventory_equip.icon=null; left.add_child(inventory_equip)
 	inventory_notes_button=button("操作说明",toggle_inventory_notes); inventory_notes_button.name="InventoryNotesToggle"; inventory_notes_button.icon=null; left.add_child(inventory_notes_button)
 	inventory_actions=HBoxContainer.new(); inventory_actions.name="InventorySupportingActions"
 	inventory_actions.add_theme_constant_override("separation",8); left.add_child(inventory_actions); inventory_actions.hide()
@@ -1100,12 +1100,10 @@ func build_inventory_view(loading=null,ticket: int=0):
 	legend.mouse_filter=Control.MOUSE_FILTER_PASS
 	legend.add_theme_constant_override("separation",16)
 	right.add_child(legend)
-	quick_legend=shortcut(legend,"LMB","放入 / 收回")
+	quick_legend=shortcut(legend,"LMB","快捷格存取")
+	pocket_hint.select_only=shortcut(legend,"Ctrl+LMB","只选中")
 	pocket_hint.alternate=shortcut(legend,"Shift+LMB","快速转移")
 	context_use=shortcut(legend,"RMB","使用")
-	pocket_hint.use_key=shortcut(context_use,"E","/")
-	pocket_hint.use_key.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
-	context_use.move_child(pocket_hint.use_key,0)
 	var spacer=Control.new()
 	spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL; spacer.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	legend.add_child(spacer)
@@ -1189,6 +1187,8 @@ func refresh_inventory_detail():
 		inventory_use.disabled=waiting>0
 		if inspect: inv.refresh_slots()
 	context_use.visible=inventory_use.visible and not inventory_use.disabled
+	if inspect and is_instance_valid(pack_lid):
+		pack_lid.show_gestures(available,inventory_use.visible,inventory_use.disabled)
 	inventory_drop.visible=inspect and available and inv.can_drop(selected_item)
 	var player=c.game.local_player
 	var equipped: String=player.inventory.equipped if is_instance_valid(player) else ""

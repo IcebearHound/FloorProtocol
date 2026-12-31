@@ -114,9 +114,9 @@ func has_inventory_use(key: String,after_handling: bool=false) -> bool:
 	if key=="battery": return float(c.public.power)<POWER_LIMIT
 	return Catalog.DEFINITIONS.get(key,{}).has("heal") and p.health<p.max_health()
 func use_places_in_hand(key: String) -> bool:
-	# The same dedicated Use action opens the phone or toggles these items in
-	# both modes. A second equip control never adds a distinct item effect.
-	return key in ["flashlight","powerbank","phone","rattle"] or not c.active and key=="fuse"
+	# These use buttons already draw or stow the prop. Opening an app,
+	# unlike drawing the handset, is a distinct action.
+	return key in ["flashlight","powerbank","rattle"] or not c.active and key=="fuse"
 func notes_caption(key: String) -> String:
 	if c.active:
 		var spec=Catalog.DEFINITIONS.get(key,{})
@@ -148,10 +148,10 @@ func inventory_notes(key: String) -> String:
 	if key=="hatch_bar" and preload("res://scripts/campaign/second_handle.gd").collected(c.public):
 		return "把横杆压进亮起的销座。插销时会戴上东门的护腕，皮子厚的那面朝外。"
 	if key=="rattle": return "空瓶里装了两颗螺母。先绕过墙角，再朝别处扔；趁追来的人循声转头，蹲下走。"
-	if Catalog.DEFINITIONS.get(key,{}).has("heal"): return "受伤后在背包里按 E 或右键使用。生命已满时，留给下次。"
+	if Catalog.DEFINITIONS.get(key,{}).has("heal"): return "受伤后在背包里双击或按 E 使用。生命已满时，留给下次。"
 	if Catalog.Food.DEFINITIONS.has(key):
 		var recovery="饱食和水分都达到 %d 点时，\n每秒恢复 %s 点生命。"%[c.Nutrition.RECOVERY_THRESHOLD,c.Nutrition.RECOVERY_HP_PER_SECOND]
-		var action="在背包里按 E 或右键"
+		var action="在背包里双击或按 E "
 		if key=="water": return action+"喝一瓶。身上没有响瓶时，会用空瓶做一个。\n"+recovery
 		if key=="energy_drink":
 			return action+"饮用。%d 秒内体力恢复加快 %d%%，效果结束后才能再喝。\n饥饿或缺水仍会限制体力上限。"%[Catalog.Food.DEFINITIONS[key].boost,Catalog.Food.RECOVERY_BONUS]
@@ -204,12 +204,23 @@ func use(key: String):
 		return
 	if c.active: c.request("use_item",key)
 	else: c.phone_facility.use_item(key)
-func equip(key: String):
-	if key=="drone" and c.active: use(key); return
+# Numbered shortcuts can open apps. A deliberate bag draw only changes
+# the held prop, even for the phone, drone, or an already held flashlight.
+func take_in_hand(key: String):
+	equip(key,true)
+
+func equip(key: String,hand_only: bool=false):
+	if not hand_only and key=="drone" and c.active: use(key); return
 	var p=c.game.local_player
 	if not is_instance_valid(p) or (key!="none" and p.inventory.amount(key,p)<=0): return
-	if key=="phone": c.handbook.phone.select_phone(); return
-	c.handbook.phone.stow_for_item(key)
+	if key=="phone":
+		if not hand_only: c.handbook.phone.select_phone(); return
+		if c.phone_power.away_from_dock():
+			c.message("手机在充电座上，请靠近后再拿起。")
+			return
+		if c.phone_power.docked(): c.phone_power.request("pickup")
+		c.handbook.phone.return_gear=""
+	else: c.handbook.phone.stow_for_item(key)
 	if c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="inventory": c.close_panel()
 	if c.active: c.request("equip_item",key)
 	else: c.game.request_action("inventory_equip",key)
@@ -367,7 +378,10 @@ func set_slot(b: Button,item: String,count: int,index: int,kind: String):
 	b.item=item; b.show_item(null if item.is_empty() else item_icon(item),count)
 	b.show_task_reminder(reminder)
 	b.tooltip_text="" if item.is_empty() else item_title(item)
-	if use_hint: b.tooltip_text+="  ·  选中后按 E 或右键使用" if b.pocket else "  ·  右键使用"
+	if b.pocket and kind=="bag" and item:
+		b.tooltip_text+="  ·  双击、E 或右键使用，单击或 T 拿取" if use_hint else "  ·  单击或 E 拿取"
+		b.tooltip_text+="  ·  Ctrl + 单击只选中"
+	elif use_hint: b.tooltip_text+="  ·  右键使用"
 	if kind=="quick" and not item.is_empty(): b.tooltip_text+="  ·  "+str(index+1)
 	if not reminder.is_empty(): b.tooltip_text+="\n"+reminder
 	if b.pocket:

@@ -92,7 +92,7 @@ func open_kit(needed: bool):
 	var phone=c.handbook.phone
 	var slots=phone.inventory_bag_slots.filter(func(button):return button.item=="aid" and button.is_visible_in_tree())
 	if not check(slots.size()==1,"one visible pack stack"): return
-	await click(slots[0]); await floor_test.wait(.3)
+	await select_stack(slots[0]); await floor_test.wait(.3)
 	check(phone.selected_item=="aid" and phone.inventory_use.visible==needed,"only offer usable treatment")
 	check(phone.inventory_inspection.visible and not phone.inventory_preview_box.visible and phone.field_benefit.rows.size()==2 and phone.field_benefit.rows[0][3]==(40 if needed else 0),"inspected item with live health preview")
 	if needed: await floor_test.shot("bag")

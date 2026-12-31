@@ -17,7 +17,7 @@ func drill():
 	var phone=c.handbook.phone
 	var inv=c.campaign_inventory
 	if not check(inv.order.has("fuse"),"new fuse in main bag"): return
-	await click(phone.inventory_bag_slots[inv.order.find("fuse")])
+	await select_stack(phone.inventory_bag_slots[inv.order.find("fuse")])
 	if not check(phone.selected_item=="fuse" and phone.inventory_drop.visible,"can put the original on the floor"): return
 	var hand=p.inventory.equipped
 	var belt=inv.quick.duplicate()
