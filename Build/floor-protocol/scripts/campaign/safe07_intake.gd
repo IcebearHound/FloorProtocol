@@ -269,14 +269,27 @@ func hands_busy(id: int) -> bool:
 func owns_station(action: String,station: String) -> bool:
 	return {"register":"register","medical":"medical","take":"meal","eat":"safe_meal_table"}.get(action,"")==station or action=="bed" and station in BED_KEYS
 
+# Looking at a counter (2.5 m) and reaching across it are separate.
+# The left-click intercom still uses the wider sight range.
+func in_reach(p,station: String,range_limit: float=2.0) -> bool:
+	if station=="meal": range_limit=minf(range_limit,1.43)
+	return c.Reach.accessible(p,c.targets[station],range_limit)
+
+func reach_tip(station: String) -> String:
+	if in_reach(c.game.local_player,station): return ""
+	return {"register":"靠近接待台","medical":"靠近医务台","meal":"靠近配餐口","safe_meal_table":"靠近餐桌上的蓝餐垫"}.get(station,"走近床边")
+
+func offer(station: String,prompt: String) -> String:
+	var tip=reach_tip(station)
+	return prompt if tip.is_empty() else tip
+
 func operable(id: int,station: String,range_limit: float=2.0) -> bool:
 	if not enabled() or c.paused or c.failure or not c.game.players.has(id): return false
 	if token(id).length()!=64 or not c.targets.has(station): return false
 	if id!=1 and not c.ready_peers.has(id): return false
 	var p=c.game.players[id]
-	if station=="meal": range_limit=minf(range_limit,1.43)
 	if p.downed or p.captured or p.hidden or p.traversing or p.lift_riding or p.revive_target!=0 or p.health<=0: return false
-	return c.targets[station].is_visible_in_tree() and c.Reach.accessible(p,c.targets[station],range_limit)
+	return c.targets[station].is_visible_in_tree() and in_reach(p,station,range_limit)
 
 func handles(action: String) -> bool:
 	return enabled() and action in ["safe07","intake","sleep","wake"]
@@ -481,19 +494,18 @@ func station_hint(key: String) -> String:
 		return {"register":"核对腕带…","medical":"伸出手臂…","take":"接过热饭…","eat":"热气扑在脸上。"}[activity.action]
 	if key!="register" and not row.get("register",false): return "先到接待台登记"
 	if key not in ["register","medical"] and not row.get("medical",false): return "先到医务台找陈医生"
-	if key=="register" and Roll.pending(c.public): return "[ E ] 翻开昨晚的交班簿"
-	if key=="register": return "[ E ] 核对清单并签名" if not row.get("register",false) else ""
-	if key=="medical": return "[ E ] 接受陈医生检查" if not row.get("medical",false) else ""
-	if key=="meal" and not row.get("meal_taken",false) and not c.Reach.accessible(c.game.local_player,c.targets[key],1.43): return "靠近配餐口"
-	if key=="meal": return "[ E ] 接过碗和餐票" if not row.get("meal_taken",false) else ""
+	if key=="register" and Roll.pending(c.public): return offer(key,"[ E ] 翻开昨晚的交班簿")
+	if key=="register": return offer(key,"[ E ] 核对清单并签名") if not row.get("register",false) else ""
+	if key=="medical": return offer(key,"[ E ] 接受陈医生检查") if not row.get("medical",false) else ""
+	if key=="meal": return offer(key,"[ E ] 接过碗和餐票") if not row.get("meal_taken",false) else ""
 	if key=="safe_meal_table":
-		if row.get("meal",false): return "[ 左键 ] 在对面的碗上横放筷子" if can_mark(c.public,row) else ""
-		return "[ E ] 放下饭碗吃饭" if row.get("meal_taken",false) else "先到配餐台领饭"
+		if row.get("meal",false): return offer(key,"[ 左键 ] 在对面的碗上横放筷子") if can_mark(c.public,row) else ""
+		return offer(key,"[ E ] 放下饭碗吃饭") if row.get("meal_taken",false) else "先到配餐台领饭"
 	if key in BED_KEYS:
 		if BED_KEYS.find(key)!=int(row.get("bed",-1)): return "同伴的床"
 		if not row.get("meal",false): return "吃过热饭，再回床边休息"
 		if c.public.flags.get(room_for(int(row.bed))+"_open",false): return "先从里面关好寝室门"
-		return "[ Esc ] 起身" if row.get("ready",false) else "[ E ] 上床休息"
+		return "[ Esc ] 起身" if row.get("ready",false) else offer(key,"[ E ] 上床休息")
 	return ""
 
 func input(key: String,code: int) -> bool:
@@ -507,19 +519,24 @@ func input(key: String,code: int) -> bool:
 	if key=="safe_meal_table" and code in [KEY_E,MOUSE_BUTTON_LEFT]:
 		var row=live_row(c.game.multiplayer.get_unique_id())
 		if row.get("meal",false):
-			if code==MOUSE_BUTTON_LEFT and can_mark(c.public,row): c.request("safe07","rest_sticks",key)
+			if code==MOUSE_BUTTON_LEFT and can_mark(c.public,row):
+				var tip=reach_tip(key)
+				if tip.is_empty(): c.request("safe07","rest_sticks",key)
+				else: c.message(tip,2.,"activity")
 			return true
 	if code!=KEY_E: return false
-	if key=="register" and Roll.pending(c.public):
-		c.open_panel(Roll.KEY)
-		return true
 	var action={"register":"register","medical":"medical","meal":"take","safe_meal_table":"eat"}.get(key,"")
 	if key in BED_KEYS: action="bed"
 	if action.is_empty(): return false
 	var row=live_row(c.game.multiplayer.get_unique_id())
 	var completed={"register":"register","medical":"medical","take":"meal_taken"}.get(action,"")
-	if not completed.is_empty() and row.get(completed,false): return true
-	c.request("safe07",action,key); return true
+	var opening=key=="register" and Roll.pending(c.public)
+	if not opening and not completed.is_empty() and row.get(completed,false): return true
+	var tip=reach_tip(key)
+	if not tip.is_empty(): c.message(tip,2.,"activity")
+	elif opening: c.open_panel(Roll.KEY)
+	else: c.request("safe07",action,key)
+	return true
 
 func bowl() -> Node3D:
 	var root=Node3D.new()

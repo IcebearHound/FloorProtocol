@@ -54,6 +54,21 @@ func safe07_walk_anchor(label: String,at: Vector3) -> bool:
 		check(props.seal.is_visible_in_tree() and not props.reader.visible and c.safe07.hint("medical").is_empty(),"completed examination leaves only the cross on the wrist")
 		await capture_endpoint("checked-band")
 	if not await super.safe07_walk_anchor(label,at): return false
+	if label=="register" and "--counter-reach" in OS.get_cmdline_user_args():
+		# Back up along the real queue, stopping between sight and hand reach.
+		var counter=c.targets.register
+		var spot=c.map.to_global(at)
+		for i in 30:
+			var eye=spot+c.Reach.EYE_OFFSET
+			if eye.distance_to(c.Reach.nearest(counter,eye))>=2.18: break
+			spot+=Vector3.BACK*.05
+		if not await walk_line("outer registration queue",spot,false,.06): return false
+		await aim(counter)
+		if not check(c.aim()=="register" and not c.Reach.accessible(p,counter,2.),"see the clerk before reaching the paper"): return false
+		var prompt=c.safe07.hint("register")
+		if not check(prompt.contains("靠近接待台") and not prompt.contains("[ E ]"),"do not offer to sign from the queue"): return false
+		key(KEY_E); key(KEY_E,false); await step(3)
+		if not check(c.notice.text.contains("靠近接待台") and not c.safe07.work.has(p.peer_id) and not c.panel.visible,"E explains how to approach without starting paperwork"): return false
 	if label=="meal":
 		if not await walk_line("outer dining aisle beyond arm reach",c.map.to_global(Vector3(17.978,0,-16.65))): return false
 		c.request("safe07","take","meal")
