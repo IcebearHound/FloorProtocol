@@ -192,6 +192,9 @@ func present(hud):
 	if game.phase!="menu":
 		lobby(hud)
 		return
+	# Returning to the office retires the previous launch attempt, even
+	# if its ledger animation had not reached the 650 ms debounce.
+	props.rearm_entry()
 	preload("res://scripts/bloodlines_menu.gd").present(self,hud)
 
 func _label(parent: Control,text: String,at: Vector2,font_size: int,color: Color) -> Label:

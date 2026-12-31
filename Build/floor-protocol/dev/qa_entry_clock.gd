@@ -266,6 +266,13 @@ func run():
 		if not check(press(end) and game.quitting,"menu exit accepted"): finish(); return
 		report()
 		return
+	if "--retry-picker" in args:
+		if not check(not source.is_empty() and press(stage.buttons.new),"open the existing ledger"): finish(); return
+		if not check(await until(func():return game.hud.modal==game.hud.CAMPAIGN_OVERWRITE,30000),"picker opens before quick retry"): finish(); return
+		await RenderingServer.frame_post_draw
+		dismiss()
+		if not check(await until(func():return stage.room_interactive() and game.hud.modal.is_empty()),"close the ledger before retry"): finish(); return
+		await process_frame
 	if "--reenter" in args:
 		if not await choose(): finish(); return
 		if not check(await until(func():return loader.plate.cancel_button.is_visible_in_tree()),"curtain cancellable"): finish(); return

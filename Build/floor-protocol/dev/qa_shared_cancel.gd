@@ -26,6 +26,7 @@ func run():
 	var common=loader.script_job
 	game.pointer=MenuPointer.new(); game.pointer.game=game
 	await process_frame
+	var pressed_at=Time.get_ticks_msec()
 	if not check(press(game.menu_stage.buttons.new),"new game releases the background read delay"):
 		game.request_quit(); return
 	if common==null:
@@ -67,6 +68,9 @@ func run():
 		print("DETAIL_RECOVERY_FAILED failures=",failures.size())
 		game.request_quit(); return
 	if not check(press(game.menu_stage.buttons.new),"real Start after cancellation"):
+		game.request_quit(); return
+	print("DETAIL_RETRY elapsed_ms=",Time.get_ticks_msec()-pressed_at," action=",game.menu_stage.pending_action)
+	if not check(game.menu_stage.pending_action=="new","the second click reached the ledger, not just the button"):
 		game.request_quit(); return
 	deadline=Time.get_ticks_msec()+ENTRY_BUDGET_MS
 	while (game.phase!="playing" or loader.busy or loader.preloading or game.ui_block) and Time.get_ticks_msec()<deadline:

@@ -221,6 +221,7 @@ func open_modal(kind: String):
 
 func close_modal(capture_mouse: bool=true):
 	var was_open=not modal.is_empty()
+	if modal==CAMPAIGN_OVERWRITE and game.phase=="menu": game.menu_stage.props.rearm_entry()
 	if modal=="tape" and is_instance_valid(modal_controls):
 		modal_controls.get_node("ListeningRoom").close()
 	var television_open=modal=="cg" and is_instance_valid(game.menu_stage) and game.menu_stage.tv_gallery.active
