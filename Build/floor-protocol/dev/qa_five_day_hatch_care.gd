@@ -90,19 +90,38 @@ func run():
 	check(f.event=="D5-07" and h.state().latched and not f.injury.treated,"physical final latch reaches care with persistent untreated wound")
 	check(c.model.data.checkpoint.five_day.world.hatch_struggle.latched,"care checkpoint includes completed final latch")
 	if f.event!="D5-07": quit(1); return
-	await bedside("five_care_canvas","move:five_care_canvas")
+	var before_bleed=p.health
+	var wound=care.state()
+	care.update_wound(float(wound.get("bleed_in",60.))-.25)
+	check(is_equal_approx(p.health,before_bleed) and is_equal_approx(wound.bleed_in,.25),"no damage before the first blood loss")
+	var patient_token=c.member_tokens[1]
+	c.member_tokens.erase(1)
+	care.update_wound(15.)
+	check(is_equal_approx(p.health,before_bleed) and is_equal_approx(wound.bleed_in,.25),"offline time is not charged to anyone")
+	c.member_tokens[1]=patient_token
+	var saved_wound=JSON.parse_string(JSON.stringify(wound))
+	check(care.valid(saved_wound) and is_equal_approx(saved_wound.bleed_in,.25),"remaining bleed time survives a save round trip")
+	care.update_wound(.25)
+	check(is_equal_approx(p.health,before_bleed-4.) and wound.bleed_in==15.,"the first untreated interval costs the original patient four HP")
+	care.update_wound(15.)
+	check(is_equal_approx(p.health,before_bleed-8.),"persistent blood loss recurs once per interval")
+	await bedside("medical_surface","move:five_care_canvas")
 	await bedside("five_care_dirty","move:five_care_dirty")
 	check(care.state().clean and care.state().dirty_separated,"clean and dirty zones recorded through physical surface task")
 	await act_task("light","medical_lamp"); check(care.ready_light() and w.preparation.reserve.state().goods.battery==1,"fixed real light uses one spare cell and no radio cell")
 	await bedside("five_care_kit","case")
 	await bedside("medical_surface","move:five_medical_surface")
 	check(care.supplies.ready(),"the kit and clipped dressing reach the clean side together")
+	for detail in care.DETAILS:
+		face(detail)
+		check(c.targets[detail].collision_layer==0 and c.aim()==care.BENCH and "拆开医疗包" in w.hint(c.aim()),"tray wins even over "+detail)
 	await act_task("kit","medical_surface"); check(care.state().opened and not care.state().consumed,"sealed kit is staged before consumption")
 	await approach("medical_surface"); var before=care.state().duplicate(true); care.request(1,"dirty")
 	check(care.state()==before,"wrong material gives feedback without damage or consumption")
 	await held_task("dress","injured_player",150)
 	for i in 25: await step() # In-flight input expires before measuring pause.
-	var progress=float(f.holds.get("dress",{}).get("progress",0)); for i in 60: await step()
+	var progress=float(f.holds.get("dress",{}).get("progress",0))
+	for i in 60: await step()
 	check(progress>2 and progress<6 and is_equal_approx(float(f.holds.get("dress",{}).get("progress",0)),progress),"medical hold safely preserves progress when input expires")
 	if progress<=2: print("PRECISION_CARE_DIAG progress=",progress," aim=",c.aim()," held=",Input.is_physical_key_pressed(KEY_E)," panel=",c.panel.visible," talk=",c.actions.talking," target=",care.patient.global_position," pos=",p.position," phase=",f.holds.get("dress",{}).get("skill_check",{}).get("phase",""))
 	# Retired timing challenge packets cannot penalize interrupted work.
@@ -111,6 +130,10 @@ func run():
 	check(not held.has("skill_check") and is_equal_approx(float(held.get("progress",0)),progress) and not care.state().consumed and f.items.medical_kit and not f.injury.treated,"a stale timed check cannot lose dressing progress, spend the kit or skip care")
 	await held_task("dress","injured_player",440)
 	check(f.injury.treated and care.state().consumed and not f.items.medical_kit and not w.preparation.reserve.state().gear.medical_kit,"completed bandage consumes stored kit once and treats actual wound")
+	check(not care.state().has("bleed_in"),"the dressing immediately stops bleeding")
+	var treated_health=p.health
+	care.update_wound(60.)
+	check(p.health==treated_health and not care.state().has("bleed_in"),"completed treatment cannot restart the clock")
 	if not f.injury.treated:
 		print("CARE_FINISH_DIAG progress=",f.holds.get("dress",{}).get("progress",0)," phase=",f.holds.get("dress",{}).get("skill_check",{}).get("phase","")," aim=",c.aim()," pointer=",game.pointer.gameplay()," notice=",c.notice.text)
 		print("FIVE_DAY_HATCH_CARE_RESULT ",checks," checks ",failures.size()," failures"); game.return_menu(); game.queue_free(); await frames(6); quit(1); return

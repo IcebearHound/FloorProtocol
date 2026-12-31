@@ -64,7 +64,13 @@ func run():
 	check(c.input(key_event) and c.panel.visible and c.modal_key=="five_patient","normal R input opens actual care panel instead of collecting hidden options")
 	await frames()
 	var buttons=c.panel_body.find_children("*","Button",true,false)
-	check(buttons.any(func(b): return b.accessibility_name=="保留进度，将处理交给同伴"),"reachable patient panel presents explicit caregiver handoff")
+	check(not buttons.any(func(b): return b.accessibility_name=="保留进度，将处理交给同伴"),"injured player is not a handoff target")
+	game.roster[3]=game.roster[1].duplicate(true); game._spawn_player(3); c.member_tokens[3]="care-visual-relief".sha256_text()
+	var relief=game.players[3]; relief.set_physics_process(false); relief.set_process(false)
+	relief.position=patient.position+Vector3(0,0,.85)
+	await create_timer(.35).timeout
+	buttons=c.panel_body.find_children("*","Button",true,false)
+	check(buttons.any(func(b): return b.accessibility_name=="保留进度，将处理交给同伴"),"another nearby caregiver makes handoff available")
 	await capture_view("original-care-handoff-panel")
 	var progress=float(f.holds.dress.progress)
 	for button in buttons:

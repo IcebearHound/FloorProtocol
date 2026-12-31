@@ -286,9 +286,14 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("record"): return ["分配剩余电力","余电不够同时照明和维持监控。"]
 			if d.has("dress"): return ["记录伤情","卡上留给时间的那一格，\n填的是被咬的时刻。"]
 			var care=f.get("world",{}).get("medical_care",{})
+			if care.has("bleed_in"):
+				if int(f.get("injury",{}).get("actor",0))==0: return ["伤者离线","等伤者重新连接。"]
+				var warning="伤口未止血，%d 秒后失血。"%ceili(care.bleed_in)
+				if care.get("outside_voice",false): warning+="\n不要给门外的人开门。"
+				return ["处理前臂咬伤",warning]
 			if care.get("outside_voice",false): return ["照顾伤者","门外的人也在问「伤哪儿了」。\n门不用开。"]
 			if care.get("guidance","")=="card": return ["处理前臂咬伤","医疗包里那张图示卡，\n现在用得上了。"]
-			return ["处理前臂咬伤","守住了盖板，手臂却被咬伤。\n林护士给的医疗包就在手边。"]
+			return ["处理前臂咬伤","医疗包和密封敷料在\n洗衣机右侧的储备箱盖上。"]
 		"E-01":
 			if d.has("sign"): return ["全员过桥","桥面有水，先扶稳。\n人和工具箱都得过到对岸。"]
 			if d.has("steps"): return ["找对岔路","看井下带回的铭牌拓印，\n找到相同的路段编号。"]

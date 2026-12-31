@@ -10,6 +10,31 @@ var data: Dictionary
 var switches=[]
 var elapsed=0.0
 
+static func directions(owner,s: Dictionary,peer: int) -> Array:
+	var layout=s.get("supplies",{})
+	var stock=Supply.pickup(layout)
+	if not s.get("opened",false):
+		var held=owner.supplies.carried(Identity.token(owner.c,peer),layout) if not layout.is_empty() else ""
+		if held=="dirty_canvas": return ["把脏帆布放进红筐。","医疗用品放在绿灯下的急救台上。"]
+		if held in ["medical_kit","dressing"]:
+			var goods="医疗包和密封敷料" if layout.dressing.mode=="clipped" else str(Supply.NAMES[held])
+			return ["你拿着"+goods,"对准绿灯下的急救台，按 E 放下。" if s.clean else "等脏帆布收走后再放到急救台上。"]
+		if not stock.is_empty():
+			var take="对准白色急救箱按 E，两样一起拿。" if Supply.together(layout) else "对准"+str(stock.goods)+"按 E 拿起。"
+			return [str(stock.goods)+"在洗衣机右侧的储备箱盖上",take]
+		for item in ["medical_kit","dressing"]:
+			if layout.get(item,{}).get("mode")=="held":
+				var goods="医疗包和密封敷料" if layout.dressing.mode=="clipped" else str(Supply.NAMES[item])
+				return ["队友拿着"+goods,"等队友把用品放到急救台上。"]
+		return ["医疗包和密封敷料已放好","照亮台面后，对准急救台按 E 拆包。"]
+	if not s.get("consumed",false):
+		var turn=owner.dressing_turn()
+		if turn.needs_helper: return ["请队友包扎你的前臂","靠近队友，保持手臂不动。"]
+		if turn.waiting: return [turn.who+"正在包扎","等队友缠好绷带，或接手继续。"]
+		return ["医疗包已打开","低头对准前臂，按住 E 包扎。" if turn.patient else "靠近伤员，对准前臂按住 E 包扎。"]
+	if s.get("record",{}).is_empty(): return ["伤口已包扎","在急救台按 E 拿卡，再按 E 填写。"]
+	return ["伤情已记录","天亮时把记录交给接诊人员。"]
+
 static func read(owner,station: String) -> Dictionary:
 	var chapter=owner.c
 	var f=chapter.public.five_day
@@ -38,6 +63,11 @@ static func read(owner,station: String) -> Dictionary:
 		d.seconds=seconds
 		d.fixed=lamp
 		if low: d.controls.append(["换电池","battery","medical_surface","用一节储备电池补充手电"])
+		var mounted=s.get("mounted_flashlight",{})
+		if mounted.get("mounted",false) and mounted.token==Identity.token(chapter,peer):
+			d.controls.append(["取回手电","fix_light","medical_lamp"])
+		elif not lamp and f.done.has("surface"):
+			d.controls.append(["固定手电","fix_light","medical_lamp"])
 	elif station=="five_patient":
 		var hold=f.holds.get("dress",{})
 		var treated=f.injury.get("treated",false)
@@ -57,6 +87,7 @@ static func read(owner,station: String) -> Dictionary:
 			else:
 				if bottles>0 and owner.bottle_in_hand(): d.controls.append(["用一瓶水","give_water","injured_player"])
 				d.controls.append(["靠墙坐稳" if int(f.injury.get("actor",0))==peer else "扶稳同伴","settle","injured_player"])
+		elif not treated and s.has("bleed_in"): d.rows.append(["未止血","%d 秒后失血"%ceili(s.bleed_in)])
 		else: d.rows.append(["伤情记录","已填" if not record.is_empty() else "待填"])
 	elif station=="five_medical_card" and not record.is_empty():
 		d.title="伤情记录"
@@ -64,15 +95,21 @@ static func read(owner,station: String) -> Dictionary:
 	else:
 		var nurse=s.get("guidance","")=="nurse"
 		d.title="林护士  /  通话中" if nurse else "医院图示卡"
-		d.steps=[s.get("dirty_separated",false),s.get("opened",false),not record.is_empty()]
+		d.steps=[s.get("dirty_separated",false),s.get("consumed",false),not record.is_empty()]
+		d.middle="包扎前臂" if s.get("opened",false) else "拆开医疗包" if owner.bench_action().value=="kit" else "备齐用品"
+		d.directions=directions(owner,s,peer)
+		d.bleed=ceili(float(s.get("bleed_in",0))) if int(f.injury.get("actor",0))>0 else 0
 		d.rows=[["洁净一侧","医疗包　密封敷料　饮水"],["隔离一侧","污染帆布"],["手电","还未固定" if not lamp else "电量不足" if low else "照明稳定"]]
-		if nurse: d.controls.append(["翻开图示卡","guidance_card","medical_surface","通话中断，改用已带回的图示卡"])
-		if low and station=="five_medical_surface": d.controls.append(["换电池","battery","medical_surface","用一节储备电池补充手电"])
+		if station==Supply.BENCH: d.controls.append(["手电","panel","five_medical_lamp"])
+		if not record.is_empty():
+			d.controls.append(["记录","panel","five_medical_card"])
+			d.controls.append(["分电器","panel","five_medical_power"])
+		elif nurse: d.controls.append(["翻开图示卡","guidance_card","medical_surface","通话中断，改用已带回的图示卡"])
 	return d
 
 func open(owner,station: String):
 	care=owner; key=station
-	mount(care.c,336 if key=="five_medical_power" else 266 if key=="five_medical_lamp" else 320)
+	mount(care.c,336 if key=="five_medical_power" else 266 if key=="five_medical_lamp" else 354 if key in [Supply.BENCH,"five_medical_card"] else 320)
 	if key=="five_medical_power":
 		for i in 2:
 			var b=Button.new()
@@ -115,6 +152,8 @@ func refresh():
 	queue_redraw()
 
 func use(spec: Array):
+	if spec[1]=="panel":
+		c.open_panel(spec[2]); return
 	if spec[1] in ["guidance_card","battery"]:
 		c.request("five_medical",spec[1],spec[2])
 		return
@@ -163,7 +202,8 @@ func _draw():
 
 func draw_guide():
 	# Same symbols as the original sheet collected from the nurse.
-	tag(data.title,"A - 02")
+	tag("急救台   /   "+str(data.title),"%d s"%data.bleed if data.bleed>0 else "A - 02")
+	if data.bleed>0: word(0,52,"距下次失血",16,SEAL,size.x-79,HORIZONTAL_ALIGNMENT_RIGHT)
 	var at=Vector2(78,87); var width=size.x-at.x-25
 	var source=preload("res://scripts/campaign/five_day_medical_card.gd").prepare_diagram()
 	draw_texture_rect_region(source,Rect2(at,Vector2(width,144)),Rect2(0,101,900,278))
@@ -172,12 +212,14 @@ func draw_guide():
 		var x=at.x+span*i; var done=data.steps[i]
 		var cur=not done and (i==0 or data.steps[i-1])
 		rule(x+2,229,span-4,Color("267165") if done else SEAL if cur else Color("958c77"),5)
-		word(x,266,["脏布进红筐","拆开密封袋","填好记录卡"][i],20,SEAL if cur else PEN,span,HORIZONTAL_ALIGNMENT_CENTER)
+		word(x,266,["脏布进红筐",data.middle,"填好记录卡"][i],20,SEAL if cur else PEN,span,HORIZONTAL_ALIGNMENT_CENTER)
 		if done:
 			var mark=Vector2(x+span-29,108)
 			draw_circle(mark,16,Color("286155"),true,-1,true)
 			draw_polyline(PackedVector2Array([mark+Vector2(-8,0),mark+Vector2(-2,6),mark+Vector2(9,-6)]),Color.WHITE,3,true)
-	word(at.x,300,"绿灯下放医疗包和敷料   /   "+str(data.rows[2][1]),17,Color("534937"))
+	word(at.x,302,data.directions[0],19,PEN,width)
+	word(at.x,333,data.directions[1],17,Color("534937"),width-102)
+	word(at.x,333,data.rows[2][1],17,Color("534937"),width,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func draw_wrist():
 	var record=key=="five_medical_card"

@@ -90,7 +90,7 @@ func supply_model(item: String) -> Node3D:
 		_:return preload("res://scripts/campaign/five_day_assets.gd").instantiate("canvas")
 
 func aim(care,p,key):
-	var at=care.c.targets[key].global_position-(p.global_position+Vector3.UP*1.64)
+	var at=care.c.targets[care.supplies.pickup_target(key)].global_position-(p.global_position+Vector3.UP*1.64)
 	p.yaw=atan2(-at.x,-at.z); p.pitch=atan2(at.y,Vector2(at.x,at.z).length())
 
 func reach(care,p,key,pair: bool=false):
@@ -191,6 +191,10 @@ func run():
 	check(s.lamp_fixed and s.light_seconds==1200 and w.c.model.data.supplies.battery==battery-1 and care.ready_light(1),"ordinary lamp fixation restores solo-ready light and spends original battery once")
 	care.request(1,"fix_light")
 	check(w.c.model.data.supplies.battery==battery-1,"repeat fixation cannot spend second battery")
+	check(not care.guard("dress",1).is_empty() and care.guard("dress",2).is_empty(),"lit and supplied: only the teammate may dress a multiplayer wound")
+	w.c.game.players.erase(2)
+	check(care.guard("dress",1).is_empty(),"sole remaining patient can finish the wound")
+	w.c.game.players[2]=light
 	check(Care.beam_geometry(Vector3(0,1,1),Vector3.FORWARD,Vector3(0,1,0)) and not Care.beam_geometry(Vector3(0,1,4),Vector3.FORWARD,Vector3(0,1,0)),"care beam respects actual bedside distance")
 	for item in Supplies.KEYS:
 		var object=supply_model(item); root.add_child(object); care.models[item]=object; care.supplies.resting_bases[item]=object.basis

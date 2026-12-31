@@ -7,6 +7,7 @@ const Motion=preload("res://scripts/actor_motion.gd")
 const Identity=preload("res://scripts/campaign/five_day_care_identity.gd")
 const KEYS={"medical_kit":"five_care_kit","dressing":"five_care_dressing","water":"five_care_water","dirty_canvas":"five_care_canvas"}
 const NAMES={"medical_kit":"密封医疗包","dressing":"密封敷料","water":"饮水","dirty_canvas":"污染帆布"}
+const BENCH="five_medical_surface"
 var _care: WeakRef
 var care:
 	get: return _care.get_ref() if _care else null
@@ -136,6 +137,19 @@ func ready() -> bool:
 static func together(layout: Dictionary) -> bool:
 	return layout.get("medical_kit",{}).get("mode")=="stock" and layout.get("dressing",{}).get("mode")=="stock"
 
+static func pickup(layout: Dictionary) -> Dictionary:
+	for item in ["medical_kit","dressing"]:
+		if layout.get(item,{}).get("mode")=="stock":
+			var goods="医疗包和密封敷料" if together(layout) else str(NAMES[item])
+			return {"key":KEYS[item],"title":"从洗衣机右侧的储备箱盖上拿"+goods,"goods":goods}
+	return {}
+
+# The cloth and a staged bottle are handled at the same tray as the kit.
+# The bottle's return point, loose stock and isolation bin stay independent.
+func pickup_target(key: String) -> String:
+	if key==KEYS.dirty_canvas or (key==KEYS.water and state().water.mode=="clean"): return BENCH
+	return key
+
 func release_case(destination_mode: String):
 	if state().dressing.mode=="clipped": state().dressing.mode=destination_mode
 	if destination_mode=="stock":
@@ -145,7 +159,7 @@ func request(id: int,key: String,paired: bool=false):
 	var c=care.c; var f=c.model.data.five_day
 	if f.event!="D5-07": return
 	ensure()
-	var target=c.targets.get(key); var p=c.game.players.get(id)
+	var target=c.targets.get(pickup_target(key)); var p=c.game.players.get(id)
 	if not is_instance_valid(p) or not is_instance_valid(target) or p.downed or p.hidden or p.traversing or not c.Reach.accessible(p,target): return
 	var token=str(c.member_tokens.get(id,"")); var held=carried(token); var s=care.state()
 	if token.length()!=64: return
@@ -201,6 +215,8 @@ func input(event: InputEvent) -> bool:
 	if key==KEYS.medical_kit and together(layout) and carried(token,layout).is_empty():
 		care.c.request("five_medical","case" if code==KEY_E else "move:"+key); return true
 	if code!=KEY_E: return false
+	if key==BENCH and carried(token,layout)=="dirty_canvas":
+		care.c.request("five_medical","move:"+KEYS.dirty_canvas); return true
 	if key in KEYS.values() or key=="five_care_dirty" or key=="five_medical_surface" and not carried(token,layout).is_empty():
 		care.c.request("five_medical","move:"+key); return true
 	return false
@@ -208,6 +224,7 @@ func hint(key: String) -> String:
 	if care.c.public.five_day.event!="D5-07": return ""
 	var layout=care.c.public.five_day.world.get("medical_care",{}).get("supplies",{})
 	var held=carried(Identity.token(care.c,care.c.game.local_player.peer_id),layout)
+	if key==BENCH and held=="dirty_canvas": return "[ E ] 放回脏帆布"
 	if not held.is_empty() and key==KEYS[held]: return "[ E ] 放回"+NAMES[held]
 	if not held.is_empty():
 		if not destination(held,key,care.c.public.five_day.world.get("medical_care",{}).get("clean",false)):
@@ -222,11 +239,7 @@ func hint(key: String) -> String:
 		if layout.get(item,{}).get("mode","")=="held": return "同伴拿着"+NAMES[item]
 		if item=="medical_kit" and together(layout): return "[ E ] 连敷料一起拿   [ 左键 ] 只拿医疗包"
 		return "[ E ] 拿起"+NAMES[item]
-	if key=="five_medical_surface":
-		var s=care.c.public.five_day.world.medical_care
-		if not s.clean: return "等同伴清出台面" if layout.dirty_canvas.mode=="held" else "先拿开脏帆布"
-		if not s.opened and (layout.medical_kit.mode!="clean" or layout.dressing.mode!="clean"):
-			return "[ 左键 ] 检查台面"
+	if key==BENCH: return care.bench_hint()
 	if key=="five_care_dirty": return "隔离筐"
 	return ""
 func tick():
@@ -282,9 +295,6 @@ func visuals():
 	if kit_open!=last_opening:
 		preload("res://scripts/campaign/field_clinic.gd").open_to(care.models.medical_kit,kit_open)
 		last_opening=kit_open
-	# Once care is possible, the bottle that was staged on the washer can
-	# be picked up again without enabling rays for the other staged props.
-	var water_pickup=active and not s.get("comfort",false) and layout.get("water",{}).get("mode","")=="clean" and care.comfort_ready(care.c.public)
 	for item in KEYS:
 		var model=care.models.get(item); var row=layout.get(item,{"mode":"stock","holder":""})
 		if not is_instance_valid(model): continue
@@ -329,13 +339,10 @@ func visuals():
 			if item=="medical_kit" and row.mode=="clean": pose.basis=Basis(Vector3.UP,PI/2)*pose.basis
 			if row.mode=="dirty": pose.basis=pose.basis.scaled(Vector3.ONE*folded_scale)
 			if model.transform!=pose: model.transform=pose
-		# Held items return to their stock footprint. Only a staged bottle
-		# offers a second pickup on the washer; the tray owns the opened case.
-		if item=="water" and boxes.has(item):
-			var at: Vector3=(clean_points[item] if row.mode=="clean" else homes[item])+boxes[item].get_center()
-			if target.position!=at: target.position=at
-		var selectable=model.visible and (row.mode=="stock" or item=="water" and water_pickup)
-		target.collision_layer=4 if selectable or returning or row.mode=="held" and care.c.game.authority else 0
+		# The stock hit stays on the lid. Staged water and cloth use the bench.
+		var selectable=model.visible and row.mode=="stock"
+		var at_stock=selectable or returning or row.mode=="held" and care.c.game.authority
+		target.collision_layer=4 if item!="dirty_canvas" and at_stock else 0
 	care.c.targets.five_care_dirty.collision_layer=4 if active and not s.get("dirty_separated",false) else 0
 func restore():
 	stored=false; last_opening=-1.

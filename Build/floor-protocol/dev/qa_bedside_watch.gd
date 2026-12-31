@@ -21,15 +21,19 @@ func inspect_bench(care) -> bool:
 	var stock=c.five_day.preparation.reserve.locker
 	var label=stock.get_node("InventoryPlate")
 	if not check(is_equal_approx(stock.to_local(c.targets.five_lower_stock.global_position).x,label.position.x),"stock aim is on the clear enamel, not on a supply"): return false
+	for key in care.DETAILS:
+		if not check(c.targets[key].collision_layer==0,"detail shares the bench without stealing the ray: "+key): return false
 	for item in care.supplies.KEYS:
 		if care.supplies.state()[item].mode!="stock": continue
 		var model=care.models[item]
 		if not model.visible: continue
 		var b=care.supplies.mesh_bounds(model)
 		var area=c.targets[care.supplies.KEYS[item]]
-		if not check(area.position.is_equal_approx(b.get_center()) and area.collision_layer==4,"pickup ray crosses the actual mesh centre: "+item): return false
+		if not check(area.position.is_equal_approx(b.get_center()) and area.collision_layer==(0 if item=="dirty_canvas" else 4),"stock centre and pickup layer: "+item): return false
 		if item=="dirty_canvas":
-			if not check(absf(b.position.y-care.lamp_support.end.y-.004)<.002,"dirty cloth rests on the shallow tray"): return false
+			var hit=c.targets[care.BENCH].get_child(0)
+			var inside=hit.to_local(care.w.root.to_global(b.get_center())).abs()
+			if not check(inside.x<hit.shape.size.x*.5 and inside.z<hit.shape.size.z*.5 and absf(b.position.y-care.lamp_support.end.y-.004)<.002,"dirty cloth rests on the shared bench"): return false
 		elif not check(b.end.x<stock.position.x+label.position.x-label.mesh.size.x*.5 and absf(b.position.y-stock.position.y-stock.LID)<.005,"stocked prop clears all three windows and rests on the lid: "+item): return false
 	var props=care.fittings
 	if not check(props.plate_hits.size()==2 and props.plate_hits.keys().all(func(hit): return not hit.disabled and hit.global_position.is_equal_approx(props.plate_hits[hit])),"both shelf faces share the devices' approach and ray"): return false
@@ -52,11 +56,11 @@ func aim(target: Node3D):
 	await super.aim(target)
 	var name=c.aim()
 	match name:
-		"five_care_canvas": await capture_endpoint("contamination")
 		"five_care_dirty": await capture_endpoint("isolate")
 		"five_care_kit": await capture_endpoint("kit")
 		"five_medical_surface":
-			if p.inventory.equipped=="care_dressing": await capture_endpoint("place-dressing")
+			if not c.five_day.medical_care.state().clean: await capture_endpoint("contamination")
+			elif p.inventory.equipped=="care_dressing": await capture_endpoint("place-dressing")
 			elif p.inventory.equipped=="care_water": await capture_endpoint("place-water")
 			elif p.inventory.equipped=="care_kit": await capture_endpoint("place-case")
 			elif c.five_day.medical_care.state().lamp_fixed: await capture_endpoint("lit-surface")
@@ -103,9 +107,11 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(p.inventory.equipped!="medical_card" and owned.get("medical_card",0)==0 and owned.get("medical_record",0)==1 and not c.public.five_day.world.reserve.gear.has("medical_card"),"one original sheet becomes exactly one departure record"): return false
 		var care=c.five_day.medical_care
 		if not check(not care.models.card.visible and care.fittings.find_child("RecordClipboard",true,false).is_visible_in_tree(),"signed original travels in the bag; the actual writing board remains"): return false
-		await aim(c.targets.five_medical_card)
+		await aim(c.targets.five_medical_surface)
 		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(4)
-		if not check(c.panel.visible and c.modal_key=="five_medical_card","左键 inspects the actual signed injury record"): return false
+		if not check(c.panel.visible and c.modal_key=="five_medical_surface","left click opens the shared bench menu"): return false
+		if not await actual_button("记录"): return false
+		if not check(c.panel.visible and c.modal_key=="five_medical_card","bench shows the actual signed injury record"): return false
 		await capture_endpoint("record-signed")
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
 	return true

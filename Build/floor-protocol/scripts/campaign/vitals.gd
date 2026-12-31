@@ -64,6 +64,15 @@ func damage(p,amount: float,visitor: String="",hit: Dictionary={}) -> bool:
 	c.model.save_game()
 	return true
 
+# Blood loss is not another attack: don't interrupt the wrap or replay the bite.
+func bleed(p,amount: float) -> float:
+	if not c.game.authority or p.downed or p.captured or p.health<=1. or amount<=0.: return 0.
+	var loss=minf(amount,p.health-1.)
+	p.health-=loss
+	remember(p)
+	c.model.save_game()
+	return loss
+
 # WalkingWake saves all contacts in the tick together with the claimed flag.
 func procession_contact(p) -> bool:
 	return _damage(p,clampf(p.health-1.,0.,12.),"",{"kind":"procession"})
@@ -128,6 +137,9 @@ func deprivation_tick(delta: float):
 		# snapshot and autosave carry both changes without a save per frame.
 		if change>0.0:
 			if p.health<=0.0 or p.hurt_until>now: continue
+			# Full rations would heal faster than an open bite loses health.
+			var f=c.model.data.get("five_day",{})
+			if f.get("event","")=="D5-07" and f.injury.get("token","")==c.member_tokens.get(p.peer_id,"!") and not f.injury.get("treated",false): continue
 			var limit=p.max_health()
 			if p.health>=limit: continue
 			p.health=minf(limit,p.health+change)

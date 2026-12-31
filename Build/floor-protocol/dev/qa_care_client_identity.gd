@@ -26,23 +26,48 @@ func check_bedside_turns(w,care,p,remote,local_token,remote_token):
 	s.clean=false; s.dirty_separated=false
 	s.supplies={}
 	for item in Supplies.KEYS: s.supplies[item]={"mode":"stock","holder":""}
-	check(care.next_step().key=="five_care_canvas","patient starts on the case, partner takes the canvas")
+	check(care.next_step().key==Care.BENCH and care.bench_action().value=="move:five_care_canvas","the washer is the single cloth pickup point")
+	var face=preload("res://scripts/campaign/care_face.gd")
+	var guide=face.read(care,Care.BENCH)
+	check("右侧的储备箱盖" in guide.directions[0] and "白色急救箱" in guide.directions[1],"the card points to the lid, not the storage menu")
 	s.supplies.dirty_canvas={"mode":"held","holder":remote_token}
-	check(care.next_step().key=="five_care_kit","patient takes the other job, partner can lift case now")
+	check(care.next_step().key=="five_care_kit" and "储备箱盖" in care.next_step().title,"patient takes the other job, partner can lift case now")
 	s.supplies.medical_kit={"mode":"held","holder":local_token}
 	check(care.next_step().key=="","case stays in hand while partner clears")
 	s.supplies.dirty_canvas={"mode":"stock","holder":""}
 	remote.downed=true
 	check(care.next_step().key=="five_care_kit","without free hands, return case and clear the canvas in solo order")
 	remote.downed=false
-	s.clean=true; s.dirty_separated=true; s.supplies=saved
+	s.clean=true; s.dirty_separated=true
+	s.supplies.dirty_canvas.mode="dirty"; s.supplies.medical_kit={"mode":"clean","holder":""}
+	var split=face.read(care,Care.BENCH).directions[0]
+	check("密封敷料" in split and "医疗包" not in split,"only the missing packet is still marked as stock")
+	s.supplies.dressing={"mode":"held","holder":remote_token}
+	check("队友" in face.read(care,Care.BENCH).directions[0],"no stale stock instruction during a transfer")
+	s.supplies.dressing={"mode":"clean","holder":""}
+	f.done.light=true; s.lamp_fixed=true; s.light_seconds=1200.
+	check(care.bench_action().value=="kit" and "拆开医疗包" in care.supplies.hint(Care.BENCH),"lit tray offers opening, never flashlight retrieval")
+	w.c.aimed=Care.BENCH
+	var e=InputEventKey.new(); e.physical_keycode=KEY_E; e.pressed=true
+	check(care.input(e) and w.c.requests==[["five_act","D5-07/kit","medical_surface"]],"one E requests only kit opening")
+	w.c.requests.clear()
+	f.done.erase("light"); s.lamp_fixed=false; s.light_seconds=0.; s.supplies=saved
 	f.holds.dress={"progress":1.5,"actor":p.peer_id}
-	check(care.dressing_turn().handoff,"nearby patient can take over")
-	remote.position.x=2.1
+	check(not care.dressing_turn().handoff,"a patient is not a spare caregiver")
+	var other=Player.new(); other.peer_id=37; root.add_child(other); other.position=remote.position
+	w.c.game.players[37]=other
+	check(care.dressing_turn().handoff,"a third, nearby player can take over")
+	other.position.x=3.1
 	check(not care.dressing_turn().handoff,"no unreachable handoff")
-	remote.position.x=1.
+	f.holds.dress.actor=37
+	check(care.dressing_turn().waiting,"another caregiver owns the ongoing treatment")
+	w.c.game.players.erase(37); other.queue_free()
 	f.holds.dress.actor=remote.peer_id
-	check(care.dressing_turn().waiting,"cannot take a live turn")
+	check(care.dressing_turn().offered,"an old solo hold becomes available to the new helper")
+	w.c.game.local_player=remote
+	f.done.kit=true; w.c.aimed="five_patient"
+	check(care.dressing_turn().needs_helper and care.input(e) and w.c.requests.is_empty(),"patient cannot send a new self-wrap through the normal E path")
+	w.c.game.local_player=p; f.done.erase("kit")
 	w.c.game.players.erase(remote.peer_id)
 	check(care.dressing_turn().offered and not care.dressing_turn().near,"offline patient cannot be replaced")
 	w.c.game.players[remote.peer_id]=remote

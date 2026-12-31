@@ -937,9 +937,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if event=="D5-07" and task_id=="record":
 		var physical_items=preload("res://scripts/campaign/physical_items.gd")
 		if OS.get_environment("FLOOR_PROTOCOL_CARE_DRAWER")!="1" and c.five_day.medical_care.wants_card():
-			if not await walk_target("card beside the lamp","five_medical_card",point("medical_card")): return false
-			await aim(c.targets.five_medical_card)
-			if not check(c.aim()=="five_medical_card","actual ray reaches the card beside the lamp"): return false
+			if not await walk_target("card on the first aid bench","five_medical_surface",point("medical_card")): return false
+			await aim(c.targets.five_medical_surface)
+			if not check(c.aim()=="five_medical_surface" and "拿起图示卡" in c.five_day.hint(c.aim()),"the bench offers the original card after treatment"): return false
 			key(KEY_E); key(KEY_E,false); await step(4)
 			if not check(p.inventory.equipped=="medical_card" and not c.panel.visible and not c.public.five_day.done.has("record") and not c.public.five_day.world.reserve.gear.get("medical_card",false),"E takes original card without opening storage or auto-writing"): return false
 			for i in 60:
@@ -1190,7 +1190,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if not check(index>=0 and index<4,"aim exposes task: "+event+"/"+task_id+" at "+aimed): return false
 	if event=="D5-07" and task.station=="bath_power":
 		var choices=tasks.map(func(row): return row.id)
-		if not check(aimed=="five_medical_power" and c.five_day.hint(aimed).contains("[ E ]") and "power_light" in choices and "power_camera" in choices,"one E target on the visible bedside switch exposes both power choices, not the tray"): return false
+		if not check(aimed=="five_medical_surface" and "分配剩余电力" in c.five_day.hint(aimed) and "power_light" in choices and "power_camera" in choices,"the bench offers both power choices after recording"): return false
 	var work_key=KEY_E
 	if event=="D4-01" and task_id=="camera":
 		work_key=MOUSE_BUTTON_LEFT
@@ -1997,7 +1997,7 @@ func prepare_medical_supplies() -> bool:
 		if not supplies.available(item): continue
 		var row=care.state().get("supplies",{}).get(item,{})
 		if row.get("mode","") in ["clean","dirty"]: continue
-		var target_key=str(supplies.KEYS[item]); var target=c.targets[target_key]
+		var target_key=supplies.pickup_target(supplies.KEYS[item]); var target=c.targets[target_key]
 		if row.get("mode","")!="held":
 			if not await walk_target("take original bedside "+item,target_key,c.five_day.approach(target_key)): return false
 			await aim(target)
@@ -3781,9 +3781,10 @@ func fifth_day_refuge_route():
 				# Both bedside placements and restored held items are real. Nobody
 				# drinks without reclaiming and equipping the original bottle.
 				if care.supplies.state().water.mode!="held":
-					if not await walk_target("original staged bedside water","five_care_water",point("medical_surface")): return
-					await aim(c.targets.five_care_water)
-					if not check(c.aim()=="five_care_water","normal ray reaches the same staged bottle"): return
+					var water_key=care.supplies.pickup_target("five_care_water")
+					if not await walk_target("original bedside water",water_key,point("medical_surface")): return
+					await aim(c.targets[water_key])
+					if not check(c.aim()==water_key and "拿起饮水" in c.five_day.hint(water_key),"the bench or reserve offers the same bottle"): return
 					key(KEY_E); key(KEY_E,false); await step(3)
 				if not check(care.supplies.state().water.holder==c.member_tokens[p.peer_id] and care.supplies.water_count(c.model.data)==bottles,"normal E restores original bottle custody without spending it twice"): return
 				if not await take_out_owned("care_water"): return

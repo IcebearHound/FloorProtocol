@@ -60,11 +60,11 @@ func play_scene():
 		var sensor=c.handbook.phone.camera_app
 		check(sensor.thermal_scene.prepared and sensor.source_roots[0]==c.map,"thermal scene on live map")
 	if not await join_at("spawn"): return
-	check(c.five_day.medical_care.next_step().key==("five_care_kit" if host else "five_care_canvas"),"separate first objectives")
+	check(c.five_day.medical_care.next_step().key==("five_care_kit" if host else "five_medical_surface"),"separate first objectives")
 	report("ready")
 	if not host:
 		if not await walk_line("past linen basket",c.ORIGIN+Vector3(-12.20,.47,-29.75)): return
-	if not await focus_on("five_care_kit" if host else "five_care_canvas"): return
+	if not await focus_on("five_care_kit" if host else "five_medical_surface"): return
 	if not host:
 		await step(26)
 		await shot("before-pickup")
@@ -87,8 +87,8 @@ func play_scene():
 		report("ready to set")
 		await take()
 	else:
-		if not await focus_on("five_medical_lamp"): return
-		await take()
+		if not await focus_on("five_medical_surface"): return
+		if not c.public.five_day.done.has("light"): await take()
 	if not await wait_for(func():return c.public.five_day.done.has("light") and care_state().supplies.medical_kit.mode=="clean","lit and staged",15.): return
 	if not await join_at("staged"): return
 	if not host:
@@ -104,35 +104,36 @@ func play_scene():
 		check(c.aim()=="five_patient" and not "背包" in c.prompt.text,"wrist instead of inventory")
 	await shot("arm")
 	if not await join_at("arm"): return
-	if host: key(KEY_E)
+	check((int(c.public.five_day.injury.actor)==p.peer_id)==host,"the host is the injured player")
+	if host: await take()
+	if not await join_at("self-attempt"): return
+	if not check(bandage().is_empty(),"injured host cannot start a multiplayer wrap"): return
+	if not await join_at("helper-ready"): return
+	if not host: key(KEY_E)
 	if not await wait_for(func():return float(bandage().get("progress",0))>1.5,"first wrap",10.): return
 	report("holding")
 	var card=c.interaction_indicator.current
 	check(c.interaction_indicator.wrap_cue.is_visible_in_tree() and not c.objective_hud.visible,"single cloth cue at wrist")
-	check(card.get("wrap",{}).get("handoff")==host and card.get("wrap",{}).get("waiting")==(not host),"only the caregiver can hand over")
+	check(not card.get("wrap",{}).get("handoff",true) and card.get("wrap",{}).get("waiting")==host,"only the guest wraps; no handoff to the patient")
 	if host:
 		var visuals=c.five_day.wound_visuals
-		check(is_instance_valid(visuals.press_arm) and visuals.press_arm.is_visible_in_tree(),"patient presses cloth with free hand")
+		check(visuals.press_amount==0. and card.wrap.needs_helper,"the injured host sees the teammate's progress without the self-wrap animation")
 	await shot("wrapping")
-	if host: key(KEY_E,false)
-	else: await take()
+	if not host: key(KEY_E,false)
 	if not await join_at("paused"):return
 	await step(30)
 	report("paused")
 	await shot("paused")
 	var saved=float(bandage().get("progress",0))
 	print("WARD partial=",saved)
-	if not check(saved>1.4 and int(bandage().get("actor",0))==1,"no early takeover"):return
-	if not await join_at("before-pass"):return
-	if host: await take(MOUSE_BUTTON_LEFT)
-	if not await wait_for(func():return bandage().get("released",false),"offered at bedside",9.):return
-	await step(12)
-	report("offered");await shot("offered")
-	check(c.interaction_indicator.current.get("wrap",{}).get("offered",false),"handoff on both HUDs")
-	check(is_equal_approx(saved,float(bandage().get("progress",0))),"release preserved exact progress")
-	if not await join_at("offered"):return
+	if not check(saved>1.4 and int(bandage().get("actor",0))!=1,"the guest owns the partial dressing"):return
+	if not await join_at("before-resume"):return
+	if host: await take()
+	if not await join_at("blocked"): return
+	check(is_equal_approx(saved,float(bandage().get("progress",0))),"the patient cannot advance or discard a paused dressing")
+	if not await join_at("resume"):return
 	if not host: key(KEY_E)
-	if not await wait_for(func():return int(bandage().get("actor",1))!=1 and float(bandage().get("progress",0))>saved+.35,"second player continues",10.): return
+	if not await wait_for(func():return int(bandage().get("actor",1))!=1 and float(bandage().get("progress",0))>saved+.35,"guest continues after interruption",10.): return
 	report("resumed"); await shot("resumed")
 	if not await wait_for(func():return c.public.five_day.done.has("dress"),"bandage finished",18.):return
 	if not host: key(KEY_E,false)
