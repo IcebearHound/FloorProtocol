@@ -231,8 +231,13 @@ func tasks(ch: int) -> Array:
 	if not s.get("reception_done",false): add_task(result,ch,"reception","核验来访者","现场核验证件与原始预约")
 	if not s.get("power_done",false) and not preload("res://scripts/campaign/safe07_fault.gd").on_grid(s):
 		for key in s.get("containers",{}):
-			if s.containers[key].items.get("fuse",0)>0: add_task(result,ch,key,"取回保险丝","供电必需 · 长按 E 搜索")
-		add_task(result,ch,"power","恢复主配电","先收集两枚保险丝" if not s.get("fuses_installed",false) and s.get("team_fuses",0)<2 else "现场校准备用回路")
+			if s.containers[key].items.get("fuse",0)>0:
+				var verb="按 E 开箱，选保险丝" if s.get("searched",{}).has(key) else "按住 E 拔出保险丝" if s.get("campaign_mode",false) and game.storage.sealed_fuse(key) else "按住 E 搜索"
+				add_task(result,ch,key,"取回保险丝",verb)
+		var fitted=int(s.get("fuses_inserted",0))
+		var missing=2-fitted-int(s.get("team_fuses",0))
+		var detail="还缺 %d 枚保险丝"%missing if missing>0 else "带保险丝的人装进 B 槽" if fitted else "带保险丝的人先装 A 再装 B"
+		add_task(result,ch,"power","恢复主配电","按灯窗图案拨开关" if s.get("fuses_installed",false) else detail)
 	if s.get("overheat",false): add_task(result,ch,"valve","排除回路过热","修复后终端耗电恢复正常")
 	for i in range(s.get("orders",[]).size()):
 		var job=s.orders[i]

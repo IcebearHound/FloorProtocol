@@ -203,16 +203,47 @@ func shelf_due(s: Dictionary,mark: String) -> bool:
 	# with the real ninth call and clock work, while still free to decide.
 	return mark=="desk" and not leaves.desk and Counterfoil.solved(s)
 
+# Until the breaker is live, a parked fuse blocks both ways out. Move only
+# the offline share of the carried stock, never a fitted or dropped tube.
+# Keep the searched flag: another player can already have the drawer open.
+func return_parked_fuses(s: Dictionary) -> bool:
+	var carried=int(s.get("team_fuses",0))
+	if carried<=0 or s.get("fuses_installed",false) or s.get("power_done",false): return false
+	var records=chapter.model.data.get("facility_players",{})
+	var online=chapter.member_tokens.values()
+	var missing=carried
+	for token in online:
+		missing-=int(records.get(token,{}).get("counts",{}).get("fuse",0))
+	if missing<=0: return false
+	# Prefer the two real racks. They double as storage after first use;
+	# if both are full, any other supply drawer can hold the same item.
+	var destinations=[]
+	for key in ["supply_6","supply_9"]+s.containers.keys():
+		if key in destinations or not s.containers.has(key): continue
+		var stock=s.containers[key].items
+		if stock.get("fuse",0)>0: continue
+		var used=0
+		for n in stock.values(): used+=int(n)
+		if used<game.storage.CAPACITY: destinations.append(key)
+		if destinations.size()>=missing: break
+	for token in records:
+		if online.has(token): continue
+		var row=records[token]
+		while row.get("counts",{}).get("fuse",0)>0 and not destinations.is_empty():
+			var drawer=s.containers[destinations.pop_front()]
+			drawer.items.fuse=1
+			drawer.revision+=1
+			row.counts.fuse-=1
+			if row.counts.fuse==0 and row.get("equipped")=="fuse": row.equipped="none"
+			s.team_fuses-=1
+	return s.team_fuses!=carried
+
 func checkpoint() -> bool:
 	if not can_write_rolling_checkpoint(): return false
 	# A failed disk write must not become a synchronous retry every tick.
 	var saving_task=task_pending
 	task_pending=false
 	if game.state.get("metro",{}).get("stage","floor")=="floor": Retry.record(game.state)
-	var snapshot=game.state.duplicate(false)
-	snapshot.erase("wristbands")
-	snapshot.erase("replacement")
-	chapter.model.data["facility_snapshot"]=Marshalls.raw_to_base64(var_to_bytes(snapshot))
 	chapter.model.data["facility_peers"]={}
 	for id in chapter.member_tokens:
 		if not game.players.has(id): continue
@@ -224,6 +255,11 @@ func checkpoint() -> bool:
 	if not live_departures.is_empty():
 		if not chapter.model.data.has("facility_players"): chapter.model.data.facility_players={}
 		for token in live_departures: chapter.model.data.facility_players[token]=live_departures[token]
+	return_parked_fuses(game.state)
+	var snapshot=game.state.duplicate(false)
+	snapshot.erase("wristbands")
+	snapshot.erase("replacement")
+	chapter.model.data["facility_snapshot"]=Marshalls.raw_to_base64(var_to_bytes(snapshot))
 	if not chapter.model.save_game():
 		if saving_task: game.hud.notify("任务已完成，但进度保存失败。请稍后再保存。",6)
 		return false
@@ -392,6 +428,10 @@ func restore() -> bool:
 	if bytes.size()>262144: return false
 	var saved=bytes_to_var(bytes)
 	if not saved is Dictionary or not game.ground.valid(saved) or not saved.get("campaign_mode",false) or not saved.has("monsters") or not saved.has("containers"): return false
+	# A saved carrier may not have joined this session. Keep the recovered
+	# drawer and parked bag together even if a member save precedes a tick.
+	if return_parked_fuses(saved):
+		chapter.model.data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(saved))
 	# Reloading the whole scene interrupts contact, not the chase. Otherwise
 	# a late autosave can knock the player down before the first input tick.
 	# A single peer rejoining a running shift must not reset anyone's grip.

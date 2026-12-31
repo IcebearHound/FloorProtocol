@@ -96,13 +96,25 @@ func fuse_steps(out: Array,s: Dictionary,p):
 	tubes.sort_custom(func(a,b): return p.position.distance_squared_to(game.world.targets[a].position)<p.position.distance_squared_to(game.world.targets[b].position))
 	for key in tubes:
 		var room=game.world.layout.at(game.world.targets[key].position).title
-		var detail="按住 E 拔出保险丝" if game.storage.sealed_fuse(key) else "按 E 存取" if s.searched.has(key) else "按住 E 搜索"
+		var detail="按住 E 拔出保险丝" if game.storage.sealed_fuse(key) else "按 E 开箱，选保险丝，再按 E 取出" if s.searched.has(key) else "按住 E 搜索"
 		add_task(out,key,"取保险丝 · "+room,false,detail,{"fuses":true,"title":"取保险丝","area":room,"detail":detail,"progress":"已备 %d/2"%ready})
 	if held>0:
 		add_task(out,"power","安装保险丝 · 备用配电室",false,"对准插座按 E 取出，再按 E 装入。",{"fuses":true,"title":"安装保险丝","area":"备用配电室","progress":"已装 %d/2"%inserted})
 	if held==0:
 		var label="去配电面板与同伴会合" if ready==2 else "查看配电面板"
-		add_task(out,"power",label,false,"需要两枚保险丝。已安装 %d / 2；你手上没有保险丝。"%inserted)
+		var detail="保险丝在同伴身上，请带着保险丝的人来装。" if ready==2 else "已装 %d / 2。你没带保险丝，对准配电柜按 E 查找。"%inserted
+		add_task(out,"power",label,false,detail)
+
+# E at an empty cabinet is an explicit request for directions. Follow the
+# real loose item or storage drawer, but never override an urgent rescue.
+func locate_fuse() -> String:
+	refresh()
+	for job in entries:
+		if job.key=="power" or not job.get("cue",{}).get("fuses",false): continue
+		track(job.key)
+		if selected=="rescue": return "先救回同伴，随后按指针找保险丝。"
+		return job.label+"。"+job.hint
+	return ""
 
 func choose_route(maintenance: bool):
 	# A compass preference, not a vote to move the team or a bypass of a relay.
@@ -131,7 +143,7 @@ func campaign_alternatives(out: Array,s: Dictionary):
 		var detail="沿备用维护道撤离。" if needs.is_empty() else "尚需"+"、".join(needs)+"。"
 		add_task(out,"campaign_service","备用维护路线",false,detail)
 	var stock=s.get("containers",{}).get("supply_campaign",{}).get("items",{})
-	if stock.values().any(func(amount): return int(amount)>0):
+	if not out.any(func(job): return job.key=="supply_campaign") and stock.values().any(func(amount): return int(amount)>0):
 		add_task(out,"supply_campaign","B-07 · 取回寄存物资",true)
 	if not s.get("campaign_help",false) and not s.get("campaign_neighbors",[]).is_empty():
 		add_task(out,"campaign_neighbor","同车邻居 · 联系后方支援",true,"请邻居争取接应时间，补充 B-07 的急救用品。")

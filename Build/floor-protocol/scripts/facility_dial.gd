@@ -79,13 +79,12 @@ static func clock(h,remaining: float):
 	Frame.dock(c)
 
 static func summary(h,job: Dictionary,ink: Color,incident:=false):
-	var brief=["七号梯 · 联锁跳脱","应急灯亮了，梯门没再开。"] if incident else Brief.for_job(job,h.game.state)
+	var brief=["七号梯停电了","去 B3 找两枚保险丝，接上备用电。"] if incident else Brief.for_job(job,h.game.state)
 	h.text(Vector2(129,52),brief[0],19,ink)
 	h.text(Vector2(129,79),brief[1],17,PAPER)
 
-# Preserve the real bearing and the map's detailed instructions. The first
-# automatic entry is a room observation, not a repair order. A deliberate
-# map selection or the first fuse picked up by either player takes priority.
+# Explain the trip only on the first automatic route. A deliberate map
+# selection or the first fuse picked up by either player takes priority.
 static func incident_lead(g,job: Dictionary) -> bool:
 	var s=g.state
 	return s.has("intake_arrival") and g.guidance.manual_target.is_empty() and not s.power_done \
@@ -243,7 +242,6 @@ static func draw(h,objective: String):
 	var ink=RED if job.key=="rescue" else MINT if job.key=="medical_station" else AMBER
 	var tubes=job.get("cue",{}).get("fuses",false) and not state.fuses_installed
 	var lead=incident_lead(g,job)
-	if lead: objective="应急备件 · "+job.cue.area
 	var c=h.canvas
 	var size=h.font.get_string_size(objective,HORIZONTAL_ALIGNMENT_LEFT,-1,21)
 	var right=roundf(132.+size.x)

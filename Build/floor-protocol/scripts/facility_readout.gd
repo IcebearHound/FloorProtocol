@@ -149,8 +149,12 @@ static func draw(h,key: String):
 	if key=="power":
 		if s.power_done or not g._near(p,key) or p.downed or preload("res://scripts/campaign/safe07_fault.gd").on_grid(s): return
 		if s.fuses_installed: Prompt.aim(h.canvas,"E","查看回路")
-		elif p.inventory.amount("fuse",p)>0 and not p.inventory.busy(p):
-			Prompt.aim(h.canvas,"E",Prompt.Caption.new("插入" if p.inventory.equipped=="fuse" else "拿出",p.inventory.NAMES.fuse),565.)
+		elif p.inventory.amount("fuse",p)>0:
+			if not p.inventory.busy(p): Prompt.aim(h.canvas,"E",Prompt.Caption.new("插入" if p.inventory.equipped=="fuse" else "拿出",p.inventory.NAMES.fuse),565.)
+		elif g.guidance.campaign_facility():
+			var needed=2-int(s.get("fuses_inserted",0))
+			if s.team_fuses>=needed: stamp(h,"保险丝在同伴手里，请同伴来装",GOLD)
+			else: Prompt.aim(h.canvas,"E","查找保险丝 · 还缺 %d 枚"%(needed-s.team_fuses))
 		return
 	var index=int(key.get_slice("_",2)); var job=s.orders[index]
 	if s.has("double_entry"):

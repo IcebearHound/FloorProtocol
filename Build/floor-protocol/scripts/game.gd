@@ -681,6 +681,9 @@ func _peer_disconnected(id):
 		var facility=campaign.facility_story
 		if campaign.enabled and not campaign.active and is_instance_valid(facility) and facility.should_keep_departure_live(id):
 			facility.keep_departure_live(id)
+		elif campaign.enabled and not campaign.active and is_instance_valid(facility) and facility.can_write_rolling_checkpoint():
+			# The post-removal checkpoint saves the bag and returned quest items together.
+			campaign.remember_member(id,false)
 		else: campaign.remember_member(id)
 	if is_instance_valid(campaign): campaign.member_tokens.erase(id)
 	if is_instance_valid(campaign) and campaign.enabled and not campaign.active and is_instance_valid(campaign.facility_story):

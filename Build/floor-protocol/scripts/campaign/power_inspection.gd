@@ -27,7 +27,11 @@ func begin():
 	var p=game.local_player
 	if active or not is_instance_valid(p) or not p.camera.current or not can_work(p): return
 	if game.state.power_done or preload("res://scripts/campaign/safe07_fault.gd").on_grid(game.state): return
-	if not game.state.fuses_installed and p.inventory.amount("fuse",p)<1: return
+	if not game.state.fuses_installed and p.inventory.amount("fuse",p)<1:
+		if game.guidance.campaign_facility():
+			var route=game.guidance.locate_fuse()
+			game.hud.notify(route if not route.is_empty() else "请带着保险丝的同伴来装，或让同伴把保险丝递给你。",4.)
+		return
 	prior=p.camera
 	active=true; hover=-1; exit_at=-1.
 	lens.make_current()
@@ -107,6 +111,12 @@ func input(event: InputEvent) -> bool:
 func cue(h):
 	var p=game.local_player
 	Prompt.paint(h.canvas,Vector2(59,808),"Esc","后退",false)
-	if not game.state.fuses_installed and p.inventory.amount("fuse",p)>0 and not p.inventory.busy(p):
+	var s=game.state
+	if s.fuses_installed and not s.power_done:
+		var tip="从左往右看上排灯窗，拨下方同图案的开关　%d / 3"%s.repair_step
+		if s.elapsed<s.repair_next:
+			tip="跳闸了，等灯条走完再从头拨" if s.repair_step==0 else "等灯条走完再拨下一路"
+		Prompt.Ribbon.paint(h.canvas,[["",tip]],824.)
+	elif not s.fuses_installed and p.inventory.amount("fuse",p)>0 and not p.inventory.busy(p):
 		var slot="A" if int(game.state.get("fuses_inserted",0))==0 else "B"
 		Prompt.aim(h.canvas,"E","装入 "+slot+" 槽" if p.inventory.equipped=="fuse" else "拿出保险丝",824.)

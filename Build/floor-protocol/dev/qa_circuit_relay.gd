@@ -51,9 +51,13 @@ func play_scene():
 	if not check(game.state.team_fuses==1 and p.inventory.amount("fuse",p)==(0 if host else 1),"only the installer pays"): return
 	if not await wait_for(func():return not host or p.camera.current,"first installer released",4.): return
 	if not await join_at("one"): return
-	if not host: await take()
-	if not await wait_for(func():return game.state.fuses_installed and panel.chute[1].visible and game.state.team_fuses==0,"B fitted by guest",5.): return
-	if host: await take()
+	if "--park-fuse" in OS.get_cmdline_user_args():
+		if not await recover_fuse(): return
+		hardware=game.field_devices; panel=hardware.cabinet
+	else:
+		if not host: await take()
+		if not await wait_for(func():return game.state.fuses_installed and panel.chute[1].visible and game.state.team_fuses==0,"B fitted by guest",5.): return
+		if host: await take()
 	if not await wait_for(func():return hardware.inspecting() and panel.inspection.lens.current,"both lenses active",4.): return
 	var glass=panel.inspection.lens
 	for actor in game.players.values():
@@ -76,3 +80,53 @@ func play_scene():
 	check(game.state.power_done and game.state.violations==0 and p.inventory.amount("fuse",p)==0,"no duplicate part, trip or lingering input mode")
 	if not await join_at("done"): return
 	await step(24 if host else 3)
+
+# With --park-fuse on both peers, leave the guest's cartridge in hand.
+# The host must be able to fit B alone. Rejoin before pulling the levers.
+func recover_fuse() -> bool:
+	var guest=game.players.keys().filter(func(id):return id!=1)[0]
+	if host:
+		var token=c.member_tokens[guest]
+		await take()
+		if not check(p.camera.current and game.hud.notice.contains("同伴") and game.state.team_fuses==1,"empty hand cannot spend the guest's tube"): return false
+		write("leave-with-tube")
+		if not await wait_for(func():return game.players.size()==1,"carrier disconnected",14.): return false
+		var disk=c.State.new()
+		if not check(disk.load_game(c.model.save_path),"read disconnect checkpoint"): return false
+		var s=bytes_to_var(Marshalls.base64_to_raw(disk.data.facility_snapshot))
+		var bag=disk.data.facility_players[token]
+		if not check(s.fuses_inserted==1 and s.team_fuses==0 and bag.counts.fuse==0 and bag.equipped!="fuse","A stays fitted, no parked duplicate"): return false
+		var sources=s.containers.keys().filter(func(k):return s.containers[k].items.get("fuse",0)>0)
+		if not check(sources.size()==1 and sources[0] in ["supply_6","supply_9"] and s.searched.has(sources[0]),"one original in a previously opened rack"): return false
+		var rack=sources[0]
+		game.guidance.refresh()
+		game.guidance.track("power")
+		await take()
+		if not check(game.guidance.selected==rack and p.camera.current and game.hud.notice.contains("开箱"),"E at the cabinet redirects to the live drawer"): return false
+		if not await stand_at([mark(rack)],rack): return false
+		await take()
+		if not await wait_for(func():return p.storage_key==rack and game.hud.backpack.visible,"open the searched rack",5.): return false
+		game.request_action("container_transfer","take:"+rack+":fuse:1")
+		if not await wait_for(func():return not game.hud.backpack.visible and game.storage.intent(p,rack).get("amount",0)==1,"select the returned fuse",5.): return false
+		await take()
+		if not await wait_for(func():return p.inventory.amount("fuse",p)==1 and not p.inventory.busy(p),"one physical withdrawal",5.): return false
+		if not await stand_at([mark("power",-.4)],"power"): return false
+		await take()
+		if not await wait_for(func():return p.inventory.equipped=="fuse" and not p.inventory.busy(p),"equip B",5.): return false
+		await take()
+		if not await wait_for(func():return game.state.fuses_installed and game.state.team_fuses==0,"B fitted before reconnect",5.): return false
+		write("both-fitted")
+		if not await wait_for(func():return game.players.size()==2 and not game.players.has(guest),"new peer id",165.): return false
+		if not await wait_for(func():return marked("guest-recovered"),"guest ready after reconnect",165.): return false
+	else:
+		if not await wait_for(func():return marked("leave-with-tube"),"host checked the empty slot",8.): return false
+		game.return_menu()
+		await game.campaign_loading.drain_requests()
+		if not await wait_for(func():return marked("both-fitted"),"host finished B",60.): return false
+		game.join_game("127.0.0.1:"+str(port))
+		if not await wait_for(ready,"guest returns to cabinet",155.): return false
+		p=game.local_player; game.pointer.engaged=true
+		await point_at(game.world.targets.power.area)
+		await take()
+	if not await join_at("recovered"): return false
+	return check(game.state.fuses_installed and game.state.team_fuses==0 and game.players.values().all(func(actor):return actor.inventory.amount("fuse",actor)==0),"no cartridge reappears on reconnect")

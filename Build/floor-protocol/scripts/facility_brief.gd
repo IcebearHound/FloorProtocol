@@ -7,7 +7,9 @@ static func for_job(job: Dictionary,s: Dictionary) -> Array:
 	if not s.get("campaign_mode",false) and not job.get("optional",false):
 		fuse_job=fuse_job or s.get("containers",{}).get(key,{}).get("items",{}).get("fuse",0)>0
 	if key=="power" or fuse_job:
-		if s.get("fuses_installed",false): return ["恢复供电","保险丝装好了，回路还没接通。"]
+		if s.get("fuses_installed",false): return ["恢复供电","保险丝装好了，按灯窗图案拨开关。"]
+		if key=="power" and s.get("campaign_mode",false) and int(s.get("team_fuses",0))+int(s.get("fuses_inserted",0))>=2:
+			return ["恢复供电","带保险丝的人来装，先 A 槽再 B 槽。" if not s.get("fuses_inserted",0) else "还差一枚，带保险丝的人装进 B 槽。"]
 		if s.get("fuses_inserted",0)==1: return ["恢复供电","还差一枚保险丝才能接通回路。"]
 		if s.get("campaign_mode",false) and preload("res://scripts/campaign/safe07_fault.gd").since_trip(s)>=0.:
 			return ["恢复供电","七号梯联锁跳脱，得接通备用电。"]
