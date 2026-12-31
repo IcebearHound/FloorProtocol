@@ -81,7 +81,10 @@ func submit(to: int,body: String,emoji: String,nonce: int):
 
 func route(sender: int,to: int,body: String,emoji: String,nonce: int):
 	if not c.enabled or c.game.phase!="playing" or not c.game.players.has(sender): return
-	if c.phone_power.docked(sender): reject(sender,"手机在充电座上，请先拿起。"); return
+	# Only sending requires the handset in hand. A powered device left
+	# behind can still receive messages for its owner.
+	var custody=c.phone_power.custody_hint(sender)
+	if not custody.is_empty(): reject(sender,custody); return
 	if not c.phone_power.online(sender): reject(sender,"手机网络不可用，请在设置中检查 Wi-Fi、蜂窝与低电量模式。"); return
 	if to!=0 and (not c.game.players.has(to) or to==sender): reject(sender,"该联系人已离线。"); return
 	if to!=0 and not c.phone_power.online(to): reject(sender,"对方手机当前离线。"); return

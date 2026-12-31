@@ -1790,7 +1790,8 @@ func _restore_checkpoint() -> bool:
 func _perform_action(id: int,action: String,value: String,station: String):
 	if enabled and game.authority and game.players.has(id) and (action in ["phone_buy","cart_checkout","delivery_send"] or (action=="five_phone" and station in ["phone","phone_shop"]) or (action=="five_delivery" and value.get_slice(":",0) in ["add","checkout","express","dispatch","cancel","callback"])):
 		phone_power.ensure(id)
-		if phone_power.docked(id): send_message(id,"手机在充电座上，请先拿起。"); return
+		var custody=phone_power.custody_hint(id)
+		if not custody.is_empty(): send_message(id,custody); return
 		var voice=(action=="five_phone" and station=="phone") or (action=="five_delivery" and value.get_slice(":",0)=="callback")
 		var connected=phone_power.voice_online(id) if voice else phone_power.online(id)
 		if not connected: send_message(id,"当前无法拨通。请检查手机电量并关闭飞行模式。" if voice else "手机离线。请连接已修好的 Wi-Fi，或使用已购买的蜂窝时长包。"); return

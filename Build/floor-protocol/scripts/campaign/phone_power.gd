@@ -36,15 +36,24 @@ func docked(id: int=0) -> bool:
 func dropped(id: int=0) -> bool:
  return state(id).get("on_ground")==("facility" if not c.active else c.map_kind)
 func carried(id: int=0) -> bool: return not docked(id) and not dropped(id)
+func custody_hint(id: int) -> String:
+ if dropped(id): return "手机已放下。对准它按 E 捡起。"
+ if docked(id): return "手机在充电座上，请先拿起。"
+ return ""
 func can_operate(id: int) -> bool:
  var p=c.game.players.get(id)
  # Vehicle seats share the traversal flag with ladders. Only a real seat
  # permits handheld use; this grants no access to nearby world objects.
- return is_instance_valid(p) and not p.downed and not p.hidden and (not p.traversing or c.rides.riders.has(id))
+ return carried(id) and is_instance_valid(p) and not p.downed and not p.hidden and (not p.traversing or c.rides.riders.has(id))
+func can_touch_pad(id: int,key: String) -> bool:
+ if not c.active or c.map_kind!="home" or not key.begins_with("charger_"): return false
+ var p=c.game.players.get(id)
+ if not is_instance_valid(p) or p.downed or p.hidden or p.captured or p.traversing or p.lift_riding: return false
+ var target=c.targets.get(key)
+ return is_instance_valid(target) and c.Reach.accessible(p,target,PICKUP_RANGE)
 func can_pickup(id: int=0) -> bool:
  if id==0: id=c.game.multiplayer.get_unique_id()
- var source=str(state(id).get("source",""))
- return docked(id) and c.game.players.has(id) and c.targets.has(source) and is_instance_valid(c.targets[source]) and c.Reach.accessible(c.game.players[id],c.targets[source],PICKUP_RANGE)
+ return docked(id) and can_touch_pad(id,str(state(id).source))
 func away_from_dock() -> bool:
  return docked() and not can_pickup()
 func level() -> float: return float(state().get("level",100))
@@ -59,9 +68,12 @@ func ensure(id: int) -> Dictionary:
  for key in DEFAULT_SETTINGS:
   if not s.settings.has(key): s.settings[key]=DEFAULT_SETTINGS[key]
  s.level=clampf(float(s.get("level",100)),0,100); s.bank_uses=clampi(int(s.get("bank_uses",0)),0,2)
- if not peers.has(id):
-  s.erase("rapid")
-  if str(s.get("source","")).begins_with("charger_"): s.source=""
+ # A checkpoint replaces the profile but can reuse the same peer number.
+ # Preserve its physical placement, never a live regulator or screen mode.
+ if not is_same(peers.get(id),s):
+  reset_regulator(s)
+  modes.erase(id)
+  if not peers.has(id) and str(s.get("source","")).begins_with("charger_"): s.source=""
  peers[id]=s
  return s
 func preference(key: String,id: int=0):
@@ -74,10 +86,24 @@ func voice_online(id: int=0) -> bool:
  return level_for(id)>0 and service_available() and not preference("airplane",id)
 func cellular_remaining(id: int=0) -> float: return maxf(0,float(state(id).get("cellular_seconds",0)))
 func cellular_in_use(id: int=0) -> bool: return cellular_online(id) and not wifi_online(id)
+# Leaving the phone on home Wi-Fi must not start spending cellular
+# minutes because the owner crossed the street (or vice versa).
+func radio_position(id: int) -> Vector3:
+ var p=c.game.players[id]
+ if docked(id):
+  var pad=c.targets.get(str(state(id).source))
+  return pad.global_position if is_instance_valid(pad) else Vector3.INF
+ if dropped(id):
+  var ground=c.game.ground
+  for row in ground.ledger(c.game.authority).get("ground",{}).values():
+   if row.item=="phone" and row.region==c.map_kind and ground.owns(p,row): return ground.position(row)
+  return Vector3.INF
+ return p.global_position
 func wifi_connected(id: int=0) -> bool:
  if id==0: id=c.game.multiplayer.get_unique_id()
  if not wireless_enabled(id) or not router_powered() or not c.Layout.active(c) or not c.game.players.has(id): return false
- var at=c.game.players[id].global_position
+ var at=radio_position(id)
+ if not at.is_finite(): return false
  # The attached garage has an indoor access point. A broken lens does
  # not disable Wi-Fi, nor does a backup battery restore the ISP.
  return c.Layout.contains_home(c,at) or (c.five_day.enabled() and c.five_day.preparation.boarding.garage_bounds.has_point(at))
@@ -85,7 +111,7 @@ func wireless_enabled(id: int=0) -> bool:
  return c.active and c.map_kind=="home" and level_for(id)>0 and preference("wifi",id) and not preference("airplane",id)
 func device_link(at: Vector3,radius: float,id: int=0) -> bool:
  if id==0: id=c.game.multiplayer.get_unique_id()
- return wireless_enabled(id) and c.game.players.has(id) and c.game.players[id].global_position.distance_to(at)<=radius
+ return carried(id) and wireless_enabled(id) and c.game.players.has(id) and c.game.players[id].global_position.distance_to(at)<=radius
 func router_powered() -> bool:
  var backup=c.public.get("five_day",{}).get("world",{}).get("preparation",{})
  return mains(c.public) or (backup.get("backup_connected",false) and float(backup.get("backup_seconds",0))>0 and not backup.get("care_camera_paused",false))
@@ -182,7 +208,7 @@ func dock_hint(key: String) -> String:
  if dropped(): return "先捡起手机"
  var source=str(state().get("source",""))
  var powered=chargers_powered(c.public)
- if not c.Reach.accessible(c.game.local_player,c.targets[key],PICKUP_RANGE): return "靠近床头充电座" if key!="charger_3" else "靠近充电座"
+ if not can_touch_pad(c.game.multiplayer.get_unique_id(),key): return "靠近床头充电座" if key!="charger_3" else "靠近充电座"
  if source==key:
   var label="已充满" if level()>=99.9 else ("充电中" if powered else "已停电")
   var pickup="[ E ] 拿回手机 · %s %d%%"%[label,shown_percent()]
@@ -226,7 +252,6 @@ func perform(id: int,action: String,value: String):
  if action in ["rapid_on","rapid_off"]:
   if str(s.get("source",""))!=value or not can_pickup(id): return
   if action=="rapid_on":
-   if c.game.players[id].hidden or c.game.players[id].captured: return
    if s.get("rapid",false) or rapid_limit(c.model.data,s)<float(s.level)+1.: return
    s["rapid"]=true
   elif not s.erase("rapid"): return
@@ -250,7 +275,7 @@ func perform(id: int,action: String,value: String):
    else:
     s.bank_uses-=1; s.source="bank"; message=""
  elif action=="dock":
-  if not c.targets.has(value) or not value.begins_with("charger_") or not c.Reach.accessible(c.game.players[id],c.targets[value],PICKUP_RANGE): return
+  if not can_touch_pad(id,value): return
   if s.get("source","")==value: s.source=""; message="已拿起手机。"
   elif not str(s.get("source","")).is_empty(): message="手机已连接其他电源。"
   elif not chargers_powered(c.model.data):
@@ -288,8 +313,20 @@ func advance(id: int,delta: float):
   s.source=""; source=""; reset_regulator(s)
  if source=="bank":
   s.level=minf(100,s.level+delta*BANK_RATE)
-  if s.level>=100: s.source=""
+  if s.level>=100: finish_bank(id,s)
  else: s.level=maxf(0,s.level-delta*drain_rate(id))
+
+func finish_bank(id: int,s: Dictionary):
+ s.source=""; net_clock=1.
+ # The second fill consumes the connected unit. Do not leave an empty
+ # grip suppressing E/T hints, or put it back in hand on reconnect.
+ if s.bank_uses>0 or facility_spares(id)>0: return
+ var hand=c.game.players[id].inventory
+ if hand.equipped=="powerbank": hand.equipped="none"
+ if not c.active: return
+ var saved=c.model.data.get("members",{}).get(c.member_tokens[id],{}).get("personal_inventory",{})
+ if saved.get("equipped","")=="powerbank": saved.equipped="none"
+
 func reset_regulator(s: Dictionary):
  # Send the cut-off frame even though the high-frequency pulse has ended.
  if s.erase("rapid"): net_clock=1.
@@ -298,8 +335,7 @@ func divert_power(id: int,s: Dictionary,delta: float):
  # The live reserve, not a replicated view, owns both sides of each
  # transfer. A second player in this tick only sees the unspent energy.
  var cap=rapid_limit(c.model.data,s)
- var p=c.game.players[id]
- if cap<=s.level or p.downed or p.hidden or p.captured or not can_pickup(id):
+ if cap<=s.level or not can_pickup(id):
   reset_regulator(s)
   return
  var cells=c.model.data.five_day.world.preparation
@@ -338,7 +374,9 @@ func _process(delta: float):
   if is_instance_valid(c.map) and c.map_kind=="home": world.build()
  var phone=c.handbook.phone
  var screen_open=c.modal_key=="handbook" and c.panel.visible and phone.needs_phone(c.handbook.page)
- if docked() and (phone.camera_app.live or phone.juxin.world_show or screen_open):
+ # A guest can raise a digital page between G and the drop receipt.
+ # Independent kit pages (including an owned paper map) stay open.
+ if not carried() and (phone.camera_app.live or phone.juxin.world_show or screen_open):
   phone.juxin.world_show=false; phone.juxin.showing_code=false; c.close_panel()
   screen_open=false
  var watching=screen_open and (c.handbook.page in ["monitor","spiderbot"] or c.handbook.page=="drone" and is_instance_valid(c.aircraft.screen.hud) and c.aircraft.screen.hud.live)

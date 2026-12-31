@@ -4,6 +4,7 @@ class Fixture:
  extends Node
  const Reach=preload("res://scripts/interaction_reach.gd")
  var enabled=true
+ var active=true
  var paused=false
  var failure=false
  var game
@@ -35,7 +36,10 @@ class Player:
  var downed=false
  var hidden=false
  var captured=false
+ var traversing=false
+ var lift_riding=false
  var inventory={"equipped":"powerbank"}
+ func carrying_cargo(): return false
 var role=""
 var c
 var power
@@ -112,7 +116,25 @@ func registered(label: String):
  power.publish()
  verify_boost.rpc(ids,initial)
  await commands_seen
+ check_final_fill(ids[1],ids[2])
  finish(failures)
+
+func check_final_fill(owner: int,other: int):
+ var phone=power.state(owner)
+ var player=c.game.players[owner]
+ var token=c.member_tokens[owner]
+ var saved={"equipped":"powerbank"}
+ c.model.data["members"]={token:{"personal_inventory":saved}}
+ var spare=preload("res://scripts/campaign/physical_items.gd").bag(c.model.data,c.member_tokens[other])
+ spare.powerbank=1; c.model.data.supplies.powerbank=1
+ phone.level=99.8; phone.source="bank"; phone.bank_uses=0
+ power.advance(owner,.2)
+ if phone.source!="" or phone.level!=100. or player.inventory.equipped!="none" or saved.equipped!="none": failures.append("last fill left a phantom connected pack")
+ if spare.powerbank!=1 or c.game.players[other].inventory.equipped!="powerbank": failures.append("another member's spare changed")
+ var full=power.state(other)
+ full.source="bank"; full.level=99.8; full.bank_uses=0
+ power.advance(other,.2)
+ if c.game.players[other].inventory.equipped!="powerbank" or spare.powerbank!=1: failures.append("the next sealed pack must stay available")
 @rpc("authority","call_remote","reliable")
 func configure(ids: Array):
  for id in ids:

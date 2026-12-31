@@ -62,6 +62,10 @@ func run():
 	check(is_equal_approx(prep.backup_seconds,before-40*(.3+.08*2+.08)),"finite backup loses exact router, two-camera and one-charging-phone load")
 	check(power.world.docks.charger_3.label.text=="充电中" and power.world.props.has(1),"physical charging label and handset prop show real active charging")
 	check(power.household_link() and not power.online() and power.cellular_remaining()==0,"recovered phone gets only night household LAN without purchased cellular Internet")
+	var by_pad=p.global_position
+	p.global_position+=Vector3(500,0,0)
+	check(power.household_link() and not power.can_operate(1) and not power.can_pickup(),"walking away neither takes the handset off its home LAN nor grants remote control")
+	p.global_position=by_pad
 	var funds=c.social.cents(); var orders=c.model.data.get("phone_orders",[]).size(); c.request("phone_buy","bread")
 	check(c.social.cents()==funds and c.model.data.get("phone_orders",[]).size()==orders,"backup charger and LAN cannot unlock Internet shopping")
 	prep.care_camera_paused=true; publish(); before=prep.backup_seconds; var level=phone.level; await advance(10)
@@ -94,6 +98,23 @@ func run():
 	check(phone.source=="charger_3","restored phone resumes charging only through real E interaction")
 	key(MOUSE_BUTTON_LEFT); await advance(.5)
 	check(phone.get("rapid",false),"a restored device can be switched back to rapid")
+	# A retry replaces the profile dictionary while retaining the peer id.
+	# Simulate that bind independently of the cold-load check above.
+	var rebound=phone.duplicate(true)
+	c.model.data.phone_profiles[c.member_tokens[1]]=rebound
+	phone=power.ensure(1)
+	check(is_same(phone,rebound) and phone.source=="charger_3" and not phone.get("rapid",false),"checkpoint rebind keeps the pad but disarms the live regulator")
+	key(MOUSE_BUTTON_LEFT)
+	check(phone.get("rapid",false),"the rebound profile accepts a deliberate local reactivation")
+	before=prep.backup_seconds; level=phone.level
+	p.traversing=true
+	power.advance(1,.15)
+	power.perform(1,"rapid_on","charger_3")
+	power.perform(1,"pickup","")
+	check(phone.source=="charger_3" and not phone.get("rapid",false) and level==phone.level and before==prep.backup_seconds,"a traversal cuts the regulator and cannot remotely reactivate or collect")
+	p.traversing=false
+	key(MOUSE_BUTTON_LEFT)
+	check(phone.get("rapid",false),"returning to the same position permits a fresh boost")
 	p.global_position+=Vector3(4,0,0); p.target_pos=p.position; await advance(1)
 	check(phone.source=="charger_3" and not phone.get("rapid",false),"walking away leaves the physical handset behind but releases rapid power")
 	power.perform(1,"rapid_on","charger_3")

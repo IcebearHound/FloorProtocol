@@ -64,7 +64,7 @@ func perform(id: int,action: String,value: String,from_owner: bool=false):
 		if value not in ["","reading","camera","friend","receive","pay"]: return
 		var player=c.game.players[id]
 		if not value.is_empty():
-			if c.phone_power.docked(id): return
+			if not c.phone_power.carried(id): return
 			if player.downed or player.hidden or player.captured or player.carrying_cargo(): return
 			# The rider's hands remain attached to the vehicle. Publish the
 			# screen state, but do not replace their walking equipment.
@@ -84,7 +84,8 @@ func perform(id: int,action: String,value: String,from_owner: bool=false):
 		if value.is_empty() and from_owner: views[id].owner_stowed=true
 		publish(); return
 	if c.paused or c.failure or c.game.players[id].downed: return
-	if c.phone_power.docked(id): fail(id,"手机在充电座上，请先拿起。"); return
+	var custody=c.phone_power.custody_hint(id)
+	if not custody.is_empty(): fail(id,custody); return
 	if action=="pack":
 		if not PACKS.has(value): return
 		if not c.phone_power.voice_online(id): fail(id,"运营商服务不可用。请关闭飞行模式并保持手机有电。"); return
@@ -101,7 +102,7 @@ func perform(id: int,action: String,value: String,from_owner: bool=false):
 	if not c.phone_power.online(id): fail(id,"巨信需要联网，请连接 Wi-Fi 或购买蜂窝时长包。"); return
 	var parts=value.split("|")
 	if action in ["trade","borrow","repay","packet","unpack"]:
-		if not c.active or c.game.players[id].captured or c.phone_power.dropped(id): return
+		if not c.active or c.game.players[id].captured: return
 		var d=c.model.data
 		var result=""
 		if action=="trade":

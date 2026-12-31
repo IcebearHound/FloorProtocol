@@ -16,6 +16,24 @@ func settle():
 func capture(label: String):
 	if DisplayServer.get_name()!="headless": await floor_test.shot(label)
 
+func late_handset_requests(id: int):
+	# G has committed, but a guest can still send the raise and first tap
+	# before seeing the authoritative drop. The sender owns no second phone.
+	var power=c.phone_power
+	var balance=c.social.cents()
+	var minutes=power.cellular_remaining(id)
+	var count=c.services.messages.size()
+	var row=game.ground.ledger(true).ground.values()[0]
+	check(power.radio_position(id).is_equal_approx(game.ground.position(row)),"network coverage follows the owner's actual floor phone")
+	c.social.perform(id,"pose","reading",true)
+	power.perform(id,"mode","camera")
+	check(not power.can_operate(id) and not power.device_link(p.global_position,1.,id) and power.modes.get(id)=="standby","a dropped handset cannot drive a remote or spend camera power")
+	check(p.inventory.equipped=="none" and c.social.views.get(id,{}).get("pose","").is_empty(),"a late raise cannot put the dropped phone back in hand")
+	c.social.perform(id,"pack","2",true)
+	check(c.social.cents()==balance and power.cellular_remaining(id)==minutes and c.social.error==power.custody_hint(id),"no data purchase on an absent handset")
+	c.services.route(id,0,"迟到的消息","",1)
+	check(c.services.messages.size()==count and c.services.error==power.custody_hint(id),"messages require the sender to hold the handset")
+
 func dropped_kit(bag: Dictionary):
 	var phone=c.handbook.phone
 	var inv=c.campaign_inventory
@@ -172,6 +190,7 @@ func drill():
 			await capture("phone-bearing")
 			await dropped_kit(bag)
 			if c.panel.visible or c.paused: return
+			late_handset_requests(id)
 		if key=="flashlight": check(not p.flashlight,"dropped flashlight is not still lit in hand")
 		if key=="powerbank":
 			var lamp=game.ground.visuals.values()[0].get_node("Aluminium")
