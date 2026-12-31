@@ -3,6 +3,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Posts=preload("res://scripts/campaign/camera_watch_posts.gd")
 const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
 const Household=preload("res://scripts/campaign/household_tasks.gd")
+const FlightPower=preload("res://scripts/campaign/drone_power.gd")
 var shift=Shift.new()
 const Flow=preload("res://scripts/campaign/camera_watch_flow.gd")
 const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
@@ -405,12 +406,17 @@ func connect_power():
 static func monitor_load(s: Dictionary,count: int) -> float:
 	return .3+count*(.06 if s.get("watch",{}).has("D4-02") else .08)
 
-func backup_load(s: Dictionary) -> float:
+func house_load(s: Dictionary) -> float:
 	var load=monitor_load(s,c.public.cameras.size()) if not s.get("care_camera_paused",false) else 0.0
-	for aircraft in c.public.get("physical_items",{}).get("airlift",{}).values():
-		if aircraft.get("phase")=="docked" and aircraft.unit.charge<100.: load+=.2
 	for phone in c.phone_power.peers.values():
 		if str(phone.get("source","")).begins_with("charger_"): load+=.08
+	return load
+
+# Display the current draw; only the host's live pads can spend it.
+func backup_load(s: Dictionary) -> float:
+	var load=house_load(s)
+	for aircraft in c.public.get("physical_items",{}).get("airlift",{}).values():
+		if aircraft.get("phase")=="docked" and aircraft.unit.charge<100.: load+=FlightPower.BACKUP_LOAD
 	return load
 
 func tick(delta: float):
@@ -418,7 +424,9 @@ func tick(delta: float):
 	shift.tick(w)
 	if s.get("backup_connected",false) and not c.phone_power.mains(c.model.data):
 		var previous=float(s.get("backup_seconds",0))
-		s["backup_seconds"]=maxf(0,previous-delta*backup_load(s))
+		s["backup_seconds"]=maxf(0,previous-delta*house_load(s))
+		if c.model.data.get("stage","")=="home":
+			FlightPower.charge_backup(c.model.data.get("physical_items",{}).get("airlift",{}),s,delta)
 		if previous>0 and s.backup_seconds<=0 and Shift.night_fault(c.model.data)=="backup":
 			c.send_message(0,"监控断电了。先关好卧室门，安全后带电池去厨房物资台补电。")
 			w.commit()

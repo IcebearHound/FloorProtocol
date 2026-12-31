@@ -7,9 +7,13 @@ const CRITICAL=3.
 const CRUISE_SECONDS=1200.
 const MAINS_SECONDS=30.
 const BACKUP_SECONDS=60.
+const BACKUP_LOAD=.2
 const SITES={"door":"家门口","garage":"车库前"}
 const FLIGHT=["manual","return","emergency"]
 const STOPPED=["grounded","docked"]
+# These verbs otherwise have no payload. The deck sends the displayed
+# serial so a second click cannot operate a different selected airframe.
+const UNIT_COMMANDS=["launch","place","pack","return","resume","unload"]
 
 static func drain(speed: float,loaded: bool) -> float:
 	# 25 min at hover, 20 at 11 m/s, 13:20 at 23 m/s, payload adds 20%.
@@ -32,6 +36,26 @@ static func rate(power,view: Dictionary) -> float:
 	if power.mains(view): return 100./MAINS_SECONDS
 	if power.chargers_powered(view): return 100./BACKUP_SECONDS
 	return 0.
+
+# The watch settles the shared reserve once, after the live camera and
+# phone loads. Account for partial fills and share a short final pulse
+# across all connected pads, independent of resident insertion order.
+static func charge_backup(rows: Dictionary,reserve: Dictionary,delta: float):
+	var available=float(reserve.get("backup_seconds",0.))
+	if delta<=0. or available<=0. or rows.is_empty(): return
+	var step=delta*100./BACKUP_SECONDS
+	var requested=0.
+	for row in rows.values():
+		if row.phase=="docked": requested+=minf(100.-row.unit.charge,step)
+	if requested<=0.: return
+	var cost=requested*BACKUP_SECONDS*BACKUP_LOAD/100.
+	var draw=minf(available,cost)
+	var fraction=draw/cost
+	reserve.backup_seconds=available-draw
+	for row in rows.values():
+		if row.phase!="docked": continue
+		var gain=minf(100.-row.unit.charge,step)*fraction
+		row.unit.charge=minf(100.,row.unit.charge+gain)
 
 static func packed(ledger: Dictionary,token: String) -> Array:
 	return ledger.get("hangars",{}).get(token,[])

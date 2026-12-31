@@ -12,6 +12,7 @@ const Cargo=Freight.STORY+preload("res://scripts/campaign/fleet_load.gd").GOODS
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const SPEED=11.
 const FAST=23.
+const FLOOR_HEIGHT=.32
 const CEILING=58.
 const PAN_RATE=Vector2(2.68,1.8)
 const BRAKE=Motion.BRAKE
@@ -78,7 +79,7 @@ static func valid(ledger: Dictionary) -> bool:
 		if row.get("load")!="" and row.get("load") not in Cargo: return false
 		for n in row.at+[row.get("yaw"),row.get("pitch")]:
 			if not (n is int or n is float) or not is_finite(n) or absf(n)>300: return false
-		if row.at[1]<.32 or row.at[1]>CEILING: return false
+		if row.at[1]<FLOOR_HEIGHT or row.at[1]>CEILING: return false
 	if not Power.valid(ledger): return false
 	for row in rows.values():
 		if row.get("phase")=="docked" and point(row).distance_to(Dock.touchdown(row.unit))>.05: return false
@@ -185,6 +186,11 @@ func transact(id: int,action: String,item: String):
 		action=item
 	var row=fleet(d).get(token,{})
 	var unit=Power.selected(ledger,token)
+	# Physical E already matched the host's ray. Keep payload-free
+	# requests from older handsets, but reject a stale serial when sent.
+	if not local and action in Power.UNIT_COMMANDS and item!="" and item!=str(unit.get("id",0)):
+		c.send_message(id,"无人机已切换，请确认机号后再操作。")
+		return
 	var ground=c.game.ground
 	var message=""
 	match action:
@@ -230,15 +236,22 @@ func transact(id: int,action: String,item: String):
 			elif not row.is_empty():
 				origin=c.ORIGIN+point(row)
 				aim=origin+Vector3.UP*minf(1.25,CEILING-origin.y)
-			if not pilot.corridor(self,origin-c.ORIGIN,aim-c.ORIGIN):
+			# The underground station is on the same map. Spawning below
+			# the flight floor would invalidate the save before the first sweep.
+			var at=aim-c.ORIGIN
+			if at.y<FLOOR_HEIGHT or at.y>CEILING:
+				c.send_message(id,"这里超出飞行高度范围，请到地面空地起飞。"); return
+			if not pilot.corridor(self,origin-c.ORIGIN,at):
 				c.send_message(id,"底座上方有遮挡。" if place else "机臂展开需要空间，请面向空旷处起飞。"); return
 			if row.is_empty():
 				var box={"item":"drone"}
 				if not ground.remove(p,box): return
+				if p.inventory.equipped=="drone" and ledger.bags[token].drone==0:
+					p.inventory.equipped="none"
+					c.remember_member(id,false)
 				if not ledger.has("airlift"): ledger.airlift={}
 				row={"unit":box.unit,"load":"","yaw":wrapf(p.yaw,-PI,PI)}
 				ledger.airlift[token]=row
-			var at=aim-c.ORIGIN
 			row["at"]=[at.x,at.y,at.z]; row["pitch"]=-.18
 			pilot.begin(self,token,row,"docked" if place else "manual")
 			message="无人机起飞 · 退出图传后自动悬停" if not place else "无人机已停靠 · "+Power.SITES[unit.site]
@@ -356,7 +369,7 @@ func slide(token: String,row: Dictionary,velocity: Vector3,dt: float,previous: V
 	# Sweep that tangent too: it can run into a second wall at a corner.
 	for _pass in 2:
 		var target=end+step
-		var bounded=target.clamp(Vector3(-190.,.321,-190.),Vector3(190.,CEILING,190.))
+		var bounded=target.clamp(Vector3(-190.,FLOOR_HEIGHT+.001,-190.),Vector3(190.,CEILING,190.))
 		# A short remainder or a reversal can have zero displacement even
 		# with non-zero exit velocity. Only stop at an actual map limit.
 		for axis in 3:

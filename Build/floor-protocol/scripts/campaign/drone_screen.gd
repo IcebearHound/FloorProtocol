@@ -203,7 +203,7 @@ func handle(action: String,value: String):
 			if action in ["pack","return","resume","swap"]: stop()
 			if action=="unload" and not hud.drop_ready:
 				hud.toast("请降到空地上方 6 米以内"); return
-			c.request("drone",action,value)
+			c.request("drone",action,str(hud.serial) if action in Power.UNIT_COMMANDS else value)
 			refresh_in=0.
 
 func switch_to(model: String):
@@ -384,7 +384,7 @@ func control(rows: Dictionary,dt: float):
 			pan_cab(axis.limit_length()*dt*2./hud.zoom)
 		return
 	if watch!=mine or not rows.has(mine): return
-	if not c.game.pointer.focused or hud.page!="" or rows[mine].phase!="manual":
+	if not c.game.pointer.focused or hud.page!="" or not hud.live or not hud.own or hud.serial!=rows[mine].unit.id or rows[mine].phase!="manual":
 		stop(); return
 	var motion=Vector3(key(KEY_D)-key(KEY_A),key(KEY_SPACE)-key(KEY_CTRL),key(KEY_S)-key(KEY_W)).limit_length()
 	var boost=Input.is_key_pressed(KEY_SHIFT)
@@ -407,7 +407,10 @@ func control(rows: Dictionary,dt: float):
 		# The right-button stick keeps turning even at the edge of the screen.
 		var amount=maxf(0.,hud.stick.length()-.055)/.945
 		pan=(pan-hud.stick.normalized()*pow(amount,1.45)).limit_length()
-	if pan.y!=0.: gimbal=NAN
+	# A fresh stick or key takes over its own axis immediately. Otherwise
+	# a previous fast drag can cancel the opposite turn for almost a second.
+	if pan.x!=0.: drag.x=0.
+	if pan.y!=0.: drag.y=0.; gimbal=NAN
 	pan*=(.55 if hud.precision and not boost else 1.)/hud.zoom
 	var rate=c.aircraft.PAN_RATE
 	if is_finite(gimbal):

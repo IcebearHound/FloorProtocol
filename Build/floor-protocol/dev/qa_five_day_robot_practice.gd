@@ -202,6 +202,7 @@ func run():
 	await perform("alarm"); check(s.alarm_tested and not s.alarm_on,"fixed alarm requires three seconds of actual test")
 	await approach("spider_dock"); await hold_fixture("spiderbot","spider_dock"); c.spiderbot.transact(1,"dock","spider_dock"); bot=c.spiderbot.actor
 	check(not c.model.data.spiderbot.packed,"held unit is deployed through the charger interaction")
+	check(game.local_player.inventory.equipped=="none" and c.model.data.members[c.member_tokens[1]].personal_inventory.equipped=="none","deploying the robot releases the carrier's live and saved hand")
 	if c.model.data.spiderbot.packed: print("DOCK_DIAG ",c.notice.text); quit(1); return
 	check(bot.position.distance_to(practice.DOCK)<.1 and c.spiderbot.dock().distance_to(practice.DOCK)<.1,"marker and real deployed chassis use downstairs garage")
 	check(c.map.get_node("Buildings/HouseA/Gameplay/Dock").global_position.distance_to(c.ORIGIN+practice.DOCK)<.1,"rendered native charging cradle moved with marker")

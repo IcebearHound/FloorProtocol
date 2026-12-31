@@ -143,6 +143,12 @@ func route():
 	yaw=row.yaw
 	screen.aim(Vector2(130,0)); await step(25)
 	check(absf(angle_difference(yaw,row.yaw))>.15,"mouse displacement drives yaw")
+	screen.aim(Vector2(900,0))
+	press.pressed=true; hud._gui_input(press)
+	stroke.position=press.position-Vector2(76,0); hud._gui_input(stroke)
+	await step(2)
+	check(screen.drag.x==0. and link.commands.has(token) and link.commands[token][1].x>0.,"opposite right stick immediately overrides a long left drag")
+	press.pressed=false; hud._gui_input(press)
 	hud.buttons.DroneLow.pressed.emit()
 	await step(12)
 	key(KEY_A,true,true); await step(3); key(KEY_A,false,true)
@@ -166,3 +172,13 @@ func route():
 	await step(10)
 	check(screen.hud==null and c.panel.modulate.a>0 and not root.disable_3d,"handset restored")
 	c.close_panel()
+	var unit=link.Power.selected(d.physical_items,token)
+	var pad=c.ORIGIN+link.Dock.touchdown(unit)
+	p.global_position=pad+Vector3(0,-.3,1.32); p.last_safe=p.global_position; p.target_pos=p.global_position
+	p.yaw=0.; p.face_yaw(0.); p.pitch=-.86
+	await step(18)
+	p.inventory.equipped="drone"
+	c.request("drone","touch","place")
+	check(bag.drone==0 and p.inventory.equipped=="none" and d.members[token].personal_inventory.equipped=="none","physical placement retires the last held serial, including on reconnect")
+	c.request("drone","touch","pack")
+	check(bag.drone==1 and link.Power.selected(d.physical_items,token).id==unit.id,"E recovers the same serial once")

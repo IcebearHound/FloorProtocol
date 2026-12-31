@@ -33,6 +33,13 @@ func migration():
 	home["home_tasks"]={"isolated":true}
 	home["five_day"]={"world":{"preparation":{"backup_connected":true,"backup_seconds":120.}}}
 	check(is_equal_approx(Power.rate(c.phone_power,home)*60.,100.),"backup full charge in 60 seconds")
+	var reserve={"backup_seconds":.075}
+	var pads={"a":{"phase":"docked","unit":{"charge":49.}},"b":{"phase":"docked","unit":{"charge":99.75}},"c":{"phase":"grounded","unit":{"charge":0.}}}
+	Power.charge_backup(pads,reserve,.6)
+	check(reserve.backup_seconds==0. and is_equal_approx(pads.a.unit.charge,49.5) and is_equal_approx(pads.b.unit.charge,99.875) and pads.c.unit.charge==0.,"short pulse is shared by actual demand, not granted in full to each pad")
+	reserve.backup_seconds=1.
+	Power.charge_backup(pads,reserve,.6)
+	check(pads.b.unit.charge==100. and is_equal_approx(reserve.backup_seconds,.865),"a nearly full pack pays only for the last fraction")
 
 func face(at: Vector3,yaw: float,pitch: float):
 	p.global_position=c.ORIGIN+at; p.last_safe=p.global_position; p.target_pos=p.global_position
@@ -87,6 +94,10 @@ func route():
 	check(clear,"24 clear landing columns at porch and garage")
 	var first=Power.selected(ledger,owner)
 	if not check(Power.packed(ledger,owner).size()==2 and link.pads.size()==1 and link.pads.has(first.id),"one exposed pad for the selected unit, no spare clutter"): return
+	face(Vector3(6.,-10.,-74.),PI,0.)
+	c.request("drone","launch")
+	check(link.fleet(d).is_empty() and bag.drone==2 and Power.selected(ledger,owner)==first,"an underground launch cannot remove the unit or create an unsaveable pose")
+	face(start,PI,0.)
 	first.charge=51.3
 	c.sync_state()
 	c.campaign_inventory.use("drone")
@@ -97,6 +108,9 @@ func route():
 	await step(18)
 	check(hud.serial!=first.id and hud.energy==100. and first.charge==51.3,"switch between units without sharing charge")
 	check(link.pads.size()==1 and link.pads.has(hud.serial),"switch pad with the selected serial")
+	c.request("drone","launch",str(first.id))
+	c.request("drone","place",str(first.id))
+	check(link.fleet(d).is_empty() and bag.drone==2,"late launch or park from the previous serial cannot commandeer the new selection")
 	hud.buttons.Previous.pressed.emit()
 	await step(18)
 	await press_named("DroneSite")
@@ -109,6 +123,8 @@ func route():
 	if not check(link.fleet(d).has(owner),"launch selected airframe"): return
 	var row=link.fleet(d)[owner]
 	if not check(hud.live and hud.serial==first.id and absf(phone.level-hud.battery)<1. and hud.energy<51.3 and hud.energy>50. and hud.seconds>755,"live phone and airframe independent; hover estimate"): return
+	c.request("drone","pack",str(Power.packed(ledger,owner).front().id))
+	check(link.fleet(d).has(owner) and bag.drone==1,"old deck cannot recall a different aircraft")
 	var held=bag.sandwich
 	c.request("drone","load","sandwich")
 	await step(18)
@@ -164,7 +180,15 @@ func route():
 	check(first.charge==before and hud.rate==0.,"blackout: an unpowered pad never charges")
 	c.request("drone","launch")
 	check(row.phase=="docked","cannot arm at or below 10 percent")
-	prep["backup_connected"]=true; prep["backup_seconds"]=600.
+	prep["backup_connected"]=true
+	var watch=c.five_day.preparation.surveillance
+	prep["backup_seconds"]=watch.house_load(prep)+.06
+	link.pilot.advance(link,owner,row,1.)
+	check(first.charge==before,"the flight tick cannot pre-credit unbilled backup energy")
+	watch.tick(1.)
+	check(is_zero_approx(prep.backup_seconds) and is_equal_approx(first.charge,before+.5),"camera and handset loads are paid first; the pad gets the remaining half percent")
+	before=first.charge
+	prep["backup_seconds"]=600.
 	await step(60)
 	check(first.charge>before+.3 and prep.backup_seconds<599.81 and hud.rate>0.,"powered backup runs the pad and draws from shared reserve")
 	await photo("charging")

@@ -192,6 +192,15 @@ func robot_route():
 	check(bag.sandwich==before-1 and Bay.hold(d,"spiderbot").size()==1,"real package on carrier")
 	if not await button_on_deck("Dismiss") or not await button_on_deck("RobotConnect"): return
 	if not check(bot.controls(1) and bot.console.live and "kg" in bot.console.cargo_text and bot.console.buttons.lamp.visible,"pilot sees cargo and controls"): return
+	bot.transact(1,"jump","")
+	check(bot.actor.jump_buffer>0.,"jump queued for the next drive tick")
+	var phone=c.phone_power.ensure(1)
+	phone.settings.wifi=false
+	bot.mix_inputs()
+	check(bot.actor.jump_buffer==0. and dog.operator==0 and bot.sessions.is_empty(),"losing the last pilot cancels the jump before it can move the cargo")
+	phone.settings.wifi=true
+	bot.transact(1,"connect","")
+	await step(8)
 	key(KEY_W,true,true); await step(35); key(KEY_W,false,true); await step(14)
 	check(dog.battery<67. and bot.actor.position.distance_to(start)>.25,"loaded travel drains battery")
 	await photo("robot")

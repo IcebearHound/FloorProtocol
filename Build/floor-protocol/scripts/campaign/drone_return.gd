@@ -107,8 +107,9 @@ func guide(link,token: String,row: Dictionary,dt: float,id):
 func advance(link,token: String,row: Dictionary,dt: float):
 	var c=link.c
 	if row.phase=="docked":
-		if row.unit.charge<100.:
-			row.unit.charge=minf(100.,float(row.unit.charge)+dt*Power.rate(c.phone_power,c.model.data))
+		# Backup power is credited only when the house pays for this pulse.
+		if row.unit.charge<100. and c.phone_power.mains(c.model.data):
+			row.unit.charge=minf(100.,float(row.unit.charge)+dt*100./Power.MAINS_SECONDS)
 		return
 	if dt<=0.: return
 	if row.phase=="grounded":

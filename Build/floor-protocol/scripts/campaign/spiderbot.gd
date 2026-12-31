@@ -112,6 +112,7 @@ func release(id: int):
 func mix_inputs():
 	input_vector=Vector3.ZERO
 	var display={}; var now=float(c.model.data.total_time)
+	var had_pilot=not sessions.is_empty()
 	for id in sessions.keys():
 		if not controls(id) or now-float(sessions[id].at)>.75:
 			sessions.erase(id); continue
@@ -121,6 +122,9 @@ func mix_inputs():
 		if entry.has("pilot"):
 			if entry.pilot.get("north",false): display[str(id)].following=true
 			else: display[str(id)].returning=true
+	# A lost signal/heartbeat must cancel the pending jump just as an
+	# explicit release does, before drive() can run it after a pause.
+	if had_pilot and sessions.is_empty() and is_instance_valid(actor): actor.cancel_jump()
 	input_vector=Vector3(clampf(input_vector.x,-1,1),clampf(input_vector.y,-1,1),clampf(input_vector.z,-1,1))
 	var s=c.model.data.spiderbot; s["inputs"]=display
 	# Retain the legacy field only as a presence indicator for old saved data.
@@ -217,6 +221,12 @@ func dock_clear(start: Vector3,at: Vector3) -> bool:
 	test.motion=c.map.global_basis*gap
 	return space.cast_motion(test)[0]>=1.
 
+func release_carrier(id: int):
+	var p=c.game.players[id]
+	if p.inventory.equipped=="spiderbot":
+		p.inventory.equipped="none"
+		c.remember_member(id,false)
+
 func deploy(s: Dictionary,station: String):
 	if c.Layout.active(c):
 		var house=c.Layout.house_for_key(station)
@@ -266,6 +276,7 @@ func transact(id: int,value: String,station: String):
 	match value:
 		"recall": recall(id,s); return
 		"dock":
+			if s.packed: release_carrier(id)
 			deploy(s,station)
 			if c.five_day.enabled(): commit(id,""); return
 			commit(id,"手机「家庭」已接入机器狗。检修窗边和室外的继电器，再带回充电座上传报告，可得 ¥160 和维修材料。"); return
@@ -382,6 +393,7 @@ func transfer_at_window(id: int,value: String,station: String):
 	var space=actor.get_world_3d().direct_space_state
 	if not space.intersect_shape(query,1).is_empty() or space.cast_motion(query)[0]<.995:
 		c.send_message(id,"窗前有遮挡，请让开窗扇和窗台。"); return
+	if s.packed: release_carrier(id)
 	release(0); s.house=house; s.paired=true; s.packed=false; s.yaw=-PI/2; s.speed=0; c.model.data.flags.terminal_unlocked=true
 	actor.global_position=from; actor.rotation.y=s.yaw; actor.velocity=Vector3.ZERO; actor.ready_to_restore=false
 	s.position=[actor.position.x,actor.position.y,actor.position.z]
