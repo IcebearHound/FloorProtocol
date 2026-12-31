@@ -807,12 +807,19 @@ func station_callback() -> bool:
 		if not check(e.Call.phase(c.public.five_day,c.public.total_time)=="redial","authority commits the callback at button press"): return false
 		if not check(not c.field_panel.keys[KEY_E].is_visible_in_tree() and not c.field_panel.keys[KEY_R].is_visible_in_tree() and not c.field_panel.keys[KEY_Q].is_visible_in_tree(),"no premature confirmation, re-dial or registration at dial tone"): return false
 		await capture_endpoint("dial")
-	for i in 145:
-		if c.field_panel.keys[KEY_E].is_visible_in_tree() or c.field_panel.keys[KEY_Q].is_visible_in_tree(): break
+	var heard=false
+	for i in 600:
+		if c.public.five_day.done.has("answer"): break
+		if not heard and e.Call.phase(c.public.five_day,c.public.total_time)=="reply":
+			await step(2)
+			if not check(c.panel.visible and not c.field_panel.keys[KEY_E].is_visible_in_tree() and not c.field_panel.keys[KEY_R].is_visible_in_tree(),"the real reply never asks for another confirmation"): return false
+			heard=true
+			await capture_endpoint("source-answer")
+			if c.panel.visible and c.field_panel.keys[KEY_Q].is_visible_in_tree():
+				key(KEY_Q); key(KEY_Q,false)
 		await step()
-	if c.field_panel.keys[KEY_Q].is_visible_in_tree():
-		key(KEY_Q); key(KEY_Q,false); await step(5)
-	return check(c.field_panel.keys[KEY_E].is_visible_in_tree() and c.field_panel.keys[KEY_E].caption=="确认人数" and not c.field_panel.keys[KEY_R].is_visible_in_tree() and not c.field_panel.keys[KEY_Q].is_visible_in_tree(),"real callback only opens crew confirmation for the registered party")
+	var done=c.public.five_day.done
+	return check(heard and not c.panel.visible and done.has_all(["answer","terminal"]) and not done.has("medical") and c.public.evidence.has_all(["five_evac_answer","five_evac_terminal"]),"hearing the callback records both sources and leaves the physical card to the player")
 
 func sample_glazing(frame: int) -> bool:
 	if frame in [35,82,161,205]: await capture_endpoint("pane-work-"+str(frame))
@@ -1088,7 +1095,6 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		# HUD has the ordinary resume-click prompt, so compare the production hint
 		# above rather than treating that isolated HUD state as a gameplay fault.
 		print("PARCEL_HINT_REVIEW ",JSON.stringify({"task":task_id,"hint":item_hint,"hud":c.prompt.text,"pointer_engaged":game.pointer.engaged,"scope":"Production hint at actual native ray target; offscreen ReviewPointer does not certify foreground HUD/input."}))
-	var insert=false
 	if event=="E-02" and task_id=="train":
 		var trip=preload("res://dev/qa_night_trip.gd")
 		var title="send two or three anomalous trains past the actual numbered door" if saved_junction.get("wave",0)==0 else "verify the remaining cars from the saved wave to the stopped reception train"
@@ -1098,7 +1104,12 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		var target_id=c.aim()
 		if task_id=="batch":
 			if not check(int(c.five_day.evacuation.receiver.state().get("phase",0))>0,"normal approach behind the stripe triggers the actual staff greeting"): return false
+		if task_id=="answer":
+			key(KEY_E); key(KEY_E,false); await step(6)
+			if not check(c.panel.visible and c.modal_key=="five_evac_record" and c.five_day.evacuation.record_key=="five_evac_phone","E lifts the actual handset"): return false
+			return await station_callback()
 		if task_id in ["route","medical"]:
+			if task_id=="medical": await capture_endpoint("checkpoint-medical")
 			var document=c.five_day.evacuation.transfer.document(task_id)
 			for i in 60:
 				if not p.inventory.busy(p): break
@@ -1110,10 +1121,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 				if c.public.five_day.done.has(task_id): break
 				await step()
 			return check(c.public.five_day.done.has(task_id) and not c.panel.visible,"one gesture shows the original "+document)
-		if task_id in ["batch","terminal","medical"]: await capture_endpoint("checkpoint-"+task_id)
+		await capture_endpoint("checkpoint-"+task_id)
 		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(6)
 		if not check(c.panel.visible and c.modal_key=="five_evac_record" and c.field_panel.has_dock and c.five_day.evacuation.record_key==target_id,"左键 shows just this physical source: "+task_id): return false
-		if task_id=="answer" and not await station_callback(): return false
 		await capture_endpoint("source-"+task_id)
 		if task_id=="batch" and OS.get_environment("FLOOR_PROTOCOL_COUNTER_PASS")=="1":
 			var desk=c.five_day.evacuation.receiver
@@ -1124,10 +1134,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await step(42)
 			if not check(desk.credential.is_visible_in_tree() and desk.credential.text==c.public.five_day.world.evacuation.sources.staff.credential and c.modal_key=="five_evac_record","readable credential shares the source without auto-accepting"): return false
 			await capture_endpoint("counter-pass")
-		insert=task_id=="answer"
-		if not insert:
-			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-			if not check(not c.panel.visible and c.aim()==target_id,"closing the source returns to the same world target"): return false
+		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+		if not check(not c.panel.visible and c.aim()==target_id,"closing the source returns to the same world target"): return false
 	if event=="E-01" and task_id=="sign":
 		var lane=c.five_day.evacuation.lane
 		var matched=lane.plates(c.public.five_day.codes.section).find(c.public.five_day.codes.section)
@@ -1246,11 +1254,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			if not check(p.inventory.equipped==part and p.inventory.amount(part,p)==stock and not game.ui_block and not c.public.five_day.done.has(task_id),"first E readies but never installs or spends "+part): return false
 	if event=="D4-02" and task_id in ["board_east","board_south","board_west_front"]:
 		await capture_endpoint("release-"+task_id)
-	if insert:
-		key(KEY_E); key(KEY_E,false); await step(3)
-		if not check(not c.panel.visible,"station action closes without an extra confirm"): return false
-	else:
-		key(work_key,true,task.mode=="hold"); await step()
+	key(work_key,true,task.mode=="hold"); await step()
 	if event=="D3-02" and task_id in ["visit_note","visit_line"]:
 		key(KEY_E,false)
 		if not HospitalVisit.exclusive(self,aimed): return false

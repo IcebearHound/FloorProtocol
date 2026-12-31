@@ -48,6 +48,8 @@ func run(game) -> bool:
 			await frames(8)
 			await shot("ceiling-"+str(i))
 	await visit("station_receiver")
+	if c.aim()!="five_evac_receiver" or tr.hint(c.aim())!="[ E ] 出示检修图": return false
+	await aim(e.counter.to_global(Vector3(-.76,1.265,.03)))
 	if c.aim()!="five_evac_receiver" or not tr.input(KEY_E): return false
 	var prev=Time.get_ticks_usec()
 	var slowest=0.
@@ -65,20 +67,36 @@ func run(game) -> bool:
 	await shot("phone-ring")
 	await visit("station_phone")
 	if e.Call.phase(c.public.five_day,c.public.total_time)!="incoming": return false
-	c.request("five_evac_line","dial","station_phone")
-	for i in 300:
+	if tr.hint(c.aim())!="[ E ] 接起电话" or not tr.input(KEY_E): return false
+	await frames(3)
+	if not c.panel.visible or not c.field_panel.keys[KEY_R].is_visible_in_tree(): return false
+	c.field_panel.keys[KEY_R].pressed.emit()
+	c.close_panel()
+	for i in 360:
 		if e.Call.phase(c.public.five_day,c.public.total_time)=="reply": break
-		await frames(1)
-	c.request("five_act","E-02/answer","station_phone")
-	if not await wait_for("answer"): return false
+		await c.get_tree().physics_frame
+	if e.Call.phase(c.public.five_day,c.public.total_time)!="reply" or c.public.five_day.done.has("answer"): return false
+	if not tr.input(KEY_E): return false
+	for i in 480:
+		if c.public.five_day.done.has("answer"): break
+		await c.get_tree().physics_frame
+	if c.panel.visible or not c.public.five_day.done.has_all(["answer","terminal"]) or c.handbook.destination()!="five_evac_medic": return false
+	# The terminal is still inspectable, never a required trip or another E.
 	await visit("station_terminal")
-	if not tr.input(KEY_E) or not await wait_for("terminal"): return false
+	if not tr.input(MOUSE_BUTTON_LEFT) or not c.panel.visible or e.record_key!="five_evac_terminal": return false
+	c.close_panel()
 	await visit("station_medic")
+	await aim(e.counter.to_global(Vector3(.748,1.151,.022)))
+	if c.aim()!="five_evac_medic" or tr.hint(c.aim())!="[ E ] 递交伤情卡": return false
 	if not tr.input(KEY_E) or not await wait_for("medical"): return false
 	await visit("train_door")
 	var s=e.state()
 	var side=e.Release.wet_side(s)
 	var switches=tr.release.switches
+	await aim(e.entry+c.ORIGIN+Vector3(0,1.24,0))
+	if c.aim()!="five_evac_train" or e.Release.side_at(e,p)!=0 or "[ E ]" in tr.hint(c.aim()): return false
+	var wave=s.junction.wave
+	if not tr.input(KEY_E) or s.junction.wave!=wave or not s.junction.people.is_empty(): return false
 	await aim(switches[side].seat.global_position+Vector3.UP*.498)
 	var trip=preload("res://dev/qa_night_trip.gd")
 	if "--preview-trials" in OS.get_cmdline_user_args():

@@ -119,6 +119,10 @@ static func resolve_task(data: Dictionary,task: Dictionary) -> Dictionary:
 	var event: String=data.five_day.event
 	var task_id: String=task.id
 	if event in Work.WORK_EVENTS: task=Work.project(data,task)
+	if event=="E-02" and task_id in ["batch","route","terminal"]:
+		var desk=task.duplicate()
+		desk.title=ACTION_WORDS["E-02/"+task_id]
+		return desk
 	if event=="D4-02" and task_id=="lure":
 		# The historical heading is still needed for old activity logs.
 		var drill=task.duplicate()
@@ -279,6 +283,7 @@ static func parcel_lost(data: Dictionary) -> bool:
 	var cargo=f.get("world",{}).get("cargo",{})
 	return not cargo.is_empty() and not cargo.get("stored",false) and int(cargo.get("holder",0))==0
 
+const STATION_GESTURES=["batch","route","answer","terminal","medical","train"]
 # Keep catalog titles intact: old saves use them to distinguish the activity
 # ledger from actual dialogue. Before the fact, show an action, not its result.
 const ACTION_WORDS={
@@ -413,14 +418,14 @@ const ACTION_WORDS={
 	"E-01/steps":"停下，回头看闸后",
 	"E-01/sign":"对照铭牌拓印，按下编号相同的键",
 	"E-01/bridge":"传过重物，扶伤者过桥",
-	"E-02/batch":"在黄线后向接应员报到",
-	"E-02/answer":"去左桌听来电，用通讯录回拨社区",
-	"E-02/terminal":"到右侧终端接通引导灯",
-	"E-02/route":"向接应员出示检修图",
-	"E-02/medical":"交伤情卡，一起点名",
-	"E-02/train":"核对终端记录，选择开门或放行",
+	"E-02/batch":"在黄线后给接应员看检修图",
+	"E-02/answer":"接起柜台左边的电话",
+	"E-02/terminal":"核对右侧终端的车次",
+	"E-02/route":"给接应员看检修图",
+	"E-02/medical":"把伤情卡交给右边的护士",
+	"E-02/train":"沿黄线去 07 号门",
 	"E-02/arrive":"核对票上的站名和灯，再下车过蓝灯闸",
-	"E-02/board":"带上工具箱，全员登车"
+	"E-02/board":"带上工具箱走进车厢"
 }
 
 # The control prompt is a verb. A receipt should describe what changed;
@@ -521,7 +526,7 @@ const RESULTS={
 	"E-01/radio":"记下了通行信息","E-01/observe":"铁门和栅栏都关好了","E-01/open":"去车站的路通了",
 	"E-01/steps":"脚步声停在闸后","E-01/sign":"段号对上了","E-01/bridge":"人和工具箱都过桥了",
 	"E-02/batch":"接应牌和清晨批次一致","E-02/route":"段号对上了，左桌的电话响了","E-02/answer":"回拨社区，口令和人数都对上了",
-	"E-02/terminal":"07 号门已通电","E-02/medical":"护士收下了伤情卡","E-02/train":"开门键已解锁",
+	"E-02/terminal":"终端核准了接应车次","E-02/medical":"护士收下了伤情卡","E-02/train":"开门键已解锁",
 	"E-02/board":"全员到齐","E-02/arrive":"抵达 SAFE-07"
 }
 
@@ -654,12 +659,15 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 		if task.id=="answer" and not trip.is_empty():
 			var phase=preload("res://scripts/campaign/yellow_line_call.gd").phase(data.five_day,float(data.get("total_time",0)))
 			match phase:
-				"accepted","returned": return "挂断来电，用通讯录原号码回拨社区"
-				"redial": return "等社区接听，对照清晨的口令"
+				"accepted","returned": return "用左边的电话回拨社区"
+				"redial": return "等社区接听"
 				"reply":
 					if trip.has("sources") and EvacChecks.registered_here(trip)<trip.get("live",{}).size():
-						return "让没登记的同伴到左桌补登记"
-					return "核对口令和在场人数，确认回电"
+						var token=trip.live.get(str(peer),"")
+						if not token.is_empty() and not trip.sources.callback.registry.get(token,false):
+							return "去左边的电话补登记"
+						return "等同伴到左边的电话补登记"
+					return "接起左边的电话听社区回电"
 		if task.id=="arrive":
 			if not trip.get("waiting",[]).is_empty(): return "等已登车的同伴重连"
 			if not trip.get("junction",{}).get("film",{}).is_empty(): return "全员已过闸，等待接应"
@@ -1011,6 +1019,18 @@ static func settle_road(model) -> Dictionary:
 	fuel.erase("road")
 	return _apply_task(model,"D2-03",task,{"id":0,"station":"fuel_bay"})
 
+# The community callback authorizes the station, not the train itself.
+# Keep the independent terminal record and both old save milestones.
+static func settle_station_signal(model) -> bool:
+	if not active(model.data): return false
+	var f=model.data.five_day
+	if f.event!="E-02" or not f.done.has("answer") or f.done.has("terminal"): return false
+	var task=find_task(model.data,"terminal")
+	if not available(model.data,task): return false
+	if not EvacChecks.mismatch("terminal",f.world.evacuation,f,[]).is_empty(): return false
+	_apply_task(model,"E-02",task,{"id":0,"station":task.station})
+	return true
+
 # The driver showed his copy at the shop. The attendant closes the shutter
 # himself. Never synthesize a player hold, require the witness to stay online,
 # or pay the optional manual-work bounty for a motor started at the window.
@@ -1076,7 +1096,10 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 	# and automatic tasks. An unsafe choice starts a chase, not a success.
 	var path=event_id+"/"+task_id
 	# Send the actual outcome before a new beat can replace its context.
-	if not f.failed and path not in UNSAFE_CHOICES:
+	# The ringing handset, moving pool of light and door are the feedback.
+	# Keep the activity log without broadcasting each half of one gesture.
+	var station=event_id=="E-02" and task_id in STATION_GESTURES
+	if not station and not f.failed and path not in UNSAFE_CHOICES:
 		model.task_completed.emit(TASK_LABELS.get(path,message if bounty.is_empty() else outcome),int(who.id))
 	return result(true,message,effects)
 

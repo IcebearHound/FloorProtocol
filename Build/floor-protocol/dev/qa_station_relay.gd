@@ -76,12 +76,8 @@ func phone_test() -> bool:
 	await shot("pending")
 	if not await join_at("missing"): return false
 	if not host: await take(KEY_Q)
-	if not await wait_for(func(): return c.field_panel.keys[KEY_E].is_visible_in_tree(),"guest's own registration unlocks confirmation",6.): return false
+	if not await wait_for(func(): return c.public.five_day.done.has_all(["answer","terminal"]) and not c.panel.visible,"guest registration completes the shared reply and clears both handsets",8.): return false
 	if not check(s().sources.callback.registry.size()==2 and same_call(),"stranger stays out of the verified roster"): return false
-	if not await join_at("registered"): return false
-	if not host: await take()
-	if not await wait_for(func():return c.public.five_day.done.has("answer"),"guest confirms both people",5.): return false
-	if c.panel.visible: await take(KEY_ESCAPE)
 	return await join_at("line-clear")
 
 func play_scene():
@@ -90,7 +86,7 @@ func play_scene():
 	await step(36)
 	if not await join_at("spawn") or not await phone_test(): return
 	if host:
-		if not await stage_task("terminal","station_terminal","five_evac_terminal"): return
+		if not check(c.handbook.destination()=="five_evac_medic","verified line goes straight to the nurse"): return
 		if not await stage_task("medical","station_medic","five_evac_medic"): return
 		if not await stage_task("train","train_door","five_evac_train"): return
 		await step(65)

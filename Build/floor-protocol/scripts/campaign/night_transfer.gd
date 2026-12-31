@@ -74,7 +74,7 @@ func guard(task: String,s: Dictionary) -> String:
 		if j.is_empty() or j.delay>0.: return "黄线后等车停稳。"
 		if Line.train(j)!=Line.SAFE: return "车里不对劲，先别开门。"
 	if task in ["board","medical"] and not roster_ready(s):
-		return "还有人没回站台。等队友回来再点名。"
+		return "等同伴重连" if j.people.is_empty() else "等同伴回站台"
 	if task=="arrive" and (not Line.projected(j,s.manifest) or not Line.gathered(j,s.manifest,alive())):
 		return "还有人没通过接应闸。"
 	return ""
@@ -118,6 +118,9 @@ func train_input(code: int) -> bool:
 	if not choosing(c.public.five_day): return false
 	var j=junction(c.public)
 	if j.delay<=0. and code in [KEY_E,MOUSE_BUTTON_LEFT]:
+		if code==KEY_E and not e.Space.active(c) and e.Release.side_at(e,c.game.local_player)==0:
+			c.message("对准左边或右边的开门键")
+			return true
 		c.request("night_train",str(int(j.wave)),"open" if code==KEY_E else "pass")
 	return true
 
@@ -131,6 +134,7 @@ func train_action(id: int,p,j: Dictionary,token: String,value: String,command: S
 	if command=="pass":
 		Line.roll(j,Line.rejection(kind))
 	elif command=="open":
+		if not e.Space.active(c) and e.Release.side_at(e,p)==0: return
 		if kind==Line.SAFE:
 			e.w.finish_task("E-02","train",who)
 			return

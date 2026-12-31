@@ -18,17 +18,6 @@ func install(e,desk: Vector3):
 		plate(self,Vector3(x,.374,-.016),Vector3(1.29,.602,.049),INK)
 		plate(self,Vector3(x,.377,.011),Vector3(1.24,.557,.018),TEAL)
 		plate(self,Vector3(x,.173,.023),Vector3(1.23,.03,.009),GOLD)
-		if e.Space.active(e.c):
-			plate(self,Vector3(x-.413,.413,.024),Vector3(.29,.313,.015),PAPER)
-			if side==1:
-				for size in [Vector3(.204,.065,.009),Vector3(.065,.204,.009)]:
-					plate(self,Vector3(x-.413,.413,.034),size,WIRE)
-			else:
-				print_on(self,Vector3(x-.413,.413,.035),"07",.182,INK)
-			print_on(self,Vector3(x+.132,.428,.023),"医 务" if side==1 else "值 守",.16)
-			plate(self,Vector3(x+.127,.28,.023),Vector3(.644,.011,.009),TRIM)
-		else:
-			Signs.fit(self,Signs.MEDICAL if side==1 else Signs.DUTY,Vector3(x,.408,.026),Vector2(1.075,.397))
 		for xx in [-.574,.574]:
 			for y in [.123,.601]:
 				plate(self,Vector3(x+xx,y,.026),Vector3(.024,.024,.01),TRIM)
@@ -73,11 +62,11 @@ func sync(e,f: Dictionary,s: Dictionary,now: float):
 	if tiles:
 		tiles.set_shader_parameter("wet",float(not phase.is_empty()))
 		tiles.set_shader_parameter("trail",float(invited))
-		tiles.set_shader_parameter("onward",float(f.done.has("terminal")))
+		tiles.set_shader_parameter("onward",float(onward))
 		tiles.set_shader_parameter("pulse",fmod(now*2.88,7.2))
 		for bay in bays:
-			bay[0].emission_energy_multiplier=1.54 if f.done.has("terminal") else .034
-			bay[1].light_energy=.93 if f.done.has("terminal") else .05
+			bay[0].emission_energy_multiplier=1.54 if onward else .034
+			bay[1].light_energy=.93 if onward else .05
 	# One figure, never a new passenger. The phone hides his departure.
 	var ghost=e.route.phantom
 	var waiting=phase=="incoming" and not (e.c.modal_key=="five_evac_record" and e.c.panel.visible and e.record_key=="five_evac_phone")

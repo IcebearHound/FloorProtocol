@@ -78,15 +78,15 @@ func setup(world):
 	else:
 		counter.position=Station.COUNTER
 		counter.rotation.y=PI
-	# Aim at the actual person or equipment, not at empty air above the
-	# player's own shoes. The approach remains in the public lane.
+	# Keep the staff's face, hands and desk stand in one hit box each.
+	# The phone and CRT get their own, disjoint boxes above the sill.
 	for row in [
-		# Behind the 2.4 m greeting line, facing the badge within arm's reach.
-		["five_evac_receiver","接应员",Vector3(-.38,1.39,0),Vector3(-.38,0,2.43)],
-		["five_evac_phone","社区电话",Vector3(-1.2,.94,-.23),Vector3(-1.2,0,1.42)],
-		["five_evac_terminal","列车终端",Vector3(1.2,1.05,-.23),Vector3(1.2,0,1.42)],
-		["five_evac_medic","医务交接",Vector3(.38,1.39,0),Vector3(.39,0,1.92)]]:
+		["five_evac_receiver","接应员",Vector3(-.47,1.39,0),Vector3(-.38,0,2.43),Vector3(.89,.86,.4)],
+		["five_evac_phone","社区电话",Vector3(-1.2,.96,-.17),Vector3(-1.2,0,1.42),Vector3(.54,.34,.45)],
+		["five_evac_terminal","列车终端",Vector3(1.2,1.05,-.13),Vector3(1.2,0,1.42),Vector3(.52,.44,.34)],
+		["five_evac_medic","护士",Vector3(.47,1.39,0),Vector3(.39,0,1.92),Vector3(.89,.86,.4)]]:
 		w.anchor(row[0],row[1],counter.transform*row[2],counter.transform*row[3])
+		c.targets[row[0]].get_child(0).shape.size=row[4]
 	station_solids=[]
 	build_checkpoint()
 	preload("res://scripts/campaign/line_fittings.gd").transfer(counter)
@@ -125,8 +125,7 @@ func setup(world):
 	journey.setup(self)
 	observation.setup(self)
 func build_checkpoint():
-	# The two desk lamps wash the staff and the actual phone and terminal.
-	# Metal fascia and painted lettering stay in perspective at every angle.
+	# Fill light for the staff. TransferStation lights only the active bay.
 	var rig=counter
 	var metal=StandardMaterial3D.new(); metal.albedo_color=Color("2b4242"); metal.roughness=.64
 	var tube=StandardMaterial3D.new(); tube.albedo_color=Color("fff2c3")
@@ -140,13 +139,6 @@ func build_checkpoint():
 		rig.add_child(light); light.position=Vector3(side*.95,1.83,.24)
 		light.light_color=Color("ffefcd") if side<0 else Color("d3efed")
 		light.light_energy=.51; light.light_specular=.126; light.omni_range=3.6; light.shadow_enabled=false
-	for pair in [["five_evac_phone",-1.44],["five_evac_receiver",-.45],["five_evac_medic",.45],["five_evac_terminal",1.44]]:
-		var id=pair[0]
-		label(id,"",Vector3(pair[1],2.21,-.229))
-		var sign=signs[id]
-		sign.billboard=BaseMaterial3D.BILLBOARD_DISABLED; sign.outline_size=0
-		sign.font_size=40; sign.pixel_size=.0021
-		sign.modulate=Color("ffe6ac") if pair[1]<0 else Color("b4f4e9")
 
 func fitting(parent: Node3D,at: Vector3,dimensions: Vector3,material: Material):
 	var part=MeshInstance3D.new(); part.mesh=BoxMesh.new()
@@ -277,6 +269,10 @@ func initialize():
 	for id in c.game.players:
 		var token=c.member_tokens.get(id,"")
 		if not token.is_empty(): state().live[str(id)]=token
+	# The desk powers the route on a verified callback, before this same
+	# snapshot registers the train crew. Also handles saves between checks.
+	if f.event=="E-02" and f.done.has("answer") and not f.done.has("terminal") and c.game.authority:
+		if w.Rules.settle_station_signal(c.model): effect("E-02","terminal",0)
 	journey.initialize(state(),f)
 func identity(view: Dictionary,id: int) -> String:
 	if c.member_tokens.has(id): return c.member_tokens[id]
@@ -417,6 +413,23 @@ func all_near(at: Vector3,radius: float) -> bool:
 	for p in c.game.players.values():
 		if p.downed or p.hidden or p.traversing or (p.global_position-c.ORIGIN).distance_to(at)>radius: return false
 	return not c.game.players.is_empty()
+
+# Same two distances as the live roll call and the station request. A client
+# can explain the wait; only the host checks against the connected identities.
+func medical_wait(f: Dictionary,tokens: Array) -> String:
+	if f.injury.get("token","") not in tokens: return "等伤者重连"
+	var pending=journey.guard("medical",f.world.evacuation)
+	if not pending.is_empty(): return pending
+	if not f.items.get("medical_record",false) or not f.injury.get("treated",false): return "先包扎伤口，填好伤情卡"
+	var target=c.targets.five_evac_medic
+	var at=w.approach("station_medic")
+	for p in c.game.players.values():
+		var who=p.name_tag.left(8)
+		if p.downed: return "先扶起"+who
+		if p.hidden or p.traversing or p.global_position.distance_to(at)>5. or p.global_position.distance_to(target.global_position)>=5.:
+			return "等%s到护士身边"%who
+	return ""
+
 func guard(event: String,task: String,id: int,section: String="") -> String:
 	if event not in ["E-01","E-02"]: return ""
 	var f=c.model.data.five_day; var s=state(); var token=c.member_tokens.get(id,"")
@@ -439,15 +452,12 @@ func guard(event: String,task: String,id: int,section: String="") -> String:
 	if task in ["batch","route","answer","terminal","train"]:
 		var reason=Checks.mismatch(task,s,f,c.member_tokens.values())
 		if not reason.is_empty(): return reason
-	if task in ["train","board","medical","arrive"]:
+	if task=="medical": return medical_wait(f,c.member_tokens.values())
+	if task in ["train","board","arrive"]:
 		var why=journey.guard(task,s)
 		if why!="": return why
 	if task=="train": return Release.check(self,id)
 	if task=="answer" and Call.phase(f,c.model.data.total_time)!="reply": return "挂断来电，用登记号码回拨社区。"
-	if task=="medical":
-		if not all_near(w.approach("station_medic")-c.ORIGIN,5): return "医务岗需要当场清点全员。"
-		if not f.items.get("medical_record",false) or not f.injury.get("treated",false): return "先交接已包扎伤者的完整医疗记录。"
-		if f.injury.get("token","") not in c.member_tokens.values(): return "伤者尚未重连，医疗人员不能代替离线伤者通过检查。"
 	if task in ["board","arrive"]:
 		if not Checks.boarding_cleared(f): return "把伤情卡交给护士，再按车门上的开关。"
 		if ride.seats.size()<8: return "请等车内座位准备好。"
@@ -614,13 +624,6 @@ func visuals(delta: float=0):
 	if visible:
 		signs.five_evac_inside.visible=not s.get("boarded",false) and opening>0
 		c.targets.five_evac_inside.set_meta("title","列车转运 · SAFE-07" if s.get("boarded",false) else "车内点名 / 全员登车")
-	for key in ["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_medic"]:
-		# Passenger/card staging has no modal interaction and retains the same
-		# physical seat while the roster waits for a disconnected original identity.
-		if not signs.has(key): continue
-		var r=s.get("sources",{})
-		if r.is_empty(): continue
-		signs[key].text={"five_evac_receiver":str(r.staff.time)+"  接应\n"+str(r.staff.credential),"five_evac_phone":"社区电话","five_evac_terminal":"列车查询\n"+r.terminal.destination,"five_evac_medic":"医务交接\n全员点名"}[key]
 	if visible and is_instance_valid(transfer): transfer.sync(c.public.five_day,s)
 	if is_instance_valid(station):
 		station.screens.sync(station.deck,door_open,transfer.train_arrow if visible else null,s.get("destination",""),offset)

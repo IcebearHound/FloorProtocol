@@ -103,6 +103,7 @@ func recover_record() -> bool:
 	if not check(not drop.is_empty() and not p.inventory.available(item,p),"card is on the platform, not in the bag"): return false
 	await aim(nurse)
 	if not check(c.aim()=="five_evac_medic" and desk.hint(c.aim()).contains("查找掉落的伤情卡"),"nurse offers to locate a real dropped card in solo play"): return false
+	if not check(c.handbook.navigation_destination().get("recover","")==drop.id,"the default route already leads to the dropped original"): return false
 	key(KEY_E); key(KEY_E,false); await step(4)
 	var nav=c.handbook.navigation_destination()
 	if not check(nav.get("recover","")==drop.id and nav.goal.is_equal_approx(drop.at) and not c.public.five_day.done.has("medical"),"E marks this original without clearing roll call"): return false
@@ -178,14 +179,10 @@ func capture_endpoint(tag: String="endpoint"):
 			check(page.get_node("SegmentMark").text==c.public.five_day.codes.section and c.public.five_day.items.plate_rubbing,"printed segment is the one physically rubbed in this run")
 	if tag.begins_with("checkpoint-") or tag.begins_with("station-held-"):
 		var lamps=e.transfer.lamps
-		var ok=true
-		for task in e.w.Rules.current(c.public).tasks:
-			if not lamps.has(task.id): continue
-			var power=lamps[task.id].emission_energy_multiplier
-			if c.public.five_day.done.has(task.id): ok=ok and power>0. and power<.7
-			elif e.w.Rules.available(c.public,task): ok=ok and power>.7
-			else: ok=ok and power==0.
-		check(ok,"only available services call for attention: "+tag)
+		var lit=lamps.keys().filter(func(key): return lamps[key].emission_energy_multiplier>0.)
+		var target=c.handbook.destination()
+		var expected=[target] if lamps.has(target) else []
+		check(lamps.size()==4 and lit==expected and e.transfer.desk_light.visible!=expected.is_empty(),"one pool of light follows the current counter target: "+tag)
 	await super.capture_endpoint(tag)
 	if tag=="train-card-returned":
 		# Looking away lets the uninvited passenger enter the aisle.

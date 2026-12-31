@@ -6,22 +6,21 @@ const Items=preload("res://scripts/campaign/physical_items.gd")
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 const KEYS=["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_medic","five_evac_train"]
 const SHOW=["route","medical"]
-const ACT={"batch":"报到，出示检修图","route":"出示检修图","answer":"接起电话","terminal":"接通应急引导灯","medical":"递交伤情卡","train":"按开门键"}
+const ACT={"batch":"出示检修图","route":"出示检修图","terminal":"核对车次","medical":"递交伤情卡","train":"开门"}
 var release=preload("res://scripts/campaign/platform_release.gd").new()
 var handing=""
 var deadline=0.
 var previous_done={}
-const LENS=["看证件","拿起听筒","看屏幕","看交接灯","看车号"]
 var _owner: WeakRef
 var e:
 	get: return _owner.get_ref()
 var desk: Vector3
 var lamps={}
+var desk_light: OmniLight3D
 var shots={}
 var badge: Label3D
 var section: Label3D
 var turnout: Label3D
-var medic: Label3D
 var carriage: Label3D
 var destination: Label3D
 var code: Label3D
@@ -110,28 +109,26 @@ func approach_lights():
 func build_counter():
 	var root=e.counter
 	query.install(self,root,e.signs.terminal_screen)
-	for i in 4:
-		var pad=mount(root,Vector3([-1.44,-.45,.45,1.44][i],2.067,-.213))
-		var task=["answer","batch","medical","terminal"][i]
-		plate(pad,Vector3(0,0,-.007),Vector3(.475,.047,.009),INK)
-		lamps[task]=lit(plate(pad,Vector3.ZERO,Vector3(.42,.024,.014),CAST),GOLD)
+	for key in ["five_evac_phone","five_evac_receiver","five_evac_medic","five_evac_terminal"]:
+		var spot=root.to_local(e.c.targets[key].global_position)
+		var pad=mount(root,Vector3(spot.x,2.18,-.211))
+		plate(pad,Vector3(0,0,-.009),Vector3(.562,.102,.016),INK)
+		lamps[key]=lit(plate(pad,Vector3.ZERO,Vector3(.516,.054,.017),CAST),GOLD)
+	desk_light=light(root,Vector3.ZERO,Color("ffc471"),0.,.96)
+	desk_light.light_specular=.16
 	var stand=mount(root,Vector3(-.76,0,.018))
 	plate(stand,Vector3(0,1.,0),Vector3(.023,.42,.027),TRIM)
 	plate(stand,Vector3(0,1.265,0),Vector3(.425,.467,.039),INK)
 	Wayfinding.enamel(stand,Vector3(0,1.265,.021),Vector3(.39,.43,.011),Wayfinding.TRANSIT)
-	print_on(stand,Vector3(0,1.43,.03),"槐荫里站 · 接应",.038)
+	Signs.fit(stand,Signs.DUTY,Vector3(0,1.433,.03),Vector2(.239,.088))
 	badge=print_on(stand,Vector3(0,1.352,.03),"",.063)
 	turnout=print_on(stand,Vector3(0,1.278,.03),"",.04)
 	plate(stand,Vector3(0,1.151,.028),Vector3(.38,.133,.006),PAPER)
 	section=print_on(stand,Vector3(0,1.151,.032),"",.087,INK)
-	lamps.route=lit(plate(stand,Vector3(0,1.066,.028),Vector3(.3,.013,.012),CAST),GOLD)
 	var stand_med=mount(root,Vector3(.748,0,.018))
-	plate(stand_med,Vector3(0,.93,0),Vector3(.028,.29,.026),TRIM)
-	plate(stand_med,Vector3(0,1.151,0),Vector3(.388,.365,.04),INK)
-	plate(stand_med,Vector3(0,1.151,.023),Vector3(.364,.343,.009),PAPER)
-	for extent in [Vector3(.108,.035,.007),Vector3(.035,.108,.007)]:
-		plate(stand_med,Vector3(0,1.251,.03),extent,WIRE)
-	medic=print_on(stand_med,Vector3(0,1.083,.03),"",.045,INK)
+	plate(stand_med,Vector3(0,.944,0),Vector3(.028,.32,.026),TRIM)
+	plate(stand_med,Vector3(0,1.151,0),Vector3(.405,.168,.04),INK)
+	Signs.fit(stand_med,Signs.MEDICAL,Vector3(0,1.151,.022),Vector2(.383,.14))
 	# The original desktop phone and CRT are in the same shot, without
 	# drawing a second copy of the transcript on top of them.
 	line=AudioStreamPlayer3D.new(); root.add_child(line)
@@ -238,8 +235,7 @@ func telephone(f: Dictionary,t: float):
 	var stage=e.Call.phase(f,t)
 	var held=e.c.modal_key=="five_evac_record" and e.record_key=="five_evac_phone" and e.c.panel.visible
 	var ringing=stage=="incoming" and not held
-	receiver_light.emission=GREEN if stage=="reply" else GOLD
-	receiver_light.emission_energy_multiplier=.08 if stage.is_empty() else 1.2 if not ringing else 1.8+sin(t*8.)
+	receiver_light.emission_energy_multiplier=.08 if stage.is_empty() or f.done.has("answer") else 1.2 if not ringing else 1.8+sin(t*8.)
 	if held: return
 	if handset_phase!="":
 		listen("")
@@ -252,6 +248,23 @@ func telephone(f: Dictionary,t: float):
 		line.pitch_scale=1.12; line.play()
 		bell_at=t+6.5
 
+static func counter_key(f: Dictionary) -> String:
+	if f.event!="E-02" or f.done.has("medical"): return ""
+	if not f.done.has("route"): return "five_evac_receiver"
+	if not f.done.has("answer"): return "five_evac_phone"
+	return "five_evac_medic" if f.done.has("terminal") else "five_evac_terminal"
+
+func light_counter(f: Dictionary,t: float):
+	# One pool of light, not a row of completed checks. Both the badge
+	# and the drawing belong to the same person at the same window.
+	var key=counter_key(f)
+	for bay in lamps:
+		lamps[bay].emission_energy_multiplier=1.65+.35*sin(t*3.) if bay==key else 0.
+	desk_light.visible=not key.is_empty()
+	if desk_light.visible:
+		desk_light.position=e.counter.to_local(e.c.targets[key].global_position)+Vector3(0,.19,.32)
+		desk_light.light_energy=.4+.075*sin(t*3.)
+
 func sync(f: Dictionary,s: Dictionary):
 	if s.get("sources",{}).is_empty(): return
 	var r=s.sources
@@ -260,9 +273,9 @@ func sync(f: Dictionary,s: Dictionary):
 	release.sync(e,f,s,t)
 	if f.event=="E-02":
 		if not previous_done.is_empty() and not s.get("boarded",false):
-			for key in ["route","answer","terminal","medical"]:
+			for key in ["route","answer","medical"]:
 				if f.done.has(key) and not previous_done.has(key):
-					var cue={"route":"desk_paper","answer":"handset","terminal":"switch","medical":"desk_pen"}[key]
+					var cue={"route":"desk_paper","answer":"handset","medical":"desk_pen"}[key]
 					e.c.game.sound.spatial(cue,e.counter.global_position+Vector3.UP,-8)
 		if previous_done.size()!=f.done.size(): previous_done=f.done.duplicate()
 		if not handing.is_empty(): pass_paper(t)
@@ -272,21 +285,11 @@ func sync(f: Dictionary,s: Dictionary):
 	for i in route_marks.size():
 		route_marks[i].emission_energy_multiplier=.31+.99*maxf(0.,1.-absf(fmod(t*3.,12.)-i-1.))
 	tracks.sync(e,f,s,t)
-	if f.event=="E-02":
-		for task in e.w.Rules.current(e.c.public).tasks:
-			var key=task.id
-			if not lamps.has(key): continue
-			var done=f.done.has(key)
-			var ready=e.w.Rules.available(e.c.public,task)
-			lamps[key].emission=GREEN if done else GOLD
-			lamps[key].emission_energy_multiplier=.57 if done else 1.32+.56*sin(t*4.) if ready else 0.
-	else:
-		for lamp in lamps.values(): lamp.emission_energy_multiplier=0.
+	light_counter(f,t)
 	query.sync(r.terminal,f.done.has("terminal"))
 	badge.text=r.staff.credential
 	turnout.text="%s    /    第 %s 批"%[r.staff.time,r.staff.batch]
 	section.text=r.entrance.section
-	medic.text="已交接\n点名完毕" if f.done.has("medical") else "伤情交接\n请全员到场"
 	if not is_instance_valid(train_tag): return
 	carriage.text=r.plate.car
 	destination.text=r.plate.destination
@@ -301,8 +304,8 @@ func sync(f: Dictionary,s: Dictionary):
 	# Do not invite boarding before both interlocks have released.
 	var can_enter=go and not boarded and e.door_open>=.99
 	if e.Space.active(e.c):
-		train_arrow.modulate=GREEN if go else GOLD
-		train_arrow.text="已发车" if boarded else "请 登 车" if go else "核验中    /    "+str(r.plate.carriage)
+		train_arrow.modulate=GREEN if can_enter else GOLD
+		train_arrow.text="已发车" if boarded else "请 登 车" if can_enter else "开门中" if go else "核验中    /    "+str(r.plate.carriage)
 	elif boarded:
 		train_arrow.modulate=GOLD
 		train_arrow.text="已发车" if e.train_frame.position.x>0. else "关门中" if e.door_open>0. else "即将发车"
@@ -310,7 +313,7 @@ func sync(f: Dictionary,s: Dictionary):
 		train_arrow.modulate=GREEN if can_enter else GOLD
 		var phase="请登车" if can_enter else "开门中" if go else "核验中"
 		if not go and f.done.has("terminal"):
-			phase="等医护" if f.done.has("train") else "门内有人" if alarm else "换车中" if s.get("junction",{}).get("delay",0.)>0. else "选择车次"
+			phase="等医护" if f.done.has("train") else "门内有人" if alarm else "换车中" if s.get("junction",{}).get("delay",0.)>0. else "先看车内"
 		train_arrow.text="%s车厢 · %s"%[r.plate.carriage,phase]
 	var target=e.c.targets.five_evac_train
 	var at=train_tag.to_global(Vector3(0,1.309,.151))
@@ -327,9 +330,9 @@ func recover_case() -> String:
 	var f=e.c.public.five_day
 	var cargo=f.world.evacuation.get("route",{}).get("cargo",{})
 	if cargo.get("mode","")!="ground": return ""
-	if f.done.has("batch") and not f.done.has("route") and f.world.get("reserve",{}).get("gear",{}).get("blueprint",false):
+	if not f.done.has("route") and f.world.get("reserve",{}).get("gear",{}).get("blueprint",false):
 		return "捡回工具箱，检修图在里面"
-	if f.done.has("medical") and f.done.has("train") and not e.case_aboard(cargo): return "提起工具箱进车厢，坐下后会自动收好"
+	if f.done.has("medical") and f.done.has("train") and not e.case_aboard(cargo): return "捡回工具箱带上车"
 	return ""
 
 func next_step() -> String:
@@ -344,25 +347,39 @@ func next_step() -> String:
 		if at.x< -20.: return "前方右转，上楼去站台" if at.z> -72. else "沿台阶上楼"
 		if at.x<8.: return "穿过站厅，下楼去站台"
 		if at.x<16.: return "找黄线后的接应员"
-	if f.done.has("medical") and not f.done.has("train"):
-		if e.Space.active(c): return "对照终端记录，决定是否上车"
-		if at.x<e.entry.x-4: return "沿黄线去 07 号门"
-		return "对照终端记录，决定是否上车"
-	if f.done.has("medical") and f.done.has("train"):
-		var trip=f.world.evacuation
-		if not e.journey.roster_ready(trip):
-			return "等离线的同伴重连再发车" if trip.junction.people.is_empty() else "还有人没回站台，等人到齐再发车"
-		if e.interior.has_point(at): return "全员和工具箱都上车后，车门会自动关闭"
-		return "从亮灯的车门上车"
-	return ""
+	var trip=f.world.evacuation
+	if not f.done.has("medical"):
+		if not f.done.has("route") or f.done.has("terminal"):
+			var item="blueprint" if not f.done.has("route") else "medical_record"
+			var p=c.game.local_player
+			if not Items.loose(c.public,p.peer_id,item,p.global_position).is_empty():
+				return "捡回检修图" if item=="blueprint" else "捡回伤情卡"
+			if f.done.has("terminal") and p.global_position.distance_to(e.counter.global_position)<4.:
+				var wait=e.medical_wait(f,trip.get("live",{}).values())
+				if not wait.is_empty(): return wait
+			if c.game.players.size()>1 and int(Items.owned(c.public,p.peer_id).get(item,0))==0:
+				return holder_hint(item)
+		return e.w.Rules.objective(c.public,c.game.local_player.peer_id)
+	if not f.done.has("train"):
+		if not e.Space.active(c) and at.x<e.entry.x-4.: return "沿黄线去 07 号门"
+		if trip.get("junction",{}).get("delay",0.)>0.: return "等下一班停稳"
+		if e.Space.active(c): return "先看车内，有异常就等下一班"
+		if trip.has("knock_at"): return "换到没有掌印的那一侧"
+		return "有异常就等下一班，空车按无掌印的一侧"
+	var pending=e.journey.guard("board",trip)
+	if not pending.is_empty(): return pending
+	if e.door_open<.99: return "等车门打开"
+	if e.interior.has_point(at): return "等同伴上车" if c.game.players.size()>1 else "等车门关闭"
+	return "带上工具箱走进车厢" if e.route.carrying(c.public,c.game.local_player.peer_id) else "走进亮灯的车门"
 
 func document(task: String) -> String:
+	if task=="batch": task="route"
 	return Items.REQUIRED.get("E-02/"+task,"") if task in SHOW else ""
 
 func verb(task: String) -> String:
 	if task=="train" and not e.Space.active(e.c):
 		var side=release.side_at(e,e.c.game.local_player)
-		return "按左侧开关" if side<0 else "按右侧开关" if side>0 else "选择一侧开门"
+		return "按左边开门键" if side<0 else "按右边开门键" if side>0 else ""
 	return ACT.get(task,"")
 
 # A loose sheet, a packed case and another player's hand need different
@@ -371,41 +388,51 @@ func missing_document(task: Dictionary,item: String,locate:=false) -> String:
 	var c=e.c; var p=c.game.local_player
 	var title="检修图" if item=="blueprint" else "伤情卡"
 	var packed=recover_case() if item=="blueprint" else ""
-	if not packed.is_empty() or not Items.loose(c.public,p.peer_id,item,p.global_position).is_empty():
-		if not locate: return "[ E ] 查找工具箱里的检修图" if not packed.is_empty() else "[ E ] 查找掉落的"+title
+	if not packed.is_empty(): return packed
+	if not Items.loose(c.public,p.peer_id,item,p.global_position).is_empty():
+		if not locate: return "[ E ] 查找掉落的"+title
 		c.handbook.track_work({"route":e.w.physical_key(task.station),"tracked":false})
-		if not packed.is_empty(): return packed
-		return "跟着标记捡回检修图，再来给接应员看。" if item=="blueprint" else "跟着标记捡回伤情卡，再来交给护士。"
+		return "跟着标记捡回"+title
+	return holder_hint(item)
+
+func holder_hint(item: String) -> String:
+	var c=e.c; var p=c.game.local_player
 	for id in c.game.players:
 		if id!=p.peer_id and int(Items.owned(c.public,id).get(item,0))>0:
-			return "请带检修图的同伴来给接应员看" if item=="blueprint" else "请带伤情卡的同伴来交给护士"
-	return "先找回"+title+"，再来交接"
+			var who=c.game.players[id].name_tag.left(8)
+			return "让%s来出示检修图"%who if item=="blueprint" else "让%s来交伤情卡"%who
+	return "先找回检修图" if item=="blueprint" else "先找回伤情卡"
 
 func hint(key: String) -> String:
 	if key not in KEYS or not on_site(): return ""
 	var c=e.c
 	if key=="five_evac_phone":
-		if c.public.five_day.done.has("answer"): return "[ 左键 ] 重听回电"
+		if c.public.five_day.done.has("answer"): return ""
 		match e.Call.phase(c.public.five_day,c.public.total_time):
 			"incoming": return "[ E ] 接起电话"
-			"accepted","returned": return "[ E ] 拿起听筒"
+			"accepted","returned": return "[ E ] 拿起听筒回拨"
 			"reply","redial": return "[ E ] 听社区回电"
 			_: return ""
 	if key=="five_evac_train" and e.journey.choosing(c.public.five_day):
-		if c.public.five_day.world.evacuation.junction.delay>0.: return "等下一列车停稳"
-		return "[ E ] "+verb("train")+"   [ 左键 ] 放行这班"
+		if c.public.five_day.world.evacuation.junction.delay>0.: return "等下一班停稳"
+		var open=verb("train")
+		return ("瞄准一侧开门键" if open.is_empty() else "[ E ] "+open)+"   [ 左键 ] 等下一班"
 	var action=e.w.interaction.primary(key)
-	var tip="[ 左键 ] "+LENS[KEYS.find(key)]
-	if action.is_empty(): return tip
+	if action.is_empty():
+		if key=="five_evac_terminal" and c.public.five_day.done.has("terminal"): return "[ 左键 ] 查看车次"
+		return ""
 	var id=str(action.id)
 	var item=document(id)
 	var p=c.game.local_player
 	if not item.is_empty():
+		if not handing.is_empty(): return "正在递交伤情卡…" if handing=="medical" else "正在出示检修图…"
 		if int(Items.owned(c.public,p.peer_id).get(item,0))==0:
 			return missing_document(action,item)
-		if not handing.is_empty(): return "正在出示检修图…" if id=="route" else "正在递交伤情卡…"
-		if p.inventory.busy(p): return tip
-	return "[ E ] "+verb(id)+"   "+tip
+		if id=="medical":
+			var wait=e.medical_wait(c.public.five_day,c.public.five_day.world.evacuation.get("live",{}).values())
+			if not wait.is_empty(): return wait
+		if p.inventory.busy(p): return "等手稳住"
+	return "[ E ] "+verb(id)
 
 # One press covers drawing and handing over a real document. Wait for
 # the replicated equip, not a guessed animation length. Turning away or
@@ -438,8 +465,15 @@ func use(task: Dictionary):
 		if int(Items.owned(c.public,p.peer_id).get(item,0))<=0:
 			c.message(missing_document(task,item,true),4.)
 			return
-		if p.inventory.busy(p): return
-		if p.inventory.equipped!=item:
+		if task.id=="medical":
+			var wait=e.medical_wait(c.public.five_day,c.public.five_day.world.evacuation.get("live",{}).values())
+			if not wait.is_empty():
+				c.message(wait)
+				return
+		if p.inventory.busy(p):
+			c.message("等手稳住再递交")
+			return
+		if task.id!="batch" and p.inventory.equipped!=item:
 			handing=task.id
 			deadline=float(c.public.total_time)+2.
 			c.request("equip_item",item)
@@ -456,11 +490,17 @@ func input(code_value: int) -> bool:
 	if key not in KEYS: return false
 	if key=="five_evac_train" and e.journey.train_input(code_value): return true
 	if key=="five_evac_phone":
-		if e.Call.phase(c.public.five_day,c.public.total_time)=="" or c.public.five_day.done.has("answer")!=(code_value==MOUSE_BUTTON_LEFT): return true
+		if e.Call.phase(c.public.five_day,c.public.total_time)=="":
+			c.message("先给接应员看检修图")
+			return true
+		if c.public.five_day.done.has("answer") and code_value!=MOUSE_BUTTON_LEFT:
+			c.message(next_step())
+			return true
 	if code_value==MOUSE_BUTTON_LEFT or key=="five_evac_phone":
 		e.record_key=key
 		c.open_panel("five_evac_record")
 	else:
 		var task=e.w.interaction.primary(key)
 		if not task.is_empty(): use(task)
+		else: c.message(next_step())
 	return true

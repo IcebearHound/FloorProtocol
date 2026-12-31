@@ -56,9 +56,7 @@ const CARDS={
 	"D5-05/wait":["出发之前","还没听见自己的批次。要下去吗？","再听一遍，留意批次和集合地点。","蓝牌旁左键加速守听，或开盖下楼"],
 	"D5-07/light":["备用电源耗尽","门外的画面灭了。还能留哪盏灯？","照明还有独立电源。","在急救台按 E，选台面照明"],
 	"D5-07/power":["只够一路","照亮台面，还是看清门外？","洗衣机上方的分电器只够保一路。","对准急救台按 E，选照明或监控"],
-	"E-01/sign":["岔路","哪条路通向接应点？","从闸门带回的拓印上有路段编号。","沿左墙找分流器，按和拓印同号的键"],
-	"E-02/answer":["站台来电","人还在黄线外，电话先响了。","左桌的电话也能拨出去。","在左桌接听，再用通讯录回拨社区"],
-	"E-02/train":["07 号门","来接我们的车，里面该有什么？","终端留了记录。再看看车窗和门键。","对照终端记录，选一侧开门或放行"]
+	"E-01/sign":["岔路","哪条路通向接应点？","从闸门带回的拓印上有路段编号。","沿左墙找分流器，按和拓印同号的键"]
 }
 
 var key=""
@@ -112,12 +110,6 @@ static func select_key(f: Dictionary,task: String) -> String:
 			if d.has("record") and not b.has("power_priority"):
 				if float(w.get("preparation",{}).get("backup_seconds",0))<=0: return "D5-07/light"
 				return "D5-07/power"
-		"E-02":
-			var trip=w.get("evacuation",{})
-			# A return ticket or a dialled number is as decisive as an
-			# invitation. From here the receiver owns the live next step.
-			if trip.has("knock_at") or (task=="answer" and not trip.get("line",{}).is_empty()): return ""
-			if d.has("medical") and not d.has("train"): return "E-02/train"
 	var id=str(f.event)+"/"+task
 	return id if CARDS.has(id) else ""
 

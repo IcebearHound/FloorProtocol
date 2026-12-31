@@ -251,8 +251,16 @@ func dawn_route():
 	trip.line={"invited":false,"dial_at":0.}
 	m.data.total_time=2.
 	check("补登记" in Rules.objective(m.data),"invite only missing people to the handset")
+	check("等同伴" in Rules.objective(m.data,1) and Rules.objective(m.data,2).begins_with("去左边"),"only the missing partner needs to go to the phone")
 	trip.sources.callback.registry.partner=true
-	check("确认回电" in Rules.objective(m.data),"no extra registration once the live group is complete")
+	check("听社区回电" in Rules.objective(m.data) and not Rules.settle_station_signal(m),"a connected line alone cannot power the route")
+	f.done.answer=true
+	var destination=trip.sources.terminal.destination
+	trip.sources.terminal.destination="错站"
+	check(not Rules.settle_station_signal(m) and not f.done.has("terminal"),"a mismatched terminal stays dark")
+	trip.sources.terminal.destination=destination
+	check(Rules.settle_station_signal(m) and f.done.has("terminal") and m.data.evidence.has("five_train_terminal"),"a save between the call and the signal catches up")
+	check(not Rules.settle_station_signal(m) and "护士" in Rules.objective(m.data) and not f.done.has("train"),"only one signal, with handover and door still physical")
 
 func station_handoff():
 	const Brief=preload("res://scripts/campaign/field_brief.gd")

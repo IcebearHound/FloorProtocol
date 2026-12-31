@@ -248,6 +248,9 @@ func missing_item(key: String) -> Dictionary:
 	if not is_instance_valid(player): return {}
 	var gear=preload("res://scripts/campaign/physical_items.gd")
 	var event=c.public.get("five_day",{}).get("event","")
+	if event=="E-02" and key in ["five_evac_receiver","five_evac_medic"]:
+		var item="blueprint" if key=="five_evac_receiver" else "medical_record"
+		return gear.loose(c.public,player.peer_id,item,player.global_position)
 	if key=="pipe" and event in ["D5-05","D5-07","E-01"] and c.Domestic.radio_location(c.public)=="packed":
 		return gear.loose(c.public,player.peer_id,"radio",player.global_position)
 	var fault=Shift.night_fault(c.public)

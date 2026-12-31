@@ -1,6 +1,17 @@
 extends "res://dev/qa_five_day_continuous.gd"
 ## Observe the actual register. No extra button presses for passengers
 ## and no ticket substitutes for the physical badge or platform plate.
+func physical(task_id: String,move_to_station: bool=true) -> bool:
+	# Only this inspection case detours to read the optional terminal.
+	if c.public.five_day.event=="E-02" and task_id=="medical" and move_to_station:
+		if not await walk_target("station_terminal","five_evac_terminal",point("station_terminal")): return false
+		await aim(c.targets.five_evac_terminal)
+		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(6)
+		if not check(c.panel.visible and c.five_day.evacuation.record_key=="five_evac_terminal","the confirmed terminal remains readable"): return false
+		await capture_endpoint("source-terminal")
+		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+	return await super.physical(task_id,move_to_station)
+
 func capture_endpoint(tag: String="endpoint"):
 	if tag=="dawn-radio-slip":
 		var slip=c.five_day.refuge_radio.deck.dispatch_note

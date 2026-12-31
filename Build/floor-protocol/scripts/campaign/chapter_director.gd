@@ -3219,6 +3219,11 @@ func _process(delta: float):
 	var cue=interaction_indicator
 	var repeated=not paused and is_instance_valid(cue) and cue.title_label.is_visible_in_tree() and cue.current.get("source","")=="five_day" and cue.current.get("event","")==instrument.stage and cue.title_label.text in [objective.text,instrument.last_goal]
 	if not icon_hints.work.is_empty() and not objective.text.is_empty() and objective.text in prompt.text: repeated=true
+	if instrument.stage=="E-02" and not paused and not failure and not prompt.text.is_empty():
+		var desk=five_day.evacuation.transfer
+		if is_instance_valid(desk) and not aim_key.is_empty() and aim_key==desk.counter_key(public.five_day):
+			if prompt.text==objective.text or (prompt.text.begins_with("[ E ] ") and prompt.text==desk.hint(aim_key)):
+				repeated=true
 	if not repeated and instrument.stage=="D1-01" and not paused and not failure and prompt.text.ends_with("递给周师傅") and objective.text=="把电线钳递给周师傅":
 		repeated=true
 	objective.visible=not repeated

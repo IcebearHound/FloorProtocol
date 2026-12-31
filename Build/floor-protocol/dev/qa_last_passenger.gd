@@ -11,7 +11,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			if c.five_day.request_context(1,"station_phone").is_empty():
 				c.request("five_evac_line","invite","station_phone")
 				if not check(not s.has("line"),"a remote party member cannot accept the call from elsewhere"): return false
-	if c.public.five_day.event=="E-02" and task_id=="terminal":
+	if c.public.five_day.event=="E-02" and task_id=="medical":
 		await save_checkpoint("after-call")
 	return await super.physical(task_id,move_to_station)
 

@@ -60,6 +60,7 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 				for task in Rules.current(view).tasks:
 					if not snapshot.done.has(task.id) or previous.done.has(task.id): continue
 					if snapshot.event=="D4-02" and task.id.begins_with("board_"): continue
+					if snapshot.event=="E-02" and task.id in Rules.STATION_GESTURES: continue
 					var count=added.size()
 					if snapshot.event=="D4-02" and task.id in ["food","water"]:
 						# Having enough at home isn't a transaction.

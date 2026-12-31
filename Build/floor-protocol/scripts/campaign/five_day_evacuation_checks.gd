@@ -26,13 +26,15 @@ static func mismatch(task: String,s: Dictionary,f: Dictionary,tokens: Array) -> 
 		"batch":
 			if records.staff.batch!=radio.batch or radio.time!="06:00" or records.staff.time!="06:30" or records.staff.credential!="HY-M07": return "岗位登记牌的时间、批次或证件与清晨通告不符。"
 		"route":
-			if not f.items.get("blueprint",false) or not f.items.get("plate_rubbing",false) or records.entrance.section!=radio.section or records.entrance.post!="维护核验区": return "现场维护入口段号与原图、拓印不一致。"
+			if not f.items.get("blueprint",false): return "缺少检修图。"
+			if not f.items.get("plate_rubbing",false): return "缺少闸门铭牌的拓印。"
+			if records.entrance.section!=radio.section or records.entrance.post!="维护核验区": return "窗口的段号和拓印对不上。"
 		"answer":
 			if records.callback.answer!=radio.answer: return "原社区号码回拨的当次问答与清晨频道不符。"
 			for token in tokens:
-				if not records.callback.registry.get(token,false): return "回拨队伍登记缺少在场队员，先在原社区号码补核身份。"
+				if not records.callback.registry.get(token,false): return "让没登记的同伴到电话旁补登记。"
 		"terminal":
-			if records.terminal.destination!=radio.destination or records.terminal.carriage!=radio.carriage: return "可操作终端的目的地或开放车厢与清晨频道不符。"
+			if records.terminal.destination!=radio.destination or records.terminal.carriage!=radio.carriage: return "终端的终点或车厢号和广播对不上。"
 		"train":
 			for key in ["car","carriage","destination"]:
 				if records.plate[key]!=records.terminal[key]: return "实际列车铭牌与独立终端不一致，暂缓登车。"
@@ -85,7 +87,7 @@ static func content(key: String,s: Dictionary,f: Dictionary) -> String:
 			return "按通讯录原号码回拨社区。\n值守答复：「%s」。\n%s"%[r.callback.answer,count]
 		"five_evac_terminal": return "接应车信息 · 07 号门\n车号 %s · %s 车厢\n开往 %s。车停稳后再对照车身铭牌。"%[r.terminal.car,r.terminal.carriage,r.terminal.destination]
 		"five_evac_train": return "车身铭牌 · 07 号门\n车号 %s · %s 车厢\n开往 %s。车号、车厢和终点都与终端一致。"%[r.plate.car,r.plate.carriage,r.plate.destination]
-		"five_evac_medic": return "医务交接岗\n%s · 已包扎\n请全员到灯下清点，交接完整医疗记录。"%[f.injury.get("part","")]
+		"five_evac_medic": return "护士已收下伤情卡。" if f.done.has("medical") else "全员到护士身边，由持卡人递交伤情卡。"
 	return ""
 static func valid(records: Variant) -> bool:
 	if not records is Dictionary or records.size()!=6: return false

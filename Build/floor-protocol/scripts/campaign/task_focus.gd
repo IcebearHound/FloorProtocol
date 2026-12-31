@@ -117,6 +117,9 @@ func ordered(c) -> Array:
 	var tasks=Rules.tasks(c.public); var first=current(c)
 	if Workflow.template_ready(c.public.get("five_day",{})): tasks=tasks.filter(func(task):return task.id not in Workflow.INSPECTIONS)
 	if first.is_empty(): return tasks
+	# Keep the spare door switch usable for a teammate, not a second
+	# destination in the middle of the handover.
+	if c.public.five_day.event=="E-02" and first.id=="medical": return [first]
 	# The notebook and phone list destinations, not every still playable
 	# recording. Use the same live route as the map when a bulletin breaks.
 	if c.public.five_day.event=="D5-05" and c.public.five_day.correction_published:

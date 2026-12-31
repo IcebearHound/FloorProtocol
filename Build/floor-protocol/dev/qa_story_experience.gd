@@ -238,12 +238,20 @@ func check_inquiry():
 	for result in [Rules.Visit.HOME,Rules.Visit.ECHO]:
 		visit.five_day.branches.visit_line=result
 		check(("多敲" in Rules.field_title(visit))==(result==Rules.Visit.HOME),"the title follows the line actually connected: "+result)
-	var platform=view("E-02").five_day
-	platform.done.route=true
-	check(Inquiry.select_key(platform,"answer")=="E-02/answer","a ringing phone still invites investigation")
+	var desk=view("E-02")
+	var platform=desk.five_day
+	var transfer=Receipt.new()
+	transfer.tick(desk,0.,true)
+	platform.done.merge({"batch":true,"route":true})
+	check(transfer.tick(desk,.1,true).is_empty(),"one drawing is not two errands")
+	check(Inquiry.select_key(platform,"answer").is_empty(),"the ringing phone uses the live action instead of a riddle")
 	for line in [{"returned":true},{"invited":true},{"dial_at":4.}]:
 		platform.world.evacuation={"line":line}
 		check(Inquiry.select_key(platform,"answer").is_empty(),"a real call defers to the receiver's next action")
+	platform.done.merge({"answer":true,"terminal":true})
+	check(transfer.tick(desk,.1,true).is_empty(),"the shared signal never stacks a task count over the nurse")
+	platform.done.medical=true
+	check(Inquiry.select_key(platform,"train").is_empty(),"train guidance starts at the door without waiting for a hint")
 	var notice=Receipt.new()
 	notice.tick(shop,0.,true)
 	shop.evidence["five_night_post"]={"source":"取件联"}

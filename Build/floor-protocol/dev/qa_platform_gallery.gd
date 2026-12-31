@@ -7,14 +7,14 @@ var visited=false
 
 func capture_endpoint(tag: String="endpoint"):
 	await super.capture_endpoint(tag)
-	if tag in ["source-terminal","checkpoint-medical"]:
+	if tag in ["source-batch","checkpoint-medical"]:
 		var line=c.five_day.evacuation
 		var query=line.transfer.query
 		var record=c.public.five_day.world.evacuation.sources.terminal
 		var used=tag=="checkpoint-medical"
 		var confirm=query.phosphor.get_shader_parameter("confirmed")
 		check(query.run_id==line.signs.terminal_screen and query.coach.text==record.carriage and query.destination.text==record.destination and query.run_id.text==record.car,"the physical viewer reads all three fields from the terminal")
-		check(confirm==used and c.public.five_day.done.has("terminal")==used and is_equal_approx(query.button.position.z,-.012 if used else -.004),"inspection never latches the selector; E does")
+		check(confirm==used and c.public.five_day.done.has("terminal")==used and is_equal_approx(query.button.position.z,-.012 if used else -.004),"only the verified callback latches the selector")
 		print("QUERY_CONSOLE face=",query.run_id.text," carriage=",query.coach.text," check=",confirm)
 	if tag=="train-boarded":
 		check(visited and gallery.global_transform==held_at,"transfer gallery stays on the platform")

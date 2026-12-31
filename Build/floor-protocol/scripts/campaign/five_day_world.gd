@@ -531,7 +531,7 @@ func hint(key: String) -> String:
 	if key=="five_warm_print": return "[ 左键 ] 查看掌印余温"
 	if is_instance_valid(evacuation.transfer):
 		var tip=evacuation.transfer.hint(key)
-		if not tip.is_empty() or key=="five_evac_phone": return tip
+		if not tip.is_empty() or key=="five_evac_phone" or (key in evacuation.transfer.KEYS and evacuation.transfer.on_site()): return tip
 	if key=="pipe" and c.public.five_day.event=="D5-07" and refuge_radio.ringing(c.public):
 		return "[ E ] 接夏禾的电话"
 	var hint_text=_interaction_hint(key)
@@ -1169,6 +1169,8 @@ func transact(id: int,action: String,value: String,station: String):
 		commit(); return
 	if action=="five_phone_intro": phone_intro.request(id,value); return
 	var event=value.get_slice("/",0); var task=value.get_slice("/",1)
+	# Several players may finish listening to the same handset in one frame.
+	if value=="E-02/answer" and c.model.data.five_day.event==event and c.model.data.five_day.done.has(task): return
 	# Handheld tasks cannot be completed through a world interaction request.
 	if action in ["five_act","five_hold"] and station in phone.STATIONS: return
 	var attempt=hold_feedback_attempt(action,value)

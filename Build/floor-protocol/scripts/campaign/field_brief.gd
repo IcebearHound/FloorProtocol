@@ -328,23 +328,13 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				if trip.get("card_return",{}).get("returned",false):
 					return ["收好伤情卡","原来的伤情卡拿回来了。\n到 SAFE-07 还要交给医生。"]
 				return ["前往安全区","人到齐了，车门正在合上。\n伤情卡还在护士手里。"]
-			var missed=trip.has("knock_at")
-			if d.has("medical") and d.has("train"):
-				return ["带上箱子，登车","你松了手。里面那只手没有松。" if missed else "人点齐了，07 号门亮了绿灯。"]
+			if d.has("medical") and d.has("train"): return ["07 号门",""]
 			if d.has("medical"):
-				if missed: return ["换另一侧开门","玻璃里面，有人也按了一次。"]
-				return ["去 07 号门","站里的终端说，\n来接我们的应该是辆空车。"]
-			if d.has("train"): return ["去医务岗点名","开关解锁了。护士还得见到伤者，\n核对那张伤情卡。"]
-			if d.has("terminal"): return ["交伤情卡给护士","07 号门通了电。\n开车前，护士要当面点一次名。"]
-			if d.has("answer"): return ["点亮引导灯","回拨核准了口令和人数。\n去右桌查接应车的车号。"]
+				if trip.has("knock_at"): return ["07 号门","玻璃里面，也有人按了一次。"]
+				return ["07 号门","接应车是空车。"]
+			if d.has("terminal"): return ["医务岗",""]
+			if d.has("answer"): return ["列车终端",""]
 			if d.has("route"):
-				if float(call.get("dial_at",-1))>=0.: return ["核对社区回电","拿出清晨的抄件。\n对一遍口令，再数一遍人。"]
-				if call.get("returned",false): return ["回拨社区","004 号票递出去了。\n该用通讯录里的号码核对人数了。"]
-				if call.get("invited",false): return ["回拨社区","他说他上车了。\n可我们还在黄线这边。"]
-				return ["站台来电","墙上的段号和拓印一样。\n左桌的电话响了，号码不详。"]
-			if d.has("batch"): return ["给接应员看图","批次对上了。把车库找到的\n检修图递到窗口。"]
-			if "stop" in trip.get("receiver",{}).get("announced",[]):
-				if facts.has("five_wire_notice"): return ["留在黄线后","昨夜喇叭催我们免检上车。\n眼前这人却先问我们有几个。"]
-				return ["留在黄线后","等接应员亮出证件。\n手里的抄件上有批次。"]
-			return ["槐荫里站","沿灯带找核验区。\n检修图还在工具箱里。"]
+				return ["陌生来电" if call.is_empty() else "社区回拨",""]
+			return ["槐荫里站","" if trip.get("receiver",{}).get("phase",0)>0 else "看柜台上方的黄灯。"]
 	return ["",""]

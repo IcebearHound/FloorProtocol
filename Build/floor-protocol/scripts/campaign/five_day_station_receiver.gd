@@ -95,6 +95,8 @@ func tick(delta: float):
 	if not e.c.game.authority or e.c.model.data.five_day.event!="E-02" or e.state().get("boarded",false): return
 	initialize(); var s=state()
 	if s.is_empty() or s.phase>=3: return
+	# Don't call the party back to the stripe over the ringing phone.
+	if e.c.model.data.five_day.done.has("route"): return
 	var id=0
 	for peer in e.c.game.players:
 		if nearby(int(peer),int(s.phase)==0): id=int(peer); break
@@ -113,7 +115,7 @@ func sync_attachments():
 func visuals():
 	if not is_instance_valid(actor) or not is_instance_valid(card): return
 	var f=e.c.public.five_day; var s=f.world.get("evacuation",{}); var reception=s.get("receiver",{})
-	var active=f.event=="E-02" and not s.get("boarded",false)
+	var active=f.event=="E-02" and not f.done.has("route") and not s.get("boarded",false)
 	var phase=int(reception.get("phase",0))
 	actor.locomotion="offer" if active and phase>0 else "idle"
 	card.visible=active and phase>=2; lamp.visible=active
