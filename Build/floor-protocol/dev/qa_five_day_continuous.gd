@@ -5014,11 +5014,11 @@ func preparation_robot_route() -> bool:
 	if not await robot_home(false): return false
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	if not c.public.five_day.done.has("lure") and not await physical("lure"): return false
-	await aim(c.targets[shutter]); await step(6)
+	await aim(c.targets.garage_front); await step(6)
 	if not check(c.prompt.text.contains("降下卷帘") and not c.prompt.text.contains("[ R ]"),"finished drill offers closure without a stale remote prompt"): return false
 	await capture_endpoint("shutter-close")
 	key(KEY_E); key(KEY_E,false); await step(180)
-	if not check(not c.model.flag(shutter+"_open") and c.five_day.reinforcement.opening("shutter")<.025,"actual E closes the garage behind the returning robot"): return false
+	if not check(not c.model.flag("garage_front_open") and c.five_day.reinforcement.opening("shutter")<.025,"actual E closes the garage behind the returning robot"): return false
 	return check(c.five_day.preparation.robot_step(c.public).is_empty(),"the returning robot is ready without waiting for charge")
 func alley_guidance() -> bool:
 	key(KEY_TAB); key(KEY_TAB,false); await step(3)
