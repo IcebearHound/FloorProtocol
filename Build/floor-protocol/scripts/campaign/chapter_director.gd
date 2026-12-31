@@ -2016,12 +2016,12 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		p.inventory.equipped="none"
 		p.inventory.begin(p,"interact")
 		remember_member(id,false)
-	if sale:
-		# Persist the buyer's physical stack, not just the aggregate.
+	if sale or (action in ["fridge","cache"] and value.get_slice(":",0)=="take"):
+		# The first save precedes sync_state: record who bought or withdrew the item.
 		load("res://scripts/campaign/physical_items.gd").reconcile(self,id)
-		if int(model.data.supplies.get(value,0))==stock_before+1:
-			ticket+="ok"
-			response=Till.Rules.Catalog.title(value)+"  ×1"
+	if sale and int(model.data.supplies.get(value,0))==stock_before+1:
+		ticket+="ok"
+		response=Till.Rules.Catalog.title(value)+"  ×1"
 	if action=="radio" and value=="pickup" and five_day.enabled() and Domestic.radio_location(model.data)=="packed":
 		response="收好收音机了。储备箱在一楼卫生间的洗衣机旁。"
 	if float(model.data.health)!=legacy_health:
