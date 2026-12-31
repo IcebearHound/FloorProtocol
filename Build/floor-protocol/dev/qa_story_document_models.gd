@@ -10,7 +10,40 @@ func _initialize(): call_deferred("run")
 func check(ok: bool,text: String):
 	checks.append({"pass":ok,"detail":text})
 	if not ok: failures.append(text); push_error(text)
+func warm_papers():
+	var preparation=Preparation.new(); root.add_child(preparation)
+	await Docs.prepare(preparation,1)
+	check(Docs.textures is Dictionary and Docs.textures.size()==4 and Docs.textures.values().all(func(page): return page is Texture2D) and Docs.Medical.diagram_texture!=null,"production loading preparation resolves all printed textures before input")
+	preparation.free()
+
+# The first launch must work before the player has any story save.
+# Exercise both call sites, including the actual held card's lazy rig.
+func warmup_only():
+	var sound=load("res://scripts/sound.gd")
+	check(sound is Script and sound.can_instantiate(),"sound and the held-prop graph compile together")
+	await warm_papers()
+	var library=preload("res://scripts/asset_library.gd").new()
+	var card=Factory.carried("medical_card",library)
+	root.add_child(card)
+	var writing=card.get_node_or_null("BedsideWriting")
+	check(is_instance_valid(writing),"the held medical card includes its writer")
+	if is_instance_valid(writing):
+		writing.mount(2)
+		check(writing.pen==writing.get_node_or_null("WritingPen") and is_instance_valid(writing.pen) and writing.pen.layers==2,"the named pen follows the first-person paper layer")
+		writing.prepare({"time":425,"part":"前臂","used":["敷料"]})
+		writing.draw_to(.35)
+		check(writing.ink.get_surface_count()>0 and writing.nib.is_finite(),"the pen traces the recorded time")
+	var demo=preload("res://scripts/campaign/intake_pen.gd").attach(card)
+	check(is_instance_valid(demo) and card.get_node_or_null("IntakePen")==demo,"clinic demo keeps the single-argument mount")
+	card.free()
+	library.cache.clear(); library.material_cache.clear(); library.manifest_cache.clear()
+	print("STORY_DOCUMENT_WARMUP ",checks.size()," checks ",failures.size()," failures")
+	quit(0 if failures.is_empty() else 1)
+
 func run():
+	if "--warmup-only" in OS.get_cmdline_user_args():
+		await warmup_only()
+		return
 	var output=OS.get_environment("FLOOR_STORY_DOCUMENT_RESULT")
 	if output.is_empty() or FileAccess.file_exists(output): push_error("Choose fresh document evidence"); quit(2); return
 	var source=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_FILE")
@@ -18,9 +51,7 @@ func run():
 	if not FileAccess.file_exists(source): push_error("Provide a solo E-02 save in FLOOR_PROTOCOL_CONTINUOUS_FILE"); quit(2); return
 	var view=JSON.parse_string(FileAccess.get_file_as_string(source)); var original=JSON.stringify(view)
 	var library=preload("res://scripts/asset_library.gd").new()
-	var preparation=Preparation.new(); root.add_child(preparation)
-	await Docs.prepare(preparation,1)
-	check(Docs.textures.size()==4 and Docs.Medical.diagram_texture!=null,"production loading preparation resolves all printed textures before input")
+	await warm_papers()
 	root.size=Vector2i(1440,900); root.unfocusable=true
 	var camera=Camera3D.new(); root.add_child(camera); camera.fov=58; camera.near=.02; camera.far=3; camera.position.y=-.028; camera.current=true
 	var environment=Environment.new(); environment.background_mode=Environment.BG_COLOR; environment.background_color=Color("35413b"); environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; environment.ambient_light_color=Color.WHITE; environment.ambient_light_energy=.7; camera.environment=environment
