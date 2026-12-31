@@ -2252,7 +2252,7 @@ func apply_world_effect(event: String,task: String,who: Dictionary):
 	fuel.effect(event,task,who)
 	alley.effect(event,task,who)
 	if c.game.authority and event=="D2-04" and task=="escape" and f.done.has("escape") and world.get("alley",{}).get("escaped",false):
-		Rules.publish_story_sms(c.model,"D2-04/zhou_four_doors","周师傅 · 通讯录","前门、后门、车库卷帘门和室内小门都要检查并加固。配件明天放你车库。关严了听一声咔哒，别再拉开试。")
+		Rules.publish_story_sms(c.model,"D2-04/zhou_four_doors","周师傅 · 通讯录","四道门的配件，明天放你车库。\n前门、后门，车库的卷帘和内门，都得检查加固。\n关严听见咔哒一声，就别再拉开试了。")
 	hospital.effect(event,task,who)
 	clinic.effect(event,task,who)
 	pizza.effect(event,task,who)

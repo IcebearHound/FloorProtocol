@@ -653,7 +653,7 @@ func sign_receipt(v):
 	data.watch_round[v.key].paid=true
 	c.model.task_completed.emit(info.title,id)
 	park_record(v)
-	var words="便利店的灯还亮着。值守台已在停电图上标出这条路。记得进店核对手电和小票。" if not v.motor else "西线能走。电源要进站登记，领到后用推车运，别绑在后座上。"
+	var words="便利店的灯还亮着。\n这条路已经标在停电图上了。\n进店记得核对手电和小票。" if not v.motor else "西线能走。进站先登记。\n电源用推车运，别绑在后座上。"
 	if (not v.motor and data.five_day.event!="D1-05") or (v.motor and data.five_day.event!="D2-03"):
 		words="值守台收到了你的复查回执，已把通路标在值班图上。"
 	preload("res://scripts/campaign/five_day_rules.gd").publish_story_sms(c.model,"watch_round/"+v.key,"社区值守",words)

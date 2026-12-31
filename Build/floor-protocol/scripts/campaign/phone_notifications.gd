@@ -8,6 +8,16 @@ const Experience=preload("res://scripts/campaign/five_day_experience.gd")
 const Findings=preload("res://scripts/campaign/field_findings.gd")
 const Lanes=preload("res://scripts/campaign/field_lanes.gd")
 const OPTIONAL_RIDES=["D1-05/watch_light","D2-03/watch_power"]
+# Only live errands expire. Personal notes, player chat, receipts and
+# restored history don't share the lifetime of a direction to a counter.
+const REQUEST_END={
+	"D1-01/repair_reply":"admit", "D1-05/zhou_blackout":"flashlight",
+	"D2-02/laundry":"ticket", "D2-03/community_power_forecast":"register",
+	"D2-03/check_crew":"rollcall", "D2-03/crew_return":"isolate", "D2-04/zhou_fence":"isolate",
+	"D3-01/transfer":"cargo", "D3-02/window":"visit_note", "D3-02/phone":"visit_line",
+	"D4-02/checklist":"route", "D4-02/linen_return":"pickup", "D4-02/night_shift":"rest",
+	"D4-02/split_line":"cameras", "D5-02/community_blue_folder":"folder"
+}
 const TOAST_MSEC=2800
 const TOAST_GAP_MSEC=600
 const ENTER_SECONDS=.21
@@ -48,6 +58,8 @@ var shelved=false
 # the answer. A fact can be available before the corresponding audio starts.
 const FIELD_RECORDS=[
 	"east_winch","five_aunt_sms","five_dead_line","five_plate","five_blueprint","five_bypass_indicator",
+	"five_dispatch_half","five_crew_return","five_find_guilan","five_factory_window","five_visit_line",
+	"five_group_camera","five_injury_record",
 	"five_laundry_escape","five_fourth_drum","five_red_cord","five_hot_rice","five_cut_shadow","five_filament",
 	"five_tv_baseline","five_wire_notice","five_radio_standby","five_correction","five_dawn_broadcast",
 	"five_train_terminal","five_train_observed","morning_knock","morning_echo","morning_return",
@@ -82,8 +94,27 @@ func reading_scene() -> bool:
 static func urgent_scene(view: Dictionary) -> bool:
 	return Experience.foreground_scene(view)
 
+# The optional sixth column lives only in the presentation queue, never
+# in the notification album, the SMS dictionary or its read-receipt key.
+static func request_id(row: Array) -> String:
+	return str(row[5]) if row.size()>5 else ""
+
+static func relevant(row: Array,f: Dictionary) -> bool:
+	var id=request_id(row)
+	if not REQUEST_END.has(id): return true
+	var event=id.get_slice("/",0)
+	if id=="D3-01/transfer":
+		# The nurse makes this request at the door, not at the hospital.
+		if f.get("event","")=="D3-01": return true
+		event="D3-02"
+	if f.get("event","")!=event or f.get("done",{}).has(REQUEST_END[id]): return false
+	if id=="D2-03/check_crew": return preload("res://scripts/campaign/forecourt_shift.gd").calling(f)
+	return true
+
 func advance_pending():
 	var c=services.c
+	var f=c.public.get("five_day",{})
+	if is_instance_valid(toast) and not relevant(toast_row,f): dismiss_toast()
 	# A banner hides the direction finder. Keep unread previews queued
 	# until the owner retrieves the phone instead of masking Tab's result.
 	if c.phone_power.dropped():
@@ -91,8 +122,11 @@ func advance_pending():
 		return
 	if is_instance_valid(toast) or pending.is_empty() or reading_scene() or Time.get_ticks_msec()<next_toast_at or c.phone_power.level()<=0 or c.phone_power.preference("quiet"): return
 	if Lanes.hold_post(c): return
-	var next=pending.pop_front()
-	show_toast(next[0],next[1],next[2],next[3],str(next[4]) if next.size()>4 else "")
+	while not pending.is_empty():
+		var next=pending.pop_front()
+		if not relevant(next,f): continue
+		show_toast(next[0],next[1],next[2],next[3],str(next[4]) if next.size()>4 else "",request_id(next))
+		break
 
 func skip_toast() -> bool:
 	if not is_instance_valid(toast): return false
@@ -190,7 +224,7 @@ func dismiss_toast():
 	)
 func sender_key(person: String,identity: String="") -> String:
 	return identity if not identity.is_empty() else person.get_slice(" · ",0).strip_edges()
-func push(key: String,title: String,body: String,page: String,person: String="社区值守",banner: bool=true,identity: String=""):
+func push(key: String,title: String,body: String,page: String,person: String="社区值守",banner: bool=true,identity: String="",request: String=""):
 	if seen.has(key): return
 	seen[key]=true; serial+=1
 	var c=services.c
@@ -208,7 +242,11 @@ func push(key: String,title: String,body: String,page: String,person: String="�
 				update_toast_copy()
 				dirty=true
 				return
-		pending.append([title,body,page,person,identity])
+		# One knock per conversation. New authored SMS replace only the
+		# same NPC's queued preview, never the open card, chat log or a peer.
+		if page=="messages" and identity.begins_with("npc:") and not request.is_empty():
+			pending=pending.filter(func(row): return request_id(row).is_empty() or row[4]!=identity)
+		pending.append([title,body,page,person,identity,request])
 	dirty=true
 func presents_fact(key: String) -> bool:
 	if not is_instance_valid(toast) or toast_fading or not toast.is_visible_in_tree() or toast.modulate.a<=0.0: return false
@@ -291,7 +329,7 @@ func observe():
 		interrupt_preview(teammate(toast_row) or (not busy and Time.get_ticks_msec()-toast_started<1200))
 		next_toast_at=Time.get_ticks_msec()+TOAST_GAP_MSEC
 	if d.get("stage","")=="home" and d.get("five_day",{}).get("event","")=="D4-02":
-		push("daylight:4:"+str(d.get("seed",0)),"做足准备","今晚的准备清单已送达。点开查看全队进度。","tasks","邻里互助")
+		push("daylight:4:"+str(d.get("seed",0)),"做足准备","今晚的清单到了。先看看哪条路还能走。","tasks","邻里互助",true,"","D4-02/checklist")
 	var facts=services.facts()
 	for key in facts:
 		var fact=facts[key]
@@ -305,7 +343,7 @@ func observe():
 		# FieldStamp owns the observation. In particular the licence plates
 		# at bay 03 must be seen before the archive explains the procession.
 		var quiet=Findings.FACTS.has(key) or fact.has("registration") or key.begins_with("measure:") or key in CALL_FACTS or key.begins_with("rule:") or key.begins_with("five_evac_") or key in FIELD_RECORDS
-		push("fact:"+key,"新证据 · "+str(fact.source),str(fact.text).left(90),"evidence",person,not reading and not quiet,identity)
+		push("fact:"+key,"新证据 · "+str(fact.source),str(fact.text),"evidence",person,not reading and not quiet,identity)
 	var home_visible=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="terminal"
 	for key in d.get("cameras",{}):
 		push("camera:"+key+":"+str(d.cameras[key].get("installed_at",0)),"新摄像头已安装",c.Layout.camera_label(key)+"已安装，打开「家庭」查看状态。","terminal","设备管家",not home_visible and d.get("five_day",{}).get("event","")!="D2-01")
@@ -379,10 +417,15 @@ static func sms_previews(messages: Array) -> Dictionary:
 		leads[sender]=note
 	return leads
 
+# An authored line break ends the first complete thought. Don't split a
+# name, receipt number, peer message or one of the original three 101 texts.
+static func sms_glance(words: String) -> String:
+	return words.get_slice("\n",0)
+
 func store_sms(note: Dictionary,key: String,preview: bool):
 	if seen.has(key): return
 	var sender=str(note.from)
-	push(key,"新短信 · "+sender,str(note.text),"messages",sender,preview,"npc:"+sender)
+	push(key,"新短信 · "+sender,str(note.text),"messages",sender,preview,"npc:"+sender,str(note.get("message_id","")))
 	var entry=entries.front()
 	entry.day=int(note.get("day",entry.day))
 	entry.time=str(note.get("time",entry.time))
@@ -393,7 +436,10 @@ func observe_sms(messages: Array):
 		var key=sms_key(note)
 		if seen.has(key): continue
 		var sender=str(note.from)
-		var lead=not announced.has(sender) and note.get("message_id","") not in OPTIONAL_RIDES
+		var id=str(note.get("message_id",""))
+		# Unnumbered 101 messages arrive together: start with the request,
+		# not the code. Numbered stories update the single queued preview.
+		var lead=id not in OPTIONAL_RIDES and (not announced.has(sender) or not id.is_empty())
 		if lead: announced[sender]=true
 		store_sms(note,key,lead and services.c.phone_power.level()>0)
 
@@ -496,8 +542,10 @@ func update_toast_copy():
 	if toast_page=="evidence": headline=title.trim_prefix("新证据 · ")
 	if toast_person=="槐荫配送": headline=title
 	toast.title.text=headline
-	toast_preview.text=body if toast_page=="wallet" else body.replace("\n"," ").left(180)
 	if body.is_empty(): toast_preview.text=title
+	elif toast_page=="wallet": toast_preview.text=body
+	elif toast_page=="messages" and toast_sender.begins_with("npc:"): toast_preview.text=sms_glance(body)
+	else: toast_preview.text=body.replace("\n"," ").left(180)
 	var duration=TOAST_MSEC+clampi(toast_preview.text.length()-17,0,31)*80
 	toast_until=Time.get_ticks_msec()+(RING_INTERVAL*2 if toast_page=="call" else duration)
 	toast.fit_preview.call_deferred()
@@ -505,14 +553,14 @@ func update_toast_copy():
 	toast.tooltip_text=headline+"\n"+body
 	toast.accessibility_name=toast.tooltip_text
 
-func show_toast(title: String,body: String,page: String,person: String,identity: String=""):
+func show_toast(title: String,body: String,page: String,person: String,identity: String="",request: String=""):
 	var c=services.c
 	if c.phone_power.level()<=0 or c.phone_power.preference("quiet"): return
 	if is_instance_valid(toast):
-		pending.append([title,body,page,person,identity]); return
+		pending.append([title,body,page,person,identity,request]); return
 	var voice=page in ["call","voicemail"]
 	if voice and not alerts_enabled(c): return
-	toast_row=[title,body,page,person,identity]
+	toast_row=[title,body,page,person,identity,request]
 	toast_sender=sender_key(person,identity); toast_person=Textbox.display_name(person.get_slice(" · ",0).strip_edges()); toast_page=page
 	toast=Banner.new()
 	var app="phone" if voice else source_app(page,person)
@@ -733,9 +781,13 @@ func page(phone):
 		var date=a.text(top,stamp,14,a.MUTED)
 		date.name="NoticeStamp"
 		date.autowrap_mode=TextServer.AUTOWRAP_OFF; date.size_flags_horizontal=Control.SIZE_SHRINK_END
-		var preview=a.text(body,words if item.page=="wallet" else words.replace("\n"," "),16,a.INK if fresh else a.MUTED)
+		var summary=words if unfolded or item.page=="wallet" else words.replace("\n"," ")
+		if not lead.is_empty(): summary=sms_glance(words)
+		var preview=a.text(body,summary,16,a.INK if fresh else a.MUTED)
 		if unfolded:
-			button.custom_minimum_size.y=70+ceilf(str(item.body).length()/16.)*26
+			var lines=0
+			for part in words.split("\n"): lines+=maxi(1,ceili(part.length()/16.))
+			button.custom_minimum_size.y=70+lines*26
 		else:
 			preview.max_lines_visible=2; preview.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		row.mouse_filter=Control.MOUSE_FILTER_IGNORE

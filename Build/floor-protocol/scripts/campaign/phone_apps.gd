@@ -302,9 +302,7 @@ func shop():
 		var icon=TextureRect.new(); icon.texture=Catalog.ui_icon(key); icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.custom_minimum_size=Vector2(0,78); icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; body.add_child(icon)
 		text(body,info.name,21); text(body,"¥%s"%info.price,26,ACCENT)
 		var benefit=Catalog.Food.benefit(key); text(body,benefit if not benefit.is_empty() else "日常探索与应急补给",15,MUTED)
-		if key=="powerbank": text(body,"停电可用 · 每个可充满手机两次
-拿到手中后按 E 连接手机。
-约 50 秒充满，可边走边充。",14,MUTED)
+		if key=="powerbank": text(body,"停电可用 · 每个可充满手机两次\n拿到手中后按 E 连接手机。\n约 50 秒充满，可边走边充。",14,MUTED)
 		var count=int(c.public.supplies.get(key,0)); text(body,"背包 %s / 12 · 团队购物车 %s"%[count,c.public.get("team_cart",{}).get(key,0)],14,MUTED)
 		var owned=key=="spiderbot" and c.public.get("spiderbot",{}).get("owned",false)
 		var reason="配送暂停" if not online else "已拥有" if owned else "库存已满" if count>=12 else "余额不足" if c.social.money()<info.price else "加入团队购物车 · ¥%s"%info.price
@@ -379,14 +377,15 @@ func locate_pet(pet_id: String):
 func contacts() -> Array:
 	var result=[{"key":"team","name":"队伍群聊","note":"%s 人在线"%c.game.players.size()}]
 	var letters=c.public.get("five_day",{}).get("messages",[])
-	var leads=preload("res://scripts/campaign/phone_notifications.gd").sms_previews(letters)
+	const Notices=preload("res://scripts/campaign/phone_notifications.gd")
+	var leads=Notices.sms_previews(letters)
 	if c.five_day.enabled() and c.public.five_day.event=="D1-01":
 		result.append({"key":c.five_day.phone_intro.CONTACT,"name":"周师傅 · 通讯录","note":"103 · 网络维修"})
 		leads.erase(c.five_day.phone_intro.CONTACT.trim_prefix("npc:"))
 	for name in leads:
 		var last=leads[name]
 		var time_label="第 %d 天  %s"%[int(last.get("day",1)),last.get("time","")]
-		result.append({"key":"npc:"+name,"name":name,"note":time_label,"preview":time_label+"　"+str(last.text).replace("\n"," ")})
+		result.append({"key":"npc:"+name,"name":name,"note":time_label,"preview":time_label+"　"+Notices.sms_glance(str(last.text))})
 	result.append({"key":"delivery","name":"槐荫配送","note":"订单与送达回执"})
 	for peer in c.game.players:
 		if peer==c.game.multiplayer.get_unique_id(): continue

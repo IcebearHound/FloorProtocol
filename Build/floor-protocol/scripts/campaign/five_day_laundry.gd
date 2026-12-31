@@ -189,7 +189,7 @@ func effect(event: String,task: String,_who: Dictionary):
 			var note="三扇门都钉着 04。只有挂白布的那扇没敲。我出来以后，白布还在门里。" if dry else "有扇门一直在敲。推开的时候，里面的人正用我的脸擦干手。"
 			w.Rules.evidence(c.model,"fourth_drum","洗衣房 · 未登记的负一层",note)
 			var tally="送洗 1 件。已领 %d 件。仍有 1 件待领。"%state.taken.size()
-			w.Rules.publish_story_sms(c.model,"D2-02/stub","04 号 · 取件回执",tally+("您有一件影子留在本机。" if dry else "您带走的不是自己的影子。"))
+			w.Rules.publish_story_sms(c.model,"D2-02/stub","04 号 · 取件回执",("您有一件影子留在本机。" if dry else "您带走的不是自己的影子。")+"\n"+tally)
 		"voice": state.voice=true
 		"latch":
 			state.latched=true; w.set_door(BACK,false); w.set_door(FRONT,true)

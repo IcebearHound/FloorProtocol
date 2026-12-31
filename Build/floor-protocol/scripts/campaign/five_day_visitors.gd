@@ -93,7 +93,7 @@ func effect(event: String,task: String,who: Dictionary):
 		"D1-05/refuse":
 			var visitor=actors.shop_customer; visitor.phase="window_shift"; visitor["flicker_at"]=float(c.model.data.total_time); visitor["shift_from"]=visitor.position.duplicate()
 		"D1-05/store":
-			w.Rules.publish_story_sms(c.model,"D1-05/zhou_upstairs","周师傅 · 通讯录","早上我举着手机给你看单子，门里有人照着我的敲法，回了两下。声音在门顶上。\n刚翻到你家那张旧工单。背面写着：上楼见红线，手电照脸，别晃。")
+			w.Rules.publish_story_sms(c.model,"D1-05/zhou_upstairs","周师傅 · 通讯录","上楼见红线，手电照脸，别晃。\n这行字写在你家旧工单背面。\n早上我举着手机给你看单子，门里有人照着我的敲法，回了两下。\n声音在门顶上。")
 		"D2-01/label":
 			var torn="摄像头两台，玻璃另包" if f.order.get("glass",false) else "摄像头两台，单件"
 			w.Rules.evidence(c.model,"dispatch_half","保温箱 · 分拣联","%s。他念的是黄联上的字。面单底下还是披萨，单号那一截被撕掉了。"%torn)
@@ -111,7 +111,7 @@ func effect(event: String,task: String,who: Dictionary):
 			f.world.delivery_received=true
 		"D5-02/folder":
 			var tail=str(f.codes.repair)
-			w.Rules.publish_story_sms(c.model,"D5-02/other_flat","周师傅 · 通讯录","尾号 "+tail+" 的单子又派给我了，还是你家。报修的人说你们在他楼上走了一宿，问能不能轻点。他发来两张照片。\n你家那盏吊扇，是我装的。")
+			w.Rules.publish_story_sms(c.model,"D5-02/other_flat","周师傅 · 通讯录","尾号 "+tail+"，怎么又是你家？\n报修的人说，你们在他楼上走了一宿，问能不能轻点。\n他发来两张照片。你家那盏吊扇，是我装的。")
 
 func delivery_wait(state: Dictionary,delta: float):
 	var world=c.model.data.five_day.world

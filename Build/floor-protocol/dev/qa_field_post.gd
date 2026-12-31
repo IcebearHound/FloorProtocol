@@ -72,6 +72,12 @@ func drill():
 	if not check(not is_instance_valid(feed.toast) and c.panel.visible,"dismiss by pointer"): return
 	c.close_panel()
 	await settle_banner()
+	var note="两通电话，都说自己是桂兰。\n三楼红椅子旁有部电话。\n替老钱听听，哪头是她？"
+	feed.show_toast("新短信",note,"messages","林护士","npc:林护士")
+	await settle_banner()
+	if not expect_lines(1): return
+	check(feed.toast_preview.text==note.get_slice("\n",0) and feed.toast.tooltip_text.ends_with(note),"one complete thought on the banner, all the words in the original")
+	feed.skip_toast()
 	feed.show_toast("记录",FIRST.repeat(4),"notifications","物业值班室")
 	await settle_banner()
 	if not expect_lines(3): return

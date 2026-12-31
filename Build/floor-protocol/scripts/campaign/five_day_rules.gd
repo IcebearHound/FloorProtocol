@@ -1191,17 +1191,17 @@ static func enter(model,event_id: String):
 				])
 				f.messages=inbox
 		"D1-05":
-			if "D1-04" in f.history: publish_story_sms(model,"D1-05/zhou_blackout","周师傅 · 通讯录","别摸电闸，咱这一排都黑了。北门外许店长那儿还有电。趁他没打烊，去备支手电吧。")
-			publish_story_sms(model,"D1-05/watch_light","社区值守","巡线招募 · 自愿。商店「社区用车」订平衡车，到 101 车库内的无线充电位取车。出北门，在便利店前停稳，凭回执领巡线费。")
+			if "D1-04" in f.history: publish_story_sms(model,"D1-05/zhou_blackout","周师傅 · 通讯录","别摸电闸，咱这一排都黑了。\n北门外，许店长那儿还亮着灯。\n趁没打烊，去备支手电吧。")
+			publish_story_sms(model,"D1-05/watch_light","社区值守","自愿巡线 · 北门到便利店\n在商店「社区用车」订平衡车。\n取车：101 车库的无线充电位。\n在便利店前停稳，凭回执领巡线费。")
 		"D2-02":
-			if "D2-01" in f.history: publish_story_sms(model,"D2-02/laundry","社区值守","洗衣房缺人，能帮忙洗件外套吗？还有一块干净帆布，想请你先收着。医院也在找布，愿意给的话，记得先看领条。")
+			if "D2-01" in f.history: publish_story_sms(model,"D2-02/laundry","社区值守","洗衣房缺人，能帮忙洗件外套吗？\n还有块干净帆布，想请你先收着。\n医院也在找布。肯捐的话，先看领条。")
 		"D2-03":
-			if "D2-02" in f.history: publish_story_sms(model,"D2-03/community_power_forecast","社区值守","今晚还可能停电。先充好手机，备个充电宝。停电后，监控和充电座都得接备用电源。西门外加油站窗口给你留了一台，拿回家先充满。老周的修灯工具也在那儿，记得把两块橡胶门楔一起捎上。")
-			publish_story_sms(model,"D2-03/watch_power","社区值守","巡线招募 · 自愿。商店「社区用车」有双座摩托，走西门，到加油站外场的蓝色 P 位停稳，凭回执领巡线费。")
+			if "D2-02" in f.history: publish_story_sms(model,"D2-03/community_power_forecast","社区值守","西门外的加油站留了台备用电源。\n今晚可能停电。先充好手机，备个充电宝。\n到窗口找店长，捎上老周的修灯工具。\n电源拿回家先充满，监控和充电座都靠它。")
+			publish_story_sms(model,"D2-03/watch_power","社区值守","自愿巡线 · 西门到加油站\n商店「社区用车」可订双座摩托。\n在加油站外场的蓝色 P 位停稳，\n凭回执领巡线费。")
 		"D3-05":
-			if "D3-04" in f.history: publish_story_sms(model,"D3-05/community_tomorrow_local_stock","社区值守","东门今晚不开了。请先守好自家的门。明早驿站能留货，等社区确认哪条路能走，再出门。")
+			if "D3-04" in f.history: publish_story_sms(model,"D3-05/community_tomorrow_local_stock","社区值守","东门今晚不开了。守好自家的门。\n明早驿站能留货。等我们确认哪条路能走，再出门。")
 		"D5-02":
-			if "D5-01" in f.history: publish_story_sms(model,"D5-02/community_blue_folder","社区值守","街上走不通了。你家卫生间地板下有条检修道，能走到地铁站。车库红柜最底下有张蓝图。先看看这条路能不能锁上，等接应通知再开门。")
+			if "D5-01" in f.history: publish_story_sms(model,"D5-02/community_blue_folder","社区值守","你家地板下有条路通地铁站。\n图纸在车库红柜最底下。\n先看卫生间的入口能不能锁住。\n等接应通知，再开门。")
 	close_other_exits(model.data)
 	model._checkpoint()
 
@@ -1251,17 +1251,17 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 			evidence(model,"drum_echo","04 号机 · 员工间","「帆布我等机器停了再取。」我刚说过的话，门里一个字也没漏。")
 		"D2-02/leave": items.cloth=true
 		"D2-03/manager":
-			publish_story_sms(model,"D2-03/check_crew","社区值守","站里刚来电话了。你还在窗口吧？别进车道，先问问旁边喝茶的司机。")
+			publish_story_sms(model,"D2-03/check_crew","社区值守","先别进车道。\n窗口旁边喝茶的那位就是司机。\n问问他，刚才是谁在喊。")
 		"D2-03/rollcall":
 			if who.station=="fuel_owner":
 				f.world.fuel["claim_at"]=float(model.data.total_time)
 				evidence(model,"crew_return","加油站 · 司机的取车联",Forecourt.PLATE+"，左前胎扎钉，13:40 拆下外送。司机说下午一点喊过一回，后来一直在喝茶。墙上的钟已经两点了。")
-				publish_story_sms(model,"D2-03/crew_return","社区值守","不用等补胎的师傅回来。值班员关好闸就把电源递给你。")
+				publish_story_sms(model,"D2-03/crew_return","社区值守","值班员来关闸，你在窗口等就行。\n闸一关，他就把电源递给你。")
 			else:
 				var cards=who.station=="fuel_clock"
 				var proof="17 号和 24 号工卡都盖了签退章。" if cards else "补胎铺内线 "+Forecourt.crew(f)+"，回执上有两个人的工号。"
 				evidence(model,"crew_return","加油站 · 01 岛工卡" if cards else "加油站 · 02 岛回执",proof+"13:40，两位师傅已带着黄车的前胎离站。")
-				publish_story_sms(model,"D2-03/crew_return","社区值守","补胎铺回话了，两位师傅都在那边。司机说他下午一点喊过这句话。你就在外头，帮忙把三号位的闸拉上吧，别让人钻进去。")
+				publish_story_sms(model,"D2-03/crew_return","社区值守","两位师傅都在补胎铺。\n司机说，他一点钟喊过那句话。\n麻烦你从外面拉上三号闸，别让人钻进去。")
 		"D2-03/power": items.portable_power=true; items.tester=true; items.strap=true; items.wedge=true
 		"D2-03/charge": f.branches.backup_charged=true
 		"D2-04/light": effects.append("pursuit:alley")
@@ -1274,13 +1274,13 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D3-01/place": items.cloth=false
 		"D3-01/close","D3-01/decline":
 			var cloth="后勤说看见蓝布边了，谢谢。" if task_id=="close" else "帆布你留着，不碍事。"
-			publish_story_sms(model,"D3-01/transfer","林护士",cloth+"医院门口有一车东西，麻烦你推到大厅右边的收货处。要是看见个坐轮椅、攥着张老照片的大叔，叫他一声老钱。别让他一个人等。")
+			publish_story_sms(model,"D3-01/transfer","林护士",cloth+"\n医院门口那车东西，麻烦你推到大厅右边的收货处。\n有位大叔坐着轮椅，手里攥着张老照片。\n见了叫他一声老钱，别让他一个人等。")
 		"D3-02/label":
 			evidence(model,"find_guilan","收货处 · 签收牌边的便条","H03-17，签收。边上是林护士的笔迹：06 床，找桂兰。轮椅上的人手里捏着一张照片。")
 		"D3-02/extension":
-			publish_story_sms(model,"D3-02/window","林护士","信念给老钱听了。他说桂兰来建档那天，给他留了张照片。你去二楼 204 窗口瞧瞧，照片下头还压着张纸。")
+			publish_story_sms(model,"D3-02/window","林护士","老钱听完信，想起一张照片。\n桂兰来建档那天，特意留给他的。\n去二楼 204 窗口瞧瞧，照片底下还压着张纸。")
 		"D3-02/visit_note":
-			publish_story_sms(model,"D3-02/phone","林护士","怪了，两通电话一起打进来，都说自己是桂兰。上三楼，红椅子旁边有部电话。帮老钱听听，哪头是桂兰。")
+			publish_story_sms(model,"D3-02/phone","林护士","两通电话，都说自己是桂兰。\n三楼红椅子旁有部电话。\n替老钱听听，哪头是她？")
 			evidence(model,"factory_window","204 · 家属留言单 006","老钱，记得厂车那扇窗吗？你敲几下，我就跟着敲几下。末了我总要多敲一下。那一下，是说我也在。　桂兰")
 		"D3-02/visit_line":
 			f.branches.visit_line=Visit.HOME if int(who.circuit)==Visit.original(f) else Visit.ECHO
@@ -1316,13 +1316,13 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D4-02/food","D4-02/water": Run.checkout(model,task_id,who.get("online",[1]).size(),int(who.id))
 		"D4-02/order":
 			if Run.reserve_case(model.data,who.get("online",[1]).size())>0:
-				publish_story_sms(model,"D4-02/linen_return","林护士","昨天那块帆布，刚好够做一副担架。食堂多烤了些面包，我托车捎到驿站了。跟设备一起拿，袋上写着 H03-17。")
+				publish_story_sms(model,"D4-02/linen_return","林护士","你那块帆布，刚好做了副担架。\n食堂多烤了些面包，给你捎到驿站了。\n领设备时一起拿。袋上写着 H03-17。")
 		"D4-02/pickup":
 			Run.collect_case(model.data,who.get("online",[1]).size())
 			items.spiderbot=true; items.fixed_alarm=true
-			publish_story_sms(model,"D4-02/night_shift","周师傅","西卧室北窗的木帘要单独拉，再选客厅或卧室拉下一组。今晚只能加强一处：后门、监控、储备箱或警报器。对准目标按 R，再按取消。要加强监控，找厨房的备用电源。睡前都能改。")
+			publish_story_sms(model,"D4-02/night_shift","周师傅 · 通讯录","西卧北窗的木帘得单独拉。\n再拉一组，客厅或卧室都行。\n\n今晚还能多护一处，自己挑：\n后门、监控、储备箱或警报器。\n对准按 R，再按取消，睡前能改。\n想加强监控，去厨房找备用电源。")
 			if who.get("online",[]).size()>1:
-				publish_story_sms(model,"D4-02/split_line","周师傅 · 通讯录","趁还在驿站，先把雨棚底下那台装上。回家通电后，想省电可以一起看各自的画面。奇怪，卧室门上怎么有雨声？")
+				publish_story_sms(model,"D4-02/split_line","周师傅 · 通讯录","还在驿站吧？先装雨棚下的镜头。\n回家接上电，你们各看一路。\n一起看雨往哪儿落，还能省点电。")
 		"D4-02/cache","D4-04/cache","D5-04/cache": items.bathroom_stock=true
 		"D4-04/signal": f.branches.bot_destroyed=true; items.spiderbot=false
 		"D4-04/repair": f.branches.safe_repair_complete=true

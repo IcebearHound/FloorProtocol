@@ -185,7 +185,7 @@ func effect(event: String,task: String,who: Dictionary):
 	match task:
 		"call":
 			if is_instance_valid(focus):
-				w.Rules.publish_story_sms(c.model,TIP_ID,"周师傅 · 通讯录","嫌北门远就走你家后门。便利店对面，绑黄垫的铁栏能翻。")
+				w.Rules.publish_story_sms(c.model,TIP_ID,"周师傅 · 通讯录","嫌北门远，就走你家后门。\n便利店对面，绑黄垫的铁栏能翻。")
 		"isolate": s.step=1
 		"module": s.step=2
 		"cover": s.step=3
