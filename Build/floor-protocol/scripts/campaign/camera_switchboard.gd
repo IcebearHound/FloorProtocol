@@ -270,6 +270,8 @@ func refresh_signal():
 	if mosaic.visible:
 		if can_preview(): return
 		wall(false)
+	if is_instance_valid(motion) and c.public.five_day.event=="D4-01":
+		hint.text=c.five_day.group_visit.monitor_hint()
 	if c.five_day.enabled() and c.public.five_day.event in ["D4-02","D4-03","D4-04"]:
 		var world=c.public.five_day.world
 		if not is_instance_valid(watch) and (world.has("watch_link") or world.get("preparation",{}).has("watch")):

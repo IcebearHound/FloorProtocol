@@ -363,7 +363,7 @@ func return_live():
 func monitor_hint() -> String:
 	var f=c.public.five_day
 	if f.done.has("camera"): return "门前录像已留存"
-	if f.branches.has("visitors"): return "访客已答复 · 门前录像回放"
+	if f.branches.has("visitors"): return "已答复访客 · 门前录像回放"
 	if not f.done.has("ask"): return "先隔门问清他们的来意。"
 	if not f.done.has("callback"): return "先回拨社区，核实入户检查。"
 	return "电话断了。回看三人走到门前的那段录像。"
@@ -392,13 +392,17 @@ func refresh_replay():
 	var f=c.public.five_day
 	var clip=f.get("world",{}).get("group_visit",{})
 	var active=f.event=="D4-01" and not f.branches.has("visitors")
-	var eligible=active and f.done.has_all(["ask","callback"]) and clip.get("frames",[]).size()>=3
-	var done=f.done.has("camera") or clip.has("scan") or c.public.get("evidence",{}).has("five_group_camera")
-	if eligible and not done and not replay_started:
+	var done=(f.event=="D4-01" and f.done.has("camera")) or clip.has("scan") or c.public.get("evidence",{}).has("five_group_camera")
+	var eligible=active and not done and f.done.has_all(["ask","callback"]) and clip.get("frames",[]).size()>=3
+	if eligible and not replay_started:
 		replay_started=true
 		c.request("five_group_view","start",replay_station)
-	var hint="录像回放  ·  访客已答复" if not active else "正在保存门前录像…" if f.done.has("callback") else monitor_hint()
-	replay_deck.sync(clip,active and replay_started,done,"" if done or active and replay_started else hint)
+	var hint=""
+	if not done and not eligible:
+		if not active: hint="门前录像回放  ·  已答复访客"
+		elif f.done.has("callback"): hint="正在保存门前录像…"
+		else: hint=monitor_hint()
+	replay_deck.sync(clip,eligible,done,hint)
 
 func visuals(delta: float):
 	update_privacy_screen()

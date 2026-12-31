@@ -172,6 +172,7 @@ func run():
 	deck.mark(Vector2(38,53)); ordered_step(1)
 	check(host_done() and deck.credited and deck.scan==[2,0] and c.requests.size()==1,"one click just inside a measured corner saves that person and frame")
 	check(not c.model.data.five_day.world.group_visit.has("pair"),"no second position is invented")
+	check(not deck.ready_to_mark and Rules.objective(c.public)==Rules.DECISIONS.visitors,"a filed scan leaves the doorstep decision, not a second scan prompt")
 	tap(deck,KEY_RIGHT); tap(deck,KEY_D); tap(deck,KEY_ENTER)
 	check(c.requests.size()==1 and deck.scan==[2,0],"review cannot overwrite a filed frame")
 	reset_case(6,"phone")
@@ -234,9 +235,15 @@ func run():
 	reset_case()
 	day=c.model.data.five_day
 	check(Rules.available(c.model.data,Rules.find_task(c.model.data,"reject")) and not host_done(),"turning visitors away is still an independent decision")
+	check("Tab" in Rules.objective(c.public),"the interrupted call points at the phone monitor")
+	deck=w.group_visit.replay_deck
+	c.async_confirm=true
+	deck.select(2); deck.mark(Vector2(38,53))
+	check(deck.awaiting>0. and c.pending.size()==1,"the requested frame is in flight")
 	day.branches.visitors="reject"; day.done.reject=true
-	c.request("five_group_confirm",answer,"computer"); ordered_step(1)
-	check(not host_done() and not w.group_visit.replay_deck.ready_to_mark and not w.group_visit.replay_deck.credited,"a concurrent refusal closes the chance to scan without inventing evidence")
+	c.public=c.model.public_view()
+	ordered_step(200)
+	check(not host_done() and not deck.ready_to_mark and not deck.credited and not deck.retry_view and deck.awaiting==0.,"a concurrent refusal retires the pending scan without a retry or evidence")
 	c.panel.free(); c.targets.computer.free(); p.free()
 	w.group_visit.restore(); w.group_visit.c=null; w.c=null; c.world=null
 	print("GROUP_REPLAY_TIMING ",checks," checks ",failures.size()," failures; actual production replay/session guards, injected reach/JPEGs and delayed transport")

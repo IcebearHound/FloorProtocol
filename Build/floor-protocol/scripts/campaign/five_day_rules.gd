@@ -249,7 +249,7 @@ const DECISIONS={
 	"door":"门外的人在等答复。要开门吗？",
 	"courier":"核对手上的线索，决定是否收件",
 	"donation":"隔门答复：把帆布给他吗？",
-	"visitors":"回看门前录像，或隔门答复三名来人",
+	"visitors":"三个人还在门外。要让他们进来吗？",
 	"broadcast_choice":"留在收音机旁等通知，或打开盖板下楼",
 	"power_priority":"拨动分电器：照亮床边，还是守着监控？"
 }
@@ -759,6 +759,8 @@ static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> Str
 			"correction": return ACTION_WORDS["D5-05/correction"]
 	if not task.is_empty():
 		if task.required: return field_action(data,task,peer)
+		if task.get("group","")=="visitors" and f.done.has("callback") and not f.done.has("camera"):
+			return "按 Tab 查门前录像，或隔门答复"
 		if task.has("group"): return DECISIONS.get(task.group,task.title)
 		return action_words(data,task)
 	return ""

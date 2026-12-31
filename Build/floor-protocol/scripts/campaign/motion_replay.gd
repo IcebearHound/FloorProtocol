@@ -130,12 +130,18 @@ func sync(clip: Dictionary,allowed: bool,done: bool,hint: String):
 			window=Motion.framing(route_bounds)
 			if image: update_crop()
 	var was_done=credited
+	var was_ready=ready_to_mark
 	var lost=clip.get("sealed",false) and allowed and not done and not has_anomaly
 	var changed=grew or ready_to_mark!=allowed or done!=credited or missing!=lost or waiting!=hint
 	if waiting!=hint or ready_to_mark!=allowed: message=""
 	waiting=hint
 	missing=lost
 	ready_to_mark=allowed
+	if not allowed:
+		# A teammate can file the scan or answer the door while the request
+		# is in flight. Retire it rather than prompting an impossible retry.
+		awaiting=0.
+		retry_view=false
 	credited=done
 	scan=clip.get("scan",[])
 	if done and (not was_done or scan.size()==2 and grew and int(scan[0])<rows.size() and index<0):
@@ -143,7 +149,7 @@ func sync(clip: Dictionary,allowed: bool,done: bool,hint: String):
 		message=""
 		if scan.size()==2 and int(scan[0])<rows.size():
 			select(int(scan[0]))
-			if ready_to_mark and is_instance_valid(sound): sound.effect("recorder_arm",-15)
+			if was_ready and is_instance_valid(sound): sound.effect("recorder_arm",-15)
 	if index<0 and not rows.is_empty(): display(0)
 	if changed: redraw()
 
