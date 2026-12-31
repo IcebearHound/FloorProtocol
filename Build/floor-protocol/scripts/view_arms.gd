@@ -186,6 +186,9 @@ func prepare_papers():
 
 func update(delta: float,running: bool=false,_speed: float=0):
 	counter_lift.finish(self)
+	# A held load or tool can inherit the second rig before the reach
+	# is retired below. Never carry the door sleeve's scale into it.
+	contact.fitting.undress()
 	presented_contact=false
 	update_pose(delta,running)
 	if contact.age>=0. and not presented_contact: contact.finish()
@@ -288,7 +291,12 @@ func update_pose(delta: float,running: bool):
 				forecourt_lower=1.
 				pushed_cart=chapter.five_day.local_hold=="cart"
 			work_reach=minf(.14,work_reach+delta)
-			operate(fitting,work_reach,delta,chapter.five_day.hold_event=="D2-03" and pushed_cart)
+			if chapter.five_day.hold_event=="D2-02":
+				operate_latch(fitting,work_reach,delta,Contact.Fitting.BOLT)
+			elif chapter.five_day.hold_event=="D2-03" and not pushed_cart:
+				operate_latch(fitting,work_reach,delta,Contact.Fitting.GATE)
+			else:
+				operate(fitting,work_reach,delta,chapter.five_day.hold_event=="D2-03" and pushed_cart)
 			return
 	work_reach=0.
 	if is_instance_valid(glass_part):
@@ -318,7 +326,13 @@ func update_pose(delta: float,running: bool):
 		var day=chapter.five_day
 		var latch=day.refuge.grip(player) if chapter.public.five_day.event=="D5-04" else day.hatch_struggle.grip(player)
 		if not latch.is_empty():
-			operate(latch.part,latch.age,delta)
+			if latch.get("stop",false):
+				operate_latch(latch.part,latch.age,delta,Contact.Fitting.STOP)
+			elif chapter.public.five_day.event=="D5-06" and is_instance_valid(day.hatch_struggle.fittings) and latch.part==day.hatch_struggle.fittings.catch_handle:
+				operate_latch(latch.part,latch.age,delta,Contact.Fitting.CATCH)
+			else:
+				# The brace, pin, patient and helper all have their own contacts.
+				operate(latch.part,latch.age,delta)
 			return
 	if player.has_meta(&"cast_release_ms"):
 		var flight=(Time.get_ticks_msec()-player.get_meta(&"cast_release_ms"))*.001
@@ -875,6 +889,12 @@ func follow_through(age: float,delta: float):
 
 # Stow the model, not the inventory slot. Match the rotating pin even
 # when the player changes their gaze, aspect ratio or field of view.
+func operate_latch(handle: Node3D,age: float,delta: float,grip: String):
+	stow_for_contact(delta)
+	if not player.camera.is_position_in_frustum(handle.global_position): return
+	if not is_instance_valid(player.equipment) or not player.equipment.palms.has("right"): return
+	contact.hold(self,handle,age,grip)
+
 func operate(handle: Node3D,age: float,delta: float,cart: bool=false):
 	for model in item_models.values(): model.hide()
 	player.held_detector.hide(); player.held_light.hide(); player.lamp.hide()

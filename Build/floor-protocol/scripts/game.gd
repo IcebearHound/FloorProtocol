@@ -1182,7 +1182,12 @@ func _unhandled_input(event):
 			if pending.get("amount",1)<1: return
 			if pending.get("equip",false): request_action("inventory_equip",pending.item)
 			else: request_action("container_collect",key)
-		elif key.begins_with("door_"): request_action("door",key)
+		elif key.begins_with("door_"):
+			# A local attempt, including a locked latch, not a replay of
+			# replicated floor motion or an AI request. Airlocks power themselves.
+			if key not in Airlock.RAIL and world.doors.has(key) and _near(local_player,key):
+				local_player.arm_motion.contact.section(local_player,world.doors[key])
+			request_action("door",key)
 		elif key.begins_with("hide_") or key in ["emf","coffee","radio"]: request_action("extra",key)
 
 func toggle_monitor():

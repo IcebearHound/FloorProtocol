@@ -323,7 +323,7 @@ func visuals():
 		fittings[key].present(door,c.public.total_time,closed,Echo.replies(f) if key=="front" and door.get("reply_at",-1.)>=0 else [])
 		c.targets[targets[key]].collision_layer=4 if f.event=="D5-04" and fittings[key].visible else 0
 
-# Draw the right hand only for the operator whose press was accepted.
+# Only the operator whose press was accepted works the door stop.
 # The same fraction drives both the moving part and the sleeve.
 func grip(p) -> Dictionary:
 	var f=c.public.five_day
@@ -333,7 +333,7 @@ func grip(p) -> Dictionary:
 		if int(bolt.get("pressed_by",0))!=p.peer_id or not fittings.has(key) or not fittings[key].visible: continue
 		var t=float(bolt.fraction)
 		if t>0. and t<1.:
-			return {"part":fittings[key].grip,"age":clampf(t*.69,.0,.14) if t<.76 else lerpf(.2,.37,(t-.76)/.24)}
+			return {"part":fittings[key].grip,"stop":true,"age":clampf(t*.69,.0,.14) if t<.76 else lerpf(.2,.37,(t-.76)/.24)}
 	var bar=f.world.get("hatch_brace",{})
 	if bar.get("mode","")=="carried" and int(bar.holder)==p.peer_id and w.local_hold=="bar":
 		var t=float(f.holds.get("bar",{}).get("progress",0))

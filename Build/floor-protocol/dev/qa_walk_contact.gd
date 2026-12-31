@@ -38,8 +38,41 @@ func drill():
 	check(rig.opening>.92,"cabinet completes independently")
 	c._door_cue("home_door",c.session_clock_epoch-1,p.peer_id)
 	c._door_cue("home_door",c.session_clock_epoch,p.peer_id+1)
+	c._door_cue("garage_front",c.session_clock_epoch,0,false,true)
 	check(arm.contact.age<0.,"a stale cue or a teammate's door cannot take either hand")
 	for take in takes: verify(take)
+	takes.clear()
+	await opposite_faces(rig,arm)
+	for take in takes: verify(take)
+
+func opposite_faces(rig,arm):
+	# Start from the previous accepted open cabinet. Re-close it before
+	# crossing to the side with the desk phone in the right of the frame.
+	c.request("cabinet","toggle","cabinet_housea_side")
+	await create_timer(.81).timeout
+	if not check(rig.opening<.01,"service door closed for the empty-hand pull"): return
+	var hinge=rig.get_node("RightDoor")
+	var side=rig.exit_position()+rig.global_basis*Vector3(-.41,0,.19)
+	await aim_at(side,"cabinet_housea_side")
+	if not check(c.aim()=="cabinet_housea_side" and p.inventory.equipped=="none","landline angle, no handheld item"): return
+	await inspect(hinge,"landline")
+	await create_timer(.43).timeout
+	check(arm.contact.age<0. and not arm.driver_hand.visible() and not arm.hand.visible() and rig.opening>.92,"withdraw completely while the louvres keep swinging")
+	var key="bedroom_door"
+	var pivot=c.door_pivot(key)
+	if not check(is_instance_valid(pivot) and pivot.has_node("ReturnSpring"),"indoor porcelain spindle"): return
+	var spring=pivot.get_node("ReturnSpring")
+	var shut=spring.global_transform
+	for face in [1.,-1.]:
+		if c.model.flag(key+"_open"):
+			c.door_action(p.peer_id,key)
+			await create_timer(.86).timeout
+		var at=shut*Vector3(-.17,-1.006,face*.76)
+		await aim_at(at,key)
+		if not check(not c.model.flag(key+"_open") and c.aim()==key,"approach the shut room leaf from "+str(face)): return
+		await inspect(spring,"room-front" if face>0. else "room-back")
+		await create_timer(.52).timeout
+		check(c.model.flag(key+"_open") and pivot.rotation.y*face>0. and arm.contact.age<0. and not arm.driver_hand.visible(),"opposite swing, same retired left hand: "+str(face))
 
 func latch_keys_visible() -> bool:
 	var strip=c.icon_hints
@@ -52,7 +85,7 @@ func inspect(expected: Node3D,label: String):
 	RenderingServer.frame_post_draw.connect(record)
 	await tap(KEY_E)
 	for i in 90:
-		if p.arm_motion.contact.age<0. or take.frames.has("release"): break
+		if p.arm_motion.contact.age<0. or take.frames.has("withdraw" if label=="landline" else "release"): break
 		await process_frame
 	RenderingServer.frame_post_draw.disconnect(record)
 	check(take.frames.has("grip"),"contact window: "+label)
@@ -67,6 +100,9 @@ func observe(take: Dictionary):
 	elif t>=.105 and t<.15: phase="grip"
 	elif t>=.15 and t<.194: phase="drive"
 	elif t>=.26 and t<.34: phase="release"
+	if take.label=="landline" and take.frames.has("release"):
+		if not take.frames.has("half") and absf(take.part.rotation.y)>=.77: phase="half"
+		elif t>=.37: phase="withdraw"
 	if phase.is_empty() or take.frames.has(phase): return
 	var label=take.label
 	var palm=arm.driver_hand if action.left else arm.hand
@@ -76,7 +112,6 @@ func observe(take: Dictionary):
 		frame["old_latch"]=c.notice_kind==c.actions.LATCH_NOTICE+"home_door" or c.notice.text==latch_reply or (row.is_visible_in_tree() and row.signature==latch_reply)
 	take.frames[phase]=frame
 	if DisplayServer.get_name()!="headless": frame["photo"]=root.get_texture().get_image()
-	if phase=="reach" or phase=="release": return
 	# Undo the two camera projections, not the fitter's stored pose. Freeze
 	# all active skin matrices while this exact frame is on screen.
 	var mesh=palm.mesh
@@ -84,6 +119,23 @@ func observe(take: Dictionary):
 	var ratio=lens.get_camera_projection().y.y/p.camera.get_camera_projection().y.y
 	var unproject=Transform3D(Basis.from_scale(Vector3(ratio,ratio,1.)),Vector3.ZERO)
 	var local=frame.pose.affine_inverse()*p.camera.get_camera_transform()*unproject*lens.get_camera_transform().affine_inverse()*mesh.global_transform
+	frame["eye"]=p.camera.get_camera_transform().affine_inverse()*frame.pose
+	frame["projection"]=p.camera.get_camera_projection()
+	var wrist=local*palm.rig.get_bone_global_pose(palm.wrist)
+	var normal=wrist.basis.z.normalized()
+	var towards=(frame.eye.affine_inverse().origin-wrist.origin).normalized()
+	frame["wrist"]=wrist
+	frame["fore"]=local*palm.rig.get_bone_global_pose(palm.forearm)
+	frame["back"]=normal.dot(towards)
+	frame["left"]=action.left and palm==arm.driver_hand and palm.visible() and local.basis.determinant()<0.
+	frame["empty"]=not arm.hand.visible()
+	if label=="landline":
+		frame["opening"]=take.part.get_parent().opening
+		frame["cap_eye"]=frame.eye*action.center
+		frame["yaw"]=take.part.rotation.y
+		frame["cloth"]=palm.finish.get_shader_parameter("jacket")
+		frame["matches"]=frame.cloth==arm.hand.finish.get_shader_parameter("jacket")
+	if phase!="grip" and phase!="drive": return
 	frame["skin"]=[]
 	frame["names"]=[]
 	for i in mesh.skin.get_bind_count():
@@ -92,8 +144,6 @@ func observe(take: Dictionary):
 		frame.skin.append(local*palm.rig.get_bone_global_pose(bone)*mesh.skin.get_bind_pose(i))
 		frame.names.append(str(palm.rig.get_bone_name(bone)))
 	take["mesh"]=mesh.mesh
-	frame["eye"]=p.camera.get_camera_transform().affine_inverse()*frame.pose
-	frame["projection"]=p.camera.get_camera_projection()
 	if DisplayServer.get_name()!="headless": frame["overlay"]=arm.viewport.get_texture().get_image()
 	if phase!="grip": return
 	var actual=arm.view_camera.unproject_position(palm.model.global_position)/Vector2(arm.viewport.size)
@@ -101,19 +151,22 @@ func observe(take: Dictionary):
 	var gap=arm.driver_error if action.left else arm.grip_error
 	print("WALK_CONTACT ",label," left=",action.left," wrist_m=",gap," projection=",actual.distance_to(target))
 	var grip="Fitting/Lever" if label=="bolt" else "Fitting/Knob"
+	if label.begins_with("room-"): grip="Fitting/Round"
 	check(palm.visible() and palm.clip==grip and palm.curl>.94 and gap<.003,"closed fingers and fitted wrist: "+label)
 	check(actual.distance_to(target)<.024,"projected bore follows the moving fitting: "+label)
-	check(c.icon_hints.use_chips and not c.icon_hints.visible and not c.prompt.visible and "[ E ]" in c.prompt.text,"only the rendered strip yields to the hand: "+label)
+	if label in ["bolt","cabinet","landline"]:
+		check(c.icon_hints.use_chips and not c.icon_hints.visible and not c.prompt.visible and "[ E ]" in c.prompt.text,"only the rendered strip yields to the hand: "+label)
 	if label=="bolt":
 		var feedback=c.field_calm.lanes.feedback
 		check(feedback.is_visible_in_tree() and "周师傅" in feedback.signature,"blocked latch still explains how to arrange the visit")
-	else:
+	elif label=="cabinet":
 		check(action.left and arm.hand.visible() and arm.item_models.phone.visible,"the opposite hand keeps the actual phone during the pull")
 
 # Survey the knob cap or the lever mesh itself. Never take the contact
 # centre, dimensions or finger pads from WalkContact.
 func geometry(take: Dictionary) -> Dictionary:
-	var knob=take.label=="cabinet"
+	if take.label.begins_with("room-"): return porcelain(take)
+	var knob=take.label in ["cabinet","landline"]
 	var node=take.part.get_node("Louvres" if knob else "Inside") as MeshInstance3D
 	var bounds=node.transform*node.get_aabb()
 	var faces=node.mesh.get_faces()
@@ -133,6 +186,38 @@ func geometry(take: Dictionary) -> Dictionary:
 	check(absf(box.size.x-(.056 if knob else .142))<.001 and absf(box.size.z-(.020 if knob else .024))<.001,"actual cap or grip contour: "+take.label)
 	return {"knob":knob,"at":at,"faces":patch}
 
+# The moulded ceramic grip has both an ivory taper and brass collars.
+# Take its actual triangles from the chosen side of the moving spring.
+func porcelain(take: Dictionary) -> Dictionary:
+	var side=1. if take.label=="room-front" else -1.
+	var patch=PackedVector3Array()
+	var faces=take.part.mesh.get_faces()
+	for i in range(0,faces.size(),3):
+		var a=faces[i]
+		var b=faces[i+1]
+		var d=faces[i+2]
+		if minf(side*a.z,minf(side*b.z,side*d.z))<.066 or maxf(a.x,maxf(b.x,d.x))>-.026: continue
+		if (b-a).cross(d-a).length_squared()<1e-18: continue
+		patch.append(a); patch.append(b); patch.append(d)
+	if not check(not patch.is_empty(),"turned metal and ceramic: "+take.label): return {}
+	var box=AABB(patch[0],Vector3.ZERO)
+	for v in patch: box=box.expand(v)
+	var at=box.get_center()
+	at.x=-.082
+	check(absf(at.z-side*.08486)<.0005 and absf(box.position.x+.143)<.0005 and absf(box.size.y-.032)<.0005,"measured lever axis, tip and collars: "+take.label)
+	return {"knob":false,"round":true,"at":at,"faces":patch}
+
+func porcelain_radius(x: float) -> float:
+	# Outer profile, including both roll beads. Distances to triangles
+	# below still use the full lathe mesh, not a surrogate cylinder.
+	const profile=[Vector2(33,16),Vector2(35,14),Vector2(36.8,13.6),Vector2(38,16),Vector2(40,16),Vector2(41,14),Vector2(45,12),Vector2(60,12),Vector2(112,15),Vector2(116.8,15.4),Vector2(118,16),Vector2(120,16),Vector2(121,15.7),Vector2(122.8,15.7),Vector2(124,16),Vector2(126,16),Vector2(127,15),Vector2(138,15),Vector2(143,12)]
+	for i in range(1,profile.size()):
+		if x<=profile[i].x:
+			var a=profile[i-1]
+			var b=profile[i]
+			return lerpf(a.y,b.y,clampf((x-a.x)/(b.x-a.x),0.,1.))*.001
+	return .012
+
 func verify(take: Dictionary):
 	var label=take.label
 	var frames=take.frames
@@ -140,8 +225,21 @@ func verify(take: Dictionary):
 		var name="walk-"+label+("" if phase=="grip" else "-"+phase)
 		if frames[phase].has("photo"):
 			check(frames[phase].photo.save_png(dir.path_join(name+".png"))==OK,"normal lens: "+name)
-	if not check(frames.size()==4,"reach, grip, drive and open before retreat: "+label): return
+	if not check(frames.size()==(6 if label=="landline" else 4) and frames.has_all(["reach","grip","drive","release"]),"reach, grip, drive and open before retreat: "+label): return
 	if label=="cabinet": check(not frames.values().any(func(frame): return frame.old_latch),"the door refusal is gone from reach through cabinet release")
+	check(frames.values().all(func(f): return f.left),"one reflected left rig at every phase: "+label)
+	check(frames.grip.back>.12 and frames.drive.back>.12 and frames.release.back>.0,"back of left hand stays towards the operator: "+label)
+	if label!="cabinet": check(frames.values().all(func(f): return f.empty),"right hand remains empty: "+label)
+	if label=="landline" and check(frames.has_all(["half","withdraw"]),"empty-hand half swing and recovery"):
+		var middle=frames.half
+		var last=frames.withdraw
+		var loaded=frames.drive
+		var middle_eye=middle.eye*middle.wrist.origin
+		var last_eye=last.eye*last.wrist.origin
+		print("WALK_LANDLINE fraction=",middle.opening," deg=",rad_to_deg(middle.yaw)," age=",middle.age," wrist=",middle_eye," returned=",last_eye," back=",middle.back,"/",last.back," cloth=",middle.cloth)
+		check(frames.values().all(func(f): return f.matches),"the left sleeve uses the player's current jacket throughout")
+		check(middle.opening>=.42 and middle.opening<.68 and middle.curl<.24 and middle.back>0. and last.back>0.,"release the visible rim without flipping at half travel")
+		check(middle.cap_eye.x>loaded.cap_eye.x and last_eye.y<middle_eye.y-.095 and last_eye.z>middle_eye.z+.14,"right-moving knob, then the left wrist drops and comes home")
 	var motion=take.base.get_rotation_quaternion().angle_to(frames.grip.pose.basis.get_rotation_quaternion())
 	print("WALK_PHASE ",label," times=",frames.values().map(func(f): return f.age)," curl=",frames.values().map(func(f): return f.curl)," rotation=",motion)
 	check(frames.reach.curl<.8 and frames.drive.curl>.94 and frames.release.curl<.24 and motion>.03,"pre-open, load the moving part, then release: "+label)
@@ -149,7 +247,43 @@ func verify(take: Dictionary):
 	if hardware.is_empty(): return
 	var data=take.mesh.surface_get_arrays(0)
 	for phase in ["grip","drive"]:
+		check_sleeve(data,frames[phase],label+" "+phase)
 		verify_skin(data,frames[phase],hardware,label+" "+phase)
+
+# The axes are taken from the deformed forearm in this exact frame.
+# Measure actual skin and cloth widths, not costume or bone scale flags.
+func check_sleeve(data: Array,frame: Dictionary,label: String):
+	var vertices=data[Mesh.ARRAY_VERTEX]
+	var joints=data[Mesh.ARRAY_BONES]
+	var weights=data[Mesh.ARRAY_WEIGHTS]
+	var stride=int(joints.size()/vertices.size())
+	var wrist=frame.wrist.origin
+	var axis=frame.fore.basis.orthonormalized()
+	var spans=[null,null,null,null]
+	var end=-INF
+	for i in vertices.size():
+		if vertices[i].y>-.004: continue
+		var point=Vector3.ZERO
+		for j in stride:
+			var k=i*stride+j
+			if weights[k]>.00001: point+=(frame.skin[joints[k]]*vertices[i])*weights[k]
+		var rel=axis.transposed()*(wrist-point)
+		var band=-1
+		if rel.y>.015 and rel.y<.034: band=0
+		elif rel.y>.052 and rel.y<.084: band=1
+		elif rel.y>.160 and rel.y<.212: band=2
+		elif rel.y>.251 and rel.y<.301: band=3
+		if band>=0: spans[band]=AABB(rel,Vector3.ZERO) if spans[band]==null else spans[band].expand(rel)
+		if vertices[i].y<-.59:
+			var eye=frame.eye*point
+			end=maxf(end,eye.y-eye.z/frame.projection.y.y)
+	if not check(not spans.has(null),"all four measured sleeve sections present: "+label): return
+	var widths=spans.map(func(b): return minf(b.size.x,b.size.z)*1000.)
+	var fore_mm=frame.fore.origin.distance_to(wrist)*1000.
+	var bend=axis.y.angle_to(frame.wrist.basis.y)
+	print("WALK_SLEEVE ",label," wrist_cuff_fore_elbow_mm=",widths," fore_mm=",fore_mm," wrist_angle=",rad_to_deg(bend)," back=",frame.back," hem_mm=",end*1000.)
+	check(widths[0]>51. and widths[1]>73. and widths[2]>86. and widths[3]>92. and widths.max()<151.,"deformed wrist, folded cuff, sleeve and elbow have volume: "+label)
+	check(fore_mm>300. and fore_mm<361. and bend<.88 and end<0.,"bounded arm with its upper seam outside the view: "+label)
 
 func verify_skin(data: Array,frame: Dictionary,hardware: Dictionary,label: String):
 	var vertices=data[Mesh.ARRAY_VERTEX]
@@ -174,6 +308,9 @@ func verify_skin(data: Array,frame: Dictionary,hardware: Dictionary,label: Strin
 		if hardware.knob:
 			distance=maxf(Vector2(v.x,v.y).length()-.028,absf(v.z)-.010)
 			back=minf(back,v.z+.0325)
+		elif hardware.get("round",false):
+			distance=maxf(Vector2(v.y,v.z).length()-porcelain_radius(-1000.*point.x),maxf(point.x+.033,-.143-point.x))
+			back=minf(back,.051+signf(hardware.at.z)*v.z)
 		else:
 			var corner=Vector2(maxf(absf(v.y)-.0065,0.),maxf(absf(v.z)-.006,0.))
 			distance=maxf(corner.length()-.006,maxf(-.004-point.x,point.x-.138))
@@ -188,6 +325,7 @@ func verify_skin(data: Array,frame: Dictionary,hardware: Dictionary,label: Strin
 	if not check(pads.size()==points.size(),"all loaded finger surfaces present: "+label): return
 	var opposed=true
 	var thumb=points.Thumb-hardware.at
+	check(thumb.x>.004 if hardware.knob else thumb.z*hardware.at.z>0.,"thumb on operator side of lever or right rim of pull: "+label)
 	for key in pads:
 		var v=points[key]-hardware.at
 		if key!="Thumb":
@@ -216,6 +354,8 @@ func visible_metal(frame: Dictionary,hardware: Dictionary,label: String):
 				var offset=Vector2(i*.002,j*.006)
 				if offset.length()>.024: continue
 				point+=Vector3(offset.x,offset.y,.010)
+			elif hardware.get("round",false):
+				point+=Vector3(.0044*i-.002,.0014*j,.013*signf(hardware.at.z))
 			else:
 				point+=Vector3(.005*i-.016,.0014*j,-.011)
 			var eye=frame.eye*point

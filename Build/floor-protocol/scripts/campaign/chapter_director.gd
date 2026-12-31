@@ -2447,6 +2447,7 @@ func request_door(key: String,source: String=""):
 	# the real request. Never echo a blocked tap on another player's client.
 	if ExitGate.locked(public,key):
 		icon_hints.rattle()
+		if is_instance_valid(game.local_player): game.local_player.arm_motion.contact.door(game.local_player,door_pivot(key))
 		preload("res://scripts/world_interaction_audio.gd").play(self,targets.get(key),"lock_cam")
 		return
 	if key=="home_door" and five_day.enabled() and five_day.latch_held(public,key):
@@ -2477,9 +2478,16 @@ func door_action(id: int,key: String,push: bool=false,source: String=""):
 	if game.players[id].downed or game.players[id].revive_target!=0: return
 	if safe07.enabled() and key in safe07.DOORS and public.stage=="safe_night" and public.get("sleep_scene",{}).has("safe07_points"):
 		send_message(id,"寝室已经安顿好，今晚安心休息。"); return
-	if State.FiveDay.active(model.data) and five_day.door_intercept(id,key): return
+	if State.FiveDay.active(model.data):
+		# A tested home bolt already answered on key-down. A visitor
+		# decision can instead turn the real leaf inside the interceptor.
+		var tested=key=="home_door" and five_day.latch_held(public,key)
+		if five_day.door_intercept(id,key):
+			if not tested: touch_door(id,key)
+			return
 	if push and model.flag(key+"_open"): return
 	if key.begins_with("npc_") and not neighbor_access(key,id):
+		touch_door(id,key)
 		if not push: send_message(id,"这是邻居的私人住所，需要该住户的委托与对应房门钥匙。")
 		return
 	if Layout.base_key(key)=="home_door" and model.data.stage!="home": return
@@ -2505,8 +2513,13 @@ func publish_door(key: String,id: int=0):
 			if peer!=1 and ready_peers.has(peer): _door_cue.rpc_id(peer,key,session_clock_epoch,id)
 	safe07.c=self; safe07.door_changed(id,key)
 
+# Silent operator-only contact. Story guards own the outcome and sound.
+func touch_door(id: int,key: String):
+	if game.players[id].local: _door_cue(key,session_clock_epoch,id,false,true)
+	elif not game.practice and ready_peers.has(id): _door_cue.rpc_id(id,key,session_clock_epoch,id,false,true)
+
 @rpc("authority","call_remote","reliable")
-func _door_cue(key: String,epoch: int,operator: int=0,cabinet: bool=false):
+func _door_cue(key: String,epoch: int,operator: int=0,cabinet: bool=false,quiet: bool=false):
 	if epoch!=session_clock_epoch or game.phase!="playing" or not active or paused or failure or receiving_boot: return
 	if is_instance_valid(game.campaign_loading) and game.campaign_loading.busy: return
 	var listener=game.local_player
@@ -2523,8 +2536,8 @@ func _door_cue(key: String,epoch: int,operator: int=0,cabinet: bool=false):
 	if not is_instance_valid(target) or not target.is_inside_tree() or not is_instance_valid(pivot) or not pivot.is_inside_tree(): return
 	if not is_instance_valid(map) or not map.is_ancestor_of(target) or not map.is_ancestor_of(pivot): return
 	if listener.global_position.distance_squared_to(target.global_position)>22.0*22.0: return
-	if listener.peer_id==operator: listener.arm_motion.contact.door(listener,pivot)
-	if not is_instance_valid(game.sound): return
+	if operator>0 and listener.peer_id==operator: listener.arm_motion.contact.door(listener,pivot)
+	if quiet or not is_instance_valid(game.sound): return
 	if public.get("five_day",{}).get("event","")=="D3-06":
 		if key=="garage_front": game.sound.spatial("slat_unroll",target.global_position,-17); return
 		if key=="garden_door_left": game.sound.spatial("lock_slide",target.global_position,-16); return
