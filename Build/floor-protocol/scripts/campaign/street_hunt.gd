@@ -55,8 +55,12 @@ func scan(w):
 	next_scan=now+SAMPLE
 	var ringing=f.world.get("well_aid",{}).get("alarm_on",false)
 	var people={}
-	for p in c.game.players.values():
-		if outside(c,p): people[p.peer_id]=p
+	for id in c.game.players:
+		# Descending beneath the bathroom floor leaves the house AABB,
+		# not the shelter. Never re-acquire a scripted rider as a pedestrian.
+		if f.event=="D5-04" and w.refuge.breach.fixed(id): continue
+		var p=c.game.players[id]
+		if outside(c,p): people[id]=p
 	var counts={}
 	for key in tracks.keys():
 		var track=tracks[key]
@@ -81,7 +85,7 @@ func scan(w):
 		var distances={}
 		for key in f.world.actors:
 			if not w.siege.owns(key) and key!=w.underground.aid.ACTOR: continue
-			if tracks.has(key) or (w.refuge.active() and key in w.refuge.ACTORS): continue
+			if tracks.has(key) or (w.refuge.active() and (key in w.refuge.ACTORS or w.refuge.breach.owns(key))): continue
 			var row=f.world.actors[key]
 			var body=w.actors.get(key)
 			if not is_instance_valid(body) or row.phase=="left" or row.has("door_hunt") or row.has("hunt_post"): continue

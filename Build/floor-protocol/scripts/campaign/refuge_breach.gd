@@ -251,12 +251,14 @@ func tick(delta: float):
 		"brace","last":
 			var team=w.hatch_struggle.participants()
 			if team.is_empty(): return
-			var all_below=s.runners.size()==team.size() and crew.below(s)
+			# Reaching the rim and pressing E is the player's deadline. The
+			# queue on the same ladder is choreography, not time they can control.
+			var all_at_rim=s.runners.size()==team.size()
 			# Even a quick escape hears the first blow from under the lid.
-			if all_below and s.time>=Beat.STRIKES[0]+.19:
+			if all_at_rim and crew.below(s) and s.time>=Beat.STRIKES[0]+.19:
 				change("quiet"); changed=true
 			elif s.phase=="last":
-				if s.time-s.changed>=Beat.LAST_CHANCE:
+				if not all_at_rim and s.time-s.changed>=Beat.LAST_CHANCE:
 					change("lost"); changed=true
 			elif s.time>=Beat.STRIKES[s.wave]+Beat.GRACE:
 				Beat.resolve(s,team)

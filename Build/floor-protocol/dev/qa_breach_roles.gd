@@ -47,6 +47,29 @@ func advance(until: float):
 func send(id: int,action: String):
 	c.five_day.transact(id,b.ACTION,action,Beat.stamp(b.live,action))
 
+func last_escape(s: Dictionary):
+	# Nobody braces. Arrive just inside the final escape window. Eight
+	# staggered mounts alone take longer than the entire countdown.
+	advance(Beat.STRIKES[2]+Beat.GRACE+.12)
+	check(s.phase=="last" and s.integrity==0.,"three uncovered impacts snap the latch")
+	if s.phase!="last": return
+	var deadline=s.changed+Beat.LAST_CHANCE
+	advance(deadline-.29)
+	for id in game.players:
+		game.players[id].global_position=b.crew.center
+		send(id,"run")
+	check(s.runners.size()==8 and b.crew.last_start(s)>deadline,"eight timely E presses reserve eight ladder positions")
+	if s.runners.size()!=8: return
+	advance(deadline+.18)
+	check(s.phase=="last" and not b.crew.below(s),"the host cannot fail players for the scripted queue")
+	advance(b.crew.last_start(s)+b.crew.LIP+1.18)
+	check(s.phase=="quiet" and b.crew.below(s),"only the last head crossing the rim starts the retreat")
+	advance(s.changed+9.)
+	check(b.live.is_empty() and b.state().get("breach")=="escaped" and not c.failure,"everyone makes it back without damage from the queue")
+	check(game.players.values().all(func(p): return c.Layout.in_bathroom(c,p.global_position)),"the last-second escape brings the whole team back upstairs")
+	c.five_day.interaction.tick(.15)
+	check(c.model.data.five_day.event=="D5-05","a full escape still requires the broadcast")
+
 func scenario():
 	var last=game.players[8]
 	last.global_position=c.Layout.home_point(c,"BathroomOutside")
@@ -67,6 +90,9 @@ func scenario():
 	var s=b.live
 	check(s.phase=="brace" and b.state().breach=="threshold" and s.take==take,"one shared cut and threshold")
 	check(c.network_view(c.public).bath_assault.take==take and not s.has("operators"),"late-join view has the live take without controller identities")
+	if OS.get_environment("FLOOR_PROTOCOL_BREACH")=="escape":
+		last_escape(s)
+		return
 	for id in game.players:
 		game.players[id].global_position=b.crew.door+Vector3(.21 if id%2 else -.21,0,-.69)
 		send(id,"brace")

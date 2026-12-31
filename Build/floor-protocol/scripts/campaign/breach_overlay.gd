@@ -139,7 +139,12 @@ func _draw():
 	if s.runners.has(id):
 		var waiting=s.runners[id].at>t
 		words(low,"抓住梯沿，跟上同伴" if waiting else "贴紧梯子，别出声" if players_below or t-s.runners[id].at>1.7 else "滑下梯子",24,ICE)
-		if size_team>1: words(low+Vector2(0,38),"还有 %d 人在上面"%maxi(0,size_team-s.runners.size()),19)
+		if size_team>1:
+			var left=maxi(0,size_team-s.runners.size())
+			var status="还有 %d 人没到梯口"%left if left>0 else "全员已到梯口"
+			var urgent=s.phase=="last" and left>0
+			if urgent: status+="   ·   %.1f 秒"%maxf(0.,remaining)
+			words(low+Vector2(0,38),status,19,RED if urgent else IVORY)
 	elif s.phase=="last":
 		words(middle-Vector2(0,94),"门闩断了   %.1f"%maxf(0.,remaining),32,RED)
 		route_hint(low,to_lid,"活地板",ICE)
