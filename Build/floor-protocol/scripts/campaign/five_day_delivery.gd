@@ -691,7 +691,7 @@ func visuals():
 			var order_number=s.orders.filter(func(row):return int(row.id)==int(visit.order))[0].number
 			carried_label=Print.new().attach(carried,kind=="food",order_number,.5)
 			if not is_instance_valid(grip) or grip.actor!=body.avatar:
-				grip=preload("res://scripts/campaign/linen_grip.gd").new()
+				grip=load("res://scripts/campaign/linen_grip.gd").new()
 				grip.bind(body.avatar,Vector3(.262,1.22,.32))
 		carried.visible=not door and not actor.get("chasing",false) and actor.phase not in ["leaving","left"]
 		if is_instance_valid(grip): grip.active=carried.visible

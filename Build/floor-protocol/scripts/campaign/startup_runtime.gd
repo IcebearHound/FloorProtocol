@@ -28,6 +28,8 @@ const SERVICES=CATALOG+SHELL_TYPES+[
 	"res://scripts/campaign/safe07_freight.gd", "res://scripts/campaign/ninth_shift.gd",
 	"res://scripts/hud_layout.gd", "res://scripts/backpack_panel.gd",
 	"res://scripts/interaction_indicator.gd", "res://scripts/interaction_feedback.gd",
+	# The save validator inspects orders; only live couriers need arm IK.
+	"res://scripts/campaign/linen_grip.gd",
 	"res://scripts/campaign/pulse_ticket.gd", "res://scripts/watch_break.gd",
 	"res://scripts/campaign/horror_presentation.gd",
 	"res://scripts/speech.gd",
@@ -106,7 +108,6 @@ const SHARED=["res://scripts/campaign/startup_scene_data.gd"]+FACILITY_TYPES+ROU
 	"res://scripts/campaign/facility_story.gd",
 	"res://scripts/campaign/loading_trace.gd",
 	"res://scripts/campaign/static_shadow_batches.gd",
-	"res://scripts/campaign/home_lighting.gd",
 	"res://scripts/asset_library.gd",
 	"res://scripts/campaign/startup_assets.gd",
 	"res://scripts/campaign/five_day_assets.gd",
@@ -150,6 +151,7 @@ const NEIGHBORHOOD=PACKAGE_TYPES+[
 # Resolve the big subgraphs individually so progress advances and the
 # compiler can be stopped between them before it reaches five_day_world.
 const STORY=[
+	"res://scripts/campaign/home_lighting.gd",
 	"res://scripts/campaign/five_day_phone.gd",
 	"res://scripts/campaign/five_day_visitors.gd",
 	"res://scripts/campaign/five_day_delivery.gd",

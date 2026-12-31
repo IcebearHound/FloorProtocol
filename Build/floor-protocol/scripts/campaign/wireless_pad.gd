@@ -2,7 +2,7 @@ extends RefCounted
 ## +Z is the reading side. The tabletop is 25 mm below the interaction
 ## anchor. The centre rest clears the rear camera island on the actual phone.
 const Craft=preload("res://scripts/campaign/residential_mesh.gd")
-const LAYER=preload("res://scripts/campaign/home_lighting.gd").LAYER
+const LAYER=preload("res://scripts/render_layers.gd").HOME_INTERIOR
 const BASE_HEIGHT=.025
 const PHONE_Y=.01525
 const GRAPHITE=Color("30393a")

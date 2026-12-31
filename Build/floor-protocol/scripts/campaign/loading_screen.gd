@@ -539,6 +539,9 @@ func prepare_desk(ticket: int) -> bool:
 			files.set_paused(pause)
 			if (ready or residential) and files.count()>=files.required: files.cancel()
 			media_ready=files.collect(refs)
+			# collect() has joined the worker. Release its slot before the
+			# street reader can claim it; refs still holds the audio bank.
+			if media_ready and desk_media==files: desk_media=null
 		if (residential and media_ready and not street_requested and not pause
 				and (Cache.checked or Cache.task>=0 and WorkerThreadPool.is_task_completed(Cache.task))):
 			street_requested=true
@@ -554,7 +557,6 @@ func prepare_desk(ticket: int) -> bool:
 		if not (ready and media_ready): await get_tree().process_frame
 	if ticket!=generation: return false # retirement owns both joins
 	if script_job==types: script_job=null
-	if desk_media==files: desk_media=null
 	if not types.fault.is_empty() or files.count()<files.required:
 		push_error("Desk service load failed: "+types.fault+" "+files.fault)
 		return false
@@ -1118,7 +1120,7 @@ func collect_patterns():
 		await get_tree().process_frame
 
 func prepare_patterns():
-	if pattern_task>=0 or not fitting_patterns.is_empty(): return
+	if story_job or pattern_task>=0 or not fitting_patterns.is_empty(): return
 	if not startup_package_path.is_empty():
 		var index=resources.get(startup_package_path)
 		if not index: return # The shell reader still owns the index.
@@ -1166,6 +1168,9 @@ func prepare_startup(ticket: int) -> bool:
 	# and offscreen shader warmup while the menu remains interactive.
 	var loaded=await prepare_resources(SCENES[0],ticket)
 	if ticket!=generation or not await join_story(ticket,loaded): return false
+	# The lighting graph now compiles alongside the static street. Reuse
+	# baked drawings or overlap the source CPU pass with actor activation.
+	prepare_patterns()
 	static_scene_prepared.emit(prepared_map)
 	if ticket!=generation: return false
 	static_ready=true

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Switch state belongs to the host's saved flags; light/glass are presentation.
-const LAYER=1<<19
+const LAYER=preload("res://scripts/render_layers.gd").HOME_INTERIOR
 const PREFIX="home_light_"
 const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
 const Clock=preload("res://scripts/campaign/phone_clock.gd")
