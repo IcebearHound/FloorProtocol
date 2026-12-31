@@ -289,10 +289,15 @@ func _process_modification_with_delta(_delta: float):
 	# Keep the case on the outside of the pair, away from the two
 	# supporting hands. The solo rail always reserves the left hand.
 	var mate=route.pair.partner(player) if carrying and not s.support.is_empty() and s.support!=token else null
-	case_side="left" if mate and mate.position.z<player.position.z else "right"
+	var ladder=route.e.c.access.drain(player) if player.traversing else null
+	case_side="left" if not ladder and mate and mate.position.z<player.position.z else "right"
 	if carrying and equipment.chains.has(case_side):
 		var sign_x=signf(player.avatar.to_local(equipment.world_pose(equipment.chains[case_side].arm).origin).x)
-		reach(case_side,player.avatar.to_global(Vector3(sign_x*.245,1.10-(.35 if player.crouching else 0),.355)),player.avatar.global_basis*Vector3.DOWN)
+		var grip=Vector3(sign_x*.245,1.10-(.35 if player.crouching else 0),.355)
+		if ladder:
+			var tuck=smoothstep(0.,.38,ladder.opened)*(1.-smoothstep(.22,1.,ladder.shut))
+			grip=grip.lerp(Vector3(sign_x*.245,.88-.34*ladder.lean,.06),tuck)
+		reach(case_side,player.avatar.to_global(grip),player.avatar.global_basis*Vector3.DOWN)
 	if s.support==token:
 		var contacts=route.support_targets(player,true)
 		for side in contacts: reach(side,contacts[side].point,contacts[side].normal)
@@ -454,12 +459,16 @@ func update_arms(engaged: bool):
 	if not is_instance_valid(arm_root): return
 	arm_root.visible=engaged and player.local and not player.dev_third_person and player.get_viewport().get_camera_3d()==player.camera and player.avatar.is_visible_in_tree()
 	if not arm_root.visible: return
-	player.arm_motion.conceal()
+	# The case stays on the real right wrist; the free hand still has
+	# to catch the ladder. Do not blank its first-person projection.
+	var ladder=route.e.c.access.drain(player) if player.traversing else null
+	if not ladder: player.arm_motion.conceal()
 	update_view_rigs()
 	for row in arm_meshes:
 		var source=row.source.get_ref()
 		if not is_instance_valid(source): row.copy.hide(); continue
 		row.copy.global_transform=view_rigs[row.side].delta*source.global_transform; row.copy.set_surface_override_material(0,source.get_active_material(row.surface)); row.copy.visible=source.is_visible_in_tree() and (not pose_role.begins_with("carry") or targets.has(row.side))
+		if ladder and (row.side!=case_side or not targets.has(row.side)): row.copy.hide()
 
 func release():
 	targets={}; snapshot={}; approach={}; pose_role=""

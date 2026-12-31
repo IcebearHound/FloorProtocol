@@ -1,5 +1,6 @@
 extends RefCounted
 const PadMotion=preload("res://scripts/pad_motion.gd")
+const Climb=preload("res://scripts/campaign/drain_climb.gd")
 ## Covers animate independently. Only held input advances the host-owned rail.
 var c
 var riders={}
@@ -11,6 +12,8 @@ const INPUT_TIMEOUT=.35
 func reset():
 	for id in riders.keys(): finish(id,true)
 	riders.clear(); shafts.clear()
+func drain(p):
+	return riders[p.peer_id].get("drain") if riders.has(p.peer_id) else null
 func can_mount(p,target) -> bool:
 	if not target.has_meta("shaft") or p.downed or p.captured or p.hidden or p.lift_riding or p.traversing or p.restrained(): return false
 	return not c.Household.carrying(c.public,p.peer_id) and c.Reach.accessible(p,target)
@@ -41,6 +44,15 @@ func begin(id: int,key: String,token: int=0):
 	for name in ["tunnel_position","climb_bottom","climb_top","surface_position"]: points.append(c.map.to_global(entry.get_meta(name)))
 	# The short mounting segment also stops when input is released.
 	points[3 if down else 0]=p.global_position
+	var climb=null
+	if c.five_day.enabled() and shaft==c.five_day.underground.SHAFT:
+		var iron=c.five_day.underground.iron
+		if iron and is_instance_valid(iron.root):
+			# The map's old surface marker is outside the locked bathroom.
+			# Use the same interior footing as the story interaction.
+			if not down: points[3]=c.five_day.approach("hatch")
+			climb=Climb.new()
+			climb.setup(iron,p,points,down)
 	var lengths=PackedFloat32Array([0.0])
 	for i in range(1,points.size()): lengths.append(lengths[-1]+points[i-1].distance_to(points[i]))
 	var cover=c.map.get_node(entry.get_meta("cover_path")); var animation=cover.get_node("CoverAnimation")
@@ -58,6 +70,7 @@ func begin(id: int,key: String,token: int=0):
 	var layers={}
 	for body in cover.find_children("*","StaticBody3D",true,false): layers[body]=body.collision_layer; body.collision_layer=0
 	riders[id]={"lip":lip,"footing":footing,"key":key,"token":token,"shaft":shaft,"cover":cover,"animation":animation,"phase":"opening","clock":0.0,"points":points,"lengths":lengths,"distance":lengths[-1] if down else 0.0,"start":p.position,"mask":p.collision_mask,"layers":layers,"input":0.0,"input_age":INPUT_TIMEOUT,"sent_axis":2.0,"send_clock":1.0}
+	if climb: riders[id].drain=climb
 	shafts[shaft]=id; p.traversing=true; p.velocity=Vector3.ZERO; p.collision_mask=0; p.target_pos=p.position; p.campaign_pose_history.clear()
 	cover_pose(riders[id])
 	if p.local: c.message("扶稳梯子 · W 上行 / S 下行 · 松开按键停留，可随时反向返回",4)
@@ -65,6 +78,11 @@ func cover_pose(state):
 	if not is_instance_valid(state.cover): return
 	var name="close" if state.phase=="closing" else "open"
 	var clock=state.clock if state.phase in ["opening","closing"] else OPEN_TIME
+	if state.has("drain"):
+		if state.phase=="opening": clock-=state.drain.lead
+		# Take up the weight, slow just short of the hinge stop, then settle.
+		var t=clampf(clock/OPEN_TIME,0.,1.)
+		clock=OPEN_TIME*(smoothstep(0.,.94,t)-.012*smoothstep(.88,.954,t)*(1.-smoothstep(.954,1.,t)))
 	clock=clampf(clock,0,OPEN_TIME)
 	if state.get("cover_clip","")==name and is_equal_approx(float(state.get("cover_clock",-1.0)),clock): return
 	state.cover_clip=name; state.cover_clock=clock
@@ -82,8 +100,10 @@ func finish(id: int,cancelled: bool=false):
 			if is_instance_valid(body): body.collision_layer=int(state.layers[body])
 	if c.game.players.has(id):
 		var p=c.game.players[id]; p.traversing=false; p.collision_mask=int(state.mask); p.velocity=Vector3.ZERO
+		if state.has("drain"): state.drain.release(p)
 		if cancelled: p.position=state.start
 		p.target_pos=p.position; p.last_safe=p.position; p.motion_guard.air_since=-1; p.grounded=true; p.campaign_pose_history.clear()
+	if state.has("drain"): state.drain.iron.answer(0.,0.)
 	shafts.erase(state.shaft); riders.erase(id)
 func guard_lip(p,motion: Vector2,delta: float) -> Vector2:
 	# Brake only the inward component at an occupied rim. Sliding along it,
@@ -138,6 +158,18 @@ func set_input(id: int,token: int,axis: float,yaw: float,pitch: float):
 	var s=riders[id]; s.input=clampf(axis,-1,1) if c.active and not c.paused and not c.failure else 0.0; s.input_age=0.0
 	var p=c.game.players[id]; p.yaw=yaw; p.target_yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4)
 func rail_position(s,distance: float) -> Vector3:
+	# Round only the approach corners; distance remains under held input.
+	# The rung run, both endpoints and a reversal follow the same curve.
+	if s.has("drain"):
+		for i in range(1,s.points.size()-1):
+			var at=s.lengths[i]
+			var radius=minf(.245,.45*minf(at-s.lengths[i-1],s.lengths[i+1]-at))
+			if radius<.001 or absf(distance-at)>radius: continue
+			var t=.5+.5*(distance-at)/radius
+			var pivot=s.points[i]
+			var a=pivot+pivot.direction_to(s.points[i-1])*radius
+			var b=pivot+pivot.direction_to(s.points[i+1])*radius
+			return a.lerp(pivot,t).lerp(pivot.lerp(b,t),t)
 	for i in range(1,s.points.size()):
 		if distance<=s.lengths[i]:
 			var length=s.lengths[i]-s.lengths[i-1]
@@ -154,18 +186,21 @@ func tick(delta: float):
 		if c.game.authority and (p.downed or p.captured or p.hidden): finish(id,true); continue
 		s.clock+=delta; s.input_age+=delta
 		if c.game.authority:
-			if s.phase=="opening" and s.clock>=OPEN_TIME: s.phase="climbing"; s.clock=0
+			if s.phase=="opening" and s.clock>=OPEN_TIME+(s.drain.lead if s.has("drain") else 0.): s.phase="climbing"; s.clock=0
 			elif s.phase=="climbing":
 				var axis=float(s.input) if s.input_age<INPUT_TIMEOUT else 0.0
+				if p.local and (c.game.ui_block or not c.game.pointer.gameplay()): axis=0.
 				if absf(axis)>.001:
 					s.distance=clampf(s.distance+axis*SPEED*delta,0,s.lengths[-1])
 					p.position=rail_position(s,s.distance); p.target_pos=p.position
 					if s.distance<=.0001 or s.distance>=s.lengths[-1]-.0001: s.phase="closing"; s.clock=0; s.input=0.0
 			elif s.phase=="closing" and s.clock>=OPEN_TIME:
 				finish(id)
-				# A reversal to the mounting end is always an ordinary return.
+				# The lower landing is already the sewer. Never replace it
+				# with a second ladder, even during the dawn evacuation.
 				var down=bool(c.targets[s.key].get_meta("descending"))
-				if (down==(s.distance<=.0001)) and c.five_day.enabled():
-					c.five_day.air.lost.landing(c.five_day,p,s.shaft,down)
+				if not down and s.distance>=s.lengths[-1]-.0001 and c.five_day.enabled():
+					c.five_day.air.lost.false_return(c.five_day,p,s.shaft)
 				continue
 		cover_pose(s)
+		if s.has("drain"): s.drain.advance(c,p,s,delta)

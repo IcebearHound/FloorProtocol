@@ -5,7 +5,6 @@ const Path=preload("res://scripts/campaign/lost_stride.gd")
 const LIT=5
 const WALL=6
 const WET=7
-const DEPTH_TAG=8
 const CONCRETE=preload("res://assets/library/residential_surfaces/Concrete033_2K_Color.jpg")
 const PLASTER=preload("res://assets/fieldwork/rain_limewash.png")
 const ZINC=preload("res://assets/fieldwork/old_zinc.png")
@@ -25,8 +24,6 @@ const Z=-Path.STOP
 const ORANGE=Color("ffb859")
 
 func surface(finish: int) -> StandardMaterial3D:
-	if finish==DEPTH_TAG:
-		return enamel_print(preload("res://assets/fieldwork/half_landing/depth_07.png"),.46)
 	if finish==LIT:
 		var lit=StandardMaterial3D.new()
 		lit.vertex_color_use_as_albedo=true
@@ -93,53 +90,6 @@ func slippers():
 		for k in 12: tri(toe-13+k,toe-12+k,toe)
 		sweep(binding,.006,Color("f2b579"),CLOTH)
 	pose=Transform3D.IDENTITY
-
-func shaft():
-	var span=Path.SHAFT
-	for i in 16:
-		var r=Basis(Vector3.UP,TAU*i/16.)
-		box(r*Vector3(0,span*.5,-1.12),Vector3(.46,span,.12),Color("76746b") if i%2 else Color("887d6f"),WET,r)
-		box(r*Vector3(0,.046,-1.026),Vector3(.425,.095,.075),RUST if i%3 else STEEL,METAL,r)
-		box(r*Vector3(0,.048,-.986),Vector3(.037,.038,.024),BRASS,METAL,r)
-	for side in [-1,1]:
-		var rail=Vector3(side*.393,0,-.64)
-		rod(rail,rail+Vector3.UP*span,.036,STEEL)
-		for y in [.17,span-.17]:
-			var pin=rail+Vector3.UP*y
-			rod(pin,pin-Vector3.BACK*.42,.023,RUST)
-			box(pin,Vector3(.107,.069,.103),RUST,METAL)
-		var pipe=Vector3(.77*side,0,-.415)
-		rod(pipe,pipe+Vector3.UP*span,.067,JADE if side<0 else RUST)
-		for height in [.33,1.47]:
-			rod(pipe+Vector3.UP*height,pipe+Vector3.UP*(height+.09),.091,STEEL)
-	for i in 7:
-		var at=Vector3(0,i*Path.RUNG,-.64)
-		rod(at-Vector3.RIGHT*.394,at+Vector3.RIGHT*.394,.023,Color("ae9278"))
-		for side in [-1,1]:
-			for rib in 3:
-				var grip=at+Vector3.RIGHT*side*(.237+rib*.021)
-				rod(grip,grip+Vector3.RIGHT*.011,.028,ASH)
-	# A real knot on every seventh rung. Broken strands disappear behind
-	# the canary-coloured maintenance tag at the same place each time.
-	for k in 6:
-		var wrap=Vector3(-.2+.014*k,0,-.64)
-		rod(wrap,wrap+Vector3.RIGHT*.015,.037,CORD,CLOTH)
-	sweep(PackedVector3Array([Vector3(-.14,0,-.607),Vector3(-.1,-.093,-.59),Vector3(-.18,-.184,-.617),Vector3(-.14,-.267,-.601)]),.011,CORD,CLOTH)
-	for x in [-.087,.199]:
-		rod(Vector3(x,-.14,-1.08),Vector3(x,-.14,-.816),.021,STEEL)
-	soft(Vector3(.056,-.14,-.818),Vector3(.344,.032,.145),.031,RUST,METAL,Basis(Vector3.RIGHT,PI*.5))
-	transfer(Vector3(.056,-.14,-.799),Vector2(.36,.18),DEPTH_TAG)
-	# The front wall is less than a metre away; every clamp casts a rim.
-	for x in [-.292,.292]:
-		box(Vector3(x,1.04,-.933),Vector3(.124,.565,.12),ASH,METAL)
-		box(Vector3(x,1.04,-.851),Vector3(.07,.467,.072),SIGNAL if x>0. else ICE,LIT)
-		for i in 5:
-			box(Vector3(x,.84+.1*i,-.808),Vector3(.122,.009,.026),SOOT,METAL)
-	for i in 3:
-		var wire=PackedVector3Array()
-		for j in 13:
-			wire.append(Vector3(-.621+i*.027+.045*sin(TAU*j/12.),span*j/12.,-.737))
-		sweep(wire,.014,SOOT)
 
 func sleeve():
 	# Continue the wrist to the edge of the first-person camera, so that

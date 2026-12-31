@@ -3,6 +3,8 @@ extends "res://scripts/actor_equipment.gd"
 ## Resolve the hands after chest rotation. Targets are in the scene, not
 ## offsets on the camera: they stay on the panel when the shot changes.
 const Beat=preload("res://scripts/campaign/breach_rhythm.gd")
+const Contacts=preload("res://scripts/campaign/drain_contacts.gd")
+var rung_root: Node3D
 var neck_joint=-1
 var back_joint=-1
 var pitch_bias=0.
@@ -77,8 +79,9 @@ func press(z: float,weight: float,force: float,drive: float,side: float):
 	pitch_bias=.29-.17*force+.14*drive; twist=.09*force-.21*side; head_cant=-.09-.13*side; nod=.14+.08*drive
 	contact=Vector3(actor.global_position.x,actor.global_position.y+1.28,z)
 
-func ladder(top: Vector3,drop: float,amount: float):
+func ladder(top: Vector3,drop: float,amount: float,rail: Node3D=null):
 	influence=amount
+	rung_root=rail
 	reach_mode="rung"
 	pitch_bias=.08; twist=.09*sin(drop*10.); head_cant=.05; nod=-.15
 	contact=top+Vector3(.434,-drop,0.)
@@ -93,6 +96,11 @@ func _process_modification_with_delta(_delta: float):
 		var skull=world_pose(neck_joint).basis.orthonormalized()
 		orient(neck_joint,Basis(frame.z,head_cant)*Basis(frame.y,-twist*.65)*Basis(frame.x,nod-pitch_bias*.55)*skull)
 	if reach_mode=="": return
+	if reach_mode=="rung" and is_instance_valid(rung_root):
+		var rail=rung_root.global_transform
+		var feet=rail.affine_inverse()*actor.global_position
+		Contacts.solve(self,rail,Contacts.rungs(rail,feet,false,1.02))
+		return
 	hand_error=0.
 	for side in chains:
 		var chain=chains[side]

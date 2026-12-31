@@ -455,6 +455,12 @@ func _process_modification_with_delta(_delta: float):
 		return
 	if player.traversing and is_instance_valid(player.game.campaign) and player.game.campaign.active and player.game.campaign.fence_vault.hands(self):
 		current_item=""; carrying=false; sync_items(); return
+	if player.traversing and is_instance_valid(player.game.campaign) and player.game.campaign.active:
+		var drain=player.game.campaign.access.drain(player)
+		if drain:
+			current_item=""; carrying=false; sync_items()
+			drain.skeleton(self)
+			return
 	if player.traversing and is_instance_valid(player.game.campaign) and player.game.campaign.active and player.game.campaign.rides.pose(self):
 		current_item=""; carrying=false; sync_items(); return
 	if is_instance_valid(player.game.campaign) and player.game.campaign.active and player.game.campaign.rides.service.third_person(self):

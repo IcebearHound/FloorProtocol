@@ -2,6 +2,7 @@ extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Existing house access and sewer branch; separate physical gates own their state.
 const CABINET="cabinet_housea_tools"
+const Ironwork=preload("res://scripts/campaign/drain_ironwork.gd")
 const SHAFT="A02_Bathroom"
 const DESCENT="access_"+SHAFT+"_down"
 const FLOOR=-10.07639
@@ -19,6 +20,7 @@ var gate_labels={}
 var fittings: Node3D
 var archive: Node3D
 var cover: Node3D
+var iron: Ironwork
 var lock_anchors=[]
 var lock_fittings: Array[Node3D]=[]
 var focus_sessions={}
@@ -59,6 +61,8 @@ func setup_base(world):
 	w.anchor("five_hatch","一楼卫生间 · 原木活地板门",at+Vector3(-.30,.15,.32),entry.get_meta("surface_position"))
 	w.anchor("five_bypass_indicator","车站铁门指示窗",Space.point(c,"A02",Vector3(-10.97,1.82,-29.2)),Space.point(c,"A02",Vector3(-11.7,.57,-29.2)))
 	setup_hatch_fittings(entry)
+	iron=Ironwork.new()
+	iron.fit(c.map,entry,cover)
 	fittings=preload("res://scripts/campaign/survey_fittings.gd").new()
 	props.add_child(fittings); fittings.build(self,cabinet)
 	for key in GATES: build_gate(key,(-34.0 if key=="metro" else -20.0) if Space.active(c) else float(GATES[key]))
@@ -144,6 +148,8 @@ func initialize():
 func state() -> Dictionary: return c.model.data.five_day.world.get("underground",{})
 
 func restore():
+	if iron: iron.restore()
+	iron=null
 	brace.restore()
 	tools_line.restore()
 	aid.restore()

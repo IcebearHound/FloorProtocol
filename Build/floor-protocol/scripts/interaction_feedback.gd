@@ -196,6 +196,8 @@ static func ladder(c,p,rail: Dictionary) -> Dictionary:
 	var data=hold(str(rail.key),"梯道 · "+("上行" if up else "下行"),total/c.access.SPEED,travelled/c.access.SPEED,held,"ladder")
 	data.key="W" if up else "S"; data.phase=str(rail.phase); data.tip="按住 W 上行 · 按住 S 下行 · 松键停留，可反向返回"
 	if rail.phase!="climbing": data.seconds=0; data.status_text="正在打开盖板" if rail.phase=="opening" else "已到出口 · 正在合盖"
+	elif rail.has("drain") and rail.drain.clue:
+		data.tip="头顶又响了一声。松键抬头看，或继续下爬。"
 	return data
 
 static func facility(g,key: String) -> Dictionary:

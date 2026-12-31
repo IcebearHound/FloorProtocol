@@ -255,6 +255,11 @@ func update_pose(delta: float,running: bool):
 	if player.dev_third_person or (is_instance_valid(player.game.campaign) and player.game.campaign.active and not player.game.campaign.actions.talking.is_empty()): conceal(); return
 	if player.hidden or player.captured or player.death_until>player.game.state.get("elapsed",0): conceal(); return
 	overlay.show(); player.held_arms.hide()
+	if player.traversing and is_instance_valid(chapter) and chapter.active:
+		var drain=chapter.access.drain(player)
+		if drain:
+			drain.first_person(self,delta)
+			return
 	if is_instance_valid(chapter) and chapter.active and chapter.rides.service.first_person(self,delta): return
 	if is_instance_valid(exchange):
 		if exchange.working and exchange.giver and exchange.t<exchange.LET_GO and Time.get_ticks_msec()-offer_ticks<710 and player.inventory.equipped in ["none","repair_pliers"] and contact.available(player):

@@ -3,6 +3,7 @@ extends "res://scripts/campaign/breath_lens.gd"
 ## field of view, party, collision and cover animation all remain in town.
 const Path=preload("res://scripts/campaign/lost_stride.gd")
 const Bay=preload("res://scripts/campaign/lost_architecture.gd")
+const Ironwork=preload("res://scripts/campaign/drain_ironwork.gd")
 const Landing=preload("res://scripts/campaign/lost_landing.gd")
 const Avenue=preload("res://scripts/campaign/lost_avenue.gd")
 const Guest=preload("res://scripts/campaign/airless.gd")
@@ -165,8 +166,8 @@ func install_vertical(kit,kind: int,shoes_mesh: Mesh,trace):
 			shadow.rotation.z=PI
 			shadow.scale=Vector3.ONE*.82
 		Path.LADDER:
-			architecture=Bay.new()
-			architecture.shaft()
+			architecture=Ironwork.new()
+			architecture.repeat_bay()
 			make_hands()
 	trace.mark("geometry_and_cast")
 	var mesh=architecture.bake()
@@ -191,8 +192,7 @@ func install_vertical(kit,kind: int,shoes_mesh: Mesh,trace):
 				lamps.append(warm)
 				lamps.append(kit.light(cell,Vector3(-1.08,H+1.41,-2.32),Color("8acde9"),.89,3.24))
 			Path.LADDER:
-				lamps.append(kit.light(cell,Vector3(-.28,.98,-.68),COOL,.49,1.59))
-				lamps.append(kit.light(cell,Vector3(.31,1.03,-.67),RED,.39,1.51))
+				lamps.append(kit.light(cell,Vector3(-.366,1.12,-.159),Color("ffcf92"),.48,1.86))
 		var energy=PackedFloat32Array()
 		for bulb in lamps: energy.append(bulb.light_energy)
 		cells.append({"node":cell,"index":index,"lamps":lamps,"pair":pair,"energy":energy,"gain":-1.})
@@ -218,7 +218,7 @@ func make_hands():
 	cloth.sleeve()
 	var sleeve_mesh=cloth.bake()
 	face=Guest.part(set_root,"cranium")
-	face.scale=Vector3.ONE*1.49
+	face.scale=Vector3.ONE*1.18
 	for sign_x in [-1,1]:
 		for inside in [true,false]:
 			var hand=Hand.new()
@@ -265,11 +265,11 @@ func road(row,view,t: float,phase: float):
 
 func shaft(row,view,t: float):
 	var sign_y=-1. if row.up else 1.
-	eye.position=Vector3.ZERO
+	eye.position=Vector3(0,0,.08)
 	var rising=smoothstep(1.3,6.7,absf(view.at))
 	var reach=rising*(1.-response)
 	var distance=3.04-2.19*reach+departure*3.3
-	face.position=Vector3(.018*sin(1.5*t),sign_y*distance,-.396)
+	face.position=Vector3(.018*sin(1.5*t),sign_y*distance,-.174)
 	face.rotation=Vector3(sign_y*1.17,.044*cos(t),.19*sin(t))
 	Guest.Cast.pose(face,.27+.73*reach,0.,.064,.6)
 	for i in 2:
@@ -281,19 +281,19 @@ func shaft(row,view,t: float):
 		var pick=smoothstep(.5,.98,h)
 		var swing=sin(PI*pick)
 		var own=palms[2*i]
-		own.position=Vector3(sign_x*(.226+.041*swing),(pick-h)*2.*Path.RUNG-.079,-.599+.119*swing)
+		own.position=Vector3(sign_x*(.197+.035*swing),(pick-h)*2.*Path.RUNG-.079,Ironwork.BAR+.041+.095*swing)
 		own.rotation=Vector3(-.38-.37*swing,0,sign_x*.15)
 		own.reach(t,.91-.65*swing,.35)
 		var foreign=palms[2*i+1]
-		foreign.position=Vector3(sign_x*.226,sign_y*(distance-.19+.047*sin(t*3.+i)),-.68+.154*reach)
+		foreign.position=Vector3(sign_x*.211,sign_y*(distance-.19+.047*sin(t*3.+i)),Ironwork.BAR+.044+.063*reach)
 		foreign.rotation=Vector3(.2,0.,PI if row.up==false else 0.)
 		foreign.reach(t,.24+.46*reach,.77)
 	key_light.position=Vector3(0.,-.09,.14)
-	key_light.light_color=COOL.lerp(SUN,light)
+	key_light.light_color=Color("aec4ef").lerp(SUN,light)
 	key_light.light_energy=.31+.76*light
 	far_light.position=Vector3(0.,sign_y*(distance-.37),-.26)
 	far_light.light_color=Color("ff6439")
-	far_light.light_energy=.26+.41*reach
+	far_light.light_energy=.06+.32*reach
 
 func place_bays(kind: int,section: int,phase: float,t: float):
 	# Walk the private camera rig through static bays. At a seam only

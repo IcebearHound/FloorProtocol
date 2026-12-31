@@ -4,6 +4,7 @@ extends RefCounted
 ## the rim. The last one down is the first back up after the footsteps fade.
 const Beat=preload("res://scripts/campaign/breach_rhythm.gd")
 const Pose=preload("res://scripts/campaign/breach_performance.gd")
+const Contacts=preload("res://scripts/campaign/drain_contacts.gd")
 const LIP=.7
 const GAP=.49
 const RISE=1.9
@@ -133,6 +134,11 @@ func present(s: Dictionary,t: float,delta: float):
 	var p=c.game.local_player
 	if not is_instance_valid(p): return
 	if s.runners.has(p.peer_id):
+		var iron=b.w.underground.iron
+		if iron and is_instance_valid(iron.root):
+			var frame=iron.root.global_transform
+			Contacts.show_hands(p.arm_motion,Contacts.rungs(frame,frame.affine_inverse()*p.global_position,false,1.02),delta)
+			return
 		var mount=poses.get(p.peer_id,{}).get("mount",0.)
 		var drop=center.y-p.global_position.y
 		rungs(p,mount,drop,delta)
@@ -291,11 +297,14 @@ func on_ladder(p,s: Dictionary,t: float,rider: Dictionary):
 		var rise=t-climb_at(s)
 		depth=minf(depth,maxf(0.,DEPTH+STEP*level-maxf(0.,rise)*STEP/GAP))
 		mount*=1.-smoothstep(.96,1.47,rise-level*GAP)
+	var iron=b.w.underground.iron
+	var real=iron and is_instance_valid(iron.root)
 	var target=center+Vector3(.015,-depth,.022*sin(depth*4.))
 	poses[p.peer_id].landing=rider.home
 	poses[p.peer_id].mount=mount
 	p.global_position=rider.home.lerp(target,mount)
-	p.yaw=lerp_angle(rider.yaw,-PI*.5,mount)
+	var heading=iron.root.global_rotation.y if real else -PI*.5
+	p.yaw=lerp_angle(rider.yaw,heading,mount)
 	p.rotation.y=p.yaw
 	p.pitch=lerpf(rider.pitch,lerpf(-.93,.73,smoothstep(.15,2.1,depth)),mount)
 	if p.local:
@@ -304,7 +313,7 @@ func on_ladder(p,s: Dictionary,t: float,rider: Dictionary):
 	else:
 		p.avatar.locomotion="crouch_idle" if mount>.5 else "idle"
 		var mod=poses[p.peer_id].mod
-		if is_instance_valid(mod): mod.ladder(center,depth,mount)
+		if is_instance_valid(mod): mod.ladder(center,depth,mount,iron.root if real else null)
 
 func release(p):
 	if is_instance_valid(p) and poses.has(p.peer_id): release_id(p.peer_id)

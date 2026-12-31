@@ -630,6 +630,9 @@ func _physics_process(delta):
 		else: position=next_position
 		face_yaw(lerp_angle(rotation.y,target_yaw,minf(1.0,delta*16.0)))
 		update_locomotion()
+		if traversing and is_instance_valid(game.campaign) and game.campaign.active:
+			var drain=game.campaign.access.drain(self)
+			if drain: drain.pose(self)
 		avatar.visible=not captured and (not is_instance_valid(game.spectator) or not game.spectator.active or game.spectator.target_id!=peer_id)
 		if death_until>game.state.get("elapsed",0): avatar.play_action("death",death_until-game.state.elapsed)
 		elif is_instance_valid(game.campaign) and game.campaign.active: soles.peer(self,game.campaign)
@@ -640,12 +643,18 @@ func _physics_process(delta):
 		if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.evacuation.ride.pose(self):
 			if local: study.apply(self,delta,false)
 			return
-		velocity=Vector3.ZERO; face_yaw(yaw)
+		velocity=Vector3.ZERO
 		if local:
 			game.campaign.access.local_input(self,delta)
 			if not game.authority: position=position.lerp(target_pos,minf(1.0,delta*20.0))
+			lamp.visible=false
+			var drain=game.campaign.access.drain(self)
+			if drain:
+				drain.pose(self)
+				return
+			face_yaw(yaw)
 			camera.rotation=Vector3(pitch,0,0); camera.position=Vector3(0,1.64,0)
-			lamp.visible=false; arm_motion.conceal()
+			arm_motion.conceal()
 		return
 	if hidden:
 		velocity=Vector3.ZERO

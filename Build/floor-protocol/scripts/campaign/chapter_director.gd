@@ -3915,6 +3915,14 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 	if p.traversing and five_day.evacuation.ride.active(public) and five_day.evacuation.ride.slot(public,id)>=0:
 		p.yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4)
 		return
+	if p.traversing and access.drain(p):
+		# A ladder ride lasts longer than the ordinary view heartbeat.
+		# Accept focus only, and only near the host's rail. The tokened
+		# ladder input still owns motion and gaze, never these walk poses.
+		if pos.distance_to(p.position)<=.75:
+			p.trail_accepted_at=now
+			p.focus_blocked=covered
+		return
 	if p.downed or wardrobe.hidden(p) or p.traversing or life_view.sleeping or not furniture.session(p.peer_id).is_empty() or fence_vault.pose(p): return
 	if p.lift_riding:
 		if elevator.accept_motion(p,pos,dt):

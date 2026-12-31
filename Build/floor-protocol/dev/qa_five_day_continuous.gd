@@ -3532,7 +3532,7 @@ func repair_ladder(down: bool) -> bool:
 		if not p.traversing or c.failure: break
 		await step()
 	Input.action_release(direction); await step(3)
-	return check(not p.traversing and (p.position.y<c.ORIGIN.y-8 if down else c.Layout.in_bathroom(c,p.global_position)),"unbroken bathroom ladder round trip")
+	return check(not p.traversing and not p.lost and (p.position.y<c.ORIGIN.y-8 if down else c.Layout.in_bathroom(c,p.global_position)),"unbroken bathroom ladder round trip")
 
 func fifth_day_gate_route():
 	var u=c.five_day.underground
@@ -3870,14 +3870,16 @@ func dawn_evacuation_route():
 			var shoe_pose=lid.global_transform.affine_inverse()*shoe.global_transform
 			await aim(c.targets.five_hatch); key(KEY_E); key(KEY_E,false); await step(3)
 			if not check(c.access.riders.has(1),"normal E engages actual original bathroom ladder"): return
-			await step(25)
+			for frame in 60:
+				if absf(lid.rotation.z)>.25: break
+				await step()
 			if not check(absf(lid.rotation.z)>.25 and (lid.global_transform.affine_inverse()*shoe.global_transform).is_equal_approx(shoe_pose),"pedal rides the opening original leaf"): return
 			Input.action_press("back")
 			for i in 1500:
 				if not c.access.riders.has(1) or c.failure: break
 				await step()
 			Input.action_release("back"); await step(3)
-			if not check(not p.traversing and p.position.y-c.ORIGIN.y< -9,"normal S descends real continuous ladder rail to maintenance floor"): return
+			if not check(not p.traversing and not p.lost and not p.restrained() and p.position.y-c.ORIGIN.y< -9,"normal S reaches the playable maintenance floor without a second ladder"): return
 			if not check(evacuation.route.carrying(c.public,1),"actual carried case follows original ladder without dropping or duplication"): return
 		if not c.public.five_day.done.has("steps"):
 			for at in [Vector3(-2.15,-10.07639,-27.93884),Vector3(-2.15,-9.305532,-30.5),point("underground_window")-c.ORIGIN]:

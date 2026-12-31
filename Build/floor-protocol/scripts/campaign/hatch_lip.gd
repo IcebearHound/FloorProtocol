@@ -7,8 +7,7 @@ const EMERGE=.48
 const GRASP_TIME=1.26
 const Clip=preload("res://scripts/campaign/vent_geometry_cut.gd")
 var boards=[]
-var lock: Node3D
-var lock_rest: Transform3D
+var fittings={}
 var axis=Vector3(0,0,CUT)
 var bent=false
 
@@ -37,8 +36,9 @@ func fit(cover: Node3D):
 		front.global_transform=board.global_transform
 		front.hide()
 		boards.append({"board":board,"original":board.mesh,"back":halves[1],"front":front})
-	lock=cover.get_node_or_null("HatchFitting1")
-	if lock: lock_rest=lock.transform
+	for key in ["HatchFitting1","FrontHingeStrap"]:
+		var part=cover.get_node_or_null(key)
+		if part: fittings[part]=part.transform
 
 # Clip once at assembly, not on the render path. The top is unindexed,
 # the solid edge indexed. Retain wood grain, normals and the stencil.
@@ -77,6 +77,6 @@ func lift(angle: float):
 			row.front.visible=raised
 	var turn=Basis(Vector3.RIGHT,-angle)
 	transform=Transform3D(turn,axis-turn*axis)
-	if lock:
-		var seam=Vector3(0,0,CUT)
-		lock.transform=Transform3D(turn,seam-turn*seam)*lock_rest
+	var seam=Vector3(0,0,CUT)
+	for part in fittings:
+		part.transform=Transform3D(turn,seam-turn*seam)*fittings[part]

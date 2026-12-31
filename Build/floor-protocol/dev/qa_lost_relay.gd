@@ -96,6 +96,8 @@ func owner_route():
 	await step(18)
 	seat_guest(guest,"Ladder")
 	write("rail")
+	var rider=game.players[guest]
+	if not await wait_for(func():return rider.traversing and rider.position.y-c.ORIGIN.y> -6. and not rider.focus_blocked,"guest on the real rail still has a live view past the ordinary walk timeout",30.): return
 	if not await wait_for(func():return passage(guest).get("kind",-1)==Path.LADDER and passage(guest).seen,"guest climbs up the original ladder",65.): return
 	if not check(not p.lost and c.access.shafts.is_empty() and not game.players[guest].traversing,"the shared rail is already free"): return
 	await point_at(Marks.upstairs(c))

@@ -98,17 +98,14 @@ func observe(w,dt: float):
 			start(w,p,kind)
 			return
 
-# Called only after the real rail has settled on the opposite bank and
-# released the lid. A false return has priority over the dawn descent.
-func landing(w,p,shaft: String,down: bool):
+# Only the false platform can loop an ascent. At dawn the evidence is
+# visible on the physical rungs, without a second journey or a view swap.
+func false_return(w,p,shaft: String):
 	var c=w.c
 	var f=c.model.data.five_day
-	if shaft!=w.underground.SHAFT: return
+	if shaft!=w.underground.SHAFT or f.event!="D5-05" or not f.world.get("false_platform",{}).get("opened",false): return
 	if not paths.is_empty() or not available(c,Path.LADDER) or not able(c,p): return
-	if down:
-		if f.event!="E-01" or not f.done.has("open") or f.done.has("steps"): return
-	elif f.event!="D5-05" or not f.world.get("false_platform",{}).get("opened",false): return
-	start(w,p,Path.LADDER,not down)
+	start(w,p,Path.LADDER,true)
 
 func start(w,p,kind: int,up: bool=true):
 	var c=w.c

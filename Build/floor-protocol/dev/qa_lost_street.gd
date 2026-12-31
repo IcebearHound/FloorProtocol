@@ -3,6 +3,7 @@ extends "res://dev/qa_inbreath_street.gd"
 ## leaving the hospital district, and mounting the original two-way rail.
 const Walk=preload("res://dev/lost_walk.gd")
 const Path=preload("res://scripts/campaign/lost_stride.gd")
+const Resume=preload("res://dev/qa_preview_return.gd")
 var lost
 var baseline={}
 
@@ -35,7 +36,6 @@ func enter(kind: int,reverse: bool=false) -> bool:
 	var street=lost.waiting if visual and kind==Path.ROAD else null
 	if visual and kind==Path.ROAD:
 		check(is_instance_valid(street) and not street.visible and not root.disable_3d and not p.lost,"no private view before entry")
-	var direction="back" if episode=="Dawn" else "forward"
 	if kind==Path.LADDER:
 		key(KEY_E)
 		await step(3)
@@ -43,14 +43,14 @@ func enter(kind: int,reverse: bool=false) -> bool:
 			print("LOST_MOUNT_MISS ",p.position-c.ORIGIN," aim=",c.aim()," free=",lost.able(c,p))
 			return false
 		if reverse:
-			Input.action_press("back" if direction=="forward" else "forward")
+			Input.action_press("back")
 			for i in 120:
 				if not p.traversing: break
 				await step()
 			Walk.release()
 			await step(4)
 			return check(not p.traversing and not p.lost and c.access.shafts.is_empty(),"stepping back off the same end")
-	Input.action_press(direction)
+	Input.action_press("forward")
 	var sample=[]
 	for i in (1380 if kind==Path.LADDER else 265):
 		if p.lost or c.failure: break
@@ -64,7 +64,7 @@ func enter(kind: int,reverse: bool=false) -> bool:
 		return false
 	if kind==Path.LADDER:
 		check(not p.traversing and c.access.shafts.is_empty() and c.access.riders.is_empty() and p.collision_mask!=0,"ordinary cover released before the detour")
-		check(path.row.up==(episode=="Ladder"),"correct ladder direction")
+		check(path.row.up,"only the false return loops")
 	await step(52)
 	await take("path")
 	check(p.restrained() and path.traveller==p and is_instance_valid(path.stage)==visual and path.witness==null,"private set for traveller")
@@ -78,6 +78,105 @@ func enter(kind: int,reverse: bool=false) -> bool:
 	key(KEY_Q)
 	await step(4)
 	return check(p.lost and path==lost.mine and path.row.out<0.,"Q cannot leave "+episode)
+
+func switch_on_rung(rail: Dictionary):
+	var saved=game.pointer
+	var mouse=Resume.RestorePointer.new()
+	mouse.game=game; mouse.window=root; mouse.focused=true; mouse.engaged=true
+	game.pointer=mouse
+	var stop=p.position
+	var token=rail.token
+	mouse.foreground=false
+	mouse.lose_focus()
+	key(MOUSE_BUTTON_LEFT)
+	mouse.gain_focus()
+	await step(4)
+	mouse.foreground=true
+	Input.action_press("back")
+	await step(8)
+	Walk.release()
+	check(not mouse.engaged and p.position==stop and mouse.owns_focus(),"late foreground sample does not reuse input")
+	key(MOUSE_BUTTON_LEFT)
+	await step(2)
+	check(mouse.engaged and p.position==stop and c.access.riders.get(p.peer_id,{}).get("token")==token,"first click recaptures the current rung")
+	Input.action_press("forward")
+	await step(14)
+	Walk.release()
+	check(p.position.y>stop.y+.15 and p.traversing,"W reverses on the same ladder after returning to the foreground")
+	game.pointer=saved
+
+func dawn(look_back: bool):
+	var previous=c.services.photos.get("five_borrowed_rung")
+	var mask=p.collision_mask
+	var camera=p.camera
+	var cover=w.underground.cover
+	var iron=w.underground.iron
+	key(KEY_E)
+	await step(3)
+	var rail=c.access.riders.get(p.peer_id,{})
+	if not check(p.traversing and rail.has("drain") and is_instance_valid(iron.root),"E uses the fitted bathroom shaft"): return
+	var start=p.position
+	var bail=iron.leaf.global_position
+	for frame in 60:
+		if absf(cover.rotation.z)>.25: break
+		await step()
+	check(p.position==start and iron.leaf.global_position.distance_to(bail)>.06,"the actual lid lifts before the feet leave the floor")
+	await take("pull")
+	Input.action_press("back")
+	var outer=0.
+	var jump=0.
+	var checked_grip=false
+	var seen=false
+	var same=true
+	var entry=iron.root.global_position
+	for tick in 1220:
+		if c.failure or not p.traversing: break
+		var before=p.global_position
+		var eyes=camera.global_position
+		await step()
+		outer=maxf(outer,before.distance_to(p.global_position))
+		jump=maxf(jump,eyes.distance_to(camera.global_position))
+		same=same and not p.lost and not lost.mine and p.camera==camera and camera.current and (not visual or not root.disable_3d)
+		if look_back and not checked_grip and p.global_position.y<entry.y-2.32:
+			checked_grip=true
+			Walk.release()
+			await step(3)
+			var stop=p.position
+			await step(18)
+			check(p.position==stop and p.traversing,"release on a rung does not advance the rail")
+			var hands=rail.drain.hands(p)
+			check(rail.drain.pull==0. and hands.size()==2 and hands.values().all(func(hand): return hand.at.distance_to(p.global_position)<1.9),"the lid has been released and no hand reaches back to the surface")
+			await take("grip")
+			await switch_on_rung(rail)
+			Input.action_press("back")
+		if look_back and not seen and p.global_position.y<entry.y-7.12:
+			seen=true
+			Walk.release()
+			await step(4)
+			var stop=p.position
+			var motion=Vector2(p.yaw-rail.drain.facing,p.pitch-1.23)/game.sensitivity
+			if game.invert_y: motion.y=-motion.y
+			p.screen_look(motion)
+			await step(34)
+			check(iron.extra[0].visible and p.position==stop and not c.model.has_fact("five_borrowed_rung"),"the hands are above the same red cord; no instant credit")
+			await take("overhead")
+			await step(46)
+			check(c.model.has_fact("five_borrowed_rung") and not p.lost and p.traversing and p.position==stop,"an optional look records the clue without entering a loop")
+			if visual: await check_negative(Path.LADDER,previous)
+			Input.action_press("back")
+	Walk.release()
+	await step(4)
+	check(checked_grip==look_back and seen==look_back and same and not p.lost and not p.restrained() and not p.traversing and c.access.shafts.is_empty(),"one continuous descent to ordinary walk")
+	check(outer<.095 and jump<.19 and p.global_position.distance_to(rail.points[0])<.18,"feet and eye continuity to the original lower bank")
+	check(p.collision_mask==mask and absf(cover.rotation.z)<.01 and not iron.extra[0].visible,"lid, masks and spare hands reset on exit")
+	check(c.model.has_fact("five_borrowed_rung")==look_back,"holding S skips the echo, not the exit")
+	if look_back: return
+	await take("bank")
+	var floor_at=p.global_position
+	Input.action_press("forward")
+	await step(20)
+	Walk.release()
+	check(not p.lost and p.global_position.x>floor_at.x+.12,"ordinary W walks forward along the gallery")
 
 func pause_controls():
 	var path=lost.mine
@@ -244,6 +343,12 @@ func run():
 		for at in route:
 			episode="Stairs" if at in ["Escape","Pad"] else at
 			await place()
+			if at=="Dawn":
+				await dawn(false)
+				await place()
+				await dawn(true)
+				print("LOST_STREET ",at," checks=",checks," failures=",failed)
+				continue
 			var kind=Path.STAIR if episode=="Stairs" else Path.ROAD if episode=="Road" else Path.LADDER
 			if at=="Ladder" and not await enter(kind,true): continue
 			if not await enter(kind): continue
