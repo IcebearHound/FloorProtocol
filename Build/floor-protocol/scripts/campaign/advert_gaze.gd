@@ -5,7 +5,7 @@ signal ended
 const Experience=preload("res://scripts/campaign/five_day_experience.gd")
 const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
 const REACH=3.
-const DWELL=1.2
+const DWELL=.8
 # Enter both shaders on the exposed print, at the first palm strike.
 # The remaining shutter travel runs under the recoil, never before the hit.
 const CONTACT_CUE=1.17
