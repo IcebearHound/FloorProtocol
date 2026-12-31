@@ -1,5 +1,6 @@
 extends "res://dev/qa_custody_relay.gd"
-## One real guest under a locker inspection. Host stays in the lift lobby.
+## One real guest under a B3 locker inspection. Pass --shelter-rescue on
+## both peers to down the host across the exit after the breath check.
 ## Reuse the facility lobby/resume handshake, not the crate scenario.
 const KEY="hide_supply"
 var hidden_id=0
@@ -12,10 +13,11 @@ func play_scene():
 	if not await wait_for(func():return game.state.elapsed>3. and game.players.size()==2,"both peers inside",25.): return
 	hidden_id=game.players.keys().filter(func(id):return id!=1)[0]
 	var guest=game.players[hidden_id]
+	var where=game.world.dressing.lockers[KEY].exit_position()
+	var rescue="--shelter-rescue" in OS.get_cmdline_user_args()
 	if not await join_at("ready"): return
 	if host:
 		game.monsters.automatic=false; game.director.automatic=false
-		var where=Vector3(20.3,.01,6.6)
 		guest.position=where; guest.target_pos=where; guest.last_safe=where; guest.position_revision+=1
 	if not await wait_for(func():return guest.position.distance_to(game.world.targets[KEY].position)<2.7,"guest enters aisle",10.): return
 	if not host:
@@ -30,7 +32,9 @@ func play_scene():
 	if not await join_at("aimed"): return
 	if host:
 		var m=game.state.monsters[0]
-		m.pos=Vector3(20.35,0,4.85); m.yaw=0.
+		var face=game.lockers.exterior(KEY)
+		m.pos=game.lockers.Levels.seated(game.world.targets[KEY].position)+face*1.05
+		m.yaw=atan2(-face.x,-face.z)
 		write("aisle")
 	else:
 		if not await wait_for(func():return marked("aisle"),"patrol on its mark"): return
@@ -48,10 +52,22 @@ func play_scene():
 	if not host: key(KEY_SHIFT,false)
 	if not await join_at("safe"): return
 	if host: game.monsters.automatic=false
+	if rescue:
+		if host:
+			p.position=guest.hide_return; p.position_revision+=1
+			c.vitals.down(p)
+		if not await wait_for(func():return game.players[1].downed and game.players[1].position.distance_to(where)<.15,"both see the patient at the only exit",5.): return
+		if not await join_at("blocked"): return
 	if not host: await take()
 	if not await wait_for(func():return not guest.hidden and game.state.hide_spots.is_empty(),"guest exits and clears occupancy",5.): return
 	await step(20)
-	check(guest.position.distance_to(Vector3(20.3,0,6.6))<.28 and guest.collision_mask==9 and not guest.downed,"both see guest back in the aisle")
+	check(guest.collision_mask==9 and not guest.downed,"both see guest walking again")
+	if rescue:
+		if not host: await point_at(game.players[1])
+		if not await wait_for(func():return c.vitals.can_reach(guest,game.players[1]),"guest can assist the host from the side",5.): return
+		check(guest.position.distance_to(where)>.54 and game.players[1].position.distance_to(where)<.15,"patient stays put and the guest clears the body")
+	else:
+		check(guest.position.distance_to(where)<.15,"the free aisle keeps the original exit")
 	await shot("released")
 	if not await join_at("done"): return
 	await step(30 if host else 3)
