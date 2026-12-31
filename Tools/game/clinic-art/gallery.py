@@ -93,17 +93,6 @@ def concourse():
             box(G,NAVY,(s*1.175,1.722,.433),(.046,1.254,.013))
             box(A,ZINC,(s*.967,.201,.372),(.047,.117,.087))
         rod(A,STEEL,(-1.018,.214,.405),(1.018,.214,.405),.018,9,True)
-        # A short rack of bag stock under the left frosted pane and three
-        # stoppered bottles on the inside shelf. Leave the signed tray free.
-        box(G,JADE,(-.803,1.077,.148),(.518,.054,.076))
-        for k in range(4):
-            box(P,'c2a472',(-1.012+.004*k,1.128,.149+.011*k),(.113,.156,.009))
-        # Seat the rim on the 1.5525–1.6055 m chrome transom.
-        box(P,PEARL,(.781,1.579,-.072),(.544,.04,.292))
-        box(A,ZINC,(.781,1.605,-.209),(.541,.034,.019))
-        for k in range(3):
-            with at((.628+.127*k,1.599,-.087)):
-                vial(.17 if k==0 else .136,('763a26','81462a','63897d')[k])
 
 
 def vial(h,colour):

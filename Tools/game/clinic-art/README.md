@@ -65,6 +65,12 @@ blender --background --factory-startup -t 3 --python-exit-code 1 --python "$src/
 
 `rounds.py` 调用 `gallery.py`，将门厅吊顶、药柜收边和 205 洗手耗材、后柜分为两批。03 使用 `windows.png` 第三行，装回原吊框。`clinic_gallery.gd` 只从门厅印刷面中撤下旧药房牌，保留同批收货处；改 `Art_signs_lobby` 时需同步核对两个面的坐标。旧街区若已预装日用品，首次绑定窗口时补装这两批并更新药房，不重新布置座椅和接待台。
 
+### 03 发药托盘
+
+`interior.py` 仅保留石台，顶面 1.048 m。`rounds.py` 调用 `pharmacy.py` 分出常设的 RxBench 和随药房营业的 RxIssue；后者整张衬纸随药包收回。首次从旧模型更新时，除 `rounds.glb` 外也要更新 `clinic_2013/outpatient.glb`，否则老台面上的两只白盒仍在。玻璃内外的瓶贴沿用手持恢复药的 `clinic_badges.png`。两盒沿用原来的红、绿分色，`pharmacy_parcels.png` 上方为桥与院楼图案，下方为对应虚构批号；分界约在纵向 67%，勿按等高切开。
+
+只看出药口：图形模式临时档和独立 `FLOOR_PROTOCOL_QA_DIR`，`--resolution 1600x900 --script res://dev/qa_clinic_pharmacy.gd -- --development --five-day-dev`。看 `CLINIC_PHARMACY_OK`、`clinic-pharmacy.json` 的支撑间距（毫米）和三次实景光照。对照 `at-hospital_pharmacy`、`handoff`、`lip` 的实站、印面和沿口，`forms`、`stock` 看备品架，`late` 仍可取药，`closed` 和 `empty-tray` 只留用过的托盘。
+
 ## 统一验收入口
 
 只看问路到取药、205 入口的光学变化：隔离存档及 `FLOOR_PROTOCOL_QA_DIR`，用 `--resolution 1600x900 --script res://dev/qa_clinic_gallery.gd -- --development --five-day-dev`。看 `CLINIC_GALLERY_OK` 和 `clinic-gallery.json`；对照 `open-hall`、`turn-from-01`、`blue-line`、`03-open` 和 `03-closed`，03 只出现一组，凭单提示、药师铭牌和收货处各自清楚。再从 `205-door`、`04-05-queue` 走近看两席，检查 `205-stock` 后架落台、纸巾与洗手液不穿门，`04-05-paused` 落闸后留空。

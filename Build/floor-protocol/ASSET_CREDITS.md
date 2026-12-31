@@ -368,6 +368,7 @@ The giant head is extracted and sculpted from the previously imported `Character
 
 饮用水瓶身画、封标（spring_label）与冷凝水珠高度图（dew_height）由 OpenAI ImageGen 生成。瓶口、螺纹、瓶盖、注塑槽和薄壁由工程按手部比例建模，表面与水线由 clear_pet 着色器绘制。
 社区医院的急救箱铭牌、槐荫药房瓶贴（clinic_badges）和密封敷料、棉纱织纹（clinic_linen）由 OpenAI ImageGen 绘制；提手、搭扣、包边、合页、折叠敷料与琥珀瓶由工程建模。
+槐荫药房 03 窗两款药包的封面、虚构批号和条纹图案（assets/neighborhood_life/pharmacy_parcels.png）由 OpenAI ImageGen 成套绘制。托盘、折封、分药瓶和备品格由本项目建模；处方笺、牛皮纸与瓶身复用项目原画 clinic_forms、effects 和 clinic_badges。
 灶台汤底、面点表皮、蔬菜、笼屉竹编与瓷碗釉下画（kitchen_stock、bread_day、steamer_skin、china_ware）采用 OpenAI ImageGen 原画。porcelain_kitchen 按釉色、食材与盛食前后两套截面生成网格。
 食堂专用搪瓷麦穗纹、碗底印字及釉裂磨痕（one_portion）采用 OpenAI ImageGen 原画。
 

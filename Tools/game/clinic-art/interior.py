@@ -292,12 +292,8 @@ def counter():
     box(L,'edfce6',(0,2.178,.019),(1.776,.042,.047))
     box(S,zinc,(0,1.89,.097),(2.266,.041,.068))
     box('Frost','c4ddd2',(0,2.041,.083),(2.27,.284,.009))
-    slab('759c90',(0,1.066,.193),(.486,.031,.294),.033)
-    box(M,paper,(-.023,1.084,.219),(.325,.008,.17))
-    for k in range(2):
-        with at((-.108+k*.176,1.118,.225),(0,.082-k*.272,0)):
-            box(M,cream,O,(.131,.06,.084))
-            box(M,'488a7b' if k else wine,(0,.007,.043),(.13,.015,.002))
+    # The removable hatch tray and its issued contents are separate
+    # finishes in pharmacy.py. They stand on this stone slab at y=1.048.
 
 
 def folder():

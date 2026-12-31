@@ -273,13 +273,6 @@ def dispensary():
             box(ALLOY,STEEL,(s*.682,2.285,.338),(.011,.351,.03))
             for y in (2.149,2.421):
                 rod(ALLOY,ZINC,(s*1.012,y,.338),(s*1.012,y,.345),.012,8,True)
-        # Cartons, paperwork and the central medicine tray stay in place.
-        with at((-.806,1.05,.281)):
-            for j in range(5):
-                with at((.006*j,.011*j,0),(0,.076*sin(j),0)):
-                    box(PAINT,MANILA,O,(.264,.011,.163))
-                    paving(PAINT,WHITE,(0,.006,0),(.261,.16),print_uv(WRAP))
-            for x in BOTH: box(CLOTH,JADE,(x*.068,.026,0),(.007,.069,.167))
 
 
 def shutter(position, yaw, width, height=.658):
@@ -600,12 +593,14 @@ def laundry():
 
 def bake():
     from gallery import concourse, collection
+    from pharmacy import bench, issue
     mill.FOLDER=OUT
-    for name in ('effects.png','windows.png','labs.png','desk.png','keybed.png','clinic_forms.png'):
+    sizes={'keybed.png':1280,'clinic_forms.png':768,'pharmacy_parcels.png':768}
+    for name in ('effects.png','windows.png','labs.png','desk.png',*sizes):
         mill.import_card(OUT/name)
-        if name in ('keybed.png','clinic_forms.png'):
+        if name in sizes:
             card=OUT/(name+'.import')
-            limit=1280 if name=='keybed.png' else 768
+            limit=sizes[name]
             text=card.read_text('utf8').replace('process/size_limit=0',f'process/size_limit={limit}')
             card.write_text(text,encoding='utf8',newline='\n')
     batches={}
@@ -620,7 +615,8 @@ def bake():
         ('Station',rounds), ('Family',family), ('Bedside',bedside), ('Night',night),
         ('Bedroom',bedroom), ('Living',living), ('Mail',mail), ('Diner',diner),
         ('Grocer',grocer), ('Laundry',laundry),
-        ('PublicGallery',concourse), ('SampleReturn',collection)]:
+        ('PublicGallery',concourse), ('SampleReturn',collection),
+        ('RxBench',bench), ('RxIssue',issue)]:
         stock.reset('rounds/'+key)
         draw()
         # All finishes of a batch share UV and colour channels. Weld only

@@ -169,6 +169,8 @@ static func shift(c):
 	c.targets[RX].collision_layer=4 if dispensing else 0
 	c.targets[RX].set_meta("title","03 · 西药房取药" if dispensing else "03 · 暂停服务")
 	c.map.get_node(LOBBY+"/ClosedRx").visible=not dispensing
+	var issue=c.map.get_node_or_null(LOBBY+"/RxIssue")
+	if issue: issue.visible=dispensing
 	if (not open and c.actions.talking in INQUIRIES) or (not dispensing and c.actions.talking==RX):
 		c.actions.finish()
 
