@@ -1,6 +1,7 @@
 extends RefCounted
 ## Integer cents, keyed by the existing reconnect identity. Only the host writes.
 const INITIAL_CENTS=380000
+const RECEIPT_LIMIT=100
 const MAX_CENTS=100000000
 const MAX_SERIAL=9223372036854775807
 # The campaign keeps whole-yuan receipts oldest first. This is distinct
@@ -9,7 +10,7 @@ const MAX_SERIAL=9223372036854775807
 static func append_receipt(data: Dictionary,row: Dictionary):
 	if not data.has("wallet_log"): data.wallet_log=[]
 	data.wallet_log.append(row)
-	if data.wallet_log.size()>100: data.wallet_log.pop_front()
+	if data.wallet_log.size()>RECEIPT_LIMIT: data.wallet_log.pop_front()
 
 static func record_yuan(data: Dictionary,delta: int,title: String,numbered:=false):
 	var row={"day":data.day,"delta":delta,"balance":data.funds,"title":title}

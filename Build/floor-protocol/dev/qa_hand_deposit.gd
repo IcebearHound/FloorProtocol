@@ -95,11 +95,48 @@ func run():
 	check(host.hand_writer==null and host.deposit.is_empty() and reads(slot,8),"new game drains and clears its last receipt")
 	road_snapshot(host)
 	floor_snapshot(host)
+	old_receipts()
 	for link in host.deposit_changed.get_connections(): host.deposit_changed.disconnect(link.callable)
 	for suffix in ["",".bak",".other"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(slot+suffix))
 	print("HAND_DEPOSIT ",checks," checks; ",failures," failures")
 	quit(0 if failures==0 else 1)
+
+func old_receipts():
+	var writer=State.new()
+	writer.begin(813)
+	writer.save_path=slot
+	State.FiveDay.enter(writer,"D4-02")
+	var data=writer.data
+	var owner="7".repeat(64)
+	State.Accounts.ensure(data,owner).cents=45637
+	for i in 100: State.Accounts.record_yuan(data,1,"older "+str(i),true)
+	writer._checkpoint()
+	if not writer.save_game(): check(false,"baseline receipt book"); return
+	var prior=FileAccess.get_file_as_bytes(slot)
+	data.wallet_log.append({"title":"社区悬赏 · 远程诱离测试","day":4,"delta":780,"balance":798})
+	data.wallet_log.append({"title":"饭店 · 面包 ×2","day":4,"delta":-18,"balance":780})
+	data.checkpoint.wallet_log=data.wallet_log.duplicate(true)
+	check(not writer.valid(data) and not writer.save_game() and prior==FileAccess.get_file_as_bytes(slot),"a live overflow is still a refused save, not an implicit repair")
+	var old=FileAccess.open(slot,FileAccess.WRITE)
+	if not old: check(false,"prepare previous writer"); return
+	old.store_string(JSON.stringify(data)); old.close()
+	var reader=State.new()
+	reader.save_path=slot
+	var cache={}
+	if not reader.load_entry(cache) or reader.loaded_backup: check(false,"recognized older rewards rescue the primary"); return
+	var log_rows=reader.data.wallet_log
+	check(log_rows.size()==100 and log_rows.front().id==3 and log_rows[-2].delta==780 and log_rows[-1].delta==-18 and reader.data.wallet_serial==100,"old book keeps the latest hundred in the same order without renumbering")
+	check(reader.data.checkpoint.wallet_log==log_rows and reader.data.personal_wallets[owner].cents==45637 and reader.data.personal_wallets[owner].ledger.is_empty(),"repairing both logs does not replay a single payment")
+	if not reader.restore_checkpoint() or not reader.save_game(): check(false,"retry and resave the recovered book"); return
+	var bad=data.duplicate(true)
+	bad.wallet_log[0].delta="invalid"
+	var damaged=FileAccess.open(slot,FileAccess.WRITE)
+	if not damaged: check(false,"prepare bad oldest record"); return
+	damaged.store_string(JSON.stringify(bad)); damaged.close()
+	check(reader.load_entry(cache) and reader.loaded_backup and reader.data.wallet_log==log_rows,"a malformed discarded row still requires the readable backup")
+	data.wallet_log.back().title="unknown"
+	check(reader._decode(JSON.stringify(data).to_utf8_buffer()).is_empty(),"unexplained overflow cannot displace a known-good save")
 
 func nested_records(source: Dictionary,world: Dictionary):
 	var data=source.duplicate(false)

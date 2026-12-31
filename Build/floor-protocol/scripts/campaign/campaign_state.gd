@@ -675,7 +675,7 @@ func _ready_to_write(leaf: SaveLeaf) -> bool:
 		probe.physical_items.bags=bags
 	if valid(probe): return true
 	# Only a rejected native representation needs the loader's migration path.
-	if not _decode(JSON.stringify(snapshot,"",true,true).to_utf8_buffer()).is_empty(): return true
+	if not _decode(JSON.stringify(snapshot,"",true,true).to_utf8_buffer(),false).is_empty(): return true
 	leaf.error="当前进度未通过存档校验。原存档和备份仍保留。"
 	return accept_leaf(leaf)
 
@@ -732,7 +732,31 @@ func accept_leaf(leaf: SaveLeaf) -> bool:
 		deposit_changed.emit()
 	return leaf.committed
 
-func _decode(bytes: PackedByteArray) -> Dictionary:
+# Older saves could append story rewards and day-four provisions past
+# the log limit. Recognize those writers before pruning; never discard
+# a damaged row to make a bad primary appear newer than its backup.
+func _recover_old_receipts(snapshot: Dictionary):
+	var rows=snapshot.get("wallet_log")
+	if not rows is Array or rows.size()<=Accounts.RECEIPT_LIMIT: return
+	var excess=rows.size()-Accounts.RECEIPT_LIMIT
+	var unbounded=0
+	for row in rows:
+		if not row is Dictionary or not row.get("title") is String or row.title.is_empty(): return
+		if not Accounts.integer(row.get("day")) or row.day<1 or row.day>8: return
+		if not Accounts.integer(row.get("delta")) or not Accounts.integer(row.get("balance")) or row.balance<0: return
+		if row.has("id"): continue
+		if row.title=="协助修复住宅网络" and row.delta==20:
+			unbounded+=1
+		elif row.title.begins_with("社区悬赏 · "):
+			for reward in FiveDay.BOUNTIES.values():
+				if row.title=="社区悬赏 · "+reward[0] and row.delta==reward[1]:
+					unbounded+=1
+					break
+		elif row.day==4 and row.delta<0 and row.title.get_slice(" · ",0) in ["驿站代取","饭店","便利店"] and " ×" in row.title:
+			unbounded+=1
+	if unbounded>=excess: snapshot.wallet_log=rows.slice(excess)
+
+func _decode(bytes: PackedByteArray,recover_receipts:=true) -> Dictionary:
 	if bytes.is_empty(): return {}
 	var parser=JSON.new()
 	if parser.parse(bytes.get_string_from_utf8())!=OK or not parser.data is Dictionary: return {}
@@ -742,6 +766,9 @@ func _decode(bytes: PackedByteArray) -> Dictionary:
 	# The actual facility transition checkpoint carries the same dormant
 	# lift, while a prior residential checkpoint must stay strict.
 	if parsed.get("checkpoint") is Dictionary: lift.recover_inactive_legacy_stop(parsed.checkpoint)
+	if recover_receipts:
+		_recover_old_receipts(parsed)
+		if parsed.get("checkpoint") is Dictionary: _recover_old_receipts(parsed.checkpoint)
 	return parsed if valid(parsed) else {}
 
 # Menu previews, Continue and final binding share a bounded decoded snapshot.
@@ -853,7 +880,7 @@ func valid(value: Variant) -> bool:
 			stops.append(stop)
 	for field in ["wallet_log","phone_orders"]:
 		if not value.has(field): continue
-		if not value[field] is Array or value[field].size()>100: return false
+		if not value[field] is Array or value[field].size()>(Accounts.RECEIPT_LIMIT if field=="wallet_log" else 100): return false
 		for entry in value[field]:
 			if not entry is Dictionary or not (entry.get("day") is int or entry.get("day") is float): return false
 			if field=="wallet_log":
