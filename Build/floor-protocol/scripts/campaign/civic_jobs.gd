@@ -27,6 +27,13 @@ const STOPS={
 }
 const SALES={"hospital_pharmacy":["medicine","bandage","aid","defibrillator"],"diner_service":preload("res://scripts/campaign/food_catalog.gd").ITEMS,"gas_service":["parts","battery","powerbank","aid"]}
 static func state(v: Dictionary,key: String) -> Dictionary: return v.get("civic_jobs",{}).get(key,{})
+# Asking about unfinished work is never consent to collect another
+# resident's pay. Keep that choice stable through UI refresh and transit.
+static func visit_request(view: Dictionary,key: String) -> String:
+	var job=state(view,key)
+	if job.is_empty(): return key+":accept"
+	if job.paid: return key+":closed"
+	return key+(":claim" if job.step==2 else ":ask")
 static func open(v: Dictionary) -> bool: return v.get("stage","")=="home" and int(v.get("day",8))<=5
 static func target(key: String,step: int) -> String: return "civic_work_"+key+"_"+str(step)
 static func parse_target(key: String) -> Array:

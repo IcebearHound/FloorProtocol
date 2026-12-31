@@ -94,7 +94,9 @@ func add(text: String,action: String,value: String,station: String):
 		# These counters offer their work in conversation in the five-day street.
 		if station not in ["civic_park",c.State.Civic.Archive.KEEP] or not c.five_day.enabled() or not c.State.Civic.open(c.public): return
 	if action=="job_visit" and not c.five_day.enabled(): return
-	options.append({"text":text,"action":action,"value":value,"station":station if not station.is_empty() else cached_key})
+	var row={"text":text,"action":action,"value":value,"station":station if not station.is_empty() else cached_key}
+	if action=="civic_visit": row["request_value"]=c.State.Civic.visit_request(c.public,value)
+	options.append(row)
 
 static func has_shortcut(text: String,shortcut: String) -> bool:
 	var regex=RegEx.new(); regex.compile("\\[([^]]+)\\]")
@@ -422,11 +424,11 @@ func execute(index: int):
 	if action.action=="pet_profile": open_choices(action.station,[]); return
 	if action.action=="civic_info": counter_answers.append(action.value)
 	if action.action=="install": c.camera_install.c=c; c.camera_install.begin(action.station); return
-	c.request(action.action,action.value,action.station)
+	c.request(action.action,action.get("request_value",action.value),action.station)
 	collect(talking if not talking.is_empty() else cached_key,true)
 
 static func choice_id(option: Dictionary) -> String:
-	return JSON.stringify([option.station,option.action,option.value])
+	return JSON.stringify([option.station,option.action,option.get("request_value",option.value)])
 
 # Objectives describe what happened. Here the player needs a line to say.
 const REPLIES={

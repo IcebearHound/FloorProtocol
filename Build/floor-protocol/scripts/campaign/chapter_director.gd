@@ -1636,6 +1636,15 @@ func perform(id: int,action: String,value: String,station: String):
 		elif action=="answer_echo": vitals.answer(id,int(value),int(station))
 		else: vitals.request(id,int(value),action=="offer_echo",int(station))
 		return
+	# Decode before the ordinary aim, station and wallet checks. Direct
+	# legacy interactions still send the unqualified job key.
+	if action=="civic_visit" and ":" in value:
+		var job_key=value.get_slice(":",0)
+		if not State.Civic.JOBS.has(job_key): return
+		if value!=State.Civic.visit_request(model.data,job_key):
+			send_message(id,"委托进度变了，请重新选择。","activity")
+			return
+		value=job_key
 	# A refused retry has no inventory effects. A successful boot binds the
 	# restored ledger, not the one from the failed attempt.
 	if action!="retry": load("res://scripts/campaign/physical_items.gd").reconcile(self,id)

@@ -177,7 +177,7 @@ func feed_hound() -> bool:
 	c.actions.collect("pet_hound",true)
 	return true
 
-func order(key: String,action: String,value: String) -> bool:
+func order(key: String,action: String,value: String,earlier: Dictionary={}) -> bool:
 	if not target(key): return false
 	var handled=press(KEY_E)
 	if not check(handled and c.actions.talking==key and is_instance_valid(c.actions.camera) and c.actions.camera.current,"E opens "+key):
@@ -190,6 +190,13 @@ func order(key: String,action: String,value: String) -> bool:
 		if option.action==action and option.value==value:
 			chosen=c.actions.choice_id(option)
 			break
+	if not earlier.is_empty():
+		var old=c.actions.choice_id(earlier)
+		check(not old.is_empty() and old!=chosen,"asking about the job is not collecting the reward")
+		c.actions.submit_choice(old)
+		check(not Civic.state(c.public,value).paid,"stale question cannot resolve to a new dialogue choice")
+		c.request(action,earlier.request_value,key)
+		check(not Civic.state(c.public,value).paid,"a delayed question cannot collect at the host")
 	if not chosen.is_empty(): c.actions.submit_choice(chosen)
 	else: print("CHOICES ",key," ",c.actions.options)
 	c.actions.finish()
@@ -211,13 +218,15 @@ func garden_job(office: Node3D):
 	chalk(office,"请帮忙收落叶")
 	if not await arrive("civic_park") or not order("civic_park","civic_visit","park"): return
 	if not check(not Civic.state(c.public,"park").is_empty(),"accept park clean-up"): return
+	var pending=c.actions.collect("civic_park",true).filter(func(row):return row.action=="civic_visit")
+	if not check(pending.size()==1 and pending[0].get("request_value")=="park:ask","pending question before work"): return
 	chalk(office,"已收 0 / 2 袋")
 	for i in 2:
 		var key=Civic.target("park",i)
 		if not await walk(key,approach(key)) or not target(key): return
 		if not check(press(KEY_E) and Civic.state(c.public,"park").step==i+1,"collect leaves "+str(i)): return
 		chalk(office,"已收 1 / 2 袋" if i==0 else "收齐啦，来领工钱")
-	if not await arrive("civic_park") or not order("civic_park","civic_visit","park"): return
+	if not await arrive("civic_park") or not order("civic_park","civic_visit","park",pending[0]): return
 	check(Civic.state(c.public,"park").paid,"turn in park clean-up")
 	chalk(office,"多谢帮忙")
 
