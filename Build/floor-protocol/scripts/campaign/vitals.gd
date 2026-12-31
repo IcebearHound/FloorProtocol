@@ -204,7 +204,7 @@ func offset(p,ally) -> Vector3:
 	return c.five_day.evacuation.journey.difference(p,ally)
 
 func can_reach(p,patient) -> bool:
-	if not is_instance_valid(patient) or patient==p or not patient.downed or p.downed or p.captured or p.hidden or p.lift_riding: return false
+	if not is_instance_valid(patient) or patient==p or not patient.downed or p.downed or p.captured or p.hidden or p.lift_riding or p.restrained(): return false
 	if c.active and c.five_day.enabled():
 		var f=c.public.five_day
 		if f.event=="D5-06" and f.world.get("hatch_struggle",{}).get("grabbed",false) and int(f.injury.get("actor",0))==p.peer_id: return false
@@ -284,15 +284,19 @@ func end_hold():
 	held_target=0; held_source=0; request_clock=0
 	c.request("revive_hold","0")
 
-# Positive: a physical bag at this contact. -1: legacy / facility stock.
-# No device may be borrowed from a third, possibly disconnected resident.
+# Positive: a physical bag at this contact. -1: genuinely unassigned stock.
+# Even after the lift, an offline resident's unit stays in their own bag.
 func device_source(data: Dictionary,helper,patient) -> int:
-	if not c.enabled or int(data.get("supplies",{}).get("defibrillator",0))<1: return 0
-	if not c.active or not data.has("physical_items"): return -1
+	var stock=int(data.get("supplies",{}).get("defibrillator",0))
+	if not c.enabled or stock<1: return 0
+	if not data.has("physical_items"): return -1
 	var ledger=data.physical_items
 	for actor in [helper,patient]:
 		var token=ledger.members.get(str(actor.peer_id),"")
 		if int(ledger.bags.get(token,{}).get("defibrillator",0))>0: return actor.peer_id
+	if not c.active:
+		for bag in ledger.bags.values(): stock-=int(bag.get("defibrillator",0))
+		if stock>0: return -1
 	return 0
 
 func request(id: int,patient_id: int,loan: bool=false,expected_source: int=0):

@@ -80,6 +80,10 @@ func run():
 		check(row.downed and row.counts.battery==0 and snap.supplies_used==spent+1,"knockdown, bag and spent cell share one playable save")
 	else: check(false,"loaded the post-contact save")
 	await shot("choice")
+	if "--device-owner" in OS.get_cmdline_user_args():
+		await device_owner(token,saved)
+		await finish()
+		return
 	v.tick(72.); c.facility_story.checkpoint()
 	check(saved.load_game() and saved.data.facility_players[token].rescue_left>44. and saved.data.facility_players[token].rescue_left<=48.,"rolling checkpoint retains seconds")
 	v.tick(48.); await frames(8)
@@ -123,7 +127,57 @@ func run():
 	c.facility_story.restore_member(2,token,true)
 	check(ally.position.distance_to(rally)<.1 and not ally.downed,"immediate reconnect uses rallied position")
 	check(saved.load_game() and not saved.data.facility_players[token].downed and saved.data.facility_players[token].counts.aid==2,"retry persisted to disk")
+	await finish()
+
+func finish():
 	print("FIELD_LIFE checks=",checks.size()," failures=",failures)
 	game.return_menu(); await frames()
 	if failures.is_empty(): game.request_quit()
 	else: quit(1)
+
+func device_owner(token: String,saved):
+	var stock=preload("res://scripts/campaign/physical_items.gd")
+	var data=c.model.data
+	var absent="c".repeat(64)
+	data.supplies.defibrillator=1
+	stock.reconcile(c,1)
+	check(v.device_source(data,p,ally)==-1 and stock.bag(data,c.member_tokens[1]).get("defibrillator",0)==0,"unassigned facility unit stays shared")
+	var parked=stock.bag(data,absent)
+	parked.defibrillator=1
+	v.request(1,2,false,-1)
+	check(v.device_source(data,p,ally)==0 and not p.revive_target,"the same total cannot spend an absent third person's unit")
+	v.request(1,2,false,v.Life.COMPRESS)
+	check(p.revive_target==2,"bare-handed rescue stays available")
+	v.cancel(1)
+	data.supplies.defibrillator=2
+	stock.reconcile(c,2)
+	check(v.device_source(data,p,ally)==-1 and parked.defibrillator==1,"only the surplus belongs to the team")
+	var carried=stock.bag(data,token)
+	carried.defibrillator=1
+	stock.reconcile(c,2)
+	v.request(1,2,false,2)
+	check(p.revive_target==2,"patient can lend this unit")
+	p.impact.left=.25
+	v.advance(1,.05)
+	p.impact.release()
+	check(not p.revive_target and carried.defibrillator==1,"a grab interrupts contact without a charge")
+	var raw=game.connection_tokens[2]
+	var identity=game.roster[2].duplicate(true)
+	game._peer_disconnected(2)
+	game.connection_tokens[3]=raw; game.roster[3]=identity
+	game._spawn_player(3); c.attach_member(3,raw)
+	ally=game.players[3]
+	check(ally.downed and v.device_source(c.public,p,ally)==3,"returning patient's device follows the new peer")
+	v.request(1,3,false,2)
+	check(not p.revive_target,"reject stale source from the previous contact")
+	for frame in 260:
+		if not ally.downed: break
+		if frame%6==0: c.perform(1,"revive_hold","3","3")
+		await physics_frame
+	check(not ally.downed and ally.health==ceilf(ally.max_health()*.5),"single device rescue after reconnect")
+	if not saved.load_game():
+		check(false,"load the device receipt")
+		return
+	var bags=saved.data.physical_items.bags
+	check(saved.data.supplies.defibrillator==1 and bags[token].defibrillator==0 and bags[absent].defibrillator==1,"only the patient's unit is spent on disk")
+	check(not saved.data.facility_players[token].downed and saved.data.facility_players[token].health==ally.health,"device debit and recovery share the same save")

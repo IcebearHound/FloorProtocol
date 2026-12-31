@@ -323,6 +323,9 @@ static func reconcile(c,actor: int=0):
 		var total=0
 		for items in ledger.bags.values(): total+=int(items.get(key,0))
 		var delta=int(data.supplies[key])-total
+		# Legacy facility units have no owner. A join must not reserve them
+		# for the first resident whose bag happens to be reconciled.
+		if delta>0 and key=="defibrillator" and data.get("stage")=="facility": continue
 		if delta>0: inventory[key]=int(inventory.get(key,0))+delta
 		elif delta<0:
 			var remaining=-delta

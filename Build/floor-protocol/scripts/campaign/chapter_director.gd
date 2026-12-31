@@ -570,6 +570,11 @@ func attach_member(id: int,token: String):
 	if game.players.has(id): vitals.bind(game.players[id],hashed)
 	if not active and is_instance_valid(facility_story):
 		facility_story.restore_member(id,hashed,true)
+		# Existing facility guests no longer consume residential _update.
+		# They need the new peer-to-bag mapping before offering that unit.
+		if id!=1 and public.get("supplies",{}).get("defibrillator",0)>0:
+			for peer in game.room_peers():
+				if peer!=id: _progression_view.rpc_id(peer,public)
 		return
 	var saved=model.data.get("members",{}).get(hashed,{})
 	if game.players.has(id) and saved.has("personal_inventory"): game.players[id].inventory.restore(saved.personal_inventory,float(game.state.get("elapsed",0)))
