@@ -83,6 +83,10 @@ func drill():
 	var slip=c.panel.find_child("ServiceTicket",true,false)
 	check(is_instance_valid(slip) and slip.code==str(c.public.five_day.codes.repair) and c.public.five_day.branches.get("asked_about_knock",false),"work order matches the visitor, question sent")
 	check(c.public.five_day.messages.any(func(row): return row.message_id=="D1-01/repair_reply" and row.text.begins_with("不是我")),"repairer contradicts the knocks")
+	var reply=c.public.five_day.messages.filter(func(row): return row.message_id=="D1-01/repair_reply")
+	if reply.is_empty(): return
+	var lead=preload("res://scripts/campaign/phone_notifications.gd").sms_glance(str(reply.front().text))
+	check("路口" in lead and "先别开门" in lead and "尾号" not in lead,"the first line carries the warning, not the work slip")
 	await floor_test.shot("booked")
 	phone.settings.navigate("network"); await create_timer(.23).timeout
 	check(not settings.probe.visible and not settings.primary.visible,"no spurious option once the repairman is on the way")

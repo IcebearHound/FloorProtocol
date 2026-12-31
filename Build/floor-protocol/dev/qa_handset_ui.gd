@@ -231,6 +231,9 @@ func other_apps() -> bool:
 	if not await opening_click(handset.device.clock_tap,"clock opens notification center") or not await tap("MarkAllNotices"): return false
 	if not check(c.services.notifications.unread()==0 and handset.juxin.unread_total()==0,"mark-all reconciles badges in the notification center and messenger"): return false
 	if not await tap("PhoneBack") or not await tap("Open_news"): return false
+	for story in handset.news.STORIES:
+		var lead=str(story[4]).get_slice("\n",0)
+		if not check(not lead.is_empty() and lead.length()<=26 and lead[-1] in "。？！』」" and lead!=story[4],"one complete front-page lead: "+story[2]): return false
 	await edit(part("NewsSearch"),"103")
 	if not check(part("ReadNews_1").is_visible_in_tree() and not part("ReadNews_0").is_visible_in_tree() and not is_instance_valid(part("ReadNews_2")),"search returns the matching story and no future issues"): return false
 	if not await tap("ReadNews_1") or not await tap("SaveNews_1"): return false
@@ -289,6 +292,7 @@ func equipment(f: Dictionary):
 	Rules.enter(c.model,"D4-02")
 	c.five_day.initialize_event()
 	f.world.hospital_visit={"donated":true}
+	if not check(handset.news.destination(handset.news.EAST_GATE,f)=="tasks","east gate bulletin opens the unanswered patrol request"): return
 	c.sync_state()
 	handset.open("shop",false)
 	await step(12)
@@ -296,6 +300,7 @@ func equipment(f: Dictionary):
 	var cash=c.social.cents()
 	if not check(is_instance_valid(part("EquipmentCall")) and not part("ReserveToday"),"a community loan waits for the patrol response"): return
 	f.done.route=true
+	if not check(handset.news.destination(handset.news.EAST_GATE,f)=="terminal","after confirmation the bulletin links to the cameras"): return
 	c.sync_state()
 	await step(16)
 	var reserve=part("ReserveToday")

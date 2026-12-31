@@ -1,13 +1,16 @@
 extends RefCounted
+# The first paragraph is a complete front-page lead. Keep issue order:
+# bookmarks and offline copies refer to the index, not the headline.
 const STORIES=[
-	[1,"社区","代取的包裹，别放门口","槐荫驿站","昨天有两户来找件，门牌没错，收件人没回来，箱子没了。\n\n帮邻居带件的，麻烦问清楚放哪儿。来驿站记得带取件码。","messages"],
-	[1,"生活","谁还记得 103 的老周？","槐荫生活编辑部","上回整栋断网，103 的周师傅挨家挨户修到半夜。有人不开门，他就把单子举起来，让人隔着猫眼看。\n\n他说，催什么，等人家打完电话再进。","tasks"],
-	[2,"社区","值守台的老号码还能打通","槐荫社区服务站","昨晚有住户问，换班以后是不是连号码也换了。没换。陌生号码来电，挂断，照通讯录里存的号打回来。\n\n有受理号的，记得问接电话的人要后几位。","records"],
-	[2,"生活","公园寄养处还开着","公园照护角","雨一直没停，笼子都搬进了里间。想接小家伙回去的，记得带上它吃惯的粮。\n\n要是先回了家，能在手机上翻到上一次照护的地点。","pets"],
-	[3,"公告","护士站想借几块干净帆布","社区医院护士站","临时床位又添了一排，担架不够了。有多余的帆布，请单独装好，不要混进用过的床单。自家用得上的，先留着。\n\n来取布的人会带领条。拨总机转护士站，报编号就能查。","records"],
-	[4,"公告","东门今天不开","槐荫社区服务站","昨晚最后一批人进了东门，门轨刚清出来。今天别往那边走。要出门补给的，先向值守台问路。\n\n昨夜断过电的，记得看看监控画面角上的时间还走不走。","terminal"],
-	[5,"公告","街面配送暂停，请留在室内","槐荫驿站","早班车没发出去。驿站和便利店都暂停接单。收到取件提醒的也请别来，货我们替你保管。\n\n手边留好水、医疗包和能独立供电的收音机。具体哪一批走，等正式频道通知。","inventory"]
+	[1,"社区","门牌没错，包裹呢？","槐荫驿站","昨天两户来找件。人还没到家，门口的箱子先没了。\n\n帮邻居代取，记得带取件码。问清楚放哪儿，别往门口一搁就走。","messages"],
+	[1,"生活","谁还记得 103 的老周？","槐荫生活编辑部","「催什么？等人家打完电话再进。」\n\n上回整栋楼断网，周师傅挨家挨户修到半夜。\n\n碰上不开门的，他就把工单举到猫眼前，自己在门外等。","tasks"],
+	[2,"社区","值守台昨晚换号了？","槐荫社区服务站","换的是值班的人。通讯录里那个老号码，没换。\n\n接到陌生来电，挂断，照原来的号码打回来。\n\n对方报过受理号？问问接电话的人，尾号是多少。","records"],
+	[2,"生活","公园寄养屋里，谁又藏了红圈？","公园照护角","阿岚找了半天。斑斑的小床边，露着半个红圈。\n\n雨没停，笼子都搬进了里间。想接一只回家的，今天是最后一天，来中心花园找阿岚。\n\n接回家后找不到它？打开「宠物寄养」，点「找它」。","pets"],
+	[3,"公告","护士站想借几块干净帆布","社区医院护士站","临时床位又添了一排，抬人过去的担架却不够了。\n\n自家要用的先留着。多余的干净帆布请单独装，别混进用过的床单。\n\n来人带着领条。拨总机转护士站，报编号就能查。","records"],
+	[4,"公告","出门补给，今天走哪儿？","槐荫社区服务站","昨晚最后一批人进了东门。门轨刚清出来，今天不开。\n\n出发前，先向值守台确认能走的路。\n\n昨夜停过电的，再看一眼家里的监控。画面角上的钟还在走吗？","terminal"],
+	[5,"公告","早班车没发，街面配送暂停","槐荫驿站","收到取件提醒也别出门。货我们替你保管。\n\n驿站和便利店都暂停接单。数数家里还有多少水，医疗包放在手边。\n\n找一台不用插电的收音机。轮到哪一批走，等正式频道通知。","inventory"]
 ]
+const EAST_GATE=5
 # Each image is a region of a printed sheet or a still already in the
 # neighbourhood. Keep the subscription and the photos local to this save.
 const ILLUSTRATIONS=[
@@ -127,12 +130,12 @@ func page():
 		picture(card,index,230 if available.size()<=2 else 155)
 		var byline=a.row(card)
 		a.text(byline,"%s   /   %s   ·   第 %d 天"%[story[1],story[3],story[0]],16,a.MUTED)
-		var status=a.text(byline,"已读" if index in read_ids else "新报道",16,a.MUTED if index in read_ids else a.Glass.GREEN)
+		var status=a.text(byline,"已读" if index in read_ids else "新报道" if story[0]==edition else "未读",16,a.MUTED if index in read_ids else a.Glass.GREEN)
 		status.size_flags_horizontal=Control.SIZE_SHRINK_END
 		status.autowrap_mode=TextServer.AUTOWRAP_OFF
 		a.text(card,story[2],26)
 		var lead=str(story[4]).get_slice("\n",0)
-		var copy=a.text(card,lead.left(62)+"…" if lead.length()>62 else lead,18,a.MUTED)
+		var copy=a.text(card,lead,18,a.MUTED)
 		copy.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		copy.add_theme_constant_override("line_spacing",4)
 		var links=a.row(card)
@@ -191,6 +194,11 @@ func bookmark(index: int):
 	save()
 	phone.open("news",false)
 
+static func destination(index: int,f: Dictionary) -> String:
+	if index==EAST_GATE and f.get("event","")=="D4-02" and not f.done.has("route"):
+		return "tasks"
+	return STORIES[index][5]
+
 func article(a,root: Control):
 	if not selected in read_ids:
 		read_ids.append(selected)
@@ -213,13 +221,14 @@ func article(a,root: Control):
 	copy.add_child(HSeparator.new())
 	a.text(copy,story[4],21).add_theme_constant_override("line_spacing",9)
 	var links=a.row(copy)
-	var title=phone.app_title(story[5])
-	if story[5]=="messages": title="巨信"
-	if story[5]=="pets": title="宠物寄养"
-	a.action(links,"前往"+title,visit.bind(str(story[5])),"next").theme_type_variation=&"PhonePrimary"
+	var target=destination(selected,phone.c.public.get("five_day",{}))
+	var title=phone.app_title(target)
+	if target=="messages": title="巨信"
+	if target=="pets": title="宠物寄养"
+	a.action(links,"前往"+title,visit.bind(target),"next").theme_type_variation=&"PhonePrimary"
 	bookmark_button(links,selected)
 	a.action(photo,"返回新闻列表",back,"back")
 
-func visit(destination: String):
-	if destination=="messages": phone.apps.contact=""
-	phone.open(destination)
+func visit(target: String):
+	if target=="messages": phone.apps.contact=""
+	phone.open(target)

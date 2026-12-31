@@ -5,7 +5,7 @@ const Ticket=preload("res://scripts/campaign/repair_ticket.gd")
 const QUESTION="周师傅，我家断网了，麻烦您来看看。刚才敲门的是您吗？"
 const STEPS=["wifi_check","data_pack","repair_sms"]
 const CONTACT="npc:周师傅 · 通讯录"
-const REPORT="周师傅，我家的 Wi-Fi 连上后不能上网，麻烦您来帮忙修一下网络。"
+const REPORT="周师傅，家里 Wi-Fi 连上了，网页却打不开。能来看看吗？"
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
@@ -58,22 +58,22 @@ func guide_target(phone,key: String) -> Dictionary:
 			elif page=="shop":
 				if phone.apps.store_section=="蜂窝时长":
 					target=named_control(phone,"BuyDataPack_2")
-					detail="先购买 2 分钟流量包，用来联系维修师傅。"
-				else: target=text_button(phone,"蜂窝时长"); detail="切换到「蜂窝时长」，查看可购买的流量包。"
-			elif page=="home": target=text_button(phone,"商店"); detail="打开商店，购买临时使用的蜂窝时长。"
+					detail="报修买 2 分钟就够了。"
+				else: target=text_button(phone,"蜂窝时长"); detail="点「蜂窝时长」选流量包。"
+			elif page=="home": target=text_button(phone,"商店"); detail="去商店买临时流量。"
 		"repair_sms":
 			title="联系周师傅"
 			if page=="shop" and phone.apps.store_section=="蜂窝时长" and is_instance_valid(named_control(phone,"OpenRepairChat")):
-				target=named_control(phone,"OpenRepairChat"); detail="流量已开通，前往周师傅的会话。"
+				target=named_control(phone,"OpenRepairChat"); detail="有流量了，给周师傅发消息。"
 			elif page=="juxin":
-				if phone.juxin.tab!="chat": target=named_control(phone,"JuxinTab_chat"); detail="切换到聊天，找到周师傅的会话。"
+				if phone.juxin.tab!="chat": target=named_control(phone,"JuxinTab_chat"); detail="点左下角「巨信」，找周师傅。"
 				elif phone.apps.contact==CONTACT:
 					target=named_control(phone,"SendRepairSMS")
-					detail="发送这条报修短信，周师傅收到后会前来维修。"
+					detail="把报修短信发给他。"
 				else:
 					target=named_control(phone,("JuxinConversation_"+CONTACT).validate_node_name())
-					detail="打开周师傅的会话，向他说明网络故障。"
-			elif page=="home": target=text_button(phone,"巨信"); detail="蜂窝网络已开通。打开巨信，联系周师傅报修。"
+					detail="点周师傅的头像报修。"
+			elif page=="home": target=text_button(phone,"巨信"); detail="打开巨信，找周师傅报修。"
 	# Guide only an actionable next step. Other apps own their workspace.
 	return {"target":target,"title":title,"detail":detail}
 
@@ -120,7 +120,7 @@ func complete(id: int,key: String,ask=false):
 		var f=c.model.data.five_day
 		f.branches["repair_sms_sent"]=true
 		if ask: f.branches["asked_about_knock"]=true
-		var line="不是我。我还在路口。先别开门，等我把单子举起来。" if ask else "行，我这就过来。到了我把手机举起来，你从猫眼看单号。"
+		var line="不是我。我还在路口，先别开门。\n等我到了，把单子举给你看。" if ask else "行，我这就过来。\n到了我把手机举起来，你从猫眼看单号。"
 		w.Rules.publish_story_sms(c.model,"D1-01/repair_reply","周师傅 · 通讯录",line+"　维修单尾号 "+str(f.codes.repair)+"，物业已登记。")
 		w.spawn_actor("repair",2,c.Layout.home_point(c,"Visitor")-c.ORIGIN+Vector3(0,0,4),"arriving")
 	w.commit()
