@@ -33,19 +33,26 @@ class Scene:
         self.dwg=dwg
         self.shapes={}
         self.draw={}
+        self.immediate=set()
         self.ext=[]
         self.sub=[]
         self.nodes=[]
         self.taken=set()
 
-    def source(self,value):
+    def source(self,value,stream):
+        where='assets/last_service/'+value+'.glb'
         if value not in self.draw:
-            key='p%d'%len(self.draw)
-            where='assets/last_service/'+value+'.glb'
             if not (GAME/where).is_file(): raise FileNotFoundError(where)
+            self.draw[value]='p%d'%len(self.draw)
+        # Only fittings and fabric wait for the floor finish pass. The
+        # residential registry needs the real door leaves at first bind.
+        if stream:
+            return f' instance_placeholder="res://{where}"'
+        key=self.draw[value]
+        if key not in self.immediate:
             self.ext.append(f'[ext_resource type="PackedScene" path="res://{where}" id="{key}"]')
-            self.draw[value]='ExtResource("'+key+'")'
-        return self.draw[value]
+            self.immediate.add(key)
+        return f' instance=ExtResource("{key}")'
 
     def shape(self,size):
         key=coords(size)
@@ -65,7 +72,8 @@ class Scene:
         path=name if parent in ('', '.') else parent+'/'+name
         if path in self.taken: raise KeyError(path)
         self.taken.add(path)
-        source=' instance='+self.source(model) if model else ''
+        stream=self.dwg.code in ('B1','B2','B3','B4') and parent in ('Fabric','Details')
+        source=self.source(model,stream) if model else ""
         t='' if model else f' type="{kind}"'
         base='' if not parent else f' parent="{parent}"'
         self.nodes.extend(['',f'[node name="{name}"{t}{base}{source}]'])

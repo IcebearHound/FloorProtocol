@@ -30,7 +30,7 @@ func fit_cabinets():
 			leaf.reparent(pivot,true)
 			rig.leaves.append({"node":pivot,"side":side,"width":.492})
 		lockers[key]=rig
-		var signals=preload("res://scripts/shelter_fittings.gd").new()
+		var signals=load("res://scripts/shelter_fittings.gd").new()
 		rig.add_child(signals)
 		signals.build(rig)
 		fittings[key]=signals
@@ -50,7 +50,7 @@ func fit_stores():
 				# A fuse is a mechanical pull-out, never a second chest.
 				stock_plates[key]={"cell":index}
 				continue
-			var carrier=preload("res://scripts/campaign/safe07_dispatch_case.gd").new()
+			var carrier=load("res://scripts/campaign/safe07_dispatch_case.gd").new()
 			mount.add_child(carrier)
 			carrier.install(mount.get_node("../.."),index,area)
 			stock_plates[key]={"carrier":carrier,"face":carrier.label,"cell":index}

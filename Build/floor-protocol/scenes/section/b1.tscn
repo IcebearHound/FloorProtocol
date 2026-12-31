@@ -1,99 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/campaign/section_sheet.gd" id="sheet"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b1_00.glb" id="p0"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b1_01.glb" id="p1"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b1_02.glb" id="p2"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b1_10.glb" id="p3"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b1_11.glb" id="p4"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b1_12.glb" id="p5"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b1_13.glb" id="p6"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b1_20.glb" id="p7"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b1_21.glb" id="p8"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b1_22.glb" id="p9"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b1_23.glb" id="p10"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_flight.glb" id="p11"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_bulkhead.glb" id="p12"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_riser.glb" id="p13"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_f1.glb" id="p14"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_keycap.glb" id="p15"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_cage.glb" id="p16"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_light_office.glb" id="p17"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_grille.glb" id="p18"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_detector.glb" id="p19"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_bins.glb" id="p20"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_cart.glb" id="p21"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_bin.glb" id="p22"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_clock.glb" id="p23"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_hydrant.glb" id="p24"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_camera.glb" id="p25"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_light_cold.glb" id="p26"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_carriage.glb" id="p27"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_crank.glb" id="p28"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_roller.glb" id="p29"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_track.glb" id="p30"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_stacks.glb" id="p31"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_tray.glb" id="p32"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_reel.glb" id="p33"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_hide.glb" id="p34"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_left.glb" id="p35"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_right.glb" id="p36"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_bureau.glb" id="p37"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_seat.glb" id="p38"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_blotter.glb" id="p39"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_lamp.glb" id="p40"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_binders.glb" id="p41"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_phone.glb" id="p42"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_drawers.glb" id="p43"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_blind.glb" id="p44"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_die.glb" id="p45"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_light_brass.glb" id="p46"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_bench.glb" id="p47"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_index.glb" id="p48"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_drawer.glb" id="p49"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_urn.glb" id="p50"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_print_2.glb" id="p51"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_print_1.glb" id="p52"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_issuer.glb" id="p53"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_channel_0.glb" id="p54"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_channel_7.glb" id="p55"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_cup.glb" id="p56"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_terminal.glb" id="p57"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_recordings.glb" id="p58"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_locker.glb" id="p59"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_angle.glb" id="p60"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_folders.glb" id="p61"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_settee.glb" id="p62"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_cushion.glb" id="p63"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_relay.glb" id="p64"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_extinguisher.glb" id="p65"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_light_closed.glb" id="p66"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_stall.glb" id="p67"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_basin.glb" id="p68"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_patient_bed.glb" id="p69"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_quilt.glb" id="p70"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_double.glb" id="p71"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_monitor.glb" id="p72"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_tray.glb" id="p73"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_receipt.glb" id="p74"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_type.glb" id="p75"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_gate.glb" id="p76"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_cutaway.glb" id="p77"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_print_0.glb" id="p78"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_countdown.glb" id="p79"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_teleprinter.glb" id="p80"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_platen.glb" id="p81"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_tractor.glb" id="p82"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_timeclock.glb" id="p83"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_print_3.glb" id="p84"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_calendar.glb" id="p85"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_hand.glb" id="p86"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_television.glb" id="p87"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_meal.glb" id="p88"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_drinks.glb" id="p89"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_cooler.glb" id="p90"]
 [ext_resource type="PackedScene" path="res://assets/last_service/atrium_plain_runner.glb" id="p91"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_deposit.glb" id="p92"]
 [ext_resource type="PackedScene" path="res://assets/last_service/atrium_fire_hinge.glb" id="p93"]
 [ext_resource type="PackedScene" path="res://assets/last_service/atrium_freight_runner.glb" id="p94"]
 [ext_resource type="PackedScene" path="res://assets/last_service/atrium_court_hinge.glb" id="p95"]
@@ -1446,2789 +1354,2789 @@ metadata/die = Rect2i(730, 956, 712, 126)
 
 [node name="Fabric" type="Node3D" parent="."]
 
-[node name="atrium_b1_00" parent="Fabric" instance=ExtResource("p0")]
+[node name="atrium_b1_00" parent="Fabric" instance_placeholder="res://assets/last_service/atrium_b1_00.glb"]
 
-[node name="atrium_b1_01" parent="Fabric" instance=ExtResource("p1")]
+[node name="atrium_b1_01" parent="Fabric" instance_placeholder="res://assets/last_service/atrium_b1_01.glb"]
 
-[node name="atrium_b1_02" parent="Fabric" instance=ExtResource("p2")]
+[node name="atrium_b1_02" parent="Fabric" instance_placeholder="res://assets/last_service/atrium_b1_02.glb"]
 
-[node name="atrium_b1_10" parent="Fabric" instance=ExtResource("p3")]
+[node name="atrium_b1_10" parent="Fabric" instance_placeholder="res://assets/last_service/atrium_b1_10.glb"]
 
-[node name="atrium_b1_11" parent="Fabric" instance=ExtResource("p4")]
+[node name="atrium_b1_11" parent="Fabric" instance_placeholder="res://assets/last_service/atrium_b1_11.glb"]
 
-[node name="atrium_b1_12" parent="Fabric" instance=ExtResource("p5")]
+[node name="atrium_b1_12" parent="Fabric" instance_placeholder="res://assets/last_service/atrium_b1_12.glb"]
 
-[node name="atrium_b1_13" parent="Fabric" instance=ExtResource("p6")]
+[node name="atrium_b1_13" parent="Fabric" instance_placeholder="res://assets/last_service/atrium_b1_13.glb"]
 
-[node name="atrium_b1_20" parent="Fabric" instance=ExtResource("p7")]
+[node name="atrium_b1_20" parent="Fabric" instance_placeholder="res://assets/last_service/atrium_b1_20.glb"]
 
-[node name="atrium_b1_21" parent="Fabric" instance=ExtResource("p8")]
+[node name="atrium_b1_21" parent="Fabric" instance_placeholder="res://assets/last_service/atrium_b1_21.glb"]
 
-[node name="atrium_b1_22" parent="Fabric" instance=ExtResource("p9")]
+[node name="atrium_b1_22" parent="Fabric" instance_placeholder="res://assets/last_service/atrium_b1_22.glb"]
 
-[node name="atrium_b1_23" parent="Fabric" instance=ExtResource("p10")]
+[node name="atrium_b1_23" parent="Fabric" instance_placeholder="res://assets/last_service/atrium_b1_23.glb"]
 
 [node name="Details" type="Node3D" parent="."]
 
-[node name="check_flight_0000" parent="Details" instance=ExtResource("p11")]
+[node name="check_flight_0000" parent="Details" instance_placeholder="res://assets/last_service/check_flight.glb"]
 position = Vector3(1.516, -2.1, 2.8)
 rotation = Vector3(0.0, -1.5708, 0.0)
 scale = Vector3(1.0, 1.0, 1.207)
 
-[node name="check_flight_0001" parent="Details" instance=ExtResource("p11")]
+[node name="check_flight_0001" parent="Details" instance_placeholder="res://assets/last_service/check_flight.glb"]
 position = Vector3(4.484, 0.0, 6.28)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 scale = Vector3(1.0, 1.0, 1.207)
 
-[node name="check_bulkhead_0002" parent="Details" instance=ExtResource("p12")]
+[node name="check_bulkhead_0002" parent="Details" instance_placeholder="res://assets/last_service/check_bulkhead.glb"]
 position = Vector3(3.0, 0.598, 0.12)
 
-[node name="check_riser_0003" parent="Details" instance=ExtResource("p13")]
+[node name="check_riser_0003" parent="Details" instance_placeholder="res://assets/last_service/check_riser.glb"]
 position = Vector3(5.358, -2.1, 0.135)
 scale = Vector3(1.0, 0.889, 1.0)
 
-[node name="check_bulkhead_0004" parent="Details" instance=ExtResource("p12")]
+[node name="check_bulkhead_0004" parent="Details" instance_placeholder="res://assets/last_service/check_bulkhead.glb"]
 position = Vector3(1.152, 2.697, 8.865)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="f1_car" parent="Details" instance=ExtResource("p14")]
+[node name="f1_car" parent="Details" instance_placeholder="res://assets/last_service/atrium_f1.glb"]
 position = Vector3(9.0, 0.0, 6.279)
 
-[node name="f1_cap_0" parent="Details" instance=ExtResource("p15")]
+[node name="f1_cap_0" parent="Details" instance_placeholder="res://assets/last_service/atrium_keycap.glb"]
 position = Vector3(9.915, 1.667, 4.1)
 
-[node name="f1_cap_1" parent="Details" instance=ExtResource("p15")]
+[node name="f1_cap_1" parent="Details" instance_placeholder="res://assets/last_service/atrium_keycap.glb"]
 position = Vector3(9.915, 1.348, 4.1)
 
-[node name="f1_cap_2" parent="Details" instance=ExtResource("p15")]
+[node name="f1_cap_2" parent="Details" instance_placeholder="res://assets/last_service/atrium_keycap.glb"]
 position = Vector3(9.915, 1.029, 4.1)
 
-[node name="f1_grate_0" parent="Details" instance=ExtResource("p16")]
+[node name="f1_grate_0" parent="Details" instance_placeholder="res://assets/last_service/atrium_cage.glb"]
 position = Vector3(7.939, 0.0, 8.624)
 scale = Vector3(0.221, 1.0, 1.0)
 
-[node name="f1_grate_1" parent="Details" instance=ExtResource("p16")]
+[node name="f1_grate_1" parent="Details" instance_placeholder="res://assets/last_service/atrium_cage.glb"]
 position = Vector3(10.061, 0.0, 8.624)
 scale = Vector3(0.221, 1.0, 1.0)
 
-[node name="hall_call" parent="Details" instance=ExtResource("p15")]
+[node name="hall_call" parent="Details" instance_placeholder="res://assets/last_service/atrium_keycap.glb"]
 position = Vector3(10.22, 1.506, 9.316)
 
-[node name="atrium_light_office_0012" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0012" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(14.0, 3.38, 2.25)
 metadata/reach = 31
 
-[node name="atrium_light_office_0013" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0013" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(14.0, 3.38, 6.75)
 metadata/reach = 31
 
-[node name="atrium_light_office_0014" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0014" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(18.0, 3.38, 2.25)
 metadata/reach = 31
 
-[node name="atrium_light_office_0015" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0015" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(18.0, 3.38, 6.75)
 metadata/reach = 31
 
-[node name="atrium_light_office_0016" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0016" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(22.0, 3.38, 2.25)
 metadata/reach = 31
 
-[node name="atrium_light_office_0017" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0017" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(22.0, 3.38, 6.75)
 metadata/reach = 31
 
-[node name="atrium_grille_0018" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0018" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(15.192, 3.38, 8.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0019" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0019" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(15.12, 3.38, 0.536)
 metadata/reach = 14
 
-[node name="check_bins_0020" parent="Details" instance=ExtResource("p20")]
+[node name="check_bins_0020" parent="Details" instance_placeholder="res://assets/last_service/check_bins.glb"]
 position = Vector3(14.983, 0.0, 0.705)
 
-[node name="check_bins_0021" parent="Details" instance=ExtResource("p20")]
+[node name="check_bins_0021" parent="Details" instance_placeholder="res://assets/last_service/check_bins.glb"]
 position = Vector3(17.217, 0.0, 0.705)
 
-[node name="check_bins_0022" parent="Details" instance=ExtResource("p20")]
+[node name="check_bins_0022" parent="Details" instance_placeholder="res://assets/last_service/check_bins.glb"]
 position = Vector3(19.451, 0.0, 0.705)
 
-[node name="check_bins_0023" parent="Details" instance=ExtResource("p20")]
+[node name="check_bins_0023" parent="Details" instance_placeholder="res://assets/last_service/check_bins.glb"]
 position = Vector3(21.685, 0.0, 0.705)
 
-[node name="atrium_cart_0024" parent="Details" instance=ExtResource("p21")]
+[node name="atrium_cart_0024" parent="Details" instance_placeholder="res://assets/last_service/atrium_cart.glb"]
 position = Vector3(15.341, 0.0, 6.807)
 rotation = Vector3(-0.0, -1.6448, 0.0)
 
-[node name="atrium_cart_0025" parent="Details" instance=ExtResource("p21")]
+[node name="atrium_cart_0025" parent="Details" instance_placeholder="res://assets/last_service/atrium_cart.glb"]
 position = Vector3(20.971, 0.0, 7.475)
 rotation = Vector3(-0.0, 0.096, 0.0)
 
-[node name="atrium_bin_0026" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0026" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(23.377, 0.0, 7.557)
 metadata/reach = 15
 
-[node name="atrium_clock_0027" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0027" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(23.852, 2.166, 1.952)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_light_office_0028" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0028" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(2.4, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_light_office_0029" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0029" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(7.2, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_light_office_0030" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0030" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(12.0, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_light_office_0031" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0031" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(16.8, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_light_office_0032" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0032" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(21.6, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_grille_0033" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0033" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(2.128, 3.38, 11.366)
 metadata/reach = 17
 
-[node name="atrium_grille_0034" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0034" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(10.128, 3.38, 11.366)
 metadata/reach = 17
 
-[node name="atrium_grille_0035" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0035" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(18.128, 3.38, 11.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0036" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0036" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(6.24, 3.38, 9.536)
 metadata/reach = 14
 
-[node name="atrium_hydrant_0037" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_hydrant_0037" parent="Details" instance_placeholder="res://assets/last_service/atrium_hydrant.glb"]
 position = Vector3(11.755, 0.0, 9.222)
 
-[node name="atrium_camera_0038" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0038" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(0.158, 2.612, 10.623)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_light_cold_0039" parent="Details" instance=ExtResource("p26")]
+[node name="atrium_light_cold_0039" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_cold.glb"]
 position = Vector3(2.625, 3.38, 13.875)
 metadata/reach = 31
 
-[node name="atrium_light_office_0040" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0040" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(2.625, 3.38, 17.625)
 metadata/reach = 31
 
-[node name="atrium_light_office_0041" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0041" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(7.875, 3.38, 13.875)
 metadata/reach = 31
 
-[node name="atrium_light_cold_0042" parent="Details" instance=ExtResource("p26")]
+[node name="atrium_light_cold_0042" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_cold.glb"]
 position = Vector3(7.875, 3.38, 17.625)
 metadata/reach = 31
 
-[node name="atrium_grille_0043" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0043" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(2.793, 3.38, 18.866)
 metadata/reach = 17
 
-[node name="atrium_detector_0044" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0044" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(2.73, 3.38, 12.536)
 metadata/reach = 14
 
-[node name="roller_6" parent="Details" instance=ExtResource("p27")]
+[node name="roller_6" parent="Details" instance_placeholder="res://assets/last_service/check_carriage.glb"]
 position = Vector3(2.525, 0.0, 13.982)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="crank_6" parent="Details" instance=ExtResource("p28")]
+[node name="crank_6" parent="Details" instance_placeholder="res://assets/last_service/check_crank.glb"]
 position = Vector3(3.705, 0.853, 13.982)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="blind_6" parent="Details" instance=ExtResource("p29")]
+[node name="blind_6" parent="Details" instance_placeholder="res://assets/last_service/check_roller.glb"]
 position = Vector3(3.564, 1.684, 13.982)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="roller_0" parent="Details" instance=ExtResource("p27")]
+[node name="roller_0" parent="Details" instance_placeholder="res://assets/last_service/check_carriage.glb"]
 position = Vector3(2.525, 0.0, 14.824)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="crank_0" parent="Details" instance=ExtResource("p28")]
+[node name="crank_0" parent="Details" instance_placeholder="res://assets/last_service/check_crank.glb"]
 position = Vector3(3.705, 0.853, 14.824)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="blind_0" parent="Details" instance=ExtResource("p29")]
+[node name="blind_0" parent="Details" instance_placeholder="res://assets/last_service/check_roller.glb"]
 position = Vector3(3.564, 1.684, 14.824)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="roller_2" parent="Details" instance=ExtResource("p27")]
+[node name="roller_2" parent="Details" instance_placeholder="res://assets/last_service/check_carriage.glb"]
 position = Vector3(2.525, 0.0, 15.666)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="crank_2" parent="Details" instance=ExtResource("p28")]
+[node name="crank_2" parent="Details" instance_placeholder="res://assets/last_service/check_crank.glb"]
 position = Vector3(3.705, 0.853, 15.666)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="blind_2" parent="Details" instance=ExtResource("p29")]
+[node name="blind_2" parent="Details" instance_placeholder="res://assets/last_service/check_roller.glb"]
 position = Vector3(3.564, 1.684, 15.666)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="roller_4" parent="Details" instance=ExtResource("p27")]
+[node name="roller_4" parent="Details" instance_placeholder="res://assets/last_service/check_carriage.glb"]
 position = Vector3(2.525, 0.0, 16.785)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="crank_4" parent="Details" instance=ExtResource("p28")]
+[node name="crank_4" parent="Details" instance_placeholder="res://assets/last_service/check_crank.glb"]
 position = Vector3(3.705, 0.853, 16.785)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="blind_4" parent="Details" instance=ExtResource("p29")]
+[node name="blind_4" parent="Details" instance_placeholder="res://assets/last_service/check_roller.glb"]
 position = Vector3(3.564, 1.684, 16.785)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="roller_8" parent="Details" instance=ExtResource("p27")]
+[node name="roller_8" parent="Details" instance_placeholder="res://assets/last_service/check_carriage.glb"]
 position = Vector3(2.525, 0.0, 17.627)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="crank_8" parent="Details" instance=ExtResource("p28")]
+[node name="crank_8" parent="Details" instance_placeholder="res://assets/last_service/check_crank.glb"]
 position = Vector3(3.705, 0.853, 17.627)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="blind_8" parent="Details" instance=ExtResource("p29")]
+[node name="blind_8" parent="Details" instance_placeholder="res://assets/last_service/check_roller.glb"]
 position = Vector3(3.564, 1.684, 17.627)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="check_track_0060" parent="Details" instance=ExtResource("p30")]
+[node name="check_track_0060" parent="Details" instance_placeholder="res://assets/last_service/check_track.glb"]
 position = Vector3(2.525, 0.0, 15.931)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 scale = Vector3(5.792, 1.0, 1.0)
 
-[node name="atrium_stacks_0061" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0061" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(0.531, 0.0, 17.729)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_stacks_0062" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0062" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(0.531, 0.0, 16.463)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_stacks_0063" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0063" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(0.531, 0.0, 15.197)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_stacks_0064" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0064" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(0.531, 0.0, 13.931)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="roller_7" parent="Details" instance=ExtResource("p27")]
+[node name="roller_7" parent="Details" instance_placeholder="res://assets/last_service/check_carriage.glb"]
 position = Vector3(7.829, 0.0, 13.982)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="crank_7" parent="Details" instance=ExtResource("p28")]
+[node name="crank_7" parent="Details" instance_placeholder="res://assets/last_service/check_crank.glb"]
 position = Vector3(6.649, 0.853, 13.982)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="blind_7" parent="Details" instance=ExtResource("p29")]
+[node name="blind_7" parent="Details" instance_placeholder="res://assets/last_service/check_roller.glb"]
 position = Vector3(6.79, 1.684, 13.982)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="roller_1" parent="Details" instance=ExtResource("p27")]
+[node name="roller_1" parent="Details" instance_placeholder="res://assets/last_service/check_carriage.glb"]
 position = Vector3(7.829, 0.0, 14.824)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="crank_1" parent="Details" instance=ExtResource("p28")]
+[node name="crank_1" parent="Details" instance_placeholder="res://assets/last_service/check_crank.glb"]
 position = Vector3(6.649, 0.853, 14.824)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="blind_1" parent="Details" instance=ExtResource("p29")]
+[node name="blind_1" parent="Details" instance_placeholder="res://assets/last_service/check_roller.glb"]
 position = Vector3(6.79, 1.684, 14.824)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="roller_3" parent="Details" instance=ExtResource("p27")]
+[node name="roller_3" parent="Details" instance_placeholder="res://assets/last_service/check_carriage.glb"]
 position = Vector3(7.829, 0.0, 15.666)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="crank_3" parent="Details" instance=ExtResource("p28")]
+[node name="crank_3" parent="Details" instance_placeholder="res://assets/last_service/check_crank.glb"]
 position = Vector3(6.649, 0.853, 15.666)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="blind_3" parent="Details" instance=ExtResource("p29")]
+[node name="blind_3" parent="Details" instance_placeholder="res://assets/last_service/check_roller.glb"]
 position = Vector3(6.79, 1.684, 15.666)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="roller_5" parent="Details" instance=ExtResource("p27")]
+[node name="roller_5" parent="Details" instance_placeholder="res://assets/last_service/check_carriage.glb"]
 position = Vector3(7.829, 0.0, 16.785)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="crank_5" parent="Details" instance=ExtResource("p28")]
+[node name="crank_5" parent="Details" instance_placeholder="res://assets/last_service/check_crank.glb"]
 position = Vector3(6.649, 0.853, 16.785)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="blind_5" parent="Details" instance=ExtResource("p29")]
+[node name="blind_5" parent="Details" instance_placeholder="res://assets/last_service/check_roller.glb"]
 position = Vector3(6.79, 1.684, 16.785)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="roller_9" parent="Details" instance=ExtResource("p27")]
+[node name="roller_9" parent="Details" instance_placeholder="res://assets/last_service/check_carriage.glb"]
 position = Vector3(7.829, 0.0, 17.627)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="crank_9" parent="Details" instance=ExtResource("p28")]
+[node name="crank_9" parent="Details" instance_placeholder="res://assets/last_service/check_crank.glb"]
 position = Vector3(6.649, 0.853, 17.627)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="blind_9" parent="Details" instance=ExtResource("p29")]
+[node name="blind_9" parent="Details" instance_placeholder="res://assets/last_service/check_roller.glb"]
 position = Vector3(6.79, 1.684, 17.627)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="check_track_0080" parent="Details" instance=ExtResource("p30")]
+[node name="check_track_0080" parent="Details" instance_placeholder="res://assets/last_service/check_track.glb"]
 position = Vector3(7.829, 0.0, 15.931)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 scale = Vector3(5.792, 1.0, 1.0)
 
-[node name="atrium_stacks_0081" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0081" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(9.857, 0.0, 13.931)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_stacks_0082" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0082" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(9.857, 0.0, 15.197)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_stacks_0083" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0083" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(9.857, 0.0, 16.463)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_stacks_0084" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0084" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(9.857, 0.0, 17.729)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_tray_0085" parent="Details" instance=ExtResource("p32")]
+[node name="atrium_tray_0085" parent="Details" instance_placeholder="res://assets/last_service/atrium_tray.glb"]
 position = Vector3(2.511, 0.854, 18.76)
 rotation = Vector3(-0.0, 3.04959, 0.0)
 metadata/reach = 15
 
-[node name="tape_2_cassette" parent="Details" instance=ExtResource("p33")]
+[node name="tape_2_cassette" parent="Details" instance_placeholder="res://assets/last_service/atrium_reel.glb"]
 position = Vector3(1.834, 0.856, 18.642)
 rotation = Vector3(-0.0, 3.01859, 0.0)
 metadata/reach = 15
 
-[node name="atrium_light_office_0087" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0087" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(13.5, 3.38, 13.875)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0088" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0088" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(13.5, 3.38, 17.625)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0089" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0089" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(15.866, 3.38, 17.505)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0090" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0090" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(11.036, 3.38, 17.55)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="atrium_stacks_0091" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0091" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(10.904, 0.0, 15.48)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_stacks_0092" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0092" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(10.904, 0.0, 14.214)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_stacks_0093" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0093" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(10.904, 0.0, 12.948)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_stacks_0094" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0094" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(16.046, 0.0, 13.817)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_stacks_0095" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0095" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(16.046, 0.0, 15.083)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_stacks_0096" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0096" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(16.046, 0.0, 16.349)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_stacks_0097" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0097" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(16.046, 0.0, 17.615)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="hide_archive_case" parent="Details" instance=ExtResource("p34")]
+[node name="hide_archive_case" parent="Details" instance_placeholder="res://assets/last_service/atrium_hide.glb"]
 position = Vector3(11.342, 0.0, 18.653)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="hide_archive_left" parent="Details" instance=ExtResource("p35")]
+[node name="hide_archive_left" parent="Details" instance_placeholder="res://assets/last_service/atrium_left.glb"]
 position = Vector3(11.342, 0.0, 18.653)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="hide_archive_right" parent="Details" instance=ExtResource("p36")]
+[node name="hide_archive_right" parent="Details" instance_placeholder="res://assets/last_service/atrium_right.glb"]
 position = Vector3(11.342, 0.0, 18.653)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_light_office_0101" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0101" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(18.75, 3.38, 13.875)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0102" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0102" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(18.75, 3.38, 17.625)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0103" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0103" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(20.366, 3.38, 17.505)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0104" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0104" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(17.036, 3.38, 17.55)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="check_bureau_0105" parent="Details" instance=ExtResource("p37")]
+[node name="check_bureau_0105" parent="Details" instance_placeholder="res://assets/last_service/check_bureau.glb"]
 position = Vector3(17.562, 0.0, 14.701)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="check_seat_0106" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0106" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(18.6158, 0.0, 14.637)
 rotation = Vector3(-0.0, -1.68586, 0.0)
 
-[node name="atrium_blotter_0107" parent="Details" instance=ExtResource("p39")]
+[node name="atrium_blotter_0107" parent="Details" instance_placeholder="res://assets/last_service/atrium_blotter.glb"]
 position = Vector3(17.796, 0.883, 14.767)
 rotation = Vector3(-0.0, 1.4328, 0.0)
 metadata/reach = 15
 
-[node name="atrium_lamp_0108" parent="Details" instance=ExtResource("p40")]
+[node name="atrium_lamp_0108" parent="Details" instance_placeholder="res://assets/last_service/atrium_lamp.glb"]
 position = Vector3(17.275, 0.883, 15.35)
 rotation = Vector3(-0.0, 1.6988, 0.0)
 
-[node name="atrium_binders_0109" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0109" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(17.304, 0.884, 14.035)
 rotation = Vector3(-0.0, 1.6548, 0.0)
 metadata/reach = 15
 
-[node name="atrium_tray_0110" parent="Details" instance=ExtResource("p32")]
+[node name="atrium_tray_0110" parent="Details" instance_placeholder="res://assets/last_service/atrium_tray.glb"]
 position = Vector3(17.749, 0.882, 14.043)
 rotation = Vector3(-0.0, 1.5948, 0.0)
 metadata/reach = 15
 
-[node name="atrium_phone_0111" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0111" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(17.788, 0.882, 15.354)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 15
 
-[node name="atrium_drawers_0112" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0112" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(20.521, 0.0, 15.481)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_stacks_0113" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0113" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(20.526, 0.0, 17.147)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_light_office_0114" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0114" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(22.5, 3.38, 15.75)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0115" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0115" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(23.366, 3.38, 17.505)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0116" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0116" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(21.536, 3.38, 17.55)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="check_bulkhead_0117" parent="Details" instance=ExtResource("p12")]
+[node name="check_bulkhead_0117" parent="Details" instance_placeholder="res://assets/last_service/check_bulkhead.glb"]
 position = Vector3(21.165, 2.412, 15.44)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_cart_0118" parent="Details" instance=ExtResource("p21")]
+[node name="atrium_cart_0118" parent="Details" instance_placeholder="res://assets/last_service/atrium_cart.glb"]
 position = Vector3(23.436, 0.0, 15.014)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_light_office_0119" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0119" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(2.4, 3.38, 21.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0120" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0120" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(7.2, 3.38, 21.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0121" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0121" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(12.0, 3.38, 21.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0122" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0122" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(16.8, 3.38, 21.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0123" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0123" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(21.6, 3.38, 21.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0124" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0124" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(2.128, 3.38, 21.866)
 metadata/reach = 17
 
-[node name="atrium_grille_0125" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0125" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(10.128, 3.38, 21.866)
 metadata/reach = 17
 
-[node name="atrium_grille_0126" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0126" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(18.128, 3.38, 21.866)
 metadata/reach = 17
 
-[node name="atrium_detector_0127" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0127" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(6.24, 3.38, 20.036)
 metadata/reach = 14
 
-[node name="atrium_hydrant_0128" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_hydrant_0128" parent="Details" instance_placeholder="res://assets/last_service/atrium_hydrant.glb"]
 position = Vector3(1.416, 0.0, 19.667)
 
-[node name="atrium_camera_0129" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0129" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(0.179, 2.528, 21.649)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_camera_0130" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0130" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(23.817, 2.648, 20.342)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_clock_0131" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0131" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(16.393, 2.051, 19.678)
 
-[node name="atrium_light_office_0132" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0132" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(3.0, 3.38, 24.75)
 metadata/reach = 31
 
-[node name="atrium_grille_0133" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0133" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(1.596, 3.38, 26.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0134" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0134" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(1.56, 3.38, 23.036)
 metadata/reach = 14
 
-[node name="check_seat_0135" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0135" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(2.853, 0.0, 25.467)
 rotation = Vector3(-0.0, 0.24993, 0.0)
 
-[node name="atrium_lamp_0136" parent="Details" instance=ExtResource("p40")]
+[node name="atrium_lamp_0136" parent="Details" instance_placeholder="res://assets/last_service/atrium_lamp.glb"]
 position = Vector3(1.638, 0.896, 26.367)
 rotation = Vector3(-0.0, 0.361, 0.0)
 
-[node name="atrium_binders_0137" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0137" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(4.578, 0.897, 26.351)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_phone_0138" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0138" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(4.032, 0.896, 26.341)
 rotation = Vector3(-0.0, -2.87159, 0.0)
 metadata/reach = 15
 
-[node name="blind_04" parent="Details" instance=ExtResource("p44")]
+[node name="blind_04" parent="Details" instance_placeholder="res://assets/last_service/atrium_blind.glb"]
 position = Vector3(3.0, 2.536, 26.79)
 
-[node name="atrium_drawers_0140" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0140" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(0.881, 0.0, 22.919)
 
-[node name="atrium_stacks_0141" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0141" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(5.127, 0.0, 22.882)
 
-[node name="atrium_clock_0142" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0142" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(0.986, 1.943, 22.661)
 
-[node name="atrium_light_office_0143" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0143" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(9.0, 3.38, 24.75)
 metadata/reach = 31
 
-[node name="atrium_grille_0144" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0144" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(7.596, 3.38, 26.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0145" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0145" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(7.56, 3.38, 23.036)
 metadata/reach = 14
 
-[node name="check_seat_0146" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0146" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(8.853, 0.0, 25.467)
 rotation = Vector3(-0.0, 0.22092, 0.0)
 
-[node name="atrium_lamp_0147" parent="Details" instance=ExtResource("p40")]
+[node name="atrium_lamp_0147" parent="Details" instance_placeholder="res://assets/last_service/atrium_lamp.glb"]
 position = Vector3(7.638, 0.896, 26.367)
 rotation = Vector3(-0.0, 0.361, 0.0)
 
-[node name="atrium_binders_0148" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0148" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(10.578, 0.897, 26.351)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_phone_0149" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0149" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(10.032, 0.896, 26.341)
 rotation = Vector3(-0.0, -2.87159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_blotter_0150" parent="Details" instance=ExtResource("p39")]
+[node name="atrium_blotter_0150" parent="Details" instance_placeholder="res://assets/last_service/atrium_blotter.glb"]
 position = Vector3(9.094, 1.063, 27.193)
 metadata/reach = 15
 
-[node name="check_die_0151" parent="Details" instance=ExtResource("p45")]
+[node name="check_die_0151" parent="Details" instance_placeholder="res://assets/last_service/check_die.glb"]
 position = Vector3(8.32, 1.131, 27.189)
 rotation = Vector3(-0.0, 0.019, 0.0)
 
-[node name="atrium_drawers_0152" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0152" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(6.881, 0.0, 22.919)
 
-[node name="atrium_stacks_0153" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0153" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(11.127, 0.0, 22.882)
 
-[node name="atrium_clock_0154" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0154" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(6.986, 1.943, 22.661)
 
-[node name="atrium_cart_0155" parent="Details" instance=ExtResource("p21")]
+[node name="atrium_cart_0155" parent="Details" instance_placeholder="res://assets/last_service/atrium_cart.glb"]
 position = Vector3(6.53, 0.0, 24.678)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_light_office_0156" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0156" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(15.0, 3.38, 24.75)
 metadata/reach = 31
 
-[node name="atrium_grille_0157" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0157" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(13.596, 3.38, 26.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0158" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0158" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(13.56, 3.38, 23.036)
 metadata/reach = 14
 
-[node name="check_seat_0159" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0159" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(14.853, 0.0, 25.467)
 rotation = Vector3(-0.0, 0.1843, 0.0)
 
-[node name="atrium_lamp_0160" parent="Details" instance=ExtResource("p40")]
+[node name="atrium_lamp_0160" parent="Details" instance_placeholder="res://assets/last_service/atrium_lamp.glb"]
 position = Vector3(13.638, 0.896, 26.367)
 rotation = Vector3(-0.0, 0.361, 0.0)
 
-[node name="atrium_binders_0161" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0161" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(16.578, 0.897, 26.351)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_phone_0162" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0162" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(16.032, 0.896, 26.341)
 rotation = Vector3(-0.0, -2.87159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_tray_0163" parent="Details" instance=ExtResource("p32")]
+[node name="atrium_tray_0163" parent="Details" instance_placeholder="res://assets/last_service/atrium_tray.glb"]
 position = Vector3(14.166, 0.898, 26.354)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_drawers_0164" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0164" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(12.881, 0.0, 22.919)
 
-[node name="atrium_stacks_0165" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0165" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(17.127, 0.0, 22.882)
 
-[node name="atrium_clock_0166" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0166" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(12.986, 1.943, 22.661)
 
-[node name="atrium_light_office_0167" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0167" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(21.0, 3.38, 24.75)
 metadata/reach = 31
 
-[node name="atrium_grille_0168" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0168" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(19.596, 3.38, 26.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0169" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0169" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(19.56, 3.38, 23.036)
 metadata/reach = 14
 
-[node name="check_seat_0170" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0170" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(20.853, 0.0, 25.467)
 rotation = Vector3(0.0, -0.21847, 0.0)
 
-[node name="atrium_lamp_0171" parent="Details" instance=ExtResource("p40")]
+[node name="atrium_lamp_0171" parent="Details" instance_placeholder="res://assets/last_service/atrium_lamp.glb"]
 position = Vector3(19.638, 0.896, 26.367)
 rotation = Vector3(-0.0, 0.361, 0.0)
 
-[node name="atrium_binders_0172" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0172" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(22.578, 0.897, 26.351)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_phone_0173" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0173" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(22.032, 0.896, 26.341)
 rotation = Vector3(-0.0, -2.87159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_tray_0174" parent="Details" instance=ExtResource("p32")]
+[node name="atrium_tray_0174" parent="Details" instance_placeholder="res://assets/last_service/atrium_tray.glb"]
 position = Vector3(20.166, 0.898, 26.354)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_drawers_0175" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0175" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(18.881, 0.0, 22.919)
 
-[node name="atrium_stacks_0176" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0176" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(23.127, 0.0, 22.882)
 
-[node name="atrium_clock_0177" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0177" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(18.986, 1.943, 22.661)
 
-[node name="atrium_cart_0178" parent="Details" instance=ExtResource("p21")]
+[node name="atrium_cart_0178" parent="Details" instance_placeholder="res://assets/last_service/atrium_cart.glb"]
 position = Vector3(18.53, 0.0, 24.678)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_light_brass_0179" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0179" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(2.4, 3.38, 30.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0180" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0180" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(7.2, 3.38, 30.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0181" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0181" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(12.0, 3.38, 30.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0182" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0182" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(16.8, 3.38, 30.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0183" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0183" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(21.6, 3.38, 30.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0184" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0184" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(2.128, 3.38, 32.366)
 metadata/reach = 17
 
-[node name="atrium_grille_0185" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0185" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(10.128, 3.38, 32.366)
 metadata/reach = 17
 
-[node name="atrium_grille_0186" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0186" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(18.128, 3.38, 32.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0187" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0187" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(6.24, 3.38, 27.536)
 metadata/reach = 14
 
-[node name="atrium_bench_0188" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0188" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(3.0, 0.0, 32.284)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_bench_0189" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0189" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(9.0, 0.0, 32.284)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_bench_0190" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0190" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(15.0, 0.0, 32.284)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="comparison" parent="Details" instance=ExtResource("p48")]
+[node name="comparison" parent="Details" instance_placeholder="res://assets/last_service/check_index.glb"]
 position = Vector3(21.0, 0.0, 32.12)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="index_0" parent="Details" instance=ExtResource("p49")]
+[node name="index_0" parent="Details" instance_placeholder="res://assets/last_service/check_drawer.glb"]
 position = Vector3(21.8955, 1.131, 32.088)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="index_1" parent="Details" instance=ExtResource("p49")]
+[node name="index_1" parent="Details" instance_placeholder="res://assets/last_service/check_drawer.glb"]
 position = Vector3(21.2985, 0.84, 32.088)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="index_2" parent="Details" instance=ExtResource("p49")]
+[node name="index_2" parent="Details" instance_placeholder="res://assets/last_service/check_drawer.glb"]
 position = Vector3(20.7015, 0.549, 32.088)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="index_3" parent="Details" instance=ExtResource("p49")]
+[node name="index_3" parent="Details" instance_placeholder="res://assets/last_service/check_drawer.glb"]
 position = Vector3(20.1045, 0.258, 32.088)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_urn_0196" parent="Details" instance=ExtResource("p50")]
+[node name="atrium_urn_0196" parent="Details" instance_placeholder="res://assets/last_service/atrium_urn.glb"]
 position = Vector3(0.712, 0.0, 32.434)
 
-[node name="atrium_bin_0197" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0197" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(22.894, 0.0, 32.41)
 metadata/reach = 15
 
-[node name="atrium_camera_0198" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0198" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(0.147, 2.621, 29.327)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_camera_0199" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0199" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(23.883, 2.74, 31.097)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_print_2_0200" parent="Details" instance=ExtResource("p51")]
+[node name="atrium_print_2_0200" parent="Details" instance_placeholder="res://assets/last_service/atrium_print_2.glb"]
 position = Vector3(20.938, 2.34, 32.856)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 scale = Vector3(0.858, 0.858, 0.858)
 
-[node name="atrium_print_1_0201" parent="Details" instance=ExtResource("p52")]
+[node name="atrium_print_1_0201" parent="Details" instance_placeholder="res://assets/last_service/atrium_print_1.glb"]
 position = Vector3(3.313, 1.958, 32.856)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_clock_0202" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0202" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(8.969, 2.34, 32.853)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="check_issuer_0203" parent="Details" instance=ExtResource("p53")]
+[node name="check_issuer_0203" parent="Details" instance_placeholder="res://assets/last_service/check_issuer.glb"]
 position = Vector3(0.613, 0.0, 30.336)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_light_office_0204" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0204" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(27.0, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_grille_0205" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0205" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(25.596, 3.38, 11.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0206" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0206" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(25.56, 3.38, 9.536)
 metadata/reach = 14
 
-[node name="atrium_light_office_0207" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0207" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(32.0, 3.38, 2.25)
 metadata/reach = 31
 
-[node name="atrium_light_office_0208" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0208" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(32.0, 3.38, 6.75)
 metadata/reach = 31
 
-[node name="atrium_light_office_0209" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0209" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(36.0, 3.38, 2.25)
 metadata/reach = 31
 
-[node name="atrium_light_office_0210" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0210" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(36.0, 3.38, 6.75)
 metadata/reach = 31
 
-[node name="atrium_light_office_0211" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0211" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(40.0, 3.38, 2.25)
 metadata/reach = 31
 
-[node name="atrium_light_office_0212" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0212" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(40.0, 3.38, 6.75)
 metadata/reach = 31
 
-[node name="atrium_grille_0213" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0213" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(33.192, 3.38, 8.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0214" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0214" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(33.12, 3.38, 0.536)
 metadata/reach = 14
 
-[node name="check_seat_0215" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0215" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(34.137, 0.0, 3.113)
 rotation = Vector3(-0.0, 2.97444, 0.0)
 
-[node name="atrium_channel_0_0216" parent="Details" instance=ExtResource("p54")]
+[node name="atrium_channel_0_0216" parent="Details" instance_placeholder="res://assets/last_service/atrium_channel_0.glb"]
 position = Vector3(34.137, 0.904, 1.883)
 
-[node name="atrium_binders_0217" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0217" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(33.586, 0.906, 1.839)
 metadata/reach = 15
 
-[node name="check_seat_0218" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0218" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(35.994, 0.0, 3.113)
 rotation = Vector3(-0.0, 2.86054, 0.0)
 
-[node name="atrium_phone_0219" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0219" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(35.443, 0.906, 1.839)
 metadata/reach = 15
 
-[node name="check_seat_0220" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0220" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(37.851, 0.0, 3.113)
 rotation = Vector3(-0.0, -3.05982, 0.0)
 
-[node name="atrium_channel_7_0221" parent="Details" instance=ExtResource("p55")]
+[node name="atrium_channel_7_0221" parent="Details" instance_placeholder="res://assets/last_service/atrium_channel_7.glb"]
 position = Vector3(37.851, 0.904, 1.883)
 
-[node name="atrium_binders_0222" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0222" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(37.3, 0.906, 1.839)
 metadata/reach = 15
 
-[node name="atrium_cup_0223" parent="Details" instance=ExtResource("p56")]
+[node name="atrium_cup_0223" parent="Details" instance_placeholder="res://assets/last_service/atrium_cup.glb"]
 position = Vector3(35.511, 0.903, 2.343)
 metadata/reach = 15
 
-[node name="atrium_lamp_0224" parent="Details" instance=ExtResource("p40")]
+[node name="atrium_lamp_0224" parent="Details" instance_placeholder="res://assets/last_service/atrium_lamp.glb"]
 position = Vector3(38.491, 0.903, 1.934)
 
-[node name="atrium_terminal_0225" parent="Details" instance=ExtResource("p57")]
+[node name="atrium_terminal_0225" parent="Details" instance_placeholder="res://assets/last_service/atrium_terminal.glb"]
 position = Vector3(36.014, 1.269, 1.845)
 
-[node name="check_recordings_0226" parent="Details" instance=ExtResource("p58")]
+[node name="check_recordings_0226" parent="Details" instance_placeholder="res://assets/last_service/check_recordings.glb"]
 position = Vector3(30.193, 1.655, 2.593)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_locker_0227" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0227" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(41.222, 0.0, 1.7775)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_locker_0228" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0228" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(41.222, 0.0, 3.0105)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_bin_0229" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0229" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(30.617, 0.0, 5.173)
 metadata/reach = 15
 
-[node name="check_bureau_0230" parent="Details" instance=ExtResource("p37")]
+[node name="check_bureau_0230" parent="Details" instance_placeholder="res://assets/last_service/check_bureau.glb"]
 position = Vector3(31.533, 0.0, 6.843)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="check_seat_0231" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0231" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(32.55098, 0.0, 6.779)
 rotation = Vector3(-0.0, -1.57382, 0.0)
 
-[node name="atrium_angle_0232" parent="Details" instance=ExtResource("p60")]
+[node name="atrium_angle_0232" parent="Details" instance_placeholder="res://assets/last_service/atrium_angle.glb"]
 position = Vector3(31.313, 0.883, 7.519)
 rotation = Vector3(-0.0, 1.6158, 0.0)
 
-[node name="atrium_folders_0233" parent="Details" instance=ExtResource("p61")]
+[node name="atrium_folders_0233" parent="Details" instance_placeholder="res://assets/last_service/atrium_folders.glb"]
 position = Vector3(31.722, 0.879, 6.259)
 rotation = Vector3(-0.0, 1.3708, 0.0)
 metadata/reach = 15
 
-[node name="atrium_cup_0234" parent="Details" instance=ExtResource("p56")]
+[node name="atrium_cup_0234" parent="Details" instance_placeholder="res://assets/last_service/atrium_cup.glb"]
 position = Vector3(31.207, 0.883, 6.8)
 rotation = Vector3(-0.0, 1.6908, 0.0)
 metadata/reach = 15
 
-[node name="check_settee_0235" parent="Details" instance=ExtResource("p62")]
+[node name="check_settee_0235" parent="Details" instance_placeholder="res://assets/last_service/check_settee.glb"]
 position = Vector3(38.961, 0.0, 8.26)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="check_cushion_0236" parent="Details" instance=ExtResource("p63")]
+[node name="check_cushion_0236" parent="Details" instance_placeholder="res://assets/last_service/check_cushion.glb"]
 position = Vector3(38.961, 0.306, 8.141)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_clock_0237" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0237" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(36.13, 2.981, 0.157)
 
-[node name="atrium_camera_0238" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0238" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(41.765, 2.711, 7.314)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_light_office_0239" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0239" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(45.0, 3.38, 2.25)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0240" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0240" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(45.0, 3.38, 6.75)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0241" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0241" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(47.366, 3.38, 6.606)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0242" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0242" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(42.536, 3.38, 6.66)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="check_relay_0243" parent="Details" instance=ExtResource("p64")]
+[node name="check_relay_0243" parent="Details" instance_placeholder="res://assets/last_service/check_relay.glb"]
 position = Vector3(42.417, 0.0, 2.141)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 scale = Vector3(0.951, 0.956, 0.976)
 
-[node name="check_relay_0244" parent="Details" instance=ExtResource("p64")]
+[node name="check_relay_0244" parent="Details" instance_placeholder="res://assets/last_service/check_relay.glb"]
 position = Vector3(42.417, 0.0, 5.005)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 scale = Vector3(0.951, 0.956, 0.976)
 
-[node name="check_relay_0245" parent="Details" instance=ExtResource("p64")]
+[node name="check_relay_0245" parent="Details" instance_placeholder="res://assets/last_service/check_relay.glb"]
 position = Vector3(47.583, 0.0, 2.141)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 scale = Vector3(0.951, 0.956, 0.976)
 
-[node name="check_relay_0246" parent="Details" instance=ExtResource("p64")]
+[node name="check_relay_0246" parent="Details" instance_placeholder="res://assets/last_service/check_relay.glb"]
 position = Vector3(47.583, 0.0, 5.005)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 scale = Vector3(0.951, 0.956, 0.976)
 
-[node name="check_bulkhead_0247" parent="Details" instance=ExtResource("p12")]
+[node name="check_bulkhead_0247" parent="Details" instance_placeholder="res://assets/last_service/check_bulkhead.glb"]
 position = Vector3(45.0, 2.478, 0.122)
 
-[node name="atrium_extinguisher_0248" parent="Details" instance=ExtResource("p65")]
+[node name="atrium_extinguisher_0248" parent="Details" instance_placeholder="res://assets/last_service/atrium_extinguisher.glb"]
 position = Vector3(42.65, 0.0, 8.268)
 
-[node name="atrium_light_closed_0249" parent="Details" instance=ExtResource("p66")]
+[node name="atrium_light_closed_0249" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_closed.glb"]
 position = Vector3(51.0, 3.38, 2.25)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_light_closed_0250" parent="Details" instance=ExtResource("p66")]
+[node name="atrium_light_closed_0250" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_closed.glb"]
 position = Vector3(51.0, 3.38, 6.75)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0251" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0251" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(53.366, 3.38, 6.606)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0252" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0252" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(48.536, 3.38, 6.66)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="atrium_stall_0253" parent="Details" instance=ExtResource("p67")]
+[node name="atrium_stall_0253" parent="Details" instance_placeholder="res://assets/last_service/atrium_stall.glb"]
 position = Vector3(49.38, 0.0, 0.685)
 
-[node name="atrium_stall_0254" parent="Details" instance=ExtResource("p67")]
+[node name="atrium_stall_0254" parent="Details" instance_placeholder="res://assets/last_service/atrium_stall.glb"]
 position = Vector3(51.0, 0.0, 0.685)
 
-[node name="atrium_stall_0255" parent="Details" instance=ExtResource("p67")]
+[node name="atrium_stall_0255" parent="Details" instance_placeholder="res://assets/last_service/atrium_stall.glb"]
 position = Vector3(52.62, 0.0, 0.685)
 
-[node name="atrium_basin_0256" parent="Details" instance=ExtResource("p68")]
+[node name="atrium_basin_0256" parent="Details" instance_placeholder="res://assets/last_service/atrium_basin.glb"]
 position = Vector3(48.154, 0.0, 4.356)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_basin_0257" parent="Details" instance=ExtResource("p68")]
+[node name="atrium_basin_0257" parent="Details" instance_placeholder="res://assets/last_service/atrium_basin.glb"]
 position = Vector3(48.154, 0.0, 5.677)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_bin_0258" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0258" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(48.478, 0.0, 6.834)
 metadata/reach = 15
 
-[node name="atrium_cart_0259" parent="Details" instance=ExtResource("p21")]
+[node name="atrium_cart_0259" parent="Details" instance_placeholder="res://assets/last_service/atrium_cart.glb"]
 position = Vector3(53.477, 0.0, 5.449)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_grille_0260" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0260" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(51.0, 3.304, 1.147)
 
-[node name="atrium_light_office_0261" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0261" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(32.4, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_light_office_0262" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0262" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(37.2, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_light_office_0263" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0263" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(42.0, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_light_office_0264" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0264" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(46.8, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_light_office_0265" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0265" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(51.6, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_grille_0266" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0266" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(32.128, 3.38, 11.366)
 metadata/reach = 17
 
-[node name="atrium_grille_0267" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0267" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(40.128, 3.38, 11.366)
 metadata/reach = 17
 
-[node name="atrium_grille_0268" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0268" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(48.128, 3.38, 11.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0269" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0269" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(36.24, 3.38, 9.536)
 metadata/reach = 14
 
-[node name="atrium_hydrant_0270" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_hydrant_0270" parent="Details" instance_placeholder="res://assets/last_service/atrium_hydrant.glb"]
 position = Vector3(31.029, 0.0, 9.192)
 
-[node name="atrium_camera_0271" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0271" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(39.17, 2.516, 9.146)
 
-[node name="atrium_clock_0272" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0272" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(46.845, 2.026, 11.813)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_light_office_0273" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0273" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(32.125, 3.38, 15.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0274" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0274" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(36.375, 3.38, 15.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0275" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0275" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(32.261, 3.38, 17.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0276" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0276" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(32.21, 3.38, 12.536)
 metadata/reach = 14
 
-[node name="isolation_cot" parent="Details" instance=ExtResource("p69")]
+[node name="isolation_cot" parent="Details" instance_placeholder="res://assets/last_service/check_patient_bed.glb"]
 position = Vector3(31.93, 0.0, 13.874)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="check_quilt_0278" parent="Details" instance=ExtResource("p70")]
+[node name="check_quilt_0278" parent="Details" instance_placeholder="res://assets/last_service/check_quilt.glb"]
 position = Vector3(31.93, 0.0, 13.874)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_camera_0279" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0279" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(30.173, 2.714, 16.874)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_double_0280" parent="Details" instance=ExtResource("p71")]
+[node name="atrium_double_0280" parent="Details" instance_placeholder="res://assets/last_service/atrium_double.glb"]
 position = Vector3(31.044, 0.0, 16.708)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_drawers_0281" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0281" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(36.712, 0.0, 12.746)
 
-[node name="atrium_bench_0282" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0282" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(36.457, 0.0, 17.467)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_bin_0283" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0283" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(37.997, 0.0, 16.737)
 metadata/reach = 15
 
-[node name="atrium_light_office_0284" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0284" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(41.75, 3.38, 15.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0285" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0285" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(40.229, 3.38, 17.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0286" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0286" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(40.19, 3.38, 12.536)
 metadata/reach = 14
 
-[node name="check_bureau_0287" parent="Details" instance=ExtResource("p37")]
+[node name="check_bureau_0287" parent="Details" instance_placeholder="res://assets/last_service/check_bureau.glb"]
 position = Vector3(41.681, 0.0, 16.734)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="check_seat_0288" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0288" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(41.617, 0.0, 15.72963)
 rotation = Vector3(-0.0, 0.07745, 0.0)
 
-[node name="atrium_monitor_0289" parent="Details" instance=ExtResource("p72")]
+[node name="atrium_monitor_0289" parent="Details" instance_placeholder="res://assets/last_service/atrium_monitor.glb"]
 position = Vector3(41.818, 0.881, 16.877)
 rotation = Vector3(-0.0, 3.09559, 0.0)
 
-[node name="atrium_phone_0290" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0290" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(41.017, 0.881, 16.547)
 rotation = Vector3(-0.0, 2.85159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_binders_0291" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0291" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(41.099, 0.883, 17.029)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_cup_0292" parent="Details" instance=ExtResource("p56")]
+[node name="atrium_cup_0292" parent="Details" instance_placeholder="res://assets/last_service/atrium_cup.glb"]
 position = Vector3(41.406, 0.882, 16.447)
 rotation = Vector3(-0.0, -3.05459, 0.0)
 metadata/reach = 15
 
-[node name="check_seat_0293" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0293" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(39.604, 0.0, 14.26)
 rotation = Vector3(-0.0, 1.2408, 0.0)
 
-[node name="atrium_drawers_0294" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0294" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(39.753, 0.0, 12.642)
 
-[node name="atrium_cart_0295" parent="Details" instance=ExtResource("p21")]
+[node name="atrium_cart_0295" parent="Details" instance_placeholder="res://assets/last_service/atrium_cart.glb"]
 position = Vector3(44.064, 0.0, 13.34)
 rotation = Vector3(0.0, -0.431, 0.0)
 
-[node name="atrium_clock_0296" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0296" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(44.873, 2.786, 16.598)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 scale = Vector3(0.715, 0.715, 0.715)
 
-[node name="atrium_camera_0297" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0297" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(44.856, 2.474, 17.397)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_light_office_0298" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0298" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(48.0, 3.38, 15.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0299" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0299" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(46.596, 3.38, 17.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0300" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0300" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(46.56, 3.38, 12.536)
 metadata/reach = 14
 
-[node name="check_seat_0301" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0301" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(46.565, 0.0, 15.186)
 rotation = Vector3(-0.0, 1.7258, 0.0)
 
-[node name="check_seat_0302" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0302" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(48.947, 0.0, 15.047)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_phone_0303" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0303" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(47.619, 0.787, 14.414)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 15
 
-[node name="atrium_drawers_0304" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0304" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(50.408, 0.0, 13.337)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_camera_0305" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0305" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(50.832, 2.561, 16.824)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="check_bulkhead_0306" parent="Details" instance=ExtResource("p12")]
+[node name="check_bulkhead_0306" parent="Details" instance_placeholder="res://assets/last_service/check_bulkhead.glb"]
 position = Vector3(47.794, 2.934, 12.174)
 
-[node name="atrium_light_office_0307" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0307" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(52.5, 3.38, 15.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0308" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0308" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(53.366, 3.38, 16.404)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0309" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0309" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(51.536, 3.38, 16.44)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="atrium_camera_0310" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0310" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(51.195, 2.672, 15.369)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_light_brass_0311" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0311" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(27.0, 3.38, 28.5)
 metadata/reach = 31
 
-[node name="atrium_grille_0312" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0312" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(25.596, 3.38, 29.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0313" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0313" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(25.56, 3.38, 27.536)
 metadata/reach = 14
 
-[node name="atrium_light_brass_0314" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0314" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(32.4, 3.38, 20.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0315" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0315" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(32.4, 3.38, 24.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0316" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0316" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(32.4, 3.38, 28.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0317" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0317" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(37.2, 3.38, 20.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0318" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0318" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(37.2, 3.38, 24.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0319" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0319" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(37.2, 3.38, 28.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0320" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0320" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(46.8, 3.38, 20.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0321" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0321" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(46.8, 3.38, 24.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0322" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0322" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(46.8, 3.38, 28.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0323" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0323" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(51.6, 3.38, 20.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0324" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0324" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(51.6, 3.38, 24.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0325" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0325" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(51.6, 3.38, 28.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0326" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0326" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(32.128, 3.38, 29.366)
 metadata/reach = 17
 
-[node name="atrium_grille_0327" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0327" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(40.128, 3.38, 29.366)
 metadata/reach = 17
 
-[node name="atrium_grille_0328" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0328" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(48.128, 3.38, 29.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0329" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0329" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(36.24, 3.38, 18.536)
 metadata/reach = 14
 
-[node name="atrium_binders_0330" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0330" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(43.84626, 0.936, 25.48726)
 rotation = Vector3(-0.0, -2.35619, 0.0)
 metadata/reach = 15
 
-[node name="atrium_camera_0331" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0331" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(44.09445, 2.288, 25.73545)
 rotation = Vector3(-0.0, 0.7854, 0.0)
 scale = Vector3(0.869, 0.869, 0.869)
 
-[node name="atrium_camera_0332" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0332" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(44.09445, 2.288, 21.54655)
 rotation = Vector3(-0.0, 2.35619, 0.0)
 scale = Vector3(0.869, 0.869, 0.869)
 
-[node name="atrium_tray_0333" parent="Details" instance=ExtResource("p32")]
+[node name="atrium_tray_0333" parent="Details" instance_placeholder="res://assets/last_service/atrium_tray.glb"]
 position = Vector3(39.77827, 0.936, 22.14476)
 rotation = Vector3(-0.0, 0.7854, 0.0)
 metadata/reach = 15
 
-[node name="atrium_camera_0334" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0334" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(39.90555, 2.288, 21.54655)
 rotation = Vector3(-0.0, -2.35619, 0.0)
 scale = Vector3(0.869, 0.869, 0.869)
 
-[node name="atrium_camera_0335" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0335" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(39.90555, 2.288, 25.73545)
 rotation = Vector3(0.0, -0.7854, 0.0)
 scale = Vector3(0.869, 0.869, 0.869)
 
-[node name="atrium_monitor_0336" parent="Details" instance=ExtResource("p72")]
+[node name="atrium_monitor_0336" parent="Details" instance_placeholder="res://assets/last_service/atrium_monitor.glb"]
 position = Vector3(40.244, 0.81, 23.57)
 rotation = Vector3(-0.0, 1.6668, 0.0)
 
-[node name="check_seat_0337" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0337" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(41.144, 0.0, 23.747)
 rotation = Vector3(-0.0, -1.7068, 0.0)
 
-[node name="atrium_phone_0338" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0338" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(40.536, 0.811, 23.054)
 rotation = Vector3(-0.0, 1.5968, 0.0)
 metadata/reach = 15
 
-[node name="atrium_cup_0339" parent="Details" instance=ExtResource("p56")]
+[node name="atrium_cup_0339" parent="Details" instance_placeholder="res://assets/last_service/atrium_cup.glb"]
 position = Vector3(40.259, 0.812, 24.163)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 15
 
-[node name="atrium_monitor_0340" parent="Details" instance=ExtResource("p72")]
+[node name="atrium_monitor_0340" parent="Details" instance_placeholder="res://assets/last_service/atrium_monitor.glb"]
 position = Vector3(43.756, 0.81, 23.712)
 rotation = Vector3(0.0, -1.4748, 0.0)
 
-[node name="watch_chair" parent="Details" instance=ExtResource("p38")]
+[node name="watch_chair" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(42.856, 0.0, 23.535)
 rotation = Vector3(-0.0, 1.7068, 0.0)
 
-[node name="atrium_phone_0342" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0342" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(43.464, 0.811, 24.228)
 rotation = Vector3(0.0, -1.5448, 0.0)
 metadata/reach = 15
 
-[node name="atrium_cup_0343" parent="Details" instance=ExtResource("p56")]
+[node name="atrium_cup_0343" parent="Details" instance_placeholder="res://assets/last_service/atrium_cup.glb"]
 position = Vector3(43.741, 0.812, 23.119)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 metadata/reach = 15
 
-[node name="atrium_light_brass_0344" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0344" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(42.0, 3.38, 23.641)
 
-[node name="atrium_bench_0345" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0345" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(31.117, 0.0, 21.633)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_bench_0346" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0346" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(31.117, 0.0, 24.411)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_urn_0347" parent="Details" instance=ExtResource("p50")]
+[node name="atrium_urn_0347" parent="Details" instance_placeholder="res://assets/last_service/atrium_urn.glb"]
 position = Vector3(31.117, 0.0, 26.354)
 
-[node name="atrium_bin_0348" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0348" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(31.117, 0.0, 19.668)
 metadata/reach = 15
 
-[node name="atrium_bench_0349" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0349" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(52.928, 0.0, 21.633)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_bench_0350" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0350" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(52.928, 0.0, 24.411)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_urn_0351" parent="Details" instance=ExtResource("p50")]
+[node name="atrium_urn_0351" parent="Details" instance_placeholder="res://assets/last_service/atrium_urn.glb"]
 position = Vector3(52.928, 0.0, 26.354)
 
-[node name="atrium_bin_0352" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0352" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(52.928, 0.0, 19.668)
 metadata/reach = 15
 
-[node name="atrium_print_1_0353" parent="Details" instance=ExtResource("p52")]
+[node name="atrium_print_1_0353" parent="Details" instance_placeholder="res://assets/last_service/atrium_print_1.glb"]
 position = Vector3(53.873, 1.991, 22.477)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 scale = Vector3(0.983, 0.983, 0.983)
 
-[node name="atrium_clock_0354" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0354" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(42.0, 2.94, 18.172)
 scale = Vector3(0.832, 0.832, 0.832)
 
-[node name="atrium_hydrant_0355" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_hydrant_0355" parent="Details" instance_placeholder="res://assets/last_service/atrium_hydrant.glb"]
 position = Vector3(28.041, 0.0, 27.114)
 
-[node name="atrium_camera_0356" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0356" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(24.955, 2.643, 29.874)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_camera_0357" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0357" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(56.0, 2.677, 27.123)
 
-[node name="atrium_light_office_0358" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0358" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(33.0, 3.38, 32.25)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0359" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0359" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(33.0, 3.38, 36.75)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0360" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0360" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(35.366, 3.38, 36.606)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0361" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0361" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(30.536, 3.38, 36.66)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="check_seat_0362" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0362" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(32.853, 0.0, 37.467)
 rotation = Vector3(-0.0, 0.06023, 0.0)
 
-[node name="atrium_lamp_0363" parent="Details" instance=ExtResource("p40")]
+[node name="atrium_lamp_0363" parent="Details" instance_placeholder="res://assets/last_service/atrium_lamp.glb"]
 position = Vector3(31.638, 0.896, 38.367)
 rotation = Vector3(-0.0, 0.361, 0.0)
 
-[node name="atrium_binders_0364" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0364" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(34.578, 0.897, 38.351)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_phone_0365" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0365" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(34.032, 0.896, 38.341)
 rotation = Vector3(-0.0, -2.87159, 0.0)
 metadata/reach = 15
 
-[node name="registration_tray" parent="Details" instance=ExtResource("p73")]
+[node name="registration_tray" parent="Details" instance_placeholder="res://assets/last_service/check_tray.glb"]
 position = Vector3(33.0, 1.084, 39.051)
 
-[node name="registration_receipt" parent="Details" instance=ExtResource("p74")]
+[node name="registration_receipt" parent="Details" instance_placeholder="res://assets/last_service/check_receipt.glb"]
 position = Vector3(33.0, 0.733, 39.409)
 
-[node name="tape_0_cassette" parent="Details" instance=ExtResource("p33")]
+[node name="tape_0_cassette" parent="Details" instance_placeholder="res://assets/last_service/atrium_reel.glb"]
 position = Vector3(34.167, 1.026, 39.242)
 rotation = Vector3(0.0, -0.137, 0.0)
 metadata/reach = 15
 
-[node name="atrium_channel_0_0369" parent="Details" instance=ExtResource("p54")]
+[node name="atrium_channel_0_0369" parent="Details" instance_placeholder="res://assets/last_service/atrium_channel_0.glb"]
 position = Vector3(32.378, 0.897, 38.257)
 rotation = Vector3(-0.0, 2.92259, 0.0)
 scale = Vector3(0.746, 0.746, 0.746)
 
-[node name="check_bureau_0370" parent="Details" instance=ExtResource("p37")]
+[node name="check_bureau_0370" parent="Details" instance_placeholder="res://assets/last_service/check_bureau.glb"]
 position = Vector3(32.511, 0.0, 34.471)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="check_seat_0371" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0371" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(31.46242, 0.0, 34.535)
 rotation = Vector3(-0.0, 1.65187, 0.0)
 
-[node name="atrium_type_0372" parent="Details" instance=ExtResource("p75")]
+[node name="atrium_type_0372" parent="Details" instance_placeholder="res://assets/last_service/atrium_type.glb"]
 position = Vector3(32.654, 0.881, 34.334)
 rotation = Vector3(-0.0, -1.6168, 0.0)
 
-[node name="atrium_phone_0373" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0373" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(32.324, 0.881, 35.135)
 rotation = Vector3(-0.0, -1.8608, 0.0)
 metadata/reach = 15
 
-[node name="atrium_binders_0374" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0374" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(32.806, 0.883, 35.053)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 metadata/reach = 15
 
-[node name="atrium_tray_0375" parent="Details" instance=ExtResource("p32")]
+[node name="atrium_tray_0375" parent="Details" instance_placeholder="res://assets/last_service/atrium_tray.glb"]
 position = Vector3(32.76, 0.882, 33.862)
 rotation = Vector3(0.0, -1.4308, 0.0)
 metadata/reach = 15
 
-[node name="atrium_drawers_0376" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0376" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(33.797, 0.0, 30.521)
 
-[node name="atrium_drawers_0377" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0377" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(35.027, 0.0, 30.521)
 
-[node name="atrium_print_2_0378" parent="Details" instance=ExtResource("p51")]
+[node name="atrium_print_2_0378" parent="Details" instance_placeholder="res://assets/last_service/atrium_print_2.glb"]
 position = Vector3(30.14, 2.015, 35.719)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_clock_0379" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0379" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(33.199, 2.213, 30.129)
 
-[node name="atrium_cart_0380" parent="Details" instance=ExtResource("p21")]
+[node name="atrium_cart_0380" parent="Details" instance_placeholder="res://assets/last_service/atrium_cart.glb"]
 position = Vector3(34.78, 0.0, 31.952)
 rotation = Vector3(0.0, -0.197, 0.0)
 
-[node name="atrium_light_closed_0381" parent="Details" instance=ExtResource("p66")]
+[node name="atrium_light_closed_0381" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_closed.glb"]
 position = Vector3(38.0, 3.38, 32.25)
 metadata/reach = 31
 
-[node name="atrium_light_closed_0382" parent="Details" instance=ExtResource("p66")]
+[node name="atrium_light_closed_0382" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_closed.glb"]
 position = Vector3(38.0, 3.38, 36.75)
 metadata/reach = 31
 
-[node name="atrium_grille_0383" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0383" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(35.894, 3.38, 35.866)
 metadata/reach = 17
 
-[node name="atrium_detector_0384" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0384" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(35.84, 3.38, 33.036)
 metadata/reach = 14
 
-[node name="atrium_camera_0385" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0385" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(36.291, 2.456, 38.031)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_light_closed_0386" parent="Details" instance=ExtResource("p66")]
+[node name="atrium_light_closed_0386" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_closed.glb"]
 position = Vector3(42.0, 3.38, 32.25)
 metadata/reach = 31
 
-[node name="atrium_light_closed_0387" parent="Details" instance=ExtResource("p66")]
+[node name="atrium_light_closed_0387" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_closed.glb"]
 position = Vector3(42.0, 3.38, 36.75)
 metadata/reach = 31
 
-[node name="atrium_grille_0388" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0388" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(39.894, 3.38, 35.866)
 metadata/reach = 17
 
-[node name="atrium_detector_0389" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0389" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(39.84, 3.38, 33.036)
 metadata/reach = 14
 
-[node name="atrium_monitor_0390" parent="Details" instance=ExtResource("p72")]
+[node name="atrium_monitor_0390" parent="Details" instance_placeholder="res://assets/last_service/atrium_monitor.glb"]
 position = Vector3(41.451, 0.824, 36.372)
 rotation = Vector3(-0.0, -3.03159, 0.0)
 
-[node name="check_seat_0391" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0391" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(41.444, 0.0, 35.322)
 rotation = Vector3(0.0, -0.12, 0.0)
 
-[node name="atrium_monitor_0392" parent="Details" instance=ExtResource("p72")]
+[node name="atrium_monitor_0392" parent="Details" instance_placeholder="res://assets/last_service/atrium_monitor.glb"]
 position = Vector3(42.549, 0.824, 36.372)
 rotation = Vector3(-0.0, 3.03159, 0.0)
 
-[node name="check_seat_0393" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0393" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(42.556, 0.0, 35.322)
 rotation = Vector3(-0.0, 0.12, 0.0)
 
-[node name="atrium_lamp_0394" parent="Details" instance=ExtResource("p40")]
+[node name="atrium_lamp_0394" parent="Details" instance_placeholder="res://assets/last_service/atrium_lamp.glb"]
 position = Vector3(42.011, 0.823, 36.548)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 scale = Vector3(0.894, 0.894, 0.894)
 
-[node name="atrium_cart_0395" parent="Details" instance=ExtResource("p21")]
+[node name="atrium_cart_0395" parent="Details" instance_placeholder="res://assets/last_service/atrium_cart.glb"]
 position = Vector3(43.411, 0.0, 31.837)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_light_closed_0396" parent="Details" instance=ExtResource("p66")]
+[node name="atrium_light_closed_0396" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_closed.glb"]
 position = Vector3(46.0, 3.38, 32.25)
 metadata/reach = 31
 
-[node name="atrium_light_closed_0397" parent="Details" instance=ExtResource("p66")]
+[node name="atrium_light_closed_0397" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_closed.glb"]
 position = Vector3(46.0, 3.38, 36.75)
 metadata/reach = 31
 
-[node name="atrium_grille_0398" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0398" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(43.894, 3.38, 35.866)
 metadata/reach = 17
 
-[node name="atrium_detector_0399" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0399" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(43.84, 3.38, 33.036)
 metadata/reach = 14
 
-[node name="atrium_camera_0400" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0400" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(47.709, 2.456, 30.969)
 
-[node name="atrium_light_office_0401" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0401" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(51.0, 3.38, 32.25)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0402" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0402" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(51.0, 3.38, 36.75)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0403" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0403" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(53.366, 3.38, 36.606)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0404" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0404" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(48.536, 3.38, 36.66)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="check_seat_0405" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0405" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(50.853, 0.0, 37.467)
 rotation = Vector3(0.0, -0.31428, 0.0)
 
-[node name="atrium_lamp_0406" parent="Details" instance=ExtResource("p40")]
+[node name="atrium_lamp_0406" parent="Details" instance_placeholder="res://assets/last_service/atrium_lamp.glb"]
 position = Vector3(49.638, 0.896, 38.367)
 rotation = Vector3(-0.0, 0.361, 0.0)
 
-[node name="atrium_binders_0407" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0407" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(52.578, 0.897, 38.351)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_phone_0408" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0408" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(52.032, 0.896, 38.341)
 rotation = Vector3(-0.0, -2.87159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_blotter_0409" parent="Details" instance=ExtResource("p39")]
+[node name="atrium_blotter_0409" parent="Details" instance_placeholder="res://assets/last_service/atrium_blotter.glb"]
 position = Vector3(51.984, 1.026, 39.191)
 scale = Vector3(0.887, 0.887, 0.887)
 metadata/reach = 15
 
-[node name="atrium_tray_0410" parent="Details" instance=ExtResource("p32")]
+[node name="atrium_tray_0410" parent="Details" instance_placeholder="res://assets/last_service/atrium_tray.glb"]
 position = Vector3(50.211, 0.896, 38.349)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_stacks_0411" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0411" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(49.218, 0.0, 30.414)
 
-[node name="atrium_stacks_0412" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0412" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(50.484, 0.0, 30.414)
 
-[node name="check_bureau_0413" parent="Details" instance=ExtResource("p37")]
+[node name="check_bureau_0413" parent="Details" instance_placeholder="res://assets/last_service/check_bureau.glb"]
 position = Vector3(50.623, 0.0, 34.611)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="check_seat_0414" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0414" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(51.72349, 0.0, 34.547)
 rotation = Vector3(-0.0, -1.65791, 0.0)
 
-[node name="atrium_angle_0415" parent="Details" instance=ExtResource("p60")]
+[node name="atrium_angle_0415" parent="Details" instance_placeholder="res://assets/last_service/atrium_angle.glb"]
 position = Vector3(50.403, 0.883, 35.287)
 rotation = Vector3(-0.0, 1.6158, 0.0)
 
-[node name="atrium_folders_0416" parent="Details" instance=ExtResource("p61")]
+[node name="atrium_folders_0416" parent="Details" instance_placeholder="res://assets/last_service/atrium_folders.glb"]
 position = Vector3(50.812, 0.879, 34.027)
 rotation = Vector3(-0.0, 1.3708, 0.0)
 metadata/reach = 15
 
-[node name="atrium_cup_0417" parent="Details" instance=ExtResource("p56")]
+[node name="atrium_cup_0417" parent="Details" instance_placeholder="res://assets/last_service/atrium_cup.glb"]
 position = Vector3(50.297, 0.883, 34.568)
 rotation = Vector3(-0.0, 1.6908, 0.0)
 metadata/reach = 15
 
-[node name="atrium_cart_0418" parent="Details" instance=ExtResource("p21")]
+[node name="atrium_cart_0418" parent="Details" instance_placeholder="res://assets/last_service/atrium_cart.glb"]
 position = Vector3(53.438, 0.0, 36.345)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_bin_0419" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0419" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(48.435, 0.0, 37.611)
 metadata/reach = 15
 
-[node name="door_reception_frame" parent="Details" instance=ExtResource("p76")]
+[node name="door_reception_frame" parent="Details" instance_placeholder="res://assets/last_service/check_gate.glb"]
 position = Vector3(38.0, 0.0, 30.0)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="door_entry_side_frame" parent="Details" instance=ExtResource("p76")]
+[node name="door_entry_side_frame" parent="Details" instance_placeholder="res://assets/last_service/check_gate.glb"]
 position = Vector3(46.0, 0.0, 30.0)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_light_closed_0422" parent="Details" instance=ExtResource("p66")]
+[node name="atrium_light_closed_0422" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_closed.glb"]
 position = Vector3(27.0, 3.38, 41.25)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_light_closed_0423" parent="Details" instance=ExtResource("p66")]
+[node name="atrium_light_closed_0423" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_closed.glb"]
 position = Vector3(27.0, 3.38, 45.75)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0424" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0424" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(29.366, 3.38, 45.606)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0425" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0425" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(24.536, 3.38, 45.66)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="atrium_stall_0426" parent="Details" instance=ExtResource("p67")]
+[node name="atrium_stall_0426" parent="Details" instance_placeholder="res://assets/last_service/atrium_stall.glb"]
 position = Vector3(25.38, 0.0, 39.685)
 
-[node name="atrium_stall_0427" parent="Details" instance=ExtResource("p67")]
+[node name="atrium_stall_0427" parent="Details" instance_placeholder="res://assets/last_service/atrium_stall.glb"]
 position = Vector3(27.0, 0.0, 39.685)
 
-[node name="atrium_stall_0428" parent="Details" instance=ExtResource("p67")]
+[node name="atrium_stall_0428" parent="Details" instance_placeholder="res://assets/last_service/atrium_stall.glb"]
 position = Vector3(28.62, 0.0, 39.685)
 
-[node name="atrium_basin_0429" parent="Details" instance=ExtResource("p68")]
+[node name="atrium_basin_0429" parent="Details" instance_placeholder="res://assets/last_service/atrium_basin.glb"]
 position = Vector3(24.154, 0.0, 43.356)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_basin_0430" parent="Details" instance=ExtResource("p68")]
+[node name="atrium_basin_0430" parent="Details" instance_placeholder="res://assets/last_service/atrium_basin.glb"]
 position = Vector3(24.154, 0.0, 44.677)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_bin_0431" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0431" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(24.478, 0.0, 45.834)
 metadata/reach = 15
 
-[node name="atrium_grille_0432" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0432" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(27.0, 3.304, 40.147)
 
-[node name="atrium_light_brass_0433" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0433" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(32.4, 3.38, 41.25)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0434" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0434" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(32.4, 3.38, 45.75)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0435" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0435" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(37.2, 3.38, 41.25)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0436" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0436" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(37.2, 3.38, 45.75)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0437" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0437" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(42.0, 3.38, 40.78)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0438" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0438" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(42.0, 3.38, 45.75)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0439" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0439" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(46.8, 3.38, 41.25)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0440" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0440" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(46.8, 3.38, 45.75)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0441" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0441" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(51.6, 3.38, 41.25)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0442" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0442" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(51.6, 3.38, 45.75)
 metadata/reach = 31
 
-[node name="atrium_grille_0443" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0443" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(32.128, 3.38, 47.366)
 metadata/reach = 17
 
-[node name="atrium_grille_0444" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0444" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(40.128, 3.38, 47.366)
 metadata/reach = 17
 
-[node name="atrium_grille_0445" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0445" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(48.128, 3.38, 47.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0446" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0446" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(36.24, 3.38, 39.536)
 metadata/reach = 14
 
-[node name="atrium_bench_0447" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0447" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(32.632, 0.0, 47.332)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_bench_0448" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0448" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(35.243, 0.0, 47.332)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_urn_0449" parent="Details" instance=ExtResource("p50")]
+[node name="atrium_urn_0449" parent="Details" instance_placeholder="res://assets/last_service/atrium_urn.glb"]
 position = Vector3(30.917, 0.0, 47.282)
 
-[node name="atrium_bin_0450" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0450" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(36.894, 0.0, 47.224)
 metadata/reach = 15
 
-[node name="atrium_bench_0451" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0451" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(51.843, 0.0, 47.339)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_urn_0452" parent="Details" instance=ExtResource("p50")]
+[node name="atrium_urn_0452" parent="Details" instance_placeholder="res://assets/last_service/atrium_urn.glb"]
 position = Vector3(53.598, 0.0, 47.282)
 
-[node name="junction_chart" parent="Details" instance=ExtResource("p77")]
+[node name="junction_chart" parent="Details" instance_placeholder="res://assets/last_service/check_cutaway.glb"]
 position = Vector3(47.595, 1.568, 47.814)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_camera_0454" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0454" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(45.313, 2.617, 47.56)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_camera_0455" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0455" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(30.145, 2.709, 40.116)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="night_photo" parent="Details" instance=ExtResource("p78")]
+[node name="night_photo" parent="Details" instance_placeholder="res://assets/last_service/atrium_print_0.glb"]
 position = Vector3(51.656, 1.996, 47.866)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 scale = Vector3(0.941, 0.941, 0.941)
 
-[node name="closing_bell" parent="Details" instance=ExtResource("p79")]
+[node name="closing_bell" parent="Details" instance_placeholder="res://assets/last_service/atrium_countdown.glb"]
 position = Vector3(30.173, 2.251, 42.048)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="check_issuer_0458" parent="Details" instance=ExtResource("p53")]
+[node name="check_issuer_0458" parent="Details" instance_placeholder="res://assets/last_service/check_issuer.glb"]
 position = Vector3(30.682, 0.0, 42.284)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_bin_0459" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0459" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(30.562, 0.0, 42.991)
 metadata/reach = 15
 
-[node name="atrium_urn_0460" parent="Details" instance=ExtResource("p50")]
+[node name="atrium_urn_0460" parent="Details" instance_placeholder="res://assets/last_service/atrium_urn.glb"]
 position = Vector3(53.431, 0.0, 39.739)
 
-[node name="door_screening_frame" parent="Details" instance=ExtResource("p76")]
+[node name="door_screening_frame" parent="Details" instance_placeholder="res://assets/last_service/check_gate.glb"]
 position = Vector3(38.0, 0.0, 39.0)
 
-[node name="door_entry_frame" parent="Details" instance=ExtResource("p76")]
+[node name="door_entry_frame" parent="Details" instance_placeholder="res://assets/last_service/check_gate.glb"]
 position = Vector3(46.0, 0.0, 39.0)
 
-[node name="check_flight_0463" parent="Details" instance=ExtResource("p11")]
+[node name="check_flight_0463" parent="Details" instance_placeholder="res://assets/last_service/check_flight.glb"]
 position = Vector3(79.516, -2.1, 2.8)
 rotation = Vector3(0.0, -1.5708, 0.0)
 scale = Vector3(1.0, 1.0, 1.207)
 
-[node name="check_flight_0464" parent="Details" instance=ExtResource("p11")]
+[node name="check_flight_0464" parent="Details" instance_placeholder="res://assets/last_service/check_flight.glb"]
 position = Vector3(82.484, 0.0, 6.28)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 scale = Vector3(1.0, 1.0, 1.207)
 
-[node name="check_bulkhead_0465" parent="Details" instance=ExtResource("p12")]
+[node name="check_bulkhead_0465" parent="Details" instance_placeholder="res://assets/last_service/check_bulkhead.glb"]
 position = Vector3(81.0, 0.598, 0.12)
 
-[node name="check_riser_0466" parent="Details" instance=ExtResource("p13")]
+[node name="check_riser_0466" parent="Details" instance_placeholder="res://assets/last_service/check_riser.glb"]
 position = Vector3(83.358, -2.1, 0.135)
 scale = Vector3(1.0, 0.889, 1.0)
 
-[node name="check_bulkhead_0467" parent="Details" instance=ExtResource("p12")]
+[node name="check_bulkhead_0467" parent="Details" instance_placeholder="res://assets/last_service/check_bulkhead.glb"]
 position = Vector3(79.152, 2.697, 8.865)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_light_office_0468" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0468" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(57.0, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_grille_0469" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0469" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(55.596, 3.38, 11.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0470" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0470" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(55.56, 3.38, 9.536)
 metadata/reach = 14
 
-[node name="atrium_light_office_0471" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0471" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(63.0, 3.38, 2.25)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0472" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0472" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(63.0, 3.38, 6.75)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0473" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0473" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(65.366, 3.38, 6.606)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0474" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0474" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(60.536, 3.38, 6.66)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="check_bureau_0475" parent="Details" instance=ExtResource("p37")]
+[node name="check_bureau_0475" parent="Details" instance_placeholder="res://assets/last_service/check_bureau.glb"]
 position = Vector3(61.355, 0.0, 2.468)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="check_seat_0476" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0476" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(62.31378, 0.0, 2.404)
 rotation = Vector3(0.0, -1.50763, 0.0)
 
-[node name="atrium_type_0477" parent="Details" instance=ExtResource("p75")]
+[node name="atrium_type_0477" parent="Details" instance_placeholder="res://assets/last_service/atrium_type.glb"]
 position = Vector3(61.212, 0.881, 2.605)
 rotation = Vector3(-0.0, 1.5248, 0.0)
 
-[node name="atrium_phone_0478" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0478" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(61.542, 0.881, 1.804)
 rotation = Vector3(-0.0, 1.2808, 0.0)
 metadata/reach = 15
 
-[node name="atrium_binders_0479" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0479" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(61.06, 0.883, 1.886)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 15
 
-[node name="atrium_tray_0480" parent="Details" instance=ExtResource("p32")]
+[node name="atrium_tray_0480" parent="Details" instance_placeholder="res://assets/last_service/atrium_tray.glb"]
 position = Vector3(61.106, 0.882, 3.077)
 rotation = Vector3(-0.0, 1.7108, 0.0)
 metadata/reach = 15
 
-[node name="check_teleprinter_0481" parent="Details" instance=ExtResource("p80")]
+[node name="check_teleprinter_0481" parent="Details" instance_placeholder="res://assets/last_service/check_teleprinter.glb"]
 position = Vector3(65.007, 0.814, 3.611)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="check_platen_0482" parent="Details" instance=ExtResource("p81")]
+[node name="check_platen_0482" parent="Details" instance_placeholder="res://assets/last_service/check_platen.glb"]
 position = Vector3(65.16901, 1.132, 3.611)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="check_seat_0483" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0483" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(63.946, 0.0, 3.673)
 rotation = Vector3(-0.0, 1.8208, 0.0)
 
-[node name="atrium_stacks_0484" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0484" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(65.569, 0.0, 6.781)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_cart_0485" parent="Details" instance=ExtResource("p21")]
+[node name="atrium_cart_0485" parent="Details" instance_placeholder="res://assets/last_service/atrium_cart.glb"]
 position = Vector3(60.607, 0.0, 6.38)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_clock_0486" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0486" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(63.661, 2.141, 0.12)
 
-[node name="atrium_light_office_0487" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0487" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(69.0, 3.38, 2.25)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0488" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0488" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(69.0, 3.38, 6.75)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0489" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0489" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(71.366, 3.38, 6.606)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0490" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0490" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(66.536, 3.38, 6.66)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="check_relay_0491" parent="Details" instance=ExtResource("p64")]
+[node name="check_relay_0491" parent="Details" instance_placeholder="res://assets/last_service/check_relay.glb"]
 position = Vector3(66.417, 0.0, 2.141)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 scale = Vector3(0.951, 0.956, 0.976)
 
-[node name="check_relay_0492" parent="Details" instance=ExtResource("p64")]
+[node name="check_relay_0492" parent="Details" instance_placeholder="res://assets/last_service/check_relay.glb"]
 position = Vector3(66.417, 0.0, 5.005)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 scale = Vector3(0.951, 0.956, 0.976)
 
-[node name="check_relay_0493" parent="Details" instance=ExtResource("p64")]
+[node name="check_relay_0493" parent="Details" instance_placeholder="res://assets/last_service/check_relay.glb"]
 position = Vector3(71.583, 0.0, 2.141)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 scale = Vector3(0.951, 0.956, 0.976)
 
-[node name="check_relay_0494" parent="Details" instance=ExtResource("p64")]
+[node name="check_relay_0494" parent="Details" instance_placeholder="res://assets/last_service/check_relay.glb"]
 position = Vector3(71.583, 0.0, 5.005)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 scale = Vector3(0.951, 0.956, 0.976)
 
-[node name="check_bulkhead_0495" parent="Details" instance=ExtResource("p12")]
+[node name="check_bulkhead_0495" parent="Details" instance_placeholder="res://assets/last_service/check_bulkhead.glb"]
 position = Vector3(69.0, 2.478, 0.122)
 
-[node name="atrium_extinguisher_0496" parent="Details" instance=ExtResource("p65")]
+[node name="atrium_extinguisher_0496" parent="Details" instance_placeholder="res://assets/last_service/atrium_extinguisher.glb"]
 position = Vector3(66.65, 0.0, 8.268)
 
-[node name="atrium_light_office_0497" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0497" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(62.4, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_light_office_0498" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0498" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(67.2, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_light_office_0499" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0499" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(72.0, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_light_office_0500" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0500" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(76.8, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_light_office_0501" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0501" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(81.6, 3.38, 10.5)
 metadata/reach = 31
 
-[node name="atrium_grille_0502" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0502" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(62.128, 3.38, 11.366)
 metadata/reach = 17
 
-[node name="atrium_grille_0503" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0503" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(70.128, 3.38, 11.366)
 metadata/reach = 17
 
-[node name="atrium_grille_0504" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0504" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(78.128, 3.38, 11.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0505" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0505" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(66.24, 3.38, 9.536)
 metadata/reach = 14
 
-[node name="atrium_camera_0506" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0506" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(83.813, 2.683, 10.242)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_hydrant_0507" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_hydrant_0507" parent="Details" instance_placeholder="res://assets/last_service/atrium_hydrant.glb"]
 position = Vector3(73.612, 0.0, 9.192)
 
-[node name="atrium_light_office_0508" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0508" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(62.625, 3.38, 13.875)
 metadata/reach = 31
 
-[node name="atrium_light_office_0509" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0509" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(62.625, 3.38, 17.625)
 metadata/reach = 31
 
-[node name="atrium_light_office_0510" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0510" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(67.875, 3.38, 13.875)
 metadata/reach = 31
 
-[node name="atrium_light_office_0511" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0511" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(67.875, 3.38, 17.625)
 metadata/reach = 31
 
-[node name="atrium_grille_0512" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0512" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(62.793, 3.38, 18.866)
 metadata/reach = 17
 
-[node name="atrium_detector_0513" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0513" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(62.73, 3.38, 12.536)
 metadata/reach = 14
 
-[node name="check_bureau_0514" parent="Details" instance=ExtResource("p37")]
+[node name="check_bureau_0514" parent="Details" instance_placeholder="res://assets/last_service/check_bureau.glb"]
 position = Vector3(62.62, 0.0, 14.588)
 
-[node name="check_seat_0515" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0515" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(62.684, 0.0, 15.62655)
 rotation = Vector3(-0.0, 3.14, 0.0)
 
-[node name="atrium_type_0516" parent="Details" instance=ExtResource("p75")]
+[node name="atrium_type_0516" parent="Details" instance_placeholder="res://assets/last_service/atrium_type.glb"]
 position = Vector3(62.483, 0.881, 14.445)
 rotation = Vector3(0.0, -0.046, 0.0)
 
-[node name="atrium_phone_0517" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0517" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(63.284, 0.881, 14.775)
 rotation = Vector3(0.0, -0.29, 0.0)
 metadata/reach = 15
 
-[node name="atrium_binders_0518" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0518" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(63.202, 0.883, 14.293)
 metadata/reach = 15
 
-[node name="atrium_cup_0519" parent="Details" instance=ExtResource("p56")]
+[node name="atrium_cup_0519" parent="Details" instance_placeholder="res://assets/last_service/atrium_cup.glb"]
 position = Vector3(62.895, 0.882, 14.875)
 rotation = Vector3(-0.0, 0.087, 0.0)
 metadata/reach = 15
 
-[node name="check_bureau_0520" parent="Details" instance=ExtResource("p37")]
+[node name="check_bureau_0520" parent="Details" instance_placeholder="res://assets/last_service/check_bureau.glb"]
 position = Vector3(66.895, 0.0, 14.563)
 
-[node name="office_machine" parent="Details" instance=ExtResource("p80")]
+[node name="office_machine" parent="Details" instance_placeholder="res://assets/last_service/check_teleprinter.glb"]
 position = Vector3(66.895, 0.881, 14.563)
 
-[node name="office_platen" parent="Details" instance=ExtResource("p81")]
+[node name="office_platen" parent="Details" instance_placeholder="res://assets/last_service/check_platen.glb"]
 position = Vector3(66.895, 1.199, 14.401)
 
-[node name="check_seat_0523" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0523" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(67.761, 0.0, 15.709)
 rotation = Vector3(-0.0, -2.47059, 0.0)
 
-[node name="check_bureau_0524" parent="Details" instance=ExtResource("p37")]
+[node name="check_bureau_0524" parent="Details" instance_placeholder="res://assets/last_service/check_bureau.glb"]
 position = Vector3(62.613, 0.0, 17.829)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="check_seat_0525" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0525" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(62.549, 0.0, 16.66352)
 rotation = Vector3(-0.0, 0.13966, 0.0)
 
-[node name="atrium_type_0526" parent="Details" instance=ExtResource("p75")]
+[node name="atrium_type_0526" parent="Details" instance_placeholder="res://assets/last_service/atrium_type.glb"]
 position = Vector3(62.75, 0.881, 17.972)
 rotation = Vector3(-0.0, 3.09559, 0.0)
 
-[node name="atrium_phone_0527" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0527" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(61.949, 0.881, 17.642)
 rotation = Vector3(-0.0, 2.85159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_binders_0528" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_binders_0528" parent="Details" instance_placeholder="res://assets/last_service/atrium_binders.glb"]
 position = Vector3(62.031, 0.883, 18.124)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_tray_0529" parent="Details" instance=ExtResource("p32")]
+[node name="atrium_tray_0529" parent="Details" instance_placeholder="res://assets/last_service/atrium_tray.glb"]
 position = Vector3(63.222, 0.882, 18.078)
 rotation = Vector3(-0.0, -3.00159, 0.0)
 metadata/reach = 15
 
-[node name="check_tractor_0530" parent="Details" instance=ExtResource("p82")]
+[node name="check_tractor_0530" parent="Details" instance_placeholder="res://assets/last_service/check_tractor.glb"]
 position = Vector3(66.728, 0.803, 18.834)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_folders_0531" parent="Details" instance=ExtResource("p61")]
+[node name="atrium_folders_0531" parent="Details" instance_placeholder="res://assets/last_service/atrium_folders.glb"]
 position = Vector3(65.74, 0.804, 18.85)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_drawers_0532" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0532" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(60.483, 0.0, 16.398)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_drawers_0533" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0533" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(60.483, 0.0, 15.168)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_drawers_0534" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0534" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(60.483, 0.0, 13.938)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_print_0_0535" parent="Details" instance=ExtResource("p78")]
+[node name="atrium_print_0_0535" parent="Details" instance_placeholder="res://assets/last_service/atrium_print_0.glb"]
 position = Vector3(60.161, 2.082, 15.618)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_print_2_0536" parent="Details" instance=ExtResource("p51")]
+[node name="atrium_print_2_0536" parent="Details" instance_placeholder="res://assets/last_service/atrium_print_2.glb"]
 position = Vector3(64.351, 2.039, 19.337)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="staff_punch" parent="Details" instance=ExtResource("p83")]
+[node name="staff_punch" parent="Details" instance_placeholder="res://assets/last_service/check_timeclock.glb"]
 position = Vector3(66.314, 1.375, 12.198)
 
-[node name="atrium_clock_0538" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0538" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(64.362, 2.367, 12.17)
 
-[node name="atrium_stacks_0539" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0539" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(69.952, 0.0, 18.334)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="hide_office_case" parent="Details" instance=ExtResource("p34")]
+[node name="hide_office_case" parent="Details" instance_placeholder="res://assets/last_service/atrium_hide.glb"]
 position = Vector3(68.617, 0.0, 18.754)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="hide_office_left" parent="Details" instance=ExtResource("p35")]
+[node name="hide_office_left" parent="Details" instance_placeholder="res://assets/last_service/atrium_left.glb"]
 position = Vector3(68.617, 0.0, 18.754)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="hide_office_right" parent="Details" instance=ExtResource("p36")]
+[node name="hide_office_right" parent="Details" instance_placeholder="res://assets/last_service/atrium_right.glb"]
 position = Vector3(68.617, 0.0, 18.754)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_light_office_0543" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0543" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(76.125, 3.38, 13.875)
 metadata/reach = 31
 
-[node name="atrium_light_office_0544" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0544" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(76.125, 3.38, 17.625)
 metadata/reach = 31
 
-[node name="atrium_light_office_0545" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0545" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(81.375, 3.38, 13.875)
 metadata/reach = 31
 
-[node name="atrium_light_office_0546" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0546" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(81.375, 3.38, 17.625)
 metadata/reach = 31
 
-[node name="atrium_grille_0547" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0547" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(76.293, 3.38, 18.866)
 metadata/reach = 17
 
-[node name="atrium_detector_0548" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0548" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(76.23, 3.38, 12.536)
 metadata/reach = 14
 
-[node name="atrium_stacks_0549" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0549" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(76.829, 0.0, 12.449)
 
-[node name="atrium_stacks_0550" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0550" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(78.095, 0.0, 12.449)
 
-[node name="atrium_stacks_0551" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0551" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(79.361, 0.0, 12.449)
 
-[node name="atrium_stacks_0552" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0552" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(80.627, 0.0, 12.449)
 
-[node name="atrium_stacks_0553" parent="Details" instance=ExtResource("p31")]
+[node name="atrium_stacks_0553" parent="Details" instance_placeholder="res://assets/last_service/atrium_stacks.glb"]
 position = Vector3(81.893, 0.0, 12.449)
 
-[node name="atrium_drawers_0554" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0554" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(83.52, 0.0, 15.064)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_drawers_0555" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0555" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(83.52, 0.0, 16.294)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_drawers_0556" parent="Details" instance=ExtResource("p43")]
+[node name="atrium_drawers_0556" parent="Details" instance_placeholder="res://assets/last_service/atrium_drawers.glb"]
 position = Vector3(83.52, 0.0, 17.524)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="check_bureau_0557" parent="Details" instance=ExtResource("p37")]
+[node name="check_bureau_0557" parent="Details" instance_placeholder="res://assets/last_service/check_bureau.glb"]
 position = Vector3(80.9, 0.0, 16.45)
 rotation = Vector3(0.0, -1.4668, 0.0)
 
-[node name="check_seat_0558" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0558" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(79.75601, 0.0, 16.63375)
 rotation = Vector3(-0.0, 1.77054, 0.0)
 
-[node name="atrium_cup_0559" parent="Details" instance=ExtResource("p56")]
+[node name="atrium_cup_0559" parent="Details" instance_placeholder="res://assets/last_service/atrium_cup.glb"]
 position = Vector3(80.98411, 0.883, 15.85908)
 rotation = Vector3(0.0, -1.4668, 0.0)
 metadata/reach = 15
 
-[node name="atrium_tray_0560" parent="Details" instance=ExtResource("p32")]
+[node name="atrium_tray_0560" parent="Details" instance_placeholder="res://assets/last_service/atrium_tray.glb"]
 position = Vector3(81.1435, 0.883, 16.38437)
 rotation = Vector3(0.0, -1.4668, 0.0)
 metadata/reach = 15
 
-[node name="atrium_phone_0561" parent="Details" instance=ExtResource("p42")]
+[node name="atrium_phone_0561" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(80.77031, 0.883, 17.15326)
 rotation = Vector3(0.0, -1.3268, 0.0)
 metadata/reach = 15
 
-[node name="check_bureau_0562" parent="Details" instance=ExtResource("p37")]
+[node name="check_bureau_0562" parent="Details" instance_placeholder="res://assets/last_service/check_bureau.glb"]
 position = Vector3(76.412, 0.0, 14.636)
 rotation = Vector3(0.0, -0.175, 0.0)
 
-[node name="check_seat_0563" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0563" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(76.30392, 0.0, 15.61492)
 rotation = Vector3(-0.0, -3.06304, 0.0)
 
-[node name="atrium_angle_0564" parent="Details" instance=ExtResource("p60")]
+[node name="atrium_angle_0564" parent="Details" instance_placeholder="res://assets/last_service/atrium_angle.glb"]
 position = Vector3(75.78463, 0.883, 14.30166)
 rotation = Vector3(0.0, -0.13, 0.0)
 
-[node name="atrium_folders_0565" parent="Details" instance=ExtResource("p61")]
+[node name="atrium_folders_0565" parent="Details" instance_placeholder="res://assets/last_service/atrium_folders.glb"]
 position = Vector3(76.95418, 0.879, 14.92379)
 rotation = Vector3(0.0, -0.375, 0.0)
 metadata/reach = 15
 
-[node name="atrium_cup_0566" parent="Details" instance=ExtResource("p56")]
+[node name="atrium_cup_0566" parent="Details" instance_placeholder="res://assets/last_service/atrium_cup.glb"]
 position = Vector3(76.51111, 0.883, 14.32247)
 rotation = Vector3(0.0, -0.055, 0.0)
 metadata/reach = 15
 
-[node name="check_settee_0567" parent="Details" instance=ExtResource("p62")]
+[node name="check_settee_0567" parent="Details" instance_placeholder="res://assets/last_service/check_settee.glb"]
 position = Vector3(76.461, 0.0, 18.768)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="check_cushion_0568" parent="Details" instance=ExtResource("p63")]
+[node name="check_cushion_0568" parent="Details" instance_placeholder="res://assets/last_service/check_cushion.glb"]
 position = Vector3(76.461, 0.306, 18.649)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_cart_0569" parent="Details" instance=ExtResource("p21")]
+[node name="atrium_cart_0569" parent="Details" instance_placeholder="res://assets/last_service/atrium_cart.glb"]
 position = Vector3(79.323, 0.0, 18.013)
 rotation = Vector3(-0.0, 0.429, 0.0)
 
-[node name="atrium_bin_0570" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0570" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(82.512, 0.0, 18.667)
 metadata/reach = 15
 
-[node name="atrium_print_3_0571" parent="Details" instance=ExtResource("p84")]
+[node name="atrium_print_3_0571" parent="Details" instance_placeholder="res://assets/last_service/atrium_print_3.glb"]
 position = Vector3(83.867, 2.12, 16.231)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_clock_0572" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0572" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(75.211, 2.179, 12.146)
 
-[node name="atrium_light_office_0573" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0573" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(62.625, 3.38, 21.375)
 metadata/reach = 31
 
-[node name="atrium_light_office_0574" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0574" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(62.625, 3.38, 25.125)
 metadata/reach = 31
 
-[node name="atrium_light_office_0575" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0575" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(67.875, 3.38, 21.375)
 metadata/reach = 31
 
-[node name="atrium_light_office_0576" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0576" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(67.875, 3.38, 25.125)
 metadata/reach = 31
 
-[node name="atrium_grille_0577" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0577" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(62.793, 3.38, 26.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0578" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0578" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(62.73, 3.38, 20.036)
 metadata/reach = 14
 
-[node name="watch_sofa" parent="Details" instance=ExtResource("p62")]
+[node name="watch_sofa" parent="Details" instance_placeholder="res://assets/last_service/check_settee.glb"]
 position = Vector3(62.446, 0.0, 20.252)
 
-[node name="watch_pad" parent="Details" instance=ExtResource("p63")]
+[node name="watch_pad" parent="Details" instance_placeholder="res://assets/last_service/check_cushion.glb"]
 position = Vector3(62.446, 0.306, 20.371)
 
-[node name="watch_dial" parent="Details" instance=ExtResource("p85")]
+[node name="watch_dial" parent="Details" instance_placeholder="res://assets/last_service/check_calendar.glb"]
 position = Vector3(62.446, 1.913, 19.731)
 
-[node name="watch_hand" parent="Details" instance=ExtResource("p86")]
+[node name="watch_hand" parent="Details" instance_placeholder="res://assets/last_service/check_hand.glb"]
 position = Vector3(62.446, 2.051, 19.893)
 
-[node name="check_settee_0583" parent="Details" instance=ExtResource("p62")]
+[node name="check_settee_0583" parent="Details" instance_placeholder="res://assets/last_service/check_settee.glb"]
 position = Vector3(61.149, 0.0, 23.218)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="check_cushion_0584" parent="Details" instance=ExtResource("p63")]
+[node name="check_cushion_0584" parent="Details" instance_placeholder="res://assets/last_service/check_cushion.glb"]
 position = Vector3(61.268, 0.306, 23.218)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="watch_tv" parent="Details" instance=ExtResource("p87")]
+[node name="watch_tv" parent="Details" instance_placeholder="res://assets/last_service/check_television.glb"]
 position = Vector3(63.656, 0.921, 26.317)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="check_meal_0586" parent="Details" instance=ExtResource("p88")]
+[node name="check_meal_0586" parent="Details" instance_placeholder="res://assets/last_service/check_meal.glb"]
 position = Vector3(63.595, 0.0, 23.282)
 rotation = Vector3(-0.0, 0.054, 0.0)
 
-[node name="check_seat_0587" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0587" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(65.097, 0.0, 23.257)
 rotation = Vector3(-0.0, -1.8308, 0.0)
 
-[node name="check_seat_0588" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0588" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(64.022, 0.0, 22.061)
 rotation = Vector3(-0.0, 0.325, 0.0)
 
-[node name="atrium_bin_0589" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0589" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(61.193, 0.0, 25.013)
 metadata/reach = 15
 
-[node name="dispenser" parent="Details" instance=ExtResource("p89")]
+[node name="dispenser" parent="Details" instance_placeholder="res://assets/last_service/atrium_drinks.glb"]
 position = Vector3(67.002, 0.0, 20.337)
 
-[node name="atrium_cooler_0591" parent="Details" instance=ExtResource("p90")]
+[node name="atrium_cooler_0591" parent="Details" instance_placeholder="res://assets/last_service/atrium_cooler.glb"]
 position = Vector3(69.592, 0.0, 20.233)
 
-[node name="tape_1_cassette" parent="Details" instance=ExtResource("p33")]
+[node name="tape_1_cassette" parent="Details" instance_placeholder="res://assets/last_service/atrium_reel.glb"]
 position = Vector3(68.876, 0.784, 26.1)
 rotation = Vector3(-0.0, 3.08159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_cup_0593" parent="Details" instance=ExtResource("p56")]
+[node name="atrium_cup_0593" parent="Details" instance_placeholder="res://assets/last_service/atrium_cup.glb"]
 position = Vector3(67.774, 0.781, 26.221)
 metadata/reach = 15
 
-[node name="neighbor_line" parent="Details" instance=ExtResource("p42")]
+[node name="neighbor_line" parent="Details" instance_placeholder="res://assets/last_service/atrium_phone.glb"]
 position = Vector3(68.359, 0.784, 26.189)
 rotation = Vector3(-0.0, -2.98159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_lamp_0595" parent="Details" instance=ExtResource("p40")]
+[node name="atrium_lamp_0595" parent="Details" instance_placeholder="res://assets/last_service/atrium_lamp.glb"]
 position = Vector3(67.415, 0.784, 26.321)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_clock_0596" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0596" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(60.146, 2.114, 23.357)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_light_office_0597" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0597" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(76.5, 3.38, 21.375)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0598" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0598" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(76.5, 3.38, 25.125)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0599" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0599" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(78.866, 3.38, 25.005)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0600" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0600" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(74.036, 3.38, 25.05)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="atrium_basin_0601" parent="Details" instance=ExtResource("p68")]
+[node name="atrium_basin_0601" parent="Details" instance_placeholder="res://assets/last_service/atrium_basin.glb"]
 position = Vector3(78.188, 0.0, 19.637)
 
-[node name="atrium_cooler_0602" parent="Details" instance=ExtResource("p90")]
+[node name="atrium_cooler_0602" parent="Details" instance_placeholder="res://assets/last_service/atrium_cooler.glb"]
 position = Vector3(74.321, 0.0, 20.114)
 
-[node name="atrium_cup_0603" parent="Details" instance=ExtResource("p56")]
+[node name="atrium_cup_0603" parent="Details" instance_placeholder="res://assets/last_service/atrium_cup.glb"]
 position = Vector3(75.334, 0.908, 20.161)
 rotation = Vector3(0.0, -0.02804, 0.0)
 metadata/reach = 15
 
-[node name="atrium_cup_0604" parent="Details" instance=ExtResource("p56")]
+[node name="atrium_cup_0604" parent="Details" instance_placeholder="res://assets/last_service/atrium_cup.glb"]
 position = Vector3(75.749, 0.908, 20.161)
 rotation = Vector3(0.0, -0.0511, 0.0)
 metadata/reach = 15
 
-[node name="atrium_cup_0605" parent="Details" instance=ExtResource("p56")]
+[node name="atrium_cup_0605" parent="Details" instance_placeholder="res://assets/last_service/atrium_cup.glb"]
 position = Vector3(76.164, 0.908, 20.161)
 rotation = Vector3(0.0, -0.39294, 0.0)
 metadata/reach = 15
 
-[node name="atrium_cup_0606" parent="Details" instance=ExtResource("p56")]
+[node name="atrium_cup_0606" parent="Details" instance_placeholder="res://assets/last_service/atrium_cup.glb"]
 position = Vector3(76.579, 0.908, 20.161)
 rotation = Vector3(0.0, -0.31209, 0.0)
 metadata/reach = 15
 
-[node name="check_meal_0607" parent="Details" instance=ExtResource("p88")]
+[node name="check_meal_0607" parent="Details" instance_placeholder="res://assets/last_service/check_meal.glb"]
 position = Vector3(76.528, 0.0, 25.331)
 
-[node name="check_seat_0608" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0608" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(75.301, 0.0, 25.236)
 rotation = Vector3(-0.0, 1.7218, 0.0)
 
-[node name="check_seat_0609" parent="Details" instance=ExtResource("p38")]
+[node name="check_seat_0609" parent="Details" instance_placeholder="res://assets/last_service/check_seat.glb"]
 position = Vector3(77.735, 0.0, 25.236)
 rotation = Vector3(0.0, -1.4198, 0.0)
 
-[node name="atrium_bin_0610" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0610" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(78.881, 0.0, 20.04)
 metadata/reach = 15
 
-[node name="atrium_light_office_0611" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0611" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(81.75, 3.38, 21.375)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0612" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0612" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(81.75, 3.38, 25.125)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0613" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0613" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(83.366, 3.38, 25.005)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0614" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0614" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(80.036, 3.38, 25.05)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="check_bins_0615" parent="Details" instance=ExtResource("p20")]
+[node name="check_bins_0615" parent="Details" instance_placeholder="res://assets/last_service/check_bins.glb"]
 position = Vector3(83.337, 0.0, 21.348)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="check_bins_0616" parent="Details" instance=ExtResource("p20")]
+[node name="check_bins_0616" parent="Details" instance_placeholder="res://assets/last_service/check_bins.glb"]
 position = Vector3(83.337, 0.0, 23.582)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="check_bins_0617" parent="Details" instance=ExtResource("p20")]
+[node name="check_bins_0617" parent="Details" instance_placeholder="res://assets/last_service/check_bins.glb"]
 position = Vector3(83.337, 0.0, 25.816)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_cart_0618" parent="Details" instance=ExtResource("p21")]
+[node name="atrium_cart_0618" parent="Details" instance_placeholder="res://assets/last_service/atrium_cart.glb"]
 position = Vector3(81.343, 0.0, 26.057)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_locker_0619" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0619" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(80.6935, 0.0, 20.055)
 
-[node name="atrium_locker_0620" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0620" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(81.9265, 0.0, 20.055)
 
-[node name="atrium_light_office_0621" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0621" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(72.0, 3.38, 14.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0622" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0622" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(72.0, 3.38, 19.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0623" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0623" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(72.0, 3.38, 24.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0624" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0624" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(72.866, 3.38, 25.005)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_grille_0625" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0625" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(72.866, 3.38, 17.505)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0626" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0626" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(71.036, 3.38, 23.1)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="atrium_camera_0627" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0627" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(73.332, 2.511, 18.98)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_clock_0628" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0628" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(70.657, 2.066, 19.045)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_hydrant_0629" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_hydrant_0629" parent="Details" instance_placeholder="res://assets/last_service/atrium_hydrant.glb"]
 position = Vector3(70.658, 0.0, 25.719)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_light_office_0630" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0630" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(57.0, 3.38, 28.5)
 metadata/reach = 31
 
-[node name="atrium_grille_0631" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0631" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(55.596, 3.38, 29.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0632" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0632" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(55.56, 3.38, 27.536)
 metadata/reach = 14
 
-[node name="atrium_light_office_0633" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0633" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(62.4, 3.38, 30.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0634" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0634" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(67.2, 3.38, 30.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0635" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0635" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(72.0, 3.38, 30.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0636" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0636" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(76.8, 3.38, 30.0)
 metadata/reach = 31
 
-[node name="atrium_light_office_0637" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_light_office_0637" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_office.glb"]
 position = Vector3(81.6, 3.38, 30.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0638" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0638" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(62.128, 3.38, 32.366)
 metadata/reach = 17
 
-[node name="atrium_grille_0639" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0639" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(70.128, 3.38, 32.366)
 metadata/reach = 17
 
-[node name="atrium_grille_0640" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0640" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(78.128, 3.38, 32.366)
 metadata/reach = 17
 
-[node name="atrium_detector_0641" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0641" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(66.24, 3.38, 27.536)
 metadata/reach = 14
 
-[node name="atrium_locker_0642" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0642" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(62.5085, 0.0, 27.589)
 
-[node name="atrium_locker_0643" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0643" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(63.7415, 0.0, 27.589)
 
-[node name="atrium_locker_0644" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0644" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(64.9745, 0.0, 27.589)
 
-[node name="atrium_locker_0645" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0645" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(66.2075, 0.0, 27.589)
 
-[node name="atrium_locker_0646" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0646" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(67.44051, 0.0, 27.589)
 
-[node name="atrium_locker_0647" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0647" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(68.6735, 0.0, 27.589)
 
-[node name="atrium_locker_0648" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0648" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(75.7135, 0.0, 27.589)
 
-[node name="atrium_locker_0649" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0649" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(76.9465, 0.0, 27.589)
 
-[node name="atrium_locker_0650" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0650" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(78.1795, 0.0, 27.589)
 
-[node name="atrium_locker_0651" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0651" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(79.4125, 0.0, 27.589)
 
-[node name="atrium_locker_0652" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0652" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(80.6455, 0.0, 27.589)
 
-[node name="atrium_locker_0653" parent="Details" instance=ExtResource("p59")]
+[node name="atrium_locker_0653" parent="Details" instance_placeholder="res://assets/last_service/atrium_locker.glb"]
 position = Vector3(81.87849, 0.0, 27.589)
 
-[node name="atrium_bench_0654" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0654" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(64.582, 0.0, 31.422)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_bench_0655" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0655" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(67.11, 0.0, 31.422)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_bench_0656" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0656" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(76.312, 0.0, 31.422)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_bench_0657" parent="Details" instance=ExtResource("p47")]
+[node name="atrium_bench_0657" parent="Details" instance_placeholder="res://assets/last_service/atrium_bench.glb"]
 position = Vector3(78.775, 0.0, 31.422)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="punchclock" parent="Details" instance=ExtResource("p83")]
+[node name="punchclock" parent="Details" instance_placeholder="res://assets/last_service/check_timeclock.glb"]
 position = Vector3(69.308, 1.267, 32.625)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_clock_0659" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_clock_0659" parent="Details" instance_placeholder="res://assets/last_service/atrium_clock.glb"]
 position = Vector3(74.58, 2.107, 32.82)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_hydrant_0660" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_hydrant_0660" parent="Details" instance_placeholder="res://assets/last_service/atrium_hydrant.glb"]
 position = Vector3(83.88, 0.0, 30.236)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_print_0_0661" parent="Details" instance=ExtResource("p78")]
+[node name="atrium_print_0_0661" parent="Details" instance_placeholder="res://assets/last_service/atrium_print_0.glb"]
 position = Vector3(60.146, 1.895, 31.349)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 scale = Vector3(0.844, 0.844, 0.844)
 
-[node name="atrium_camera_0662" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0662" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(60.121, 2.646, 31.566)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_bin_0663" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_bin_0663" parent="Details" instance_placeholder="res://assets/last_service/atrium_bin.glb"]
 position = Vector3(61.339, 0.0, 31.858)
 metadata/reach = 15
 
-[node name="atrium_plain_runner_0664" parent="Details" instance=ExtResource("p91")]
+[node name="atrium_plain_runner_0664" parent="Details" instance_placeholder="res://assets/last_service/atrium_plain_runner.glb"]
 position = Vector3(71.488, 0.0, 33.0)
 scale = Vector3(1.024, 1.0, 1.0)
 
-[node name="atrium_plain_runner_0665" parent="Details" instance=ExtResource("p91")]
+[node name="atrium_plain_runner_0665" parent="Details" instance_placeholder="res://assets/last_service/atrium_plain_runner.glb"]
 position = Vector3(72.512, 0.0, 33.0)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 scale = Vector3(1.024, 1.0, 1.0)
 
-[node name="atrium_light_brass_0666" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0666" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(57.0, 3.38, 41.25)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_light_brass_0667" parent="Details" instance=ExtResource("p46")]
+[node name="atrium_light_brass_0667" parent="Details" instance_placeholder="res://assets/last_service/atrium_light_brass.glb"]
 position = Vector3(57.0, 3.38, 45.75)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 31
 
-[node name="atrium_grille_0668" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_grille_0668" parent="Details" instance_placeholder="res://assets/last_service/atrium_grille.glb"]
 position = Vector3(59.366, 3.38, 45.606)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 17
 
-[node name="atrium_detector_0669" parent="Details" instance=ExtResource("p19")]
+[node name="atrium_detector_0669" parent="Details" instance_placeholder="res://assets/last_service/atrium_detector.glb"]
 position = Vector3(54.536, 3.38, 45.66)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="atrium_deposit_0670" parent="Details" instance=ExtResource("p92")]
+[node name="atrium_deposit_0670" parent="Details" instance_placeholder="res://assets/last_service/atrium_deposit.glb"]
 position = Vector3(55.288, 0.0, 39.633)
 
-[node name="atrium_deposit_0671" parent="Details" instance=ExtResource("p92")]
+[node name="atrium_deposit_0671" parent="Details" instance_placeholder="res://assets/last_service/atrium_deposit.glb"]
 position = Vector3(56.796, 0.0, 39.633)
 
-[node name="atrium_deposit_0672" parent="Details" instance=ExtResource("p92")]
+[node name="atrium_deposit_0672" parent="Details" instance_placeholder="res://assets/last_service/atrium_deposit.glb"]
 position = Vector3(58.304, 0.0, 39.633)
 
-[node name="atrium_deposit_0673" parent="Details" instance=ExtResource("p92")]
+[node name="atrium_deposit_0673" parent="Details" instance_placeholder="res://assets/last_service/atrium_deposit.glb"]
 position = Vector3(59.438, 0.0, 42.275)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_deposit_0674" parent="Details" instance=ExtResource("p92")]
+[node name="atrium_deposit_0674" parent="Details" instance_placeholder="res://assets/last_service/atrium_deposit.glb"]
 position = Vector3(59.438, 0.0, 43.783)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_deposit_0675" parent="Details" instance=ExtResource("p92")]
+[node name="atrium_deposit_0675" parent="Details" instance_placeholder="res://assets/last_service/atrium_deposit.glb"]
 position = Vector3(59.438, 0.0, 45.291)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_deposit_0676" parent="Details" instance=ExtResource("p92")]
+[node name="atrium_deposit_0676" parent="Details" instance_placeholder="res://assets/last_service/atrium_deposit.glb"]
 position = Vector3(58.226, 0.0, 47.444)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_deposit_0677" parent="Details" instance=ExtResource("p92")]
+[node name="atrium_deposit_0677" parent="Details" instance_placeholder="res://assets/last_service/atrium_deposit.glb"]
 position = Vector3(56.718, 0.0, 47.444)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_deposit_0678" parent="Details" instance=ExtResource("p92")]
+[node name="atrium_deposit_0678" parent="Details" instance_placeholder="res://assets/last_service/atrium_deposit.glb"]
 position = Vector3(55.21, 0.0, 47.444)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_camera_0679" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_camera_0679" parent="Details" instance_placeholder="res://assets/last_service/atrium_camera.glb"]
 position = Vector3(59.815, 2.51, 40.319)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_lamp_0680" parent="Details" instance=ExtResource("p40")]
+[node name="atrium_lamp_0680" parent="Details" instance_placeholder="res://assets/last_service/atrium_lamp.glb"]
 position = Vector3(57.257, 0.709, 41.932)
 rotation = Vector3(0.0, -0.115, 0.0)
 scale = Vector3(0.867, 0.867, 0.867)

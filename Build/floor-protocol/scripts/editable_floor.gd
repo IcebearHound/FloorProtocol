@@ -8,6 +8,9 @@ extends Node3D
 # A residential game may start after REGISTRY and suspend here indefinitely.
 enum Binding { REGISTRY, LOCKERS, FITTINGS, PLANT, FINISH, SERVICE, SECTION, RECEPTION, THREATS, DONE }
 var binding=Binding.REGISTRY
+# A cancelled visit can resume in the middle of a sheet. Share its dies
+# until all four levels are dressed, but keep none during a home start.
+var fittings: Dictionary={}
 
 func bind(world):
 	while binding!=Binding.DONE: bind_step(world)
@@ -19,7 +22,8 @@ func bind_step(world,budget_usec: int=0) -> bool:
 			bind_registry(world)
 		Binding.LOCKERS:
 			for sheet in world.layout.floors:
-				if not sheet.finish_step(deadline): return false
+				if not sheet.finish_step(deadline,fittings): return false
+			fittings.clear()
 			world.dressing.fit_cabinets()
 		Binding.FITTINGS:
 			world.display.install(world)
@@ -29,8 +33,8 @@ func bind_step(world,budget_usec: int=0) -> bool:
 			if not world.game.nav.advance(deadline): return false
 			world.layout.direct(world.game.nav)
 		Binding.FINISH:
-			world.terminals=preload("res://scripts/campaign/wall_terminal.gd").install(world.targets,world.game)
-			var folder=preload("res://scripts/facility_dossier.gd").new()
+			world.terminals=load("res://scripts/campaign/wall_terminal.gd").install(world.targets,world.game)
+			var folder=load("res://scripts/facility_dossier.gd").new()
 			world.layout.frames.seal.add_child(folder)
 			folder.name="Original"
 			folder.build()
@@ -38,13 +42,13 @@ func bind_step(world,budget_usec: int=0) -> bool:
 			folder.rotation=Vector3(-PI*.5,-.063,0.)
 			world.labels.archive_box=folder
 		Binding.SERVICE:
-			preload("res://scripts/ward_service.gd").fit(self,world)
-			world.checkpoint=preload("res://scripts/campaign/safe07_checkpoint.gd").new()
+			load("res://scripts/ward_service.gd").fit(self,world)
+			world.checkpoint=load("res://scripts/campaign/safe07_checkpoint.gd").new()
 			world.checkpoint.fit(self,world)
-			world.imprint=preload("res://scripts/campaign/safe07_reprises.gd").new()
+			world.imprint=load("res://scripts/campaign/safe07_reprises.gd").new()
 			world.imprint.fit(self,world)
 		Binding.SECTION:
-			world.depth=preload("res://scripts/campaign/safe07_vertical.gd").new()
+			world.depth=load("res://scripts/campaign/safe07_vertical.gd").new()
 			world.depth.fit(self,world)
 		Binding.RECEPTION:
 			world.reception_npc=load("res://scripts/staff_avatar.gd").new()

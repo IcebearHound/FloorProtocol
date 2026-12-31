@@ -4,9 +4,22 @@ extends RefCounted
 # these small types with the other gameplay scripts. Packed scenes,
 # their geometry and the phone icon cache remain on their original paths.
 const FACILITY_TYPES=[
+	# Keep department scripts and coatings on this ordered reader, not
+	# nested inside the scene worker during a cold floor load.
 	"res://scripts/editable_floor.gd",
+	"res://scripts/campaign/wall_terminal.gd",
+	"res://scripts/facility_dossier.gd",
+	"res://scripts/ward_service.gd",
+	"res://scripts/campaign/safe07_checkpoint.gd",
+	"res://scripts/campaign/safe07_reprises.gd",
+	"res://scripts/campaign/safe07_vertical.gd",
 	"res://scripts/environment_dressing.gd",
+	"res://scripts/shelter_fittings.gd",
+	"res://scripts/campaign/safe07_dispatch_case.gd",
 	"res://scripts/floor_plan.gd",
+	"res://shaders/section_surface.gdshader",
+	"res://shaders/checkpoint_glass.gdshader",
+	"res://shaders/section_etch.gdshader",
 	"res://scripts/horror_architecture.gd",
 	"res://scripts/metro_platform.gd",
 	"res://scripts/sealed_wing.gd",

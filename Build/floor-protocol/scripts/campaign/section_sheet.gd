@@ -3,9 +3,14 @@ extends Node3D
 ## Native, movable fittings. The dies have vertex AO and UVs but no embedded
 ## textures. Each sheet owns its light circuit and can be opened on its own.
 const Stock=preload("res://scripts/campaign/night_stock.gd")
-const Surface=preload("res://shaders/section_surface.gdshader")
-const Clear=preload("res://shaders/checkpoint_glass.gdshader")
-const Frost=preload("res://shaders/section_etch.gdshader")
+# Keep the standalone sheet free of shader IO on a PackedScene worker.
+# The game compiler warms the same resources before the first bind.
+static var Surface: Shader:
+	get: return load("res://shaders/section_surface.gdshader")
+static var Clear: Shader:
+	get: return load("res://shaders/checkpoint_glass.gdshader")
+static var Frost: Shader:
+	get: return load("res://shaders/section_etch.gdshader")
 const TILES={"Emulsion":Vector2.ZERO,"Linoleum":Vector2(.5,0),"Shuttered":Vector2(0,.5),"Fibre":Vector2(.5,.5)}
 const NO_SHADOW=["Glass","AtrBreath","Etch","Lamp","Dial","Beacon","AtrPulse","AtrFeed","AtrGlow","AtrCall","AtrOptics","AtrSignal"]
 var paints: Dictionary={}
@@ -75,7 +80,7 @@ func piece(key: String,parent: Node3D,at:=Vector3.ZERO,factor:=1.) -> Node3D:
 	coat(model)
 	return model
 
-func finish_step(until_usec: int=0) -> bool:
+func finish_step(until_usec: int=0,sources: Dictionary={}) -> bool:
 	if finished: return true
 	if pending.is_empty():
 		if name in [&"B1",&"B2",&"B3"]:
@@ -88,8 +93,16 @@ func finish_step(until_usec: int=0) -> bool:
 				if part is StaticBody3D: pending.append(part.get_node("Panel"))
 		pending.append_array($Fabric.get_children())
 	while not pending.is_empty():
-		var piece:=pending.pop_back() as Node3D
-		coat(piece)
+		var piece: Node=pending.pop_back()
+		if piece is InstancePlaceholder:
+			var path: String=piece.get_instance_path()
+			if not sources.has(path): sources[path]=load(path)
+			# Metadata belongs to the node, not its placeholder property
+			# overrides. Keep the authored draw range on the replacement.
+			var marker:=piece as InstancePlaceholder
+			piece=marker.create_instance(true,sources[path])
+			if marker.has_meta("reach"): piece.set_meta("reach",marker.get_meta("reach"))
+		coat(piece as Node3D)
 		if until_usec>0 and not pending.is_empty() and Time.get_ticks_usec()>=until_usec:
 			return false
 	tube_positions.clear()
