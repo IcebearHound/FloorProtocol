@@ -335,13 +335,40 @@ func place_other(other,at: Vector3):
 	other.position=at; other.target_pos=at; other.last_safe=at
 	await get_tree().physics_frame
 
+func guest(id: int,identity: String):
+	game.roster[id]={"name":"周岚","role":3,"skin":game.local_player.skin}
+	game.connection_tokens[id]=identity
+	game._spawn_player(id)
+	var other=game.players[id]
+	other.set_physics_process(false)
+	return other
+
+func reconnect(identity: String):
+	var stranger=guest(999,"another-employee".repeat(3))
+	check(stranger.supplies.aid==0 and stranger.tool_charges==1,"same_name_and_recycled_peer_are_not_the_owner")
+	game._peer_disconnected(999)
+	var member=guest(995,identity)
+	check(member.supplies.aid==1 and member.tool_charges==0 and member.battery==50 and not member.inventory.busy(member),"rejoin_restores_charges_and_items_without_reissuing_the_tool")
+	check(member.inventory.tape_ids.is_empty() and member.inventory.amount("fuse",member)==0,"rejoin_cannot_reclaim_returned_originals_or_fuses")
+	for gate in ["hidden","captured","downed"]:
+		member.set(gate,true)
+		member.last_packet=0.
+		check(game.network_session.waiting_for_play(995),"new_pose_is_required_"+gate)
+		game._accept_input(995,{"revision":member.position_revision,"busy":true})
+		check(not game.network_session.waiting_for_play(995),"spectator_or_hidden_packet_acknowledges_arrival_"+gate)
+		member.set(gate,false)
+	member.exposure=55.
+	game._action(995,"use_supply","aid")
+	game._peer_disconnected(995)
+	var again=guest(994,identity)
+	check(again.supplies.aid==0 and again.tool_charges==0,"last_use_before_a_second_departure_supersedes_the_first_bag")
+	game._peer_disconnected(994)
+
 func handoffs():
 	var p=game.local_player; var bag=p.inventory; var s=game.state
 	on_floor()
-	game.roster[999]={"name":"周岚","role":3,"skin":p.skin}
-	game._spawn_player(999)
-	var other=game.players[999]
-	other.set_physics_process(false)
+	var identity="night-shift-guest".repeat(3)
+	var other=guest(999,identity)
 	var near=p.position+Vector3.RIGHT*1.65
 	await place_other(other,near)
 	p.supplies.aid=2
@@ -397,8 +424,14 @@ func handoffs():
 	full.items={"battery":game.storage.CAPACITY}
 	var rack=s.containers.supply_9
 	var revision=rack.revision
+	var returned=bag.tape_ids+other.inventory.tape_ids
+	var archived=s.tapes.duplicate()
+	other.battery=10.
+	game._action(999,"tool","")
 	game._peer_disconnected(999)
 	game._peer_disconnected(999)
+	check(returned.size()==2 and bag.tape_ids==returned and s.tapes==archived,"host_receives_only_physical_originals_once_without_repeating_the_reward")
+	reconnect(identity)
 	check(not game.players.has(999) and s.team_fuses==1 and bag.amount("fuse",p)==1,"disconnect_only_debits_departing_fuse")
 	check(full.items=={"battery":game.storage.CAPACITY} and rack.items.fuse==1 and rack.revision==revision+1 and s.searched.has("supply_9"),"disconnect_returns_fuse_once_to_available_rack")
 	await sync_floor()
@@ -558,6 +591,7 @@ func _ready():
 	await handoffs()
 	await bag_and_motion()
 	game.start_solo(); await wait(.1)
+	check(game.storage.shift_bags.is_empty(),"new_round_forgets_the_previous_shifts_parked_stock")
 	check(game.local_player.supplies.aid==0 and game.local_player.inventory.equipped=="flashlight" and not game.hud.backpack.visible,"restart_resets_backpack_and_actions")
 	finish()
 

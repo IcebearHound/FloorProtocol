@@ -4,9 +4,15 @@ const ITEMS=["battery","aid","lure","detector","tool","fuse"]
 const CAPACITY=24
 var game
 var pending_shift_fuses=0
+# Server only. Neither the identities nor parked inventories travel in game.state.
+var shift_bags={}
+
+func clear_shift():
+	shift_bags.clear()
+	pending_shift_fuses=0
 
 func reset():
-	pending_shift_fuses=0
+	clear_shift()
 	game.state.containers={}
 	for key in game.state.loot:
 		game.state.containers[key]={"items":{game.state.loot[key]:1},"revision":0}
@@ -116,6 +122,41 @@ func action(p,request: String,value: String) -> bool:
 	transfer(p,key,item,quantity,direction)
 	return true
 
+func independent_shift() -> bool:
+	if not game.authority or game.phase!="playing": return false
+	if is_instance_valid(game.campaign) and game.campaign.enabled: return false
+	var s=game.state
+	return not s.get("residential_entry",false) and not s.get("facility_entry",false) and not s.get("campaign_mode",false)
+
+# A shift has no campaign save. Keep the actual remainder against the same
+# admitted identity, not an employee name, role, or recyclable peer number.
+func park_shift(p):
+	if p.peer_id==1 or not independent_shift(): return
+	return_shift_fuses(p)
+	# A sealed original cannot be found again. Keep the physical tapes
+	# in circulation without awarding evidence or replaying the broadcast.
+	var host=game.players.get(1)
+	if is_instance_valid(host) and not p.inventory.tape_ids.is_empty():
+		host.inventory.tape_ids.append_array(p.inventory.tape_ids)
+		p.inventory.tape_ids.clear()
+		if p.inventory.equipped=="tapes": p.inventory.equipped="none"
+		game.notify_player(1,"离线同伴的录音原带已转到你的背包。",4.)
+	var token=str(game.connection_tokens.get(p.peer_id,""))
+	if token.is_empty(): return
+	shift_bags[token.sha256_text()]={"inventory":p.inventory.snapshot(),"battery":p.battery}
+
+func resume_shift(p):
+	if shift_bags.is_empty() or p.peer_id==1 or not independent_shift(): return
+	var token=str(game.connection_tokens.get(p.peer_id,""))
+	if token.is_empty(): return
+	var owner=token.sha256_text()
+	if not shift_bags.has(owner): return
+	var saved=shift_bags[owner]
+	shift_bags.erase(owner)
+	p.inventory.restore(saved.inventory,game.state.elapsed)
+	if not p.inventory.available(p.inventory.equipped,p): p.inventory.equipped="none"
+	p.battery=saved.battery
+
 func give_shift_fuses(quantity: int) -> bool:
 	var host=game.players.get(1)
 	if not preload("res://scripts/campaign/physical_items.gd").live(host) or host.death_until>game.state.elapsed: return false
@@ -125,9 +166,9 @@ func give_shift_fuses(quantity: int) -> bool:
 	game.notify_player(1,"离线同伴的保险丝已转到你的背包。",4.)
 	return true
 
-# Only independent shifts discard a departing player's inventory. Campaign
-# checkpoints reconcile parked stock by identity instead. Do not touch a
-# fitted or dropped tube, or invalidate a teammate already browsing a rack.
+# Return quest stock before parking the remaining personal gear. Campaign
+# checkpoints handle their own offline stock. Never move a fitted or dropped
+# tube, or invalidate a teammate already browsing a rack.
 func return_shift_fuses(p):
 	var s=game.state
 	var due=mini(int(s.get("team_fuses",0)),p.inventory.amount("fuse",p))

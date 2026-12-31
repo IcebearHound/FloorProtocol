@@ -637,6 +637,7 @@ func _reset_network():
 	local_player=null
 	roster.clear()
 	connection_tokens.clear()
+	storage.clear_shift()
 	state.clear()
 	preview_camera.current=true
 
@@ -717,14 +718,13 @@ func _peer_disconnected(id):
 	if is_instance_valid(campaign): campaign.release_cargo(id)
 	network_session.forget(id)
 	roster.erase(id)
-	connection_tokens.erase(id)
 	if players.has(id):
 		director.drop_case(players[id])
 		expedition.exit_hiding(players[id])
-		if phase=="playing" and not (is_instance_valid(campaign) and campaign.enabled) and not state.get("facility_entry",false):
-			storage.return_shift_fuses(players[id])
+		storage.park_shift(players[id])
 		players[id].queue_free()
 		players.erase(id)
+	connection_tokens.erase(id)
 	if is_instance_valid(campaign) and campaign.enabled and not campaign.active and is_instance_valid(campaign.facility_story):
 		# Commit shared containers and the dropped unique case with the saved
 		# departing inventory, so disconnect cannot duplicate a recent pickup.
@@ -852,6 +852,7 @@ func _spawn_player(id: int):
 	add_child(p)
 	p.build()
 	players[id]=p
+	storage.resume_shift(p)
 	if p.local:
 		local_player=p
 		preview_camera.current=false
