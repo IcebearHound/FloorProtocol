@@ -6,6 +6,7 @@ const Clock=preload("res://scripts/campaign/phone_clock.gd")
 const Money=preload("res://scripts/campaign/phone_accounts.gd")
 const Work=preload("res://scripts/campaign/clinic_desk_work.gd")
 const Waiting=preload("res://scripts/campaign/clinic_waiting.gd")
+const Handover=preload("res://scripts/campaign/clinic_handover.gd")
 const Speaker=preload("res://scripts/dialogue/dialogue_actor.gd")
 const FRONT="hospital_reception"
 const FEE="hospital_billing"
@@ -136,6 +137,8 @@ static func install(c):
 		var lobby=c.map.get_node(LOBBY)
 		for i in Waiting.NAMES.size():
 			if not lobby.has_node(Waiting.NAMES[i]): Waiting.new().install(lobby,i)
+		var ward=c.map.get_node(Handover.ROOM)
+		if not ward.has_node(Handover.POST): Handover.new().install(ward)
 
 static func shift(c):
 	if not c.targets.has(FEE): return
@@ -149,6 +152,7 @@ static func shift(c):
 		var lobby=c.map.get_node(LOBBY)
 		for i in Waiting.NAMES.size():
 			lobby.get_node(Waiting.NAMES[i]).shift(bool(roster&(1<<i)))
+		c.map.get_node(Handover.ROOM+"/"+Handover.POST).shift(roster!=0)
 	var shift_id=int(open)+2*int(dispensing)
 	if fee.get_meta("window_shift",-1)==shift_id: return
 	fee.set_meta("window_shift",shift_id)
