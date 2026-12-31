@@ -81,6 +81,7 @@ func route():
 	if not check(Physical.owned(c.public,1).water==1 and box.state().goods.water==1,"host protects planned stock from stale quick request"): return
 	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(6)
 	if not check(c.modal_key=="five_lower_stock","actual sheet ready to put back the borrowed bottle"): return
+	if not await opening_click(c.panel_body.find_child("FillShortages",true,false),"select the one missing bottle before holding E"): return
 	key(KEY_E,true,true)
 	for tick in 85:
 		held_poll(KEY_E); await step()

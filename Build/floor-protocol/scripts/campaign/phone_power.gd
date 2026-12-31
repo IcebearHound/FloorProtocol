@@ -150,6 +150,9 @@ func holding_bank(p) -> bool:
 
 func ready_bank(p) -> bool:
  if not carried(p.peer_id) or not holding_bank(p) or not str(state(p.peer_id).get("source","")).is_empty() or level_for(p.peer_id)>=99.9 or remaining_uses(p)<=0: return false
+ # Selecting a pocket or the packing latch gives the next E to the
+ # reserve, even if the player still has a charged bank in hand.
+ if c.active and (c.has_meta("physical_pickup") or c.five_day.preparation.reserve.packing.active()): return false
  # The dial and the early E handler must both yield to a handoff.
  # Otherwise the sender spends a charge simply by aiming at a teammate.
  return not c.active or c.game.players.size()<2 or preload("res://scripts/campaign/physical_items.gd").give_target(c,p)==0

@@ -17,6 +17,27 @@ func arm() -> bool:
 	if not await opening_click(c.panel_body.find_child("FillShortages",true,false),"arm the item sequence on the real latch"): return false
 	return check(c.five_day.preparation.reserve.packing.phase=="armed" and not game.ui_block,"sheet arms handoff without moving any item")
 
+func check_bank_priority() -> bool:
+	var charge=c.phone_power.state()
+	var before=[charge.level,charge.source,charge.bank_uses,p.inventory.equipped]
+	charge.level=37.; charge.source=""; charge.bank_uses=1; p.inventory.equipped="powerbank"
+	var ready=c.phone_power.holding_bank(p) and c.phone_power.remaining_uses(p)>0
+	var press=preload("res://dev/pointer_phone_input.gd").field_event(KEY_E)
+	var yielded=not c.phone_power.ready_bank(p) and not c.phone_power.input(press)
+	charge.level=before[0]; charge.source=before[1]; charge.bank_uses=before[2]; p.inventory.equipped=before[3]
+	return check(ready and yielded,"the bank dial and early E both yield to the selected reserve command")
+
+func blur_at_stock() -> bool:
+	# ReviewPointer normally asserts focus unconditionally.
+	var original=game.pointer
+	game.pointer=preload("res://dev/pointer_phone_input.gd").new()
+	game.pointer.game=game; game.pointer.focused=true
+	game.pointer.lose_focus()
+	var held=game.solo_clock_held()
+	c._process(DT)
+	game.pointer=original
+	return check(held and not c.has_meta("physical_pickup") and not c.five_day.preparation.reserve.packing.active(),"solo blur discards unconfirmed storage commands without a fixed tick")
+
 func fill(stop_after: int=0) -> bool:
 	var box=c.five_day.preparation.reserve; var seen=[]; var captured=false
 	key(KEY_E,true,true)
@@ -67,8 +88,10 @@ func route():
 		key(KEY_E); key(KEY_E,false); await step(4)
 		if not check(c.panel.visible and not box.packing.active(),"E cannot select an item or arm the tray"): return
 		if not await arm(): return
+		if not check_bank_priority(): return
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(5)
 		if not check(not box.packing.active() and not c.panel.visible and not c.paused,"Esc cancels packing without opening pause"): return
+		if not await sheet() or not await arm() or not blur_at_stock(): return
 		if not await sheet() or not await arm(): return
 	if interrupt:
 		if not await fill(1): return
@@ -99,6 +122,10 @@ func route():
 	key(KEY_ENTER); key(KEY_ENTER,false); await step(3)
 	if not check(not c.panel.visible and c.get_meta("physical_pickup","")=="take:water" and s.goods.water==2,"Enter stages the bottle without consuming stock"): return
 	if not check(box.hint()=="[ E ] 取回饮水","one confirmation for the staged bottle; the manifest remains accessible"): return
+	if not check_bank_priority() or not blur_at_stock(): return
+	if not check(s.goods.water==2 and not c.paused,"no withdrawal or charge on focus loss"): return
+	if not await sheet() or not await actual_button("取出一份饮水"): return
+	if not check(c.has_meta("physical_pickup"),"restage the same bottle after focus returns"): return
 	if not await sheet(): return
 	if not check(not c.has_meta("physical_pickup"),"reopening the case cancels the pickup"): return
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)

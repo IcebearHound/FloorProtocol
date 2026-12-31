@@ -23,6 +23,7 @@ func check_pause(place: String):
 	game.pointer.lose_focus()
 	await wait_ticks()
 	check(clocks()==before and not game.ui_block,place+": background holds time without opening a menu")
+	if c.active: check(not c.campaign_inventory.belt.visible,"pending wheel cancelled before focus returns")
 	game.pointer.gain_focus()
 	await wait_ticks()
 	check(game.state.elapsed>before[0] and not game.pointer.engaged,place+": focus restores time, not mouse capture")
@@ -46,7 +47,11 @@ func check_pause(place: String):
 func drill():
 	await wait_ticks()
 	c.phone_power.state().cellular_seconds=60.
+	var bag=c.campaign_inventory
+	var original=p.inventory.equipped
+	if not check(bag.belt.advance(bag,1,1.,Time.get_ticks_msec()) and bag.belt.deadline>0,"pending change before focus loss"): return
 	await check_pause("home")
+	check(not bag.belt.visible and p.inventory.equipped==original,"blur cancels the wheel without equipping a new item")
 	await tap(KEY_B)
 	var t=game.state.elapsed
 	await wait_ticks()

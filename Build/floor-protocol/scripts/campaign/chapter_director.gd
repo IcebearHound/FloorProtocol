@@ -2133,11 +2133,18 @@ func input(event: InputEvent) -> bool:
 	var previous=handling_input; var previous_cache=input_aim_cache
 	handling_input=true; input_aim_cache={}
 	var consumed=dispatch_input(event)
+	if game.ui_block: cancel_stock_selection()
 	if game.ui_block and _five_day!=null and not five_day.local_hold.is_empty(): five_day.cancel_local_hold()
 	if consumed and event.is_action_pressed("jump") and is_instance_valid(game.local_player):
 		game.local_player.consume_jump()
 	handling_input=previous; input_aim_cache=previous_cache
 	return consumed
+
+func cancel_stock_selection():
+	if has_meta("physical_pickup"): remove_meta("physical_pickup")
+	if _five_day!=null and _five_day.preparation.reserve.packing.active():
+		_five_day.preparation.reserve.packing.cancel(self)
+
 func dispatch_input(event: InputEvent) -> bool:
 	if not active: return false
 	if modal_key=="handbook" and panel.visible and handbook.page=="drone" and event is InputEventKey:
@@ -3182,6 +3189,10 @@ func _process(delta: float):
 			_five_day.clear_hold_attempt()
 		return
 	if game.solo_clock_held():
+		# The fixed tick normally retires these gestures. A solo window
+		# can regain focus and receive a fresh E before that tick runs.
+		cancel_stock_selection()
+		if is_instance_valid(campaign_inventory.belt) and campaign_inventory.belt.visible: campaign_inventory.belt.cancel()
 		if _five_day!=null:
 			if not _five_day.local_hold.is_empty() or not _five_day.inputs.is_empty(): _five_day.suspend_holds()
 			silence_street()
