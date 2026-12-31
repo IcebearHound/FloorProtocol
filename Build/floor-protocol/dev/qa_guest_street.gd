@@ -68,6 +68,31 @@ func foley():
 		check(ring.marks.map(func(it): return ring.sector(it.dir))==[0,4,6,2],"bearings follow the camera at playback")
 	game.noise_cues=old
 
+# Measure the actual printed sheet and the drawn key, independently of
+# the HUD's projected obstacle. The invisible pickup collider is larger.
+func carton_prompt(stage,tag: String) -> Rect2:
+	const PickupChip=preload("res://scripts/field_prompt.gd")
+	var strip=c.icon_hints
+	var screen=strip.get_parent()
+	var page=stage.chit.get_node("CarbonCopy")
+	if not check(page.is_visible_in_tree() and strip.is_visible_in_tree() and strip.get_child_count()==1,"visible carbon copy and pickup control: "+tag): return Rect2()
+	var chip=strip.get_child(0)
+	var local=screen.get_global_transform_with_canvas().affine_inverse()
+	var ink=local*chip.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,chip.size)
+	var paper=Rect2()
+	var mesh=page.get_aabb()
+	for i in 8:
+		var at=local*p.camera.unproject_position(page.to_global(mesh.get_endpoint(i)))
+		paper=Rect2(at,Vector2.ZERO) if i==0 else paper.expand(at)
+	var view=Rect2(Vector2.ZERO,screen.size)
+	print("PLUS_BOX_READ ",tag," view=",screen.size," paper=",paper," key=",ink)
+	var pickup=c.aim_key=="five_cargo" and chip is PickupChip and chip.binding=="E" and chip.text=="捡起包裹"
+	check(pickup and ink.has_area() and view.encloses(ink),"the complete E pickup stays on screen: "+tag)
+	check(paper.has_area() and view.encloses(paper) and not ink.intersects(paper.grow(6.)),"the whole second copy clears the pickup key: "+tag)
+	var lanes=c.field_calm.lanes
+	check(lanes.pickup.encloses(paper) and not lanes.occupied(screen,false,true).any(func(area): return ink.intersects(area)),"pickup clears the carton and other occupied lanes: "+tag)
+	return ink
+
 func carton():
 	var box=w.parcel
 	var stage=w.air.other.stage
@@ -93,8 +118,11 @@ func carton():
 	check(c.model.has_fact("five_box_guest") and c.aim()=="five_cargo","look down to read it, unobstructed host ray")
 	if visual:
 		check(stage.chit.visible and stage.chit.global_position.distance_to(box.global_position)<.28,"paper rises from the dropped prop")
+		var before=carton_prompt(stage,"receipt")
 		await step(43)
 		await take("finger")
+		var after=carton_prompt(stage,"finger")
+		check(before.has_area() and before.position.distance_to(after.position)<=1.,"moving fingers do not move the pickup key")
 	key(KEY_E)
 	await step(54)
 	check(box==w.parcel and w.carrying(c.public,1) and p.inventory.equipped=="parcel" and stage.shared.carrier==1,"E takes the one original back")
@@ -103,6 +131,7 @@ func carton():
 		await step(6)
 		await take("copy")
 		check(stage.chit.visible,"the returned parcel carries the second copy")
+		check(not c.field_calm.lanes.pickup.has_area(),"E releases the ground reading space with the original carton")
 		await step(91)
 		check(not stage.chit.visible,"withdraw extra paper")
 	var f=c.model.data.five_day

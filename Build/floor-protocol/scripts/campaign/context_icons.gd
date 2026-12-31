@@ -220,6 +220,11 @@ func _process(_delta):
 	var occupied=is_instance_valid(indicator) and indicator.is_visible_in_tree()
 	var top=minf(screen.y-206. if occupied or drive_axis!=null else screen.y*.5+75.,screen.y-158.-height)
 	if above_hands: top=source.get_parent().size.y*.5-height-56.
+	if not is_notice and lanes and lanes.pickup.has_area():
+		# Stay on one side of the reticle as a page unfolds or a hand
+		# moves. Use the normal upper lane unless the prop reaches it.
+		var over=minf(screen.y*.5-56.,lanes.pickup.position.y-3.)-height
+		if over>=12.: top=over
 	if drive_axis!=null and get_child_count()==2:
 		# The direction keys never trade places. Show which side is
 		# engaged, and release both highlights when the brake is set.

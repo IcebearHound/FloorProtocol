@@ -11,6 +11,7 @@ var card_shift=0.
 var layout=""
 var signout=Rect2()
 var held=Rect2()
+var pickup=Rect2()
 
 # The optional top-right slot follows the same floor as the director.
 # The physical receiver and the dialogue skip key have their own priority.
@@ -42,6 +43,7 @@ func occupied(surface: Control,include_prompt: bool,include_notice: bool) -> Arr
 	var boxes: Array[Rect2]=[]
 	if signout.has_area(): boxes.append(signout)
 	if held.has_area(): boxes.append(held)
+	if pickup.has_area(): boxes.append(pickup)
 	var caption=caption_bounds(surface)
 	if caption.has_area(): boxes.append(caption.grow(GAP))
 	for item in [c.interaction_indicator,c.objective_hud,c.survival.close_call.caption,c.five_day.carbon.cue]:
@@ -102,7 +104,9 @@ func held_bounds(surface: Control) -> Rect2:
 	elif is_instance_valid(box) and p.inventory.equipped=="parcel" and c.five_day.carrying(c.public,p.peer_id):
 		part=box.get_node("SealedCarton")
 	if not is_instance_valid(part) or not part.is_visible_in_tree(): return Rect2()
-	var mesh=part.get_aabb()
+	return project_prop(surface,eye,local,part,part.get_aabb())
+
+static func project_prop(surface: Control,eye: Camera3D,local: Transform2D,part: Node3D,mesh: AABB) -> Rect2:
 	var area=Rect2()
 	for i in 8:
 		var corner=part.to_global(mesh.get_endpoint(i))
@@ -111,6 +115,34 @@ func held_bounds(surface: Control) -> Rect2:
 		area=Rect2(at,Vector2.ZERO) if i==0 else area.expand(at)
 	if not area.intersects(Rect2(Vector2.ZERO,surface.size)): return Rect2()
 	return area.grow(GAP)
+
+# A loose print may lie indoors or out. The 101 box has its own pickup
+# area; its rising second copy belongs to the same reading space.
+func pickup_bounds(surface: Control) -> Rect2:
+	if not c.active or c.panel.visible or c.game.ui_block or c.prompt.text.is_empty(): return Rect2()
+	var p=c.game.local_player
+	if not is_instance_valid(p) or not p.camera.current or p.revive_target!=0: return Rect2()
+	var frame=Engine.get_process_frames()
+	var ground=c.game.ground
+	var loose=ground.hint_frame==frame and is_instance_valid(ground.hint_visual)
+	if not loose and (c.aim_frame!=frame or c.aim_key!="five_cargo"): return Rect2()
+	var local=surface.get_global_transform_with_canvas().affine_inverse()
+	if loose:
+		var prop=ground.hint_visual
+		if prop.is_visible_in_tree(): return project_prop(surface,p.camera,local,prop,prop.get_meta("pickup_bounds"))
+		return Rect2()
+	var w=c.five_day
+	if not is_instance_valid(w.moving_parcel) or w.moving_parcel.collision_layer==0: return Rect2()
+	if not is_instance_valid(w.parcel) or not w.parcel.is_visible_in_tree(): return Rect2()
+	var shell=w.parcel.get_node("SealedCarton")
+	var area=project_prop(surface,p.camera,local,shell,shell.get_aabb())
+	var guest=w.air.other
+	if guest.current=="D1-02" and is_instance_valid(guest.stage) and is_instance_valid(guest.stage.chit):
+		var page=guest.stage.chit.get_node("CarbonCopy")
+		if page.is_visible_in_tree():
+			var slip=project_prop(surface,p.camera,local,page,page.get_aabb())
+			if slip.has_area(): area=area.merge(slip) if area.has_area() else slip
+	return area
 
 # Prefer the space beside the phone to climbing over the pickup prompt.
 # Keep a steady centre while the hand sways; wide lines move up instead.
@@ -162,8 +194,10 @@ func walking_band(surface: Control,box: Rect2) -> Rect2:
 			else: box.position.y=ceilf(goal.end.y)
 	else:
 		box.position.x+=beside_hand(box,surface.size.x)
-	if held.has_area() and box.intersects(held):
-		var blocked: Array[Rect2]=[held]
+	if (held.has_area() and box.intersects(held)) or (pickup.has_area() and box.intersects(pickup)):
+		var blocked: Array[Rect2]=[]
+		if held.has_area(): blocked.append(held)
+		if pickup.has_area(): blocked.append(pickup)
 		var task=bounds(surface,c.objective_hud)
 		if task.has_area(): blocked.append(task.grow(GAP))
 		box.position.y=nearest(box,blocked,surface.size.y-16.)
@@ -216,6 +250,7 @@ func fit_signout(surface: Control):
 
 # Fit the held-action card after the walking subtitle, before the key rows.
 func fit_card(surface: Control):
+	pickup=pickup_bounds(surface)
 	fit_signout(surface)
 	fit_walking(surface)
 	var card=c.interaction_indicator
@@ -226,10 +261,11 @@ func fit_card(surface: Control):
 	var top=box.position.y
 	var caption=caption_bounds(surface)
 	var prop=signout if signout.has_area() else held
-	if (caption.has_area() and box.intersects(caption.grow(GAP))) or (prop.has_area() and box.intersects(prop)):
+	if (caption.has_area() and box.intersects(caption.grow(GAP))) or (prop.has_area() and box.intersects(prop)) or (pickup.has_area() and box.intersects(pickup)):
 		var blocked: Array[Rect2]=[]
 		if caption.has_area(): blocked.append(caption.grow(GAP))
 		if prop.has_area(): blocked.append(prop)
+		if pickup.has_area(): blocked.append(pickup)
 		var task=bounds(surface,c.objective_hud)
 		if task.has_area(): blocked.append(task.grow(GAP))
 		top=nearest(box,blocked,surface.size.y-16.)

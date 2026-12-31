@@ -12,6 +12,8 @@ const REACH=Physical.Reach.RANGE
 const LIMIT=512
 var game
 var visuals={}
+var hint_frame=-1
+var hint_visual: Node3D
 var library
 var rendered=-1
 var scene: Node3D
@@ -140,6 +142,9 @@ func sync():
 			if Props.Docs.supports(row.item): Props.Docs.update(body,game.campaign.public)
 			if row.item=="portable_power": preload("res://scripts/campaign/five_day_charge_panel.gd").readout(body.get_child(0),game.campaign.public)
 		var bounds=library.bounds(body)
+		# Preserve the measured print/prop in its own space, before the
+		# drop's scale and yaw. The HUD follows the visible mesh, not REACH.
+		if story(): body.set_meta("pickup_bounds",body.transform.affine_inverse()*bounds)
 		var extent=bounds.size[bounds.size.max_axis_index()]
 		var scale_by=span(row.item)/maxf(.001,extent)
 		# Centre and measure before turning. A diagonal drop must not resize
@@ -242,13 +247,21 @@ func title(item: String) -> String:
 	return Catalog.title(item) if story() else game.local_player.inventory.NAMES.get(item,item)
 
 func pickup_name(p) -> String:
-	var id=target(p)
+	return pickup_title(target(p))
+
+func pickup_title(id: String) -> String:
 	if id.is_empty(): return ""
 	var row=ledger(game.authority).ground[id]
 	return title(row.item)+(" "+tape_number(row) if row.item=="tapes" else "")
 
 func hint(p) -> String:
-	var item=pickup_name(p)
+	var id=target(p)
+	# Share only this displayed target. A second ray could pick another
+	# item through an overlapping assisted margin.
+	if not id.is_empty() and p==game.local_player:
+		hint_frame=Engine.get_process_frames()
+		hint_visual=visuals.get(id)
+	var item=pickup_title(id)
 	if item.is_empty(): return game.campaign.aircraft.hint(p) if story() else ""
 	return "[ E ] 捡起"+item
 
