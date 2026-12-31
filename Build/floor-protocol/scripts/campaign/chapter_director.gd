@@ -603,9 +603,11 @@ func attach_member(id: int,token: String):
 	if map.has_meta("apartment_revision"):
 		pos=load("res://scripts/campaign/huaiyin_apartment.gd").migrate_saved_position(map,pos,int(saved.get("apartment_revision",1)))
 	# The freshly instanced map needs a physics sync before testing a saved pose.
+	var generation=boot_generation
+	var walker=game.players[id]
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	if not active or not game.players.has(id) or member_tokens.get(id,"")!=hashed: return
+	if generation!=boot_generation or not active or not is_instance_valid(walker) or game.players.get(id)!=walker or member_tokens.get(id,"")!=hashed: return
 	var fallback=arrival_position(id) if Layout.active(self) else map.get_node("Spawn").global_position+Vector3((game.players.keys().find(id)%4)*.6,0,0)
 	if five_day.enabled() and public.five_day.event=="D5-03" and five_day.underground.lift.bank_pose(pos):
 		pos=five_day.underground.lift.restore_saved_bank(id,pos,fallback)
@@ -614,6 +616,8 @@ func attach_member(id: int,token: String):
 	else:
 		pos=residential_space.restore_position(self,pos,fallback)
 		if sealed_refuge() and not Layout.in_bathroom(self,pos): pos=fallback
+		elif map_kind=="home" and not sealed_refuge():
+			pos=preload("res://scripts/campaign/walking_recovery.gd").beside_party(self,walker,pos)
 	game.players[id].position=pos; game.players[id].target_pos=pos
 	face_treadle(game.players[id])
 	game.players[id].last_safe=pos
@@ -3833,9 +3837,15 @@ func accept_pose_path(p,pos: Vector3,history: PackedVector3Array,dt: float,speed
 	return true
 
 @rpc("authority","call_remote","reliable")
-func _door_unstuck(pos: Vector3):
-	if not enabled or not active or not is_instance_valid(game.local_player): return
-	load("res://scripts/campaign/door_separation.gd").place(game.local_player,pos)
+func _door_unstuck(epoch: int,revision: int,pos: Vector3):
+	if not enabled or not active or epoch!=session_clock_epoch or not is_instance_valid(game.local_player): return
+	var p=game.local_player
+	if revision<=p.trail_revision: return
+	p.trail_revision=revision
+	p.campaign_pose_history.clear()
+	if p.hidden or p.traversing or p.lift_riding: return
+	load("res://scripts/campaign/door_separation.gd").place(p,pos)
+	p.reset_physics_interpolation()
 
 @rpc("authority","call_remote","reliable")
 func _boundary_return(pos: Vector3):

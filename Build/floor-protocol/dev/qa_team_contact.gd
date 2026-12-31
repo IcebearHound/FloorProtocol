@@ -3,6 +3,8 @@ extends "res://dev/qa_stair_constraints.gd"
 ## neither controller may write the other capsule while resolving a stride.
 class Room extends Node3D:
 	var campaign
+	var authority=true
+	var practice=true
 	var players={}
 	var state={"elapsed":0.}
 	func clear_line(a: Vector3,b: Vector3,mask: int) -> bool:
@@ -34,7 +36,38 @@ func stride(body,wish: Vector2):
 	body.step_vertical(DT,true,false)
 	body.move_with_steps(DT)
 
+func shared_landing():
+	await pair()
+	var space=preload("res://scripts/campaign/residential_space.gd").new()
+	var recovery=preload("res://scripts/campaign/walking_recovery.gd")
+	var c={"game":room,"map_kind":"home","ORIGIN":Vector3.ZERO,"map":fixtures,"residential_space":space}
+	var at=p.global_position
+	var beside=recovery.beside_party(c,p,at)
+	check(beside.distance_to(at)>.54 and absf(beside.y-at.y)<.06 and space.valid_motion(c,at,beside) and mate.position==at,"shared lift return lands beside the first rider on the same floor")
+	for i in 4:
+		var horizontal=i%2==0
+		var axis=Vector3.RIGHT if horizontal else Vector3.BACK
+		box("Partition"+str(i),Vector3(.04,2,1) if horizontal else Vector3(1,2,.04),at+Vector3.UP+axis*(.42 if i<2 else -.42))
+	await physics_frame
+	check(recovery.beside_party(c,p,at)==at,"never cross the wall of a tiny landing just to separate the team")
+
+	await pair()
+	var pivot=Node3D.new()
+	fixtures.add_child(pivot)
+	pivot.position=Vector3(0,0,2)
+	box("Leaf",Vector3(2,2,.04),Vector3(0,1,2))
+	fixtures.get_node("Leaf").reparent(pivot)
+	box("RightJamb",Vector3(.04,2,1),Vector3(.4,1,2.35))
+	p.position.z=2.01
+	mate.position.z=2.34
+	var partner=mate.position
+	pivot.rotation.y=.03
+	await physics_frame
+	preload("res://scripts/campaign/door_separation.gd").advance({"game":room},pivot,0.,.2)
+	check(p.position.z>2.30 and p.position.x<-.53 and mate.position==partner and p.get_collision_exceptions().is_empty(),"a closing door chooses the free shoulder, not the teammate, jamb or opposite room")
+
 func run():
+	await shared_landing()
 	await pair()
 	var idle=Vector2.ZERO
 	var approach=Vector2.UP*2.85

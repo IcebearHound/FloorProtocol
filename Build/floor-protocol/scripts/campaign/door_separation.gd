@@ -32,8 +32,16 @@ static func retire(data: Dictionary):
 
 static func place(p,at: Vector3):
 	p.global_position=at; p.target_pos=p.position; p.last_safe=p.position
-	p.velocity=Vector3.ZERO; p.step_supported=false; p.grounded=true
+	p.velocity=Vector3.ZERO; p.step_supported=false; p.grounded=true; p.jump_buffer=0.
 	p.motion_guard.air_since=-1; p.campaign_pose_history.clear()
+
+static func occupied(p,at: Vector3) -> bool:
+	# Walking contacts are soft. A forced placement must nevertheless avoid
+	# putting two real capsules on exactly the same spot if there is room.
+	var body=p.motion_guard.motion_query(at,null,true)
+	body.transform.origin=at+Vector3.UP*.88
+	body.collision_mask=2; body.exclude=[p.get_rid()]
+	return not p.get_world_3d().direct_space_state.intersect_shape(body,1).is_empty()
 
 static func safe_side(p,pivot: Node3D,data: Dictionary) -> Vector3:
 	var space=p.get_world_3d().direct_space_state
@@ -46,7 +54,9 @@ static func safe_side(p,pivot: Node3D,data: Dictionary) -> Vector3:
 	var excluded: Array[RID]=[p.get_rid()]
 	for body in data.bodies: excluded.append(body.get_rid())
 	for direction in [side,-side]:
-		for offset in [0.0,.15,-.15,.3,-.3,.45,-.45]:
+		var fallback=Vector3.INF
+		for offset in [0.0,.15,-.15,.3,-.3,.45,-.45,.6,-.6]:
+			if absf(offset)>.45 and not fallback.is_finite(): break
 			var at=start+normal*(direction*(half+.32)-distance)+tangent*offset
 			var ray=PhysicsRayQueryParameters3D.create(at+Vector3.UP*.4,at-Vector3.UP*.65,9,excluded)
 			var floor=space.intersect_ray(ray)
@@ -60,7 +70,11 @@ static func safe_side(p,pivot: Node3D,data: Dictionary) -> Vector3:
 			# still rejects a route through a wall, frame, ceiling or furniture.
 			query.exclude=excluded; query.transform.origin=start+Vector3.UP*.88; query.motion=at-start
 			var sweep=space.cast_motion(query)
-			if sweep.size()==2 and sweep[0]>.995: return at
+			if sweep.size()!=2 or sweep[0]<=.995: continue
+			if not occupied(p,at): return at
+			if not fallback.is_finite(): fallback=at
+		# Don't push through a closed leaf just to avoid a soft contact.
+		if fallback.is_finite(): return fallback
 	return Vector3.INF
 
 static func advance(c,pivot: Node3D,angle: float,delta: float,settle: bool=true):
@@ -106,6 +120,14 @@ static func advance(c,pivot: Node3D,angle: float,delta: float,settle: bool=true)
 			var safe=safe_side(p,pivot,data)
 			if not safe.is_finite(): continue # Let the player walk out through this leaf.
 			place(p,safe)
-			if not p.local and not c.game.practice: c._door_unstuck.rpc_id(p.peer_id,p.position)
+			p.reset_physics_interpolation()
+			if not p.local and not c.game.practice:
+				# Reject pre-separation trail packets instead of letting them
+				# pull the owner back to the closing leaf on the next tick.
+				p.trail_revision+=1
+				p.trail_accepted_at=-1.; p.trail_rejected_at=-1.
+				p.motion_guard.travel_credit=0.
+				p.remote_walk.reset()
+				c._door_unstuck.rpc_id(p.peer_id,c.session_clock_epoch,p.trail_revision,p.position)
 		for body in data.bodies: p.remove_collision_exception_with(body)
 		data.passengers.erase(p)

@@ -33,7 +33,7 @@ static func request(c,id: int):
 		c.send_message(id,"附近没有安全落点，请让同伴腾出空间后再试。"); return
 	p.set_meta("unstuck_until",now+RETRY_MS)
 	Separation.place(p,at)
-	p.jump_buffer=0.; p.reset_physics_interpolation()
+	p.reset_physics_interpolation()
 	if c.active:
 		# Discard in-flight poses from before the move, on both peers.
 		p.trail_accepted_at=-1.; p.trail_rejected_at=-1.
@@ -43,6 +43,22 @@ static func request(c,id: int):
 	else:
 		p.position_revision+=1
 	c.send_message(id,"已移到附近空地。")
+
+# Elevator riders share one saved landing. Spread only an occupied return,
+# on this floor and along a walkable path; never trade it for a remote spawn.
+static func beside_party(c,p,at: Vector3) -> Vector3:
+	if c.game.players.size()<2 or not Separation.occupied(p,at): return at
+	if not c.residential_space.clear_position(c,at): return at
+	var body=c.residential_space.standing_probe(p)
+	for radius in [.62,1.05,1.45]:
+		for i in 12:
+			var offset=Vector3.RIGHT.rotated(Vector3.UP,i*TAU/12)*radius
+			var floor_at=Ground.floor_at(c,at+offset,.12,.16)
+			if not floor_at.is_finite(): continue
+			var next=floor_at+Vector3.UP*.006
+			if not c.residential_space.valid_motion(c,at,next): continue
+			if c.residential_space.can_walk_away(c,body,next): return next
+	return at
 
 static func landing(c,p) -> Vector3:
 	var start=p.global_position

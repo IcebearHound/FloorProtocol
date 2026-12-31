@@ -79,6 +79,24 @@ func rejected_retry():
 	c.request("retry")
 	check(not c.failure and c.session_clock_epoch>epoch and c.model.data.five_day.done.has("store") and c.model.data.supplies.flashlight==1,"a valid retry still rebinds the restored world and inventory")
 
+func stale_corrections():
+	var at=p.position
+	var revision=p.trail_revision
+	c._door_unstuck(c.session_clock_epoch-1,revision+1,at+Vector3.RIGHT)
+	c._door_unstuck(c.session_clock_epoch,revision,at+Vector3.RIGHT)
+	check(p.position==at and p.trail_revision==revision,"old session and stale leaf corrections cannot move a restored actor")
+	p.campaign_pose_history.append(at)
+	c._door_unstuck(c.session_clock_epoch,revision+1,at)
+	check(p.trail_revision==revision+1 and p.campaign_pose_history.is_empty(),"fresh door correction starts a new pose trail")
+	c.remember_member(1,false)
+	c.attach_member(1,game.reconnect_token)
+	# Simulate a newer boot during the two physics frames needed for the map.
+	c.boot_generation+=1
+	var newer=at+Vector3.RIGHT*.1
+	p.position=newer; p.target_pos=newer
+	await frames(3)
+	check(p.position==newer,"late saved pose cannot overwrite a later boot for the same identity")
+
 func run():
 	output=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if output.is_empty(): output="res://qa"
@@ -133,6 +151,7 @@ func run():
 	await reload_state("D1 physical home return")
 	check(c.model.data.five_day.done.has("store") and w.interaction.closed("home_door") and int(c.model.data.supplies.get("flashlight",0))==1,"disk restore retains return completion, flashlight and closed front leaf")
 	rejected_retry()
+	await stale_corrections()
 	FileAccess.open(output.path_join("persistence-home-return.json"),FileAccess.WRITE).store_string(JSON.stringify({"scope":"D1 repair and shop fixtures; real worker passage, ordinary E, authoritative all-inside/inventory guards, actual leaf animation and disk restore; not first-day playthrough","checks":checks,"failures":failures},"\t"))
 	print("STORY_HOME_RETURN checks=",checks.size()," failures=",failures.size())
 	c.stop(); game.queue_free(); await frames(); quit(0 if failures.is_empty() else 1)
