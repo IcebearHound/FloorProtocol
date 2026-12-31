@@ -145,6 +145,10 @@ func cue_click(button: BaseButton,cues: Array,expected: String,group: StringName
 	await process_frame
 	check(cues==[[expected,group]],"%s: expected %s/%s, got %s"%[button.get_class(),expected,group,str(cues)])
 
+static func stair_landing() -> Vector3:
+	var grade=Sound.Echo.Section.L
+	return grade.corner(grade.WELLS[Sound.Echo.Section.Walk.MAIN],1.,-grade.HALF,1.4)
+
 func catalogue():
 	var warmed=Sound.startup_streams()
 	var paths=Sound.effects(Sound.DEFAULT_SFX_IDS)
@@ -192,9 +196,8 @@ func catalogue():
 	var shift={"terraced":true,"elapsed":74.,"section_file":{},"imprints":{}}
 	# Use the current HY-07 survey and a real private return lane. The same
 	# coordinates outside the public building must not change another ear.
-	var grade=section.L
 	var walk=section.Walk
-	var landing=grade.corner(grade.WELLS[walk.MAIN],1.,-grade.HALF,1.4)
+	var landing=stair_landing()
 	var wall=preload("res://scripts/campaign/safe07_underprint.gd").END
 	check(section.cue(shift,Vector3(23.,0.,-12.))=="queue" and section.cue(shift,landing)=="sounding","ordinary office into the extra flight")
 	var refund=preload("res://scripts/campaign/safe07_refund.gd")
@@ -234,7 +237,12 @@ func footfalls():
 	check(not travel.advance(left+Vector3.DOWN*4.2,.82,.75),"floor change is not a stride")
 	check(not travel.advance(left,.2,.75) and not travel.advance(left+Vector3.RIGHT,.2,.75),"rewind and held packet")
 	check(not travel.advance(left+Vector3.RIGHT,.99,.75),"no catch-up after suspension")
-	check(Treads.floor_at(room,Vector3(3.,-.3,-17.53))=="vault" and Treads.floor_at(room,Vector3(-17.,0.,-23.39))=="metal","concrete stairs and lift car")
+	check(Treads.floor_at(room,stair_landing())=="vault","concrete stair landing")
+	for level in range(1,4):
+		var car=Treads.Levels.FREIGHT+Vector3.UP*Treads.Levels.datum(level)
+		check(Treads.floor_at(room,car)=="metal","metal lift car on B%d"%level)
+	var below=Treads.Levels.FREIGHT+Vector3.UP*Treads.Levels.datum(4)
+	check(Treads.floor_at(room,below)=="tile","no metal bleed onto the level below the lift")
 
 	var m={"kind":"watcher","serial":16,"home":0,"mode":"walk","pos":left,"yaw":0.}
 	room.state={"elapsed":1.,"monsters":[m],"rules":[]}
