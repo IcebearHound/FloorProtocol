@@ -10,6 +10,7 @@ const BLACK=Color("0c1114")
 var cover: Control
 var still: Texture2D
 var paired=false
+var identified=false
 var active=false
 var stamp=""
 var film: Control
@@ -43,15 +44,14 @@ func setup(id: String,title: String,height: int,priority: bool=false):
 func recording(saved: Dictionary,day: bool):
 	stamp="早晨" if day else "深夜"
 	paired=saved.get("pair",[]).size()==2
+	identified=day and saved.get("scan",[]).size()==2
 	still=recorded_frame(saved)
 
 static func recorded_frame(saved: Dictionary) -> Texture2D:
 	var frames=saved.get("frames",[])
-	var pair=saved.get("pair",[])
-	var take=int(pair[0][0]) if pair.size()==2 else 0
-	if take<0 or take>=frames.size(): return null
-	var frame=Image.new()
-	if frame.load_jpg_from_buffer(Marshalls.base64_to_raw(frames[take].jpeg))!=OK: return null
+	var take=preload("res://scripts/campaign/porch_motion.gd").selected(saved)
+	var frame=preload("res://scripts/campaign/porch_motion.gd").exposure(frames,take)
+	if not frame: return null
 	return ImageTexture.create_from_image(frame)
 
 func broadcast(codes: Dictionary):
@@ -112,7 +112,8 @@ func print_cover():
 	cover.draw_texture_rect_region(still,rect,Rect2((frame-extent)*.5,extent))
 	for y in range(0,int(area.y),4): cover.draw_line(Vector2(0,y),Vector2(area.x,y),Color("07100d28"))
 	label_at(Vector2(12,12),stamp,Ink.INK)
-	if paired: label_at(Vector2(area.x-82,12),"已对照",ICE)
+	if identified: label_at(Vector2(area.x-82,12),"已识别",Color("84dbff"))
+	elif paired: label_at(Vector2(area.x-82,12),"已对照",ICE)
 	elif active: label_at(Vector2(area.x-82,12),"待核对",AMBER)
 	var at=Vector2(37,area.y-37)
 	cover.draw_circle(at,22,Color(BLACK,.8),true,-1,true)

@@ -29,7 +29,7 @@ const LABELS={
 	"five_fourth_drum":"负一层的门","five_red_cord":"腕上的红绸",
 	"five_hospital_callback":"帆布领条","line_canvas":"隔帘","east_winch":"护腕纸牌",
 	"five_rear_detail":"后门锁扣","five_release_detail":"卷帘锁罩","five_hot_rice":"第七席的饭",
-	"five_group_callback":"巡查安排","five_group_camera":"门前录像","line_visit":"多出的一双鞋",
+	"five_group_callback":"回拨中断","five_group_camera":"门前录像","line_visit":"多出的一双鞋",
 	"ferry_return":"四号返程票","five_cut_shadow":"剪断的红线",
 	"five_tv_baseline":"电视通告","five_blueprint":"检修原图","five_bypass_indicator":"指示窗",
 	"five_filament":"图外的线","five_plate":"铭牌拓印","five_wire_notice":"有线广播",
@@ -220,15 +220,17 @@ func add_log(log: Array,facility: bool):
 		if activity:
 			# An action can separate two visits to the same door.
 			previous.erase("speech")
-		elif entry.get("source_key","")=="group_2" and day==4:
-			quotes.five_group_camera=id
+		elif day==4 and entry.get("source_key","") in ["group_0","group_2"]:
+			# The neighbour is an optional question. An interview with the
+			# inspector alone still has a real source for ‘找到原话’.
+			if not quotes.has("five_group_camera") or entry.source_key=="group_2": quotes.five_group_camera=id
 		elif audible=="phone":
 			if kind=="回拨" and entry.get("community_call","") in entry.text: quotes.five_community_callback=id
 			elif source=="张阿姨 · 原号码": quotes.five_aunt_callback=id
 			elif source=="物业值班员 · 原号码": quotes.five_repair_callback=id
 			elif source=="林护士 · 医院内线" and day==3 and "H03-17" in entry.text: quotes.five_hospital_callback=id
 			elif source=="快递站 · 原号码": quotes.five_courier_station=id
-			elif day==4 and source=="社区值班员" and station=="phone" and "入户工单" in entry.text:
+			elif day==4 and source=="社区值班员" and station=="phone" and (entry.text==preload("res://scripts/dialogue/after_hours.gd").BROKEN_CALL or "入户工单" in entry.text):
 				quotes.five_group_callback=id
 			elif entry.speaker=="周师傅 · 照片回访":
 				if station=="five_frame_back": quotes.five_rear_detail=id

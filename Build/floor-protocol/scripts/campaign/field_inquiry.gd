@@ -41,10 +41,9 @@ const CARDS={
 	"D3-05/weakness":["锁住了吗","门框加固了，还有哪处够得着？","沿后门的玻璃边看看。","在后门拍下玻璃旁的锁扣"],
 	"D3-05/release":["另一把锁","从外面看，哪儿最旧？","看看车库朝外的那一面。","到车库外，拍下卷帘门的锁罩"],
 	"D3-06/breach":["夜里那声响","哪里传来的动静？","想想老周看照片时说了什么。","从屋里查看后门的玻璃和加固框"],
-	"D4-01/sources":["三份证词","除了他们三个，谁能作证？","有人安排巡查，也有人拍下来路。","回拨社区核对工单，门前录像可选看"],
-	"D4-01/camera":["来时的路","他们是怎么走到这里的？","门口的镜头还留着来路。","回看门前录像，在三人同框时点人影"],
-	"D4-01/callback":["今天的安排","这趟检查是谁安排的？","有没有一份独立的派工记录？","用通讯录回拨社区，问今天的工单"],
-	"D4-01/answer":["门还关着","现在要请他们进来吗？","社区没有派人上门。","回到门边，隔门答复或开门"],
+	"D4-01/camera":["门前录像","电话断了。他们走到门口前是什么样？","监控能追踪移动的人影。","按 Tab 开「运动物体识别」，点异常框；也可以直接隔门答复"],
+	"D4-01/callback":["社区值守","今天安排了入户检查吗？","得问问值班员。","用通讯录里的号码回拨社区"],
+	"D4-01/answer":["门还关着","现在要请他们进来吗？","想想他们在路上的样子。","回到门边，隔门答复或开门"],
 	"D4-04/sweep_lower":["屋里静了","它们走过哪些地方？","地上还有水迹吗？","低头查看楼梯上的脚印"],
 	"D4-04/bedroom":["脚印的尽头","最后一步落在哪间屋？","挑一间卧室，找找和平时不同的地方。","看看西卧的电视、南卧床脚或北卧枕头"],
 	"D5-01/siege":["电视播完了","街上现在是什么样？","从楼上找一扇看得见街道的窗。","到北窗往外看，停一会儿"],
@@ -101,8 +100,8 @@ static func select_key(f: Dictionary,task: String) -> String:
 			if d.has("hospital") and not b.has("donation"): return "D3-01/donation"
 		"D4-01":
 			if b.has("visitors") or not d.has("ask"): return ""
-			if d.has("callback"): return "D4-01/answer"
-			if not d.has("camera") and not d.has("callback"): return "D4-01/sources"
+			if d.has_all(["camera","callback"]): return "D4-01/answer"
+			return "D4-01/camera" if d.has("callback") else "D4-01/callback"
 		"D4-04":
 			if task in Rules.Work.TRACES: return "D4-04/bedroom"
 		"D5-05":

@@ -27,7 +27,11 @@ func run():
 			check(reader.active and reader.player.playing and clip is AudioStreamWAV and clip.resource_path==path and absf(clip.get_length()-entry.seconds)<.001,"actual stream and caption clock: "+text)
 			reader.stop()
 			check(not reader.player.playing and reader.player.stream==null,"interrupt before next line: "+text)
-	check(recordings.size()==22 and recordings.has(Voice.Night.DIRECTORY+"east_order.wav") and recordings.has(Voice.Night.DIRECTORY+"east_call.wav"),"retail conversations, exposed visitor, six forecourt takes and both generations of the east gate alert")
+	check(recordings.size()==23 and recordings.has(Voice.Night.DIRECTORY+"east_order.wav") and recordings.has(Voice.Night.DIRECTORY+"east_call.wav"),"all local takes including the original and corrected east gate alerts")
+	var callback=Dialogue.SPOKEN["D4-01/callback"][0]
+	var reply=Voice.lookup(callback[0],callback[1])
+	check(reply.get("file","")=="porch_breakup.wav" and callback[1]==Voice.Night.BROKEN_CALL,"the interrupted call and the notebook use the same take")
+	check(preload("res://scripts/campaign/night_line.gd").ROLLS.visit[3]==callback[1],"the unaltered night line repeats only the missed answer")
 	var wake=preload("res://scripts/campaign/forecourt_shift.gd").WAKE_LINE
 	check(Voice.lookup("加油站店长",wake).get("file","")=="bay00.wav","wake line has its own voice, also on replay")
 	check(Voice.lookup("张阿姨 · 原号码","东西给我。").is_empty(),"the private number never borrows the imitator")

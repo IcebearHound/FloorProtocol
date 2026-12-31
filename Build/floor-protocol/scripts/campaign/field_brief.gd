@@ -184,14 +184,15 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 		"D4-01":
 			if d.has("open") and not d.has("escape"): return ["甩开追兵","被盯上的人各自躲满十秒。\n别让他们看见你躲进柜子。"]
 			if d.has("slit"):
-				if not d.has("callback"): return ["核实入户检查","三人已经走远。\n今天的工单，社区能查。"]
-				return ["守住入口","社区没派人来。"]
+				if not d.has("callback"): return ["核实入户检查","三人已经走远。\n给社区打个电话，问问今天的安排。"]
+				return ["守住入口","电话断了。三个人的脚步声也远了。"]
 			if b.has("visitors"):
 				if f.get("world",{}).get("group_visit",{}).get("slit",false): return ["守住入口","侧窗帘拉好了，脚步还没走远。"]
 				return ["守住入口","来人还在外面，把侧窗帘拉严。"]
-			if d.has("callback"): return ["决定是否开门","社区没派人来。三个人还在等答复。"]
+			if d.has_all(["camera","callback"]): return ["决定是否开门","录像里的三个人已经站到门外了。"]
 			if d.has("camera"): return ["核实入户检查","社区今天安排了什么？"]
-			if d.has("ask"): return ["三份证词","他们都说认识对方。\n还有谁能证明？"]
+			if d.has("callback"): return ["回看门前录像","电话里全是杂音。打开手机或电脑监控，\n看看他们走到门口之前的样子。"]
+			if d.has("ask"): return ["核实入户检查","用通讯录里的号码打给社区。"]
 			if facts.has("five_hot_rice"): return ["查明访客来意","昨晚席签上写着「当值人」。\n天一亮，门前来了三个人。"]
 			return ["查明访客来意","窗边的气声停了。\n天一亮，门前来了三个人。"]
 		"D4-02": return ["做足准备","手机「邻里互助」里有今晚的准备清单。"]

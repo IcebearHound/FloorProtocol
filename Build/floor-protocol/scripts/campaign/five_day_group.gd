@@ -1,6 +1,8 @@
 extends RefCounted
 const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
+const Motion=preload("res://scripts/campaign/porch_motion.gd")
+const FrameRequest=preload("res://scripts/campaign/optical_archive.gd").GpuFrameRequest
 ## Day-four visitors and a small, host-recorded optical clip. Saved JPEG frames
 ## are actual rendered images, never a reconstruction of inferred identities.
 # Move the bracket with the campaign camera. The former spot was in
@@ -17,18 +19,14 @@ var w:
 var c
 var original_camera={}
 var capture_pending=false
+var readbacks=[]
+var serial=0
+var synchronous=false
 var generation=0
-var replay_index=0
-var replay_age=0.0
 var replay_started=false
-var replay_submitted=false
-var replay_retry_clock=0.0
 var replay_station="computer"
 var replay_sessions={}
 var replay_deck
-var replay_feed: TextureRect
-var replay_caption: Label
-var textures=[]
 var privacy_screen: Node3D
 var privacy_leaf: Node3D
 var privacy_upper: MeshInstance3D
@@ -54,7 +52,8 @@ func setup(world):
 
 func restore():
 	street_stalls.clear(); street_detours.clear()
-	generation+=1; capture_pending=false; textures=[]; replay_feed=null; replay_caption=null; replay_sessions.clear()
+	generation+=1; capture_pending=false; readbacks.clear()
+	replay_deck=null; replay_started=false; replay_sessions.clear()
 	if c and not original_camera.is_empty() and is_instance_valid(c.targets.get("camera_entry")):
 		var target=c.targets.camera_entry; target.transform=original_camera.transform; target.set_meta("approach",original_camera.approach); target.set_meta("surface_normal",original_camera.normal)
 		if original_camera.has("base"):
@@ -66,12 +65,22 @@ func initialize(event: String):
 	street_stalls.clear(); street_detours.clear()
 	if event!="D4-01": return
 	var f=c.model.data.five_day
+	generation+=1; capture_pending=false; readbacks.clear(); replay_sessions.clear()
 	# The previous night's trip to the bin is not an invitation.
 	if c.model.flag("home_door_open"): w.set_door("home_door",false)
-	f.world["group_visit"]={"age":0.0,"frames":[],"next_frame":0.0,"slit":false,"slit_progress":0.0,"departure":false}
+	f.world["group_visit"]={"sealed":false,"age":0.0,"frames":[],"next_frame":0.0,"slit":false,"slit_progress":0.0,"departure":false}
 	for i in 3:
 		w.spawn_actor("group_"+str(i),[2,0,1][i],Space.point(c,"A02",Vector3(-22+i*.7,.2,-13+i*.3)),"arriving")
 		f.world.actors["group_"+str(i)]["leg"]=0
+
+# Load only: the old six stills cannot attest to a change of shape. Restage
+# only the unfinished walk, not the call, the decision, or a pursuit in flight.
+func resume_arrival():
+	var f=c.model.data.five_day
+	if f.event!="D4-01" or f.done.has("camera") or f.branches.has("visitors"): return
+	var clip=f.world.get("group_visit",{})
+	if clip.has("sealed") and (float(clip.age)<3.61 or clip.frames.any(Motion.abnormal)): return
+	initialize("D4-01")
 
 func owns_actor(key: String) -> bool: return key.begins_with("group_")
 func members() -> Array:
@@ -100,7 +109,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D4-01": return ""
 	var s=c.model.data.five_day.world.group_visit
 	if task in ["ask","open","reject"] and not all_phase("waiting"): return "有人往这边走，脚步声越来越近了。"
-	if task=="camera" and s.frames.size()<3: return "门前摄像头正在保存来路影像，请稍后在电脑回看。"
+	if task=="camera" and s.frames.size()<3: return "门前摄像头正在保存录像，稍后可在手机或电脑上回看。"
 	if task=="escape" and members().any(func(key): return c.model.data.five_day.world.actors[key].chasing or c.model.data.five_day.world.actors[key].has("door_hunt")): return "被盯上的人要各自躲好十秒。"
 	if task=="slit" and (not s.slit or not all_phase("left")):
 		return "按住 E 合上侧窗观察缝。" if not s.slit else "观察缝已合上，可以松开 E；等三人沿小路离开后再出门。"
@@ -258,72 +267,138 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 func tick(delta: float):
 	var f=c.model.data.five_day
 	if f.event!="D4-01": return
-	var s=f.world.group_visit; s.age=float(s.age)+delta
-	if not capture_pending and s.frames.size()<6 and float(s.age)>=float(s.next_frame) and not all_phase("left") and DisplayServer.get_name()!="headless":
+	var s=f.world.group_visit
+	s.age=float(s.get("age",0.))+delta
+	if s.get("sealed",true) or s.frames.size()>=Motion.LIMIT or all_phase("left") or DisplayServer.get_name()=="headless": return
+	var lens=c.model.data.cameras.get("entry",{})
+	if float(lens.get("battery",0))<=0.: return
+	if not readbacks.is_empty() and readbacks.back().last: return
+	if not capture_pending and readbacks.size()<4 and s.frames.size()+readbacks.size()<Motion.LIMIT and s.age>=float(s.next_frame):
 		c.update_cameras()
-		# The day-two camera's own battery preserves this short recording even
-		# when household monitoring power is exhausted. No mains refill occurs.
-		if c.optical_views.has("entry") and float(c.model.data.cameras.get("entry",{}).get("battery",0))>0:
-			s.next_frame=float(s.age)+1.3; capture_frame(generation)
-	if s.frames.size()<6 and c.model.data.cameras.has("entry"):
-		c.model.data.cameras.entry.battery=maxf(0,float(c.model.data.cameras.entry.battery)-delta)
+		if c.optical_views.has("entry"):
+			# Skip missed refreshes rather than reading the same exposure twice.
+			s.next_frame=(floorf(s.age*Motion.RATE)+1.)/Motion.RATE
+			capture_frame(generation)
+	lens.battery=maxf(0.,float(lens.battery)-delta)
 
 func capture_frame(version: int):
 	capture_pending=true
-	var view=c.optical_views.entry; view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	var view=c.optical_views.entry
+	if view.render_target_update_mode!=SubViewport.UPDATE_ALWAYS:
+		view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
-	if version!=generation or not is_instance_valid(view) or not w: return
+	if version!=generation: return
 	capture_pending=false
+	if not is_instance_valid(view) or not w: return
 	var f=c.model.data.five_day
 	if f.event!="D4-01": return
-	var frame=view.get_texture().get_image()
-	if frame==null or frame.is_empty(): return
-	frame.resize(384,216)
-	var boxes=[]
-	var points=Evidence.project(view,w.actors,members(),boxes)
-	f.world.group_visit.frames.append({"at":float(c.model.data.total_time),"subjects":points,"boxes":boxes,"jpeg":Marshalls.raw_to_base64(frame.save_jpg_to_buffer(.72))})
-	w.commit()
+	var s=f.world.group_visit
+	serial+=1
+	var shot=Motion.measure(view,w.actors,float(c.model.data.total_time))
+	var request={"id":serial,"row":shot,"last":float(s.age)>=Motion.DURATION}
+	readbacks.append(request)
+	# Use the original monitor's render-thread ticket, not a blocking GPU
+	# download on every sample. Compatibility rendering uses a direct read.
+	if not synchronous and RenderingServer.get_rendering_device()!=null:
+		var job=FrameRequest.new()
+		job.receiver=weakref(self); job.key="entry"; job.serial=serial
+		job.transparent=view.transparent_bg; job.source=view.get_texture()
+		request["job"]=job
+		RenderingServer.call_on_render_thread(job.submit.bind(job.source.get_rid()))
+	else:
+		_receive_optical_frame("entry",serial,view.get_texture().get_image())
 
-func open_replay():
+func _receive_optical_frame(_key: String,id: int,image: Image):
+	if readbacks.is_empty() or not w or c.model.data.five_day.event!="D4-01": return
+	var slot=id-int(readbacks.front().id)
+	if slot<0 or slot>=readbacks.size(): return # Restored or changed map.
+	readbacks[slot]["image"]=image
+	var s=c.model.data.five_day.world.group_visit
+	var publish=false
+	# GPU delivery can be late. Only append a consecutive run, keeping every
+	# measured rectangle paired with its own exposure and stable seek index.
+	while not readbacks.is_empty() and readbacks.front().has("image"):
+		var ready=readbacks.pop_front()
+		if not ready.image or ready.image.is_empty():
+			synchronous=true
+			continue
+		Motion.encode(s.frames,ready.row,ready.image)
+		s.sealed=ready.last or s.frames.size()>=Motion.LIMIT
+		if s.sealed or s.frames.size()==1 or s.frames.size()%24==0: publish=true
+	if publish: w.commit()
+
+func open_replay(station: String="computer"):
+	replay_station=station
 	c.open_panel("five_group_replay")
+
+func open_phone():
+	var page=c.five_day.phone.monitor_page(c.handbook.phone,"entry",true)
+	if page=="monitor" and c.public.flags.get("terminal_unlocked",false):
+		c.handbook.open(page)
+		play_on_monitor()
+	else:
+		# The stored local recording needs power, not a live uplink.
+		open_replay("phone")
 
 func panel(key: String) -> bool:
 	if key!="five_group_replay": return false
-	# Keep the street conversation below the screen in its own subtitle lane.
-	replay_deck=preload("res://scripts/campaign/optical_clip.gd").new()
-	replay_deck.build(c,true)
-	replay_deck.matched.connect(mark_pair)
-	replay_deck.identified.connect(identify_person)
-	var close=replay_deck.action(KEY_ESCAPE,"Esc","关闭",c.close_panel)
-	close.name="GroupReplayClose"
-	textures=[]; replay_index=0; replay_age=0; replay_submitted=false; replay_started=false; replay_retry_clock=0
-	replay_feed=replay_deck.feed; replay_caption=replay_deck.caption
-	replay_station="computer" if c.Reach.accessible(c.game.local_player,c.targets.computer) else "phone"
-	refresh_replay()
+	prepare_replay(false)
 	return true
 
-func mark_pair(pair: String):
-	c.request("five_group_confirm","D4-01/camera/"+pair,replay_station)
+func play_on_monitor():
+	if not c.panel.visible or c.modal_key!="handbook" or c.handbook.page!="monitor" or not is_instance_valid(c.switchboard) or not c.switchboard.is_visible_in_tree(): return
+	if is_instance_valid(c.switchboard.tape): return
+	replay_station="phone"
+	var archive=c.optical_archive
+	if is_instance_valid(archive) and is_instance_valid(archive.controls): archive.controls.resume()
+	c.switchboard.follow("entry")
+	prepare_replay(true)
 
-func identify_person(frame: int,subject: int):
-	if not replay_started or replay_submitted or not Evidence.usable(replay_deck.rows[frame],true): return
-	c.request("five_group_confirm","D4-01/camera/person:%d:%d"%[frame,subject],replay_station)
+func return_live():
+	if not is_instance_valid(c.switchboard) or c.switchboard.tape!=replay_deck: return
+	c.switchboard.follow("entry")
+	c.switchboard.hint.text=monitor_hint()
+	if is_instance_valid(c.switchboard.motion): c.switchboard.motion.show()
+
+func monitor_hint() -> String:
+	var f=c.public.five_day
+	if f.done.has("camera"): return "门前录像已留存"
+	if f.branches.has("visitors"): return "访客已答复 · 门前录像回放"
+	if not f.done.has("ask"): return "先隔门问清他们的来意。"
+	if not f.done.has("callback"): return "先回拨社区，核实入户检查。"
+	return "电话断了。回看三人走到门前的那段录像。"
+
+func prepare_replay(inline_clip: bool):
+	replay_deck=preload("res://scripts/campaign/motion_replay.gd").new()
+	replay_started=false
+	if inline_clip:
+		c.switchboard.tape=replay_deck
+		c.switchboard.stage.hide()
+		c.switchboard.hint.text="门前录像     /     拖动时间轴   ·   空格暂停   ·   单击异常框"
+		if is_instance_valid(c.switchboard.motion): c.switchboard.motion.hide()
+	replay_deck.build(c,inline_clip,return_live if inline_clip else c.close_panel)
+	replay_deck.identified.connect(identify_person)
+	refresh_replay()
+
+func identify_person(proof: String):
+	if not replay_started or not replay_deck.is_visible_in_tree() or c.paused or c.failure: return
+	if c.public.five_day.event!="D4-01" or c.public.five_day.done.has("camera"): return
+	if replay_deck.retry_view:
+		replay_deck.retry_view=false
+		c.request("five_group_view","start",replay_station)
+	c.request("five_group_confirm","D4-01/camera/"+proof,replay_station)
 
 func refresh_replay():
 	var f=c.public.five_day
-	var archive=f.get("world",{}).get("group_visit",{})
-	var active=f.event=="D4-01"
-	replay_submitted=active and f.done.has("camera")
-	# A phone can be opened on the first arriving frame, before the group
-	# has even knocked. Keep receiving the rest of this recording in place.
-	var frames=archive.get("frames",[])
-	if replay_deck.append_frames(frames,textures): replay_age=0
-	var eligible=active and f.done.has("ask") and textures.size()>=3
-	if eligible and not replay_submitted and not replay_started:
+	var clip=f.get("world",{}).get("group_visit",{})
+	var active=f.event=="D4-01" and not f.branches.has("visitors")
+	var eligible=active and f.done.has_all(["ask","callback"]) and clip.get("frames",[]).size()>=3
+	var done=f.done.has("camera") or clip.has("scan") or c.public.get("evidence",{}).has("five_group_camera")
+	if eligible and not done and not replay_started:
 		replay_started=true
-		replay_deck.restart()
 		c.request("five_group_view","start",replay_station)
-	replay_deck.sync(replay_started,not active or replay_submitted,archive.get("pair",[]))
+	var hint="录像回放  ·  访客已答复" if not active else "正在保存门前录像…" if f.done.has("callback") else monitor_hint()
+	replay_deck.sync(clip,active and replay_started,done,"" if done or active and replay_started else hint)
 
 func visuals(delta: float):
 	update_privacy_screen()
@@ -339,19 +414,13 @@ func visuals(delta: float):
 				grip.install(body.avatar,i)
 				body.set_meta("group_props",grip)
 			var witness=body.get_meta("group_props")
-			witness.settle(delta,f.world.actors[key],f.done.has("ask"),voice==key)
+			witness.settle(delta,f.world.actors[key],f.done.has("ask"),voice==key,float(f.world.group_visit.get("age",0.)))
 			if i==1 and is_instance_valid(c.actions.lens) and c.actions.lens.visible:
 				c.actions.lens.register=witness.line if f.done.has("ask") and witness.on_porch else null
-	if c.modal_key!="five_group_replay" or not c.panel.visible or not is_instance_valid(replay_feed) or not replay_feed.is_visible_in_tree(): return
-	replay_deck.advance(delta)
-	replay_index=replay_deck.index; replay_age=replay_deck.watched
+	if not c.panel.visible or not is_instance_valid(replay_deck) or not replay_deck.feed.is_visible_in_tree(): return
+	if c.modal_key!="five_group_replay" and not (is_instance_valid(c.switchboard) and c.switchboard.tape==replay_deck): return
 	refresh_replay()
-	if replay_deck.ready_to_mark and not replay_submitted and replay_age>=maxf(6,1.3*textures.size()):
-		replay_retry_clock=maxf(0,replay_retry_clock-delta)
-		if replay_retry_clock<=0:
-			# The host clock advances after visuals; confirmation can arrive later.
-			replay_retry_clock=.5
-			c.request("five_group_confirm","D4-01/camera",replay_station)
+	replay_deck.advance(delta)
 
 func update_privacy_screen():
 	var f=c.public.five_day; var s=f.get("world",{}).get("group_visit",{})
@@ -403,10 +472,10 @@ func privacy_piece(parent: Node3D,at: Vector3,dimensions: Vector3,material: Mate
 
 func dialogue(task: String) -> String:
 	match task:
-		"callback": return "社区值班员：今天只做室外巡查，没有入户工单。你说的这三个人，不是我们派过去的。"
-		"camera": return "还没到门口，三个人就已经走在一起了。"
+		"callback": return "社区值班员："+preload("res://scripts/dialogue/after_hours.gd").BROKEN_CALL
+		"camera": return "他们的手刚才还拖在地上。到了门口，就跟普通人一样了。"
 		"reject": return "工作人员继续劝说，登记员忽然停笔，第三人转头看侧窗。关好观察缝，等他们走远。"
 		"open": return "门锁一响，三个人同时抬头，分头闯了进来。"
 		"escape": return "三个人的脚步声渐渐远了。去合上侧边的观察缝。"
-		"slit": return "观察缝已封住，三人沿来路离开。社区回拨确认有限采购路线开放。"
+		"slit": return "观察缝已封住，三人沿小路离开。再打一次社区电话，问问出门的路。"
 	return ""

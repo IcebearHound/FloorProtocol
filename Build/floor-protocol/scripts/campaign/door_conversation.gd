@@ -32,7 +32,7 @@ const WORDS={
 	"D4-01/ask/neighbor":"旁边那位，你认识他？",
 	"D4-01/phone":"等会儿，我打个电话。",
 	"D4-01/callback":"门口来了三个人。今天有安排入户吗？",
-	"D4-01/reject":"社区没派人。请回吧。",
+	"D4-01/reject":"我没法确认你们的身份。请回吧。",
 }
 
 # Only unanswered questions survive leaving the lens, reloading or changing

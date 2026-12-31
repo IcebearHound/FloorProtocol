@@ -75,8 +75,8 @@ static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
 			if facts.has("five_hot_rice") and facts.has("five_red_cord"):
 				return pair("第七个座位",["昨夜 · 喜门","回了一礼，腕上多了一根红绸。"],["今夜 · 白门","饭还热着。席签上写着「当值人」。"],"他们等的究竟是谁？","D2-04")
 		"D4-01":
-			if facts.has("five_group_camera"):
-				return pair("谁跟谁一起来的",["门口 · 登记表","侧巷。同行：无。"],["门前 · 摄像头","三个人，走的同一条路。"],"还好，那天把镜头朝向了台阶。","D2-01")
+			if facts.has_all(["five_group_callback","five_group_camera"]):
+				return pair("门口那几步",["社区 · 回拨","只听清了「我是社区」。"],["门前 · 摄像头","三个人的手一度垂到了地上。"],"还好，那天把镜头朝向了台阶。","D2-01")
 		"D4-02":
 			if int(f.get("local_order",{}).get("loaves_received",0))>0 and b.get("donation")=="donate":
 				return pair("一来一回",["昨天送出去的 · H03-17","绿箱子里，一块干净帆布。"],["今天捎回来的 · H03-17","林护士托人带的面包。"],"我还以为那张领条用完就作废了。","D3-01")

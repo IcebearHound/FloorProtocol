@@ -22,6 +22,7 @@ var counter
 var trace
 var visit
 var current_frame=-1
+var motion_times=PackedFloat64Array()
 var duration=0.
 var elapsed=0.
 var in_point=0.
@@ -44,6 +45,7 @@ func setup(c,entry: Dictionary,album: String):
 			draw_frame()
 		"frames":
 			duration=float(item.value.size())
+			if item.get("reel","")=="group_visit": duration=preload("res://scripts/campaign/porch_motion.gd").timebase(item.value,motion_times)
 			draw_frame()
 			if picture: picture.resized.connect(fit_targets)
 		"still","print":
@@ -95,6 +97,7 @@ func show_texture(texture: Texture2D):
 
 func draw_frame():
 	var idx=clip.frame(elapsed) if clip else mini(int(elapsed),item.value.size()-1)
+	if not motion_times.is_empty(): idx=maxi(0,motion_times.bsearch(elapsed,false)-1)
 	if current_frame==idx: return
 	current_frame=idx
 	for marker in markers: marker.hide()
@@ -105,6 +108,7 @@ func draw_frame():
 	else:
 		var row=item.value[idx]
 		if row.has("image"): image=row.image
+		elif item.get("reel","")=="group_visit": image=preload("res://scripts/campaign/porch_motion.gd").exposure(item.value,idx)
 		else:
 			image=Image.new()
 			if image.load_jpg_from_buffer(Marshalls.base64_to_raw(row.get("jpeg","")))!=OK:

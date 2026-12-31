@@ -146,14 +146,7 @@ func identify(id: int,action: String,key: String):
 			boxes=frame.targets
 			if not boxes.has(subject): return
 	match f.event:
-		"D4-01":
-			if key!="entry" or not w.group_visit.owns_actor(subject) or not f.done.has("ask") or f.done.has("camera"): return
-			var rows=f.world.group_visit.frames
-			if rows.size()<3 or at<float(rows[0].at)-.000001: return
-			if live or local:
-				if boxes.size()!=3: return
-			elif not w.group_visit.all_phase("waiting"): return
-			w.finish_task("D4-01","camera",{"id":id,"online":c.game.players.keys(),"station":"phone","all_here":false,"token":c.member_tokens.get(id,"")})
+		"D4-01": return # Only the measured approach film can establish the anomaly.
 		"D4-03":
 			if not w.intrusion.owns_actor(subject): return
 			if key=="garage":
@@ -245,9 +238,7 @@ func targets(f: Dictionary,key: String) -> Dictionary:
 		if room.has_area(): boxes["intruder_"+key.trim_prefix("room")]=room
 		return boxes
 	var subjects=[]
-	if f.event=="D4-01" and key=="entry":
-		subjects=["group_0","group_1","group_2"]
-	elif f.event in ["D4-03","D4-04"] and (key in ["yard","garage"] or key.begins_with("room")):
+	if f.event in ["D4-03","D4-04"] and (key in ["yard","garage"] or key.begins_with("room")):
 		for actor in actors:
 			if w.intrusion.owns_actor(actor): subjects.append(actor)
 	elif f.event=="D5-04" and key in ["entry","yard"]:
@@ -269,8 +260,7 @@ func observe_visuals():
 	var boxes=targets(f,key) if frame.is_empty() else frame.get("targets",{})
 	var known=[]
 	if frame.get("beat",f.event)==f.event:
-		if f.event=="D4-01" and f.done.has("camera"): known=boxes.keys()
-		elif f.event=="D4-03" and c.channel=="garage" and f.done.has("record"):
+		if f.event=="D4-03" and c.channel=="garage" and f.done.has("record"):
 			for subject in boxes:
 				if Evidence.inside(f.world.intrusion,f.world.actors.get(subject,{}),frame.get("total",c.public.total_time)): known.append(subject)
 		elif f.event=="D4-04" and c.channel=="yard":
@@ -302,8 +292,10 @@ func observe_visuals():
 	watch_key=key; watch_action=action; watch_at=now; c.request("five_view",action,key)
 
 func monitor_controls(toolbar: Container=null):
-	if c.public.five_day.event=="D4-01" and c.channel=="entry" and toolbar!=null:
-		c.switchboard.hint.text="三人同框时，单击任一人影框。"
+	if c.public.five_day.event=="D4-01" and toolbar!=null:
+		c.switchboard.hint.text=w.group_visit.monitor_hint()
+		c.switchboard.motion=preload("res://scripts/campaign/motion_key.gd").new()
+		c.switchboard.motion.install(toolbar,"motion",w.group_visit.play_on_monitor)
 		return
 	if c.public.five_day.event=="D5-04":
 		w.refuge.controls(toolbar)

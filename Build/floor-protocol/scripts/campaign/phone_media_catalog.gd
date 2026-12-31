@@ -51,7 +51,7 @@ static func recordings(rows: Array,c,album: String):
 		slot(rows,true,"clip",stamp+"   ·   "+clip.lens,"手机录像   /   %.1f 秒"%clip.duration,clip)
 	var view=c.public
 	var world=view.get("five_day",{}).get("world",{})
-	for pair in [["group_visit","门前来路"],["intrusion","车库入口"]]:
+	for pair in [["group_visit","门前录像 · 运动物体识别"],["intrusion","车库入口"]]:
 		var frames=world.get(pair[0],{}).get("frames",[])
 		# Snapshot only. An explicit click needs the source, not a translated title.
 		slot(rows,not frames.is_empty(),"frames",pair[1],"留存录像",frames.duplicate())

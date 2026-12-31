@@ -1,5 +1,5 @@
 extends SceneTree
-## Production replay panel/visuals and World.transact session/time guards.
+## Production motion deck, host pixel validation and asynchronous receipts.
 ## Injected reach, JPEGs and players; no full map, ENet or footage-readability claim.
 const State=preload("res://scripts/campaign/campaign_state.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
@@ -16,16 +16,26 @@ class ReachStub extends RefCounted:
 	const RANGE=preload("res://scripts/interaction_reach.gd").RANGE
 	var reachable=true
 	func accessible(_player,_target,reach: float=RANGE): return reachable and reach==RANGE
+class PowerStub extends RefCounted:
+	var level=60.
+	var held=true
+	func level_for(_id): return level
+	func carried(_id): return held
+	func can_operate(_id): return true
 class Game extends RefCounted:
 	var authority=true
 	var players={}
 	var local_player
 class Context extends RefCounted:
+	const RESIDENT_SKINS=["a","b","c"]
+	var map: Node3D
 	var model=State.new()
 	var public={}
 	var game=Game.new()
 	var dialogue_audio={"current":{}}
 	var Reach=ReachStub.new()
+	var phone_power=PowerStub.new()
+	var switchboard
 	var member_tokens={1:"a".repeat(64)}
 	var targets={}
 	var paused=false
@@ -46,8 +56,7 @@ class Context extends RefCounted:
 	func send_message(_id,text,_kind=""): messages.append(text)
 	func request(action,value,station):
 		if action=="five_group_confirm":
-			var session=world.group_visit.replay_sessions.get(1,{})
-			requests.append({"at":float(model.data.total_time),"elapsed":float(model.data.total_time)-float(session.get("at",model.data.total_time)),"age":world.group_visit.replay_age,"before_done":model.data.five_day.done.has("camera")})
+			requests.append({"at":float(model.data.total_time),"value":value,"station":station})
 			if async_confirm:
 				pending.append({"at":float(model.data.total_time)+.1,"action":action,"value":value,"station":station}); return
 		world.transact(1,action,value,station)
@@ -60,10 +69,13 @@ class Context extends RefCounted:
 		if publish_after>=0 and float(model.data.total_time)>=publish_after: public=model.public_view()
 class World extends "res://scripts/campaign/five_day_world.gd":
 	func enabled() -> bool: return true
+	func commit(): c.public=c.model.public_view()
 	func finish_task(event: String,task: String,who: Dictionary):
 		if not group_visit.guard(event,task,who).is_empty(): return
 		var response=Rules.act(c.model,event,task,who)
-		if response.ok and task=="camera": c.finished_at=float(c.model.data.total_time)
+		if response.ok and task=="camera":
+			c.model.data.five_day.world.group_visit["scan"]=who.motion_scan
+			c.finished_at=float(c.model.data.total_time)
 var c=Context.new()
 var w=World.new()
 var p=Player.new()
@@ -78,19 +90,36 @@ func tap(deck,code: Key):
 	var key=InputEventKey.new()
 	key.physical_keycode=code; key.pressed=true
 	deck.key_input(key); key.pressed=false; deck.key_input(key)
-func reset_case(count: int=6):
+func film() -> Array:
+	var image=Image.create_empty(384,216,false,Image.FORMAT_RGB8)
+	image.fill(Color(.2,.4,.6))
+	var jpeg=Marshalls.raw_to_base64(image.save_jpg_to_buffer(.81))
+	var tile=Image.create_empty(160,120,false,Image.FORMAT_RGB8)
+	tile.fill(Color(.9,.2,.1))
+	var frames=[]
+	for i in 6:
+		var shot={"at":1000+i*.1,"jpeg":jpeg,"extension":1. if i in [2,3] else 0.,
+			"subjects":[[58,90],[114,93],[156,88]],"boxes":[[36,51,44,98],[99,60,30,70],[146,55,20,66]]}
+		if i==2:
+			shot.jpeg=Marshalls.raw_to_base64(tile.save_jpg_to_buffer(.81))
+			shot["tile"]=[0,25,40]
+		frames.append(shot)
+	return frames
+
+func reset_case(count: int=6,station: String="computer",called: bool=true):
 	for node in c.panel_body.get_children(): node.free()
 	c.model.begin_five_day(7412); Rules.enter(c.model,"D4-01")
 	c.model.data.total_time=1094.466666666
-	c.model.data.five_day.done={"ask":true,"callback":true}
-	var image=Image.create_empty(4,4,false,Image.FORMAT_RGB8); image.fill(Color(.2,.4,.6))
-	var jpeg=Marshalls.raw_to_base64(image.save_jpg_to_buffer(.72)); var frames=[]
-	for i in count: frames.append({"at":1000+i*1.3,"jpeg":jpeg})
-	c.model.data.five_day.world={"actors":{},"preparation":{"boarding":{"east":true}},"group_visit":{"frames":frames,"slit_progress":0}}
+	c.model.data.five_day.done={"ask":true}
+	if called: c.model.data.five_day.done["callback"]=true
+	var frames=film().slice(0,count)
+	c.model.data.five_day.world={"actors":{},"preparation":{"boarding":{"east":true}},"group_visit":{"frames":frames,"sealed":count==6,"age":8.,"slit_progress":0}}
+	c.phone_power.level=60.; c.phone_power.held=true
+	w.group_visit.replay_station=station
 	c.public=c.model.public_view(); c.paused=false; c.failure=false; c.Reach.reachable=true
 	c.requests=[]; c.pending=[]; c.async_confirm=false; c.publish_after=-1; c.finished_at=-1
 	w.group_visit.replay_sessions.clear(); c.panel.show()
-	check(w.group_visit.panel("five_group_replay") and w.group_visit.textures.size()==count,"production panel decodes captured JPEGs")
+	check(w.group_visit.panel("five_group_replay") and w.group_visit.replay_deck.stamps.size()==count and w.group_visit.replay_deck.feed.texture!=null,"panel indexes and decodes the recording")
 func ordered_step(count: int):
 	for i in count:
 		# Chapter.tick: pause exits first, World visuals precede host total_time.
@@ -103,98 +132,60 @@ func run():
 	c.targets.computer=Node3D.new(); root.add_child(c.targets.computer)
 	c.panel=Control.new(); root.add_child(c.panel); c.panel_body=Control.new(); c.panel.add_child(c.panel_body)
 	c.world=w; w.c=c; w.group_visit.c=c; w.group_visit.w=w; w.interaction.setup(w)
-	reset_case(); ordered_step(469)
-	check(c.requests.size()==1 and not host_done(),"first ordinary visible submission reproduces host-before-clock rejection")
-	if not c.requests.is_empty(): print("GROUP_FIRST_SUBMIT ",c.requests[0]," threshold=",maxf(6,1.3*6))
-	check(w.group_visit.replay_age>=7.8 and float(c.requests[0].elapsed)<maxf(6,1.3*6),"visual age passes original threshold while host elapsed is still one tick short")
-	check(not w.group_visit.replay_submitted,"rejected request is not marked publicly confirmed")
-	ordered_step(35)
-	check(host_done() and c.public.five_day.done.has("camera") and c.requests.size()==2,"ordinary visible playback retries and preserves actual production camera outcome")
-	check(w.group_visit.replay_submitted,"submitted flag follows public done confirmation")
-	var request_count=c.requests.size(); ordered_step(180)
-	check(c.requests.size()==request_count,"confirmed playback sends no further requests")
-	reset_case(); c.async_confirm=true; ordered_step(610)
-	check(host_done() and c.public.five_day.done.has("camera") and w.group_visit.replay_submitted,"delayed client delivery and public acknowledgement eventually confirm")
-	check(c.requests.size()>=3 and c.requests.size()<=5,"unacknowledged client requests remain bounded during delayed public state")
-	var spaced=true
-	for i in range(1,c.requests.size()): spaced=spaced and float(c.requests[i].at)-float(c.requests[i-1].at)>=.5-.000001
-	check(spaced,"asynchronous confirmation retries are spaced at least half a second")
-	request_count=c.requests.size(); ordered_step(120)
-	check(c.requests.size()==request_count,"client stops retries after public acknowledgement")
-	reset_case(); ordered_step(120); var age=w.group_visit.replay_age
-	c.panel.hide(); ordered_step(600)
-	check(w.group_visit.replay_age==age and c.requests.is_empty() and not host_done(),"hidden panel does not count host elapsed as visible watching")
-	c.panel.show(); ordered_step(120); c.paused=true; age=w.group_visit.replay_age; var host_time=float(c.model.data.total_time)
-	ordered_step(600)
-	check(w.group_visit.replay_age==age and float(c.model.data.total_time)==host_time and not host_done(),"normal Chapter pause stops both clocks before incomplete watching can finish")
-	c.paused=false; ordered_step(120)
-	check(c.requests.is_empty() and not host_done(),"six seconds of actual visible watching still falls below six-frame threshold")
-	ordered_step(145)
-	check(host_done(),"resumed visible watching completes only after original threshold")
-	reset_case(); w.group_visit.replay_feed.hide(); ordered_step(600)
-	check(w.group_visit.replay_age==0 and c.requests.is_empty() and not host_done(),"invisible optical feed never accrues watching or submits")
-	reset_case(); c.Reach.reachable=false; ordered_step(550)
-	check(not host_done() and not w.group_visit.replay_submitted,"production request context still rejects lost computer reach")
-	c.Reach.reachable=true; ordered_step(35)
-	check(host_done(),"restored reach permits next ordinary automatic retry")
-	reset_case(); w.group_visit.replay_sessions[1].token="b".repeat(64); ordered_step(550)
-	check(not host_done() and not w.group_visit.replay_submitted,"unchanged host guard rejects mismatched identity token")
-	w.group_visit.replay_sessions[1].token=c.member_tokens[1]; ordered_step(35)
-	check(host_done(),"matching original identity permits retry")
-	reset_case(); w.group_visit.replay_sessions[1].station="phone"; ordered_step(550)
-	check(not host_done(),"unchanged host guard rejects mismatched replay station")
-	w.group_visit.replay_sessions[1].station="computer"; ordered_step(35)
-	check(host_done(),"matching original station permits retry")
-	reset_case()
+	reset_case(6,"computer",false)
 	var deck=w.group_visit.replay_deck
-	deck.toggle(); ordered_step(550)
-	check(not host_done() and w.group_visit.replay_age==0,"pausing the deck alone does not earn evidence")
-	deck.select(5); deck.toggle(); ordered_step(80)
-	check(not host_done(),"jumping to the end is not a full playback")
-	deck.restart(); ordered_step(512)
-	check(host_done(),"a full pass still works on old JPEGs without motion marks")
-	reset_case()
-	var rows=c.model.data.five_day.world.group_visit.frames
-	rows[0].subjects=[[58,90],[74,93],[86,88]]
-	rows[2].subjects=[[150,110],[165,115],[180,111]]
-	for bad in ["0:74:90:2:300:80","0:74:90:0:58:90","0:74:90:1:165:115","0:74:90:9:165:115","0:74:90:2:165:nan"]:
-		c.request("five_group_confirm","D4-01/camera/"+bad,"computer")
-		check(not host_done(),"reject wrong position, duplicate, missing metadata or malformed pair: "+bad)
-	var answer="D4-01/camera/2:165:115:0:74:90"
-	w.group_visit.replay_sessions[1].token="old"
+	deck.select(2); deck.mark(Vector2(38,53))
+	check(c.requests.is_empty() and w.group_visit.replay_sessions.is_empty() and not host_done(),"an open monitor cannot replace the interrupted callback")
+	c.model.data.five_day.done["callback"]=true; c.public=c.model.public_view(); ordered_step(1)
+	check(w.group_visit.replay_sessions.has(1) and deck.ready_to_mark,"the same open viewer unlocks on callback")
+	deck.restart(); ordered_step(620)
+	check(c.requests.is_empty() and not host_done(),"no amount of visible looping is evidence")
+	var age=deck.cursor
+	c.panel.hide(); ordered_step(80); deck.mark(Vector2(38,53))
+	check(deck.cursor==age and c.requests.is_empty(),"a hidden viewer neither plays nor submits")
+	c.panel.show(); c.paused=true; ordered_step(90)
+	check(deck.cursor==age,"pausing the chapter stops the viewer")
+	c.paused=false; tap(deck,KEY_SPACE); ordered_step(69)
+	check(not deck.playing and deck.cursor==age,"Space pauses at the cursor")
+	deck.seek(.035); deck.mark(Vector2(58,90))
+	check(deck.index==0 and c.requests.is_empty(),"a visible person in a normal frame is not evidence")
+	tap(deck,KEY_RIGHT); tap(deck,KEY_RIGHT)
+	check(deck.index==2 and deck.anomaly(),"two single steps find the first anomalous frame")
+	var image=deck.image.get_image()
+	check(image.get_size()==Vector2i(384,216) and image.get_pixel(58,90).r>.75 and image.get_pixel(0,0).b>.4,"random seek restores a changed region over its full base exposure")
+	deck.mark(Vector2(178,60))
+	check(not host_done() and c.requests.is_empty(),"empty pixels in an abnormal frame never count")
+	var answer="D4-01/camera/motion:2:38:53"
+	for bad in ["", "/0:58:90:2:114:93","/person:2:0","/motion:0:38:53","/motion:2:300:60","/motion:-1:38:53","/motion:7:38:53","/motion:2:38:nan","/motion:2:384:53","/motion:2:38:53/extra"]:
+		c.request("five_group_confirm","D4-01/camera"+bad,"computer")
+		check(not host_done(),"host rejects a passive, old, normal, missed or malformed proof: "+bad)
+	var session=w.group_visit.replay_sessions[1]
+	session.token="old"; c.request("five_group_confirm",answer,"computer")
+	check(not host_done(),"a hit needs the viewer's original identity")
+	session.token=c.member_tokens[1]; session.station="phone"
 	c.request("five_group_confirm",answer,"computer")
-	check(not host_done(),"a valid pair still needs the original viewer")
-	w.group_visit.replay_sessions[1].token=c.member_tokens[1]
-	c.Reach.reachable=false
+	check(not host_done(),"a phone session cannot be submitted as a computer")
+	session.station="computer"; c.Reach.reachable=false
 	c.request("five_group_confirm",answer,"computer")
-	check(not host_done(),"cannot file the pair away from the original computer")
-	c.Reach.reachable=true
-	c.request("five_group_confirm",answer,"computer")
-	check(host_done(),"two actual subjects at different positions can be filed in reverse order")
+	check(not host_done(),"the desk must still be within reach")
+	c.Reach.reachable=true; c.requests.clear()
+	deck.mark(Vector2(38,53)); ordered_step(1)
+	check(host_done() and deck.credited and deck.scan==[2,0] and c.requests.size()==1,"one click just inside a measured corner saves that person and frame")
+	check(not c.model.data.five_day.world.group_visit.has("pair"),"no second position is invented")
+	tap(deck,KEY_RIGHT); tap(deck,KEY_D); tap(deck,KEY_ENTER)
+	check(c.requests.size()==1 and deck.scan==[2,0],"review cannot overwrite a filed frame")
+	reset_case(6,"phone")
 	deck=w.group_visit.replay_deck
-	deck.set_frames(rows,w.group_visit.textures)
-	ordered_step(2)
-	var original_count=c.requests.size()
-	for code in [KEY_RIGHT,KEY_RIGHT,KEY_A,KEY_A,KEY_ENTER]:
-		tap(deck,code)
-	check(deck.credited and deck.marks.size()==1 and not deck.playing,"keyboard can still inspect after credit")
-	for code in [KEY_LEFT,KEY_LEFT,KEY_A,KEY_A,KEY_A,KEY_A,KEY_A,KEY_A,KEY_A,KEY_A,KEY_W,KEY_ENTER]:
-		tap(deck,code)
-	check(deck.comparing and deck.marks[0][0]==0 and c.requests.size()==original_count,"archived inspection sorts without rewriting a filed result")
-	reset_case()
-	rows=c.model.data.five_day.world.group_visit.frames
-	rows[0].subjects=[[58,90],[114,93],[156,88]]
-	rows[0].boxes=[[36,51,44,98],[99,60,30,70],[146,55,20,66]]
-	deck=w.group_visit.replay_deck
-	deck.set_frames(rows,w.group_visit.textures)
-	deck.mark(Vector2(300,60))
-	check(not host_done() and c.requests.is_empty(),"empty pixels cannot identify the trio")
-	for bad in ["person:0:3","person:1:0","person:-1:1","person:0:bad"]:
-		c.request("five_group_confirm","D4-01/camera/"+bad,"computer")
-		check(not host_done(),"reject an absent frame or person: "+bad)
+	c.phone_power.level=0.; c.request("five_group_confirm",answer,"phone")
+	check(not host_done(),"a depleted phone cannot submit")
+	c.phone_power.level=60.; c.phone_power.held=false; c.request("five_group_confirm",answer,"phone")
+	check(not host_done(),"a dropped phone cannot submit")
+	c.phone_power.held=true; c.requests.clear(); c.async_confirm=true
+	deck.seek(.33); tap(deck,KEY_D); tap(deck,KEY_D); tap(deck,KEY_ENTER); ordered_step(18)
 	deck.mark(Vector2(38,53))
-	check(host_done() and deck.watched==0 and deck.recognized.has(Vector2i(0,0)),"one click inside the box, away from the torso, confirms three people together")
-	check(not c.model.data.five_day.world.group_visit.has("pair"),"recognition alone does not invent a comparison")
+	check(host_done() and not deck.credited and c.requests.size()==1,"a second click while awaiting a public answer does not resubmit")
+	ordered_step(110)
+	check(deck.credited and deck.scan==[3,1] and deck.index==3 and not deck.playing and c.requests.size()==1,"the delayed receipt freezes the selected person on the handset")
 	var shots=[
 		{"camera":"yard","phase":"approach","jpeg":"a","subjects":[[75,89]]},
 		{"camera":"yard","phase":"shutter","jpeg":"b","subjects":[[110,124]]},
@@ -205,16 +196,47 @@ func run():
 	for bad in ["0:75:89:1:110:124","0:75:89:3:165:117","0:75:89:2:12:30"]:
 		check(Evidence.validate(shots,bad,false).is_empty(),"reject same camera, missing person or empty wall: "+bad)
 	check(Evidence.validate(shots,"2:165:117:0:75:89",false)==[[0,75,89],[2,165,117]],"garage and yard are filed in chronological order")
-	reset_case(1)
-	ordered_step(410)
-	check(not host_done() and w.group_visit.replay_sessions.is_empty(),"a phone opened on one early image is not a complete recording")
-	var growing=c.model.data.five_day.world.group_visit.frames
-	for i in range(1,6): growing.append({"at":1000+i*1.3,"jpeg":growing[0].jpeg})
-	c.public=c.model.public_view()
-	ordered_step(2)
-	check(w.group_visit.textures.size()==6 and w.group_visit.replay_age<.1 and w.group_visit.replay_sessions.has(1),"while open, late frames start a fresh full session")
-	ordered_step(505)
-	check(host_done(),"early viewer can file the complete footage without closing and reopening")
+	reset_case(1,"phone")
+	ordered_step(90)
+	check(not host_done() and w.group_visit.replay_sessions.is_empty(),"one early image is not a complete recording")
+	c.model.data.five_day.world.group_visit.frames.append_array(film().slice(1))
+	c.public=c.model.public_view(); ordered_step(2)
+	deck=w.group_visit.replay_deck
+	check(deck.stamps.size()==6 and w.group_visit.replay_sessions.has(1) and not host_done(),"late frames unlock the existing viewer without automatic credit")
+	deck.select(2); deck.mark(Vector2(155,90)); ordered_step(1)
+	check(host_done() and deck.scan==[2,2],"an early phone viewer can identify without reopening")
+	w.group_visit.resume_arrival()
+	check(c.model.data.five_day.world.group_visit.scan==[2,2],"loading a solved visit preserves its scan")
+	reset_case()
+	var day=c.model.data.five_day
+	day.world.group_visit.erase("sealed")
+	day.branches.visitors="open"
+	w.group_visit.resume_arrival()
+	check(day.world.actors.is_empty() and not host_done(),"a legacy admission never restarts the visit or invents a scan")
+	day.branches.erase("visitors")
+	w.group_visit.resume_arrival()
+	var recording=day.world.group_visit
+	check(day.done.has_all(["ask","callback"]) and w.group_visit.all_phase("arriving") and recording.frames.is_empty(),"only an unfinished legacy walk is recaptured; the call is retained")
+	var shot=film()[0]
+	shot.erase("jpeg")
+	var next=shot.duplicate(true)
+	next.at+=.08; next.extension=1.
+	var recorder=w.group_visit
+	recorder.readbacks=[{"id":11,"row":shot,"last":false},{"id":12,"row":next,"last":true}]
+	var exposure=Image.create_empty(384,216,false,Image.FORMAT_RGB8)
+	exposure.fill(Color(.81,.32,.1))
+	recorder._receive_optical_frame("entry",12,exposure)
+	check(recording.frames.is_empty() and not recording.sealed,"an early GPU response cannot reorder the recording")
+	recorder._receive_optical_frame("entry",11,exposure)
+	check(recording.sealed and recording.frames.size()==2 and recording.frames[1].tile[0]==0 and recording.frames[1].at>recording.frames[0].at,"the ordered reply seals a full exposure and its patch")
+	recorder._receive_optical_frame("entry",11,exposure)
+	check(recording.frames.size()==2 and recorder.readbacks.is_empty(),"an expired frame cannot append twice")
+	reset_case()
+	day=c.model.data.five_day
+	check(Rules.available(c.model.data,Rules.find_task(c.model.data,"reject")) and not host_done(),"turning visitors away is still an independent decision")
+	day.branches.visitors="reject"; day.done.reject=true
+	c.request("five_group_confirm",answer,"computer"); ordered_step(1)
+	check(not host_done() and not w.group_visit.replay_deck.ready_to_mark and not w.group_visit.replay_deck.credited,"a concurrent refusal closes the chance to scan without inventing evidence")
 	c.panel.free(); c.targets.computer.free(); p.free()
 	w.group_visit.restore(); w.group_visit.c=null; w.c=null; c.world=null
 	print("GROUP_REPLAY_TIMING ",checks," checks ",failures.size()," failures; actual production replay/session guards, injected reach/JPEGs and delayed transport")

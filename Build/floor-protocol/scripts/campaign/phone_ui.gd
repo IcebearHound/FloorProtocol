@@ -135,7 +135,7 @@ func signature() -> int:
 	if c.handbook.page=="records" and apps.records_tab in ["线索对照","对话与通话"] and c.five_day.enabled():
 		var f=c.public.five_day
 		var facts=c.public.get("evidence",{})
-		# The next morning's camera captures a new frame every 1.3 s.
+		# The next morning’s motion recorder publishes batches of exposures.
 		# None of those frames belongs to the desk until verification.
 		var footage=f.world.get("group_visit",{}).get("frames",[]).size() if facts.has("five_group_camera") else 0
 		return hash([facts,c.services.photos,c.public.get("dialogue_serial",0),

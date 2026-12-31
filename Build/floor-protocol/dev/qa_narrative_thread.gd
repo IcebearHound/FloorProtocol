@@ -58,7 +58,7 @@ func walkthrough():
 		check(("窗" in window.body)==(route=="safe"),"only the refusal leads to broken glass")
 		var gift=leaf(data,"D3-01")
 		check(("下一家" in gift.body)==(route=="open"),"keep vs give the clean cloth")
-		check(("同行" in leaf(data,"D4-01").body)==(route=="safe"),"only the refusal requires inspection")
+		check(("脖子" in leaf(data,"D4-01").body)==(route=="safe"),"only the refusal requires inspection")
 		check(("数到十" in leaf(data,"D4-01").body)==(route=="open"),"evading the three visitors is not a second door-closing task")
 		check(not ("横杆" in leaf(data,"D5-04").body),"skipping the extra brace is not an installation")
 		check(leaf(data,"D3-06").thread.back=="D2-04" and leaf(data,"D4-04").thread.back=="D2-04","the place card and curtain refer back to the bow")

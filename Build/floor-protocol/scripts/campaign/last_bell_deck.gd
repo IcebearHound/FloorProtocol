@@ -14,7 +14,7 @@ const TRACKS=[Vector2(791,297),Vector2(791,447)]
 const LEVER=Vector2(1179,579)
 const LID=Rect2(102,176,559,355)
 const BRANCHES=["parcel","waybill","canvas","visit","carrier"]
-const TAGS=["张阿姨","快递站","护士站","门前录像","正式频道"]
+const TAGS=["张阿姨","快递站","护士站","社区回拨","正式频道"]
 var radio
 var f: Dictionary
 var earned=[]
@@ -201,7 +201,7 @@ func source_line() -> String:
 		0: return "“先放你家，别放 101 门口。”"
 		1: return "灰纸箱　／　尾号 "+str(f.codes.order)
 		2: return "“只收干净帆布。”"
-		3: return "三人同行。只查屋外。"
+		3: return "只听清了开头，电话就断了。"
 		_: return str(f.codes.frequency)+"　／　车站尚未开放" if radio.c.public.evidence.has("five_correction") else str(f.codes.frequency)+"　／　待命"
 
 func cable(end: Vector2):

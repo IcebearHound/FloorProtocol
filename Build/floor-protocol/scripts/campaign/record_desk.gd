@@ -320,7 +320,7 @@ func exhibit(host: Control,id: String,held: bool):
 		if row.fact=="five_tv_baseline" and f.world.has("broadcast"):
 			control(buttons,prefix+"Original","查看通告",c.five_day.tv.open_record)
 		elif row.fact=="five_group_camera" and not f.world.get("group_visit",{}).get("frames",[]).is_empty():
-			control(buttons,prefix+"Original","回看录像",c.five_day.group_visit.open_replay)
+			control(buttons,prefix+"Original","回看录像",c.five_day.group_visit.open_replay.bind("phone"))
 		elif row.fact=="five_blueprint" and f.items.get("blueprint",false):
 			control(buttons,prefix+"Original","展开图纸",c.five_day.underground.open_archive)
 	if reel.ids.size()>1 and not held:

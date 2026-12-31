@@ -18,7 +18,7 @@ var caption=""
 var serial=""
 var resident_name=""
 var shelter_art: Texture2D
-var crop_center=Vector2.INF
+var crop=Rect2()
 var photo=false
 const RECEIVERS=["five_wire_notice","five_radio_standby","five_dawn_broadcast","five_correction"]
 var inbox=[]
@@ -102,12 +102,12 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 			still=Print.recorded_frame(clip)
 			if still:
 				caption="门前  /  录像定格"
-				var pair=clip.get("pair",[])
-				var take=int(pair[0][0]) if pair.size()==2 else 0
+				var take=preload("res://scripts/campaign/porch_motion.gd").selected(clip)
 				var frame=clip.frames[take]
 				if frame.get("subjects",[]).size()==3:
-					crop_center=preload("res://scripts/campaign/optical_evidence.gd").focus(frame)
-					caption="门前  /  局部放大"
+					var motion=preload("res://scripts/campaign/porch_motion.gd")
+					crop=motion.framing(motion.area(frame),90.)
+					caption="门前  /  异常定格" if clip.has("scan") else "门前  /  局部放大"
 		elif row.fact=="five_tv_baseline" and f.get("world",{}).has("broadcast"):
 			film=Print.Screen.new(); add_child(film)
 			film.size=Vector2(1024,768)
@@ -325,12 +325,10 @@ func _draw():
 	if still:
 		var dim=still.get_size()
 		var extent=dim*minf(size.x/dim.x,size.y/dim.y)
-		if crop_center.is_finite():
-			# Magnify the very same frame selected on the monitor. Old saves
-			# without optical subject coordinates retain their complete image.
-			var span=size*minf(dim.x/size.x,dim.y/size.y)*.43
-			var corner=(crop_center-span*.5).clamp(Vector2.ZERO,dim-span)
-			draw_texture_rect_region(still,Rect2(Vector2.ZERO,size),Rect2(corner,span))
+		if crop.has_area():
+			# Frame the whole silhouette, including the extended head and wrists.
+			var fitted=crop.size*minf(size.x/crop.size.x,size.y/crop.size.y)
+			draw_texture_rect_region(still,Rect2(mid-fitted*.5,fitted),crop)
 		else:
 			draw_texture_rect(still,Rect2(mid-extent*.5,extent),false)
 		if not caption.is_empty():

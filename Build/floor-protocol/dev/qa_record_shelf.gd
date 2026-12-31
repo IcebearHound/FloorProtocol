@@ -27,10 +27,13 @@ func route():
 		check(c.modal_key=="five_broadcast_record","broadcast print opens actual archived programme")
 	else:
 		var day=not f.world.has("intrusion")
-		var pair=f.world["group_visit" if day else "intrusion"].get("pair",[])
-		if not check(pair.size()==2,"loaded actual filed pair"): return
+		var saved=f.world["group_visit" if day else "intrusion"].get("scan" if day else "pair",[])
+		if not check(saved.size()==2,"loaded a filed motion hit or night comparison"): return
 		if not await open_record_print(day,true): return
 		var deck=c.five_day.group_visit.replay_deck if day else c.five_day.intrusion.replay_deck
-		check(deck.comparing and deck.marks==pair,"reopened comparison survived serialization")
+		if day:
+			check(deck.credited and not deck.playing and deck.index==saved[0] and deck.scan==saved and deck.anomaly(),"saved anomalous exposure and selected person survived serialization")
+		else:
+			check(deck.comparing and deck.marks==saved,"reopened comparison survived serialization")
 		await capture_endpoint("loaded")
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(5)

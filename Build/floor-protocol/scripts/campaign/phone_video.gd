@@ -202,16 +202,23 @@ func release():
 	scrubbing=false
 	stage.queue_redraw()
 
+func is_motion_reel(row: Dictionary) -> bool:
+	return row.get("reel","")=="group_visit" and c.active and c.five_day.enabled()
+
 func select(index: int,run: bool=true):
 	if index<0 or index>=entries.size() or entries[index].is_empty(): return
 	if not current(): return
 	release()
+	if run and is_motion_reel(entries[index]):
+		c.five_day.group_visit.open_replay("phone")
+		return
 	selected=index
 	for i in buttons.size():
 		buttons[i].theme_type_variation="PhoneTab" if i==index else ""
 	var row=entries[index]
 	erase.visible=row.kind=="clip"; erase.text="删除录像"; confirm.hide()
 	timeline.visible=row.kind not in ["still","print"]
+	progress.visible=not is_motion_reel(row); stamp.visible=progress.visible
 	stage.mouse_default_cursor_shape=CURSOR_POINTING_HAND if timeline.visible else CURSOR_ARROW
 	caption.text=row.title
 	caption.tooltip_text=row.title
@@ -231,7 +238,13 @@ func start(run: bool=true):
 	player=Player.new()
 	stage.add_child(player)
 	player.picked.connect(identify)
-	player.setup(c,entries[selected],camera.album)
+	var entry=entries[selected]
+	if is_motion_reel(entry):
+		# The gallery's automatic selection is only a poster. One set of
+		# playback controls, one cursor and one click target live in the deck.
+		var clip=c.public.five_day.world.group_visit
+		entry={"kind":"print","value":preload("res://scripts/campaign/archive_print.gd").recorded_frame(clip)}
+	player.setup(c,entry,camera.album)
 	if not run: player.pause(true)
 	sync()
 
@@ -244,8 +257,8 @@ func identify(marker):
 	if not current() or interrupted() or not player or marker not in player.markers or not marker.is_visible_in_tree(): return
 	if not player.bounds.has(marker.subject): return
 	player.pause(true); sync()
-	marker.acknowledge()
 	var item=player.item
+	marker.acknowledge()
 	var index=player.current_frame
 	var row=item.value[index]
 	caption.text=item.title+"   ·   已识别人影"
@@ -253,12 +266,8 @@ func identify(marker):
 	var f=c.public.five_day
 	if item.has("lens"):
 		if row.get("beat","")!=f.event or f.event=="D5-04": return
-		if f.event=="D4-01" and player.bounds.size()!=3: return
+		if f.event=="D4-01": return
 		c.request("five_view","video:%s:%s:%s"%[f.event,marker.subject,String.num(row.total,9)],item.lens)
-	elif item.get("reel","")=="group_visit" and f.event=="D4-01" and f.done.has("ask") and not f.done.has("camera"):
-		if not Evidence.usable(row,true) or item.value.size()<3: return
-		c.request("five_group_view","start","phone")
-		c.request("five_group_confirm","D4-01/camera/person:%d:%s"%[index,marker.subject],"phone")
 	elif item.get("reel","")=="intrusion" and f.event=="D4-03" and f.done.has("wake") and not f.done.has("record"):
 		if index!=Evidence.entry_index(item.value): return
 		c.request("five_intrusion_view","start","phone")
@@ -266,6 +275,9 @@ func identify(marker):
 
 func toggle():
 	if selected<0 or not current() or not timeline.visible or play.disabled: return
+	if is_motion_reel(entries[selected]):
+		select(selected)
+		return
 	caption.text=entries[selected].title
 	if not player or player.ended: start()
 	elif player.paused and interrupted():

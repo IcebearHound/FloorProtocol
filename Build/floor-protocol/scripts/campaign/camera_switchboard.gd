@@ -24,6 +24,7 @@ var receiver: Control
 var reading=[]
 var watch
 var tape
+var motion: TextureButton
 var beat=""
 var rail: VBoxContainer
 var channel_title: Label
@@ -244,10 +245,10 @@ func identify_visitor(box: Bank.VisitorBox):
 		event=frame.beat
 		stamp=String.num(frame.total,9)
 	elif c.five_day.preparation.surveillance.live_channel(c)!=box.channel: return
+	if event=="D4-01": return
 	box.acknowledge()
 	# Identifying someone is never a vote that the route is clear.
 	if event!=c.public.five_day.event or event=="D5-04": return
-	if event=="D4-01" and markers.filter(func(m):return m.visible).size()!=3: return
 	c.request("five_view","identify:%s:%s:%s"%[event,box.subject,stamp],box.channel)
 
 func refresh_signal():

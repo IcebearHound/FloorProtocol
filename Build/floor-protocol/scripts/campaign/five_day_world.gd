@@ -254,6 +254,7 @@ func initialize_structure():
 		if not c.model.data.five_day.has("world"): c.model.data.five_day.world={"actors":{},"cargo":{},"serial":0}
 		for row in c.model.data.five_day.world.get("actors",{}).values(): row.erase("tell")
 		initialize_event()
+		group_visit.resume_arrival()
 		c.public=c.model.public_view()
 
 func setup(chapter):
@@ -647,7 +648,7 @@ func _interaction_hint(key: String) -> String:
 			if refuge_radio.Band.open_line(f): return "[ E ] 核对频道 · 调台听人声"
 			return "[ E ] 核对收音机频道"
 	if key=="computer" and interaction.primary(key).get("id","")=="camera":
-		return c.actions.hints(key)+"  [ 左键 ] 回看门前来路录像"
+		return c.actions.hints(key)+"  [ 左键 ] 运动物体识别"
 	var camera_hint=preparation.surveillance.hint(key)
 	if not camera_hint.is_empty(): return camera_hint
 	if not operable_door(key).is_empty(): return door_hint(key)
@@ -1144,11 +1145,14 @@ func transact(id: int,action: String,value: String,station: String):
 		return
 	if action=="five_group_view":
 		var player=c.game.players.get(id)
-		if c.model.data.five_day.event!="D4-01" or c.model.data.five_day.done.has("camera") or c.model.data.five_day.world.group_visit.frames.size()<3 or not is_instance_valid(player) or player.downed or player.hidden or player.traversing: return
+		var day=c.model.data.five_day
+		if value!="start" or day.event!="D4-01" or day.world.group_visit.frames.size()<3: return
+		if not Rules.available(c.model.data,Rules.find_task(c.model.data,"camera")): return
+		if not is_instance_valid(player) or player.downed or player.hidden or player.traversing: return
 		if station=="computer":
 			if request_context(id,station).is_empty(): return
-		elif station!="phone" or c.phone_power.level_for(id)<=0: return
-		group_visit.replay_sessions[id]={"at":float(c.model.data.total_time),"token":c.member_tokens.get(id,""),"station":station}
+		elif station!="phone" or not c.phone_power.carried(id) or c.phone_power.level_for(id)<=0: return
+		group_visit.replay_sessions[id]={"token":c.member_tokens.get(id,""),"station":station}
 		return
 	if action=="five_view": preparation.surveillance.viewed(id,value,station); return
 	if action=="five_backup" and value=="recharge": preparation.surveillance.recharge(id); return
@@ -1190,14 +1194,14 @@ func transact(id: int,action: String,value: String,station: String):
 	if DoorTalk.OTHER.has(event+"/"+task):
 		if action!="five_act" or value not in [event+"/"+task,DoorTalk.OTHER[event+"/"+task]]: return
 		who["door_line"]=value
-	# A single sighting may finish the task before the optional comparison.
-	# Only the original session can still file a first pair, never a second award.
-	var porch=action=="five_group_confirm" and event=="D4-01" and task=="camera"
-	var entry=action=="five_intrusion_confirm" and event=="D4-03" and task=="record"
-	if (porch or entry) and c.model.data.five_day.event==event and c.model.data.five_day.done.has(task):
-		var saved=c.model.data.five_day.world["group_visit" if porch else "intrusion"]
-		var sessions=group_visit.replay_sessions if porch else intrusion.replay_sessions
-		if not saved.has("pair") and verify_replay(sessions.get(id,{}),value,who,porch) and who.has("optical_pair"):
+	# The morning incident is a single measured hit. Only the separate
+	# night investigation can file a second, optional comparison.
+	if action=="five_group_confirm":
+		if event!="D4-01" or task!="camera" or c.model.data.five_day.done.has("camera"): return
+		if station=="phone" and not c.phone_power.carried(id): return
+	if action=="five_intrusion_confirm" and event=="D4-03" and task=="record" and c.model.data.five_day.event==event and c.model.data.five_day.done.has(task):
+		var saved=c.model.data.five_day.world.intrusion
+		if not saved.has("pair") and verify_replay(intrusion.replay_sessions.get(id,{}),value,who,false) and who.has("optical_pair"):
 			saved["pair"]=who.optical_pair
 			commit()
 		return
@@ -1291,26 +1295,22 @@ func transact(id: int,action: String,value: String,station: String):
 func verify_replay(session: Dictionary,value: String,who: Dictionary,group: bool) -> bool:
 	if session.get("token","!")!=c.member_tokens.get(int(who.id),"") or session.get("station","")!=who.station: return false
 	var rows=c.model.data.five_day.world["group_visit" if group else "intrusion"].frames
-	if group and value.begins_with("D4-01/camera/person:"):
-		var proof=value.trim_prefix("D4-01/camera/person:").split(":")
-		if proof.size()!=2 or not proof[0].is_valid_int() or not proof[1].is_valid_int(): return false
-		var i=int(proof[0]); var subject=int(proof[1])
-		if i<0 or i>=rows.size() or subject<0 or subject>=3: return false
-		var row=rows[i]
-		if str(row.get("jpeg","")).is_empty() or row.get("subjects",[]).size()!=3: return false
-		var p=row.subjects[subject]
-		return group_visit.Evidence.matches(row,Vector2(p[0],p[1]),true)
-	if not group:
-		var entry=intrusion.Evidence.entry_index(rows)
-		if entry>=0 and value=="D4-03/record/entry:"+str(entry): return true
-		if entry>=0 and value.count("/")==1: return false
+	if group:
+		if not value.begins_with("D4-01/camera/") or value.count("/")!=2: return false
+		var scan=group_visit.Motion.verify(rows,value.get_slice("/",2))
+		if scan.is_empty(): return false
+		who["motion_scan"]=scan
+		return true
+	var entry=intrusion.Evidence.entry_index(rows)
+	if entry>=0 and value=="D4-03/record/entry:"+str(entry): return true
+	if entry>=0 and value.count("/")==1: return false
 	if value.count("/")==1:
-		return float(c.model.data.total_time)-float(session.at)>=maxf(6,(1.3 if group else 1.5)*rows.size())
+		return float(c.model.data.total_time)-float(session.at)>=maxf(6,1.5*rows.size())
 	if value.count("/")!=2: return false
 	# A pair is a separate, active investigation of two distinct viewpoints.
-	var pair=preload("res://scripts/campaign/optical_evidence.gd").validate(rows,value.get_slice("/",2),group)
+	var pair=preload("res://scripts/campaign/optical_evidence.gd").validate(rows,value.get_slice("/",2),false)
 	if pair.is_empty(): return false
-	if not group and not c.model.data.five_day.done.has("record"):
+	if not c.model.data.five_day.done.has("record"):
 		var crossing=intrusion.Evidence.entry_index(rows)
 		if crossing>=0 and crossing not in [pair[0][0],pair[1][0]]: return false
 	who["optical_pair"]=pair
@@ -1355,7 +1355,10 @@ func publish_finished_task(event: String,task: String,who: Dictionary,_response:
 	if task=="rest" and not preparation.sleep.pending().is_empty():
 		c.model.data.five_day.world.preparation.sleep={}
 	if who.has("optical_pair"):
-		c.model.data.five_day.world["group_visit" if event=="D4-01" else "intrusion"]["pair"]=who.optical_pair
+		c.model.data.five_day.world.intrusion["pair"]=who.optical_pair
+	if who.has("motion_scan"):
+		c.model.data.five_day.world.group_visit["scan"]=who.motion_scan
+		group_visit.replay_sessions.clear()
 	apply_world_effect(event,task,who)
 	var actor=int(who.id)
 	if who.get("airlift",false):

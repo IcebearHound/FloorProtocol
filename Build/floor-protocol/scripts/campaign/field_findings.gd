@@ -36,7 +36,7 @@ const OBSERVED={
 	"D2-04/seventh":"手腕上的红绸",
 	"D3-02/wheelchair":"隔离门两边的声音",
 	"D3-06/seventh":"第七席的名字",
-	"D4-01/camera":"录像里三人的来路",
+	"D4-01/camera":"门前录像里的异常身形",
 	"D4-04/sweep_0":"西卧的玻璃",
 	"D4-04/sweep_1":"南卧的床底",
 	"D4-04/sweep_2":"北卧的枕头",

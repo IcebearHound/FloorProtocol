@@ -10,7 +10,7 @@ const COPY={
 	"torch":"他说手电坏了，照照他手里的袋子。",
 	"parcel":"看面单上的品名，和你订的一样吗？",
 	"linen":"记下领条编号，打给护士站核对。",
-	"group":"留意登记表上的「同行」一栏。"
+	"group":"先别开门。用通讯录里的号码回拨社区。"
 }
 const DWELL=.18
 const LIFETIME=4.6
@@ -103,7 +103,7 @@ func through_lens(f: Dictionary,lens) -> String:
 		"D3-01":
 			if ticket_visible and f.done.has("ask") and not f.done.has("hospital") and actors.get("hospital_logistics",{}).get("phase","")=="waiting": return "linen"
 		"D4-01":
-			if not f.branches.has("visitors") and is_instance_valid(lens.register) and lens.register.is_visible_in_tree(): return "group"
+			if not f.done.has("callback") and not f.branches.has("visitors") and is_instance_valid(lens.register) and lens.register.is_visible_in_tree(): return "group"
 	return ""
 
 func present(next: String,delta: float):

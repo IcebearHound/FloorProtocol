@@ -1580,7 +1580,7 @@
         {
           "id": "callback",
           "station": "phone",
-          "title": "独立回拨社区，核对今日入户工单",
+          "title": "回拨社区，核实入户检查",
           "needs": [
             "ask"
           ],
@@ -1636,9 +1636,9 @@
         {
           "id": "camera",
           "station": "computer",
-          "title": "选看 · 三名来人的门前录像",
+          "title": "选查 · 回看门前录像，识别三人到门口前的异常",
           "needs": [
-            "ask"
+            "callback"
           ],
           "required": false,
           "mode": "interact"

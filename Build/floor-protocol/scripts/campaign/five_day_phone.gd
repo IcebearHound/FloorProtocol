@@ -25,11 +25,14 @@ func entry_page(phone) -> String:
 			"settings": return phone.settings.prepare("network")
 			"monitor": return monitor_page(phone,step.channel)
 		return "home"
+	# The visitors can be turned away without investigating. While a scan
+	# is still possible, give the phone a direct route to the original lens.
+	if f.event=="D4-01" and Rules.available(chapter.public,Rules.find_task(chapter.public,"camera")):
+		return monitor_page(phone,"entry",true)
 	var task=chapter.task_focus.current(chapter) if f.event in Workflow.WORK_EVENTS else Rules.primary(Rules.available_rows(chapter.public))
 	if task.is_empty() or task.has("group"): return "home"
 	# The ringing receiver and free reservation are native Home controls.
 	if f.event+"/"+task.id in ["D1-04/incoming","D2-04/call","D4-02/order"]: return "home"
-	if f.event=="D4-01" and task.id=="camera": return monitor_page(phone,"entry",true)
 	if f.event=="D4-02" and task.id=="cameras": return "terminal"
 	if f.event=="D4-02" and task.id=="lure":
 		var bot=chapter.public.get("spiderbot",{})
@@ -157,7 +160,7 @@ func records(apps,f: Dictionary):
 		var title="入口离线 · 回看入口影像" if archive.garage_disconnected() else "回看入口影像"
 		entries.append(["StoryArchiveEntrance",title,archive.open_replay,not entrance.is_empty() and event=="D4-03" and Rules.available(c.public,Rules.find_task(c.public,"record"))])
 	if not door.is_empty():
-		entries.append(["StoryArchiveDoor","回看第四天门前来路录像",c.five_day.group_visit.open_replay,event=="D4-01" and Rules.available(c.public,Rules.find_task(c.public,"camera"))])
+		entries.append(["StoryArchiveDoor","门前录像 · 运动物体识别",c.five_day.group_visit.open_replay.bind("phone"),event=="D4-01" and Rules.available(c.public,Rules.find_task(c.public,"camera"))])
 
 	var has_calls=contact(apps.phone,false,entries.is_empty() and not has_medical)
 	if entries.is_empty() and not has_medical:
@@ -318,6 +321,8 @@ func next_sheet(apps,f: Dictionary):
 # the destination handles read receipts, sending and purchase decisions.
 func app_action(apps,f: Dictionary,task: Dictionary) -> Dictionary:
 	var go=func(): apps.phone.open(task_page(apps.phone,f,task))
+	if f.event=="D4-01" and task.id=="camera":
+		return {"title":"运动物体识别","go":apps.c.five_day.group_visit.open_phone}
 	if f.event=="D4-02" and task.id=="route":
 		return {"title":"确认补给路线","go":apps.c.request.bind("five_phone","D4-02/route","phone")}
 	if f.event=="D4-04" and task.id=="fixed":
@@ -396,7 +401,7 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 	elif f.event=="D4-04" and task.station in ["spider_lure","fixed_alarm","outdoor_monitor"]:
 		var labels={"outdoor_monitor":"打开侧院监控","fixed_alarm":"打开固定警报控制","spider_lure":"遥控机器狗"}
 		button.call(labels[task.station],func(): apps.phone.open(task_page(apps.phone,f,task)))
-	elif task.station in STATIONS:
+	elif task.station in STATIONS or (f.event=="D4-01" and task.id=="camera"):
 		var link=app_action(apps,f,task)
 		button.call(link.title,link.go)
 	else:

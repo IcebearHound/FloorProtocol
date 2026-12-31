@@ -3,7 +3,9 @@ extends RefCounted
 ## between trial and receipt. Never assign a private call by text alone.
 const DIRECTORY="res://assets/after_hours/"
 const EastSignal=preload("res://scripts/campaign/east_signal.gd")
+const BROKEN_CALL="喂？我是社区……喂？（电流声盖过了人声，通话中断）"
 const TAKES={
+	"社区值班员":{BROKEN_CALL:["porch_breakup.wav",4.9]},
 	"社区广播":{
 		EastSignal.ADDRESS:[EastSignal.ORDER_FILE,8.39],
 		# A recording in an older notebook must still match its transcript.

@@ -6,7 +6,14 @@ const Ink=preload("res://scripts/registry_skin.gd")
 const RED=Color("a63827")
 const BLUE=Color("183d58")
 var role: int
-var head_bone: int
+var head_bone=-1
+var neck_bone=-1
+var chest_bone=-1
+# Measured after the gait, before the modifier stack restores the skin. Only
+# this visitor's skeleton changes; never stretch its collision or footfall.
+var approach_age=-1.
+var outline: Array[Vector3]=[]
+var extension=0.
 var fingertips={}
 var paper: MeshInstance3D
 var pen: MeshInstance3D
@@ -23,7 +30,10 @@ func install(avatar,index: int):
 	bind(avatar)
 	name="PorchWitness"
 	for i in rig.get_bone_count():
-		if actor.Motion.tag(rig.get_bone_name(i))=="head": head_bone=i
+		match actor.Motion.tag(rig.get_bone_name(i)):
+			"head": head_bone=i
+			"neck": neck_bone=i
+			"chest": chest_bone=i
 		if "index1" in rig.get_bone_name(i).to_lower():
 			for side in chains:
 				if rig.get_bone_parent(i)==chains[side].hand: fingertips[side]=i
@@ -65,19 +75,20 @@ func build_register():
 	board.tube([Vector3(-.04,.141,.022),Vector3(-.04,.17,.03),Vector3(.04,.17,.03),Vector3(.04,.141,.022)],.004,board.INK)
 	board.turn(Vector3(.089,-.112,.011),[Vector2(.027,0),Vector2(.027,.001),Vector2(.024,.001)],RED,board.PAINT,28,board.FACE)
 	paper=board.mount(actor,"WitnessRegister")
-	ink("入户见证人",Vector2(0,.081),.038,board.IVORY)
-	ink("来路",Vector2(-.079,.004),.030,board.INK)
-	line=ink("侧巷",Vector2(.043,.006),.042,BLUE,.053)
-	ink("同行",Vector2(-.079,-.058),.030,board.INK)
-	ink("无",Vector2(.043,-.057),.045,BLUE,-.08)
+	ink("来访登记",Vector2(0,.081),.038,board.IVORY)
+	ink("事由",Vector2(-.079,.004),.030,board.INK)
+	line=ink("巡查",Vector2(.043,.006),.042,BLUE,.053)
+	ink("人数",Vector2(-.079,-.058),.030,board.INK)
+	ink("三人",Vector2(.043,-.057),.045,BLUE,-.08)
 	ink("核",Vector2(.089,-.112),.023,RED,.15)
 	var biro=Trim.new()
 	biro.turn(Vector3.ZERO,[Vector2(.001,0),Vector2(.006,.022),Vector2(.006,.145),Vector2(.0,.145)],BLUE)
 	biro.turn(Vector3.ZERO,[Vector2(.006,.108),Vector2(.0065,.108),Vector2(.0065,.126)],biro.BRASS)
 	pen=biro.mount(actor,"Biro")
 
-func settle(delta: float,state: Dictionary,asked: bool,speaking: bool):
+func settle(delta: float,state: Dictionary,asked: bool,speaking: bool,age: float=0.):
 	var phase=state.phase
+	approach_age=age if phase=="arriving" and int(state.get("leg",0))==0 else -1.
 	on_porch=not state.has("door_hunt") and not state.get("chasing",false) and phase in ["waiting","persuading","pen_stopped","side_look"]
 	if paper: paper.visible=on_porch
 	if pen: pen.visible=on_porch
@@ -96,7 +107,45 @@ func grip_edge(side: String,at: Vector3,axis: Vector3):
 	if fingertips.has(side):
 		swing(chains[side].hand,fingertips[side],joint+paper.global_basis*axis)
 
+func shift_joint(joint: int,offset: Vector3):
+	var parent=world_pose(rig.get_bone_parent(joint))
+	rig.set_bone_pose_position(joint,rig.get_bone_pose_position(joint)+parent.basis.inverse()*offset)
+
+func passing():
+	var t=approach_age
+	var amount=smoothstep(1.24,1.91,t)*(1.-smoothstep(3.16,3.61,t))
+	if amount<=0. or neck_bone<0 or head_bone<0 or chest_bone<0: return
+	# At the same step the shoulders rise and both sleeves fall past the
+	# knees. The three heads bend in different directions, then snap back.
+	var frame=actor.global_basis.orthonormalized()
+	var bend=[-.37,.11,.36][role]+.09*sin(5.*t+role)
+	var up=[.81,1.16,.94][role]
+	var skull=world_pose(head_bone)
+	shift_joint(chest_bone,frame*Vector3(-bend*.22,.32,.06)*amount)
+	shift_joint(neck_bone,frame*Vector3(bend*.38,up*.42,-.13)*amount)
+	shift_joint(head_bone,frame*Vector3(bend*.85,up*.58,.26)*amount)
+	orient(head_bone,Basis(frame.z,(bend*1.9+.17)*amount)*skull.basis.orthonormalized())
+	var head=world_pose(head_bone).origin
+	outline.append(head+Vector3.UP*.24)
+	for side in chains:
+		var chain=chains[side]
+		var sign_x=signf(actor.to_local(world_pose(chain.arm).origin).x)
+		var drag=sin(6.3*t+role)*sign_x
+		var elbow=actor.global_position+frame*Vector3(.58*sign_x,1.14+.06*drag,-.26)
+		var hand=actor.global_position+frame*Vector3(.38*sign_x,.16+.04*drag,.27*drag)
+		var wrist=world_pose(chain.hand).origin
+		shift_joint(chain.forearm,(elbow-world_pose(chain.forearm).origin)*amount)
+		shift_joint(chain.hand,wrist.lerp(hand,amount)-world_pose(chain.hand).origin)
+		outline.append(world_pose(chain.forearm).origin)
+		outline.append(world_pose(chain.hand).origin)
+	extension=clampf((head.y-skull.origin.y)/(up+.32),0.,1.)
+
 func _process_modification_with_delta(_delta: float):
+	outline.clear()
+	extension=0.
+	if approach_age>=0.:
+		passing()
+		return
 	if not on_porch: return
 	hand_error=0.
 	var frame=actor.global_basis.orthonormalized()

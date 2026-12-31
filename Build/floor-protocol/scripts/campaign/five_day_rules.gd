@@ -249,7 +249,7 @@ const DECISIONS={
 	"door":"门外的人在等答复。要开门吗？",
 	"courier":"核对手上的线索，决定是否收件",
 	"donation":"隔门答复：把帆布给他吗？",
-	"visitors":"对照工单和录像，决定是否让来人进屋",
+	"visitors":"回看门前录像，或隔门答复三名来人",
 	"broadcast_choice":"留在收音机旁等通知，或打开盖板下楼",
 	"power_priority":"拨动分电器：照亮床边，还是守着监控？"
 }
@@ -336,7 +336,7 @@ const ACTION_WORDS={
 	"D3-06/seventh":"去楼梯转角，推开白门",
 	"D3-06/face":"窗外有呼吸声，用手电照一照",
 	"D4-01/callback":"回拨社区，问今天有没有人上门",
-	"D4-01/camera":"选看 · 回看三名来人的门前录像",
+	"D4-01/camera":"按 Tab 回看门前录像，点「运动物体识别」",
 	"D4-01/escape":"甩开追你的伪人，躲好十秒",
 	"D4-01/slit":"拉下侧窗帘",
 	"D4-02/route":"在手机上确认今天的补给路线",
@@ -473,7 +473,7 @@ const RESULTS={
 	"D3-06/breach":"后门那边有响动","D3-06/chicken":"无头鸡倒在饮水机前","D3-06/wrap":"用车库的包装布裹好了",
 	"D3-06/dispose":"包裹放进了门口的垃圾桶","D3-06/shutter":"卷帘门抵住了","D3-06/glass":"后门破口暂时封住了",
 	"D3-06/bolt":"断插销换好了","D3-06/rest":"重新躺下了","D3-06/face":"玻璃上留了道擦痕",
-	"D4-01/ask":"门口有三个人","D4-01/callback":"接通了社区","D4-01/camera":"核对了门前录像",
+	"D4-01/ask":"门口有三个人","D4-01/callback":"电话断了，没听清答复","D4-01/camera":"已留存门前异常画面",
 	"D4-01/reject":"没让他们进门","D4-01/open":"前门开了","D4-01/escape":"追来的脚步声远了",
 	"D4-01/slit":"缝隙合上了",
 	"D4-02/route":"巡查车旁的人行门开了","D4-02/food":"今晚的面包够了","D4-02/water":"饮水够了",
@@ -1265,8 +1265,8 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D3-06/shutter": f.doors.shutter.damage="none"
 		"D3-06/glass": f.doors.back.damage="temporary_board"
 		"D3-06/bolt": f.doors.inner.damage="none"
-		"D4-01/callback": evidence(model,"group_callback","原社区号码","今日只有室外巡查，没有入户工单。")
-		"D4-01/camera": evidence(model,"group_camera","门前摄像头录像","登记表上写着「侧巷，同行：无」。录像里，三人在同一条路上。")
+		"D4-01/callback": evidence(model,"group_callback","社区回拨录音","刚听见「我是社区」，听筒里就只剩下电流声。没听清他们的答复。")
+		"D4-01/camera": evidence(model,"group_camera","门前摄像头录像","三个人还在路上，脖子就同时拉长，手垂到了地上。走到门前时，他们又变回了常人的模样。")
 		"D4-02/route":
 			Run.refresh(model.data,who.get("online",[1]).size())
 			if not Visit.result(f).is_empty(): publish_story_sms(model,"D4-02/sill","林护士",Visit.follow_up(f))
