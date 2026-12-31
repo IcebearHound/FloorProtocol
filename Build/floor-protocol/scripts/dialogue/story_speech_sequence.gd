@@ -11,9 +11,13 @@ const DIGITS="零一二三四五六七八九"
 const INCIDENT="受理号  HY-D1-"
 # Both parts are played by Dylan. The station take has a clearly spoken 八.
 const NUMBER_VOICE="快递站 · 原号码"
+# Repair numbers were recorded two at a time. Unmarked syllables lead
+# into the next digit; the comma holds the pair, the full stop resolves it.
+# The punctuation selects a take only; the visible order stays four digits.
+const PAIRS=["","，","","。"]
 const RULES={
-	"repair_slip":{"speaker":"周师傅","prefix":"看得清吗？底下，","suffix":"。你要打电话问，就问，我等着。"},
-	"repair_callback":{"speaker":"物业值班员 · 原号码","prefix":"今天有这张维修单，尾号","suffix":"，周师傅上门检查 House 网络。"},
+	"repair_slip":{"speaker":"周师傅","prefix":"我把手机举高点儿。单号后四位是 ","suffix":"。你给物业打个电话，我在这儿等你。","cadence":PAIRS},
+	"repair_callback":{"speaker":"物业值班员 · 原号码","prefix":"您好，物业值班室。您的维修单尾号是 ","suffix":"。今天是周师傅来修宽带。","cadence":PAIRS},
 	"order_callback":{"speaker":"快递站 · 原号码","prefix":"到你门口了？不对吧，送件的刚走。你那件是个灰纸箱，尾号 ","suffix":"。你再看看。"},
 	"safe07_registration":{"speaker":"接待员","prefix":"登记号 S-","suffix":"，东西存 B-07，按清单可以取回。陈医生在右边，检查后到餐厅领饭。","digits":3}
 }
@@ -30,7 +34,11 @@ static func export_lines() -> Array:
 	for rule in RULES.values():
 		lines.append({"speaker":rule.speaker,"text":str(rule.prefix).strip_edges()})
 		lines.append({"speaker":rule.speaker,"text":str(rule.suffix).strip_edges()})
-		for digit in DIGITS: lines.append({"speaker":rule.speaker,"text":digit})
+		var marks=[]
+		for mark in rule.get("cadence",[""]):
+			if mark in marks: continue
+			marks.append(mark)
+			for digit in DIGITS: lines.append({"speaker":rule.speaker,"text":digit+mark})
 	return lines
 static func incident_digits(speaker: String,text: String) -> String:
 	if speaker!="社区值班员" or not text.begins_with(INCIDENT): return ""
@@ -60,9 +68,10 @@ static func compose(catalog: Dictionary,speaker: String,text: String) -> Diction
 		var number=text.substr(str(rule.prefix).length(),text.length()-str(rule.prefix).length()-str(rule.suffix).length())
 		if number.length()!=int(rule.get("digits",4)): return {}
 		var parts=[str(rule.prefix).strip_edges()]
-		for character in number:
-			if character not in "0123456789": return {}
-			parts.append(DIGITS[int(character)])
+		for i in number.length():
+			if number[i] not in "0123456789": return {}
+			var mark=rule.cadence[i] if rule.has("cadence") else ""
+			parts.append(DIGITS[int(number[i])]+mark)
 		parts.append(str(rule.suffix).strip_edges())
 		return assemble(catalog,speaker,text,speaker,parts)
 	return {}

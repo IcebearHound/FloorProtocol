@@ -2422,10 +2422,11 @@ func dialogue(event: String,task: String) -> String:
 	if event=="D4-02": return preparation.dialogue(task)
 	if event=="D4-04": return lure.recovery.dialogue(task)
 	var codes=c.model.data.five_day.codes
+	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
 	match event+"/"+task:
-		"D1-01/ask": return "家里有人吧？修网的，老周。住一〇三那个。物业说你这儿连不上。"
-		"D1-01/slip": return "看得清吗？底下，"+codes.repair+"。你要打电话问，就问，我等着。"
-		"D1-01/callback": return "物业原登记号码：今天有这张维修单，尾号"+codes.repair+"，周师傅上门检查宽带。"
+		"D1-01/ask": return feedback.SPOKEN["D1-01/ask"][0][1]
+		"D1-01/slip": return feedback.Sequences.sentence("repair_slip",str(codes.repair))
+		"D1-01/callback": return feedback.Sequences.sentence("repair_callback",str(codes.repair))
 		"D1-01/pliers": return "钳子已交给周师傅，接头重新卡牢。"
 		"D1-01/network": return "行了。有事再找我。"
 		"D1-02/sms": return "张阿姨：在家吗？帮阿姨拿个快递，我还在城西，今天回不去了。\n取件码 "+codes.parcel+"。\n先放你家啊，别搁我门口。谢谢啦。"

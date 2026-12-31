@@ -110,6 +110,24 @@ func run():
 	for text in ["012","12345","１２３４","1B33","-101","1234。"]:
 		check(Voice.lookup("社区值班员",Speech.INCIDENT+text).is_empty(),"reject invalid readback "+text)
 	check(Voice.lookup("你",Speech.INCIDENT+"1234").is_empty(),"no wrong speaker")
+	var opening=preload("res://scripts/campaign/five_day_story_feedback.gd").SPOKEN["D1-01/ask"][0]
+	take(opening[0],opening[1])
+	for key in ["repair_slip","repair_callback"]:
+		var speaker=Speech.RULES[key].speaker
+		var numbers=["9180","1000","7008"]
+		for digit in "0123456789": numbers.append(digit.repeat(4))
+		for number in numbers:
+			var text=Speech.sentence(key,number)
+			var files=[]
+			for pos in 4:
+				var part=Speech.DIGITS[int(number[pos])]+["","，","","。"][pos]
+				var piece=Voice.lookup(speaker,part)
+				check(piece.get("name")==speaker and piece.get("text")==part,"exact readback take: "+speaker+part)
+				files.append(piece.get("file",""))
+			var clip=Voice.lookup(speaker,text)
+			check(clip.get("files",[]).slice(1,5)==files and files[0]!=files[1] and files[1]!=files[3],"linked digits and two distinct pair endings: "+speaker+number)
+			take(speaker,text)
+		check(Voice.lookup(speaker,Speech.sentence(key,"12A4")).is_empty(),"no partial ticket readback: "+speaker)
 	take("周师傅",Repair.REQUEST)
 	for cue in Repair.WORK_LINES.values():
 		if not cue[1]: take("周师傅",cue[2])

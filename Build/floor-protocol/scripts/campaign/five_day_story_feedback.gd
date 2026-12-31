@@ -4,7 +4,7 @@ const EastSignal=preload("res://scripts/campaign/east_signal.gd")
 const Sequences=preload("res://scripts/dialogue/story_speech_sequence.gd")
 const OWN_WORDS="帆布我等机器停了再取。"
 const SPOKEN={
-	"D1-01/ask":[["周师傅","家里有人吧？修网的，老周。住一〇三那个。物业说你这儿连不上。"]],
+	"D1-01/ask":[["周师傅","是我，老周，住 103 的。你刚才说家里断网了，我来给你看看。"]],
 	"D1-01/pliers_request":[["周师傅","扣子断了，卡不住了。换个头就行。钳子递我一下……一〇一昨晚有人说抄表，她没敢开门。我赶下去时楼道已经空了。"]],
 	"D1-01/network":[["周师傅","行了。有事再找我。"]],
 	"D1-02/parcel":[["驿站快递员","取件码对，101面单。箱子有点大，你用两只手抱好。"]],

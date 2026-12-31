@@ -51,7 +51,8 @@ func run():
 	view.five_day.done.notice=true # The released catalog uses the original notice prerequisite.
 	actions.c={"Layout":Layout,"State":{"FiveDay":Rules},"public":view,"targets":{},"five_day":story,"game":game,"life_view":{"sleeping":false}}
 	actions.textbox=box; actions.speaker=box.speaker; actions.talking="visitor"; box.choices.confirmed.connect(actions.submit_choice)
-	box.present("周师傅","家里有人吧？修网的，老周。住一〇三那个。物业说你这儿连不上。","ask",false)
+	var opening=preload("res://scripts/campaign/five_day_story_feedback.gd").SPOKEN["D1-01/ask"][0]
+	box.present(opening[0],opening[1],"ask",false)
 	actions.refresh_choices(); await frames()
 	check(box.visible and box.choices.visible and box.choices.rows.size()==2,"first inquiry coexists with caption and explicit exit")
 	var caption=box.get_global_rect(); var choices=box.choices.get_global_rect()
@@ -62,7 +63,7 @@ func run():
 	check(box.letter_size==25 and box.row_break==-1 and box.body.get_parsed_text()==spoken,"widening restores the printed line, not a changed transcript")
 	view.five_day.done.ask=true; view.revision+=1; actions.transcript_until=Time.get_ticks_msec()-1
 	actions.refresh_choices(); await frames()
-	check(box.visible and box.source_text.contains("修网的") and box.choices.rows.size()==1,"automatic work-order observation keeps expired caption and exit")
+	check(box.visible and box.source_text==opening[1] and box.choices.rows.size()==1,"automatic work-order observation keeps expired caption and exit")
 	check(box.facts.text.contains("维修单"),"work-order waiting explains actual observation")
 	view.five_day.done.slip=true; view.revision+=1; actions.refresh_choices()
 	check(box.visible and box.choices.rows[0].id=="__end" and box.facts.text.contains("回拨物业"),"phone callback gate has visible return and guidance")
