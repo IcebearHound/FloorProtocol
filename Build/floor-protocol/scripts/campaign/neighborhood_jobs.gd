@@ -87,6 +87,15 @@ static func label(v: Dictionary,key: String) -> String:
 	return NOTES[key][1]+" · %s / %s"%[count,JOBS[key].steps]
 static func offer(key: String) -> String:
 	return Voice.offer(JOBS[key])+"\n[限前两天] 用品已备好"
+static func pay(data: Dictionary,job: Dictionary,spec: Dictionary,collector: String):
+	# The first save precedes bag reconciliation. Both parts of the receipt
+	# belong to whoever collects it, not the last worker or the next host.
+	job.paid=true
+	data.funds+=spec.reward
+	if data.has("physical_items") and not collector.is_empty():
+		var kit=preload("res://scripts/campaign/physical_items.gd").member_bag(data,collector)
+		kit[spec.item]=int(kit.get(spec.item,0))+1
+	data.supplies[spec.item]=int(data.supplies.get(spec.item,0))+1
 static func visit(s,key: String) -> String:
 	if not JOBS.has(key): return "没有这项委托。"
 	var j=JOBS[key]
@@ -100,7 +109,7 @@ static func visit(s,key: String) -> String:
 		if not j.door.is_empty(): s.data.flags[j.door+"_invited"]=true; s.data.flags[j.door+"_key"]=true
 		return offer(key)
 	if job.completed.size()<j.steps: return Voice.JOBS[key].pending%(j.steps-job.completed.size())+"\n[下一步] "+label(s.data,key)
-	job.paid=true; s.data.funds+=j.reward; s.data.supplies[j.item]+=1
+	pay(s.data,job,j,s.wallet_actor)
 	var adopted=Pets.grant(s.data,"dog",s.wallet_actor) if key=="feeding" else ""
 	if j.person>=0 and j.person not in s.data.saved_neighbors: s.data.saved_neighbors.append(j.person)
 	s.fact("job_"+key,"邻里委托 / "+j.title,"现场作业已核验，已支付 ¥%s 和一份%s。"%[j.reward,preload("res://scripts/campaign/item_catalog.gd").title(j.item)])

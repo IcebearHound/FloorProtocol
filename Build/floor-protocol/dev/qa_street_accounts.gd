@@ -166,6 +166,8 @@ func earnings_and_training():
 	expect(Delivery.state(d).orders.is_empty() and a.cents==balance,"night lamp reserve wins at host")
 
 func mutual_aid():
+	guest_receipt(false)
+	guest_receipt(true)
 	var model=State.new()
 	model.begin(4193)
 	var d=model.data
@@ -216,6 +218,49 @@ func mutual_aid():
 	expect(Round.payout(d,"board")==240 and Round.payout(d,"motorcycle")==480 and Round.CLEAN_BONUS==80,"patrol rates")
 	d.watch_round.board.advance=1
 	expect(Round.payout(d,"board")==239,"legacy advance is not paid twice")
+
+func guest_receipt(legacy: bool):
+	const Shift=State.Civic.Archive.Shift
+	var model=State.new()
+	model.begin(4193)
+	var d=model.data
+	if legacy:
+		d.erase("five_day")
+		d.home_tasks.parcel_done=true
+	var host="a".repeat(64); var guest="b".repeat(64)
+	var room={"game":{"authority":true},"model":model,"member_tokens":{1:host,7:guest}}
+	Shift.reconcile(room,1)
+	var jobs=State.Jobs if legacy else State.Civic
+	var key="sorting" if legacy else "park"
+	var spec=jobs.JOBS[key]
+	var visit="job_visit" if legacy else "civic_visit"
+	var worker={"id":1,"token":host,"station":spec.giver,"job_room_valid":true}
+	var collector={"id":7,"token":guest,"station":spec.giver}
+	var before=Cash.ensure(d,guest).cents
+	var team=int(d.supplies.get(spec.item,0))
+	var mine=int(Shift.owned(d,7).get(spec.item,0))
+	var theirs=int(Shift.owned(d,1).get(spec.item,0))
+	model.begin_wallet(host)
+	model.act(visit,key,worker)
+	for step in int(spec.get("steps",2)):
+		var work=worker.duplicate()
+		work.station=jobs.target(key,step)
+		model.act("job_work" if legacy else "civic_work",work.station,work)
+	model.end_wallet()
+	model.begin_wallet(guest)
+	model.act(visit,key,collector)
+	var first=model.public_view() # First save, before any end-of-action reconciliation.
+	expect(first.supplies[spec.item]==team+1 and Shift.owned(first,7).get(spec.item,0)==mine+1 and Cash.ensure(d,guest).cents==before+100*spec.reward,"both rewards reach the guest before sync: "+key)
+	model.end_wallet()
+	model.data=model.normalize_json(JSON.parse_string(JSON.stringify(d)))
+	room.member_tokens={1:host,17:guest}
+	Shift.reconcile(room,1)
+	model.begin_wallet(host)
+	model.act(visit,key,worker)
+	model.end_wallet()
+	var restored=model.data
+	expect(Shift.owned(restored,1).get(spec.item,0)==theirs and Shift.owned(restored,17).get(spec.item,0)==mine+1 and restored.supplies[spec.item]==team+1,"reconnect never redirects the guest item: "+key)
+	expect(Cash.ensure(restored,guest).cents==before+100*spec.reward and Cash.ensure(restored,host).cents==Cash.INITIAL_CENTS,"no second claim by the worker: "+key)
 
 func _initialize():
 	for changed in [1,2]:
