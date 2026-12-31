@@ -1,11 +1,11 @@
 extends Control
-## A physical direction and two faint upcoming grips. The meter follows
-## replicated effort, not the local key timer, including a partner’s help.
+## The needle is read from the same turn fraction as the host's timing arc.
+const Dial=preload("res://scripts/campaign/hatch_dial.gd")
 const FACE=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const Pad=preload("res://scripts/pad_caps.gd")
-const DONE=Color("92e3c5")
+const DONE=Color("fff3d6")
 const NOW=Color("ffd193")
-const DIM=Color("a8b4ae")
+const DIM=Color("c4bec0")
 const WRONG=Color("ff745d")
 const DARK=Color("101417e8")
 var data={}
@@ -32,31 +32,53 @@ func aid_key(key: String,y: float,action: String,cost: bool=false):
 		preload("res://scripts/item_icons.gd").draw(self,"parts",Rect2(217,y+8,35,35))
 		draw_string(FACE,Vector2(254,y+32),"×1",HORIZONTAL_ALIGNMENT_LEFT,-1,18,NOW)
 
-func switch_mode(cx: float,hold: bool,started: bool):
-	var label="换成方向键" if hold else "换成长按 E"
-	if Pad.active and not Pad.cursor: label="换成左摇杆" if hold else "换成长按 RT"
-	if started: label+=" · 重来这一步"
-	var width=FACE.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
-	var x=cx-(width+36.)*.5
-	draw_rect(Rect2(x,123,25,23),DARK)
-	draw_rect(Rect2(x,123,25,23),DIM,false,1.,true)
-	if Pad.active and not Pad.cursor: Pad.glyph(self,Rect2(x,123,25,23),"Y",Color.WHITE)
-	else:
-		draw_string(FACE,Vector2(x,141),"H",HORIZONTAL_ALIGNMENT_CENTER,25,17,Color.WHITE)
-	words(Vector2(cx+18,141),label,17,Color("d4d9cf"))
+func dial(center: Vector2):
+	var gold=Color("ffc04e")
+	var ink=WRONG if data.beat=="miss" else DONE if data.beat=="hit" else gold
+	draw_circle(center,95.,Color("0d0808a6"),true,-1.,true)
+	draw_circle(center,88.,Color("190e10e6"),true,-1.,true)
+	draw_arc(center,87.,0.,TAU,128,Color("765043"),1.5,true)
+	for i in 48:
+		var axis=Vector2.UP.rotated(i*TAU/48.)
+		var major=i%4==0
+		draw_line(center+axis*(68. if major else 74.),center+axis*80.,DIM if major else Color("7d6763"),2. if major else 1.,true)
+	var a=TAU*(data.target-data.width*.5)-PI*.5
+	var b=a+TAU*data.width
+	draw_arc(center,75.,a,b,32,Color("ffab4136"),34.,true)
+	draw_arc(center,75.,a,b,32,ink,17.,true)
+	for angle in [a,b]:
+		var axis=Vector2.from_angle(angle)
+		draw_line(center+axis*61.,center+axis*89.,Color.WHITE,2.5,true)
+	var needle=Vector2.UP.rotated(TAU*data.needle)
+	var tip=center+needle*94.
+	draw_line(center+needle*48.,tip,Color("250708"),8.,true)
+	draw_line(center+needle*48.,tip,Color("ff3b29"),5.,true)
+	draw_line(center+needle*55.,tip,Color.WHITE,1.4,true)
+	var tail=tip-needle*11.
+	var side=needle.orthogonal()*7.
+	draw_colored_polygon(PackedVector2Array([tip,tail-side,tail+side]),Color("ff352a"))
+	if data.beat in ["hit","miss"]:
+		words(center+Vector2(0,8),"命中" if data.beat=="hit" else "失手",24,ink)
+	elif not Pad.draw(self,Rect2(center-Vector2(21,21),Vector2(42,42)),"空格",DONE):
+		words(center+Vector2(0,9),"空格",25,DONE)
 
-func load_gauge(cx: float):
-	var fill=clampf(float(data.pressure)*.01,0.,1.)
-	if fill<=0.: return
-	var tone=WRONG if fill>=.7 else NOW
-	draw_rect(Rect2(cx-153,152,306,29),DARK)
-	words(Vector2(cx-106,173),"盖板压力",16,tone)
-	for i in 15:
-		var bar=Rect2(cx-60+i*10,163,8,8)
-		draw_rect(bar,Color("464643"))
-		bar.size.x*=clampf(fill*15.-i,0.,1.)
-		draw_rect(bar,tone)
-	words(Vector2(cx+120,173),"%d%%"%ceili(fill*100.),17,tone)
+func progress(cx: float):
+	var hits=int(data.step)+int(data.beat=="hit")
+	var danger=data.misses>0
+	var ink=WRONG if danger else DONE
+	words(Vector2(cx,53),"挣脱   %d / 3"%hits,23,DONE)
+	for i in 3:
+		var x=cx+float(i-1)*47.
+		var y=70.
+		var pts=PackedVector2Array([Vector2(x-17,y+3),Vector2(x-13,y-3),Vector2(x+17,y-3),Vector2(x+13,y+3)])
+		draw_colored_polygon(pts,Color("ffbd58") if i<hits else Color("362229"))
+		pts.append(pts[0])
+		draw_polyline(pts,NOW,1.25,true)
+	words(Vector2(cx,105),"指针进金区时点按",21,NOW)
+	words(Vector2(cx,135),"再失误一次就会被拖走" if danger else "失误两次会被拖走",18,ink)
+	var aid="垫片撑开" if data.support=="tool" else "同伴拉扶" if data.support=="shoulder" else "护腕保护" if data.guarded else ""
+	var load="压力 %d%%"%ceili(data.pressure)
+	words(Vector2(cx,165),load if aid.is_empty() else aid+"  ·  "+load,16,WRONG if data.pressure>=70. else DIM)
 
 func _draw():
 	if data.is_empty(): return
@@ -66,56 +88,12 @@ func _draw():
 			var action="垫片撑住了" if data.seated and data.key=="左键" else "按住撑开" if data.seated else "按住塞入垫片"
 			aid_key("左键",57,action,not data.seated)
 		return
-	var phase=clampi(int(data.step),0,2)
-	var t=clampf(float(data.progress),0.,1.)
-	var wrong=data.status=="wrong"
-	var supported=data.get("support","")
-	var color=WRONG if wrong else DONE if not supported.is_empty() else NOW
-	var hold=data.key=="E"
-	var cx=size.x*.5
-	if not supported.is_empty():
-		draw_rect(Rect2(cx-72,-21,144,29),DARK)
-		words(Vector2(cx,0),"垫片已撑开" if supported=="tool" else "同伴在拉你",18,DONE)
-	elif data.get("guarded",false):
-		draw_rect(Rect2(cx-84,-21,168,29),DARK)
-		for y in [-12,-6]:
-			for x in [-74,61]: draw_rect(Rect2(cx+x,y,13,3),NOW)
-		words(Vector2(cx,0),"护腕没打滑" if wrong else "护腕挡住了",18,NOW)
-	draw_line(Vector2(cx-81,49),Vector2(cx+81,49),DARK,7)
-	for i in 2:
-		var x=cx+(i-1)*81
-		draw_line(Vector2(x,49),Vector2(x+81,49),DONE if i<phase else Color("6d7878"),2)
-	for i in 3:
-		var center=Vector2(cx+(i-1)*81,49)
-		var ink=DONE if i<phase else color if i==phase else DIM
-		var radius=32. if i==phase else 20.
-		draw_circle(center,radius+5,DARK,true,-1,true)
-		draw_arc(center,radius,0,TAU,64,Color("69716c"),1.6,true)
-		if i==phase:
-			if data.status=="active" or wrong: draw_circle(center,radius-4,Color(ink,.18),true,-1,true)
-			draw_arc(center,radius,-PI/2,-PI/2+TAU*t,64,ink,5,true)
-		if i<phase:
-			draw_polyline(PackedVector2Array([center+Vector2(-9,0),center+Vector2(-3,6),center+Vector2(10,-7)]),ink,3.4,true)
-		elif hold:
-			var half=radius*.65
-			if Pad.draw(self,Rect2(center-Vector2.ONE*half,Vector2.ONE*half*2.),"E",ink): continue
-			words(center+Vector2(0,9 if i==phase else 6),"E",27 if i==phase else 18,ink)
-		else:
-			var to=[Vector2.LEFT,Vector2.UP,Vector2.RIGHT][i]
-			var reach=radius*.48; var end=center+to*reach
-			var side=to.orthogonal()*reach*.82
-			var width=4.5 if i==phase else 2.6
-			draw_line(center-to*reach,end,ink,width,true)
-			draw_polyline(PackedVector2Array([center+side,end,center-side]),ink,width,true)
-	var instruction="按住不放" if hold else "按住方向键"
-	if wrong: instruction="只按一个方向" if data.get("conflict",false) else "换方向"
-	elif data.status=="active": instruction=data.title
-	elif data.status=="paused": instruction="继续按住 E" if hold else "继续按住方向键"
-	if Pad.active and not Pad.cursor:
-		if hold: instruction="按住 RT 不放" if data.status!="active" else instruction
-		else:
-			var to=["向左","向上","向右"][phase]
-			instruction=("松开后，" if wrong else "")+"左摇杆"+to+"推住"
-	words(Vector2(cx,110),instruction,22,color)
-	switch_mode(cx,hold,t>0.)
-	load_gauge(cx)
+	if data.beat=="drag":
+		var area=get_viewport_rect()
+		var corner=get_global_transform_with_canvas().affine_inverse()*area.position
+		draw_rect(Rect2(corner,area.size),Color(.055,0.,.006,.94*smoothstep(.64,1.,data.descent)))
+		if data.descent<.32: words(Vector2(size.x*.5,105),"失手  2 / 2",24,WRONG)
+		return
+	if data.beat=="sweep" and data.clock < -Dial.WARNING: return
+	dial(Vector2(106,105))
+	progress(317.)

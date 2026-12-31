@@ -29,20 +29,24 @@ func capture_endpoint(tag: String="endpoint"):
 	if tag=="hatch-pin":
 		var arm=c.five_day.wound_visuals
 		check(arm.local_layers and not is_instance_valid(arm.contact) and arm.fingers.is_visible_in_tree(),"operator keeps the original first-person hand")
-		check(c.interaction_indicator.escape_cue.is_visible_in_tree() and not c.objective_hud.visible,"only operator receives the directional cue")
+		check(c.interaction_indicator.escape_cue.is_visible_in_tree() and not c.objective_hud.visible,"only the operator receives the timing dial")
 		check((is_instance_valid(arm.guard) and arm.guard.is_visible_in_tree() and arm.guard.layers==2)==Handle.collected(c.public),"driver sees only the collected cuff in the arm layer")
 		if rescue:
+			# Work the dial while the other peer changes grips; waiting for
+			# both screenshots before the first tap would forfeit two sweeps.
 			if not await wait_for(func():return c.interaction_indicator.current.get("support","")=="shoulder","victim sees the live shoulder support",10.): return
 			await shot("shoulder"); write("shoulder-seen")
 			if int(c.five_day.preparation.reserve.state().goods.parts)>0:
 				if not await wait_for(func():return c.interaction_indicator.current.get("support","")=="tool" and arm.fingers.spacer.is_visible_in_tree(),"installed shim bears against the trapped hand",6.): return
 				await shot("shim"); write("shim-seen")
-			if not await wait_for(func():return marked("helped"),"deliberate assist before operator starts pulling",14.): return
+			if not await wait_for(func():return marked("helped"),"live assistance during the timed pulls",14.): return
 			check(c.interaction_indicator.current.get("support","")=="","going back to the pedal clears help on the victim's HUD")
 
 func wait_for(condition: Callable,label: String,seconds: float=120.) -> bool:
 	var deadline=Time.get_ticks_msec()+int(seconds*1000)
 	while not condition.call() and Time.get_ticks_msec()<deadline:
+		if host and rescue and is_instance_valid(c) and c.active and c.public.get("five_day",{}).get("event","")=="D5-06" and c.public.five_day.world.get("hatch_struggle",{}).get("grabbed",false):
+			tap_hatch()
 		if FileAccess.file_exists(dir.path_join("abort")): return check(false,"peer stopped: "+label)
 		await process_frame
 	if not condition.call():

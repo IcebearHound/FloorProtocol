@@ -46,8 +46,7 @@ func run():
 	check(Feedback.outcome(game,indicator.current)=="complete","task completion is confirmed by the authoritative done flag")
 	indicator.present({},"complete"); check(indicator.status_label.text=="✓ 已完成" and indicator.bar.value==1,"successful work leaves a short completion receipt")
 	indicator.reset(); c.paused=true; c.update_interaction_indicator(target); check(not indicator.visible,"pause hides and clears the indicator"); c.paused=false
-	# Real hatch input exercises wrong direction, phase change and H's
-	# accessible held mode, including a target-independent trapped-player cue.
+	# Trapped players get a timing dial even without a valid aim target.
 	c.State.FiveDay.enter(c.model,"D5-06")
 	# A new model does not yet have a campaign scene. Construct the same
 	# initial world as FiveDay.setup before entering the hatch sequence.
@@ -55,18 +54,26 @@ func run():
 	w.initialize_event(); c.public=c.model.public_view()
 	p.position=w.approach("hatch_pin"); w.hatch_struggle.state().grabbed=true; w.hatch_struggle.escape.start(1)
 	f.injury={"actor":1,"token":c.member_tokens[1]}; f.pressure=42; c.public=c.model.public_view()
-	data=Feedback.campaign(c,""); check(data.kind=="qte" and data.key=="←" and data.step==0 and data.pressure==42,"trapped player sees current direction and pressure without aiming")
+	var escape=w.hatch_struggle.escape.state()
+	var dial=preload("res://scripts/campaign/hatch_dial.gd")
+	escape.clock=escape.target*dial.period(escape); c.public=c.model.public_view()
+	data=Feedback.campaign(c,"")
+	check(data.kind=="qte" and data.key=="空格" and data.step==0 and data.pressure==42 and is_equal_approx(data.needle,data.target),"timing cue projects the host needle and pressure without aiming")
 	indicator.present(Feedback.hold("pin","插入最终固定销",3,2.9,true,"five_day")); indicator.present(data,"complete")
 	check(indicator.current.source=="escape" and indicator.result_until==0,"urgent QTE interrupts the preceding hold completion receipt")
-	key_event(KEY_RIGHT,true); data=Feedback.campaign(c,""); check(data.status=="wrong" and data.status_text.contains("←"),"wrong direction names the correct input")
-	indicator.present(data); await frames(); check(indicator.escape_cue.is_visible_in_tree() and indicator.escape_cue.data.step_keys==["←","↑","→"] and indicator.escape_cue.data.pressure==42 and not indicator.inset.visible,"QTE has a three-step strip and separate pressure meter")
-	key_event(KEY_RIGHT,false); key_event(KEY_LEFT,true); data=Feedback.campaign(c,""); check(data.status=="active","correct direction receives active feedback")
-	key_event(KEY_LEFT,false); var escape=w.hatch_struggle.escape.state(); escape.phase=1; escape.progress=.75; c.public=c.model.public_view()
+	await frames()
+	check(indicator.escape_cue.is_visible_in_tree() and not indicator.inset.visible,"the needle replaces the old rectangular hold bar")
+	var base=data.width
+	escape.support="tool"; c.public=c.model.public_view()
+	check(Feedback.campaign(c,"").width>base,"seated tool widens the drawn arc")
+	escape.support=""; escape.clock=.1
+	dial.press(escape,escape.round,0.); c.public=c.model.public_view(); data=Feedback.campaign(c,"")
+	check(data.beat=="miss" and data.misses==1 and data.step==0,"first miss leaves a persistent lethal warning")
+	dial.advance(escape,dial.FLINCH,0.); escape.clock=escape.target*dial.period(escape)
+	dial.press(escape,escape.round,0.); dial.advance(escape,dial.DRAW,0.); c.public=c.model.public_view()
 	data=Feedback.campaign(c,""); indicator.reset(); indicator.present(data)
-	check(data.key=="↑" and data.step==1 and is_equal_approx(data.progress,.5) and indicator.escape_cue.data.step==1 and indicator.escape_cue.data.step_keys[1]=="↑","phase advancement marks completed directions and the next key")
+	check(data.step==1 and data.misses==1 and data.width<base,"second sweep narrows without erasing the first miss")
 	check(w.hatch_struggle.usable(1,"five_final_pin"),"trapped-player fixture remains at the physical pin")
-	w.hatch_struggle.escape.request(1,"mode_hold"); c.public=c.model.public_view(); data=Feedback.campaign(c,"")
-	check(data.key=="E" and data.kind=="qte" and data.step==1,"H's assisted mode keeps the same three-stage progress UI")
 	var before=c.public.duplicate(true); Feedback.campaign(c,""); check(c.public==before,"UI adapter does not mutate gameplay truth")
 	indicator.reset(); indicator.present(data); f.failed=true; c.public=c.model.public_view()
 	check(Feedback.outcome(game,indicator.current)=="failed","real pressure failure produces failure feedback")

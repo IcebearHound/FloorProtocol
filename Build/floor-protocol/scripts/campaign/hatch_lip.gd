@@ -13,7 +13,7 @@ var axis=Vector3(0,0,CUT)
 var bent=false
 
 # The final pull reverses the reach before the host hands control back.
-# Stopping, slipping or changing input mode keeps both views in step.
+# Only a successful third pull can peel the last fingers away.
 static func retreat(escape: Dictionary) -> float:
 	var effort=float(escape.get("phase",0))+float(escape.get("progress",0))/1.5
 	return smoothstep(2.48,2.94,effort)

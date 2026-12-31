@@ -68,6 +68,10 @@ static func show_in(c):
 			"hatch":
 				outcome="盖板被顶开了"
 				hint=""
+			"hatch_drag":
+				outcome="被拖进了活板门下"
+				var pad=preload("res://scripts/pad_caps.gd")
+				hint="指针进入金色弧段时点按%s。命中三次挣脱，累计失误两次就会丧命。"%(" A" if pad.active else "空格")
 			"false_platform":
 				outcome="提前到站"
 				hint=""

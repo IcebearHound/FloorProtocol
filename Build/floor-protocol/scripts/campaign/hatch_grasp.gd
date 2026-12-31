@@ -159,6 +159,7 @@ func sweep(surface: SurfaceTool,rings: Array,parallel: bool=false,fabric: bool=f
 # Both sides use the same measured effort, including pauses and slipping.
 func loosen(escape: Dictionary):
 	var effort=float(escape.get("phase",0))+float(escape.get("progress",0))/1.5
+	if escape.get("beat","")=="drag": effort*=1.-smoothstep(0.,.13,float(escape.clock))
 	spacer.visible=escape.get("tool_spent",false)
 	var help=.22 if escape.get("support","")=="tool" else .10 if spacer.visible else 0.
 	spacer.rotation.y=-help

@@ -9,6 +9,7 @@ var pin=Vector3.ZERO
 var pull=Vector3.ZERO
 var insertion=0.
 var trapped=false
+var descent=0.
 var getting_up=0.
 var grip: Node3D
 var fingers
@@ -20,13 +21,16 @@ var attention=0.
 var wrap=0.
 var working=false
 
-# Both views sample the same replicated movement. Changing input mode or
-# slipping back during a wrong press pulls the real wrist back with it.
+# A missed beat snaps the wrist down, but never undoes a successful pull.
 static func strain(escape: Dictionary,clock: float) -> Vector3:
 	var phase=clampi(int(escape.get("phase",0)),0,2)
 	var t=smoothstep(0.,1.,float(escape.get("progress",0))/1.5)
 	var reach: Vector3=PATH[phase].lerp(PATH[phase+1],t)
 	reach.y+=sin(clock*23.)*.004
+	if escape.get("beat","")=="miss":
+		reach+=Vector3(-.023,-.059,-.04)*sin(PI*float(escape.clock)/preload("res://scripts/campaign/hatch_dial.gd").FLINCH)
+	if escape.get("beat","")=="drag":
+		reach=reach.lerp(Vector3(-.09,-.085,-.16),smoothstep(0.,.24,float(escape.clock)))
 	return reach
 
 func attach(eq,visuals):
@@ -52,6 +56,7 @@ func detach():
 func update(at: Vector3,amount: float,grabbed: bool,escape: Dictionary,clock: float):
 	if trapped and not grabbed: getting_up=clock+.38
 	trapped=grabbed
+	descent=preload("res://scripts/campaign/hatch_dial.gd").descent(escape) if trapped else 0.
 	if trapped:
 		getting_up=0.
 		fingers.loosen(escape)
@@ -111,6 +116,15 @@ func _process_modification_with_delta(_delta: float):
 		eq.orient(chain.foot,Basis(frame.x,.63 if right else 0.)*from_rest*flat)
 	place_hand(eq,"right",target,frame*Vector3(-.78,.12,-.55),frame*Vector3(.35,-.44,1.))
 	place_hand(eq,"left",brace,frame*Vector3(.8,.28,-.7),forward)
+	if descent>0.:
+		# Pull the posed skeleton through the opening without relocating the
+		# network capsule or sending a teleport through the collision floor.
+		var roll=smoothstep(.02,.48,descent)
+		var root: Transform3D=eq.world_pose(hips)
+		var shaft=split.get_parent().global_position+Vector3(-.17,.31,.33)
+		var fall=root.origin.lerp(shaft,roll)+Vector3.DOWN*2.65*smoothstep(.18,.94,descent)
+		eq.orient(hips,Basis(frame.x,1.15*roll)*root.basis.orthonormalized())
+		shift(eq,fall-root.origin)
 
 func lean(eq,arm: Dictionary,target: Vector3):
 	eq.reach_with_clavicle(arm,target)

@@ -241,7 +241,7 @@ func layout_card(data: Dictionary):
 		if card_layout!="escape":
 			card_layout="escape"; shell.bg_color=Color.TRANSPARENT
 			set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-			offset_left=-222; offset_right=222; offset_top=-238; offset_bottom=-56
+			offset_left=-217; offset_right=217; offset_top=-250; offset_bottom=-40
 		return
 	# Keep the nurse's demonstration and the wounded forearm visible while
 	# the player works. The ordinary hold panel stays beside these actions.

@@ -187,21 +187,22 @@ func exercise(driver):
 
 	var hatch=Hatch.new(); hatch.c=c
 	var escape=Escape.new(); escape.setup(hatch)
-	var caught={"grabbed":true,"escape":{"mode":"direction"}}
+	var caught={"grabbed":true,"escape":{"beat":"sweep","clock":.51,"round":"first"}}
 	c.public.five_day={"event":"D5-06","world":{"hatch_struggle":caught},"injury":{"actor":1}}
 	game.escape=escape; tick()
-	check(pad.mode=="pin" and Escape.direction()==-1,"ignore bike input on grab")
+	check(pad.mode=="pin" and Axes.stride==Vector2.ZERO,"ignore bike input on grab")
 	axis(JOY_AXIS_LEFT_X,0.); axis(JOY_AXIS_LEFT_Y,0.); tick()
 	for v in [Vector2.LEFT,Vector2.UP,Vector2.RIGHT,Vector2.ZERO]:
 		axis(JOY_AXIS_LEFT_X,v.x); axis(JOY_AXIS_LEFT_Y,v.y); tick()
-		escape.local_tick(DT)
-	check(c.effort==["left","up","right","stop"],"one struggle effort per turn")
 	button(JOY_BUTTON_Y,true); button(JOY_BUTTON_Y,false)
-	check(c.effort.back()=="mode_hold","Y requests hold mode")
-	caught.escape.mode="hold"
-	axis(JOY_AXIS_TRIGGER_RIGHT,.8); escape.local_tick(DT)
-	axis(JOY_AXIS_TRIGGER_RIGHT,0.); escape.local_tick(DT)
-	check(c.effort.slice(-2)==["hold","stop"],"RT effort and release")
+	axis(JOY_AXIS_TRIGGER_RIGHT,.8); axis(JOY_AXIS_TRIGGER_RIGHT,0.)
+	check(c.effort.is_empty(),"stick, Y and RT cannot bypass the dial")
+	for i in 2:
+		button(JOY_BUTTON_A,true); button(JOY_BUTTON_A,false)
+	check(c.effort==["first"],"A sends a single nonce, even on a double tap")
+	caught.escape.round="second"
+	button(JOY_BUTTON_A,true); button(JOY_BUTTON_A,false)
+	check(c.effort==["first","second"],"a new sweep accepts a new A press")
 
 	game.escape=null; caught.grabbed=false; tick()
 	axis(JOY_AXIS_LEFT_Y,-1.); axis(JOY_AXIS_TRIGGER_RIGHT,.83); tick()

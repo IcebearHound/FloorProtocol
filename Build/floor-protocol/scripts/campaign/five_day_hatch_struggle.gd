@@ -168,8 +168,7 @@ func next_step() -> Dictionary:
 	var patient=int(f.injury.get("actor",0))
 	var holder=int(s.get("holder",0))
 	if stuck and patient==peer:
-		var hold=s.get("escape",{}).get("mode","")=="hold"
-		return {"key":"","title":"按住 E 抽回手臂" if hold else "按住箭头所示的方向键 · H 切换辅助"}
+		return {"key":"","title":escape.instruction(s.get("escape",{}))}
 	var need=required()
 	var short=needed(s,need)
 	var down=holding_for_crew()
@@ -335,7 +334,7 @@ func guard(task: String,id: int) -> String:
 		if int(w.preparation.reserve.state().goods.get("parts",0))<1: return "锁销还缺一组维修材料。先从背包拿出材料，对准储备箱按 E 存入。"
 	if task=="release":
 		if not s.grabbed: return "伤者已经脱离抓握。"
-		if not s.get("escape",{}).get("ready",false): return "伤者按现场方向借力挣脱；H 可切换持续按住辅助。队友在肩侧持续拉扶或用垫片撑开抓握。"
+		if not s.get("escape",{}).get("ready",false): return "伤者要在金色弧段内命中三次。队友拉住肩膀或用垫片撑开抓握，能扩大命中区。"
 	if task=="latch" and (not s.released or count()<required()): return "先挣脱手臂，再压住受力边落闩；单人止挡仍能承力。"
 	return ""
 func effect(task: String,who: Dictionary):
@@ -434,7 +433,8 @@ func refresh_crew():
 	state()["active_peers"]=now.duplicate()
 
 func tick(delta: float=0.0):
-	if c.game.authority: update_load(delta)
+	if not c.game.authority: return
+	update_load(delta)
 	if c.model.data.five_day.event!="D5-06" or state().is_empty(): return
 	refresh_crew()
 	var pads=0; var actors=[0,0,0]

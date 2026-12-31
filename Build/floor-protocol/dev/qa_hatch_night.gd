@@ -4,6 +4,7 @@ const Feedback=preload("res://scripts/interaction_feedback.gd")
 const Handle=preload("res://scripts/campaign/second_handle.gd")
 const Items=preload("res://scripts/campaign/physical_items.gd")
 var current_job=""
+const Dial=preload("res://scripts/campaign/hatch_dial.gd")
 
 func route():
 	await fifth_day_refuge_route()
@@ -180,50 +181,74 @@ func team_pads(h) -> bool:
 
 func test_pull(h) -> bool:
 	var e=h.escape
-	key(KEY_RIGHT,true,true); await step(12)
+	for i in 95:
+		if e.state().clock>=.055: break
+		await step()
+	if not check(e.state().beat=="sweep" and h.state().load_seconds>1.26,"needle waits for the hand to close"): return false
+	var nonce=e.state().round
+	key(KEY_H); key(KEY_H,false); key(KEY_LEFT); key(KEY_LEFT,false)
+	e.request(p.peer_id,"mode_hold"); e.request(p.peer_id,"hold")
+	if not check(e.state().beat=="sweep" and e.state().progress==0.,"neither old hold nor arrow packets can bypass the dial"): return false
+	key(KEY_SPACE); key(KEY_SPACE,false); key(KEY_SPACE); key(KEY_SPACE,false)
+	await step(3)
 	var ui=Feedback.campaign(c,c.aim())
-	if not check(c.interaction_indicator.escape_cue.is_visible_in_tree() and ui.get("status")=="wrong" and e.state().progress==0. and e.state().phase==0,"wrong direction signals resistance without advancing"): return false
+	if not check(c.interaction_indicator.escape_cue.is_visible_in_tree() and ui.beat=="miss" and ui.misses==1 and ui.step==0,"early double tap costs one miss, not two"): return false
 	await capture_endpoint("wrong")
-	key(KEY_RIGHT,false,true)
-	key(KEY_LEFT,true,true); await step(25)
-	if not check(e.state().progress>0. and e.state().phase==0,"correct direction begins to loosen grip"): return false
-	await capture_endpoint("left")
-	var partial=float(e.state().progress)
-	key(KEY_UP,true,true); await step(6)
-	if not check(is_equal_approx(partial,e.state().progress) and not e.fresh(p.peer_id) and Feedback.campaign(c,c.aim()).get("conflict",false),"overlapping arrows pause at the current position, no free progress or penalty"): return false
-	key(KEY_UP,false,true); await step(4)
-	if not check(e.state().progress>partial,"releasing the extra key resumes immediately"): return false
-	partial=float(e.state().progress)
-	key(KEY_LEFT,false,true); await step(8)
-	if not check(not e.fresh(p.peer_id) and is_equal_approx(partial,e.state().progress),"key release stops movement before the heartbeat timeout"): return false
-	key(KEY_DOWN,true,true); await step(12)
-	var covered=Handle.collected(c.public)
-	var resisted=Feedback.campaign(c,c.aim())
-	if not check(resisted.status=="wrong" and resisted.guarded==covered,"wrong direction is still wrong with a cuff"): return false
-	if not check(is_equal_approx(partial,e.state().progress) if covered else e.state().progress<partial,"the leather prevents backsliding but cannot pull for the player"): return false
-	key(KEY_DOWN,false,true); await step(2)
-	if OS.get_environment("FLOOR_PROTOCOL_HATCH_HOLD")!="1": return true
-	key(KEY_H); key(KEY_H,false); await step(3)
-	if not check(e.state().mode=="hold" and e.state().progress==0. and e.state().phase==0,"H changes mode and restarts just this step"): return false
-	key(KEY_E,true,true)
+	for i in 60:
+		if e.state().beat=="sweep" and e.state().clock>=.02: break
+		await step()
+	e.request(p.peer_id,nonce)
+	if not check(e.state().beat=="sweep" and e.state().round!=nonce and e.state().misses==1,"previous round cannot score or burn the new attempt"): return false
+	var fatal=OS.get_environment("FLOOR_PROTOCOL_HATCH_DRAG")=="1"
 	var observed=[]
 	var withdrawing=false
-	for i in 390:
-		if c.public.five_day.done.has("release"): break
-		held_poll(KEY_E); await step()
-		var phase=int(e.state().phase)
-		if phase==2 and not withdrawing and e.state().progress>1.04:
+	for i in 410:
+		var s=e.state()
+		if s.beat=="drag": break
+		if c.public.five_day.done.has("release") or c.failure: break
+		if not fatal or s.phase==0: tap_hatch()
+		await step()
+		var phase=int(s.phase)
+		if phase==2 and not withdrawing and s.progress>1.04:
 			await capture_endpoint("hatch-withdraw")
 			var hand=c.five_day.wound_visuals.fingers
 			withdrawing=hand.extension>0. and hand.extension<.85 and hand.position.length()>.08
-		if phase<3 and e.state().progress>.25 and phase not in observed:
+		if phase<3 and s.progress>.25 and phase not in observed:
 			observed.append(phase)
-			# Check the presented hand, not the previous render's skeleton.
 			await capture_endpoint("pull-"+str(phase))
 			var fingers=c.five_day.wound_visuals.fingers
 			var angle=fingers.digits[3][0].rotation.y
 			if not check(angle<-.33 if phase>=1 else absf(angle)<.04,"index finger peels off with actual effort: "+str(phase)): return false
-	key(KEY_E,false,true); await step(4)
+	if fatal:
+		await test_drag(h)
+		return false # End this route at the restored pre-grab checkpoint.
+	await step(4)
 	check(withdrawing and h.fittings.lip.bent and not c.five_day.wound_visuals.grip.visible,"the arm withdraws but the edge stays up until the latch is pulled")
 	await capture_endpoint("hatch-unlatched")
-	return check(observed==[0,1,2] and c.public.five_day.done.has("release") and c.public.five_day.injury.token==c.member_tokens[p.peer_id],"one continuous hold traverses all three steps and preserves the real patient's identity")
+	return check(observed==[0,1,2] and c.public.five_day.done.has("release") and e.state().misses==1 and c.public.five_day.injury.token==c.member_tokens[p.peer_id],"three timed hits after a miss preserve the patient's identity")
+
+func test_drag(h):
+	var s=h.escape.state()
+	if not check(s.phase==1 and s.misses==2 and s.beat=="drag" and not s.ready,"timeout after a hit is still the second strike"): return
+	var saved=JSON.parse_string(JSON.stringify(s))
+	check(h.escape.valid(saved),"irreversible drag survives the save codec")
+	saved.misses=1
+	check(not h.escape.valid(saved),"inconsistent lethal save rejected")
+	h.escape.request(p.peer_id,s.round)
+	for i in 60:
+		if Dial.descent(s)>=.62: break
+		await step()
+	await capture_endpoint("hatch-drag")
+	var under=h.fittings.to_local(p.camera.global_position)
+	check(under.y<-.15 and absf(under.x)<.55 and under.z>.08 and under.z<.55 and h.fittings.lip.basis.z.y>.9,"camera crosses the actual open front half before blackout")
+	for i in 55:
+		if c.failure: break
+		await step()
+	if not check(c.failure and c.public.five_day.failure=="hatch_drag" and p.fully_dead() and not c.public.five_day.done.has("release"),"death, not rescue, pressure failure or release"): return
+	await capture_endpoint("hatch-executed")
+	c.request("retry")
+	for i in 180:
+		await process_frame
+		if not c.failure and c.active and not game.campaign_loading.busy: break
+	p=game.local_player
+	check(not c.failure and not p.downed and c.public.five_day.injury.is_empty() and c.five_day.hatch_struggle.escape.state().is_empty(),"retry clears the lethal round and restores the pre-grab victim")

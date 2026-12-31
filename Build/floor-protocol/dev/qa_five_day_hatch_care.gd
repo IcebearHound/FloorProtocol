@@ -81,11 +81,13 @@ func run():
 	check(h.state().grabbed and f.injury.token==c.member_tokens[1] and f.injury.actor==1,"bite binds to physical pin operator")
 	check(p.health==72 and w.preparation.reserve.state().goods.parts==0,"bite is nonlethal and final material spent once")
 	check(not h.escape.has_spacer(),"spending the last part on the pin retires the spacer action")
-	h.escape.request(1,"mode_hold")
-	for i in 285:
-		if i%6==0: h.escape.request(1,"hold")
+	var dial=preload("res://scripts/campaign/hatch_dial.gd")
+	for i in 460:
+		var e=h.escape.state()
+		if h.state().released or c.failure: break
+		if e.beat=="sweep" and e.clock>=e.target*dial.period(e): h.escape.request(1,e.round)
 		await step()
-	check(h.state().released and not h.state().grabbed and f.injury.release_seconds>=4,"solo prepositioned lever releases after live held struggle")
+	check(h.state().released and not h.state().grabbed and h.escape.state().phase==3 and h.escape.state().misses==0 and f.injury.release_seconds>=3.5,"three live timed pulls release the arm before treatment")
 	await held_task("latch","hatch",205)
 	check(f.event=="D5-07" and h.state().latched and not f.injury.treated,"physical final latch reaches care with persistent untreated wound")
 	check(c.model.data.checkpoint.five_day.world.hatch_struggle.latched,"care checkpoint includes completed final latch")

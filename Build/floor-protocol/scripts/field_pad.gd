@@ -11,7 +11,6 @@ const Escape=preload("res://scripts/campaign/five_day_hatch_escape.gd")
 const DEVICE=19017
 const LT=101
 const RT=102
-const GESTURE=103
 const TRIGGER_UP=.28
 const USE_ITEM=-6
 const SHUT=-5
@@ -342,7 +341,7 @@ func binding(k: int) -> int:
 		if is_instance_valid(actor) and actor.inventory.equipped=="rattle": return KEY_T
 	if mode=="field" and k==LT and (not on_route() or not game.campaign.active): return USE_ITEM
 	if mode=="field" and k==JOY_BUTTON_RIGHT_STICK and facility(): return SHOVE
-	if mode=="pin" and k==JOY_BUTTON_Y: return KEY_H
+	if mode=="pin": return KEY_SPACE if k==JOY_BUTTON_A else KEY_ESCAPE if k==JOY_BUTTON_START else 0
 	return FIELD.get(k,0)
 
 func start_typing(target):
@@ -447,15 +446,6 @@ func lens(pressed: bool,code: int):
 	ev.position=game.get_viewport().get_visible_rect().size*.5; ev.global_position=ev.position
 	Input.parse_input_event(ev)
 
-func gesture(v: Vector2):
-	var next=0
-	if v.length()>.46:
-		if absf(v.x)>absf(v.y): next=KEY_RIGHT if v.x>0 else KEY_LEFT
-		else: next=KEY_DOWN if v.y>0 else KEY_UP
-	if held.get(GESTURE,0)!=next:
-		unbind(GESTURE)
-		bind(GESTURE,next)
-
 # A firm stroke is a single attempt, not auto-dodge. Returning to centre
 # or crossing to the opposite side re-arms it. Don't snap the walking axis.
 func sidestep(value: float):
@@ -474,8 +464,7 @@ func _physics_process(dt):
 		rumble.tick(game,pad,game.pad_rumble,dt)
 	if receiver.opened or typist.opened: return
 	var movement=thumb.walk(left) if left_ready else Vector2.ZERO
-	if mode=="pin": gesture(movement)
-	elif mode in ["field","camera","bot"]:
+	if mode in ["field","camera","bot"]:
 		Axes.stride=movement
 		if mode=="field":
 			sidestep(movement.x)

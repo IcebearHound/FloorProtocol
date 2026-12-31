@@ -2,7 +2,7 @@ extends RefCounted
 const FieldInput=preload("res://scripts/field_mouse.gd")
 const PadMotion=preload("res://scripts/pad_motion.gd")
 ## Campaign/night-shift adapters; only local attempt presentation may invalidate.
-const HatchEscape=preload("res://scripts/campaign/five_day_hatch_escape.gd")
+const Dial=preload("res://scripts/campaign/hatch_dial.gd")
 static func hold(id: String,title: String,seconds: float,progress: float,active: bool,source: String) -> Dictionary:
 	return {"id":id,"source":source,"kind":"hold","key":"E","title":title,"seconds":seconds,"progress":clampf(progress/maxf(.001,seconds),0,1),"status":"active" if active else "paused" if progress>0 else "idle","tip":"松键暂停 · 保持对准操作位置"}
 
@@ -19,30 +19,18 @@ static func campaign(c,key: String) -> Dictionary:
 		if not crossing.is_empty(): return crossing
 	if f.event=="D5-06" and s.get("grabbed",false) and not escape.is_empty():
 		if id==int(f.injury.get("actor",0)):
-			var phase=mini(2,int(escape.phase)); var pressed=-1; var arrows=["←","↑","→"]
-			var hold_mode=escape.mode=="hold"
-			var progress=float(escape.progress)
-			var data=hold("release","借力抽回手臂" if hold_mode else ["向左侧移肩","向上抬起前臂","向右抽回手臂"][phase],1.5,progress,false,"escape")
-			data.event=str(f.event); data.kind="qte"; data.step=int(escape.phase); data.pressure=float(f.pressure)
-			data.seconds=0 # Live assistance changes the rate; show measured segment progress.
-			data.step_keys=["","",""] if hold_mode else arrows
-			if not hold_mode:
-				data.key=arrows[phase]
-				pressed=HatchEscape.direction()
-			data.support=escape.get("support","")
-			data.guarded=preload("res://scripts/campaign/second_handle.gd").collected(c.public)
-			data.conflict=pressed==-2
-			var held=Input.is_physical_key_pressed(KEY_E) if hold_mode else pressed==phase
-			var wrong=data.conflict or (pressed>=0 and pressed!=phase)
-			data.status="wrong" if wrong else "active" if held else "paused" if progress>0 else "idle"
-			if hold_mode: data.status_text="连续按住 E · 不用换键"
-			elif data.conflict: data.status_text="只按一个方向"
-			elif wrong: data.status_text="松开 %s · 按住 %s"%["↓" if pressed==3 else arrows[pressed],data.key]
-			else: data.status_text="继续按住 %s"%data.key if held else "按住方向键 %s"%data.key
-			data.tip=HatchEscape.mode_instruction(hold_mode,progress)
-			if w.hatch_struggle.participants().size()>1: data.tip+=" · 同伴可拉扶加速"
-			data.tip+=" · 压力满时失败"
+			if escape.get("mode","")!="dial": return {}
+			var rescue=w.hatch_struggle.escape
+			var clock=rescue.displayed(escape)
+			var data=hold("release","挣脱",4.5,int(escape.phase)*1.5+float(escape.progress),true,"escape")
+			data.event="D5-06"; data.kind="qte"; data.step=int(escape.phase); data.pressure=float(f.pressure)
+			data.key="空格"; data.seconds=0; data.tip=""; data.support=escape.get("support","")
+			data.guarded=escape.guarded; data.beat=escape.beat; data.misses=int(escape.misses)
+			data.clock=clock; data.target=escape.target; data.width=Dial.window(escape)/Dial.period(escape)
+			data.needle=clampf(clock/Dial.period(escape),0.,1.) if escape.beat=="sweep" else float(escape.mark)
+			data.descent=Dial.descent(escape)
 			return data
+		if escape.get("beat","")=="drag": return {}
 		if key=="five_final_pin":
 			var rescue=w.hatch_struggle.escape
 			if not rescue.local_assist(): return {}

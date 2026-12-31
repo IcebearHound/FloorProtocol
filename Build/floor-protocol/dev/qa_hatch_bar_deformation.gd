@@ -144,7 +144,7 @@ func run():
 	check(w.preparation.reserve.goods.parts==1 and h.state().pin_spent and p.health==82,"existing final pin consumes once and preserves bite damage")
 	var f=c.model.data.five_day
 	f.grace=0
-	for i in 20: Rules.tick(c.model,.25,[1],0); h.tick(.25)
+	for i in 20: Rules.tick(c.model,.25,[1],0); h.update_load(.25)
 	var mesh_before=h.bar_mesh.surfaces[0].node.mesh
 	var low_bend=h.state().bar_bend; sync_visuals()
 	check(mesh_before==h.bar_mesh.surfaces[0].node.mesh and mesh_before.get_blend_shape_count()==1,"pressure changes the mesh weight, not its RID")
@@ -164,15 +164,15 @@ func run():
 	check(h.sliding_pin.rotation.z>h.sliding_pose.basis.get_euler().z,"the movable final pin visibly strains under pressure")
 	check(fixed_lock_base.transform==fixed_lock_rest and loaded_lock_pin.transform!=lock_pin_rest,"only the corroded fitting's inner pin responds to load")
 	check(untouched_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]==source_vertices,"shared indexed source mesh is never mutated")
-	for i in 20: Rules.tick(c.model,.25,[1],0); h.tick(.25)
+	for i in 20: Rules.tick(c.model,.25,[1],0); h.update_load(.25)
 	check(h.state().bar_bend>low_bend,"greater real pressure leaves a greater persistent bow")
 	var held_bend=h.state().bar_bend; f.pressure=0
-	for i in 4: h.tick(.25)
+	for i in 4: h.update_load(.25)
 	check(h.state().bar_bend>=held_bend,"releasing load cannot straighten plastically bent rod")
 	var frozen=h.state().duplicate(true); c.game.authority=false; h.tick(.25)
 	check(h.state()==frozen,"client visuals cannot mutate authoritative bend state")
 	c.game.authority=true
-	h.state().escape.phase=3; h.state().escape.ready=true
+	h.state().escape.phase=3; h.state().escape.ready=true; h.state().escape.beat="free"; h.state().escape.clock=0.
 	check(hold("release").ok and h.state().released,"existing release effect still transfers actual injury")
 	var handle_before=h.handle.transform
 	f.holds.latch={"actor":1,"station":"hatch","progress":1.5}; sync_visuals()

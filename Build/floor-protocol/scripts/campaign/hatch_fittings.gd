@@ -25,6 +25,8 @@ var click: AudioStreamPlayer3D
 var tug: AudioStreamPlayer3D
 var last_effort=-1
 var previous=-1
+const MOUTH=Vector3(-.30,.067,.512)
+var last_drag=-1.
 var next_hit=-1.
 var last_hit=-1
 var last_reach=-1.
@@ -60,7 +62,7 @@ func build(h):
 		var light_strip=lit(plate(shoe,Vector3(0,.004,.12),Vector3(.156,.011,.006),GOLD),GOLD)
 		pads.append({"shoe":shoe,"lamp":light_strip})
 	# The sleeve comes from below the loose edge, not a mark on top of it.
-	split=mount(plate_mount,Vector3(-.30,.067,.512))
+	split=mount(plate_mount,MOUTH)
 	fracture=mount(lip,Vector3(-.30,-.029,.544))
 	for i in 7:
 		var offset=.15-.05*i
@@ -139,6 +141,22 @@ func sound_load(seconds: float,settling: bool):
 	strike.pitch_scale=(.73 if hit==1 else .63) if settling else .76+.12*sin(hit*2.1)
 	strike.play()
 
+# The back stays wedged. Tear the loose front half upright, pull the arm's
+# root below the shaft, then slam the wood shut above the victim.
+func drag_under(e: Dictionary,angle: float) -> float:
+	if e.get("beat","")!="drag":
+		last_drag=-1.; split.position=MOUTH
+		return angle
+	var t=preload("res://scripts/campaign/hatch_dial.gd").descent(e)
+	if last_drag<0.:
+		tug.pitch_scale=.54; tug.play()
+		click.stream=BOLT; click.pitch_scale=.61; click.play()
+	if last_drag<.89 and t>=.89:
+		strike.volume_db=-2.; strike.pitch_scale=.56; strike.play()
+	last_drag=t
+	split.position=MOUTH.lerp(Vector3(-.17,-.44,.32),smoothstep(0.,.32,t))+Vector3.DOWN*2.63*smoothstep(.18,.94,t)
+	return lerpf(angle,1.88,smoothstep(0.,.23,t))*(1.-smoothstep(.81,.96,t))
+
 func sync(h,f: Dictionary,s: Dictionary):
 	if not visible:
 		previous=-1; last_hit=-1; next_hit=f.event_seconds+1.4; show()
@@ -160,7 +178,7 @@ func sync(h,f: Dictionary,s: Dictionary):
 	var pressure=float(f.pressure)*.01
 	if stage>=3:
 		# The strike is the force bending the rod, not a second metronome.
-		sound_load(float(s.get("load_seconds",0.)),false)
+		if s.get("escape",{}).get("beat","")!="drag": sound_load(float(s.get("load_seconds",0.)),false)
 	elif now>=next_hit:
 		strike.volume_db=-4.; strike.pitch_scale=.75+.16*cos(now); strike.play()
 		next_hit=now+lerpf(2.25,.73,pressure)+.22*sin(now)
@@ -185,7 +203,7 @@ func sync(h,f: Dictionary,s: Dictionary):
 	else:
 		last_reach=-1.
 		if stage==4: angle=.26*(1.-smoothstep(0.,.91,latch_work))
-	lip.lift(maxf(0.,angle))
+	lip.lift(maxf(0.,drag_under(s.get("escape",{}),angle)))
 	fracture.visible=lip.bent
 	var pulse=.72+.28*sin(now*5.6)
 	glow.position=Vector3(-.23,.46,.74) if stage==3 else Vector3(-.18,.89,.23)

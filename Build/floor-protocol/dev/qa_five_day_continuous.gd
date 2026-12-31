@@ -3568,6 +3568,13 @@ func fifth_day_gate_route():
 	if c.public.five_day.event=="D5-04" and not await boundary_checkpoint("D5-04"): return
 	if c.public.five_day.event=="D5-04" and wants_after("D5-04"): await fifth_day_refuge_route()
 
+func tap_hatch():
+	var e=c.five_day.hatch_struggle.escape.state()
+	if e.get("beat","")!="sweep": return
+	var dial=preload("res://scripts/campaign/hatch_dial.gd")
+	if float(e.clock)>=float(e.target)*dial.period(e)-.008:
+		key(KEY_SPACE); key(KEY_SPACE,false)
+
 func fifth_day_refuge_route():
 	if c.public.five_day.event=="D5-04":
 		if not c.public.five_day.done.has("delay"):
@@ -3649,16 +3656,11 @@ func fifth_day_refuge_route():
 					if not textbox_after_action("pin"): return
 					await capture_endpoint("hatch-pin")
 		if not c.public.five_day.done.has("release"):
-			var escape=c.five_day.hatch_struggle.escape
-			for phase in 3:
-				if c.public.five_day.done.has("release"): break
-				var current=int(escape.state().phase); var code=escape.CODES[current]
-				key(code,true,true)
-				for i in 150:
-					if c.public.five_day.done.has("release") or int(escape.state().phase)!=current or c.failure: break
-					await step()
-				key(code,false,true); await step(2)
-			if not check(c.public.five_day.done.has("release") and c.public.five_day.injury.token==c.member_tokens[1],"actual three-direction self-escape preserves bite injury on real pin operator"): return
+			for i in 520:
+				if c.public.five_day.done.has("release") or c.failure: break
+				tap_hatch()
+				await step()
+			if not check(c.public.five_day.done.has("release") and c.public.five_day.injury.token==c.member_tokens[1],"three timed taps preserve the actual pin operator's injury"): return
 		if not await physical("latch"): return
 		await capture_endpoint("hatch-latched")
 		if not check(c.public.five_day.event=="D5-07","actual pressure, carried bar, final pin, bite escape and latch reach medical care"): return

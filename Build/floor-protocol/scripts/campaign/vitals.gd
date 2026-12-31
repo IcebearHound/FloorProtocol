@@ -165,7 +165,16 @@ func team_downed() -> bool:
 func team_dead() -> bool:
 	return not c.game.players.is_empty() and c.game.players.values().all(func(ally): return ally.fully_dead())
 
-func down(p,hit: Dictionary={}):
+# A completed hatch execution goes straight to checkpoint failure. Publish
+# the first downed snapshot with no rescue window, even in co-op.
+func execute_hatch(p):
+	if not c.game.authority: return
+	if not p.downed: down(p,{},true)
+	else:
+		p.rescue_left=0.
+		remember(p)
+
+func down(p,hit: Dictionary={},fatal: bool=false):
 	if not c.game.authority or p.downed: return
 	if not hit.is_empty(): c.survival.emit_feedback(p,"hurt",hit)
 	if c.active:
@@ -175,7 +184,7 @@ func down(p,hit: Dictionary={}):
 		if c.active: p.position=p.hide_return
 		else: c.game.expedition.exit_hiding(p)
 	line.consent.erase(p.peer_id)
-	p.rescue_left=Life.WINDOW; p.release_progress=0.
+	p.rescue_left=0. if fatal else Life.WINDOW; p.release_progress=0.
 	p.health=0; p.downed=true; p.velocity=Vector3.ZERO; p.target_pos=p.position; p.last_safe=p.position
 	p.monitor=false; p.badge=false; p.task_hold=false; p.hold_progress=0; p.inventory.bag_open=false; p.inventory.action_until=0
 	p.death_until=0; p.hidden=false; p.hide_key=""; p.collision_mask=9

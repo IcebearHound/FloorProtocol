@@ -1412,6 +1412,7 @@ static func tick(model,delta: float,online: Array,pressure_held: int=0):
 		f.gate_remaining=maxf(0,float(f.gate_remaining)-dt)
 		if f.gate_remaining<=0: fail(model,"折叠门未能及时锁闭。由营地撤退检查点重试。","camp")
 	if f.event=="D5-06" and not f.done.has("latch"):
+		if f.world.get("hatch_struggle",{}).get("escape",{}).get("beat","")=="drag": return
 		f.grace=maxf(0,float(f.grace)-dt)
 		var need=required_pressers(online.size(),f.branches.get("extra_bar",false))
 		if f.grace<=0:
@@ -1419,7 +1420,7 @@ static func tick(model,delta: float,online: Array,pressure_held: int=0):
 			if pressure_held>=need:
 				# The foot stop buys a solo player time, not immunity. A live
 				# hand on an edge relieves the load. The wedged bar takes over
-				# during escape, including the accessible continuous hold.
+				# during the timed struggle.
 				var stop_only=pressure_held==1 and f.world.get("hatch_struggle",{}).get("stop",false)
 				load_rate=load_rate*.43 if stop_only and not f.done.has("pin") else -8.
 			f.pressure=clampf(float(f.pressure)+dt*load_rate,0,100)
