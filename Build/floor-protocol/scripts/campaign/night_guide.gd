@@ -3,6 +3,7 @@ extends Control
 ## actual name and lamps outside; the HUD never labels a candidate true.
 const Line=preload("res://scripts/campaign/night_junction.gd")
 const Trial=preload("res://scripts/campaign/night_trial.gd")
+const Capsize=Line.Capsize
 const Ink=preload("res://scripts/registry_skin.gd")
 const Motion=preload("res://scripts/pad_motion.gd")
 const BASE=Color("071417e8")
@@ -149,6 +150,15 @@ func sync(route,j: Dictionary,token: String,row: Dictionary,room: Dictionary,p,o
 			if Motion.active and prompt.begins_with("E  "): prompt="RT  "+prompt.substr(3)
 			urgent=row.hurt>.04
 			match room.kind:
+				"hooks":
+					match room.get("act",""):
+						"swing":
+							urgent=urgent or (room.beat>0. and Capsize.sealed(room))
+							if room.beat>0.: progress=minf(1.,room.beat/Capsize.RELEASE)
+						"behind","perch","shriek":
+							urgent=true
+							progress=room.focus/Capsize.STARE
+						"flight": urgent=true
 				"print":
 					progress=minf(1.,row.noise/1.17)
 					urgent=urgent or not Trial.inside_light(row,room)
@@ -160,7 +170,11 @@ func sync(route,j: Dictionary,token: String,row: Dictionary,room: Dictionary,p,o
 					urgent=urgent or Trial.lantern(room)>2.47
 				"flood":
 					progress=minf(1.,Trial.depth(room)/1.59)
-					urgent=urgent or progress>.74
+					urgent=urgent or progress>.74 or Capsize.charging(room)
+					if room.get("act","")=="lure" and Capsize.bait(row,room):
+						progress=room.focus/Capsize.STARE
+					elif Capsize.charging(room):
+						progress=minf(1.,room.beat/Capsize.wind(room))
 				"kiln":
 					progress=minf(1.,Trial.furnace(room)/3.56)
 					urgent=urgent or Trial.furnace(room)>2.2 and not Trial.shelter(row,room)

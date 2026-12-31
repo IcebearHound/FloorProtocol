@@ -3,6 +3,7 @@ extends SceneTree
 ## also exercise this lens while the campaign and its HUD are active.
 const Line=preload("res://scripts/campaign/night_junction.gd")
 const Trial=preload("res://scripts/campaign/night_trial.gd")
+const Capsize=Line.Capsize
 const Lens=preload("res://scripts/campaign/night_lens.gd")
 var frame=0.
 var authority=true
@@ -74,8 +75,12 @@ func run():
 			"print": r.t=3.422; a.d=3.06; a.x=.613
 			"claim": a.x=2.43; a.d=2.66; a.yaw=.14; r.d=6.968; r.x=1.03
 			"veil": r.t=4.112
-			"hooks": a.d=2.056
-			"flood": r.t=7.277; a.d=2.24; a.yaw=-.561
+			"hooks":
+				a.d=1.48; a.x=Trial.gap(r,0); r.beat=Capsize.SNAP
+			"flood":
+				r.t=5.1; a.d=2.24; a.yaw=-.33
+				Capsize.change(r,"ram")
+				r.x=1.21; r.d=4.; r.beat=Capsize.WIND-.07
 			"kiln": r.t=3.91; a.d=10.142
 		await shot(code+"-near")
 		await shot(code+"-contact",false,true)
@@ -90,6 +95,7 @@ func run():
 		assert(not lens.clinch.visible)
 		if code=="ward": assert(lens.stage.creature.is_visible_in_tree())
 		a.hurt=0.
+		if code in ["hooks","flood"]: await capsize_views(a,r)
 		if code=="ward":
 			# The same floor and exit are seen from a fallen teammate’s
 			# half-metre spectator camera, with the local HUD suppressed.
@@ -137,6 +143,42 @@ func run():
 	lens.queue_free()
 	await process_frame
 	quit()
+
+func capsize_views(a: Dictionary,r: Dictionary):
+	if r.kind=="hooks":
+		a.d=5.93; a.x=0.; a.yaw=PI
+		Capsize.change(r,"behind")
+		r.x=0.; r.d=4.54; r.beat=2.7
+		await shot("hooks-over-shoulder")
+		Capsize.change(r,"roll")
+		head_bob=true
+		r.beat=Capsize.TURN*.37
+		await shot("hooks-rolling")
+		head_bob=false
+		r.beat=Capsize.TURN
+		a.yaw=0.; a.pitch=.44
+		await shot("hooks-inverted")
+		var arrow=lens.stage.arrows[1].global_position
+		assert(arrow.y>3. and absf(arrow.x-Trial.gap(r,1))<.01)
+		Capsize.change(r,"perch")
+		a.x=Trial.gap(r,2); a.d=9.81; a.pitch=.51
+		await shot("hooks-above")
+		Capsize.change(r,"shriek")
+		r.beat=Capsize.DUCK*.69
+		await shot("hooks-swoop")
+	else:
+		Capsize.change(r,"reverse")
+		r.marks=1; r.beat=Capsize.TURN*.5
+		a.d=5.03; a.pitch=.09; a.yaw=0.
+		await shot("flood-rising")
+		Capsize.change(r,"ram")
+		a.x=-1.04; a.d=10.72; a.pitch=.32; a.yaw=PI
+		r.t=10.; r.x=-1.21; r.d=11.; r.beat=Capsize.WIND-.1
+		await shot("flood-ceiling")
+		assert(lens.stage.tide.position.y>2.5 and lens.stage.creature.position.z>-a.d)
+		a.x=.13; a.pitch=.05; r.beat=Capsize.WIND+.27
+		await shot("flood-dodge")
+		assert(absf(lens.stage.creature.position.x-Capsize.mouth(r).x)<.01)
 
 func shot(label:String,observing:=false,contact:=false,age:=1.68):
 	var row=j.people.A

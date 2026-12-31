@@ -3,6 +3,7 @@ extends RefCounted
 ## The server collides the exact same gaps, pillars and luggage rendered
 ## in the visible set. Prediction uses move() but never advances a hazard.
 const Line=preload("res://scripts/campaign/night_junction.gd")
+const Capsize=Line.Capsize
 const CROSSING=5.24
 const LIT_RADIUS=1.32
 const RUN=4.45
@@ -10,11 +11,11 @@ const WALK=2.78
 const LENGTH={"hooks":16.,"veil":24.,"flood":19.,"ward":19.,"kiln":23.,"claim":19.,"switch":24.,"print":21.}
 const WIDTH={"hooks":1.63,"veil":1.63,"flood":1.63,"ward":2.05,"kiln":3.45,"claim":3.54,"switch":3.04,"print":2.68}
 const LANES=[-1.12,0.,1.12]
-const ARCH=[4.,8.,12.]
+const ARCH=Capsize.ARCH
 const GAPS=[[0,2,1],[1,0,2],[2,1,0],[1,2,0],[2,0,1],[0,1,2]]
 const COVERS=[4.,10.,16.,20.6]
 const STACKS=[Rect2(-1.35,3.4,2.7,1.5),Rect2(.1,7.,3.4,1.8),Rect2(-3.5,11.3,3.45,1.6),Rect2(-1.22,14.7,2.44,1.5)]
-const VALVES=[Vector2(1.46,4.),Vector2(-1.46,11.)]
+const VALVES=Capsize.VALVES
 const HIT={"hooks":44.,"veil":55.,"flood":36.,"ward":50.,"kiln":46.,"claim":50.,"switch":53.,"print":39.}
 const BRUISE=.82
 const HOLD=.53
@@ -48,13 +49,11 @@ static func inside_light(p: Dictionary,r: Dictionary) -> bool:
 
 static func open(room: Dictionary) -> bool:
 	if room.kind=="print": return pool(room).y>LENGTH["print"]-1.7
+	if room.kind=="hooks": return room.get("act","")=="flight"
 	return room.kind!="flood" and room.kind!="claim" or (room.kind=="flood" and room.marks==2) or (room.kind=="claim" and room.marks==1)
 static func lantern(room: Dictionary) -> float: return fmod(room.t,5.4)
 static func furnace(room: Dictionary) -> float: return fmod(room.t,4.15)
-static func depth(room: Dictionary) -> float:
-	return clampf(.18+room.t*.151-room.marks*.98,.12,1.94) if room.marks<2 else .12
-static func valve(p: Dictionary,room: Dictionary) -> bool:
-	return room.kind=="flood" and room.marks<2 and not caught(p) and point(p).distance_to(VALVES[int(room.marks)])<=1.65
+static func depth(room: Dictionary) -> float: return Capsize.water(room)
 # The metal tag briefly pins the porter to the far stack. Without that
 # breathing space it can intercept the only aisle as the tag is touched.
 static func collect(p: Dictionary,r: Dictionary) -> bool:
@@ -119,8 +118,12 @@ static func move(p: Dictionary,room: Dictionary,stick: Vector2,sprint: bool,dt: 
 		if k=="flood" and room.marks<2:
 			b.y=minf(b.y,VALVES[int(room.marks)].y+1.32)
 		if k=="hooks":
-			for i in ARCH.size():
-				if a.y<=ARCH[i] and b.y>ARCH[i] and absf(b.x-gap(room,i))>.51: return true
+			var gate=Capsize.arch(room)
+			if Capsize.sealed(room):
+				# Don't drag a passenger backwards as a swing rearms.
+				b.y=minf(b.y,maxf(a.y,ARCH[gate]-.97))
+			if gate<ARCH.size() and a.y<=ARCH[gate] and b.y>ARCH[gate] and absf(b.x-gap(room,gate))>.51:
+				return true
 		if wall(room,Vector2(b.x,a.y)): b.x=a.x
 		if wall(room,b): b.y=a.y
 		if b.y>LENGTH[k]-.6 and (absf(b.x)>1.05 or not open(room)): b.y=LENGTH[k]-.6
@@ -136,6 +139,14 @@ static func watched(people: Array,room: Dictionary) -> bool:
 
 static func chase(people: Array,room: Dictionary,dt: float):
 	var k=room.kind
+	if k in ["hooks","flood"] and not people.is_empty():
+		var lead=people[0]
+		for p in people:
+			if p.d>lead.d: lead=p
+		Capsize.prepare(room,lead)
+		if k=="hooks": Capsize.hooks(room,lead,dt,gap(room,2))
+		else: Capsize.flood(room,lead,dt)
+		return
 	if k not in ["ward","claim"] or people.is_empty(): return
 	var target=people[0]; var at=point(room)
 	for p in people:
@@ -159,12 +170,12 @@ static func threat(p: Dictionary,room: Dictionary,moved: bool,blocked: bool,dt: 
 		"print":
 			p.noise=maxf(0.,p.noise-3.6*dt) if inside_light(p,room) else p.noise+dt
 			return p.noise>1.17
-		"hooks": return blocked
+		"hooks": return blocked or Capsize.claw(p,room,gap(room,0))
 		"veil":
 			# A small input grace covers the last footfall at the bell.
 			p.noise=p.noise+dt if moved and lantern(room)>3.21 else maxf(0.,p.noise-dt*3.)
 			return p.noise>.23
-		"flood": return depth(room)>1.59
+		"flood": return Capsize.bite(p,room)
 		"kiln": return furnace(room)>3.56 and not shelter(p,room)
 		"ward","claim": return not pinned(room) and point(room).distance_to(point(p))<.85
 	return false
@@ -180,13 +191,13 @@ static func repel(p: Dictionary,room: Dictionary):
 			p.d=minf(pool(room).y,maxf(0.,p.d-1.67))
 			room.t=.71+p.d/1.923
 			p.x=pool(room).x
-		"hooks": p.d=maxf(0.,p.d-1.7)
+		"hooks","flood": Capsize.recoil(p,room)
 		"veil": p.d=maxf(0.,p.d-2.8)
-		"flood": room.t=maxf(0.,room.t-3.6)
 		"ward": room.d=p.d-4.6
 		"claim": room.d=maxf(-4.,p.d-4.2); room.x=-p.x
 
 static func instruction(p: Dictionary,room: Dictionary) -> String:
+	if room.kind in ["hooks","flood"]: return Capsize.instruction(p,room)
 	var close=p.d>=LENGTH[room.kind]-2.4
 	if close and open(room): return "穿过中央的蓝灯门"
 	match room.kind:
@@ -196,14 +207,9 @@ static func instruction(p: Dictionary,room: Dictionary) -> String:
 		"print":
 			if inside_light(p,room): return "跟住那束光，别让影子碰到你"
 			return "回到光圈里！" if p.d<pool(room).y else "跑过头了，退回光圈！"
-		"hooks": return "跟着蓝箭头，穿过垂手间的空隙"
 		"veil":
 			var t=lantern(room)
 			return "盖头掀起来了，别动" if t>3.21 else "铃响了，停步" if t>2.47 else "往前走，听见铃声就停"
-		"flood":
-			if room.marks==2: return "水在退，冲向蓝灯门"
-			if valve(p,room): return "E  打开泄水阀"
-			return "找右手边的黄阀，别让水漫过头" if room.marks==0 else "再开前面左手边的黄阀"
 		"ward": return "盯住它，倒退到蓝灯门" if watched([p],room) else "回头！看着它，它才会停"
 		"kiln":
 			if furnace(room)>2.2: return "别出蓝光" if shelter(p,room) else "汽笛！快躲进柱后的蓝光"

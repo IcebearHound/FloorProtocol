@@ -136,8 +136,7 @@ func trials(s: Dictionary,switch: Node3D) -> bool:
 		await shot("trapped-"+kind)
 		for tick in 2400:
 			if p.downed or c.failure or not j.people.has(token): break
-			if e.journey.Trial.valve(row,r): trip.key(c,KEY_E)
-			walker.keys(walker.axis(row,r))
+			walker.keys(walker.drive(c,e.journey,row,r))
 			await c.get_tree().physics_frame
 		walker.keys(Vector2.ZERO)
 		await frames(7)

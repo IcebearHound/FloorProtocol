@@ -6,6 +6,7 @@ const Cue=preload("res://scripts/campaign/night_guide.gd")
 const Cut=preload("res://scripts/campaign/night_cut.gd")
 const Line=preload("res://scripts/campaign/night_junction.gd")
 const Trial=preload("res://scripts/campaign/night_trial.gd")
+const Capsize=Line.Capsize
 const Clinch=preload("res://scripts/campaign/night_clinch.gd")
 var clinch: Clinch
 var store=preload("res://scripts/campaign/night_forge.gd").new()
@@ -126,6 +127,10 @@ func space_audio(sound,row,r,who):
 	if r.is_empty(): return
 	var clock=previous.get("t",0.)
 	var marks=previous.get("marks",0)
+	var act=r.get("act","")
+	var changed=previous.get("act","")!=act
+	var beat=r.get("beat",0.)
+	var last=0. if changed else previous.get("beat",0.)
 	var close=Trial.point(row).distance_to(Trial.point(r)) if r.kind in ["ward","claim"] else 0.
 	match r.kind:
 		"switch":
@@ -146,13 +151,30 @@ func space_audio(sound,row,r,who):
 			if marks!=r.marks:
 				sound.effect("spindle_return",-10.)
 				sound.effect("lung_wash",-13.)
-			elif floori(clock/3.6)!=floori(r.t/3.6): sound.effect("lung_spit",-13.,.79)
+			if Capsize.charging(r):
+				if changed: sound.effect("lung_draw",-8.,.71 if r.marks else 1.09)
+				if last<Capsize.wind(r) and beat>=Capsize.wind(r): sound.effect("lung_spit",-7.,1.21)
+				if act=="ram" and last<Capsize.WIND+.35 and beat>=Capsize.WIND+.35:
+					sound.effect("spindle_stop",-8.,.75)
+			elif act=="lure" and r.marks and changed: sound.effect("lung_drip",-7.,.66)
 		"hooks":
-			if floori(clock/1.75)!=floori(r.t/1.75): sound.effect("lung_tangle",-18.,.81)
+			if act=="swing":
+				if beat>0. and (last==0. or last>beat): sound.effect("other_ratchet",-10.,.86)
+				if last<Capsize.SNAP-.16 and beat>=Capsize.SNAP-.16: sound.effect("sleeve_swish",-7.,.71)
+			elif changed:
+				match act:
+					"behind": sound.effect("lung_tangle",-7.,.68)
+					"roll","fall": sound.effect("metro_depart",-9.,.54 if act=="roll" else 1.17)
+					"perch": sound.effect("lung_filament",-10.,.69)
+					"shriek": sound.effect("lung_squall",-9.,.82)
+					"flight": sound.effect("locker_rattle",-8.,.81)
+			elif act in ["behind","flight"] and floori(beat*3.7)!=floori(last*3.7):
+				sound.effect("step_scrape",clampf(-6.-3.*absf(r.d-row.d),-22.,-8.),.73)
 		"claim":
 			if marks!=r.marks: sound.effect("case_clasp",-9.)
 			elif floori(clock*1.7)!=floori(r.t*1.7): sound.effect("locker_rattle",clampf(-9.-close,-25.,-10.),.819)
 	previous.t=r.t; previous.marks=r.marks
+	previous.act=act; previous.beat=beat
 	if r.kind=="print": previous.lit=Trial.inside_light(row,r)
 
 func present(route,j: Dictionary,token: String,person,row: Dictionary,observing: bool,dt: float):
@@ -192,6 +214,7 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 			local_age=0.
 			g.sound.effect("metro_depart",-16.)
 		local_age=t if g.authority else clampf(local_age+dt,t,t+.132)
+		stage.swivel=g.head_bob
 		stage.tick(j,row,r,local_age,dt)
 		stage.companions(route,j,token,row,dt)
 		space_audio(g.sound,row,r,person)
@@ -208,7 +231,10 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 		if code==Line.SAFE: eye.position=Vector3(0,1.59,-4.37)
 		eye.fov=clampf(g.walking_fov,63.,94.)
 		bruise=clampf(row.hurt,0.,1.) if not person.downed else .42
-		if code=="flood": water=smoothstep(h-.19,h+.03,Trial.depth(r))
+		if code=="flood":
+			var reverse=Capsize.from_roof(r)
+			var level=stage.tide.position.y
+			water=lerpf(smoothstep(h-.19,h+.03,level),1.-smoothstep(h-.03,h+.19,level),reverse)
 		if code=="kiln" and not Trial.shelter(row,r):
 			heat=smoothstep(3.48,3.59,Trial.furnace(r))
 			if g.head_bob: eye.rotation.z+=.018*heat*sin(local_age*57.)
@@ -218,8 +244,12 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 			# The close-up is the same patient. Keep tracking the knocked-back
 			# chair offscreen so it reappears in place when the grip releases.
 			if code=="ward": stage.creature.visible=not clinch.visible
+			if code in ["hooks","flood"] and clinch.visible: stage.creature.hide()
 			if clinch.visible: guide.hide()
 		black=maxf(1.-smoothstep(.0,.283,elapsed),passage_camera(g.head_bob,local_age))
+		if code=="hooks":
+			var mid=1.-smoothstep(.0,.39,absf(Capsize.inversion(r)-.5))
+			black=maxf(black,mid)
 		if code=="print": black=maxf(black,.354*smoothstep(.11,1.16,row.noise))
 		if row.phase=="leaving":
 			black=maxf(black,smoothstep(.648,Line.LEAVE,local_age))

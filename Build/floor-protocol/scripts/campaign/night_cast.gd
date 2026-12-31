@@ -34,7 +34,7 @@ func dress(finish: String,rig: int) -> ShaderMaterial:
 	mat.set_shader_parameter("warp",recipe[5])
 	mat.set_shader_parameter("rig",rig)
 	if rig or recipe[5] in [1,2,3]: moving.append(mat)
-	if rig==1 or recipe[5] in [3,5]: signals.append(mat)
+	if rig==1 or recipe[5] in [2,3,5]: signals.append(mat)
 	return mat
 
 func pose(t: float,cue:=0.):

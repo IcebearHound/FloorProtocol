@@ -3,12 +3,10 @@ extends RefCounted
 ## moving before touching the switch, and advance only from a stable sign.
 const Line=preload("res://scripts/campaign/night_junction.gd")
 const Walk=preload("res://dev/qa_night_walk.gd")
-const Trial=preload("res://scripts/campaign/night_trial.gd")
 var issued=-1
 var station=-1
 var walker
 var turned=false
-var next_valve=0.
 var unlatched=false
 var facing=false
 var walking=false
@@ -102,15 +100,11 @@ func enter_branch(c,journey,row: Dictionary,r: Dictionary):
 		station=row.serial
 		walker=Walk.new()
 		facing=false
-		next_valve=0.
 	if r.kind=="ward" and not facing:
 		c.game.local_player.screen_look(Vector2(wrapf(journey.gaze.x-PI,-PI,PI)/c.game.sensitivity,0.))
 		facing=true
 		return
-	if Trial.valve(row,r) and row.age>=next_valve:
-		key(c,KEY_E)
-		next_valve=row.age+.28
-	steer(walker.axis(row,r))
+	steer(walker.drive(c,journey,row,r))
 
 func unlock(c,j: Dictionary,token: String,row: Dictionary):
 	if j.turnback.lift>=Line.LIFT:

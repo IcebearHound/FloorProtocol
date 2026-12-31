@@ -2,6 +2,7 @@ extends RefCounted
 ## The same punched ticket drives the signs, the stops, and the authority.
 ## Only the server changes rows. A row belongs to a resident, never a seat
 ## or a transient peer id. Empty rows mean "still on the physical platform".
+const Capsize=preload("res://scripts/campaign/night_capsize.gd")
 const CARS=["hooks","veil","flood"]
 const STATIONS=["ward","kiln","claim","switch","print"]
 # The last three stops have a stranded car in the bay. A full manifest
@@ -219,7 +220,8 @@ static func open_room(j: Dictionary,token: String,kind: String,cursor: int):
 	j.rooms[number]={"kind":kind,"t":0.,"marks":0,"x":x if kind=="claim" else 0.,
 		"d":-4.4 if kind=="ward" else 16.,"side":signf(x),"variant":(int(j.seed)+int(number))%6}
 	var row=start(j,token,cursor,"escape",number)
-	row.guard=2.
+	Capsize.prepare(j.rooms[number],row)
+	row.guard=.78 if kind=="hooks" else 2.
 	if kind=="print": row.pitch=-.344
 
 static func disembark(j: Dictionary,token: String):
@@ -343,6 +345,8 @@ static func valid(s: Dictionary) -> bool:
 		if s.boarded and r.kind in CARS and not r.kind in j.get("turnback",{}).get("spurs",{}).values(): return false
 		if not number(r.get("t"),0.,1e9) or not integer(r.get("marks"),0,2) or not integer(r.get("variant"),0,5) or r.get("side") not in [-1,1,-1.,1.]: return false
 		if not number(r.get("x"),-6.,6.) or not number(r.get("d"),-10.,35.): return false
+		if not Capsize.valid(r): return false
+		if r.has("act") and (not number(r.get("beat"),0.,1e9) or not number(r.get("focus"),0.,Capsize.STARE)): return false
 	for token in j.people:
 		var row=j.people[token]
 		if not j.crew.has(token) or not row is Dictionary or not integer(row.get("serial"),1,int(j.serial)): return false

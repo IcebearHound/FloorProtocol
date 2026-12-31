@@ -9,6 +9,7 @@ var finder: SpotLight3D
 var stack_tags=[]
 var curtains=[]
 var room_glint: OmniLight3D
+var spray: MultiMeshInstance3D
 
 func aisle(code: String,room: Dictionary):
 	var end=Trial.LENGTH[code]
@@ -44,7 +45,7 @@ func rolling(code: String,end: float):
 		var shade="94c6d3" if code=="flood" else "b1d5bc"
 		bulbs.append(light(root,Vector3(.518 if i%2 else -.518,2.583,z-.719),Color(shade),1.671,5.06))
 	if code=="flood":
-		Masks.drift(root,Vector3(.068,1.711,-8.4),Vector3(4.4,-3.48,20.),247,Color("97d7ec7d"),.637,.012,11.)
+		spray=Masks.drift(root,Vector3(.068,1.711,-8.4),Vector3(4.4,-3.48,20.),247,Color("97d7ec7d"),.637,.012,11.)
 	else:
 		Masks.drift(root,Vector3(0,1.57,-end*.5),Vector3(3.6,-2.9,end),141,Color("d4c38794"),.069,.019)
 	finder=Masks.cone(root,Vector3(.291,2.793,-1.23),Vector3(0,.54,-4.33),Color("a2c9ce"),2.69,6.72,48.)

@@ -30,11 +30,16 @@ void vertex() {
 	// curve. Bending happens before the railcar instance transform.
 	if (warp==2) {
 		float u=VERTEX.z;
+		// The pharynx expands before a dash. Keep the annular teeth
+		// attached and straighten the snout along the locked water seam.
+		float gape=cue*smoothstep(-.16,.34,u);
+		VERTEX.xy*=1.+gape*vec2(.32,.53);
+		float flex=1.-cue*smoothstep(-2.1,-.03,u);
 		float phase=motion+u*1.136;
-		float angle=atan(1.26*cos(phase));
+		float angle=atan(1.26*flex*cos(phase));
 		float bulge=cos(motion*1.53+u*1.548);
 		float x=VERTEX.x;
-		VERTEX.x=x*cos(angle)+1.21*(sin(phase)-sin(motion));
+		VERTEX.x=x*cos(angle)+1.21*flex*(sin(phase)-sin(motion));
 		VERTEX.z=u-x*sin(angle);
 		VERTEX.y+=.182*(bulge-cos(motion*1.53))-.137*smoothstep(.11,1.1,-u);
 		NORMAL.xz=rotate(-angle)*NORMAL.xz;

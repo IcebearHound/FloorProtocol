@@ -177,11 +177,6 @@ func request(id: int,action: String,value: String,command: String):
 		elif command=="exit": Line.disembark(j,token)
 		else: return
 		announce()
-	elif row.phase=="escape" and command=="valve":
-		var room=j.rooms[row.room]
-		if Trial.valve(row,room):
-			room.marks+=1
-			announce()
 
 func accept(id: int,key: int,axis: Vector2,look: Vector2,run: bool):
 	if not e or not axis.is_finite() or not look.is_finite(): return
@@ -214,8 +209,10 @@ func simulate(j: Dictionary,dt: float) -> bool:
 	# A branch with nobody conscious cannot run away during rescue or load.
 	for key in groups:
 		var r=j.rooms[key]
+		var act=r.get("act","")
 		r.t+=dt
 		Trial.chase(groups[key],r,dt)
+		if r.get("act","")!=act: changed=true
 	for token in people:
 		var p=people[token]
 		var row=j.people[token]
@@ -259,7 +256,9 @@ func simulate(j: Dictionary,dt: float) -> bool:
 				room.d=maxf(-4.4,row.d-3.68)
 				room.x=row.x
 		if Trial.threat(row,room,row.step>previous,blocked_lane,dt) and row.guard<=0.:
+			var before_hit=room.get("act","")
 			Trial.repel(row,room)
+			if room.get("act","")!=before_hit: changed=true
 			if c.vitals.damage(p,Trial.HIT[room.kind]):
 				controls.erase(token)
 				# Down already publishes. Otherwise send the remote victim
@@ -365,7 +364,6 @@ func input(event: InputEvent,p) -> bool:
 		var row=j.people.get(identity(p.peer_id),{})
 		if row.get("phase","")=="stop": c.request("night_step",str(int(row.serial)),"exit" if key==KEY_E else "pass")
 		elif key==KEY_E and row.get("phase","")=="lock": c.request("night_step",str(int(row.serial)),"pull")
-		elif key==KEY_E and row.get("phase","")=="escape": c.request("night_step",str(int(row.serial)),"valve")
 	return true
 
 func local_tick(dt: float):

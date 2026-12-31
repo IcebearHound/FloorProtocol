@@ -68,7 +68,7 @@ static func cone(parent: Node3D,at: Vector3,target: Vector3,color: Color,energy:
 	parent.add_child(key)
 	return key
 
-static func drift(parent: Node3D,at: Vector3,size: Vector3,count: int,color: Color,speed: float,radius: float,stretch:=1.):
+static func drift(parent: Node3D,at: Vector3,size: Vector3,count: int,color: Color,speed: float,radius: float,stretch:=1.) -> MultiMeshInstance3D:
 	var dust=MultiMeshInstance3D.new()
 	var mesh=MultiMesh.new()
 	mesh.transform_format=MultiMesh.TRANSFORM_3D
@@ -94,3 +94,4 @@ static func drift(parent: Node3D,at: Vector3,size: Vector3,count: int,color: Col
 	dust.position=at
 	dust.custom_aabb=AABB(-size.abs()*.5,size.abs()).grow(maxf(.46,radius*stretch))
 	parent.add_child(dust)
+	return dust

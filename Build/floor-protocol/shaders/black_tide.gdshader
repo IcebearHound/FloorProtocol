@@ -6,6 +6,9 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabl
 uniform float tide=0.;
 uniform bool wall=false;
 uniform vec2 wake=vec2(100.);
+uniform vec2 impact=vec2(100.);
+uniform float pressure=0.;
+uniform float inversion=0.;
 uniform sampler2D sediment : source_color, repeat_enable, filter_linear_mipmap;
 varying vec3 local;
 varying vec2 slope;
@@ -26,10 +29,12 @@ void vertex() {
 		slope=.026*cos(a)*vec2(2.96,1.14)+.017*cos(b)*vec2(-1.19,3.36);
 		float d=length((local.xz-wake)*vec2(.93,1.08));
 		float rise=.047*(1.-smoothstep(.06,1.57,d))*sin(d*16.43-tide*6.11);
-		VERTEX.y+=.026*sin(a)+.017*sin(b)+rise;
+		float ring=length(local.xz-impact);
+		float draw=pressure*(1.-smoothstep(.0,1.34,ring))*sin(ring*19.+tide*12.);
+		VERTEX.y+=(.026*sin(a)+.017*sin(b)+rise+.085*draw)*(1.-2.*inversion);
 	}
 	local.y=VERTEX.y;
-	level=MODEL_MATRIX[3].y+VERTEX.y;
+	level=mix(MODEL_MATRIX[3].y+VERTEX.y,3.14-MODEL_MATRIX[3].y-VERTEX.y,inversion);
 }
 
 // island.car: 3.431 m twin tubes in each 4 m bay, two windows per bench.
@@ -91,6 +96,7 @@ void fragment() {
 		vec2 tilt=slope+push+capillary*.016+(grains-.34)*.031;
 		vec3 n=normalize(vec3(-tilt.x,1.,-tilt.y));
 		vec3 eye=mat3(INV_VIEW_MATRIX)*VIEW;
+		eye.y*=1.-2.*inversion;
 		float grazing=1.-clamp(abs(dot(n,eye)),0.,1.);
 		float fresnel=.12+.88*grazing*grazing*grazing;
 		vec3 reflected=return_light(p,reflect(-eye,n));
@@ -101,6 +107,16 @@ void fragment() {
 		water=bottom*(.79+.49*grains.g)*(1.-.75*shadow);
 		water+=reflected*(.27+.87*fresnel)+vec3(.147,.251,.23)*foam;
 		opacity=.46+.27*deep+.22*fresnel+.12*foam;
+		// During lock-on the wake still travels, but these concentric
+		// ripples and the broken foam seam stay at the committed strike.
+		vec2 to_hit=p-impact;
+		float ring=length(to_hit);
+		float churn=smoothstep(.42,.99,sin(ring*19.+tide*12.+grains.g));
+		float track=1.-smoothstep(.47,.79,abs(to_hit.x)+.11*grains.x);
+		float boil=pressure*(churn*(1.-smoothstep(.21,1.4,ring))+
+			track*grains.y*(1.-smoothstep(1.,3.4,abs(to_hit.y))));
+		water+=vec3(.85,.175,.041)*boil;
+		opacity+=boil*.18;
 	}
 	ALBEDO=OUTPUT_IS_SRGB?sqrt(max(water,vec3(.0))):water;
 	ALPHA=min(.955,opacity);

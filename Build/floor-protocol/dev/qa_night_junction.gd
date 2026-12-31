@@ -3,6 +3,7 @@ extends SceneTree
 ## camera coverage lives in the station relay.
 const Line=preload("res://scripts/campaign/night_junction.gd")
 const Trial=preload("res://scripts/campaign/night_trial.gd")
+const Capsize=Line.Capsize
 var failed=[]
 var count=0
 
@@ -77,19 +78,83 @@ func exercise(kind: String):
 			check(Trial.inside_light(a,r) and r.t<=projector_time+.001,"repel returns the runner to the light, not vice versa")
 			r.t=12.; check(Trial.open(r),"exit follows the projector")
 		"hooks":
+			var old=r.duplicate()
+			for key in ["act","beat","focus"]: old.erase(key)
+			a.d=9.4
+			Trial.chase([a],old,.033)
+			check(old.act=="perch","legacy passenger keeps both completed arches")
+			a.d=2.8; a.x=Trial.gap(r,0)
+			r.beat=Capsize.SNAP
+			check(Trial.threat(a,r,false,false,.03),"stationary passenger in the blue gap can be snatched")
+			Trial.move(a,r,Vector2.UP,true,.35)
+			check(a.d<4.,"spawn protection cannot cross a closed rack")
+			a.d=1.32
+			check(not Trial.threat(a,r,false,false,.03),"step back from the outstretched arm")
+			r.beat=Capsize.RELEASE
 			a.d=3.95; a.x=-Trial.gap(r,0) if Trial.gap(r,0)!=0. else 1.
 			check(Trial.move(a,r,Vector2.UP,false,.05),"blocked lane")
 			a.x=Trial.gap(r,0)
 			check(not Trial.move(a,r,Vector2.UP,false,.05) and a.d>4.,"gap clears")
+			for n in 132:
+				Trial.chase([a],r,.033)
+				Trial.move(a,r,Vector2.UP,true,.033)
+			check(a.d<8. and Trial.threat(a,r,false,false,.033),"straight sprint ends in a rear grab")
+			a.yaw=PI
+			for n in 60: Trial.chase([a],r,.033)
+			check(Capsize.inversion(r)==1. and not Capsize.sealed(r),"look back turns the carriage")
+			a.d=9.7; a.x=Trial.gap(r,2); a.yaw=0.
+			for n in 18: Trial.chase([a],r,.033)
+			check(r.act=="perch" and Capsize.sealed(r),"level gaze cannot clear the high mask")
+			a.pitch=.51
+			for n in 18: Trial.chase([a],r,.033)
+			check(r.act=="shriek" and Line.valid(JSON.parse_string(JSON.stringify(s))),"the mask commits; the warning survives a save")
+			for n in 65: Trial.chase([a],r,.033)
+			check(Trial.threat(a,r,false,false,.033),"staring through the shriek gets grabbed")
+			a.pitch=0.
 		"veil":
 			r.t=4.; check(Trial.threat(a,r,true,false,.26),"bride hears walking")
 			check(not Trial.threat(a,r,false,false,.2),"freeze in time")
 		"flood":
-			r.t=10.
-			check(Trial.threat(a,r,false,false,.1) and not Trial.valve(a,r),"drowning, valve out of range")
-			Trial.place(a,Trial.VALVES[0]); check(Trial.valve(a,r),"first valve reached")
-			r.marks=1; check(not Trial.open(r) and not Trial.threat(a,r,false,false,.05),"air pocket")
-			r.marks=2; check(Trial.depth(r)<=.12 and not Trial.threat(a,r,false,false,.05),"last valve cannot inflict a hit")
+			var old=r.duplicate()
+			for key in ["act","beat","focus"]: old.erase(key)
+			old.marks=1
+			Trial.chase([a],old,.033)
+			check(old.act=="lure" and Capsize.from_roof(old)==1.,"legacy car resumes after its first drain")
+			r.t=12.
+			check(Trial.threat(a,r,false,false,.1),"drowning outside the valve")
+			r.t=1.
+			Trial.place(a,Trial.VALVES[0])
+			for n in 14: Trial.chase([a],r,.033)
+			check(r.act=="ram" and not Trial.open(r) and not Trial.threat(a,r,false,false,.033),"bait telegraphs before impact")
+			var frozen=JSON.parse_string(JSON.stringify(s))
+			check(Line.valid(frozen),"locked strike survives a save")
+			frozen.junction.rooms[a.room].act="flight"
+			check(not Line.valid(frozen),"cannot load a hook chase into a flooded car")
+			r.beat=Capsize.WIND+.36
+			check(Trial.depth(r)<1. and Trial.threat(a,r,false,false,.033),"mouth bites long before drowning")
+			var victim=a.duplicate(); var missed=r.duplicate()
+			Trial.repel(victim,missed)
+			check(missed.act=="lure" and missed.marks==0,"body blocks the bite, drain still closed")
+			var aim=Trial.point(r)
+			a.x=0.
+			Trial.chase([a],r,.033)
+			check(Trial.point(r)==aim and not Trial.threat(a,r,false,false,.033),"sidestep the fixed line")
+			for n in 70: Trial.chase([a],r,.033)
+			check(r.marks==1 and Capsize.from_roof(r)==1. and not Trial.open(r),"water reaches the ceiling, not the exit")
+			Trial.place(a,Trial.VALVES[1])
+			for n in 19: Trial.chase([a],r,.033)
+			check(r.act=="lure" and r.focus==0.,"standing at the second wheel is not enough")
+			a.yaw=PI; a.pitch=.32
+			for n in 19: Trial.chase([a],r,.033)
+			check(r.act=="ram" and Capsize.mouth(r).y<a.d,"rear attack confirmed by overhead gaze")
+			a.yaw=0.; a.pitch=0.; a.x=0.
+			for n in 76: Trial.chase([a],r,.033)
+			check(Trial.open(r) and Trial.depth(r)<=.12,"let both bites reach their valves")
+			a.d=14.
+			Trial.chase([a],r,.033)
+			r.beat=Capsize.wind(r)+.31
+			Trial.place(a,Capsize.mouth(r))
+			check(Trial.threat(a,r,false,false,.033),"one last lunge in the drained aisle")
 		"kiln":
 			r.t=3.8; check(Trial.threat(a,r,false,false,.05),"blast in the open")
 			a.d=Trial.COVERS[0]; a.x=Trial.shade(r,0)
@@ -106,10 +171,6 @@ func exercise(kind: String):
 	var recoil=Trial.point(a)
 	check(Trial.caught(a) and a.guard>Trial.BRUISE,"repel begins one hold "+kind)
 	check(not Trial.move(a,r,Vector2.UP,true,.12) and Trial.point(a)==recoil,"no movement during contact "+kind)
-	if kind=="flood":
-		var valve_user=a.duplicate()
-		Trial.place(valve_user,Trial.VALVES[0])
-		check(not Trial.valve(valve_user,{"kind":kind,"marks":0}),"no valve through the bite")
 	if kind=="claim":
 		var buyer=a.duplicate()
 		Trial.place(buyer,Trial.key_point(r))
