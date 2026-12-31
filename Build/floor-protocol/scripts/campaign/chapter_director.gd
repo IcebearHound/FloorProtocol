@@ -1976,12 +1976,11 @@ func _present_facility_threat(text: String,kind: String) -> bool:
 	return true
 
 func send_message(id: int,text: String,kind: String=""):
-	if id==game.multiplayer.get_unique_id():
-		if _present_facility_threat(text,kind): return
-		if five_day.receive_hold_feedback(text,kind): return
-		if not active: game.hud.notify(text,5)
-		else: message(text,7,kind)
-	elif not game.practice: _notice.rpc_id(id,text,kind)
+	# Peer 0 means the whole party. A call_remote broadcast never loops
+	# back to the host, and in solo play there is no network call at all.
+	var local_id=game.multiplayer.get_unique_id()
+	if id==0 or id==local_id: _notice(text,kind)
+	if id!=local_id and not game.practice: _notice.rpc_id(id,text,kind)
 
 @rpc("authority","call_remote","reliable")
 func _notice(text: String,kind: String=""):

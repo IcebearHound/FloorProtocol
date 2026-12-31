@@ -216,6 +216,9 @@ func play_scene():
 	if not await wait_for(func():return game.players.size()==2,"both residents present",15.): return
 	p=game.local_player; game.pointer.engaged=true; who=str(p.peer_id)
 	if not await join_at("phones"): return
+	if host: c.send_message(0,"警报联络检查","activity")
+	if not await wait_for(func():return c.notice.text=="警报联络检查" and c.notice_kind=="activity","party notices reach host and guest",8.): return
+	if not await join_at("notified"): return
 	if not await power_on(): return
 	# First shader compilation on the other computer may lag behind the
 	# headless owner; game deadlines still start only once both are live.

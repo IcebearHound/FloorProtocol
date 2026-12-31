@@ -188,6 +188,11 @@ func run():
 	check(lens.buttons.inspect.caption=="自动回充" and practice.navigation().target==practice.DOCK,"loaded carrier offers rollback to dock")
 	c.spiderbot.transact(1,"inspect","")
 	check(practice.returning(c.model.data.spiderbot),"loaded return cannot skip the physical ride")
+	# Model a blocked automatic return while still at the battery. The driver
+	# must get the same stop notice even without a second network peer.
+	var stalled={"pilot":{"next":0,"best":0.,"stall":1.26}}
+	var stop=practice.assist(1./60.,stalled,1,bot)
+	check(stop.is_zero_approx() and not stalled.has("pilot") and c.notice_time>0 and "回充路线受阻" in c.notice.text,"the solo driver sees why the robot stopped")
 	c.spiderbot.submit(1,Vector3.RIGHT)
 	check(not practice.returning(c.model.data.spiderbot) and s.cargo,"steering cancels return without dropping the cell")
 	c.spiderbot.submit(1,Vector3.ZERO)
