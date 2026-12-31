@@ -234,6 +234,7 @@ func run():
 	var pickup=InputEventKey.new(); pickup.physical_keycode=KEY_E; pickup.pressed=true
 	game.pointer.focused=true
 	check(c.spiderbot.input(pickup) and s.get("cargo",false),"native E collects battery at physical item")
+	check(s.get("fetch_pilot","")==c.member_tokens[1] and not c.public.five_day.world.preparation.has("fetch_pilot"),"lift stamps the real operator privately")
 	c.spiderbot.update_controls()
 	check(lens.buttons.inspect.caption=="自动回充" and practice.navigation().target==practice.DOCK,"loaded carrier offers rollback to dock")
 	c.spiderbot.transact(1,"inspect","")

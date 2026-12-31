@@ -12,6 +12,7 @@ class Rig extends "res://scripts/campaign/spiderbot.gd":
 
 class Body extends Node3D:
 	func cancel_jump(): pass
+	func grounded(): return true
 
 class Course extends RefCounted:
 	var lure=preload("res://scripts/campaign/five_day_lure.gd").new()
@@ -25,6 +26,7 @@ var practice=Practice.new()
 class Chapter extends RefCounted:
 	var map
 	var game={"authority":true}
+	var member_tokens={1:"1".repeat(64),9:"9".repeat(64)}
 	var model={"data":{}}
 	var public={}
 	var spiderbot
@@ -44,7 +46,7 @@ func check(ok: bool,label: String):
 
 func _initialize(): call_deferred("run")
 
-func lane(known: int) -> Dictionary:
+func lane(known: int,pilot: int=1) -> Dictionary:
 	var prep={"route_index":0,"lure_tested":false,"bot_alarm":false}
 	var f={"event":"D4-02","world":{"preparation":prep},"done":{"power":true}}
 	c.model.data={"five_day":f,"spiderbot":{"battery":85.,"packed":false},"total_time":0.}
@@ -57,7 +59,8 @@ func lane(known: int) -> Dictionary:
 	check(prep.route_index==3 and practice.alarm_available(prep,bot),"off-axis yard arrival enables the actual siren")
 	var drill=Rules.find_task(c.public,"lure")
 	check("北" not in drill.title and "三秒" in Rules.action_words(c.public,drill),"the goal is the siren, not a mandatory run up the lane")
-	practice.robot_action(1,"alarm")
+	if pilot!=1: rig.join(pilot)
+	practice.robot_action(pilot,"alarm")
 	practice.tick(2.9)
 	c.messages.clear()
 	practice.robot_action(1,"inspect")
@@ -146,6 +149,26 @@ func reverse_before_return():
 	check(earned>2 and prep.return_index==earned and home[rig.sessions[1].pilot.next]==away[0],"reconnect the reverse route after manual takeover without losing progress")
 	check(practice.navigation().target==away[0] and practice.recorded(prep)==3,"the lens and pilot rejoin on the same leg")
 
+func guest_operator():
+	var f=lane(0,9)
+	var s=f.world.preparation
+	var guest=c.member_tokens[9]
+	check(s.get("siren_pilot","")==guest,"the guest ran the siren, not the first operator in the roster")
+	practice.packed()
+	check(not s.has("siren_pilot"),"a cancelled drill cannot pay a previous pilot")
+	s.cargo=true
+	practice.remember_operator(s,"fetch_pilot",9)
+	c.model.data.supplies={"battery":0}
+	c.model.data.physical_items={"bags":{guest:{},c.member_tokens[1]:{}},"members":{}}
+	rig.release(9)
+	c.member_tokens[9]="a".repeat(64)
+	bot.position=practice.DOCK
+	practice.tick(.05); practice.tick(.05)
+	var bags=c.model.data.physical_items.bags
+	check(bags[guest].battery==1 and bags[c.member_tokens[1]].is_empty() and not bags.has(c.member_tokens[9]),"automatic unload belongs to the person who picked up the cell")
+	check(c.model.data.supplies.battery==1 and not s.has("fetch_pilot"),"one cell after account switch and duplicate ticks")
+	c.member_tokens[9]=guest
+
 func saved_bends():
 	var full={"route_index":3,"escape_index":5,"return_index":9,"lure_tested":true,"escape_practiced":true}
 	check(Practice.valid_turn(JSON.parse_string(JSON.stringify(full))) and Practice.valid_turn({}),"read a full old rehearsal and a fresh run")
@@ -174,6 +197,7 @@ func run():
 	practice.tick(.05)
 	check(practice.completed(manual.world.preparation) and practice.guard("lure").is_empty(),"manual shutter crossing and docking complete a short return")
 	for n in 6: round_trip(n)
+	guest_operator()
 	reverse_before_return()
 	var f=lane(1)
 	practice.robot_action(1,"inspect")

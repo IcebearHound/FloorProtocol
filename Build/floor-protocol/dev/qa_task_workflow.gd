@@ -22,6 +22,29 @@ func check(ok: bool,detail: String):
 func model_for(event: String):
 	var model=State.new(); model.begin(261025); Rules.enter(model,event); model.data.five_day.world={}; return model
 func task(id: String,station: String) -> Dictionary: return {"id":id,"station":station,"required":true}
+func check_siren_receipt():
+	for current in [0,12]:
+		var model=model_for("D4-02")
+		var data=model.data
+		var host="1".repeat(64); var guest="9".repeat(64)
+		model.connected_members={1:host,9:"a".repeat(64)}
+		if current>0: model.connected_members[current]=guest
+		var host_cash=State.Accounts.ensure(data,host)
+		var guest_cash=State.Accounts.ensure(data,guest)
+		var drill={"siren_pilot":guest,"fetch_pilot":host,"cargo":true,"route_index":3,"escape_index":0,"turn_back":0,"return_index":4,"lure_tested":true}
+		data.five_day.world.preparation=drill
+		data.five_day.done.power=true
+		var public_drill=model.public_view().five_day.world.preparation
+		check(not public_drill.has("siren_pilot") and not public_drill.has("fetch_pilot") and drill.siren_pilot==guest,"private pilot identities stay on the host")
+		drill.erase("fetch_pilot"); drill.cargo=false
+		var witness={"id":1,"online":model.connected_members.keys(),"station":"spider_lure"}
+		model.begin_wallet(Rules.task_wallet(data,"D4-02","lure",host))
+		check(Rules.act(model,"D4-02","lure",witness).ok and not Rules.act(model,"D4-02","lure",witness).ok,"automatic completion is paid only once")
+		model.end_wallet()
+		check(guest_cash.cents==State.Accounts.INITIAL_CENTS+78000 and host_cash.ledger.is_empty(),"the guest receives the siren bounty even if the host returns the unit")
+		check(data.dialogue_log.back().actor==current and not drill.has("siren_pilot"),"report the new peer or nobody, never the reused seat")
+		check(Rules.task_wallet(data,"D4-02","lure",host)==host,"legacy rehearsal without an operator still completes")
+
 func check_provisions():
 	var model=model_for("D4-02")
 	var data=model.data
@@ -171,6 +194,7 @@ func run():
 	if not OS.get_environment("FLOOR_WORKFLOW_QA").is_empty(): output=OS.get_environment("FLOOR_WORKFLOW_QA")
 	DirAccess.make_dir_recursive_absolute(output)
 	check_springs()
+	check_siren_receipt()
 	check_provisions()
 	check_return_trip()
 	var model=model_for("D3-05"); var view=model.public_view(); view.five_day.done.materials=true

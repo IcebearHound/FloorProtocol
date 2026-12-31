@@ -339,12 +339,23 @@ func robot_action(id: int,action: String) -> bool:
 		if not can_lift(s,bot):
 			if s.get("bot_alarm",false): c.send_message(id,"先让机器狗在侧院试鸣满 3 秒，再按 E 回充。")
 			return true
-		s["cargo"]=true; c.spiderbot.mark_action(id,"取回电池"); w.commit(); return true
+		s["cargo"]=true
+		remember_operator(s,"fetch_pilot",id)
+		c.spiderbot.mark_action(id,"取回电池"); w.commit(); return true
 	if action=="alarm":
 		if not alarm_available(s,bot): return true
 		s["bot_alarm"]=not s.get("bot_alarm",false)
+		if s.bot_alarm: remember_operator(s,"siren_pilot",id)
+		else: s.erase("siren_pilot")
 		c.spiderbot.mark_action(id,"切换机器狗警报"); w.commit(); return true
 	return false
+
+# Automatic unload and task completion can happen after a different
+# operator takes over. Only the host's original connection owns the work.
+func remember_operator(s: Dictionary,key: String,id: int):
+	var owner=str(c.member_tokens.get(id,""))
+	if owner.length()==64: s[key]=owner
+	else: s.erase(key)
 
 func tick(delta: float):
 	var f=c.model.data.five_day
@@ -359,6 +370,10 @@ func tick(delta: float):
 	# interrupt the pilot as soon as the pack crosses that outer radius.
 	if s.get("cargo",false) and bot.position.distance_to(DOCK)<.65 and bot.grounded() and not returning(robot):
 		s.cargo=false; s.fetch_returned=true; c.model.data.supplies.battery+=1
+		if s.has("fetch_pilot"):
+			var kit=preload("res://scripts/campaign/physical_items.gd").member_bag(c.model.data,s.fetch_pilot)
+			kit["battery"]=int(kit.get("battery",0))+1
+			s.erase("fetch_pilot")
 		for entry in c.spiderbot.sessions.values(): entry.erase("pilot")
 		c.spiderbot.mix_inputs(); w.commit()
 	if f.done.has("power") and not s.get("cargo",false):
@@ -404,6 +419,7 @@ func packed():
 	# Packing is recovery, not a substitute for either physical drive. Reset
 	# immediately, including pack/deploy requests arriving in the same frame.
 	s["cargo"]=false; s["bot_alarm"]=false
+	s.erase("fetch_pilot"); s.erase("siren_pilot")
 	for entry in c.spiderbot.sessions.values(): entry.erase("pilot")
 	if not f.done.has("lure"):
 		s["route_index"]=0; s["bot_alarm_seconds"]=0.0; s.lure_tested=false

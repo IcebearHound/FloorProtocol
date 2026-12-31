@@ -1340,7 +1340,9 @@ func finish_task(event: String,task: String,who: Dictionary):
 		return
 	# Automatic completions run outside chapter.perform's transaction scope.
 	var owns_wallet=c.model.wallet_actor.is_empty()
-	if owns_wallet: c.model.begin_wallet(str(c.member_tokens.get(int(who.id),"")))
+	if owns_wallet:
+		var witness=str(c.member_tokens.get(int(who.id),""))
+		c.model.begin_wallet(Rules.task_wallet(c.model.data,event,task,witness))
 	var response=Rules.act(c.model,event,task,who)
 	# A timed pickup may publish/save while applying its effect. Keep the
 	# receiving resident bound through that publish, not just Rules.act().

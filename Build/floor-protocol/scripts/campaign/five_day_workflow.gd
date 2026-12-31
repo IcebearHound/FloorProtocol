@@ -57,6 +57,9 @@ static func valid_drill(s: Dictionary) -> bool:
 	if not _duration(s.get("bot_alarm_seconds",0)): return false
 	for key in ["lure_tested","bot_alarm","escape_practiced","cargo","fetch_returned"]:
 		if not s.get(key,false) is bool: return false
+	for key in ["fetch_pilot","siren_pilot"]:
+		if s.has(key) and (not s[key] is String or s[key].length()!=64): return false
+	if s.has("fetch_pilot") and not s.get("cargo",false): return false
 	# Only the markers already crossed in daylight may drive the night run.
 	if not s.has("turn_back"): return _progress(s.get("return_index",0),9)
 	if not _progress(s.turn_back,4) or s.turn_back!=s.get("escape_index",0) or s.get("route_index",0)!=3: return false

@@ -1071,6 +1071,14 @@ const BOUNTIES={
 	"D4-02/lure":["远程诱离测试",780]
 }
 
+# The player who can confirm a world outcome may be the first resident
+# in the roster. The operator who ran the siren earned this bounty, even
+# if another resident parked the robot or the original peer disconnected.
+static func task_wallet(data: Dictionary,event: String,task: String,witness: String) -> String:
+	if event=="D4-02" and task=="lure":
+		return data.five_day.world.get("preparation",{}).get("siren_pilot",witness)
+	return witness
+
 static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary) -> Dictionary:
 	var f=model.data.five_day; var task_id=str(task.id)
 	f.done[task_id]=true
@@ -1079,6 +1087,13 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 	var effects=apply_effects(model,event_id,task_id,who)
 	var outcome=task_receipt(event_id,task,f)
 	var message=outcome
+	var actor=int(who.id)
+	if event_id=="D4-02" and task_id=="lure":
+		var drill=f.world.get("preparation",{})
+		if drill.has("siren_pilot"):
+			var pilot=model.connected_members.find_key(drill.siren_pilot)
+			actor=int(pilot) if pilot!=null else 0
+			drill.erase("siren_pilot")
 	var bounty=BOUNTIES.get(event_id+"/"+task_id,[])
 	if not bounty.is_empty() and not f.failed and int(who.id)>0 and not model.wallet_actor.is_empty():
 		model.data.funds+=bounty[1]
@@ -1086,7 +1101,7 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 		message+="  ·  "+bounty[0]+" +¥"+str(bounty[1])
 	if event_id=="D4-02" and task_id in ["food","water"]:
 		message=f.counter_sale.text
-	model.record_activity(field_title(model.data),message,int(who.id),str(who.station) if event_id=="D2-03" and task_id=="rollcall" else str(task.station))
+	model.record_activity(field_title(model.data),message,actor,str(who.station) if event_id=="D2-03" and task_id=="rollcall" else str(task.station))
 	var finished=not f.failed and complete(model.data)
 	if finished:
 		var next=advance_event(model)
@@ -1099,7 +1114,7 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 	# Keep the activity log without broadcasting each half of one gesture.
 	var station=event_id=="E-02" and task_id in STATION_GESTURES
 	if not station and not f.failed and path not in UNSAFE_CHOICES:
-		model.task_completed.emit(TASK_LABELS.get(path,message if bounty.is_empty() else outcome),int(who.id))
+		model.task_completed.emit(TASK_LABELS.get(path,message if bounty.is_empty() else outcome),actor)
 	return result(true,message,effects)
 
 static func advance_event(model) -> String:
