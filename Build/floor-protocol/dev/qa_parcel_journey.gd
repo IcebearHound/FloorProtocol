@@ -145,19 +145,34 @@ func inspect_landing(w,box: Node3D) -> bool:
 	if not check(label.is_visible_in_tree() and label.global_basis.z.normalized().dot(Vector3.UP)>.999 and lid>=0. and lid<.004,"101 remains face up against the sealed lid"): return false
 	var direct=preload("res://scripts/campaign/physical_items.gd").aimed(p,pickup,2.2)
 	if not check(direct and c.Reach.accessible(p,pickup,2.2),"the host ray reaches the original carton through the display"): return false
-	# G stores the character origin, not the bottom of the capsule. Report
-	# the actual tape-to-floor clearance separately from pickup registration.
-	var inset=p.collider.position.y-p.collider.shape.height*.5
+	# Measure the rendered tape against the floor, independently of both
+	# the stored player origin and the pickup volume.
+	# Keep the five original probes, then sample the four actual folds
+	# on the front and back faces of post_carton.build().
+	var probes=[Vector2.ZERO]
+	for depth in [.15,.1805]:
+		for x in [-.189,.189]:
+			probes.append(Vector2(x,-depth))
+			probes.append(Vector2(x,depth))
 	var gaps=[]
-	for uv in [Vector2.ZERO,Vector2(-1,-1),Vector2(-1,1),Vector2(1,-1),Vector2(1,1)]:
-		var foot=shell.to_global(Vector3(.189*uv.x,bounds.position.y,.15*uv.y))
+	var folds=[]
+	var approach_mm=INF
+	for uv in probes:
+		var foot=shell.to_global(Vector3(uv.x,bounds.position.y,uv.y))
 		var query=PhysicsRayQueryParameters3D.create(foot+Vector3.UP*.12,foot+Vector3.DOWN*.12,9)
 		query.exclude=[p.get_rid()]
 		var hit=p.get_world_3d().direct_space_state.intersect_ray(query)
 		if hit.is_empty() or hit.normal.y<.95: break
-		gaps.append((foot.y-hit.position.y)*1000.)
-	print("PARCEL_LANDING tape_mm=",gaps," sole_above_origin_mm=",inset*1000.," lid_mm=",lid*1000.," pickup_mm=",offset*1000.)
-	if not check(gaps.size()==5 and gaps.max()-gaps.min()<6. and gaps.max()<4. and gaps.min()>-1000.*inset-4.,"centre and corners reach the same floor within the carrier's origin inset"): return false
+		if uv==Vector2.ZERO and pickup.has_meta("approach"):
+			var approach=pickup.get_parent().to_global(pickup.get_meta("approach"))
+			approach_mm=approach.distance_to(hit.position)*1000.
+		var gap=(foot.y-hit.position.y)*1000.
+		if gaps.size()<5: gaps.append(gap)
+		else: folds.append(gap)
+	print("PARCEL_LANDING tape_mm=",gaps," folds_mm=",folds," approach_mm=",approach_mm," lid_mm=",lid*1000.," pickup_mm=",offset*1000.)
+	if not check(gaps.size()==5 and gaps.min()>=-2. and gaps.max()<=2.,"centre and four tape clearances are each within 2 mm of the flat floor"): return false
+	if not check(folds.size()==4 and folds.min()>=-2. and folds.max()<=2.,"all four bottom tape folds are within 2 mm of the flat floor"): return false
+	if not check(approach_mm<=2.,"the pickup approach stays on the same floor under the carton"): return false
 	if DisplayServer.get_name()=="headless": return true
 	var arms=p.equipment.push
 	var worn=is_instance_valid(arms.sleeves) and arms.sleeves.is_visible_in_tree()

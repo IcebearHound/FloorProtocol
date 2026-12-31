@@ -4,6 +4,7 @@ extends RefCounted
 const Actor=preload("res://scripts/dialogue/dialogue_actor.gd")
 const Shift=preload("res://scripts/campaign/dispatch_shift.gd")
 const Carton=preload("res://scripts/campaign/post_carton.gd")
+const Ground=preload("res://scripts/campaign/rain_ground.gd")
 const Balance=preload("res://scripts/campaign/dispatch_balance.gd")
 const Run=preload("res://scripts/campaign/last_supply_run.gd")
 const Sack=preload("res://scripts/campaign/bakery_sack.gd")
@@ -28,6 +29,11 @@ var placing=0
 var travel=-1.
 var previous=Transform3D.IDENTITY
 var origin=Transform3D.IDENTITY
+var drop_anchor=Vector3.INF
+var drop_yaw=0.
+var landing=Transform3D.IDENTITY
+var approach=Vector3.ZERO
+var retry_floor=-1
 
 func reset():
 	clear_lamp()
@@ -44,6 +50,7 @@ func reset():
 	release=-1.
 	last_slide=0.
 	carrier=-1; placing=0; travel=-1.; drawn=false
+	drop_anchor=Vector3.INF
 
 func clear_lamp():
 	if is_instance_valid(lamp):
@@ -137,6 +144,7 @@ func hold_for_pickup(c,extra) -> bool:
 func sync(c,ready: bool,cargo: Dictionary,delta: float):
 	shift(c)
 	var holder=int(cargo.get("holder",0))
+	if ready or holder!=0 or cargo.get("stored",false): drop_anchor=Vector3.INF
 	var owner=c.game.players.get(holder)
 	var here=is_instance_valid(owner) and is_instance_valid(counter) and c.public.five_day.event=="D1-02"
 	if here:
@@ -193,6 +201,78 @@ func handoff(parcel: Node3D,owner,c):
 	var target=parcel.transform
 	parcel.transform=pan.interpolate_with(target,smoothstep(.0,.94,t))
 	parcel.position.y=lerpf(pan.origin.y,target.origin.y,smoothstep(.38,1.,t))+.062*sin(PI*t)
+
+func drop_floor(c,foot: Vector3) -> Dictionary:
+	# The upper bound includes a foot-height checkpoint but not a nearby
+	# counter. The lower bound covers a jump, never another storey. Accept
+	# the same steep stair supports as residential_space.supported().
+	var ray=PhysicsRayQueryParameters3D.create(foot+Vector3.UP*.20,foot-Vector3.UP*1.32,9)
+	var hit=c.game.get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty() and (hit.normal.y<=.65 or not hit.collider is StaticBody3D): return {}
+	if not hit.is_empty() and hit.position.y>=foot.y-.22: return hit
+	# Bridge a narrow paving joint only with a matched pair. A single
+	# kerb or shelf must not take precedence over the floor underfoot.
+	for span in [Vector3.RIGHT*.09,Vector3.BACK*.09]:
+		var a=Ground.floor_at(c,foot+span,.20,.22)
+		var b=Ground.floor_at(c,foot-span,.20,.22)
+		if a.is_finite() and b.is_finite() and absf(a.y-b.y)<.04:
+			return {"position":(a+b)*.5,"normal":Vector3.UP}
+	return hit
+
+func supported_basis(c,foot: Vector3,normal: Vector3,half: Vector3) -> Basis:
+	# A continuous slope supplies its own tangent. At a shallow riser,
+	# share the load between the opposite edges instead of balancing the
+	# whole carton on one corner. Don't tip down over a missing edge.
+	var slope=Vector3(-normal.x,0.,-normal.z)/normal.y
+	for edge in [landing.basis.x*half.x,landing.basis.z*half.z]:
+		var span=edge+Vector3.UP*slope.dot(edge)
+		var a=Ground.floor_at(c,foot+span,.18,.20)
+		var b=Ground.floor_at(c,foot-span,.18,.20)
+		if not a.is_finite() or not b.is_finite(): continue
+		var rise=maxf(0.,a.y-foot.y-span.y)-maxf(0.,b.y-foot.y+span.y)
+		if absf(rise)>.002: slope+=edge*(.5*rise/edge.length_squared())
+	var up=(Vector3.UP-slope.limit_length(1.)).normalized()
+	return Basis(Quaternion(Vector3.UP,up))*landing.basis
+
+# Work only from the replicated anchor, never the local player's capsule
+# or the interpolated carton. A map can receive its first snapshot before
+# its static bodies join the physics space; allow one deferred retry.
+func floor_pose(c,parcel: Node3D,at: Vector3,cargo: Dictionary) -> Transform3D:
+	var yaw=float(cargo.get("yaw",0.))
+	var same=at==drop_anchor and yaw==drop_yaw
+	if same and (retry_floor<0 or Engine.get_physics_frames()<retry_floor): return landing
+	drop_anchor=at; drop_yaw=yaw; retry_floor=-1
+	landing=Transform3D(Basis(Vector3.UP,yaw),at)
+	approach=at-Vector3.UP*Carton.HEIGHT
+	var hit=drop_floor(c,approach+c.ORIGIN)
+	# An orphaned first collection can predate the first carried tick.
+	# resume_story_cargo lowered a feet (not hand) anchor by .55 m. Only
+	# check that narrow band at the counter; G always records a yaw.
+	if hit.is_empty() and not cargo.has("yaw") and c.targets.has("parcel_desk"):
+		var checkpoint=c.ORIGIN+at+Vector3.UP*.55
+		if checkpoint.distance_squared_to(c.targets.parcel_desk.global_position)<4.6*4.6:
+			hit=Ground.floor_hit(c,checkpoint,.06,.06)
+	if hit.is_empty():
+		if not same: retry_floor=Engine.get_physics_frames()+2
+		return landing
+	var foot: Vector3=hit.position
+	approach.y=foot.y-c.ORIGIN.y
+	var shell=parcel.get_node("SealedCarton") as MeshInstance3D
+	var bounds=shell.transform*shell.get_aabb()
+	var half=bounds.size*.5
+	landing.basis=supported_basis(c,foot,hit.normal,half)
+	# Keep XZ fixed. The bottom tape extends below the nominal paper
+	# height; its perpendicular distance to the plane is h * normal.y.
+	var height=-bounds.position.y/landing.basis.y.y
+	var lift=0.
+	for x in [-half.x,0.,half.x]:
+		for z in [-half.z,0.,half.z]:
+			if x==0. and z==0.: continue
+			var sole=foot+Vector3.UP*height+landing.basis*Vector3(x,bounds.position.y,z)
+			var surface=Ground.floor_at(c,sole,.18,.20)
+			if surface.is_finite(): lift=maxf(lift,surface.y-sole.y)
+	landing.origin.y=approach.y+height+lift
+	return landing
 
 # The pickup area and navigation goal are already at the accepted landing.
 # Move only the original carton. Keep the pan's existing hand-off distinct

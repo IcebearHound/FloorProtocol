@@ -2377,22 +2377,23 @@ func update_visuals(delta: float):
 		var at=Vector3(cargo.position[0],cargo.position[1],cargo.position[2])
 		var owner=c.game.players.get(int(cargo.holder))
 		var stored=cargo.get("stored",false)
+		var dropped=int(cargo.holder)==0 and not stored
 		parcel.visible=not is_instance_valid(owner) or owner.inventory.equipped=="parcel"
 		if is_instance_valid(owner):
 			parcel.transform=Grip.carry_pose(owner)
 			at=parcel.position
 			dispatch.handoff(parcel,owner,c)
+		elif dropped:
+			parcel.transform=dispatch.floor_pose(c,parcel,at,cargo)
+			at=parcel.position
+			moving_parcel.set_meta("approach",dispatch.approach)
 		else:
 			if stored: at=station_target("parcel_shelf").global_position-c.ORIGIN
 			parcel.position=at
 			parcel.rotation=Vector3(0,-.054 if stored else float(cargo.get("yaw",0.)),0)
 		moving_parcel.position=at
-		var dropped=int(cargo.holder)==0 and not cargo.get("stored",false)
 		moving_parcel.collision_layer=4 if dropped else 0
 		dispatch.floor_transfer(c,parcel,cargo,delta)
-		# A dropped package is 15 cm above the floor, not at a standing
-		# interaction height. Project the navigation goal onto the same level.
-		if dropped: moving_parcel.set_meta("approach",at-Vector3.UP*.15)
 
 func speaker(event: String) -> String:
 	if event=="D1-01": return "周师傅 · 103"
