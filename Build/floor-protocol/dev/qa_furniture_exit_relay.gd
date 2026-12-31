@@ -52,6 +52,7 @@ func play_scene():
 	check(g.trail_revision==revision+1 and g.position.distance_to(landed)<.05 and c.residential_space.clear_position(c,g.position),"no repeated move or stale packet snapback")
 	check(game.players[1].position.distance_to(spot)<.1,"guest cannot move the host")
 	if not await join_at("street"):return
+	if not await boundary_recovery(g):return
 	# The facility uses Game snapshots rather than street motion trails.
 	if host:
 		g.remove_meta("unstuck_until")
@@ -68,3 +69,29 @@ func play_scene():
 	await step(40)
 	check(g.position.distance_to(landed)<.05 and g.grounded,"facility recovery remains on the ground")
 	await join_at("done")
+
+func boundary_recovery(g) -> bool:
+	var below=c.Layout.home_point(c,"Visitor")
+	below.y=c.ORIGIN.y+c.residential_space.bounds(c).position.y-1.
+	var anchor=c.boundary.nearest(below)
+	var revision=g.trail_revision
+	var before=g.position
+	if host:
+		p.position=below; p.jump_buffer=.08; p.motion_guard.air_since=0.
+		c.boundary.tick()
+		if not check(p.position.distance_to(anchor)<.01 and p.jump_buffer==0. and p.motion_guard.air_since<0.,"host returns to a free anchor without jumping again"):return false
+		await step(8)
+	if not await join_at("edge"):return false
+	if host:
+		g.position=below; g.jump_buffer=.08; g.motion_guard.air_since=0.
+		g.motion_guard.travel_credit=.1; g.campaign_pose_history.append(below)
+		c.boundary.tick()
+		if not check(g.trail_revision==revision+1 and g.jump_buffer==0. and g.motion_guard.travel_credit==0. and g.campaign_pose_history.is_empty(),"guest fall retires the previous walk before the next packet"):return false
+	if not await wait_for(func():return g.trail_revision==revision+1 and g.position.distance_to(anchor)<1.55,"guest receives the same boundary recovery",8.):return false
+	var landed=g.position
+	if not host:
+		c._pose.rpc_id(1,c.session_clock_epoch,revision,before,g.yaw,g.pitch,g.flashlight,g.crouching,PackedVector3Array(),Engine.get_physics_frames())
+	await step(40)
+	if not check(g.position.distance_to(anchor)>.54 and absf(g.position.y-anchor.y)<.2 and c.residential_space.clear_position(c,g.position),"second arrival is beside the host on the same landing"):return false
+	if not check(g.trail_revision==revision+1 and g.position.distance_to(landed)<.08 and game.players[1].position.distance_to(anchor)<.08,"late pre-fall pose causes neither rollback nor a second correction"):return false
+	return await join_at("returned")

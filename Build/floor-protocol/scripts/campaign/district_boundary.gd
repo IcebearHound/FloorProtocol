@@ -71,8 +71,12 @@ func nearest(pos: Vector3) -> Vector3:
 		if d<distance: best=at; distance=d
 	return best
 func return_player(p):
-	var safe=nearest(p.position); p.position=safe; p.target_pos=safe; p.last_safe=safe; p.velocity=Vector3.ZERO; p.motion_guard.air_since=-1
-	if not p.local and not c.game.practice: c._boundary_return.rpc_id(p.peer_id,safe)
+	var safe=preload("res://scripts/campaign/walking_recovery.gd").beside_party(c,p,nearest(p.position))
+	preload("res://scripts/player_motion_guard.gd").place(p,safe,p.yaw)
+	if not p.local and not c.game.practice:
+		# Retire pre-fall packets on both peers, just like a moving leaf.
+		p.trail_revision+=1
+		c._door_unstuck.rpc_id(p.peer_id,c.session_clock_epoch,p.trail_revision,p.position)
 	c.send_message(p.peer_id,"已返回最近安全点。请沿槐荫里路继续探索。")
 func tick():
 	if not is_instance_valid(warning): return
