@@ -3,7 +3,7 @@ extends "res://scripts/campaign/night_cast.gd"
 ## Each scene is local to its passenger or to the current spectator.
 var root: Node3D
 var bulbs=[]
-var doors=[]
+var cabin
 var locked: Node3D
 var finder: SpotLight3D
 var stack_tags=[]
@@ -123,16 +123,16 @@ func depot(end: float):
 	finder=Masks.cone(root,Vector3(-1.72,3.571,.162),Vector3(0,1.1,-2.78),Color("ffc481"),3.219,8.08,53.)
 
 func platform(clinic: String,sign: Dictionary,returning:=false):
-	piece("threshold",root)
 	piece("platform",root)
+	# The original car has a sloped return above each door. The long
+	# bays between them already carry the Four Crossings advertisements.
+	var header=Print.board(root,Vector3(0,2.755,-1.059),Vector2(2.087,.276),Print.Board.TURNBACK if returning else Print.Board.ARRIVAL,.83)
+	header.rotation.x=PI*.25
 	for side in [-1,1]:
-		var leaf=piece("turn_door" if returning else "door",root,Vector3(.534*side,0,-1.573))
-		doors.append(leaf)
-		Print.board(root,Vector3(2.296*side,2.471,-1.432),Vector2(1.725,.171),Print.Board.GAP)
+		Print.board(root,Vector3(6.94*side,2.755,-1.059),Vector2(1.725,.171),Print.Board.GAP).rotation.x=PI*.25
 		Print.Press.number(root,Vector3(side*3.51,2.014,-5.258),Vector2(.494,.292),6,Basis.IDENTITY,.45)
 		var tint=Color(Masks.LIGHT[clinic])
 		light(root,Vector3(2.734*side,1.991,-3.452),tint.lightened(.22),1.471,4.375)
-	Print.board(root,Vector3(0,2.675,-1.329),Vector2(2.087,.276),Print.Board.TURNBACK if returning else Print.Board.ARRIVAL,.83)
 	Print.board(root,Vector3(0,2.637,-6.284),Vector2(1.505,.197),Print.Board.RAILWAY,.52)
 	if returning:
 		Print.siding(root,Vector3(0,2.072,-6.215),clinic)
@@ -142,7 +142,6 @@ func platform(clinic: String,sign: Dictionary,returning:=false):
 		for i in int(sign.count):
 			var x=(float(i)-float(sign.count-1)*.5)*.731
 			piece("roundel" if sign.round else "delta",root,Vector3(x,1.226,-6.166))
-	light(root,Vector3(0,2.573,.254),Color("a8c8bc"),1.368,3.986)
 	light(root,Vector3(0,2.549,-5.767),Color("cadbc5"),1.133,3.871)
 	light(root,Vector3(.18,3.207,-10.121),Color("ffc779"),3.992,8.107)
 	Masks.cone(root,Vector3(1.497,4.031,-4.276),Vector3(-.461,0,-4.841),Color("c2e6d5"),4.292,7.61,59.)

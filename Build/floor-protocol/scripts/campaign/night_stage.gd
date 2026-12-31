@@ -299,7 +299,7 @@ func tick(j: Dictionary,row: Dictionary,r: Dictionary,t: float,dt: float):
 		"print": expose(row,r,t,dt)
 		"stop":
 			var travel=1.-smoothstep(.04,.63,t) if row.phase=="leaving" else smoothstep(.16,Line.OPEN,t)
-			door_travel(travel)
+			cabin.slide(travel)
 			for i in curtains.size():
 				curtains[i].rotation.y=(1-2*i)*(.369+.137*sin(t*.743+i))
 			if room_glint: room_glint.light_energy=1.17+.66*cos(t*2.516)

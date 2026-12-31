@@ -2,6 +2,7 @@ extends "res://scripts/campaign/breath_lens.gd"
 ## This optical stage also renders a live teammate's journey. Select a
 ## passenger before choosing their room; never show a spectator's own seat.
 const Stage=preload("res://scripts/campaign/night_stage.gd")
+const Carriage=preload("res://scripts/campaign/night_carriage.gd")
 const Cue=preload("res://scripts/campaign/night_guide.gd")
 const Cut=preload("res://scripts/campaign/night_cut.gd")
 const Line=preload("res://scripts/campaign/night_junction.gd")
@@ -11,6 +12,7 @@ const Clinch=preload("res://scripts/campaign/night_clinch.gd")
 var clinch: Clinch
 var store=preload("res://scripts/campaign/night_forge.gd").new()
 var stage
+var cabin: Carriage
 var film
 var guide
 var key=""
@@ -53,6 +55,13 @@ func change(route,token: String,j: Dictionary,row: Dictionary,r: Dictionary,id: 
 	stage=Stage.new()
 	stage.store=store
 	set_root.add_child(stage)
+	var aboard=code in ["stop","snatch","witness","call","reverse"]
+	if aboard and not cabin:
+		cabin=Carriage.new()
+		set_root.add_child(cabin)
+		cabin.install(route.e)
+	if cabin: cabin.visible=aboard
+	stage.cabin=cabin
 	stage.build(eye,"gate" if code=="film" else code,r,j,row,token,route)
 	clinch=null
 	if code in Trial.HIT:
@@ -105,7 +114,8 @@ func passage_camera(bob: bool,t: float) -> float:
 				eye.rotation=Vector3(-.057+.116*reach+.212*drag,.03*impact,-.143*impact)
 				eye.fov=lerpf(eye.fov,67.,reach)
 			else:
-				eye.position=Vector3(.652,1.601,.682+.09*impact)
+				# Look between the two B10 stanchions, not through the right one.
+				eye.position=Vector3(.36,1.601,.52+.09*impact)
 				eye.rotation=Vector3(-.127+.072*drag,.413-.262*drag,.057*impact)
 			return smoothstep(3.179,Line.GRAB,t)
 		"call","reverse":
@@ -183,6 +193,11 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 	var id=token+"-"+str(int(row.serial))
 	var code=row.phase if r.is_empty() else r.kind
 	if code=="leaving": code="stop"
+	if code=="stop":
+		var footpoint=Trial.vestibule(Trial.point(row))
+		if footpoint!=Trial.point(row):
+			row=row.duplicate()
+			Trial.place(row,footpoint)
 	if not j.film.is_empty():
 		id="film-"+str(int(j.film.serial))
 		code="film"

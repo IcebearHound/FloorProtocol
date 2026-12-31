@@ -28,6 +28,60 @@ var data={}
 var member_tokens={1:"A"}
 var local=true
 var hits=0
+var e
+
+# Assemble B10 with the production boarding cut, doors and upholstery.
+# Only the off-camera desk, inventory and interaction targets are fixtures.
+class Depot extends RefCounted:
+	const Assets=preload("res://scripts/campaign/five_day_assets.gd")
+	const ORIGIN=Vector3.ZERO
+	var preparation={"reserve":{"documents":{}}}
+	var clinic={"medical_card":{"record_label":null}}
+	var false_platform={"train":[]}
+	var targets={}
+	var map=Node3D.new()
+
+	func anchor(key: String,_label: String,at: Vector3,_approach: Vector3):
+		var target=Area3D.new()
+		var collision=CollisionShape3D.new()
+		collision.shape=BoxShape3D.new()
+		target.add_child(collision)
+		map.add_child(target)
+		target.position=at
+		targets[key]=target
+
+	func fit_doors(_axis: float): pass
+
+	func prepare(parent: Node):
+		parent.add_child(map)
+		map.hide()
+		var below=Node3D.new()
+		below.name="Underground"
+		map.add_child(below)
+		var station=load("res://huaiyin_v6/map/prefabs/metro_connected.tscn").instantiate()
+		station.name="B10"
+		station.transform=Transform3D(Basis(Vector3.UP,PI*.5),Vector3(17.873428,-11.47328,79.89))
+		below.add_child(station)
+		false_platform.architecture=self
+		var shell=station.get_node("subway_car")
+		var box=(shell.global_transform*shell.get_aabb()).grow(.08)
+		for part in station.get_children():
+			if not part is MeshInstance3D or str(part.name).begins_with("St"): continue
+			if box.has_point((part.global_transform*part.get_aabb()).get_center()):
+				false_platform.train.append({"node":part,"visible":true,"layers":{}})
+		var car=preload("res://scripts/campaign/five_day_evacuation.gd").new()
+		car.c=self
+		car._world=weakref(self)
+		car.props=map
+		car.build_train()
+		false_platform.erase("architecture")
+		var fixtures=preload("res://scripts/campaign/line_fittings.gd").pendants(car.train_frame,car.windows.loops.position,car.pa_speaker)
+		var lights=preload("res://scripts/campaign/field_hardware.gd").new()
+		for pair in fixtures: lights.light(pair,Vector3(0,-.198,0),Color("c4e3d7"),.78,3.92)
+		lights.free()
+		car.train_frame.position.x=car.Departure.DISTANCE
+		car.windows.glass.set_shader_parameter("metres",car.Departure.DISTANCE)
+		return car
 
 func _initialize():
 	c=self; game=self; sound=self; vitals=self; view=self
@@ -103,12 +157,45 @@ func run():
 			await shot("ward-floor",true)
 			downed=false
 		Line.leave(j,"A")
+	e=Depot.new().prepare(root)
 	var actual=0
+	var cabin
 	for i in 6:
 		var place=Line.stop(j,i)
 		if place==Line.SAFE: actual=i
 		Line.start(j,"A",i,"stop")
 		await shot("stop-"+place)
+		if i==0:
+			cabin=lens.cabin
+			assert(cabin.leaves.size()==2 and cabin.lamp.emission_enabled)
+			assert(cabin.lamp!=e.keepsake.lamp and not e.keepsake.lamp.emission_enabled)
+			assert(cabin.find_children("*","CollisionObject3D",true,false).is_empty())
+			assert(cabin.find_children("*","AudioStreamPlayer3D",true,false).is_empty())
+			assert(cabin.glass!=e.windows.glass and cabin.glass.get_shader_parameter("island"))
+			assert(e.windows.glass.get_shader_parameter("metres")==e.Departure.DISTANCE)
+			for key in ["subway_car","seats","Railing_V_004","Glass_002","RedUmbrella","StrapsAndRails","FourCrossings","TubeLight2"]:
+				var source=e.train_frame.get_node(key)
+				var skin=cabin.get_node(key)
+				assert(source.mesh==skin.mesh and source.transform==skin.transform)
+			assert(cabin.get_node("GrabLoops").multimesh==e.windows.loops.multimesh)
+			assert(cabin.get_node("BoardingDoorLens").get_active_material(0)==cabin.lamp)
+			var centre=cabin.get_node("GrabLoops").global_position
+			assert(cabin.glass.get_shader_parameter("origin").is_equal_approx(centre))
+			assert(absf(centre.x)<.01 and absf(centre.z-.236)<.01)
+			for side in [-1,1]:
+				j.people.A.yaw=side*PI*.5
+				await shot("stop-aisle-"+str(side))
+			j.people.A.yaw=0.
+			j.people.A.phase="leaving"
+			await shot("stop-closing",false,false,.64)
+			assert(not cabin.lamp.emission_enabled)
+			for leaf in cabin.leaves: assert(leaf.node.position.is_equal_approx(leaf.closed))
+		assert(lens.cabin==cabin and cabin.is_visible_in_tree())
+		for leaf in e.train_doors:
+			if not leaf.boarding: continue
+			var skin=cabin.get_node(str(leaf.node.name))
+			assert(leaf.node.position==leaf.closed)
+			assert(skin.position.is_equal_approx(e.leaf_position(leaf,0. if i==0 else 1.)))
 	# Cover both angles and both positions on the shutter. Use a fresh
 	# serial for every set, and the same serial while a motor is running.
 	Line.leave(j,"A")
@@ -123,9 +210,11 @@ func run():
 	Line.start(j,"A",turn.cue,"reverse")
 	await shot("moving-back",false,false,2.2)
 	await shot("siding",false,false,4.861)
+	assert(lens.cabin==cabin and cabin.lamp.emission_enabled)
 	turn.state="locked"
 	Line.at_lock(j,"A")
 	await shot("latch")
+	assert(not cabin.is_visible_in_tree())
 	turn.opened_by="A"
 	turn.state="released"; turn.lift=.682
 	await shot("latch-lifting")
@@ -140,6 +229,7 @@ func run():
 		j.film.t=t
 		await shot("film-%04d"%roundi(t*100))
 	print("PASS NIGHT_VIEWS shots=",shots)
+	e.props.queue_free()
 	lens.queue_free()
 	await process_frame
 	quit()

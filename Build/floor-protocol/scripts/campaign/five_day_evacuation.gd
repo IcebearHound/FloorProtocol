@@ -144,6 +144,9 @@ func fitting(parent: Node3D,at: Vector3,dimensions: Vector3,material: Material):
 	part.mesh.size=dimensions; part.material_override=material
 	parent.add_child(part); part.position=at
 
+func leaf_position(leaf: Dictionary,opening: float) -> Vector3:
+	return leaf.closed+Vector3(leaf.side*.74*opening if leaf.boarding else 0.0,0,0)
+
 func build_train():
 	train_frame=Node3D.new(); train_frame.name="MovingNativeTrain"; props.add_child(train_frame); train_parts=[]; last_offset=0.0; transit_masks={}
 	train_source=c.map.get_node("Underground/B10/subway_car")
@@ -594,7 +597,7 @@ func visuals(delta: float=0):
 	elif not c.paused: door_open=move_toward(door_open,opening,maxf(0,delta)*1.25)
 	if visible: keepsake.sync(float(s.get("ride_seconds",0.)),door_open)
 	for leaf in train_doors:
-		var door_position=leaf.closed+Vector3(leaf.side*.74*door_open if leaf.boarding else 0.0,0,0)
+		var door_position=leaf_position(leaf,door_open)
 		if leaf.node.position!=door_position: leaf.node.position=door_position
 		for body in leaf.bodies: layers[body]=1 if visible and not leaf.boarding else 0
 	train_copy.visible=visible

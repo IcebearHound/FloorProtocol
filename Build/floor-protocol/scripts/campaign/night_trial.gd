@@ -8,6 +8,10 @@ const CROSSING=5.24
 const LIT_RADIUS=1.32
 const RUN=4.45
 const WALK=2.78
+# From the centre poles to the front edge of B10's benches; leave
+# shoulder room on either side of the 1.36 m cut in the actual shell.
+const AISLE_END=.52
+const EXIT_HALF=.45
 const LENGTH={"hooks":16.,"veil":24.,"flood":19.,"ward":19.,"kiln":23.,"claim":19.,"switch":24.,"print":21.}
 const WIDTH={"hooks":1.63,"veil":1.63,"flood":1.63,"ward":2.05,"kiln":3.45,"claim":3.54,"switch":3.04,"print":2.68}
 const LANES=[-1.12,0.,1.12]
@@ -28,6 +32,13 @@ static func caught(p: Dictionary) -> bool:
 static func point(p: Dictionary) -> Vector2: return Vector2(p.x,p.d)
 static func place(p: Dictionary,at: Vector2):
 	p.x=at.x; p.d=at.y
+
+# Also project older stop saves out of the benches before the first input.
+static func vestibule(at: Vector2) -> Vector2:
+	at.x=clampf(at.x,-2.84,2.84)
+	at.y=clampf(at.y,0.,2.36 if absf(at.x)<=EXIT_HALF else AISLE_END)
+	return at
+
 static func view(p: Dictionary) -> Vector2: return Vector2.UP.rotated(float(p.yaw)+PI)
 static func gap(room: Dictionary,i: int) -> float:
 	return LANES[GAPS[int(room.variant)][i]]
@@ -91,7 +102,9 @@ static func move(p: Dictionary,room: Dictionary,stick: Vector2,sprint: bool,dt: 
 	if p.phase=="stop" and p.age<Line.OPEN: return false
 	var dir=Vector2(stick.x,-stick.y).limit_length(1.).rotated(p.yaw)
 	var speed=RUN if sprint else WALK
-	var a=point(p); var b=a+dir*dt*speed
+	var a=point(p)
+	if p.phase=="stop": a=vestibule(a)
+	var b=a+dir*dt*speed
 	if p.phase=="lock":
 		# A divider separates the prisoner and rescue crew all the way to
 		# the moving shutter. Both lanes feed the same blue-lit exit.
@@ -104,13 +117,13 @@ static func move(p: Dictionary,room: Dictionary,stick: Vector2,sprint: bool,dt: 
 		if b.y>7.38 and absf(b.x)>1.03:
 			if a.y>7.38: b.x=clampf(b.x,-1.03,1.03)
 			else: b.y=7.38
-	elif p.phase in ["stop","gate"]:
-		b.y=clampf(b.y,-.42,2.36 if p.phase=="stop" else 8.4)
+	elif p.phase=="stop":
+		if a.y>AISLE_END: b.x=clampf(b.x,-EXIT_HALF,EXIT_HALF)
+		b=vestibule(b)
+	elif p.phase=="gate":
+		b.y=clampf(b.y,-.42,8.4)
 		b.x=clampf(b.x,-2.84,2.84)
-		if p.phase=="stop" and b.y>1.13 and absf(b.x)>.83:
-			if a.y>1.13: b.x=clampf(b.x,-.83,.83)
-			else: b.y=1.13
-		if p.phase=="gate" and b.y>6.5: b.x=clampf(b.x,-.95,.95)
+		if b.y>6.5: b.x=clampf(b.x,-.95,.95)
 	else:
 		var k=room.kind
 		b.y=clampf(b.y,-.45,LENGTH[k]+.12)

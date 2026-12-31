@@ -12,6 +12,7 @@ uniform vec3 origin;
 uniform float metres;
 uniform float seconds;
 uniform bool open_track = false;
+uniform bool island = false;
 uniform float portal;
 uniform vec3 outer_lamp;
 uniform vec3 ledge_lamp;
@@ -29,6 +30,12 @@ void vertex() {
 	vec3 centre = origin + vec3(metres, 0., 0.);
 	point = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz - centre;
 	eye = CAMERA_POSITION_WORLD - centre;
+	// In the passenger viewport the boarding side faces -Z. Restore car
+	// coordinates for the rain, lamp reflections and surviving handprint.
+	if (island) {
+		point.xz = -point.xz;
+		eye.xz = -eye.xz;
+	}
 }
 
 vec3 decode_light(vec3 rgb) {
@@ -76,7 +83,7 @@ void fragment() {
 	float shade = smoothstep(-1.82, 2.64, depth);
 	float opacity = 1.;
 	vec3 col = vec3(0.);
-	if (open_track) {
+	if (open_track || (island && !end && point.z > 0.)) {
 		// B10 is continuous from the glazed platform to the last ring.
 		// Let its actual lights, pillars and wall openings occlude each
 		// other through the side AND end windows. No screen texture copy.
@@ -84,7 +91,7 @@ void fragment() {
 			opacity = .16 + .19*mist + .31*fresnel + .065*shade + .12*bead;
 			opacity += .16*(1.-cabin_light);
 			opacity = min(.87,opacity);
-			if (!end) col = scattered_light(slope,bend,bead);
+			if (open_track && !end) col = scattered_light(slope,bend,bead);
 		} else {
 			// The last two bands of the platform canopy slip off the
 			// departing car. The passengers stay silhouettes behind them.
@@ -95,7 +102,7 @@ void fragment() {
 			col = vec3(.061,.114,.108)*strip*lengthwise*(1.-shade);
 		}
 	} else {
-		// Only the compact layout needs a painted passage.
+		// Compact passage, or the far side of the island without a 3D track.
 		float offset = end ? sign(point.x)*point.z : point.x;
 		float track = (metres + offset) * (end ? .36 : 1.);
 		if (!inward) {

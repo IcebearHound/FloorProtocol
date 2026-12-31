@@ -33,15 +33,12 @@ func abduction(where: String,sign: Dictionary,actor: Node3D):
 	light(inspector,Vector3(.524,1.383,.127),Color("ff5437"),1.14,1.936)
 	warning_lamp=light(root,Vector3(-.177,2.137,-.413),Color("ff5027"),.43,3.841)
 
-func door_travel(amount: float):
-	for i in doors.size(): doors[i].position.x=(i*2-1)*(.534+amount*1.074)
-
 func seize(t: float):
 	var reach=smoothstep(.68,1.587,t)
 	var hit=smoothstep(1.426,1.68,t)
 	var drag=smoothstep(1.736,3.153,t)
 	var retreat=3.371*drag
-	door_travel(smoothstep(.053,.812,t)*(1.-smoothstep(2.77,3.37,t)))
+	cabin.slide(smoothstep(.053,.812,t)*(1.-smoothstep(2.77,3.37,t)))
 	inspector.position=Vector3(-.127*sin(t*4.3)*(1.-reach),.036*sin(11.*t)*(1.-hit),-4.721+reach*3.452-retreat)
 	mask.rotation=Vector3(.058+.186*drag,.018+.221*(1.-reach),.192-.357*drag+.047*sin(6.7*t))
 	for i in grips.size():
@@ -65,7 +62,7 @@ func journey_back(t: float):
 	var travel=smoothstep(.076,4.241,t)*56.
 	passing.position.x=travel
 	passing.visible=travel<55.
-	door_travel(smoothstep(4.034,4.863,t))
+	cabin.slide(smoothstep(4.034,4.863,t))
 	warning_lamp.position.x=fposmod(travel+4.71,8.)-4.
 	warning_lamp.light_energy=1.63*(1.-smoothstep(3.92,4.611,t))
 

@@ -35,6 +35,7 @@ func _initialize():
 			check((Line.sign_at(plan,stop)==ticket)==(stop==Line.SAFE),"one matching platform with visible clues")
 		check(kinds.size()==6,"five different traps, one exit")
 	check(variants.size()==3,"the true station is not a fixed ordinal")
+	boarding_gap()
 	for kind in Line.CARS+Line.STATIONS:
 		exercise(kind)
 		for n in 6:
@@ -49,6 +50,20 @@ func _initialize():
 	crew()
 	print("NIGHT_JUNCTION checks=",count," failures=",failed)
 	quit(0 if failed.is_empty() else 1)
+
+func boarding_gap():
+	var a=Line.start(Line.make(0),"A",0,"stop")
+	Trial.move(a,{},Vector2.UP,true,.1)
+	check(a.d==0.,"no early exit before doors have opened")
+	a.age=Line.OPEN
+	for side in [-1,1]:
+		Trial.place(a,Vector2(2.*side,0.))
+		for i in 20: Trial.move(a,{},Vector2.UP,true,.04)
+		check(a.d<=Trial.AISLE_END,"stop before B10 seats")
+		Trial.place(a,Vector2(.44*side,.61))
+		for i in 12: Trial.move(a,{},Vector2(side,-1.),true,.04)
+		check(absf(a.x)<=Trial.EXIT_HALF and a.d>2.,"slide along the jamb and walk off")
+	check(Trial.vestibule(Vector2(1.2,1.1)).y<=Trial.AISLE_END,"restore a stop saved against the old wall")
 
 func exercise(kind: String):
 	var j=Line.make(29)
