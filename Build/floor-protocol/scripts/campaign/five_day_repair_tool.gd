@@ -134,6 +134,8 @@ func hint(key: String) -> String:
 	if w==null: return ""
 	if w.c.public.five_day.event!="D1-01": return ""
 	if key==WORKER and w.c.public.five_day.world.get("repair_tool",{}).get("mode","")=="packed":
+		if not Physical.loose(w.c.public,w.c.game.local_player.peer_id,"repair_pliers").is_empty():
+			return "电线钳在地上 · 按 E 捡回自己的那把"
 		return "[ E ] 递给周师傅" if w.c.game.local_player.inventory.equipped=="repair_pliers" else "[ E ] 拿出电线钳"
 	return ""
 

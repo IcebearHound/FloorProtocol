@@ -1,5 +1,5 @@
 extends "res://dev/qa_story_persistence.gd"
-## D1 shop prerequisites are fixtures. Real E closes real front leaf; not D1 playthrough.
+## D1 repair and shop prerequisites are fixtures. Actual door travel and household outcomes.
 class ReviewPointer extends "res://scripts/pointer_policy.gd":
 	func gameplay(): return true
 	func owns_focus(): return true
@@ -16,6 +16,43 @@ func ordinary_e():
 	for pressed in [true,false]:
 		var event=InputEventKey.new(); event.keycode=KEY_E; event.physical_keycode=KEY_E; event.pressed=pressed
 		game._input(event)
+func repair_passage():
+	await fixture("D1-01",["wifi_check","data_pack","repair_sms","ask","slip","callback","admit"])
+	var w=c.five_day
+	var f=c.model.data.five_day
+	var worker=w.actors.repair
+	worker.global_position=c.Layout.home_point(c,"Visitor")
+	var state=f.world.actors.repair
+	state.position=[worker.position.x,worker.position.y,worker.position.z]
+	state.phase="entering"
+	for direction in ["entering","leaving"]:
+		await at("home_door")
+		if direction=="leaving":
+			c.door_action(1,"home_door")
+			check(not c.model.flag("home_door_open"),"a resident may still close up during the repair")
+			f.done.pliers=true; f.done.network=true; f.branches.network_repaired=true
+			state.phase=direction; state.door_leg=0
+		else: w.set_door("home_door",false)
+		publish(); c.update_doors(10); await frames()
+		var before=worker.global_position
+		w.move_actors(1./60.)
+		check(worker.global_position.is_equal_approx(before) and c.direct_goal().contains("打开前门"),direction+": closed leaf pauses the worker and points back to the entrance")
+		c.door_action(1,"home_door")
+		check(c.model.flag("home_door_open") and w.hint("home_door").contains("让开门口"),direction+": native opening restores passage")
+		c.door_action(1,"home_door")
+		check(c.model.flag("home_door_open"),direction+": another tap cannot close the door on the worker")
+		await at("kitchen_charge")
+		for i in 900:
+			c.update_doors(1./60.); w.move_actors(1./60.)
+			if state.phase!=direction: break
+			await physics_frame
+		var expected="repairing" if direction=="entering" else "left"
+		check(state.phase==expected,direction+": worker crosses the real doorway to "+expected)
+		if state.phase!=expected: return
+	await at("home_door")
+	c.door_action(1,"home_door")
+	await motion(120)
+	check(f.event=="D1-02" and w.interaction.closed("home_door"),"closing after departure unlocks the parcel errand")
 func run():
 	output=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if output.is_empty(): output="res://qa"
@@ -27,6 +64,7 @@ func run():
 	game.set_process(false); game.set_physics_process(false); game.set_process_input(false); game.set_process_unhandled_input(false)
 	c.set_process(false); c.social.set_process(false); game.pointer=ReviewPointer.new(); game.pointer.game=game; game.pointer.focused=true
 	p=game.local_player; p.set_physics_process(false); p.set_process_input(false); p.set_process_unhandled_input(false); root.gui_disable_input=true
+	await repair_passage()
 	await fixture("D1-05"); var f=c.model.data.five_day; var w=c.five_day
 	for task in ["map","flashlight","bag","receipt","refuse","paper_map"]: f.done[task]=true
 	f.history=["D1-01"]; c.model.data.supplies["flashlight"]=1; publish()
@@ -61,11 +99,13 @@ func run():
 	check(not c.model.flag("home_door_open") and not w.interaction.closed("home_door"),"ordinary E requests close but moving leaf is not yet closed")
 	await motion(1)
 	check(not f.done.has("store"),"unfinished real door animation cannot complete return")
+	await at("kitchen_charge")
+	check(c.residential_space.inside_home(c,p.global_position) and not c.Reach.accessible(p,c.targets.home_door),"resident walks away from the handle while the door settles")
 	await motion(180)
 	check(w.interaction.closed("home_door") and f.done.has("store"),"real completed E closure naturally finishes return outcome")
 	check(f.event=="D1-05" and not f.done.has("rest"),"scene proof leaves first-day rest and progression uncompleted")
 	await reload_state("D1 physical home return")
 	check(c.model.data.five_day.done.has("store") and w.interaction.closed("home_door") and int(c.model.data.supplies.get("flashlight",0))==1,"disk restore retains return completion, flashlight and closed front leaf")
-	FileAccess.open(output.path_join("persistence-home-return.json"),FileAccess.WRITE).store_string(JSON.stringify({"scope":"D1 shop prerequisite fixtures; real ordinary E, authoritative all-inside/inventory guards, actual leaf animation and disk restore; not first-day playthrough","checks":checks,"failures":failures},"\t"))
+	FileAccess.open(output.path_join("persistence-home-return.json"),FileAccess.WRITE).store_string(JSON.stringify({"scope":"D1 repair and shop fixtures; real worker passage, ordinary E, authoritative all-inside/inventory guards, actual leaf animation and disk restore; not first-day playthrough","checks":checks,"failures":failures},"\t"))
 	print("STORY_HOME_RETURN checks=",checks.size()," failures=",failures.size())
 	c.stop(); game.queue_free(); await frames(); quit(0 if failures.is_empty() else 1)

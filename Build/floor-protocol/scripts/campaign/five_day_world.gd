@@ -488,6 +488,7 @@ func narrative_station(key: String) -> bool:
 	return key.begins_with("five_") or key in ["phone","visitor","parcel_desk","door_302","shop"] or key in laundry.BINDINGS.values()
 
 func owns(key: String) -> bool:
+	if key=="home_door" and not Rules.repair_passage(c.public).is_empty(): return true
 	if tv.available(key): return true
 	if key=="garden_door_left" and preparation.Plan.seated(c.public.five_day,key): return true
 	if enabled() and reinforcement.rear_photo_offered(c.public,key): return true
@@ -774,6 +775,9 @@ func operable_door(key: String) -> String:
 
 func door_hint(key: String) -> String:
 	var f=c.public.five_day
+	if key=="home_door" and f.event=="D1-01":
+		var passage=Rules.repair_passage(c.public)
+		if not passage.is_empty(): return passage if c.public.flags.get("home_door_open",false) else "[ E ] "+passage
 	if refuge.stopped(key):
 		return "[ 左键 ] 看猫眼" if key=="home_door" and c.near_peephole() else ""
 	if key=="home_door" and f.event=="D4-01" and not f.done.has("open"):
@@ -1486,6 +1490,11 @@ func door_intercept(id: int,key: String) -> bool:
 	if enabled() and hospital.door_intercept(id,key): return true
 	if enabled() and clinic.door_intercept(id,key): return true
 	if not enabled(): return false
+	if key=="home_door" and c.model.flag("home_door_open"):
+		var passage=Rules.repair_passage(c.model.data)
+		if not passage.is_empty():
+			c.send_message(id,passage,"activity")
+			return true
 	var task=visitor_gate(c.model.data,key)
 	if task.is_empty(): return false
 	if task=="rejected": return true
@@ -1806,7 +1815,11 @@ func move_actors(delta: float):
 			body.travel_speed=1.35
 			if Space.active(c) and state.phase in ["entering","leaving"]:
 				var pivot=c.door_pivot("home_door")
-				if state.phase=="entering" and absf(pivot.rotation.y-(float(pivot.get_meta("closed_angle",0))+float(c.model.data.flags.get("home_door_angle",PI/2))))>.05:
+				# Wait on the safe side if the player closed up during work.
+				# An old closed angle of zero is not a completed opening.
+				var swing=float(c.model.data.flags.get("home_door_angle",pivot.get_meta("open_angle",PI*.52)))
+				if absf(swing)<.1: swing=PI*.52
+				if not c.model.flag("home_door_open") or absf(pivot.rotation.y-(float(pivot.get_meta("closed_angle",0))+swing))>.05:
 					body.moving=false
 					continue
 				# Explicit doorway legs cross the actual open leaf before asking

@@ -2937,6 +2937,8 @@ func direct_goal() -> String:
 				return "等同伴跑回家！"
 			return State.FiveDay.task_instruction(public,{},game.multiplayer.get_unique_id())
 		if public.five_day.event=="D1-01" and public.five_day.done.has("admit") and not public.five_day.done.has("pliers"):
+			var passage=State.FiveDay.repair_passage(public)
+			if not passage.is_empty(): return passage
 			var tool=public.five_day.get("world",{}).get("repair_tool",{})
 			if tool.get("mode","")!="repairing" and public.flags.get("cabinets",{}).get("cabinet_housea_side",{}).get("open",false) and is_instance_valid(game.local_player):
 				if game.local_player.inventory.equipped=="repair_pliers": return "把电线钳递给周师傅"

@@ -17,9 +17,11 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			"D4-04": return ["保持楼下警报开启","手印往中间挪了。\n白环缩进金圈时按 E。"]
 	match f.event:
 		"D1-01":
-			if d.has("network"): return ["送周师傅离开","网络恢复了，前门还开着。"]
+			if d.has("network"): return ["送周师傅离开","网络恢复了。等他走远再关门。"]
 			if d.has("pliers"): return ["确认网络恢复","接头换好了，得试试能否上网。"]
 			if d.has("admit"):
+				if f.get("world",{}).get("actors",{}).get("repair",{}).get("phase","")=="entering":
+					return ["请周师傅进屋","工单对上了，他要去看弱电柜。"]
 				if f.get("world",{}).get("repair_tool",{}).get("requested",false):
 					return ["协助修网","接头的卡扣断了，\n周师傅得用电线钳换接头。"]
 				return ["协助修网","周师傅进屋了，\n得让他检查弱电柜里的线路。"]

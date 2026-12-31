@@ -584,6 +584,16 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 	if data.five_day.event=="D4-04" and task.id in Work.TRACES: return task.title
 	return ACTION_WORDS.get(str(data.five_day.event)+"/"+str(task.id),task.title)
 
+# The same real leaf can be shut during the repair or in an older save.
+# Ask for a close only after the worker has actually left.
+static func repair_passage(data: Dictionary) -> String:
+	var f=data.get("five_day",{})
+	if f.get("event","")!="D1-01": return ""
+	var phase=f.get("world",{}).get("actors",{}).get("repair",{}).get("phase","")
+	if phase not in ["entering","leaving"]: return ""
+	var direction="进屋" if phase=="entering" else "出去"
+	return ("让开门口，等周师傅" if data.get("flags",{}).get("home_door_open",false) else "打开前门，让周师傅")+direction
+
 static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> String:
 	if data.five_day.event=="D2-02" and task.id=="coat":
 		return preload("res://scripts/campaign/drum_rhythm.gd").instruction(data,peer)
@@ -641,6 +651,8 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 			if float(trip.get("ride_seconds",0))<preload("res://scripts/campaign/five_day_train_departure.gd").DURATION:
 				return "坐稳，收好伤情卡，等车停靠" if trip.get("card_return",{}).get("returned",false) else "坐稳，等伤情卡传回来"
 	if data.five_day.event=="D1-01":
+		var passage=repair_passage(data)
+		if not passage.is_empty(): return passage
 		match task.id:
 			"admit": return "核对尾号，再给周师傅开门"
 			"wifi_check": return "Tab 打开手机，检查住处的网络"
@@ -651,6 +663,8 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 				var opened=data.get("flags",{}).get("cabinets",{}).get("cabinet_housea_side",{}).get("open",false)
 				if tool.get("mode","")=="repairing":
 					return "周师傅正在换接头，保持柜门敞开" if opened else "打开弱电柜，让周师傅继续维修"
+				if peer>0 and not preload("res://scripts/campaign/physical_items.gd").loose(data,peer,"repair_pliers").is_empty():
+					return "先捡回你放下的电线钳"
 				return "把背包里的电线钳递给周师傅" if opened else "打开弱电柜，给周师傅留出维修位置"
 	return action_words(data,task)
 
@@ -669,6 +683,8 @@ static func platform_sealed(f: Dictionary) -> bool:
 # A player choosing to wait should be directed to the receiver, not the
 # handle whose primary input is to open it.
 static func guide_station(f: Dictionary,task: Dictionary) -> String:
+	if f.event=="D1-01" and task.get("id","")=="pliers" and f.get("world",{}).get("actors",{}).get("repair",{}).get("phase","")=="entering":
+		return "home_door"
 	if f.event=="D2-03":
 		if task.get("id","")=="rollcall": return Forecourt.WITNESSES[Forecourt.first_contact(f)]
 		if task.get("id","")=="isolate" and Forecourt.attendant(f): return "fuel_counter"
@@ -739,6 +755,9 @@ static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> Str
 	if f.event=="D3-01" and f.done.has("donate") and not f.done.has("place"):
 		var courier=f.get("world",{}).get("actors",{}).get("hospital_logistics",{})
 		if courier.get("phase","")=="backing_off": return "等他退到台阶外"
+	if data.get("physical_items",{}).get("members",{}).size()>1:
+		if f.event=="D1-05" and task.get("id","")=="store": return "带上手电，全员回屋，关好前门"
+		if f.event=="D3-01" and task.get("id","")=="close": return "全员回屋，关好前门再让他取箱"
 	if running_home(f):
 		var actor=f.get("world",{}).get("actors",{}).get("alley_figure",{})
 		if actor.get("phase","")=="pounding": return "别开门！"
