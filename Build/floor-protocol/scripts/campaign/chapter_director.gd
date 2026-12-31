@@ -1829,6 +1829,12 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	if action=="phone_dock": phone_power.perform(id,"dock",station); return
 	if action=="fridge" and value=="close":
 		close_fridge(id,station); return
+	# Esc can follow a pause vote or incapacitation. Release only this
+	# resident's existing drawer, never an archive, new open or transfer.
+	if action=="cabinet" and value=="storage_close" and wardrobe.cabinets.storage_users.get(id)==station:
+		if enabled and active and game.authority and game.players.has(id):
+			wardrobe.cabinets.transact(id,value,station)
+		return
 	if enabled and game.authority and game.players.has(id):
 		if game.players[id].downed and action not in ["save","menu","pause_vote","retry"]: return
 		if game.players[id].revive_target!=0 and action not in ["save","menu","pause_vote","retry"]: return

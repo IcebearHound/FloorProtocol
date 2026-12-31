@@ -88,12 +88,13 @@ func door_intent(p,key: String,data: Dictionary,opened: bool):
 func transact(id: int,value: String,key: String):
 	var p=c.game.players[id]
 	if value=="storage_close":
-		if storage_users.get(id,"")==key:
+		if storage_users.get(id)==key:
 			storage_users.erase(id)
 			door_intent(p,key,state(key).duplicate(true),key in storage_users.values())
 		elif is_instance_valid(rig(key)) and rig(key).get_meta("story_archive",false):
 			door_intent(p,key,state(key).duplicate(true),false)
 		return
+	if (c.paused or c.failure) and Policy.storage(key): return
 	if value=="leave" and sessions.has(id):
 		var session=sessions[id]
 		if session.phase!="inside": return
@@ -122,7 +123,11 @@ func transact(id: int,value: String,key: String):
 	if Storage.permitted(value):
 		if not Policy.storage(key): return
 		if storage_users.get(id,"")!=key: return
-		var message=Storage.act(c.model,value,data); write_state(key,data); c.model.save_game(); c.send_message(id,message); c.sync_state()
+		var message=Storage.act(c.model,value,data)
+		# The cabinet saves independently of the legacy cache action. Credit
+		# this visitor's bag (or clear its spent hand) before that first save.
+		preload("res://scripts/campaign/physical_items.gd").reconcile(c,id)
+		write_state(key,data); c.model.save_game(); c.send_message(id,message); c.sync_state()
 		if c.panel.visible and c.modal_key==key: c.open_panel(key)
 		return
 	if value!="hide" or not cabinet.can_hide or p.hidden: return

@@ -4,8 +4,11 @@ extends "res://dev/qa_bedside_relay.gd"
 const SOURCE="water_HouseA_0"
 const Items=preload("res://scripts/campaign/physical_items.gd")
 const Shelf=preload("res://scripts/campaign/fridge_storage.gd")
+const Drawer=preload("res://scripts/campaign/emergency_storage.gd")
+const CABINET="bath_storage"
 var first_deposit={}
 var guest_id=0
+var cabinet_test="--test-cabinet" in OS.get_cmdline_user_args()
 
 func expected_event(): return "D4-02"
 
@@ -64,44 +67,86 @@ func play_scene():
 	if not await wait_for(func():return is_equal_approx(source.volume,float(left-1)) and is_zero_approx(source.lever.rotation.x),"jug settled at the shared mark and valve shut",6.): return
 	print("SHARED_WATER ",source.volume," first=",left," guest=",guest_id)
 	if not await join_at("verified"): return
-	if "--test-withdraw" in OS.get_cmdline_user_args(): await cold_handoff()
+	if cabinet_test or "--test-withdraw" in OS.get_cmdline_user_args(): await storage_handoff()
 
-func cold_bottles(data: Dictionary) -> int:
-	return int(Shelf.contents(data.flags).get("water",0))
+func stored_bottles(data: Dictionary) -> int:
+	var shelf=Drawer if cabinet_test else Shelf
+	return int(shelf.contents(data.flags).get("water",0))
 
-func cold_slot(prefix: String):
+func storage_slot(prefix: String):
 	for button in c.panel_body.find_children(prefix+"*","Button",true,false):
 		if button.item=="water": return button
 	return null
 
-# Both peers opt in with --test-withdraw. Use the bottle just collected:
-# the guest must keep it even if the host quits before the fridge closes.
-func cold_handoff():
-	var shelf=cold_bottles(c.public)
+# Walk to the actual upper cabinet, not the story's downstairs reserve.
+func upper_cabinet() -> bool:
+	var door=preload("res://scripts/campaign/huaiyin_doors.gd").passage_link(c.door_pivot("interior_Door_005"))
+	if not check(is_instance_valid(door),"upper bathroom passage"): return false
+	if not await walk("upper bathroom entrance",door.to_global(door.start_position)): return false
+	if not c.public.flags.get("interior_Door_005_open",false):
+		await point_at(c.targets.interior_Door_005)
+		if not check(c.aim()=="interior_Door_005","guest faces the bathroom door"): return false
+		await take()
+	if not await wait_for(func():return door.enabled,"bathroom door clears"): return false
+	var drawer=c.wardrobe.cabinets.rig(CABINET)
+	if not await walk("upper emergency cabinet",drawer.exit_position()): return false
+	return await open_cabinet()
+
+func open_cabinet() -> bool:
+	await point_at(c.targets[CABINET])
+	if not check(c.aim()==CABINET,"real upper shelf at reticle"): return false
+	await take()
+	return await wait_for(func():return c.modal_key==CABINET and c.wardrobe.cabinets.state(CABINET).get("open",false),"guest opens cabinet")
+
+func paused_close(shelf: int,guest: int) -> bool:
+	c.request("pause_vote","support","pause")
+	if not await wait_for(func():return c.paused,"shared pause while drawer open"): return false
+	if not host:
+		c.request("cabinet","take:water",CABINET)
+		await take(KEY_ESCAPE)
+		if not check(not game.ui_block and not c.panel.visible,"Esc drops only the open tray"): return false
+	if not await wait_for(func():return not c.wardrobe.cabinets.state(CABINET).get("open",false),"only the close is accepted during pause"): return false
+	if not check(c.paused and stored_bottles(c.public)==shelf and bottles(c.public,guest_id)==guest,"no transfer during shared pause"): return false
+	if host and not check(not c.wardrobe.cabinets.storage_users.has(guest_id),"host releases the drawer session"): return false
+	if not await join_at("paused-close"): return false
+	if host: c.request("pause_vote","resume","pause")
+	if not await wait_for(func():return not c.paused,"resume before reopening"): return false
+	if not host and not await open_cabinet(): return false
+	return await join_at("reopened")
+
+# Both peers opt in with --test-withdraw (fridge) or --test-cabinet.
+# The same bottle must belong to the guest on the first committed write.
+func storage_handoff():
+	var shelf=stored_bottles(c.public)
 	var guest=bottles(c.public,guest_id)
 	var own=bottles(c.public,1)
 	var total=int(c.public.supplies.water)
-	if not check(total<=12 and Shelf.used(Shelf.contents(c.public.flags))<Shelf.CAPACITY,"space to store and reclaim one bottle"): return
-	if not await join_at("before-fridge"): return
+	var rack=Drawer if cabinet_test else Shelf
+	if not check(total<=12 and rack.used(rack.contents(c.public.flags))<rack.CAPACITY,"space to store and reclaim one bottle"): return
+	if not await join_at("before-storage"): return
 	if not host:
-		var home=c.Layout.house_node(c,"HouseA")
-		if not await walk_target("cooler to kitchen","fridge",home.to_global(Vector3(3.595,.504,-2.235))): return
-		await point_at(c.targets.fridge)
-		if not check(c.aim()=="fridge","guest faces the kitchen fridge"): return
-		await take()
-		if not await wait_for(func():return c.modal_key=="fridge" and c.public.flags.get("fridge_open",false),"guest opens fridge"): return
-		if not await opening_click(cold_slot("Store"),"chill one bottle",cold_slot.bind("Store")): return
-	if not await wait_for(func():return cold_bottles(c.public)==shelf+1 and bottles(c.public,guest_id)==guest-1,"shelf received the guest bottle"): return
+		if cabinet_test:
+			if not await upper_cabinet(): return
+		else:
+			var home=c.Layout.house_node(c,"HouseA")
+			if not await walk_target("cooler to kitchen","fridge",home.to_global(Vector3(3.595,.504,-2.235))): return
+			await point_at(c.targets.fridge)
+			if not check(c.aim()=="fridge","guest faces the kitchen fridge"): return
+			await take()
+			if not await wait_for(func():return c.modal_key=="fridge" and c.public.flags.get("fridge_open",false),"guest opens fridge"): return
+		if not await opening_click(storage_slot("Store"),"store one bottle",storage_slot.bind("Store")): return
+	if not await wait_for(func():return stored_bottles(c.public)==shelf+1 and bottles(c.public,guest_id)==guest-1,"shelf received the guest bottle"): return
+	if cabinet_test and not await paused_close(shelf+1,guest-1): return
 	var first={}
 	var observe=func():
-		if not first.is_empty() or cold_bottles(c.model.data)!=shelf: return
+		if not first.is_empty() or stored_bottles(c.model.data)!=shelf: return
 		var saved=JSON.parse_string(FileAccess.get_file_as_string(c.model.save_path))
-		first.merge({"ok":c.model.deposit.ok,"shelf":cold_bottles(saved),"total":saved.supplies.water,
+		first.merge({"ok":c.model.deposit.ok,"shelf":stored_bottles(saved),"total":saved.supplies.water,
 			"guest":bottles(saved,guest_id),"host":bottles(saved,1)})
 	if host: c.model.deposit_changed.connect(observe)
-	if not await join_at("chilled"): return
-	if not host and not await opening_click(cold_slot("Take"),"reclaim one bottle",cold_slot.bind("Take")): return
-	if not await wait_for(func():return cold_bottles(c.public)==shelf and bottles(c.public,guest_id)==guest,"guest reclaimed the bottle"): return
+	if not await join_at("stored"): return
+	if not host and not await opening_click(storage_slot("Take"),"reclaim one bottle",storage_slot.bind("Take")): return
+	if not await wait_for(func():return stored_bottles(c.public)==shelf and bottles(c.public,guest_id)==guest,"guest reclaimed the bottle"): return
 	if host:
 		c.model.deposit_changed.disconnect(observe)
 		if not check(first.get("ok",false) and first.shelf==shelf and first.total==total and first.guest==guest and first.host==own,"first withdrawal save reconciles both bags and shelf"): return
