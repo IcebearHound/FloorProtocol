@@ -57,12 +57,10 @@ func setup(handset,entry: String,task: Dictionary,expanded: bool):
 	var call=c.public.five_day.world.get("community_call",{}) if key.begins_with("D1-04/") else {}
 	var phase=call.get("phase","idle")
 	live=phase in ["incoming","callback"]
-	mine=live and int(call.owner)==c.game.multiplayer.get_unique_id()
 	complete=phase=="complete"
 	waiting=phase=="await_callback"
 	ringing=not live and key in ["D1-04/incoming","D2-04/call"]
 	person=CONTACTS[key]
-	online=c.phone_power.voice_online()
 	# The reference is heard at the end of the incoming call, not on answer.
 	if waiting or phase=="callback" or complete: incident=call.get("incident","")
 	name="HandsetCall"
@@ -78,15 +76,7 @@ func setup(handset,entry: String,task: Dictionary,expanded: bool):
 		var photo=Portrait.add(portrait,Portrait.skin_for(person[2]),side)
 		photo.size=portrait.size; photo.mouse_filter=MOUSE_FILTER_IGNORE
 	receiver_mark()
-	var busy=live and not mine and c.five_day.community_call.connected(int(call.owner))
-	verb="接听" if ringing else "回拨" if waiting or key=="D2-04/onsite" else "拨打"
-	if live: verb="返回通话" if mine else "通话中" if busy else "接续"
-	if complete: verb="去商店"
-	elif not online: verb="无信号"
 	button=Button.new(); button.name="CallReceiver"; add_child(button)
-	button.accessibility_name=task.get("title",verb) if not live else verb
-	button.disabled=busy or (not online and not complete)
-	button.mouse_default_cursor_shape=CURSOR_ARROW if button.disabled else CURSOR_POINTING_HAND
 	button.flat=true
 	for state in ["normal","hover","focus","pressed","disabled"]:
 		button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
@@ -94,11 +84,41 @@ func setup(handset,entry: String,task: Dictionary,expanded: bool):
 	button.mouse_entered.connect(queue_redraw); button.mouse_exited.connect(queue_redraw)
 	button.focus_entered.connect(queue_redraw); button.focus_exited.connect(queue_redraw)
 	button.button_down.connect(queue_redraw); button.button_up.connect(queue_redraw)
-	button.visible=not (full and live and (mine or busy))
+	sync_receiver()
+	if not live: button.accessibility_name=task.get("title",verb)
 	resized.connect(layout)
 	layout()
 	set_process(live or ringing)
 	queue_redraw()
+
+func caller_present(call: Dictionary) -> bool:
+	# Match the host's handoff guard, using the published roster on a guest.
+	var c=phone.c; var id=int(call.get("owner",0))
+	var members=c.public.get("physical_items",{}).get("members",{})
+	var token=str(c.member_tokens.get(id,"")) if c.game.authority else str(members.get(str(id),""))
+	return token.length()==64 and token==call.get("token","") and c.five_day.community_call.connected(id)
+
+func sync_receiver():
+	# Battery, charging and airplane mode arrive independently of story revisions.
+	var c=phone.c
+	var call=c.public.get("five_day",{}).get("world",{}).get("community_call",{}) if live else {}
+	var stale=live and call.get("phase","")!=key.get_slice("/",1)
+	var linked=live and not stale and caller_present(call)
+	mine=linked and int(call.owner)==c.game.multiplayer.get_unique_id()
+	var busy=linked and not mine
+	online=c.phone_power.voice_online()
+	var action="接听" if ringing else "回拨" if waiting or key=="D2-04/onsite" else "拨打"
+	if live: action="返回通话" if mine else "通话中" if busy else "接续"
+	if complete: action="去商店"
+	elif not online: action="无信号"
+	var disabled=stale or busy or (not online and not complete)
+	var show_action=not stale and not (full and linked)
+	if action==verb and disabled==button.disabled and show_action==button.visible: return
+	verb=action
+	button.accessibility_name=verb
+	button.disabled=disabled
+	button.mouse_default_cursor_shape=CURSOR_ARROW if disabled else CURSOR_POINTING_HAND
+	button.visible=show_action
 
 func mask_face():
 	portrait.draw_circle(portrait.size*.5,portrait.size.x*.5,Color.WHITE,true,-1,true)
@@ -113,7 +133,9 @@ func layout():
 	queue_redraw()
 
 func activate():
-	if not is_visible_in_tree() or not button.visible or button.disabled: return
+	if not is_visible_in_tree(): return
+	if live: sync_receiver()
+	if not button.visible or button.disabled: return
 	var c=phone.c
 	if c.paused or c.failure or c.modal_key!="handbook" or not c.game.pointer.focused: return
 	if complete:
@@ -134,6 +156,7 @@ func _process(delta: float):
 	if ticker<.05: return
 	signal_time=Time.get_ticks_msec()*.001; ticker=0
 	speaking=0; digits=""; lit=0
+	if live: sync_receiver()
 	if live and mine:
 		var audio=phone.c.dialogue_audio
 		var row=audio.current
@@ -207,6 +230,7 @@ func _draw():
 	draw_circle(at,radius+1,Color(tone,.55),false,1.5,true)
 	if full:
 		var status="通话结束" if complete else "正在通话" if live and mine else "同伴通话中" if live else "用已存号码回拨" if waiting else "来电"
+		if live and button.visible: status="通话中断"
 		if not live and not ringing and not waiting and not complete: status="通讯录"
 		if not online and not complete: status="无信号"
 		line(Vector2(0,27),status,18,tone,size.x)

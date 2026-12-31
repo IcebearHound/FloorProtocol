@@ -8,6 +8,9 @@ const Repair=preload("res://scripts/campaign/five_day_repair_tool.gd")
 
 class Pawn extends Node3D:
 	var health=100
+	var downed=false
+	var hidden=false
+	var traversing=false
 	func max_health(): return 100
 
 class Home extends RefCounted:
@@ -62,7 +65,42 @@ func check_cuts():
 	voice.stop(); voice.queue_free()
 	check(Voice.active_players==0,"stopping a reused player releases ducking")
 
+func check_handoff():
+	var visit=Visit.new(); var call=Call.new(); call.setup(visit)
+	var power=preload("res://scripts/campaign/phone_power.gd").new()
+	var mate=Pawn.new(); var local=Pawn.new()
+	var leg={"phase":"incoming","owner":2,"token":"b".repeat(64)}
+	var tokens={1:"a".repeat(64),2:leg.token}
+	var view={"stage":"home","five_day":{"world":{"community_call":leg}},"physical_items":{"members":{"1":tokens[1],"2":tokens[2]}}}
+	visit.c={"active":true,"map_kind":"home","phone_power":power,"member_tokens":tokens,"public":view,
+		"game":{"authority":true,"multiplayer":root.multiplayer,"players":{1:local,2:mate}},"five_day":{"community_call":call}}
+	power.c=visit.c
+	var receiver=preload("res://scripts/campaign/handset_call.gd").new()
+	root.add_child(receiver); receiver.setup(visit,"D1-04/incoming",{},true)
+	check(not receiver.mine and not receiver.button.visible,"no takeover of a connected caller")
+	for offline in [{"source":"charger_1"},{"level":0},{"settings":{"airplane":true}}]:
+		power.peers[2]=offline
+		receiver._process(.1)
+		check(receiver.button.visible and not receiver.button.disabled and receiver.verb=="接续","open receiver offers explicit handoff: "+str(offline))
+		power.peers.erase(2)
+		receiver._process(.1)
+		check(not receiver.button.visible and leg.owner==2,"charge or signal recovery cancels the offer without transferring")
+	leg.owner=1
+	receiver._process(.1)
+	check(not receiver.mine and receiver.button.visible,"reusing the old peer ID cannot assume the call")
+	visit.c.game.authority=false; tokens.clear()
+	receiver.sync_receiver()
+	check(not receiver.mine and receiver.button.visible,"guest compares the public member identity")
+	leg.token=view.physical_items.members["1"]
+	receiver.sync_receiver()
+	check(receiver.mine and not receiver.button.visible,"guest recognizes its own confirmed call")
+	leg.phase="await_callback"
+	receiver.sync_receiver()
+	check(not receiver.mine and receiver.button.disabled,"stale incoming card cannot act as a callback")
+	receiver.free(); power.free(); local.free(); mate.free()
+
 func run():
+	check_handoff()
 	await check_cuts()
 	var visit=Visit.new(); var call=Call.new(); call.setup(visit)
 	var local=Pawn.new(); root.add_child(local)
