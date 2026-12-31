@@ -136,7 +136,8 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if task in DOORS and (not s.doors[task].tested or opening(task)>.025): return "等锁扣弹回原位。"
 	if task=="rest":
 		for door in DOORS:
-			if not s.doors[door].locked or opening(door)>.025: return "先"+Workflow.CLOSE[door]+"，等锁扣弹回去。"
+			if c.model.flag(DOORS[door]+"_open") or not s.doors[door].locked or opening(door)>=.025:
+				return "先"+Workflow.CLOSE[door]+"，等锁扣弹回去。"
 		if not w.preparation.sleep.ready(): return "全队都要回自己的卧室上床。"
 	return ""
 

@@ -3095,7 +3095,7 @@ func direct_goal() -> String:
 			if not duty.is_empty(): return duty
 		if str(public.five_day.event) in Workflow.WORK_EVENTS:
 			var task=task_focus.current(self)
-			if public.five_day.event=="D4-02" and task.get("id","")=="rest":
+			if public.five_day.event in ["D4-02","D4-04"] and task.get("id","")=="rest":
 				var reason=five_day.preparation.bedtime_blocker(public,game.multiplayer.get_unique_id())
 				if not reason.is_empty(): return reason
 			return State.FiveDay.action_words(public,task) if not task.is_empty() else ""

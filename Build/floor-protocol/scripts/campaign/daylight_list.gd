@@ -11,12 +11,12 @@ const Work=preload("res://scripts/campaign/five_day_workflow.gd")
 static func live_status(c) -> Dictionary:
 	var prep=c.five_day.preparation
 	var robot=prep.robot_step(c.public,c.game.multiplayer.get_unique_id())
-	var pending=prep.open_entrances()
+	var pending=prep.open_entrances(c.public)
 	var system=c.five_day.preparation.surveillance
 	var reserve=c.public.five_day.world.get("preparation",{})
 	var enough=system.power_warning(reserve,c.public.cameras.size()).is_empty()
 	var online=system.required().all(func(key): return c.public.cameras.has(key) and system.Household.camera_online(c.public,key))
-	return {"robot":robot,"pending":pending,"bedroom":prep.sleep.bedroom_blocker(),"full":prep.stock_full(c.public),
+	return {"robot":robot,"pending":pending,"bedroom":prep.sleep.bedroom_blocker(c.public),"full":prep.stock_full(c.public),
 		"crew":c.game.players.size(),"enough":enough,"online":online}
 
 # Before collecting the equipment, none of the fitting jobs is open.
@@ -144,5 +144,5 @@ static func show_list(apps):
 	if shopping:
 		apps.text(page,"领回设备，再封窗、试警报，准备过夜。",17,Glass.BLUE)
 	elif complete==lines.size():
-		var bedroom=c.five_day.preparation.sleep.bedroom_blocker()
+		var bedroom=c.five_day.preparation.sleep.bedroom_blocker(c.public)
 		apps.text(page,bedroom if not bedroom.is_empty() else "门都关好了，回各自的床上休息。",17,Glass.BLUE)

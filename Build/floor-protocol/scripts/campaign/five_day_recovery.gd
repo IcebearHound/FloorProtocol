@@ -60,7 +60,7 @@ func guard(task: String) -> String:
 		var storage=w.preparation.reserve.guard()
 		if not storage.is_empty(): return storage
 		if not w.preparation.sleep.ready(): return "等所有人都重新上床，再一起入睡。"
-		return w.preparation.sleep.bedroom_blocker()
+		return w.preparation.sleep.bedroom_blocker(c.model.data)
 	return ""
 
 func effect(task: String):

@@ -39,6 +39,7 @@ func route():
 	c.public=c.model.public_view()
 	c.Layout.assign(c); c.public=c.model.public_view()
 	c.five_day.initialize_event()
+	check("小睡" in seats.hint(seats.assigned(1)),"the journal still has work; the bed only offers a nap")
 	for task in c.State.FiveDay.current(c.model.data).tasks:
 		if task.id!="rest": c.model.data.five_day.done[task.id]=true
 	c.five_day.set_door("home_door",false)
@@ -85,6 +86,7 @@ func route():
 		var peer=game.players[id]
 		check(peer.collision_mask==9 and not peer.avatar.top_level and peer.equipment.rest_motion==null,"returned to walking")
 		at_bed(id); seats.transact(id,"rest",seats.assigned(id))
+		if id==1: check("小睡" in seats.hint("") and "已上床" not in seats.hint(""),"free naps never display a night vote")
 	await step_rest(2.3)
 	check(c.public.five_day.event=="D2-01" and not c.life_view.sleeping and c.public.furniture_sessions.size()==8,"free rest never skips a task")
 	for id in game.players: seats.release(id,false)

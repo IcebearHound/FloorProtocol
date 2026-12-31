@@ -209,17 +209,31 @@ func sleep_status(id: int) -> String:
 	if who.is_empty() or who.length()>8: return "还差 1 人上床"
 	return "等"+who+"上床"
 
+func reserve_hint() -> String:
+	var rules=c.State.FiveDay
+	if not rules.active(c.public): return ""
+	var f=c.public.five_day
+	if f.event not in ["D4-02","D4-04"] or rules.hall_night(f): return ""
+	if not rules.available(c.public,rules.find_task(c.public,"cache")): return ""
+	var gap=c.five_day.preparation.reserve.first_gap(c.public,c.game.multiplayer.get_unique_id())
+	return "过夜前先核对一楼储备箱" if gap.is_empty() else "一楼储备箱 · "+gap
+
 func bed_hint(key: String) -> String:
 	if not furniture.has(key) or not furniture[key].bed: return ""
 	var night=night_goal(c.public)
-	if night.is_empty(): return ""
+	if night.is_empty():
+		var stock=reserve_hint()
+		if not stock.is_empty() and available(key,c.public): return "[ E ] 小睡  ·  "+stock
+		return stock
 	var player=c.game.local_player
 	var own=assigned(player.peer_id)
 	if furniture.get(own,{}).get("key","")!=furniture[key].key: return "同伴的床 · 请回自己的卧室"
 	if player.carrying_cargo(): return Sleep.HANDS_FULL
 	var reason=""
-	if night=="D4-02": reason=c.five_day.preparation.bedtime_blocker(c.public,player.peer_id)
-	elif night=="D4-04": reason=c.five_day.preparation.sleep.bedroom_blocker()
+	if night in ["D4-02","D4-04"]: reason=c.five_day.preparation.bedtime_blocker(c.public,player.peer_id)
+	elif night=="D3-05":
+		var latch=c.State.FiveDay.Work.waiting_latch(c.public.five_day)
+		if not latch.is_empty(): reason="先"+c.State.FiveDay.Work.CLOSE[latch]+"，等锁扣弹回去。"
 	# In co-op the first arrival can still lie down while others secure the house.
 	if c.game.players.size()>1:
 		var invite="[ E ] 上床  ·  %d/%d 已就位"%[waiting_count(c.public,night),c.game.players.size()]
@@ -262,19 +276,22 @@ func available(key: String,data: Dictionary) -> bool:
 func hint(key: String) -> String:
 	var row=session(c.game.multiplayer.get_unique_id())
 	if not row.is_empty():
-		if row.bed and c.game.players.size()>1:
-			var count=waiting_count(c.public,row.get("night",""))
+		var text="[ Esc / 空格 ] 起身"
+		if not row.bed: return text
+		var night=row.get("night","")
+		if night.is_empty():
+			text+="  ·  小睡不会过夜"
+		elif c.game.players.size()>1:
+			var count=waiting_count(c.public,night)
 			var total=c.game.players.size()
-			if count<total:
-				var text="[ Esc / 空格 ] 起身  ·  %d/%d 已上床"%[count,total]
-				var phone=handset()
-				if is_instance_valid(phone): text+="   [ F ] "+("再来一局" if phone.missed else "叠一层")+"   [ Tab ] 手机"
-				return text
-			if row.has("night"): return "[ Esc / 空格 ] 起身  ·  等大家躺好"
-		return "[ Esc / 空格 ] 起身"
+			if count>=total: return text+"  ·  等大家躺好"
+			text+="  ·  %d/%d 已上床"%[count,total]
+		var phone=handset()
+		if is_instance_valid(phone): text+="   [ F ] "+("再来一局" if phone.missed else "叠一层")+"   [ Tab ] 手机"
+		return text
 	var invitation=bed_hint(key)
 	if not invitation.is_empty(): return invitation
-	if available(key,c.public): return "[ E ] 躺下休息" if furniture[key].bed else "[ E ] 坐下"
+	if available(key,c.public): return "[ E ] 小睡  ·  不会过夜" if furniture[key].bed else "[ E ] 坐下"
 	return ""
 
 func handset():

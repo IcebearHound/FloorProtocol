@@ -62,7 +62,8 @@ func destination() -> String:
 	elif key.is_empty() and c.five_day.enabled() and c.public.five_day.event=="D4-04":
 		if Shift.alarm_shortcut(c.public.five_day) and not c.five_day.lure.bedroom(c.game.multiplayer.get_unique_id()):
 			key="bed"
-	if key=="bed" and c.public.get("five_day",{}).get("event","")=="D4-02" and c.public.five_day.done.has("cache"):
+	var night=c.public.get("five_day",{})
+	if key=="bed" and night.get("event","") in ["D4-02","D4-04"] and night.done.has("cache") and (night.event=="D4-02" or night.done.has("seventh")):
 		var step=c.five_day.preparation.bedtime_step(c.public,c.game.multiplayer.get_unique_id())
 		if step.has("phone") and c.phone_power.away_from_dock():
 			var dock=c.phone_power.needed_dock()
@@ -223,7 +224,7 @@ func map_pin_position(pin) -> Vector3:
 	return c.map.to_global(point) if point.is_finite() else Vector3.INF
 
 func marker_title(key: String) -> String:
-	if key.begins_with("five_frame_") and (c.State.FiveDay.Work.sealing(c.public.get("five_day",{})) or c.public.get("five_day",{}).get("event","")=="D4-02"):
+	if key.begins_with("five_frame_") and (c.State.FiveDay.Work.sealing(c.public.get("five_day",{})) or c.public.get("five_day",{}).get("event","") in ["D4-02","D4-04"]):
 		return c.State.FiveDay.Work.DOOR_NAMES[key.trim_prefix("five_frame_")]
 	if key=="home_door" and running_home(): return "家门" if c.public.five_day.world.alley.get("arrived",false) else "跑回家"
 	if key in c.State.Civic.Archive.PLACES and c.five_day.enabled():

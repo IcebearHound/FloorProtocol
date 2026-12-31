@@ -42,11 +42,13 @@ func return_to_beds():
 		c.rehouse_player(id,recovery.beside_party(c,player,at))
 		player.reset_physics_interpolation()
 
-func bedroom_blocker() -> String:
+func bedroom_blocker(view: Dictionary) -> String:
+	var flags=view.get("flags",{})
 	for room in w.preparation.rooms():
-		var open=absf(c.door_pivot(w.intrusion.DOORS[room]).rotation.y)>.03
+		var door=w.intrusion.DOORS[room]
+		var open=flags.get(door+"_open",false) or absf(c.door_pivot(door).rotation.y)>.03
 		if room==0:
-			var other=absf(c.door_pivot("bedroom_door").rotation.y)>.03
+			var other=flags.get("bedroom_door_open",false) or absf(c.door_pivot("bedroom_door").rotation.y)>.03
 			if open and other: return "先关好西卧室的两扇门。"
 			if open or other: return "西卧室还有一扇门没关好。"
 		elif open: return "先关好"+ROOMS[room]+"的门。"

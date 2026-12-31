@@ -402,7 +402,7 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool,
 		task.station=Rules.guide_station(f,task)
 	var step=c.handbook.fifth_day_step() if f.event=="D5-03" or (f.event=="D5-04" and task.id=="delay") else {}
 	# Keep tracking the bed itself so the pin follows the live blockers.
-	var bedtime=c.five_day.preparation.bedtime_step(c.public,c.game.multiplayer.get_unique_id()) if f.event=="D4-02" and task.id=="rest" else {}
+	var bedtime=c.five_day.preparation.bedtime_step(c.public,c.game.multiplayer.get_unique_id()) if f.event in ["D4-02","D4-04"] and task.id=="rest" else {}
 	var words=bedtime.get("title",step.get("title",Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id())))
 	if not lead.is_empty():
 		words=lead

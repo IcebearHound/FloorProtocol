@@ -185,15 +185,20 @@ func robot_step(view: Dictionary,peer: int=0) -> Dictionary:
 func stock_full(view: Dictionary) -> bool:
 	return view.five_day.world.get("preparation",{}).get("priority","")=="store" and reserve.amount(view)>reserve.CAPACITY-2*Plan.RATIONS
 
-func open_entrances() -> Array:
+func open_entrances(view: Dictionary) -> Array:
 	var pending=[]
+	var flags=view.get("flags",{})
 	for door in w.reinforcement.Workflow.DOOR_KEYS:
-		if w.reinforcement.opening(door)>.025: pending.append(door)
+		# The target changes a frame before a leaf or shutter starts moving.
+		if flags.get(w.reinforcement.DOORS[door]+"_open",false) or w.reinforcement.opening(door)>.025:
+			pending.append(door)
 	return pending
 
 # Resolve a bed pin on demand. Never turn a prerequisite into a new pin:
 # the next door or the player's own bed takes over as soon as it is clear.
 func bedtime_step(view: Dictionary,peer: int=0) -> Dictionary:
+	# After the chase the robot is gone. Only the house must be secured again.
+	if view.five_day.event=="D4-04": return quiet_house_step(view)
 	var step=robot_step(view,peer)
 	if not step.is_empty(): return step
 	if stock_full(view):
@@ -207,11 +212,14 @@ func bedtime_step(view: Dictionary,peer: int=0) -> Dictionary:
 			return {"key":"five_camera_console","title":"打开手机「家庭」，补装"+str(surveillance.SITES[site][3])+"摄像头。"}
 	var warning=surveillance.power_warning(view.five_day.world.get("preparation",{}),view.cameras.size())
 	if not warning.is_empty(): return {"key":"pantry","title":warning}
-	var entrances=open_entrances()
+	return quiet_house_step(view)
+
+func quiet_house_step(view: Dictionary) -> Dictionary:
+	var entrances=open_entrances(view)
 	if not entrances.is_empty():
 		var door=entrances[0]
 		return {"key":"five_frame_"+door,"title":"先"+w.reinforcement.Workflow.CLOSE[door]+"。"}
-	var bedroom=sleep.bedroom_blocker()
+	var bedroom=sleep.bedroom_blocker(view)
 	if not bedroom.is_empty(): return {"key":"bed","title":bedroom}
 	return {}
 

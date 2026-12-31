@@ -126,10 +126,14 @@ func check_bedside():
 	check(c.handbook.destination()=="five_lower_stock" and list.live_status(c).full,"a full reinforced box needs four free spaces before sleep")
 	f.world.reserve.goods.parts=6; s.priority=""; c.public=c.model.public_view()
 	for entrance in c.five_day.reinforcement.DOORS.values():
+		c.five_day.set_door(entrance,false)
 		var pivot=c.door_pivot(entrance)
 		pivot.rotation.y=0.
 		if pivot.has_meta("opening"): pivot.set_meta("opening",0.)
 	var west=c.door_pivot("bedroom_door")
+	c.five_day.set_door("bedroom_door",false)
+	c.five_day.set_door(c.five_day.intrusion.DOORS[0],false)
+	c.public=c.model.public_view()
 	c.door_pivot(c.five_day.intrusion.DOORS[0]).rotation.y=0.
 	west.rotation.y=.6
 	check("西卧室" in c.furniture.bed_hint(key),"exact charge threshold reveals the still-open second bedroom door")
@@ -147,6 +151,24 @@ func check_bedside():
 	check(c.handbook.destination()=="five_frame_inner" and before.pending!=list.live_status(c).pending,"different doors with the same open count invalidate the checklist")
 	inner.rotation.y=0.
 	check("上床休息" in c.furniture.bed_hint(key) and c.handbook.destination()==key and c.handbook.tracked_place=="bed","clearing the last blocker restores the original bedroom pin")
+	# Later that night only house closure remains. Keep the daytime route
+	# and model intact while testing a post-chase public snapshot.
+	var daytime=c.public
+	c.public=daytime.duplicate(true)
+	var later=c.public.five_day
+	later.event="D4-04"; later.done={"repair":true,"cache":true,"seventh":true,"close":true,"signal":true}
+	c.handbook.tracked_event=later.event
+	c.public.spiderbot.destroyed=true; c.public.spiderbot.battery=0.
+	c.public.flags.garage_front_open=true
+	check("车库卷帘" in c.furniture.bed_hint(key) and c.handbook.destination()=="five_frame_shutter","a reopening shutter blocks bedtime before the first visible frame")
+	c.public.flags.garage_front_open=false; c.public.flags.bedroom_door_open=true
+	check("西卧室" in c.furniture.bed_hint(key),"a bedroom opening command also precedes leaf motion")
+	c.public.flags.bedroom_door_open=false
+	check(c.handbook.destination()==key and "上床休息" in c.furniture.bed_hint(key),"the post-chase bed never sends a survivor to recharge a lost robot")
+	later.done.erase("cache"); later.world.reserve.goods.parts=0
+	var missing=c.furniture.hint(key)
+	check("储备箱" in missing and "[ E ]" not in missing,"reopened stock after the seventh door has a reason, not a false nap")
+	c.public=daytime; c.handbook.tracked_event=f.event
 
 func run():
 	root.unfocusable=true
