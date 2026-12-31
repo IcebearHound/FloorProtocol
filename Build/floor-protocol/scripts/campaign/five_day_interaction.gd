@@ -83,6 +83,7 @@ func primary(key: String) -> Dictionary:
 	for task in w.tasks_for(key):
 		# The normal handle stays available while the work needs a closed leaf.
 		if event=="D2-02" and task.id=="latch" and w.c.public.flags.get(w.laundry.BACK+"_open",false): continue
+		if event=="D3-06" and task.id in ["glass","bolt"] and not night_repair_wait(key,task).is_empty(): continue
 		if event=="D4-02" and task.id=="board_bath" and w.c.public.flags.get("bath_window_open",false): continue
 		if event=="D4-02" and task.id=="board_latch" and w.c.public.flags.get("garden_door_left_open",false): continue
 		if event=="D3-05" and str(task.id).ends_with("_fit") and w.reinforcement.needs_handle(str(task.id).get_slice("_",0)): continue
@@ -127,10 +128,18 @@ func ready_outcome(key: String) -> bool:
 	return true
 
 func closed(key: String) -> bool:
-	var c=w.c; var pivot=c.door_pivot(key)
-	if not is_instance_valid(pivot) or c.model.flag(key+"_open"): return false
+	return not w.c.model.flag(key+"_open") and _seated(key)
+
+func _seated(key: String) -> bool:
+	var pivot=w.c.door_pivot(key)
+	if not is_instance_valid(pivot): return false
 	if pivot.get_meta("door_motion","") in ["sliding","shutter"]: return float(pivot.get_meta("opening",1))<.025
 	return absf(pivot.rotation.y-float(pivot.get_meta("closed_angle",0)))<.025
+
+# Guests see the replicated target, but the leaf still has to finish moving.
+func night_repair_wait(key: String,task: Dictionary) -> String:
+	if w.c.public.flags.get(key+"_open",false): return w.Rules.field_action(w.c.public,task)
+	return "" if _seated(key) else "等门合实再动手"
 
 func examine(verb: String) -> String:
 	var p=w.c.game.local_player
@@ -162,6 +171,7 @@ func hint(key: String) -> String:
 	var event=str(w.c.public.five_day.event)
 	for task in w.tasks_for(key):
 		var name=task_key(event,task)
+		if name in ["D3-06/glass","D3-06/bolt"]: return night_repair_wait(key,task)
 		if Workflow.inspection_seconds(w.c.public,str(task.id))>0: return "靠近并看清门框" if event=="D3-05" else "靠近检查木板 · 没破就不用修"
 		if event=="D4-04" and str(task.id).begins_with("sweep_"): return examine("按住细看")
 		if name=="D5-03/plate": return examine("按住看铭牌")

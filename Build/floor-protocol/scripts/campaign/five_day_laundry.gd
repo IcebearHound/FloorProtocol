@@ -313,8 +313,11 @@ func hint(key: String) -> String:
 	if f.event!="D2-02": return ""
 	if key=="five_laundry_washer" and f.done.has("ticket") and not f.done.has("load"):
 		var p=c.game.local_player
+		if p.inventory.amount("dirty_sheet",p)<=0:
+			var source=Items.custody_hint(c.public,p.peer_id,"dirty_sheet","待洗外套")
+			return source if not source.is_empty() else "先取回待洗外套"
 		if p.inventory.equipped=="dirty_sheet": return "[ E ] 放入外套"
-		return "[ E ] 拿出外套" if p.inventory.amount("dirty_sheet",p)>0 else "让拿着外套的人来"
+		return "[ E ] 拿出外套"
 	if key=="five_laundry_washer" and f.done.has("cloth") and not f.done.has("coat"):
 		var peer=c.game.local_player.peer_id
 		if Rhythm.claimed(c.public,peer): return Rhythm.instruction(c.public,peer)

@@ -755,6 +755,8 @@ static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> Str
 	if f.event=="D3-01" and f.done.has("donate") and not f.done.has("place"):
 		var courier=f.get("world",{}).get("actors",{}).get("hospital_logistics",{})
 		if courier.get("phase","")=="backing_off": return "等他退到台阶外"
+		if courier.get("phase","")=="backed_off" and not data.get("flags",{}).get("home_door_open",false):
+			return "打开前门，把帆布放进门外的绿箱子"
 	if data.get("physical_items",{}).get("members",{}).size()>1:
 		if f.event=="D1-05" and task.get("id","")=="store": return "带上手电，全员回屋，关好前门"
 		if f.event=="D3-01" and task.get("id","")=="close": return "全员回屋，关好前门再让他取箱"

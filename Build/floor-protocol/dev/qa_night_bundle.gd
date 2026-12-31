@@ -8,6 +8,14 @@ func route():
 	if not check(current_endpoint()=="D3-06" and not c.public.five_day.done.has("wrap"),"start before the real canvas wrap"): return
 	await third_day_route()
 
+func night_door(task: Dictionary) -> bool:
+	# The inherited route checks the hold and animation once E has closed it.
+	if task.id in ["glass","bolt"]:
+		var door=c.five_day.physical_key(task.station)
+		var hint=c.five_day.hint(door)
+		if not check(c.model.flag(door+"_open") and c.five_day.interaction.primary(door).is_empty() and "[ E ] 先合上" in hint and "左键" not in hint,"the open leaf offers closure, not a rejected repair hold: "+door): return false
+	return await super.night_door(task)
+
 func custody(holder: int) -> bool:
 	var view=c.model.data
 	if int(view.five_day.world.night.carrier)!=holder: return false

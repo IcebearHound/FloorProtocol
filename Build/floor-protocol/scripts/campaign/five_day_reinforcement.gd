@@ -237,7 +237,10 @@ func fitting_block(key: String) -> String:
 	if needs_handle(key): return "[ E ] "+str({"front":"合上前门","inner":"合上内门","shutter":"升起卷帘门","back":"拉开后门"}[key])
 	var gap=opening(key)
 	if gap<0 or (open_first and gap<(.98 if key=="shutter" else .85)) or (not open_first and gap>.025): return "等门停稳"
-	if int(Items.owned(c.public,c.game.local_player.peer_id).get("repair_stock",0))<=0: return "需要一组门框配件"
+	var peer=c.game.local_player.peer_id
+	if int(Items.owned(c.public,peer).get("repair_stock",0))<=0:
+		var source=Items.custody_hint(c.public,peer,"repair_stock","门框配件")
+		return source if not source.is_empty() else "需要一组门框配件"
 	return ""
 
 func prepare(task: Dictionary) -> bool:

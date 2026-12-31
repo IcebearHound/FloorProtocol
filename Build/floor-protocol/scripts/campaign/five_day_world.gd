@@ -704,12 +704,16 @@ func _interaction_hint(key: String) -> String:
 		if path=="D3-01/place":
 			var p=c.game.local_player
 			if physical.Freight.aboard(c.public.physical_items,"cloth"): return "帆布在无人机上 · 飞到绿箱上方按 F"
-			if int(physical.owned(c.public,p.peer_id).get("cloth",0))==0: return "让带帆布的人来放"
+			if int(physical.owned(c.public,p.peer_id).get("cloth",0))==0:
+				var source=physical.custody_hint(c.public,p.peer_id,"cloth","干净帆布")
+				return source if not source.is_empty() else "先取回洗衣房领的干净帆布"
 			return "[ E ] 把帆布放进箱子" if p.inventory.equipped=="cloth" else "[ E ] 拿出帆布"
 		if path in ["D2-04/module","D2-04/wedge"]:
 			var part=physical.REQUIRED[path]
 			if int(physical.owned(c.public,c.game.local_player.peer_id).get(part,0))==0:
-				return "让带备用模块的人来换" if part=="alley_module" else ""
+				if part=="wedge": return ""
+				var source=physical.custody_hint(c.public,c.game.local_player.peer_id,part,"备用模块")
+				return source if not source.is_empty() else "先取回备用线路模块"
 			if part=="wedge":
 				var runner=c.game.local_player
 				if runner.global_position.z-c.ORIGIN.z<alley.GATE.z+1:
@@ -724,7 +728,12 @@ func _interaction_hint(key: String) -> String:
 		if path in physical.READY_HERE:
 			var part=physical.REQUIRED[path]
 			var p=c.game.local_player
-			if int(physical.owned(c.public,p.peer_id).get(part,0))<=0: return "需要"+c.campaign_inventory.receipt_title(part)
+			if int(physical.owned(c.public,p.peer_id).get(part,0))<=0:
+				var title=c.campaign_inventory.receipt_title(part)
+				if path in ["D2-01/glass","D3-02/trolley"]:
+					var source=physical.custody_hint(c.public,p.peer_id,part,title)
+					if not source.is_empty(): return source
+				return "需要"+title
 			if p.inventory.equipped!=part: return "[ E ] 拿出"+c.campaign_inventory.receipt_title(part)
 			if path=="D3-02/trolley": return "[ E ] 把医疗箱放上车"
 			if path=="D4-02/power": return "[ E ] 接上电源"
@@ -802,6 +811,8 @@ func door_hint(key: String) -> String:
 	var task=interaction.primary(key)
 	if task.is_empty():
 		var note=interaction.hint(key)
+		if f.event=="D3-06" and key in ["garden_door_left","hall_door"] and not note.is_empty():
+			return "[ E ] "+note if opened else note
 		return label if note.is_empty() else label+"\n"+note
 	if f.event=="D3-05" and str(task.id).ends_with("_fit"):
 		var frame=str(task.id).get_slice("_",0)

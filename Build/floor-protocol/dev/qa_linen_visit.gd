@@ -113,6 +113,8 @@ func visit():
 		check(not thud and not rustle and not bag and not c.model.flag("home_door_open"),"no empty handoff or opened door on the refusal path")
 		return
 	if not await wait_actor("hospital_logistics","backed_off"): return
+	var delivery=c.State.FiveDay.objective(c.public,p.peer_id)
+	if not check(not c.model.flag("home_door_open") and "打开前门" in delivery and "绿箱" in delivery,"once the courier steps back the closed door is the next interaction"): return
 	var kit=c.five_day.hospital.carrier
 	if not check(p.inventory.equipped=="cloth" and not bag and cloth()==original,"offer holds the actual owned linen without spending it"): return
 	if not check(kit.guard.collision_layer==1 and not kit.linen.visible and kit.tote.position.distance_to(kit.porch.origin)<.01,"an empty solid tote waits on the porch"): return
