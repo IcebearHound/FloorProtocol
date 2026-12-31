@@ -270,7 +270,7 @@ func effect(event: String,task: String,who: Dictionary):
 		f.local_order["equipment_credit"]={"spiderbot":bool(c.model.data.spiderbot.get("owned",false)),"cameras":mini(s.ordered_cameras,owned_cameras())}
 	if task=="order":
 		f.local_order["number"]="LOCAL-"+str(f.codes.order)
-		f.local_order["description"]="巡查　机器狗一台、摄像头\n警报　自带电池的警报器、外墙喇叭\n防护　铜签一枚，全队共用\n检修　一楼储备处的检修工具箱\n门挡　前门插销、卷帘门横杆各一件\n免费补足　电池 4 节、维修材料 6 组"
+		f.local_order["description"]="巡查　机器狗一台、摄像头\n警报　自带电池的警报器、外墙喇叭\n防护　铜签一枚，全队共用\n检修　工具箱放在一楼卫生间储备箱旁\n门挡　前门插销、卷帘门横杆各一件\n免费补足　电池 4 节、维修材料 6 组"
 	if task=="pickup":
 		boarding.grant()
 		Rules.Run.issue_cells(c.model.data)

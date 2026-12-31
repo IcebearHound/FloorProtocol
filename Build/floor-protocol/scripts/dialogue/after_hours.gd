@@ -4,8 +4,10 @@ extends RefCounted
 const DIRECTORY="res://assets/after_hours/"
 const EastSignal=preload("res://scripts/campaign/east_signal.gd")
 const BROKEN_CALL="喂？我是社区……喂？（电流声盖过了人声，通话中断）"
+const LOAN_READY="设备都在这儿，单子对一下。封窗的木条也装好了。"
 const TAKES={
 	"社区值班员":{BROKEN_CALL:["porch_breakup.wav",4.9]},
+	"驿站员":{LOAN_READY:["desk01.wav",4.08]},
 	"社区广播":{
 		EastSignal.ADDRESS:[EastSignal.ORDER_FILE,8.39],
 		# A recording in an older notebook must still match its transcript.

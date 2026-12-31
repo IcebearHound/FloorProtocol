@@ -51,7 +51,7 @@ def bake(assets, output):
     files = {folder / row["file"] for row in lines.values()
              if row["name"] in ROLES and row["text"] and "file" in row}
     # The PA, score and street beds are stereo, not speaking faces.
-    for speaker in ("pie", "shop", "bay", "buyer", "aunt"):
+    for speaker in ("pie", "shop", "bay", "buyer", "aunt", "desk"):
         files.update((assets / "after_hours").glob(speaker + "[0-9][0-9].wav"))
     curves = {path.name: contour(path) for path in sorted(files)}
     assert len(curves) == len(files)
