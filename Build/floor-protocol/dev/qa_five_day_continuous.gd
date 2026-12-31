@@ -4285,15 +4285,29 @@ func dawn_evacuation_route():
 		var card_captured=false
 		var trip=preload("res://dev/qa_night_trip.gd").new()
 		var passenger=evacuation.journey.identity(p.peer_id)
+		var patient=c.public.five_day.injury.token
+		var supplies=c.model.data.supplies.duplicate()
+		for item in c.model.data.five_day.world.get("reserve",{}).get("goods",{}):
+			supplies[item]=c.five_day.preparation.reserve.total(c.model.data,item)
 		var stop_requested="E-02-stop" in OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_CHECKPOINTS").split(",",false)
-		# Include the abduction, one timed siding and the mechanical release.
+		# This budget covers the ride and playable sidings, not either film.
 		for i in 6600:
-			if c.public.stage=="intake" or c.failure: break
+			if c.public.stage=="intake" or c.failure or not c.public.five_day.world.evacuation.junction.film.is_empty(): break
 			if stop_requested and trip.unlatched and p.rail_phase=="stop":
 				trip.release()
 				if not await train_checkpoint("E-02-stop"): return
 				stop_requested=false
+			var choices=trip.stops.size()
+			var refocus=p.rail_phase=="stop" and game.pointer is ReviewPointer and not game.pointer.engaged and not game.pointer.blocked()
 			trip.advance(c)
+			if trip.stops.size()!=choices:
+				# The first mouse press can belong to window focus. Deliver
+				# the refusal through key() rather than waiting for auto-close.
+				var stop=trip.stops.back()
+				var exit_here=trip.Line.stop(evacuation.journey.current(),stop)==trip.Line.SAFE
+				if refocus and not exit_here and p.rail_phase=="stop":
+					key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false)
+				if not check(p.rail_phase==("gate" if exit_here else "leaving"),"passenger input selects the signed route at stop "+str(stop)): return
 			await step()
 			if cabin_inspect and c.public.stage=="home" and not cabin_phases.is_empty() and float(c.public.five_day.world.evacuation.ride_seconds)>=cabin_phases[0]:
 				var mark=cabin_phases.pop_front()
@@ -4305,11 +4319,41 @@ func dawn_evacuation_route():
 				if not await train_ride_assertions(true): return
 				await capture_endpoint("train-card-returned")
 		trip.release()
+		# The gate film starts only after the last passenger walks through.
+		# Keep ticking the real projector until its own receipt commits intake.
+		var gate=c.public.five_day.world.evacuation.junction.film
+		if c.public.stage=="home" and not gate.is_empty() and not c.failure:
+			var deadline=Time.get_ticks_msec()+ceili(2.*trip.Line.MOVIE*1000.)
+			while c.public.stage=="home" and not c.failure and Time.get_ticks_msec()<deadline:
+				await step()
+		var ride=c.public.five_day.world.evacuation
+		var film=ride.junction.film
+		print("E02_GATE stage=",c.public.stage," ride=",ride.ride_seconds," phase=",p.rail_phase," choices=",trip.stops,
+			" gate_s=",film.get("t",0.)," local_s=",evacuation.journey.frame," receipts=",film.get("seen",{}).size())
 		var ride_title="actual ride, rescue, ticket and reception film lead to SAFE-07 with treated identity and supplies" if saved_junction.get("people",{}).is_empty() else "remaining stops match the saved ticket and rescue state through reception"
-		if not check(c.public.stage=="intake" and trip.completed_ride(c.public.five_day.world.evacuation,passenger,saved_junction),ride_title): return
-		if not await wait_actual_loading(): return
+		if not check(c.public.stage=="intake" and trip.completed_ride(ride,passenger,saved_junction),ride_title): return
+		if not check(ride.manifest.has(patient) and ride.card_return.returned and ride.card_return.token==patient and c.public.five_day.injury.token==patient and c.public.five_day.injury.treated,"the registered patient arrives treated with the original card"): return
+		if not check(c.public.flags.get("custody_receipt",false) and c.model.data.custody==supplies and ride.route.cargo.mode=="packed","reception takes the original case, supplies and unspent reserve"): return
+		if not await finish_train_screening(): return
 		if not await boundary_checkpoint("intake"): return
 		if wants_after("intake"): await safe_intake_route()
+
+func finish_train_screening() -> bool:
+	var loader=game.campaign_loading
+	var reel={"last":0.,"skipped":false}
+	var observe=func():
+		var film=loader.arrival_film
+		if is_instance_valid(film):
+			reel.skipped=film.skipped
+			if film.has_picture(): reel.last=maxf(reel.last,film.position_s)
+	process_frame.connect(observe)
+	var released=await wait_actual_loading()
+	process_frame.disconnect(observe)
+	print("E02_INTAKE reel=",reel," busy=",loader.busy," blocked=",game.ui_block," rail=",p.rail_phase," mask=",p.collision_mask," camera=",p.camera.current)
+	if not released: return false
+	if DisplayServer.get_name()!="headless":
+		if not check(not reel.skipped and reel.last>preload("res://scripts/campaign/safe07_film.gd").LENGTH-.8,"the reception film plays through the final shot"): return false
+	return check(c.safe07.enabled() and game.local_player==p and p.camera.current and not game.spectator.active and p.rail_phase=="" and not p.traversing and p.collision_mask==9 and not is_instance_valid(loader.arrival_film) and not game.ui_block,"the original passenger regains the walking camera and controls before saving")
 
 func medical_guidance_fallback() -> bool:
 	var care=c.five_day.medical_care
