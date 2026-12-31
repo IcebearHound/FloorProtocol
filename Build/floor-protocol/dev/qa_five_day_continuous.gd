@@ -1136,13 +1136,6 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await capture_endpoint("counter-pass")
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 		if not check(not c.panel.visible and c.aim()==target_id,"closing the source returns to the same world target"): return false
-	if event=="E-01" and task_id=="sign":
-		var lane=c.five_day.evacuation.lane
-		var matched=lane.plates(c.public.five_day.codes.section).find(c.public.five_day.codes.section)
-		await aim(lane.pads[matched].root)
-		if not check(c.aim()=="five_evac_sign" and lane.slot(p)==matched,"original camera ray picks the correct stamped paddle"): return false
-		key(KEY_E); key(KEY_E,false); await step(5)
-		return check(c.public.five_day.done.has("sign"),"pressing the matching plate routes the party onward")
 	if event=="E-02" and task_id=="train":
 		var e=c.five_day.evacuation
 		if not e.Space.active(c):
@@ -3883,9 +3876,6 @@ func dawn_evacuation_route():
 			await step(195)
 			if not check(c.Reach.accessible(p,c.targets.five_evac_steps),"signed gate stop lets the runner inspect the closed grille"): return
 			if not await physical("steps",false): return
-		if not c.public.five_day.done.has("sign"):
-			if not await walk_line("original maintenance bank to signed junction",point("underground_junction")): return
-			if not await physical("sign",false): return
 		if not c.public.five_day.done.has("bridge"):
 			for at in [c.ORIGIN+Vector3(-2.15,-9.305532,-55.5),c.ORIGIN+evacuation.route.start]:
 				if not await walk_line("original bank to shallow bridge head",at): return

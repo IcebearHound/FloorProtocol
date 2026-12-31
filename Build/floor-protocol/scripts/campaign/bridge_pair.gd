@@ -16,7 +16,7 @@ func near(p) -> bool:
 
 func available(helper,f: Dictionary) -> bool:
 	var r=owner.get_ref(); var c=r.e.c
-	if c.game.players.size()<2 or f.event!="E-01" or not f.done.has("sign"): return false
+	if c.game.players.size()<2 or f.event!="E-01" or not f.done.has("steps"): return false
 	var s=f.world.evacuation.route
 	var patient=r.support_patient()
 	if not s.support.is_empty() or helper==patient or not near(helper) or not near(patient): return false
@@ -83,7 +83,7 @@ func balance(s: Dictionary,token: String,x: float) -> String:
 
 func guide(p) -> Dictionary:
 	var r=owner.get_ref(); var c=r.e.c; var f=c.public.five_day
-	if not f.done.has("sign") or not near(p): return {}
+	if not f.done.has("steps") or not near(p): return {}
 	var s=f.world.evacuation.route; var token=r.e.identity(c.public,p.peer_id)
 	var x=p.global_position.x-c.ORIGIN.x
 	var beat=balance(s,token,x-r.at.x)

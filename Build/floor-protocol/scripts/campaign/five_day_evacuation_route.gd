@@ -351,7 +351,7 @@ func input(code: int) -> bool:
 			if intent.is_empty(): return false
 			e.c.request("five_evac_route",key,intent); return true
 		if key=="five_evac_cargo": e.c.request("five_evac_route","take",""); return true
-	if code in [MOUSE_BUTTON_LEFT,KEY_ESCAPE] and e.c.public.five_day.event=="E-01":
+	if code in [MOUSE_BUTTON_LEFT,KEY_ESCAPE] and e.c.public.five_day.event=="E-01" and e.c.public.five_day.done.has("steps"):
 		var token=e.identity(e.c.public,e.c.game.local_player.peer_id)
 		var s=e.c.public.five_day.world.evacuation.route
 		var offer=e.c.aim()=="five_evac_support" if e.c.game.players.size()==1 else pair.available(e.c.game.local_player,e.c.public.five_day)
@@ -369,15 +369,13 @@ func hint(key: String) -> String:
 		return ""
 	if f.get("event","") not in ["E-01","E-02"] or f.world.evacuation.get("boarded",false): return ""
 	if key=="five_evac_cargo": return "[ E ] 提起 07 号工具箱" if f.world.evacuation.route.cargo.mode=="ground" else "同伴提着工具箱"
-	if key=="five_evac_support" and f.event=="E-01":
+	if key=="five_evac_support" and f.event=="E-01" and f.done.has("steps"):
 		if f.world.evacuation.route.support==e.identity(e.c.public,e.c.game.local_player.peer_id): return "[ Esc ] 松手"
 		if e.c.game.players.size()>1: return "[ 左键 ] 扶住伤者" if pair.available(e.c.game.local_player,f) else ""
 		return "[ 左键 ] 扶住栏杆" if e.c.game.local_player.crouching else "[ Ctrl ] 蹲下，靠近黄标"
 	return ""
 func request(id: int,action: String,gate_intent: String=""):
 	var c=e.c; var s=state(); var p=c.game.players.get(id)
-	if action.begins_with("plate:"):
-		e.lane.request(id,action); return
 	if action in METRO_CONTROLS:
 		if (id!=1 and not c.ready_peers.has(id)) or e.w.request_context(id,action).is_empty(): return
 		var intent=gate_action(c.model.data.five_day)
@@ -400,7 +398,7 @@ func request(id: int,action: String,gate_intent: String=""):
 		if c.game.players.size()>1 and s.support==token: s.support=""
 	elif action=="drop" and cargo.mode=="held" and cargo.holder==token:
 		land_case(cargo,p)
-	elif action=="support" and c.model.data.five_day.event=="E-01" and absf(point.x-at.x)<4 and absf(point.z-at.z)<1.4:
+	elif action=="support" and c.model.data.five_day.event=="E-01" and c.model.data.five_day.done.has("steps") and absf(point.x-at.x)<4 and absf(point.z-at.z)<1.4:
 		var injured=injured_player()
 		if s.support==token: s.support=""; e.w.commit(); return
 		if c.game.players.size()>1 and not pair.available(p,c.model.data.five_day): return
@@ -498,30 +496,38 @@ func whole_body_past_gate(p,g: Dictionary,far: bool=true) -> bool:
 func update_gate(s: Dictionary):
 	if e.c.model.data.five_day.event not in ["E-01","E-02"] or not e.c.model.data.five_day.done.has("open") or e.state().get("boarded",false): return
 	ensure_gate_roster(s)
-	var g=gate_geometry(); var online={}; var all_past=not s.gate_cohort.is_empty(); var near_side=false
+	var g=gate_geometry(); var online={}; var all_past=not g.is_empty() and not s.gate_cohort.is_empty(); var near_side=false
+	# Clearance protects a moving leaf. Once seated, touching the mesh
+	# must not trip the descent margin and raise it during the watch.
+	var seated=is_zero_approx(float(e.w.underground.state().gates.metro))
+	var latched=s.gate_secured and seated and not s.gate_manual_open and not g.is_empty()
 	for id in e.c.game.players:
 		var token=str(e.c.member_tokens.get(id,""))
 		if token.is_empty() or online.has(token): all_past=false; continue
 		var ready=id==1 or e.c.ready_peers.has(id)
-		var past=ready and whole_body_past_gate(e.c.game.players[id],g)
+		var player=e.c.game.players[id]
+		var past=false
+		if latched and ready and s.gate_passed.get(token,false) and is_instance_valid(player):
+			past=(g.closed.affine_inverse()*player.global_position).z < -g.box.shape.size.z*.5
+		elif ready:
+			past=whole_body_past_gate(player,g)
 		online[token]=past
 		if past: s.gate_passed[token]=true
 		else: all_past=false
-		near_side=near_side or (ready and whole_body_past_gate(e.c.game.players[id],g,false))
+		near_side=near_side or (ready and not past and whole_body_past_gate(player,g,false))
 	for token in s.gate_cohort:
 		if not online.has(token) and not s.gate_passed.get(token,false): all_past=false
 	# A manual opening lasts until someone actually uses the return side, or
 	# toggles the same original E control. Debt cannot be dismissed by closing.
 	if near_side: s.gate_manual_open=false
-	if all_past and not g.is_empty():
+	if all_past and not latched:
 		var query=PhysicsShapeQueryParameters3D.new()
 		query.shape=g.box.shape; query.transform=g.closed; query.collision_mask=g.gate.collision_mask
 		query.exclude=[g.gate.get_rid()]; query.collide_with_bodies=true; query.collide_with_areas=false; query.margin=.01
 		all_past=g.gate.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
-	else: all_past=false
 	var close=all_past and not s.gate_manual_open
 	e.state().metro_goal=0.0 if close else 1.0
-	s.gate_secured=close and float(e.w.underground.state().gates.metro)<.01
+	s.gate_secured=close and seated
 func tick(delta: float):
 	var s=state(); var c=e.c
 	if s.is_empty(): return
@@ -704,7 +710,7 @@ func visuals():
 	var near_bridge=is_instance_valid(patient) and absf(patient.global_position.x-c.ORIGIN.x-at.x)<4 and absf(patient.global_position.z-c.ORIGIN.z-at.z)<1.4 and absf(patient.global_position.y-c.ORIGIN.y-at.y)<.5
 	# A teammate at the shoulder can use left click by proximity. Never intercept
 	# the ray to a real player / case with a box attached to their chest.
-	var support_layer=4 if visible and c.public.five_day.event=="E-01" and near_bridge and c.game.players.size()==1 else 0
+	var support_layer=4 if visible and c.public.five_day.event=="E-01" and c.public.five_day.done.has("steps") and near_bridge and c.game.players.size()==1 else 0
 	if c.targets.five_evac_support.collision_layer!=support_layer: c.targets.five_evac_support.collision_layer=support_layer
 func update_cargo_audio(cargo: Dictionary,visible: bool):
 	# Seed restored/hidden state silently; consume skipped cues immediately.

@@ -235,10 +235,7 @@ func dawn_route():
 	check(Pages.live_key(f,"")!=before and "停步" in Brief.story(f)[0] and "回头" in Rules.objective(m.data),"the gate closing changes the prompt before the next receipt")
 	f.done.steps=true
 	check("影子" in leaf(m.data,"E-01").body,"footprints only after looking back")
-	f.done.sign=true
-	var pair=leaf(m.data,"E-01").thread
-	check_thread(pair)
-	check(pair.back=="D5-03" and pair.second[1]==f.codes.section,"the switch refers back to the actual rubbing")
+	check(Rules.find_task(m.data,"sign").is_empty() and Rules.available(m.data,Rules.find_task(m.data,"bridge")),"watching the grille leads directly to the bridge")
 	var badge=Checks.content("five_evac_receiver",trip,f)
 	var wall=Checks.content("five_evac_entrance",trip,f)
 	check("06:30" in badge and f.codes.section not in badge and f.codes.section in wall,"the first desk receipt cannot double as a check of the wall")
@@ -248,6 +245,10 @@ func dawn_route():
 	check(Checks.registered_here(trip)==1 and not Checks.mismatch("answer",trip,f,trip.live.values()).is_empty(),"an old name cannot substitute for a present unregistered member")
 	Rules.enter(m,"E-02")
 	f.done={"batch":true,"route":true}
+	m.data.evidence.five_evac_route={}
+	var pair=leaf(m.data,"E-02").thread
+	check_thread(pair)
+	check(pair.back=="D5-03" and pair.second[1]==f.codes.section,"the station entrance refers back to the actual rubbing")
 	trip.line={"invited":false,"dial_at":0.}
 	m.data.total_time=2.
 	check("补登记" in Rules.objective(m.data),"invite only missing people to the handset")

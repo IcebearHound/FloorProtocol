@@ -2,7 +2,7 @@ extends RefCounted
 const FieldInput=preload("res://scripts/field_mouse.gd")
 ## The host records physical observation, independent checks and passenger
 ## custody. Ride time advances only while the current roster remains aboard.
-const BINDINGS={"underground_window":"five_evac_steps","underground_junction":"five_evac_sign","underground_bridge":"five_evac_bridge","station_receiver":"five_evac_receiver","station_phone":"five_evac_phone","station_terminal":"five_evac_terminal","train_door":"five_evac_train","station_medic":"five_evac_medic","train_interior":"five_evac_inside"}
+const BINDINGS={"underground_window":"five_evac_steps","underground_bridge":"five_evac_bridge","station_receiver":"five_evac_receiver","station_phone":"five_evac_phone","station_terminal":"five_evac_terminal","train_door":"five_evac_train","station_medic":"five_evac_medic","train_interior":"five_evac_inside"}
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Library=preload("res://scripts/asset_library.gd")
 const Release=preload("res://scripts/campaign/platform_release.gd")
@@ -66,9 +66,8 @@ func setup(world):
 	_world=weakref(world); c=w.c; observed={}; signs={}; staff=[]; train_layers={}; door_records=[]
 	props=Node3D.new(); props.name="DawnEvacuation"; w.root.add_child(props)
 	var steps=Vector3(-9,-10,-30) if Space.active(c) else Vector3(-2.15,-9.305532,-35)
-	var junction=Vector3(-9,-10,-40) if Space.active(c) else Vector3(-2.15,-9.305532,-46)
 	bridge=Vector3(-18,-10,-45) if Space.active(c) else Vector3(-15,-9.305532,-55.5)
-	for row in [["five_evac_steps","闸后额外脚步 · 停步核查",steps],["five_evac_sign","维护区段 · 图纸与拓印",junction],["five_evac_bridge","浅水桥 · 全员传递物资",bridge]]:
+	for row in [["five_evac_steps","铁门观察位",steps],["five_evac_bridge","浅水桥 · 全员传递物资",bridge]]:
 		w.anchor(row[0],row[1],row[2]+Vector3(0,1.1,0),row[2])
 	# Register personnel, phones, inspection cameras and the queue to the
 	# same service window. Its local +Z is always the passenger side.
@@ -119,7 +118,7 @@ func setup(world):
 	platform_link.set_navigation_map(c.map.get_node("Navigation").neighborhood_map)
 	route.setup(self)
 	lane=preload("res://scripts/campaign/maintenance_lane.gd").new()
-	lane.build(self,steps,junction)
+	lane.build(self,steps)
 	transfer=preload("res://scripts/campaign/transfer_station.gd").new()
 	transfer.build(self,counter.position)
 	journey.setup(self)
@@ -254,6 +253,7 @@ func label(key: String,value: String,at: Vector3):
 func initialize():
 	if not active(c.model.data): return
 	var f=c.model.data.five_day
+	if f.event=="E-01": f.done.erase("sign") # Old saves: only the grille watch unlocks the bridge.
 	if state().is_empty():
 		f.world.evacuation={"observations":{},"batch":str(f.codes.batch),"section":str(f.codes.section),"answer":str(f.codes.answer),"car":"HY-07-"+str(f.codes.batch),"destination":"SAFE-07","manifest":{},"medical":{},"boarded":false,"ride_seconds":0.0,"departed":false,"arrived":false,"observed_train":false,"municipal_goal":0.0,"metro_goal":0.0}
 	# The reception team closes the municipal isolation grille at dawn;
@@ -294,7 +294,7 @@ func input(event: InputEvent) -> bool:
 	if not active(c.public): return false
 	var code=FieldInput.pressed(event)
 	if code==KEY_NONE: return false
-	if transfer.input(code) or lane.input(code): return true
+	if transfer.input(code): return true
 	if c.aim()=="pipe" and code in [KEY_E,MOUSE_BUTTON_LEFT]:
 		var copy=c.public.five_day.event=="E-01" and not c.public.five_day.done.has("radio")
 		if code==(KEY_E if copy else MOUSE_BUTTON_LEFT):
@@ -430,7 +430,7 @@ func medical_wait(f: Dictionary,tokens: Array) -> String:
 			return "等%s到护士身边"%who
 	return ""
 
-func guard(event: String,task: String,id: int,section: String="") -> String:
+func guard(event: String,task: String,id: int) -> String:
 	if event not in ["E-01","E-02"]: return ""
 	var f=c.model.data.five_day; var s=state(); var token=c.member_tokens.get(id,"")
 	if s.is_empty(): return "正式撤离现场尚未准备。"
@@ -443,8 +443,6 @@ func guard(event: String,task: String,id: int,section: String="") -> String:
 	if task=="open" and (not w.underground.state().metro_power or not w.underground.state().metro_latched): return "先合上闸门右侧的断路器，转动手轮锁好闸门。"
 	if task=="open" and s.route.cargo.mode!="held": return "先"+route.pickup_title(s.route.cargo)+"。"
 	if task=="steps" and float(s.observations.get(token,{}).get(task,0))<3: return "请停下来，看清现场目标。"
-	if task=="sign" and section!=f.codes.section: return "对照拓印，按下同号的键。"
-	if task=="sign" and (not f.items.get("blueprint",false) or not f.items.get("plate_rubbing",false)): return "需携带原图与现场拓印，不能仅凭岔口的熟人声选择路线。"
 	if task=="steps" and not s.route.get("gate_secured",false): return "等最后一个人过去、身后的铁门锁上，再停下听脚步。"
 	if task=="bridge":
 		var reason=route.guard()
@@ -589,7 +587,6 @@ func visuals(delta: float=0):
 	if visible:
 		var f=c.public.five_day
 		if f.event!="E-01" or not s.route.gate_secured or f.done.has("steps"): layers[c.targets.five_evac_steps]=0
-		if f.event!="E-01": layers[c.targets.five_evac_sign]=0
 	for body in train_frame.find_children("*","PhysicsBody3D",true,false): layers[body]=solid_layer
 	var opening=1.0 if Checks.boarding_cleared(c.public.five_day) and not s.get("boarded",false) else 0.0
 	if not visible or offset!=0.: door_open=0.; doors_initialized=false

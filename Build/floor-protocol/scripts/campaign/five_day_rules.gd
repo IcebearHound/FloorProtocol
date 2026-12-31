@@ -415,8 +415,7 @@ const ACTION_WORDS={
 	"E-01/radio":"在蓝牌处听清批次和口令，再核对段号",
 	"E-01/observe":"按 Tab 打开手机，查看双闸监控",
 	"E-01/open":"只开通往车站的铁门",
-	"E-01/steps":"停下，回头看闸后",
-	"E-01/sign":"对照铭牌拓印，按下编号相同的键",
+	"E-01/steps":"停步，回头看铁网三秒",
 	"E-01/bridge":"传过重物，扶伤者过桥",
 	"E-02/batch":"在黄线后给接应员看检修图",
 	"E-02/answer":"接起柜台左边的电话",
@@ -524,7 +523,7 @@ const RESULTS={
 	"D5-07/dress":"血没再渗出来","D5-07/record":"伤情卡已填好","D5-07/power_light":"灯亮了。门外监控已断电",
 	"D5-07/power_camera":"监控有电了。床边只剩手电","D5-07/comfort":"好些了","D5-07/rest":"天亮了",
 	"E-01/radio":"记下了通行信息","E-01/observe":"铁门和栅栏都关好了","E-01/open":"去车站的路通了",
-	"E-01/steps":"脚步声停在闸后","E-01/sign":"段号对上了","E-01/bridge":"人和工具箱都过桥了",
+	"E-01/steps":"脚步声停在闸后","E-01/bridge":"人和工具箱都过桥了",
 	"E-02/batch":"接应牌和清晨批次一致","E-02/route":"段号对上了，左桌的电话响了","E-02/answer":"回拨社区，口令和人数都对上了",
 	"E-02/terminal":"终端核准了接应车次","E-02/medical":"护士收下了伤情卡","E-02/train":"开门键已解锁",
 	"E-02/board":"全员到齐","E-02/arrive":"抵达 SAFE-07"
@@ -1549,6 +1548,7 @@ static func valid(value: Variant) -> bool:
 		# Older daytime saves may contain the retired collection receipt.
 		if value.event=="D4-02" and key=="fetch" and value.done[key] is bool: continue
 		if value.event=="D2-03" and key=="tag" and value.done[key] is bool: continue # Migrated on entry.
+		if value.event=="E-01" and key=="sign" and value.done[key] is bool: continue # Retired junction.
 		if str(key) not in ids or not value.done[key] is bool: return false
 	for key in value.holds:
 		if str(key) not in ids or not value.holds[key] is Dictionary: return false

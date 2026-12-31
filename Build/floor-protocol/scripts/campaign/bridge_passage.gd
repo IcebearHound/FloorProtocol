@@ -49,7 +49,7 @@ func walk(r,p,token: String,point: Vector3,previous: Vector3,dt: float,contact: 
 		return
 	if stage==3: return
 	if not s.crossings.has(token): s.crossings[token]=0
-	if stage==0 or not f.done.has("sign"): return
+	if stage==0 or not f.done.has("steps"): return
 	var step=point.distance_to(previous)
 	var patient=token==f.injury.get("token","")
 	var held=not patient or contact
@@ -96,7 +96,7 @@ static func clue(r,token: String,lap: int) -> String:
 	var s=r.state()
 	var f=c.model.data.five_day
 	if lap==2: return "又是这个弯。回头听，桥上的脚步声还没停。"
-	if not f.done.has("sign"): return "回到岔口，对照拓印按下同号键，再从黄标上桥。"
+	if not f.done.has("steps"): return "回到铁门前，站定看着铁网三秒，再从黄标上桥。"
 	if absent(s,c): return "有人还留在桥那头。等离线的同伴用原身份回来过桥。"
 	if c.game.players.size()==1 and s.crossings.get(token,0)!=3:
 		return "提箱回黄标处，蹲下按左键扶栏。桥心停到灯变白再走。"

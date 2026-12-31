@@ -21,7 +21,7 @@ var away=-1.
 var off=false
 
 static func active(f) -> bool:
-	return f.done.has("sign") and not f.done.has("bridge")
+	return f.done.has("steps") and not f.done.has("bridge")
 
 static func on_boards(p,center: Vector3) -> bool:
 	var delta=p.global_position-center

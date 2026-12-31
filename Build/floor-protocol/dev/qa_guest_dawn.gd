@@ -4,7 +4,7 @@ extends "res://dev/qa_guest_enet.gd"
 
 func bridge():
 	prepare("E-01")
-	f.done.sign=true
+	f.done.steps=true
 	var e=w.evacuation
 	e.bridge=Vector3(0.,-10.,-45.)
 	var mark=host.ORIGIN+e.bridge

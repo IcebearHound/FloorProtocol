@@ -185,8 +185,7 @@ func check_inquiry():
 		["D2-01",["ask"],"label","面单"],
 		["D3-02",["cargo","trolley","lane","label","wheelchair","door","extension","visit_note"],"visit_line","敲击"],
 		["D4-01",["ask","callback"],"reject","隔门答复"],
-		["D5-05",["wire","archive"],"radio","收音机"],
-		["E-01",["radio","observe","open","steps"],"sign","分流器"]
+		["D5-05",["wire","archive"],"radio","收音机"]
 	]:
 		var data=view(example[0])
 		for step in example[1]: data.five_day.done[step]=true

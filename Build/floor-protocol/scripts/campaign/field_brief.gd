@@ -242,7 +242,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			return ["寻找地下退路","街上走不通。社区说家里\n有条检修道，能通到地铁。"]
 		"D5-03":
 			if d.has("rubbing"): return ["回屋等通知","段号有了。\n接应的批次还没报。"]
-			if d.has("crank"): return ["带走段号","撤离时还得过岔口。\n别只凭记忆选路。"]
+			if d.has("crank"): return ["带走段号","把铭牌上的编号拓下来。\n到站台还要核对。"]
 			if d.has("breaker"): return ["水里的脚步声","闸门还悬在半空。\n人停了，水里却又响了两步。"]
 			return ["卡住的铁门","想从屋里升起这道闸，\n得先下去，把它锁上。"]
 		"D5-04":
@@ -299,14 +299,13 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if care.get("guidance","")=="card": return ["处理前臂咬伤","医疗包里那张图示卡，\n现在用得上了。"]
 			return ["处理前臂咬伤","医疗包和密封敷料在\n洗衣机右侧的储备箱盖上。"]
 		"E-01":
-			if d.has("sign"): return ["全员过桥","扶稳伤者，带上工具箱。\n每个人都在桥心停到灯变白，再到对岸集合。"]
-			if d.has("steps"): return ["找对岔路","看从闸门带回的铭牌拓印，\n找到相同的路段编号。"]
+			if d.has("steps"): return ["全员过桥","扶稳伤者，带上工具箱。\n每个人都在桥心停到灯变白，再到对岸集合。"]
 			if d.has("open"):
 				var gate=f.get("world",{}).get("evacuation",{}).get("route",{})
 				if gate.get("gate_manual_open",false):
 					return ["铁门已重新打开","可以原路返回。\n不回去就对准铁门按 E 关门。"]
 				if gate.get("gate_secured",false):
-					return ["停步，回头看","铁闸落锁了。\n站着不动，听听还有几步。"]
+					return ["停步，回头看","不用贴门，站定看着铁网。\n三盏灯转绿就走。"]
 				return ["穿过铁门","带上工具箱，直接过闸。\n最后一人通过后，铁门自动落锁。"]
 			var cargo=f.get("world",{}).get("evacuation",{}).get("route",{}).get("cargo",{})
 			if d.has("radio") and not d.has("observe"): return ["看看闸后有没有人","按 Tab 打开手机里的双闸监控。\n左边是排水道，右边是车站。"]

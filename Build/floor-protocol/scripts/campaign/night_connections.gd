@@ -117,14 +117,14 @@ static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
 				var knock="开一下门，就拿个东西。" if not b.get("aunt_exposed",false) else "东西给我。"
 				return pair("又隔着一道门",["第一天 · 家门外",knock],["今夜 · 卫生间门外","开门，阿姨给你看看。"],"上回她站在屋外。这回只隔一道内门。","D1-03")
 		"E-01":
-			if active and d.has("sign") and facts.has("five_plate") and "D5-03" in history and codes.has("section"):
-				return pair("末尾那一位",["闸门 · 铭牌拓印",str(codes.section)],["岔口 · 接通的那一路",str(codes.section)],"幸好我在闸门前把这几个字又描了一遍。","D5-03")
 			if facts.has("five_correction") and facts.has("five_dawn_broadcast") and codes.has("batch"):
 				return pair("等到了",["夜里 · 更正通告","推迟到今天六点。"],["清晨 · 正式频道","第"+str(codes.batch)+"批，黄线后核验。"],"这回终于说到我们了。","D5-05")
 		"E-02":
 			var trip=w.get("evacuation",{})
 			if active and d.has("route") and not d.has("answer") and facts.has("ferry_return") and trip.get("line",{}).get("returned",false) and "D4-02" in history:
 				return pair("第四张",["西卧窗下 · 铁皮船","三个小人，船票打到 004。"],["黄线外 · 返程票","只剩一截票根。"],"这张票没算进我们的名额。","D4-02")
+			if active and d.has("route") and not d.has("answer") and facts.has("five_evac_route") and facts.has("five_plate") and "D5-03" in history and codes.has("section"):
+				return pair("末尾那一位",["闸门 · 铭牌拓印",str(codes.section)],["站台 · 入口段号",str(codes.section)],"拓印折了三回，最后一位还很清楚。","D5-03")
 			if facts.has("five_injury_record") and "D5-07" in history:
 				var record=preload("res://scripts/campaign/five_day_evacuation_checks.gd").returned_record(f,f.get("injury",{}).get("token",""))
 				var minute=int(record.get("time",-1))

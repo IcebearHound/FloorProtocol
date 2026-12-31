@@ -2686,21 +2686,11 @@
           "mode": "interact"
         },
         {
-          "id": "sign",
-          "station": "underground_junction",
-          "title": "按下和拓印相符的段号",
-          "needs": [
-            "steps"
-          ],
-          "required": true,
-          "mode": "interact"
-        },
-        {
           "id": "bridge",
           "station": "underground_bridge",
           "title": "带上工具箱，扶稳过桥",
           "needs": [
-            "sign"
+            "steps"
           ],
           "required": true,
           "mode": "interact"

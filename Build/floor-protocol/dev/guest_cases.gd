@@ -84,7 +84,7 @@ static func dawn(w,who,aboard: bool) -> Vector3:
 	s.route.gate_passed[who.token]=true
 	var at=e.route.start+Vector3(-.47,.156,0.)
 	if not aboard:
-		f.done={"radio":true,"observe":true,"open":true,"steps":true,"sign":true}
+		f.done={"radio":true,"observe":true,"open":true,"steps":true}
 		s.route.crossings[who.token]=1
 	else:
 		f.done={"batch":true,"route":true,"answer":true,"terminal":true,"medical":true,"train":true}

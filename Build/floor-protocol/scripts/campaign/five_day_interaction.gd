@@ -21,7 +21,7 @@ const OUTCOMES=["D1-01/close","D1-02/escape","D1-05/refuse","D1-05/map","D1-05/s
 	"D4-02/windows","D4-02/cameras","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D4-04/close","D5-01/siege","D5-04/delay","D5-04/gather","D5-05/wait",
 	"E-01/observe","E-01/bridge","E-02/board"]
 const DOOR_ACTIONS=["D1-01/admit","D1-03/open","D2-01/open","D4-01/open"]
-const PASSIVE=["D3-03/window","D1-03/isolate","D2-01/escape","D4-01/escape","E-01/sign","D3-04/arrive","D2-02/admin","D2-02/voice","D2-02/leave","D2-03/empty","D3-06/breach","D3-06/chicken","D3-06/shutter","D4-04/clear",
+const PASSIVE=["D3-03/window","D1-03/isolate","D2-01/escape","D4-01/escape","D3-04/arrive","D2-02/admin","D2-02/voice","D2-02/leave","D2-03/empty","D3-06/breach","D3-06/chicken","D3-06/shutter","D4-04/clear",
 	"D2-04/escape","D2-04/seventh","D3-06/seventh","D4-03/wake","D4-04/seventh",
 	"D4-04/sweep_lower","D4-04/sweep_0","D4-04/sweep_1","D4-04/sweep_2"] # Their adapters own sight and sound evidence.
 var _world: WeakRef
@@ -106,6 +106,11 @@ func looking(p,target: Node3D,scene: bool=false,subject: Node3D=null,range_limit
 	var direction=target.global_position-eye
 	if direction.length_squared()<.01: return true
 	var forward=Vector3(0,0,-1).rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
+	# Up against the grille, looking through it at eye level and looking
+	# down at the centre of the mesh are very different sightlines.
+	if target.get_meta("campaign_target","")=="five_evac_steps":
+		var face=target.global_position+Vector3(0,.22,.85)
+		if forward.dot(eye.direction_to(face))>.94: return true
 	# At the glass the bag can be well below the window centre. The shop
 	# guard checks the actual ray through the pane in either case.
 	if scene and is_instance_valid(subject) and forward.dot(eye.direction_to(subject.global_position))>SCENE_DOT: return true
@@ -201,9 +206,10 @@ func tick(delta: float):
 		if spring_action(event,task): continue # Host spring, not an observation.
 		var target=w.action_target(str(task.station))
 		var scene=name in SCENES
+		var reach=Reach.LOOK_RANGE if name=="E-01/steps" else Reach.RANGE
 		for id in c.game.players:
 			var source=name+"/"+str(c.member_tokens.get(id,""))
-			var who=w.station_context(int(id),str(task.station),SCENE_RANGE) if scene else w.request_context(int(id),str(task.station))
+			var who=w.station_context(int(id),str(task.station),SCENE_RANGE if scene else reach)
 			# A closed front door and actual isolation are the evidence. The
 			# household need not stay within handle reach as the leaf settles.
 			# Optical outcomes likewise use their own camera/session evidence.
@@ -221,7 +227,7 @@ func tick(delta: float):
 				var visible: bool
 				if name in ["D1-01/slip","D2-01/label","D2-01/real_label"]: visible=w.visitors.peek.observing(int(id),name)
 				elif name=="D1-05/bag": visible=looking(c.game.players[id],target,true,w.visitors.shop_sequence.evidence_bag())
-				else: visible=looking(c.game.players[id],target,scene)
+				else: visible=looking(c.game.players[id],target,scene,null,reach)
 				if not visible: observed.erase(source); continue
 				observed[source]=float(observed.get(source,0))+dt
 				if observed[source]<seconds: continue

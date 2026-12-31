@@ -62,7 +62,7 @@ const END={
 	"D5-05":"我把零点半划掉，改成六点。\n「第　批」中间，还是空的。",
 	"D5-06":"闩扣上了。我好不容易抽回胳膊，\n袖口下多了一排牙印。",
 	"D5-07":"我把伤情卡放在最上面，给接手的人看。\n等我再抬头，天亮了。",
-	"E-01":"照着拓印选了路，一直走到桥那头。\n回头点人时，我又从头数了一遍。",
+	"E-01":"最后一块桥板在脚下晃了一下。\n回头点人时，我又从头数了一遍。",
 	"E-02":"下车以后，我又点了一遍人。\n和过桥那回一样，一个没少。",
 }
 const CHOICES={
@@ -242,7 +242,6 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 					var memory="林护士教我填过这张卡。" if lesson else "我照着图示卡填好了。"
 					return "前臂，%02d:%02d。%s\n%s"%[minute/60,minute%60,memory,line]
 		"E-01":
-			if d.has("sign"): return "拓印折了三回，最后一位还很清楚。\n分流器上，同样的号码亮了。"
 			if d.has("steps"): return "我停了。身后又走了两步。\n影子撞上铁网，灯就灭了。"
 			if d.has("open") and world.get("evacuation",{}).get("route",{}).get("gate_secured",false):
 				return "门闩落下去了。\n我把脚跟也贴在地上，没再往前走。"

@@ -89,13 +89,7 @@ func bedroom() -> bool:
 	if not await wait_for(func():return route_data().gate_secured,"last body clears gate",15.):return false
 	await point_at(c.targets.five_evac_steps)
 	if not await wait_for(func():return done("steps"),"saw extra footsteps",15.):return false
-	if not await walk_line("junction",c.ORIGIN+Vector3(-2.15,-9.305532,-46. if host else -47.)):return false
-	if host:
-		var lane=evac.lane
-		var code=c.public.five_day.codes.section
-		await point_at(lane.pads[lane.plates(code).find(code)].root)
-		await take()
-	if not await wait_for(func():return done("sign"),"plate matches",14.): return false
+	if not check(evac.lane.next_step().key=="five_evac_turn","both players head directly for the bridge bend"):return false
 	if not await walk_line("beside bridge",c.ORIGIN+Vector3(-2.15,-9.305532,-55.5)):return false
 	var right=host!=("--mirror" in OS.get_cmdline_user_args())
 	if not await walk_line("start of bridge",c.ORIGIN+bridge.start+Vector3(.05,0.,-.335 if right else .335),false,.055):return false
@@ -118,7 +112,7 @@ func play_scene():
 		check(sensor.thermal_scene.prepared and sensor.source_roots[0]==c.map,"prepared optics on live map")
 	report("spawn")
 	await shot("spawn")
-	if not done("sign") and not await bedroom():return
+	if not done("steps") and not await bedroom():return
 	if not await join_at("bank"):return
 	if "--bridge-bend" in OS.get_cmdline_user_args() and not await repeat_corner(): return
 	await bridge_walk()

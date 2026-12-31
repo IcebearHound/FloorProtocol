@@ -1409,7 +1409,7 @@ func world_guard(event: String,task: String,who: Dictionary) -> String:
 		if int(c.model.data.supplies.get("flashlight",0))<1: return "把手电带回家。"
 		if not c.game.players.values().all(func(p): return c.residential_space.inside_home(c,p.global_position)): return "等队友回到屋内。"
 		if not interaction.closed("home_door"): return "关好前门。"
-	if event in ["E-01","E-02"]: return evacuation.guard(event,task,int(who.id),str(who.get("section","")))
+	if event in ["E-01","E-02"]: return evacuation.guard(event,task,int(who.id))
 	if event=="D5-06": return hatch_struggle.guard(task,int(who.id))
 	if event=="D5-07": return medical_care.guard(task,int(who.id))
 	if event=="D5-05":

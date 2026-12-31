@@ -1,6 +1,6 @@
 extends "res://dev/qa_five_day_continuous.gd"
 ## Start from an ordinary save at dawn. Verify that the player has to
-## turn, look and choose; neither a floor stare nor a stale timer is proof.
+## turn and watch; neither a floor stare nor a stale timer is proof.
 
 func route():
 	if not check(c.public.five_day.event=="E-01","dawn save loads at the original radio"): return
@@ -55,6 +55,19 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if task_id=="steps":
 		p.pitch=-1.4; await step(210)
 		if not check(ev.route.state().gate_secured and not c.public.five_day.done.has("steps"),"standing over the former floor hotspot cannot verify the gate"): return false
+		# Walk right into the closed leaf. A floor stare cannot complete the watch.
+		p.yaw=PI; Input.action_press("forward"); await step(140); Input.action_release("forward")
+		p.pitch=0.; await step(40)
+		var gap=lane.gate.z-(p.global_position-c.ORIGIN).z
+		var gates=c.five_day.underground.state().gates
+		if not check(gap>0. and gap<.55 and is_zero_approx(gates.metro) and ev.state().metro_goal==0. and ev.route.state().gate_secured,"contact on the far side cannot lift a seated gate"): return false
+		if not check(ev.route.phantom.visible and ev.state().observations[c.member_tokens[p.peer_id]].steps>.3,"looking level through the mesh at contact still counts"): return false
+		p.pitch=-1.4
+		if not await walk_line("watch without approaching the grille",c.ORIGIN+lane.gate+Vector3(0,0,-3.7)): return false
+		await aim(c.targets.five_evac_steps); await step(36)
+		if not check(not c.Reach.accessible(p,c.targets.five_evac_steps) and ev.state().observations[c.member_tokens[p.peer_id]].steps>.3,"the figure is visible beyond arm's reach without walking back to the gate"): return false
+		p.pitch=-1.4
+		if not await walk_line("step clear of the mesh",point("underground_window")): return false
 		if not await cycle_gate(): return false
 		await aim(c.targets.five_evac_steps)
 		if not check(c.aim()=="five_evac_steps" and ev.route.phantom.visible,"turning back reveals the stranger behind the actual locked grille"): return false
@@ -71,33 +84,14 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		await step(12)
 		await aim(c.targets.five_evac_steps); await step(112)
 		await capture_endpoint("footfall")
-	elif task_id=="sign":
-		p.pitch=-1.4; await step(210)
-		if not check(not c.public.five_day.done.has("sign"),"time spent looking at the floor no longer solves the junction"): return false
-		var section=c.public.five_day.codes.section
-		var miss=1-lane.plates(section).find(section)
-		await aim(lane.pads[miss].root)
-		if not check(c.aim()=="five_evac_sign" and lane.slot(p)==miss,"the other enamel button is physically selectable"): return false
-		await capture_endpoint("junction")
-		c.request("five_evac_route","plate:"+str(1-miss),"")
-		await step(4)
-		if not check(not c.public.five_day.done.has("sign"),"host rejects a correct number sent while looking at the other switch"): return false
-		key(KEY_E); key(KEY_E,false); await step(6)
-		if not check(lane.rejected==miss and not c.public.five_day.done.has("sign") and not c.panel.visible,"wrong plate gives visible feedback and keeps the player in control"): return false
-		await capture_endpoint("wrong-number")
 	var ok=await super.physical(task_id,move_to_station)
 	if ok and task_id=="steps":
 		p.yaw=0.; p.pitch=-.45; await step(18)
 		check(not ev.route.phantom.visible and lane.relays.all(func(bulb): return bulb.emission==lane.GREEN),"the last knock clears the grille")
 		if not await recover_case("the dry bank"): return false
-	if ok and task_id=="sign":
-		await step(6)
-		check(c.public.five_day.items.plate_rubbing and c.public.five_day.items.blueprint and lane.done,"pressing the correct number keeps both original documents")
-		var tip=c.five_day.hint("five_evac_sign")
 		var nav=c.handbook.navigation_destination()
-		if not check(c.public.five_day.codes.section in tip and "往右" in tip and "左转" in tip and "[ E ]" not in tip,"lit selector identifies the chosen segment and both turns, not another press"): return false
-		if not check(nav.get("key")=="five_evac_turn" and nav.goal.distance_to(c.ORIGIN+Vector3(-2.15,-9.305532,-55.5))<.01,"first flag stays in the tunnel instead of pointing through the panel"): return false
-		await capture_endpoint("lit-number")
+		if not check(c.public.five_day.items.plate_rubbing and c.public.five_day.items.blueprint,"both documents stay with the party for station verification"): return false
+		if not check(nav.get("key")=="five_evac_turn" and nav.goal.distance_to(c.ORIGIN+Vector3(lane.gate.x,ev.bridge.y,ev.bridge.z))<.01,"the last knock sends the party straight to the bend"): return false
 	return ok
 
 func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18) -> bool:
