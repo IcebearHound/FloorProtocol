@@ -93,7 +93,7 @@ func pending_actions():
 	var stock=inv.contents().duplicate()
 	p.health=p.max_health()-35.
 	var health=p.health
-	for code in [KEY_ESCAPE,KEY_G,KEY_T,MOUSE_BUTTON_RIGHT]:
+	for code in [KEY_ESCAPE,KEY_G,KEY_T,KEY_E,MOUSE_BUTTON_RIGHT]:
 		inv.equip("aid")
 		await settled("aid")
 		await create_timer(.5).timeout
@@ -114,6 +114,28 @@ func pending_actions():
 			await settled("repair_pliers")
 			check(p.inventory.equipped=="repair_pliers" and p.inventory.serial==serial+1,"one change, no old-stack action: "+str(code))
 		check(inv.contents()==stock and p.health==health,"no stale dose or dropped item: "+str(code))
+
+	# A partially spent bank has a separate, earlier E handler. Exercise
+	# both mapped paths before the next rendered frame can settle the belt.
+	var profile=c.phone_power.ensure(p.peer_id)
+	profile.bank_uses=1; profile.source=""; profile.level=37.
+	inv.reconcile()
+	for source in [&"field_mouse",&"field_pad"]:
+		inv.belt.cancel()
+		inv.equip("powerbank")
+		await settled("powerbank")
+		await create_timer(.5).timeout
+		if not check(c.phone_power.ready_bank(p),"opened bank ready for E"): return
+		wheel(-1)
+		var next=inv.belt.choice
+		if not check(inv.belt.deadline>0 and next!="powerbank","preview leaving the power bank"): return
+		for down in [true,false]:
+			var event=preload("res://dev/pointer_phone_input.gd").field_event(KEY_E,down)
+			event.set_meta(source,true)
+			root.push_input(event,true)
+		if not check(inv.belt.deadline==0 and profile.bank_uses==1 and profile.source=="","mapped E confirms only the new hand: "+str(source)): return
+		await settled(next)
+		check(p.inventory.equipped==next and c.five_day.local_hold.is_empty(),"no old-stack charge or world hold on release")
 
 func drill():
 	if "--interrupted-work" in OS.get_cmdline_user_args():

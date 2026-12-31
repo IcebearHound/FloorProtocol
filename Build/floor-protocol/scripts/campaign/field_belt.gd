@@ -151,7 +151,9 @@ func input_during_turn(inv,event: InputEvent) -> bool:
 		if code==KEY_N and not inv.c.active: return false
 		if code==KEY_ESCAPE and deadline:
 			cancel(); return true
-		item_action=code in [KEY_T,KEY_G]
+		# E can pass the held item to a teammate, put a whole stack into
+		# storage or connect a bank. Never do that with the previous hand.
+		item_action=code in [KEY_T,KEY_G] or (code==KEY_E and inv.c.active and choice!=origin)
 	elif event is InputEventMouseButton and event.pressed:
 		# At home the left button operates scenery, not the item in hand.
 		item_action=event.button_index==MOUSE_BUTTON_RIGHT or (not inv.c.active and event.button_index==MOUSE_BUTTON_LEFT)

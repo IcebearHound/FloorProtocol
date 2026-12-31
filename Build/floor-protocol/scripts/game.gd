@@ -1122,7 +1122,9 @@ func _input(event):
 	if is_instance_valid(campaign) and campaign.active and campaign.shoulders.input(campaign,event):
 		get_viewport().set_input_as_handled()
 		return
-	if is_instance_valid(campaign) and campaign.enabled and not campaign.active:
+	# At home E can spend a bank charge before ChapterDirector sees the
+	# event. Let a pending wheel change claim that press first as well.
+	if is_instance_valid(campaign) and campaign.enabled and (not campaign.active or event.is_action_pressed("interact")):
 		var bag=campaign.campaign_inventory
 		if is_instance_valid(bag.belt) and bag.belt.input_during_turn(bag,event):
 			get_viewport().set_input_as_handled()
