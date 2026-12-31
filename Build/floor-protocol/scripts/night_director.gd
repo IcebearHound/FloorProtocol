@@ -306,9 +306,13 @@ func drop_case(p):
 	if s.case_carrier!=p.peer_id: return
 	s.case_carrier=0
 	s.case_ground=true
+	if p.inventory.equipped=="case": p.inventory.equipped="none"
+	# Capture and disconnect release custody before closing the locker.
+	# The occupied pocket is behind its leaf; leave the binder in the aisle.
+	var at=p.hide_return if p.hidden else p.position
 	var lane=Returns.Passage.lane(s,p)
-	var address=Returns.address(p.position,lane) if Levels.on_site(s) else ""
-	s.case_pos=p.position if address.is_empty() else Returns.case_stop(p.position,lane)
+	var address=Returns.address(at,lane) if Levels.on_site(s) else ""
+	s.case_pos=at if address.is_empty() else Returns.case_stop(at,lane)
 	if address.is_empty():
 		game.broadcast("档案遗落在"+room_name(s.case_pos)+"。按住 E 可重新接手。",5)
 	else:

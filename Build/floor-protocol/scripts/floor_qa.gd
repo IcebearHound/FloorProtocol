@@ -128,6 +128,7 @@ func _ready():
 	await radar_test()
 	await locker_test()
 	await locker_rescue()
+	await locker_dossier()
 	patrol_identity()
 	await visual_review()
 	await objectives()
@@ -268,6 +269,51 @@ func locker_rescue():
 			check(gap>.54 and gap<1.1 and SurveyProbe.standing(game,p.position) and game.campaign.vitals.can_reach(p,other),"B3_exit_next_to_patient_with_a_clear_rescue_line",p.position)
 			check(other.position==aisle and other.downed and game.state.hide_spots.is_empty() and game.expedition.cabinets.sessions.is_empty(),"B3_only_rescuer_moves_and_occupancy_clears")
 	game.players.erase(2); game.roster.erase(2); other.free()
+
+func locker_dossier():
+	var original=game.state
+	var s=original.duplicate(true)
+	game.state=s
+	var rig=game.world.dressing.lockers.hide_supply
+	var aisle=rig.exit_position()+rig.global_basis.z.normalized()*.15
+	var p=game.local_player
+	pose(game.world.layout.SPAWN,game.world.targets.reception.position)
+	game.roster[3]=game.roster[1].duplicate()
+	game._spawn_player(3)
+	var guest=game.players[3]
+	guest.set_physics_process(false)
+	SurveyProbe.face(guest,aisle,game.world.targets.hide_supply.position)
+	s.case_carrier=3; s.case_last_owner=3; s.archive_done=true
+	guest.inventory.equipped="case"
+	game._action(3,"extra","hide_supply")
+	await cabinet_motion(guest,true)
+	var story=load("res://scripts/campaign/facility_story.gd").new()
+	story.game=game
+	var record=story.player_record(guest)
+	story.chapter={"model":{"data":{"facility_peers":{"3":"guest"},"facility_players":{"guest":record}}}}
+	var saved={"case_carrier":3,"case_ground":false,"case_pos":guest.position}
+	var missing=saved.duplicate()
+	story.remap_peers(missing,{1:1})
+	check(missing.case_carrier==0 and missing.case_ground and missing.case_pos.is_equal_approx(aisle),"B3_missing_carrier_keeps_exact_cabinet_approach")
+	record.erase("section_revision")
+	story.remap_peers(saved,{1:1})
+	check(saved.case_pos.is_equal_approx(rig.exit_position()),"old_floor_returns_missing_carrier_to_current_aisle")
+	var trapped={"case_carrier":0,"case_ground":true,"case_pos":rig.inside_position()}
+	story.remap_peers(trapped,{1:1})
+	check(trapped.case_pos.is_equal_approx(rig.exit_position()),"previously_dropped_binder_is_not_sealed_inside_locker")
+	story.free()
+	game._peer_disconnected(3)
+	await wait(.95)
+	check(s.case_ground and not s.case_carrier and s.case_pos.is_equal_approx(aisle) and s.hide_spots.is_empty(),"disconnect_returns_binder_before_door_closes")
+	var spot=SurveyProbe.find(game,"dossier",false)
+	check(not spot.is_empty(),"B3_closed_cabinet_binder_has_reachable_aimed_pickup")
+	if not spot.is_empty():
+		p.hold_progress=0.
+		game.director.on_hold(p,"dossier",.81)
+		check(s.case_carrier==p.peer_id and not s.case_ground and s.case_handoffs==1,"surviving_teammate_takes_the_only_copy")
+	p.hold_progress=0.
+	game.state=original
+	game.director.update_case_target()
 
 func patrol_identity():
 	var s=game.state

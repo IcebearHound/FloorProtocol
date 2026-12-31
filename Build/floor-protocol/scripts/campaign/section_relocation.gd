@@ -88,6 +88,22 @@ static func relocate(s: Dictionary):
 static func retained(record: Dictionary,at: Vector3) -> Vector3:
 	return old(at) if record.get("section_revision",0)<V else Car.safe_landing(at)
 
+static func missing_carrier(game,record: Dictionary,at: Vector3) -> Vector3:
+	if record.get("hidden",false):
+		var rig=game.world.dressing.lockers.get(record.get("hide_key",""))
+		var outside=record.get("hide_return",[])
+		if is_instance_valid(rig) and (record.get("section_revision",0)<V or outside.size()!=3):
+			return rig.exit_position()
+		if outside.size()==3: at=Vector3(outside[0],outside[1],outside[2])
+	return retained(record,at)
+
+# Older rolling snapshots may already have released the carrier and saved
+# the binder inside a closed locker. Move only a target in the actual cavity.
+static func outside_locker(game,at: Vector3) -> Vector3:
+	for rig in game.world.dressing.lockers.values():
+		if rig.inner.has_point(rig.to_local(at+Vector3.UP*.48)): return rig.exit_position()
+	return at
+
 static func restore(game,p,record: Dictionary):
 	var s=game.state
 	var book=s.get("imprints",{})
