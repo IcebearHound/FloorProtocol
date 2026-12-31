@@ -105,6 +105,7 @@ func run():
 	var saved=JSON.parse_string(JSON.stringify(m.data)); check(m.valid(saved),"optional ledger serializes into a valid real campaign schema")
 	Delivery.state(m.data).orders[0].goods.battery=-1; check(not m.valid(m.data),"negative or malformed optional inventory cannot load")
 	refund_to_absent_buyer()
+	field_purchase_retry()
 	recipient_retry()
 	rebook()
 	var directory=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
@@ -112,6 +113,46 @@ func run():
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
 	FileAccess.open(directory.path_join("optional-delivery-20261002-rules.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"scope":"rule and request guards; explicit event, visitor identity, reach and inventory fixtures, not a campaign walk"},"\t"))
 	print("OPTIONAL_DELIVERY_RULES ",checks," checks ",failures.size()," failures"); quit(0 if failures.is_empty() else 1)
+
+func field_purchase_retry():
+	var buyer="7".repeat(64); var payer="1".repeat(64)
+	for torch in [true,false]:
+		for keep in [false,true]:
+			var m=model()
+			State.FiveDay.enter(m,"D1-05" if torch else "D4-02")
+			m.data.five_day.order={"status":"paid" if torch else "received","number":m.data.five_day.codes.order}
+			if torch: m.data.five_day.done.map=true
+			else: m.data.five_day.done.route=true
+			var balance=5037 if torch else 537
+			var spent=3900 if torch else 500
+			var wallet=Delivery.Accounts.ensure(m.data,buyer); wallet.cents=balance
+			Delivery.Accounts.ensure(m.data,payer)
+			m._checkpoint()
+			m.begin_wallet(buyer)
+			if torch:
+				check(State.FiveDay.act(m,"D1-05","flashlight",{"id":7,"station":"shop"}).ok,"pay for the first torch")
+			else:
+				check(not State.FiveDay.Run.checkout(m,"food",1,7).is_empty() and m.data.five_day.shopping_credit==13,"only five yuan of an eighteen yuan provision run are cash")
+			m.end_wallet()
+			if keep: m._checkpoint()
+			m.begin_wallet(payer)
+			Delivery.add(m,"battery"); Delivery.checkout(m,str(Delivery.state(m.data).revision))
+			Delivery.mirror_checkpoint(m)
+			m.end_wallet()
+			check(wallet.cents==balance-spent and Delivery.state(m.data).orders.size()==1,"repeated mirrors do not issue a live refund")
+			for _attempt in 2:
+				if not m.restore_checkpoint(): check(false,"field retry must load: "+m.error); return
+				var saved=m.data.personal_wallets[buyer]
+				var count=int(m.data.supplies.get("flashlight" if torch else "bread",0))
+				check(saved.cents==balance-(spent if keep else 0) and saved.ledger.size()==(1 if keep else 2) and count==((1 if torch else 2) if keep else 0),"retry retains either the goods or exactly the paid amount, including fen")
+				check(m.data.personal_wallets[payer].cents==Delivery.Accounts.INITIAL_CENTS-1000 and Delivery.state(m.data).orders.size()==1,"another buyer keeps the battery order and one shipping fee")
+	var blocked=model()
+	Delivery.Accounts.ensure(blocked.data,payer).serial=Delivery.Accounts.MAX_SERIAL
+	blocked.begin_wallet(payer)
+	Delivery.add(blocked,"battery")
+	var basket=Delivery.state(blocked.data)
+	Delivery.checkout(blocked,str(basket.revision)); blocked.end_wallet()
+	check(basket.orders.is_empty() and basket.cart.get("battery")==1 and basket.serial==0,"a rejected debit cannot issue an undebited shipment")
 
 func recipient_retry():
 	var payer="b".repeat(64); var signer="c".repeat(64)

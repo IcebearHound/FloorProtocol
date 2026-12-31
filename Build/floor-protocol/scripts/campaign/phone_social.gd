@@ -134,7 +134,7 @@ func perform(id: int,action: String,value: String,from_owner: bool=false):
 		if not PACKS.has(value): return
 		if not c.phone_power.voice_online(id): fail(id,"运营商服务不可用。请关闭飞行模式并保持手机有电。"); return
 		var pack=PACKS[value]
-		if not Accounts.credit(c.model.data,token(id),-int(pack.price),"蜂窝时长包 · "+value+" 分钟"): fail(id,"个人钱包余额不足。"); return
+		if not Accounts.credit(c.model.data,token(id),-int(pack.price),"蜂窝时长包 · "+value+" 分钟",true): fail(id,"个人钱包余额不足。"); return
 		var profile=c.phone_power.ensure(id); profile.cellular_seconds=float(profile.get("cellular_seconds",0))+float(pack.seconds)
 		# A paid plan includes one booking text, even if the buyer spends
 		# its last seconds reading. This confers no data on other services.
@@ -226,6 +226,7 @@ func commit():
 	c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.model.save_game(); c.sync_state(); publish()
 func wallet_view(id: int) -> Dictionary:
 	var wallet=account(id).duplicate(true)
+	wallet.erase("field_cost"); wallet.erase("field_refund")
 	if not wallet.is_empty(): Bank.view(self,id,wallet)
 	for friend in wallet.get("friends",[]):
 		friend["peer"]=0; friend["online"]=false

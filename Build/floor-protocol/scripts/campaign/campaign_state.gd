@@ -73,6 +73,7 @@ func begin_wallet(token: String):
 	wallet_actor=token; wallet_legacy=int(data.get("funds",0))
 	var ledger=data.get("wallet_log",[])
 	wallet_receipt=null if ledger.is_empty() else ledger.back()
+	Accounts.refund_field_purchases(data,token)
 	data.funds=int(Accounts.ensure(data,token).cents/100); wallet_baseline=int(data.funds)
 	# A full wallet must not hold the story hostage. Only its owner may
 	# receive a deferred award, even if the task has since been replayed.
@@ -98,7 +99,7 @@ func _post_story_reward(key: String) -> bool:
 	wallet_receipt=data.wallet_log.back()
 	return true
 
-func settle_wallet():
+func settle_wallet(field_purchase:=false):
 	if wallet_actor.is_empty(): return
 	var delta=(int(data.funds)-wallet_baseline)*100
 	if delta==0: return
@@ -107,7 +108,7 @@ func settle_wallet():
 	# the ledger. Two receipts can also have exactly the same contents.
 	var latest=null if ledger.is_empty() else ledger.back()
 	var title=str(latest.title) if latest!=null and not is_same(latest,wallet_receipt) else "社区交易"
-	Accounts.credit(data,wallet_actor,delta,title)
+	Accounts.credit(data,wallet_actor,delta,title,field_purchase)
 	wallet_baseline=int(data.funds); wallet_receipt=latest
 func end_wallet():
 	if wallet_actor.is_empty(): return
@@ -520,6 +521,7 @@ func transition(next_stage: String):
 
 func _checkpoint():
 	settle_wallet()
+	Accounts.keep_field_purchases(data)
 	var snapshot=data.duplicate(true); snapshot.erase("checkpoint")
 	data.checkpoint=snapshot
 

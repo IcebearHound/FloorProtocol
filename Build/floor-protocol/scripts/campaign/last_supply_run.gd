@@ -124,6 +124,7 @@ static func checkout(model,task: String,people: int,buyer: int=0) -> String:
 		var title=("驿站代取 · " if task=="desk" else "饭店 · " if task=="food" else "便利店 · ")+ticket.items
 		if ticket.credit>0: title+="（另赊 ¥%d）"%ticket.credit
 		preload("res://scripts/campaign/phone_accounts.gd").record_yuan(data,-ticket.paid,title)
+		model.settle_wallet(true)
 		f.counter_sale["wallet_title"]=title
 	return f.counter_sale.text
 

@@ -101,6 +101,8 @@ static func checkout(model,revision: String,express: bool=false) -> String:
 	# The first torch and fixed camera/glass order remain affordable.
 	if int(d.funds)-cost<39 and needs_lamp(d): return "请留出首晚手电筒的 ¥39。"
 	if int(d.funds)<cost: return "余额不足，含运费合计 ¥%s。"%cost
+	if not model.wallet_actor.is_empty() and not Accounts.can_credit(d,model.wallet_actor,-cost*100):
+		return "暂时不能扣款，购物车已保留。"
 	s.serial+=1; d.funds-=cost
 	var number="HY-EX-%s-%03d"%[str(d.five_day.codes.order),int(s.serial)]
 	s.orders.append({"id":s.serial,"number":number,"day":int(d.day),"delivery_day":int(d.day)+(0 if express else 1),"goods":s.cart.duplicate(),"paid":cost,"tariff":3 if express else 2,"express":express,"status":"express" if express else "ordered","attempts":0,"payer_wallet":model.wallet_actor})

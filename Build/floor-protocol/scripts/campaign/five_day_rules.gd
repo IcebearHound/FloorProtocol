@@ -1308,6 +1308,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 			if not owns_flashlight(model.data,who):
 				model.data.supplies["flashlight"]=int(model.data.supplies.get("flashlight",0))+1
 				pay_night_vendor(model.data,task_id)
+				model.settle_wallet(true)
 		"D1-05/paper_map": items.paper_map=true
 		"D2-01/station": evidence(model,"courier_station","原登记快递站号码","送件员刚从站点出发，灰纸箱，尾号 "+f.codes.order+"，与首单订单一致。")
 		"D2-01/receive": f.order.status="received"; model.data.supplies.camera+=2

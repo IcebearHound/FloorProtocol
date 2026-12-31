@@ -69,15 +69,31 @@ static func _next_serial(data: Dictionary,token: String,cents: int) -> int:
 static func can_credit(data: Dictionary,token: String,cents: int) -> bool:
 	return _next_serial(data,token,cents)>0
 
-static func credit(data: Dictionary,token: String,cents: int,title: String) -> bool:
+static func credit(data: Dictionary,token: String,cents: int,title: String,field_purchase:=false) -> bool:
 	var serial=_next_serial(data,token,cents)
 	if serial==0: return false
 	var account=ensure(data,token)
 	account.cents=int(account.cents)+cents; account.serial=serial
+	if field_purchase and cents<0:
+		account["field_cost"]=int(account.get("field_cost",0))-cents
 	account.ledger.push_front({"id":account.serial,"day":int(data.get("day",1)),"delta":cents,"balance":account.cents,"title":title})
 	if account.ledger.size()>100: account.ledger.pop_back()
 	return true
 static func money(cents: int) -> String: return "¥ %s%d.%02d"%["-" if cents<0 else "",absi(cents)/100,absi(cents)%100]
+
+# A full story checkpoint keeps the goods, so the associated cash is final.
+# An intervening paid order / motor contract copies wallets but not the
+# resident's new torch, provisions or airtime. Refund just those debits
+# inside that retry, not the live wallet or the already-retained order.
+static func keep_field_purchases(data: Dictionary):
+	for account in data.get("personal_wallets",{}).values(): account.erase("field_cost")
+
+static func refund_field_purchases(data: Dictionary,token: String):
+	var account=data.get("personal_wallets",{}).get(token,{})
+	var cents=int(account.get("field_refund",0))
+	if cents>0 and credit(data,token,cents,"重试退回 · 未保留的现场消费"):
+		account.erase("field_refund")
+
 static func mirror_payments(data: Dictionary):
 	# Only paid assets and linked accounts travel together across a retry.
 	# Keep the event, player positions and unrelated deliveries untouched.
@@ -87,6 +103,12 @@ static func mirror_payments(data: Dictionary):
 		if data.has(key):
 			var value=data[key]
 			checkpoint[key]=value.duplicate(true) if value is Array or value is Dictionary else value
+	for token in checkpoint.get("personal_wallets",{}):
+		var account=checkpoint.personal_wallets[token]
+		if not account.has("field_cost"): continue
+		account["field_refund"]=int(account.get("field_refund",0))+int(account.field_cost)
+		account.erase("field_cost")
+		refund_field_purchases(checkpoint,token)
 
 static func valid(data: Dictionary) -> bool:
 	var wallets=data.get("personal_wallets",{})
@@ -95,6 +117,8 @@ static func valid(data: Dictionary) -> bool:
 		var a=wallets[token]
 		if not token is String or token.length()!=64 or not a is Dictionary: return false
 		if not integer(a.get("cents")) or a.cents<0 or a.cents>MAX_CENTS: return false
+		for key in ["field_cost","field_refund"]:
+			if a.has(key) and (not integer(a[key]) or a[key]<=0 or a[key]>MAX_CENTS): return false
 		if not a.get("ledger") is Array or a.ledger.size()>100 or not a.get("friends") is Array or a.friends.size()>128: return false
 		for row in a.ledger:
 			if not row is Dictionary or not row.get("title") is String or not integer(row.get("delta")) or not integer(row.get("balance")) or row.balance<0: return false
