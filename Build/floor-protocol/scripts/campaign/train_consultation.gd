@@ -61,7 +61,7 @@ static func present(ride,donor,hurt,seat: Transform3D,s: Dictionary) -> void:
 	# step towards the cushion. Keep the centre poles on the other side.
 	at.z+=.26*smoothstep(0.,1.1,absf(delta))
 	donor.global_position=at
-	var walking:=absf(delta)>.001 and s.get("waiting",[]).is_empty()
+	var walking: bool=absf(delta)>.001 and s.get("waiting",[]).is_empty()
 	donor.locomotion="walk" if walking else "idle"
 	var toward: Vector3=hurt.global_position-at
 	var ask:=atan2(toward.x,toward.z)

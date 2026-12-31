@@ -299,7 +299,7 @@ func visuals():
 		donor.global_position=seat*Seat.MEDIC.lerp(Seat.STAND_CLEAR,step)
 		donor.locomotion="walk_back" if step>0. and step<1. else "idle"
 		var toward: Vector3=seat*Handoff.CATCH-donor.global_position
-		var front:=seat.origin-donor.global_position
+		var front: Vector3=seat.origin-donor.global_position
 		donor.global_rotation.y=lerp_angle(atan2(front.x,front.z),atan2(toward.x,toward.z),smoothstep(1.,1.6,s.ride_seconds))
 	if ret.has("visit") or ret.get("stowed",false):
 		end_handoff()
