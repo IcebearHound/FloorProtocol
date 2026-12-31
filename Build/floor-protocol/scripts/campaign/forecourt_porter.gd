@@ -9,7 +9,10 @@ const PERIOD=6.8
 # 08's fitted finger reaches the cap here with the metacarpals inclined.
 # The two palm pads differ slightly in depth at the 52 mm rubber grip.
 const TIP=Vector3(.0506,-.1765,-.0123)
-const PALM=Basis(Vector3.BACK,Vector3.UP,Vector3.LEFT)
+# The imported 08 wrist frames point down the fingers (+Y), but their
+# pad normals are opposite: +Z on the left and -Z on the right.
+const LEFT_PALM=Basis(Vector3.BACK,Vector3.UP,Vector3.LEFT)
+const RIGHT_PALM=Basis(Vector3.FORWARD,Vector3.UP,Vector3.RIGHT)
 const BRACE=Basis(Vector3.DOWN,Vector3.FORWARD,Vector3.RIGHT)
 var cart: Node3D
 var body={}
@@ -74,10 +77,11 @@ func wrist(side: String,goal: Vector3,pad: Basis,pole: Vector3):
 	var elbow=world_pose(arm.forearm)
 	var palm=world_pose(arm.hand)
 	var axis=(palm.origin-elbow.origin).normalized()
-	var before=palm.basis.orthonormalized()*PALM.x
+	var socket=RIGHT_PALM if side=="right" else LEFT_PALM
+	var before=palm.basis.orthonormalized()*socket.x
 	var roll=before.slide(axis).signed_angle_to(target.x.slide(axis),axis)
 	orient(arm.forearm,Basis(axis,roll*.64)*elbow.basis.orthonormalized())
-	orient(arm.hand,target*PALM.inverse())
+	orient(arm.hand,target*socket.inverse())
 
 func glance(frame: Basis,cap: Vector3,turn: float):
 	var head=world_pose(body.head)
