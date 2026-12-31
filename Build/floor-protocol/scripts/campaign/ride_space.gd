@@ -1,5 +1,5 @@
 extends RefCounted
-## Authoritative road contacts. The two tyre probes can straddle a curb;
+## Authoritative road contacts. Independent tyre probes can straddle a curb;
 ## the tall swept hull still sees a closed gate, a rider or a low awning.
 const Round=preload("res://scripts/campaign/watch_round.gd")
 # The concrete rims around the planted banks rise 25.16 cm above paving.
@@ -14,6 +14,9 @@ var ray=PhysicsRayQueryParameters3D.new()
 var bike=BoxShape3D.new()
 var board=BoxShape3D.new()
 var shells={}
+var garden_id=0
+var car_banks: Array[RID]=[]
+var tyre_heights=Vector4.INF
 var compression=Vector4.ZERO
 var normal=Vector3.ZERO
 var soil=RID()
@@ -29,6 +32,18 @@ func setup(chapter):
 	space=c.game.get_world_3d().direct_space_state
 	query.collision_mask=11; query.margin=.003
 	ray.collision_mask=9
+	# A long overhang can meet the next bank before any tyre reaches it,
+	# or span two distinct beds. Only the soil meshes are road surfaces.
+	var garden=c.map.get_node_or_null("Ground/GardenLandscape")
+	if not garden: garden=c.map.get_node_or_null("GardenLandscape")
+	var current_id=garden.get_instance_id() if garden else 0
+	if current_id==garden_id: return
+	garden_id=current_id
+	car_banks.clear()
+	if garden:
+		for bed in garden.find_children("PlantedTerrain_*","MeshInstance3D",false,false):
+			for child in bed.get_children():
+				if child is StaticBody3D: car_banks.append(child.get_rid())
 
 func except(vehicle) -> Array[RID]:
 	var ids: Array[RID]=[]
@@ -91,14 +106,18 @@ func candidate(motor: bool,at: Vector3,angle: float,ignore: Array[RID],from=Vect
 	# Substeps bound angular tip travel. Sweep translation and also check
 	# the final rotated hull (cast_motion alone skips initial penetrations).
 	var hull=bike if motor else board
-	if not passable(hull,facing,at,LIFT,ignore,from,previous): return BLOCKED
+	var hull_ignore=ignore
+	if soil.is_valid():
+		hull_ignore=ignore.duplicate()
+		hull_ignore.append(soil)
+	if not passable(hull,facing,at,LIFT,hull_ignore,from,previous): return BLOCKED
 	var slope=atan2(back.y-front.y,axle.length()*2.)
 	var slope_axis=Vector3.LEFT if motor else Vector3.BACK
 	return Transform3D(facing*Basis(slope_axis,slope),at)
 
 # Four sprung contact patches. Use the axle plane for chassis attitude;
 # the residual height at each corner belongs to the suspension only.
-func automobile(model: String,at: Vector3,angle: float,ignore: Array[RID],from=Vector3.INF,previous=Basis.IDENTITY) -> Transform3D:
+func automobile(model: String,at: Vector3,angle: float,ignore: Array[RID],from=Vector3.INF,previous=Basis.IDENTITY,last_heights: Vector4=Vector4.INF) -> Transform3D:
 	normal=Vector3.ZERO
 	if not drivable(at): return BLOCKED
 	var spec=Round.Cars.MODELS[model]
@@ -106,22 +125,24 @@ func automobile(model: String,at: Vector3,angle: float,ignore: Array[RID],from=V
 	var facing=Basis(Vector3.UP,angle)
 	soil=RID(); ray.exclude=ignore
 	var h=Vector4.ZERO
+	var tracking=last_heights.is_finite()
 	for i in 4:
 		var wheel=Vector3(-ax.x if i%2==0 else ax.x,0.,ax.z if i<2 else ax.w)
 		var probe=at+facing*wheel
-		probe.y+=(previous*wheel).y
+		# The fitted plane misses the diagonal suspension travel. On a
+		# 25 cm curb that error alone can exceed the remaining step budget.
+		probe.y=last_heights[i] if tracking else at.y+(previous*wheel).y
 		var point=contact(probe)
 		if not point.is_finite(): return BLOCKED
 		h[i]=point.y
-	var centre=contact(at)
-	if not centre.is_finite(): return BLOCKED
 	var front=(h.x+h.y)*.5
 	var rear=(h.z+h.w)*.5
 	var span=ax.w-ax.z
 	var rise=(rear-front)/span
 	var camber=(h.y-h.x+h.w-h.z)/4./ax.x
 	at.y=front-ax.z*rise
-	if absf(centre.y-at.y)>STEP or absf(rise)>.295 or absf(camber)>.275: return BLOCKED
+	var centre=contact(at)
+	if not centre.is_finite() or absf(centre.y-at.y)>STEP or absf(rise)>.295 or absf(camber)>.275: return BLOCKED
 	var twist=(h.x-h.y-h.z+h.w)*.25
 	if absf(twist)>.155: return BLOCKED
 	if not shells.has(model):
@@ -130,21 +151,21 @@ func automobile(model: String,at: Vector3,angle: float,ignore: Array[RID],from=V
 		shells[model]=box
 	var hull=shells[model]
 	var lift=Vector3.UP*(hull.size.y*.5+STEP+.006)+facing.z*spec.hull.y
-	if not passable(hull,facing,at,lift,ignore,from,previous): return BLOCKED
+	# The five support rays above must still see the soil. Exclude it
+	# only from the body sweep, never the kerbs, trunks or lamp posts.
+	var hull_ignore=ignore
+	if not car_banks.is_empty():
+		hull_ignore=ignore.duplicate()
+		hull_ignore.append_array(car_banks)
+	if not passable(hull,facing,at,lift,hull_ignore,from,previous): return BLOCKED
+	tyre_heights=h
 	compression=Vector4(twist,-twist,-twist,twist)
 	var slope=Basis(Vector3.LEFT,atan(rise))*Basis(Vector3.BACK,atan(camber))
 	return Transform3D(facing*slope,at)
 
 func passable(hull,facing: Basis,at: Vector3,lift: Vector3,ignore: Array[RID],from: Vector3,previous: Basis) -> bool:
 	if query.shape!=hull: query.shape=hull
-	# On a bank the downhill wheel still sits on paving. Don't let the
-	# upright nose box mistake the sampled soil itself for a wall. Trees,
-	# edging, poles and all other objects keep their own collision bodies.
-	if soil.is_valid():
-		var hull_ignore=ignore.duplicate()
-		hull_ignore.append(soil)
-		query.exclude=hull_ignore
-	else: query.exclude=ignore
+	query.exclude=ignore
 	query.transform=Transform3D(facing,at+lift)
 	query.motion=Vector3.ZERO
 	if not space.intersect_shape(query,1).is_empty():

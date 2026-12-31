@@ -245,6 +245,7 @@ func advance(road,dt: float) -> float:
 		var delta=next.origin-frame.origin
 		var travel_m=clampf(delta.dot(travel.normalized()),0.,travel.length())
 		frame=next
+		tyre_heights=road.tyre_heights
 		shocks=shocks.lerp(road.compression,1.-exp(-step*27.))
 		travel_this_tick+=travel_m
 		meters=minf(9999.,meters+travel_m)

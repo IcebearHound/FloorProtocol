@@ -3,6 +3,8 @@ extends "res://dev/qa_ride_contacts.gd"
 ## coordinates. The parked door, curb, wall and walker have no save data.
 const Car=preload("res://scripts/campaign/street_car.gd")
 const Cars=Car.Cars
+const PAVING=.155
+const CAP=.251623
 
 func wall(v,hz: int,backing: bool):
 	var sign_x=-1. if backing else 1.
@@ -64,6 +66,43 @@ func curb(v):
 		if v.bump>0.: break
 	check(v.bump>0. and (v.frame*v.footprint).position.z>=ORIGIN.z+LANE.z-6.14,"walker blocks front bumper: "+v.code)
 
+func planter_lane():
+	# Three wheels start high. The right rear drops onto paving while
+	# the opposite diagonal stays up on the concrete.
+	fixture(Vector3(8.,PAVING*.5,0.),Vector3(9.,PAVING,27.))
+	var y=PAVING+CAP*.5
+	fixture(Vector3(8.8,y,7.25),Vector3(.8,CAP,2.5))
+	fixture(Vector3(7.2,y,10.6),Vector3(.8,CAP,2.8))
+	fixture(Vector3(8.8,y,10.9),Vector3(.8,CAP,2.))
+	# Two separate sloping soil bodies reach the bumpers before the tyres.
+	var ground=Node3D.new(); ground.name="Ground"; map.add_child(ground)
+	var garden=Node3D.new(); garden.name="GardenLandscape"; ground.add_child(garden)
+	for side in [-1,1]:
+		var bed=MeshInstance3D.new(); bed.name="PlantedTerrain_%02d"%(side+1); garden.add_child(bed)
+		var bank=fixture(Vector3(8.,.575,3.23*side),Vector3(8.,.14,3.))
+		bank.rotation.x=-side*.21
+		bank.reparent(bed)
+		fixture(Vector3(8.,y,1.83*side),Vector3(8.,CAP,.14))
+	var pole=fixture(Vector3(10.5,1.5,-2.15),Vector3(.24,2.7,.24))
+	pole.reparent(garden)
+
+func straddle(v,hz: int):
+	var at=ORIGIN+LANE+Vector3(8.,PAVING+.004,9.)
+	v.relocate(Transform3D(Basis.IDENTITY,at))
+	for i in hz*2:
+		drive(v,Vector2(0.,1.),1,hz)
+		if at.z-v.frame.origin.z>.78 or v.bump>0.: break
+	check(at.z-v.frame.origin.z>.78 and absf(v.frame.origin.y-at.y-CAP*.5)<.004 and v.clean and v.bump==0.,
+		"%s diagonal curb descent %d Hz: %s"%[v.code,hz,v.frame.origin-at])
+	at.z=ORIGIN.z+LANE.z
+	for direction in [-1,1]:
+		v.relocate(Transform3D(Basis(Vector3.UP,.245),at))
+		for i in hz*2:
+			drive(v,Vector2(0.,direction),1,hz)
+			if absf(v.frame.origin.z-at.z)>1.2 or v.bump>0.: break
+		check((at.z-v.frame.origin.z)*direction>1.2 and v.frame.origin.y>at.y+.095 and v.clean and v.bump==0.,
+			"%s leaves opposing banks %d Hz direction=%d: %s"%[v.code,hz,direction,v.frame.origin-at])
+
 func run():
 	root.add_child(game)
 	map=Node3D.new(); map.position=ORIGIN; game.add_child(map)
@@ -71,6 +110,7 @@ func run():
 	district.set_meta("street_bounds",AABB(Vector3(-120,-3,-120),Vector3(240,12,240)))
 	map.set_meta("layout_revision","huaiyin-v6")
 	var c={"game":game,"map":map,"map_kind":"home","ORIGIN":ORIGIN,"residential_space":preload("res://scripts/campaign/residential_space.gd").new()}
+	planter_lane()
 	road.setup(c)
 	fixture(Vector3(0,-.1,0),Vector3(30,.2,28))
 	fixture(Vector3(.022,1.,0),Vector3(.044,2,23))
@@ -78,12 +118,18 @@ func run():
 	fixture(Vector3(-8.,.86,-6.4),Vector3.ZERO,true)
 	await physics_frame
 	check(Cars.keys().has("elva"),"base game car present")
+	# Exercise the convertible's actual wheelbase even without its optional art.
+	var at=ORIGIN+LANE+Vector3(8.,PAVING+.004,0.)
+	var model="spagattialfresco"
+	check(road.automobile(model,at,.245,road.except(null)).origin.is_finite(),"both bumpers over soil, tyres on paving")
+	check(not road.automobile(model,at+Vector3.RIGHT*2.5,0.,road.except(null)).origin.is_finite(),"lamp on the same bank still blocks")
 	for key in Cars.keys():
 		var v=Car.new()
 		v.build(c,key,Transform3D(Basis.IDENTITY,ORIGIN+LANE),load(Cars.path_for(key)).instantiate())
 		v.seats[0]=1; v.phases[0]=1.
 		for hz in [30,60,120]:
 			wall(v,hz,false); wall(v,hz,true)
+			straddle(v,hz)
 		scrape(v)
 		curb(v)
 		v.body.free()

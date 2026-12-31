@@ -17,6 +17,7 @@ var footprint: AABB
 var visuals: Node3D
 var model: Node3D
 var frame: Transform3D
+var tyre_heights=Vector4.INF
 var playback=preload("res://scripts/campaign/vehicle_playback.gd").new()
 var motion=Motion.new()
 var seats=[0]
@@ -202,6 +203,7 @@ func under_gate(leaf: Transform3D,size: Vector3) -> bool:
 
 func relocate(at: Transform3D):
 	frame=at; playback.samples.clear()
+	tyre_heights=Vector4.INF
 	locate_until=0.; flashing=false
 	motion.yaw=atan2(frame.basis.z.x,frame.basis.z.z); motion.stop()
 	wheel_yaw=motion.yaw
@@ -297,7 +299,7 @@ func advance(road,dt: float) -> float:
 # Check the whole hull again: another wall or a pedestrian may be behind
 # us. Never bounce off the rebound itself or award patrol mileage for it.
 func road_test(road,at: Vector3,yaw: float,ignore: Array[RID]) -> Transform3D:
-	if car: return road.automobile(code,at,yaw,ignore,frame.origin,frame.basis)
+	if car: return road.automobile(code,at,yaw,ignore,frame.origin,frame.basis,tyre_heights)
 	return road.candidate(motor,at,yaw,ignore,frame.origin,frame.basis)
 
 func bounce(road,step: float,ignore: Array[RID]):
@@ -311,6 +313,7 @@ func bounce(road,step: float,ignore: Array[RID]):
 		return
 	motion.roll=fposmod(motion.roll-(next.origin-frame.origin).dot(frame.basis.z),TAU*10.56)
 	frame=next
+	if car: tyre_heights=road.tyre_heights
 
 func glide(road,travel: Vector3,direction: float,step: float,ignore: Array[RID]) -> Transform3D:
 	var normal=road.normal
