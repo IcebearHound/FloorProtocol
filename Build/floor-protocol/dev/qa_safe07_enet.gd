@@ -1,5 +1,6 @@
 extends "./qa_v6_door_network.gd"
 ## Two real peers. Start with a reported incident at the intercom.
+## --late-thirst (host only) restores a depleted guest who missed dinner.
 ## --section (host only) continues with endless A, B1 returns and B3 exchange.
 ## Add --counterfoil on the host for 07-乙, B4 parallax, paired reels and consent.
 ## Only stage the pair at the approach to each area. After that, all moves,
@@ -52,6 +53,10 @@ class Transfer extends Probe:
 		FileAccess.open(folder.path_join("listening"),FileAccess.WRITE).store_string("ready")
 		if not await wait_for(func():return game.roster.size()==2,150.): check(false,"guest joins"); await finish(); return
 		c.model.begin_five_day(26141001)
+		if "--late-thirst" in OS.get_cmdline_user_args():
+			var guest=game.connection_tokens.values()[0].sha256_text()
+			c.model.data["nutrition_profiles"]={guest:{"hunger":63.,"hydration":0.}}
+			c.model.data["vitals_profiles"]={guest:{"health":40.,"downed":false}}
 		c.model.transition("morning")
 		for record in ["list","log","alarm"]: c.model.act("morning",record)
 		c.model.save_game()
@@ -91,10 +96,13 @@ class Transfer extends Probe:
 		check(await walk(a+Vector3(.54,0,-1.67)),"host walks across the actual sill")
 		await get_tree().create_timer(1.87).timeout
 		var call=c.public.safe07_dispatch
+		var guest=game.players[other]
+		if "--late-thirst" in OS.get_cmdline_user_args():
+			var needs=c.Nutrition.state(c.public,other)
+			check(guest.health==40. and not guest.downed and needs.hunger==63. and needs.hydration==0.,"no silent thirst damage or free refill while waiting in the hall")
 		check(call.party==2 and call.aboard==1 and not call.has("full_at") and c.safe07.transfer.stop.collision_layer==0,"one body cannot shut the doors on the other player")
 		# One host tick at a restored cabin pose, before the guest's map
 		# handshake. Then continue through the normal two-player boarding.
-		var guest=game.players[other]
 		var outside=guest.global_position
 		var ready=c.ready_peers[other]
 		c.ready_peers.erase(other)

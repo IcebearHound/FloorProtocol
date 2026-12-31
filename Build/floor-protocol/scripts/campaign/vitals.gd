@@ -126,7 +126,9 @@ func _damage(p,amount: float,visitor: String,hit: Dictionary) -> bool:
 	return true
 func deprivation_tick(delta: float):
 	if delta<=0 or not c.enabled or not c.active or c.game.phase!="playing" or not c.game.authority or c.paused or c.failure: return
-	if c.map_kind=="intake" and c.public.get("stage","") in ["intake","safe_night"]: return
+	# A guest who missed dinner can rejoin at morning inspection. The
+	# residential hunger clock and access to food have both already stopped.
+	if c.model.data.get("stage") not in c.Nutrition.STAGES: return
 	if c.life_view.sleeping or c.five_day.night.protected_scene() or EastSignal.running(c.model.data.get("five_day",{})): return
 	var now=c.survival.clock()
 	for p in c.game.players.values():
