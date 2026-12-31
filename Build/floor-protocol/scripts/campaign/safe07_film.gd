@@ -26,7 +26,6 @@ var glass: Control
 var aperture=1.
 var platform=0.
 var elapsed=0.
-var play_started_ms=0
 var position_s=0.
 var skip_hold
 var serial=""
@@ -84,7 +83,6 @@ func roll():
 	phase=SHOWING
 	skip_hold.hint()
 	if is_instance_valid(player) and player.stream:
-		play_started_ms=Time.get_ticks_msec()
 		player.show(); player.play()
 		if not player.is_playing(): player.hide()
 	set_process_input(true)
@@ -153,9 +151,6 @@ func _process(delta: float):
 		elapsed+=delta
 		var end=NOTICE_SECONDS
 		if has_picture():
-			# Accelerated simulation must not outrun the decoder. Leave
-			# normal playback, including its stalled-frame budget, intact.
-			if Engine.time_scale>1.: elapsed=(Time.get_ticks_msec()-play_started_ms)*.001
 			position_s=player.stream_position
 			end=LENGTH
 			# A missing decoder cannot hold the input lock indefinitely.

@@ -84,7 +84,13 @@ func retrieve() -> bool:
 	if not await until(func():return p.rail_phase=="escape","the car opens at the other station"): return false
 	check(row(1).room!=row(guest_id).room and j().rooms[row(guest_id).room].kind=="kiln","different live rooms")
 	var other=Trip.new()
-	if not await other.follow(self,func():return p.rail_phase=="lock","run through the kiln before looking for the body",58.): return false
+	var kiln=func():
+		if p.rail_phase=="lock": return true
+		other.advance(c)
+		return false
+	var through=await until(kiln,"run through the kiln before looking for the body",58.)
+	other.release()
+	if not through: return false
 	if not await until(func():return game.players[1].fully_dead(),"patient chooses to give up"): return false
 	await shot("outside")
 	await take(KEY_R)
@@ -176,7 +182,13 @@ func play_scene():
 	check(p.rail_phase=="escape" and j().film.is_empty(),"revival never counts as an arrival")
 	if not await until(func():return journey.serial==row(p.peer_id).serial,"control is back on the correct patient"): return
 	var ward=Trip.new()
-	if not await ward.follow(self,func():return p.rail_phase=="lock","face the watcher, dodge both convoys together and return to the interlock",31.): return
+	var retreat=func():
+		if p.rail_phase=="lock": return true
+		ward.advance(c)
+		return false
+	var clear=await until(retreat,"face the watcher, dodge both convoys together and return to the interlock",31.)
+	ward.release()
+	if not clear: return
 	if not await join_at("cells"): return
 	check(row(1).x<0. and row(guest_id).x>0. and j().turnback.state=="locked","different sides of the same shutter")
 	if host:
@@ -186,7 +198,13 @@ func play_scene():
 		await shot("inside")
 	if not await join_at("rescue"): return
 	var leave=Trip.new()
-	if not await leave.follow(self,func():return p.rail_phase=="stop","one outside lever, two walks through the opening",20.): return
+	var crossing=func():
+		if p.rail_phase=="stop": return true
+		leave.advance(c)
+		return false
+	var out=await until(crossing,"one outside lever, two walks through the opening")
+	leave.release()
+	if not out: return
 	check(j().turnback.opened_by==journey.identity(guest_id) and j().film.is_empty(),"the guest rescued the prisoner and both still need to find the right stop")
 	if not await join_at("board-again"): return
 	var trip=Trip.new()
@@ -210,25 +228,13 @@ func play_scene():
 	if not check(row(1).phase==Line.SAFE and row(guest_id).phase==Line.SAFE and not j().film.is_empty(),"both passengers crossed before projection"): return
 	if not await until(func():return journey.frame>=1.23,"watch the actual gate pan"): return
 	await shot("film")
-	# Space is a physical one-second hold even at 5x. Let that hold overlap
-	# the stamp, but still see the stamp before the local cut and either receipt.
-	var hold=preload("res://scripts/media_skip.gd").HOLD_MS*.001
-	var begin=Line.MOVIE-Engine.time_scale*(hold+.35)
-	var early=not host and begin<6.36
-	if early:
-		var lead=func():return maxf(journey.frame,j().film.get("t",0.))>=begin
-		if not await until(lead,"start the accelerated hold before the last shot"): return
-		key(KEY_SPACE)
-	var stamp=await until(func():return journey.frame>=6.36,"watch through the name stamp")
-	if not stamp or not check(not journey.skipped,"name stamp precedes any local skip"):
-		if early: key(KEY_SPACE,false)
-		return
+	if not await until(func():return journey.frame>=6.36,"watch through the name stamp"): return
 	await shot("stamp")
 	if not host:
-		if not early: key(KEY_SPACE)
-		var cut=await until(func():return journey.skipped and journey.frame>=journey.OPEN_DOORS,"physical hold reaches the local cut",hold+2.)
+		key(KEY_SPACE)
+		await create_timer(1.1,true,false,true).timeout
 		key(KEY_SPACE,false)
-		if not cut or not check(journey.skipped and journey.frame>=journey.OPEN_DOORS and not j().film.is_empty() and j().film.seen.is_empty(),"guest skips locally without advancing the host or issuing early receipts"): return
+		if not check(journey.skipped and journey.frame>=journey.OPEN_DOORS and not j().film.is_empty() and j().film.seen.is_empty(),"guest skips locally without advancing the host or issuing early receipts"): return
 	if not await until(func():return journey.frame>=10.33,"see both leaves open"): return
 	await shot("opening")
 	if not await wait_for(func():return c.public.stage=="intake" and not p.traversing,"reception committed after both gate receipts",96.): return

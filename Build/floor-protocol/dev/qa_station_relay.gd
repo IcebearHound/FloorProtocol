@@ -191,9 +191,13 @@ func play_scene():
 	if return_trip:
 		if not check(s().watch.near==0. and e.stranger.returned,"the ticket clerk never approached the two seats"): return
 	await shot("clear")
-	var trip=Trip.new()
-	var arrival=func():return c.public.stage=="intake" and not p.traversing
-	if not await trip.follow(self,arrival,"both clients clear separate sidings, walk through the right gate and view the handoff",117.): return
+	var trip=preload("res://dev/qa_night_trip.gd").new()
+	var arrival=func():
+		trip.advance(c)
+		return c.public.stage=="intake" and not p.traversing
+	var reached=await wait_for(arrival,"both clients clear separate sidings, walk through the right gate and view the handoff",117.)
+	trip.release()
+	if not reached: return
 	if not check(trip.turned and trip.unlatched and s().junction.turnback.passed.size()==2,"return, release and both station results survive rejoin"): return
 	if not check(s().arrived and s().manifest.size()==2 and s().watch.gone>=0.,"arrival preserves the real passenger count and outcome"): return
 	if not check(c.safe_guidance().key=="register" and c.handbook.destination()=="register" and not c.safe07.live_row(p.peer_id).get("register",true),"first reception packet directs each unregistered resident to the desk"): return

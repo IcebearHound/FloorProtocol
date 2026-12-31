@@ -41,7 +41,7 @@ static func reception(relay) -> bool:
 		return not loader.busy and game.phase=="playing" and c.active and c.public.stage=="intake" and game.players.size()==2
 	var ready=await relay.wait_for(released,"controls back after the local intake film",REEL_TIMEOUT)
 	var lens=relay.e.journey.lens
-	print("INTAKE_RELAY ",relay.side," wall_ms=",Time.get_ticks_msec()-started," scale=",Engine.time_scale," reel=",reel,
+	print("INTAKE_RELAY ",relay.side," wall_ms=",Time.get_ticks_msec()-started," reel=",reel,
 		" phase=",game.phase," roster=",game.players.keys()," busy=",loader.busy," lens=",is_instance_valid(lens),
 		" street=",is_instance_valid(loader.departing_street)," heat=",is_instance_valid(loader.departing_heat),
 		" rail/traversing/mask/camera=",[p.rail_phase,p.traversing,p.collision_mask,p.camera.current] if is_instance_valid(p) else [],
@@ -195,20 +195,6 @@ func release():
 func steer(stick: Vector2):
 	Walk.keys(stick)
 	walking=true
-
-# Sample the stick at the same fixed step as the passenger. At 5x one
-# rendered frame spans several steps and can cross a whole kiln waypoint.
-# The relay still owns the real-time deadline and the peer abort signal.
-func follow(relay,goal: Callable,label: String,seconds: float) -> bool:
-	var drive=func():
-		if goal.call(): release()
-		else: advance(relay.c)
-	relay.physics_frame.connect(drive)
-	var reached=await relay.wait_for(goal,label,seconds)
-	relay.physics_frame.disconnect(drive)
-	release()
-	if not reached and is_instance_valid(relay.p): relay.report(label)
-	return reached
 
 func enter_branch(c,journey,row: Dictionary,r: Dictionary):
 	if station!=row.serial:
