@@ -191,16 +191,24 @@ const STORY=[
 ]
 # The static map, player and phone can be mounted without constructing the
 # live five-day world. Both activation and sensor handoff still join STORY.
-const FIELD=[
+const HANDSET=[
 	"res://scripts/campaign/phone_apps.gd",
 	"res://scripts/campaign/phone_camera.gd",
 	"res://scripts/campaign/handbook.gd",
+]
+const FIELD=HANDSET+[
 	"res://scripts/campaign/neighborhood_environment.gd",
 	# Former catalogue dependencies. The shared home pass already pins
 	# street_fittings, cold_shelves and five_day_assets.
 	"res://scripts/campaign/market_shelf.gd", "res://scripts/campaign/return_feast.gd",
 	"res://scripts/campaign/lift_silver.gd", "res://scripts/campaign/seventh_landing.gd",
 ]
-const FACILITY=SHARED+FIELD+STORY
+# Restoring equipment and clearing abandoned holds do not require the
+# neighborhood, its light rigs or its five-day scene controllers.
+const FACILITY=SHARED+HANDSET+[
+	"res://scripts/campaign/five_day_repair_tool.gd",
+	"res://scripts/campaign/five_day_emergency_boards.gd",
+	"res://scripts/campaign/spiderbot.gd",
+]
 const ENTRY=SHARED+NEIGHBORHOOD+FIELD+["res://scripts/actor_weapon.gd"]
 const DEPENDENCIES=ENTRY+STORY

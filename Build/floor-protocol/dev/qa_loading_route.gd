@@ -12,6 +12,10 @@ var prepared="--prepared" in OS.get_cmdline_user_args()
 const SAVE="user://campaign-five-day-v2-dev.json"
 const SEED=909147
 
+# Keep the click policy but never capture or query the user's desktop.
+class WalkPointer extends MenuPointer:
+	func refresh(): pass
+
 func sample():
 	var now=Time.get_ticks_usec()
 	if last_us>0:
@@ -60,7 +64,7 @@ func run():
 	last_value=-1.
 	var loader=game.campaign_loading
 	loader.progress.value_changed.connect(measure)
-	game.pointer=MenuPointer.new(); game.pointer.game=game
+	game.pointer=WalkPointer.new(); game.pointer.game=game; game.pointer.focused=true
 	await process_frame
 	if saved.is_empty():
 		phase="home"
@@ -156,32 +160,45 @@ func verify_fittings(loader,map: Node3D):
 		if not check(part is MeshInstance3D and part.mesh==row[1].mesh,"reuse baked mesh: "+row[0]): continue
 		check(part.get_active_material(0)!=part.mesh.surface_get_material(0),"sampler edits stay local: "+row[0])
 
+func no_street(loader) -> bool:
+	var map_free=not is_instance_valid(loader.prepared_map) or loader.prepared_path==loader.SCENES[1]
+	return (map_free and not loader.resources.has(loader.PACKAGE) and loader.source_pass==null
+		and not loader.pending_requests.has(loader.PACKAGE) and loader.startup_package_path.is_empty()
+		and not loader.pending_requests.keys().any(func(path): return "/page_" in path))
+
 func resume_route(loader,saved: String):
 	var place=saved if saved in ["home","facility"] else "intake"
 	var deadline=Time.get_ticks_msec()+(240000 if saved=="home" else 120000)
 	while not game.menu_stage.room_interactive() and Time.get_ticks_msec()<deadline: await process_frame
-	if saved!="home": check(not is_instance_valid(loader.prepared_map) and not loader.resources.has(loader.PACKAGE),"no speculative street assembly for "+saved)
+	if saved!="home": check(no_street(loader),"no speculative street assembly for "+saved)
 	if not check(press(game.menu_stage.buttons.new),"open the saved investigation from Start"): return
 	while (game.menu_stage.transition_busy or loader.foreground_claimed) and Time.get_ticks_msec()<deadline: await process_frame
-	var c=game.campaign
-	if saved!="home": check(not loader.preloading and not is_instance_valid(loader.prepared_map),"no street warmup while choosing an indoor slot")
+	# Services can still be compiling while the validated tray is visible.
+	var indoor_only=true
+	if saved!="home":
+		check(loader.desk_stage==saved and (not loader.preloading or not is_instance_valid(game.campaign))
+			and no_street(loader),"no street warmup while choosing an indoor slot")
 	if not check(game.hud.modal==game.hud.CAMPAIGN_OVERWRITE,"a single save still offers a choice"): return
 	var tray=game.hud.modal_controls
 	if not check(tray.index==0 and tray.overwrite.visible and tray.take.text.begins_with("读取"),"read or replace the saved book"): return
 	var clicked=Time.get_ticks_usec()
 	if not check(press(tray.take),"read the selected book"): return
 	var seen=false
-	while game.phase!="playing" or loader.busy:
+	while game.phase!="playing" or loader.busy or game.pointer.blocked():
 		if Time.get_ticks_msec()>deadline: check(false,"continue timeout"); return
 		await process_frame
+		if saved!="home": indoor_only=indoor_only and no_street(loader)
 		if loader.visible and not seen:
 			seen=true
 			check(loader.plate.destination==place and loader.plate.cancel_button.is_visible_in_tree(),"actual destination and return action")
 			if captures: await shot(phase)
+	if not backwards.is_empty(): print("LOAD_BACKWARDS ",backwards.slice(0,5))
 	check(seen and backwards.is_empty() and last_value==100. and not game.ui_block and not loader.visible,"continue covered until ready")
+	var c=game.campaign
+	if not check(is_instance_valid(c),"chapter installed before handoff"): return
+	print("LOAD_METRICS ",place,"_click_to_control ms=",(Time.get_ticks_usec()-clicked)/1000.)
 	check(c.model.data.stage==saved and c.model.data.seed==SEED,"same saved stage and seed")
 	if saved=="home":
-		print("LOAD_METRICS home_click_to_control ms=",(Time.get_ticks_usec()-clicked)/1000.)
 		if not check(c.active and c.map_kind=="home" and is_instance_valid(c.map),"resume the residential map"): return
 		var fixtures=c.home_lighting.fixtures
 		check(fixtures.size()==15 and fixtures.home_light_living.on and not fixtures.home_light_kitchen.on,"saved lighting replaces the warmup state")
@@ -199,7 +216,7 @@ func resume_route(loader,saved: String):
 		print("LOAD_METRICS resumed_pipelines ",JSON.stringify(delta))
 		verify_residential_boundary(loader)
 		return
-	check(loader.startup_package_path.is_empty() and not loader.resources.keys().any(func(path): return "/page_" in path),"no residential pages requested")
+	check(indoor_only and no_street(loader) and not loader.resources.keys().any(func(path): return "/page_" in path),"no residential pages requested")
 	if place=="intake":
 		check(c.map_kind=="intake" and c.active and c.ui.visible and c.safe07.enabled(),"continue at reception")
 		verify_reception_light(c)
@@ -218,6 +235,32 @@ func resume_route(loader,saved: String):
 	else:
 		check(game.nav_ready and not c.active and is_instance_valid(c.facility_story) and game.world.visible,"continue at facility")
 		check(loader.facility_runtime_only and not loader.resources.has("res://scripts/campaign/neighborhood_preparation.gd"),"skip street builders on a direct shift")
+		phase="resumed_facility"
+		var player=game.local_player
+		var ground=Vector2(player.position.x,player.position.z)
+		click(root.get_visible_rect().get_center())
+		check(game.pointer.gameplay(),"first click arms facility controls")
+		var walked=0.
+		for action in ["forward","back","right"]:
+			Input.action_press(action)
+			for i in 16:
+				await physics_frame
+				walked=Vector2(player.position.x,player.position.z).distance_to(ground)
+				if walked>.08: break
+			Input.action_release(action)
+			if walked>.08: break
+		check(walked>.05,"facility accepts movement")
+		print("LOAD_METRICS facility_click_to_move ms=",(Time.get_ticks_usec()-clicked)/1000.," walk_m=",walked)
+		for i in 90: await RenderingServer.frame_post_draw
+		check(c._five_day==null and c._home_lighting==null,"direct shift never constructs the residential world")
+		phase="facility_handset"
+		c.handbook.open()
+		await RenderingServer.frame_post_draw
+		check(c.panel.visible and c.modal_key=="handbook" and not c.handbook.phone.time_text().is_empty(),"shift handset and clock ready")
+		c.close_panel()
+		await RenderingServer.frame_post_draw
+		c.remember_member(1,false)
+		check(c._five_day==null and c._home_lighting==null,"shift handset and player snapshot stay independent of the residential world")
 		# The lighter set of scripts must never stand in for a full street
 		# when the player chooses a blank volume in the same process.
 		phase="another_volume"

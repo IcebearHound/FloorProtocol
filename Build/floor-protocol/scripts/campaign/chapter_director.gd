@@ -259,7 +259,7 @@ func start(resume: bool=false, recover_facility_entry: bool=false, local_facilit
 			for id in member_tokens:
 				if member_tokens[id]==owner_token: cargo.holder=id
 		load("res://scripts/campaign/five_day_repair_tool.gd").recover(model.data)
-		five_day.window.emergency.recover(model.data)
+		load("res://scripts/campaign/five_day_emergency_boards.gd").recover(model.data)
 		resume_story_cargo(model.data,member_tokens)
 		preload("res://scripts/campaign/physical_items.gd").reclaim_story_items(self)
 	trace.mark("state")
@@ -350,7 +350,7 @@ func _boot(view: Dictionary,save_entry: bool=true):
 		game.state.elapsed=float(clock.get("elapsed",game.state.get("elapsed",0)))
 	var prepared_start=game.authority and game.campaign_loading.prepared_start()
 	dialogue_audio.c=self
-	if not prepared_start: five_day.reset()
+	if not prepared_start and (view.stage!="facility" or _five_day!=null): five_day.reset()
 	furniture.c=self
 	furniture.reset(prepared_start)
 	safe07.reset()
@@ -580,7 +580,7 @@ func attach_member(id: int,token: String):
 	member_tokens[id]=hashed
 	load("res://scripts/campaign/phone_accounts.gd").ensure(model.data,hashed)
 	if is_instance_valid(social): social.stamps.erase(id); social.publish()
-	if five_day.enabled() and model.data.five_day.injury.get("token","")==hashed: model.data.five_day.injury.actor=id
+	if story_active() and model.data.five_day.injury.get("token","")==hashed: model.data.five_day.injury.actor=id
 	load("res://scripts/campaign/physical_items.gd").reconcile(self,id)
 	Nutrition.bind(model.data,id,hashed); public=model.public_view()
 	if game.players.has(id): vitals.bind(game.players[id],hashed)
@@ -646,6 +646,11 @@ func attach_member(id: int,token: String):
 	if id!=1: _restore_pose.rpc_id(id,pos)
 	sync_state()
 
+# Checking availability must not instantiate the whole residential world.
+# Shared HUD, phone and roster callbacks also run on a direct facility save.
+func story_active() -> bool:
+	return _five_day!=null and _five_day.enabled()
+
 func rebalance_team():
 	if not game.authority or not enabled: return
 	# A different crew must give fresh consent. A departure is not a vote.
@@ -653,7 +658,7 @@ func rebalance_team():
 	for id in ready_peers.keys():
 		if not game.players.has(id): ready_peers.erase(id)
 	if active and Layout.active(self): Layout.assign(self)
-	if active and five_day.enabled() and model.data.five_day.event=="E-02":
+	if active and story_active() and model.data.five_day.event=="E-02":
 		var evacuation=five_day.evacuation.state()
 		if evacuation.get("boarded",false) and not evacuation.get("arrived",false):
 			# Departed passengers retain custody across a disconnect, including
@@ -747,12 +752,12 @@ func remember_member(id: int,persist: bool=true,hand_only: bool=false):
 	if not p.wind_lift.is_empty(): saved_position=p.wind_lift.foot
 	if fence_vault.sessions.has(id): saved_position=fence_vault.sessions[id].start
 	if rides.riders.has(id): saved_position=rides.saved_position(id)
-	if five_day.enabled():
+	if story_active():
 		saved_position=five_day.refuge.breach.crew.saved_position(id,saved_position)
 	# The room can vanish while someone is offline. Resume at its threshold
 	# with their last reply intact, even if the household has moved on.
-	if five_day.enabled() and five_day.seventh.inside(saved_position): saved_position=five_day.seventh.landing()
-	if five_day.enabled(): saved_position=five_day.fuel.passage.saved_position(self,p,saved_position)
+	if story_active() and five_day.seventh.inside(saved_position): saved_position=five_day.seventh.landing()
+	if story_active(): saved_position=five_day.fuel.passage.saved_position(self,p,saved_position)
 	model.data.members[member_tokens[id]]={"identity":game.roster[id].duplicate(true),"stage":public.stage,"position":[saved_position.x,saved_position.y,saved_position.z],"outfit":p.home_outfit,"layout_revision":Layout.REVISION if Layout.active(self) else ""}
 	if access.riders.has(id): model.data.members[member_tokens[id]]["access_landing"]=true
 	model.data.members[member_tokens[id]]["personal_inventory"]=p.inventory.snapshot()

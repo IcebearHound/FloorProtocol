@@ -51,7 +51,8 @@ func prepare_profile() -> bool:
 		var member=saved.get("members",{}).get(identity.sha256_text(),{})
 		if not member.has("personal_inventory") or not member.has("position"): return false
 		source={"event":saved.five_day.event,"seed":saved.seed,"position":member.position,
-			"equipped":member.personal_inventory.equipped,"day":saved.day}
+			"equipped":member.personal_inventory.equipped,"day":saved.day,
+			"hospital":member.get("hospital_landing",false)}
 		cfg.set_value("identity","reconnect_token",identity)
 		if "--second" in args: book=SLOT.get_basename()+"-case02.json"
 		var file=FileAccess.open(book+(".bak" if "--backup" in args else ""),FileAccess.WRITE)
@@ -173,6 +174,9 @@ func verify_play():
 		data.spawn_error_m=player.position.distance_to(Vector3(pos[0],pos[1],pos[2]))
 		check(data.spawn_error_m<.8,"position restored")
 		check(data.hand==source.equipped,"equipped item restored")
+		if source.hospital:
+			data.hospital=load("res://scripts/campaign/huaiyin_hospital.gd").contains(c.map,player.position)
+			check(data.hospital,"saved inside the hospital and resumed inside it")
 	var start=player.position
 	var ground=Vector2(start.x,start.z)
 	click(root.get_visible_rect().get_center())
@@ -193,6 +197,25 @@ func verify_play():
 	if "--clock-photo" in args:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(evidence.path_join("play.png"))
+
+# A D3-02 route marker can still be outside the hospital. Write a real
+# indoor save from the live world after, never during, the timed interval.
+# Feed route-hospital-save.json to a fresh --case clock --save process.
+func clinic_checkpoint():
+	if not check(source.get("event","")=="D3-02","clinic checkpoint needs the D3-02 route save"): return
+	var c=game.campaign
+	var player=game.local_player
+	var lobby=c.map.get_node(load("res://scripts/campaign/neighborhood_life.gd").LOBBY)
+	var floor_at=lobby.to_global(Vector3(-6.92,.04,8.22))
+	player.velocity=Vector3.ZERO
+	player.global_position=floor_at
+	for i in 18: await physics_frame
+	if not check(player.global_position.distance_to(floor_at)<.32 and player.is_on_floor(),"clinic window 02 has a walkable landing"): return
+	c.remember_member(1,false)
+	if not check(c.model.data.members[c.member_tokens[1]].get("hospital_landing",false),"live snapshot records hospital landing"): return
+	if not check(c.model.save_game(),"commit clinic checkpoint"): return
+	var target=evidence.path_join("route-hospital-save.json")
+	check(DirAccess.copy_absolute(ProjectSettings.globalize_path(book),target)==OK,"copy isolated clinic checkpoint")
 
 func report():
 	span=""
@@ -266,4 +289,5 @@ func run():
 	data.confirm_to_play_ms=data.play_ms-chosen
 	data.cache=loader.startup_package_path
 	await verify_play()
+	if "--clinic-checkpoint" in args and failures.is_empty(): await clinic_checkpoint()
 	finish()

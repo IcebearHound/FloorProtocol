@@ -137,9 +137,9 @@ func signature() -> int:
 			return hash([c.public.stage,facts,c.services.photos,c.public.get("dialogue_serial",0),c.phone_power.level()>0])
 	# A hand changing from torch to phone, hunger ticking, or another
 	# player's movement must not destroy the active still or tape player.
-	if c.handbook.page=="records" and apps.records_tab==apps.line_page.TAB and c.five_day.enabled():
+	if c.handbook.page=="records" and apps.records_tab==apps.line_page.TAB and c.story_active():
 		return hash([apps.line_page.signature(c.public),c.phone_power.level()>0])
-	if c.handbook.page=="records" and apps.records_tab in ["线索对照","对话与通话"] and c.five_day.enabled():
+	if c.handbook.page=="records" and apps.records_tab in ["线索对照","对话与通话"] and c.story_active():
 		var f=c.public.five_day
 		var facts=c.public.get("evidence",{})
 		# The next morning’s motion recorder publishes batches of exposures.
@@ -149,7 +149,7 @@ func signature() -> int:
 			f.event,f.world.has("broadcast"),f.items.get("blueprint",false),footage,c.phone_power.level()>0])
 	# Do not discard an endorsed slip on unrelated roster, food or dialogue
 	# changes. A payment, transfer or connection change must requote it.
-	if c.handbook.page=="shop" and apps.store_section=="商城" and c.five_day.enabled() and c.public.five_day.event=="D1-04":
+	if c.handbook.page=="shop" and apps.store_section=="商城" and c.story_active() and c.public.five_day.event=="D1-04":
 		var f=c.public.five_day
 		return hash([f.event,f.done,f.branches,f.world.get("community_call",{}).get("incident",""),f.world.get("window",{}).get("measurement",[]),c.social.cents(),online()])
 	var laundry=c.State.Jobs.state(c.public,"laundry")
@@ -161,9 +161,9 @@ func signature() -> int:
 		var battery=c.phone_power.state()
 		energy=[c.phone_power.level()<=0,battery.get("source",""),battery.get("bank_uses",0),c.game.hud.achievements.ledger.unlocked.size()]
 	var street=[]
-	if c.handbook.page=="home" and c.five_day.enabled() and c.public.five_day.event=="D4-02":
+	if c.handbook.page=="home" and c.story_active() and c.public.five_day.event=="D4-02":
 		street=[c.public.five_day.done,c.public.supplies,c.public.five_day.world.get("reserve",{}).get("goods",{}),c.game.players.size()]
-	if c.handbook.page=="tasks" and c.five_day.enabled() and c.public.five_day.event=="D4-02":
+	if c.handbook.page=="tasks" and c.story_active() and c.public.five_day.event=="D4-02":
 		street=preload("res://scripts/campaign/daylight_list.gd").live_status(c)
 	var pets_clock=0
 	return hash([online(),device_online(c.handbook.page),c.services.revision,c.game.roster,energy,street,washing,pets_clock,c.public.get("revision",0),c.campaign_inventory.contents(),c.game.state.get("dialogue_log",[]),c.game.state.get("monitor_log",[]),c.game.state.get("orders",[]),c.game.state.get("facility_done",{})])
@@ -318,7 +318,7 @@ func closed(teardown: bool=false):
 		# before the handset equip snapshot arrives. The host checks both ends.
 		c.request("equip_item",restore,"phone_return")
 	apps.line_page.confirm=""; apps.line_page.result=""
-	if c.five_day.enabled(): c.five_day.phone_intro.clear_overlay()
+	if c.story_active(): c._five_day.phone_intro.clear_overlay()
 	pickup_page=""
 	juxin.clear_chrome()
 	lock.close()
@@ -370,7 +370,7 @@ func reset_layout(reset_theme: bool=true):
 	if reset_theme: c.panel.add_theme_stylebox_override("panel",c.game.hud.Adwit.box("panel"))
 
 func can_open_unpowered(page: String) -> bool:
-	if page=="map": return c.five_day.enabled() and c.public.five_day.items.get("paper_map",false)
+	if page=="map": return c.story_active() and c.public.five_day.items.get("paper_map",false)
 	return page in ["home","inventory","fridge","pocket","debug"]
 
 # The bag and paper copy share the handbook panel, not the phone's
@@ -450,8 +450,8 @@ func open(page: String,sound: bool=true):
 	# Only a fresh raise resolves it; Home, notifications and redraws name a page.
 	if digital: page=lock.gate(page)
 	if page=="story":
-		page=c.five_day.phone.entry_page(self) if c.active and c.five_day.enabled() and c.phone_power.level()>0 else "home"
-	if page=="gate_monitor" and (not c.active or not c.five_day.enabled() or not c.five_day.evacuation.observation.available(c.public.five_day)): page="home"
+		page=c.five_day.phone.entry_page(self) if c.active and c.story_active() and c.phone_power.level()>0 else "home"
+	if page=="gate_monitor" and (not c.active or not c.story_active() or not c.five_day.evacuation.observation.available(c.public.five_day)): page="home"
 	if page=="terminal" and c.phone_facility.active(): page="monitor"
 	elif page=="monitor" and c.active and (c.public.get("cameras",{}).is_empty() or not c.public.flags.get("terminal_unlocked",false)): page="terminal"
 	if page in ["messages","wallet","character","upgrades"]:
@@ -478,7 +478,7 @@ func open(page: String,sound: bool=true):
 		if c.active:
 			var p=c.game.local_player
 			var held=p.inventory.equipped
-			if return_gear.is_empty() and c.five_day.enabled() and (held in c.item_intro.IMMEDIATE or held in Catalog.Physical.REQUIRED.values()) and p.inventory.available(held,p):
+			if return_gear.is_empty() and c.story_active() and (held in c.item_intro.IMMEDIATE or held in Catalog.Physical.REQUIRED.values()) and p.inventory.available(held,p):
 				return_gear=held; return_boot=c.boot_generation; return_peer=p.peer_id
 			c.request("equip_item","phone")
 		else: c.game.request_action("inventory_equip","phone")
@@ -561,7 +561,7 @@ func open(page: String,sound: bool=true):
 	c.panel.modulate=Color.WHITE
 	if digital: settings.apply_screen()
 	trace_response("brightness")
-	if page=="drone" and c.active and c.map_kind=="home" and c.five_day.enabled():
+	if page=="drone" and c.active and c.map_kind=="home" and c.story_active():
 		c.aircraft.screen.show(c.aircraft)
 		if sound and previous_page!="drone": c.game.sound.ui("tab" if was_open else "open")
 		response_mark=0
@@ -606,11 +606,11 @@ func open(page: String,sound: bool=true):
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	top.add_child(title)
-	if page=="spiderbot" and c.five_day.enabled():
+	if page=="spiderbot" and c.story_active():
 		spider_header(top,title)
 	if page=="home" and c.phone_power.level()>0:
 		title.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
-		var date=apps.text(top,"第 %d 天"%int(c.public.get("day",1)) if c.five_day.enabled() else "值守中",16)
+		var date=apps.text(top,"第 %d 天"%int(c.public.get("day",1)) if c.story_active() else "值守中",16)
 		date.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		date.add_theme_color_override("font_shadow_color",Color.BLACK)
 		date.add_theme_constant_override("shadow_offset_y",1)
@@ -667,7 +667,7 @@ func open(page: String,sound: bool=true):
 		"drone": apps.text(c.panel_body,"载具与设备仅在住宅街区可用。",18)
 		"records": apps.records()
 		"call":
-			if not c.five_day.enabled() or not c.five_day.phone.contact(self,true):
+			if not c.story_active() or not c.five_day.phone.contact(self,true):
 				open("home",false); return
 		"camera": camera_app.page()
 		"scan":
@@ -717,7 +717,7 @@ func open(page: String,sound: bool=true):
 	trace_response("page_build_tail")
 	revision=int(c.public.get("revision",0))
 	network_seen=device_online(page)
-	if c.five_day.enabled(): c.five_day.phone_intro.render(self)
+	if c.story_active(): c.five_day.phone_intro.render(self)
 	trace_response("story_shortcut")
 	content_signature=signature(); scroll.set_deferred("scroll_vertical",previous_scroll)
 	if page=="inventory" and not was_bag and sound: c.campaign_inventory.play("open")
@@ -761,7 +761,7 @@ func map_page():
 	if c.active and c.public.stage in c.SafeGuide.STAGES:
 		preload("res://scripts/campaign/safe07_plan.gd").new().page(apps)
 		return
-	if c.five_day.enabled() and needs_phone("map"): c.five_day.phone.actions(apps,c.panel_body,"phone_map")
+	if c.story_active() and needs_phone("map"): c.five_day.phone.actions(apps,c.panel_body,"phone_map")
 	var map=load("res://scripts/campaign/phone_map.gd").new()
 	map.chapter=c
 	if c.Layout.active(c):
@@ -788,7 +788,7 @@ func legacy_map_sidebar(sidebar: Control):
 	apps.text(sidebar,"滚轮缩放 · 拖动平移\n左键标点 · 右键取消\n标点全队共享",15,apps.MUTED)
 
 func map_handoff(code: String) -> Dictionary:
-	if code.is_empty() or not needs_phone("map") or not c.five_day.enabled() or code.get_slice("/",0)!=c.public.five_day.event: return {}
+	if code.is_empty() or not needs_phone("map") or not c.story_active() or code.get_slice("/",0)!=c.public.five_day.event: return {}
 	var task=c.State.FiveDay.find_task(c.public,code.get_slice("/",1))
 	if task.is_empty() or not c.State.FiveDay.available(c.public,task): return {}
 	var link=c.five_day.phone.app_action(apps,c.public.five_day,task)
@@ -852,7 +852,7 @@ func home():
 		line("电量耗尽",32); line("连接电源以开机。实体背包仍可使用。",17)
 		if can_open_unpowered("map"): c.panel_body.add_child(button("展开纸质街区简图",open.bind("map")))
 		c.panel_body.add_child(button("打开实体背包",open.bind("inventory"))); return
-	if c.five_day.enabled():
+	if c.story_active():
 		c.five_day.phone_intro.shortcut(self,c.panel_body)
 		preload("res://scripts/campaign/broadcast_link.gd").mount(self)
 		if not c.five_day.phone.contact(self) and c.public.five_day.event=="D4-02":
@@ -881,7 +881,7 @@ func home():
 		launcher_link(quick,"notifications","%d 条未读"%unread if unread else "全部已读",unread)
 		launcher_link(quick,"achievements","%d / %d"%[ledger.unlocked.size(),ledger.ids.size()])
 		launcher_link(quick,"settings",settings.network_text())
-	if c.five_day.enabled(): apps.line_page.shortcut(apps)
+	if c.story_active(): apps.line_page.shortcut(apps)
 	body.add_spacer(false)
 	var tray=PanelContainer.new()
 	tray.name="HomeDock"
@@ -1495,8 +1495,9 @@ static func ending_controller_pending(view: Dictionary) -> bool:
 func device_offline():
 	HomeLink.disconnected(self)
 func time_text() -> String:
+	if c.phone_facility.active(): return story_time()
 	var dial=c.home_lighting.dial
-	if dial.moving and not c.phone_facility.active(): return dial.format_time(dial.minute_now())
+	if dial.moving: return dial.format_time(dial.minute_now())
 	return story_time()
 
 func story_time() -> String:
@@ -1511,7 +1512,7 @@ func tick():
 		if c.phone_power.carried():
 			var page=pickup_page; var sound=pickup_sound; pickup_page=""; open(page,sound)
 		elif not c.phone_power.can_pickup() or Time.get_ticks_msec()>pickup_until: pickup_page=""
-	if c.five_day.enabled(): c.five_day.phone_intro.tick(self)
+	if c.story_active(): c.five_day.phone_intro.tick(self)
 	news.sync()
 	if is_instance_valid(wide_clock): wide_clock.text=time_text()
 	if c.modal_key!="handbook" or not c.panel.visible: return

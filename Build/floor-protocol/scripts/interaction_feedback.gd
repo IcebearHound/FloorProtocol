@@ -9,11 +9,12 @@ static func hold(id: String,title: String,seconds: float,progress: float,active:
 static func campaign(c,key: String) -> Dictionary:
 	# A special owner can outlive its card (e.g. rescue cancellation in flight).
 	# Invalidate local presentation before choosing any HUD; task truth is untouched.
-	c.five_day.refresh_hold_attempt(key)
+	var w=c._five_day
+	if w!=null: w.refresh_hold_attempt(key)
 	var p=c.game.local_player; var id=p.peer_id
 	if c.access.riders.has(id): return ladder(c,p,c.access.riders[id])
-	if not c.five_day.enabled(): return {}
-	var w=c.five_day; var f=c.public.five_day; var world=f.get("world",{}); var s=world.get("hatch_struggle",{}); var escape=s.get("escape",{})
+	if w==null or not w.enabled(): return {}
+	var f=c.public.five_day; var world=f.get("world",{}); var s=world.get("hatch_struggle",{}); var escape=s.get("escape",{})
 	if f.event=="E-01":
 		var crossing=w.evacuation.route.pair.guide(p)
 		if not crossing.is_empty(): return crossing

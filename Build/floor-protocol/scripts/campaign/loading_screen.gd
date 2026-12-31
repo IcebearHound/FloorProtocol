@@ -592,7 +592,14 @@ func claim_desk(books_only: bool=false) -> bool:
 	claim_serial+=1
 	var request=claim_serial
 	foreground_claimed=true; game.ui_block=true; game.pointer.suspend()
-	plate.present("home","值班室")
+	# A fast chooser can select a record before the field services exist.
+	# Keep the same destination through the handoff to begin().
+	var place="facility" if desk_stage=="facility" else "intake" if desk_stage in RECEPTION else "home"
+	plate.present(place,"值班室")
+	if books_only: caption.text="核对调查记录"
+	elif place=="facility": caption.text="恢复设施记录"
+	elif place=="intake": caption.text="核对接待名单"
+	else: caption.text="槐荫里 · 准备入住"
 	plate.cancel_label="返回值班室"
 	show(); pause_background()
 	while ticket==generation and foreground_claimed and request==claim_serial and preloading and not desk_ready(books_only):
@@ -1588,7 +1595,8 @@ func startup_asset_paths() -> Array:
 
 func begin(resume: bool=false):
 	if busy or foreground_claimed: return
-	if not is_instance_valid(game.campaign) and not await claim_desk(): return
+	var from_desk=not is_instance_valid(game.campaign)
+	if from_desk and not await claim_desk(): return
 	prime(game)
 	var path=SCENES[0]
 	var resume_prepared=false
@@ -1668,13 +1676,23 @@ func begin(resume: bool=false):
 	show(); pause_background()
 	if facility: caption.text="恢复设施记录"
 	else: caption.text="核对接待名单" if path==SCENES[1] else "槐荫里 · 准备入住"
-	progress.value=0
+	# The desk already showed the first few percent behind this curtain.
+	if not from_desk and (game.phase!="menu" or progress.value>4.): progress.value=0
 	await get_tree().process_frame
 	if ticket!=generation: return
-	if story_job or script_job!=null or not pending_requests.is_empty():
+	# An indoor slot can claim the shared type reader, too. Let the floor
+	# and platform load as soon as their scripts are ready. Never inherit
+	# a cancelled ticket or an in-flight residential shell.
+	var common: ScriptBatch=null
+	if ((facility or path==SCENES[1]) and common_reader!=null and not common_reader.cancelled
+			and script_job==common_reader and not story_job
+			and common_street_prefix==0 and pending_requests.is_empty() and not runtime_ready):
+		common=common_reader
+		common_reader=null
+	elif story_job or script_job!=null or not pending_requests.is_empty():
 		await drain_requests()
 		if ticket!=generation: return
-	if not await prepare_runtime(ticket): return
+	if not await prepare_runtime(ticket,common): return
 	if not is_instance_valid(game.campaign.ui):
 		game.campaign.build_ui()
 		game.campaign.ui.hide()
