@@ -3124,6 +3124,9 @@ func charge_phone_if_low(minimum_level: float=25) -> bool:
 
 func phone_app(title: String) -> bool:
 	if not await charge_phone_if_low(): return false
+	return await open_carried_app(title)
+
+func open_carried_app(title: String) -> bool:
 	if not c.panel.visible: key(KEY_TAB); key(KEY_TAB,false); await step(3)
 	if not check(c.panel.visible and c.modal_key=="handbook","actual carried phone opens app: "+title): return false
 	if not await ready_phone(): return false
@@ -5424,10 +5427,18 @@ func morning_radio_guidance() -> bool:
 	return check(not game.ui_block,"closing dawn map restores actual controls")
 func train_guidance() -> bool:
 	var plan=c.handbook.navigation
+	# The station shares the home scene, not its charging pads. Use the
+	# passenger's live handset for each map leg, even below the home reserve.
+	var power=c.phone_power
 	# Consume each displayed planner leg with real walking input before
 	# reopening the phone. Never ask a staged map to predict all future legs.
 	for leg in range(4):
-		if not await phone_app("地图"): return false
+		if not await open_carried_app("地图"): return false
+		var profile=c.model.data.phone_profiles.get(c.member_tokens[p.peer_id],{})
+		print("STATION_PHONE ",JSON.stringify({"leg":leg,"level":power.level(),"source":power.state().get("source","")}))
+		var live=power.state()==profile and power.can_operate(p.peer_id) and power.level()>0.
+		if not check(live and c.handbook.page=="map" and c.handbook.phone.needs_phone("map"),
+			"station map uses the carried phone on its remaining charge"): return false
 		var view
 		for control in c.panel_body.find_children("*","Control",true,false):
 			if control.get_script()==preload("res://scripts/campaign/phone_map.gd"): view=control; break
