@@ -58,4 +58,44 @@ func play_scene():
 		var state=bytes_to_var(Marshalls.base64_to_raw(saved.data.facility_snapshot))
 		check(state.metro.escort==1 and state.metro.actors[1].sample==game.state.metro.actors[1].sample,"guest choice persists on host")
 	if not await join_at("done"): return
+	var args=OS.get_cmdline_user_args()
+	if "--sealed-bag" in args or "--timeout-bag" in args:
+		await departure_disconnect("--timeout-bag" in args)
+		return
 	await step(28 if host else 3)
+
+# Add --sealed-bag or --timeout-bag on both peers. Spend one battery after
+# the last playable save, then actually disconnect from the closed service.
+func departure_disconnect(timeout: bool):
+	if not host:
+		if await wait_for(func():return marked("exit-seat"),"doors closed or shift over",12.): game.return_menu()
+		return
+	var id=game.players.keys().filter(func(peer):return peer!=1)[0]
+	var guest=game.players[id]
+	var token=c.member_tokens[id]
+	guest.supplies.battery=1; guest.battery=20.; guest.inventory.action_until=0.
+	var spent=game.state.supplies_used
+	if not check(c.facility_story.checkpoint(),"playable station checkpoint"): return
+	game.expedition.action(guest,"use_supply","battery")
+	if not check(guest.supplies.battery==0 and game.state.supplies_used==spent+1,"guest spends a cell after the save"): return
+	var m=game.state.metro
+	if timeout:
+		game.state.remaining=.01
+		if not await wait_for(func():return game.phase=="result","station timeout",4.): return
+	else:
+		m.facts.destination="回收站"
+		for k in game.subway.FACTS: m.inspected[k]=true
+		for actor in game.players.values():
+			m.verified["p"+str(actor.peer_id)]=true
+			game.subway.move_player(actor,Vector3(3,0,53 if actor==p else 55))
+		m.actors[m.escort].mode="boarded"
+		game.subway.request_depart(p)
+		if not check(m.stage=="ambush","committed wrong train"): return
+	write("exit-seat")
+	if not await wait_for(func():return not game.players.has(id),"passenger left",12.): return
+	var disk=c.State.new()
+	if not check(disk.load_game(c.model.save_path),"load the pre-loss checkpoint"): return
+	var world=bytes_to_var(Marshalls.base64_to_raw(disk.data.facility_snapshot))
+	var bag=disk.data.facility_players[token]
+	check(world.metro.stage=="docked" and world.supplies_used==spent and bag.counts.battery==1 and bag.battery==20.,"bag, charge and supply history roll back together")
+	check(c.model.data.facility_players[token].counts.battery==1,"the next result save cannot reapply the later debit")

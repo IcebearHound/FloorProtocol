@@ -161,7 +161,10 @@ func drill():
 		await floor_test.wait(.84); await floor_test.shot("twobeats")
 		await floor_test.wait(2.46); await floor_test.shot("dawn")
 	else:
-		check(("终点站没有出口" if wrong_car else "林护士还在站台") in m.result_reason,"loss is specific to the choice")
+		if m.escort==echo:
+			check(m.get("finale")=="companion" and "脉搏" in m.result_reason,"the copied pulse leads to the companion ending")
+		else:
+			check(wrong_car and not m.has("finale") and "南站" in m.result_reason,"the real nurse on the wrong train misses the stop")
 		await floor_test.wait(1.04); await floor_test.shot("echo")
 		check(not p.downed,"the cut does not wipe the party")
 		await floor_test.wait(1.51); await floor_test.shot("silence")

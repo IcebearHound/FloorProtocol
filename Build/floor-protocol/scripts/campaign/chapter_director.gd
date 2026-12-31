@@ -706,6 +706,10 @@ func _restore_pose(pos: Vector3,ready_epoch: int=-1):
 
 func remember_member(id: int,persist: bool=true,hand_only: bool=false):
 	if not enabled or not game.authority or not member_tokens.has(id) or not game.players.has(id): return
+	# A disconnect during the departure or result can only write a personal
+	# row. Never graft that later bag or pose onto the last playable world.
+	if not active and is_instance_valid(facility_story) and model.data.has("facility_snapshot"):
+		if game.phase=="result" or game.subway.frozen(): return
 	var p=game.players[id]
 	vitals.remember(p)
 	if not model.data.has("members"): model.data.members={}
