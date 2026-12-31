@@ -2,6 +2,8 @@ extends RefCounted
 ## A local, short-lived reach. No input prediction, collision, inventory or
 ## save data. Only the operator receives the accepted fitting / stock cue.
 const LIFE=.41
+const Fitting=preload("res://scripts/walk_fitting.gd")
+var fitting=Fitting.new()
 var age=-1.
 var epoch=0
 var started=0
@@ -21,6 +23,7 @@ var rest=Vector3.ZERO
 var heard=false
 
 func finish():
+	fitting.reset()
 	# Only a mesh retired by GroundItems.sync belongs to this gesture.
 	# Restore a landing even on reversal or a floor change.
 	if is_instance_valid(loose):
@@ -69,6 +72,7 @@ func door(p,pivot: Node3D):
 	else: return
 	if spindle.to_local(p.camera.global_position).z<0.: at.z=-at.z
 	begin(p,spindle,at,Vector3.UP if spindle==pivot else Vector3.RIGHT)
+	if age>=0. and spindle.has_node("LuckyCord"): fitting.clip=Fitting.LEVER
 
 func cabinet(p,rig):
 	var nearest=INF
@@ -97,7 +101,9 @@ func cabinet(p,rig):
 		if d>=nearest: continue
 		nearest=d; anchor=front; seat=front.to_local(rig.to_global(point))
 		direction=front.global_basis.inverse()*rig.global_basis.x
-	if anchor: begin(p,anchor,seat,direction)
+	if anchor:
+		begin(p,anchor,seat,direction)
+		if age>=0. and anchor.has_node("Louvres"): fitting.clip=Fitting.KNOB
 
 func stock(p,receipt: Dictionary):
 	if int(receipt.epoch)!=p.game.campaign.session_clock_epoch: return
@@ -154,7 +160,8 @@ func draw(view,delta: float):
 	var cam=p.camera
 	# Stop following the hinge once the fingers open. A fast swing can
 	# continue behind the eye while the forearm is already withdrawing.
-	if floor_item or age<=.225 or not last_uv.is_finite():
+	var let_go=.225 if fitting.clip.is_empty() else Fitting.LET_GO
+	if floor_item or age<=let_go or not last_uv.is_finite():
 		if cam.is_position_behind(at) or cam.global_position.distance_squared_to(at)>10.24:
 			finish(); return
 		var uv=cam.unproject_position(at)/cam.get_viewport().get_visible_rect().size
@@ -162,7 +169,10 @@ func draw(view,delta: float):
 		if not Rect2(-.06,-.04,1.12,1.11).has_point(uv):
 			finish(); return
 		last_uv=uv
-		if not floor_item: axis=project_axis(cam,at,part.global_basis*tangent,left,axis)
+		if not floor_item and fitting.clip.is_empty(): axis=project_axis(cam,at,part.global_basis*tangent,left,axis)
+	if not fitting.clip.is_empty():
+		fitting.draw(view,self)
+		return
 	var plant=smoothstep(.0,.082,age)
 	var release=smoothstep(.22,LIFE,age)
 	var pressure=smoothstep(.04,.105,age)*(1.-smoothstep(.194,.287,age))
