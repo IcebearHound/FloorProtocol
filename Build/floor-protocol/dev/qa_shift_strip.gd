@@ -32,6 +32,9 @@ var light=false
 
 func _initialize(): run.call_deferred()
 func current() -> Dictionary: return job
+func walking_distance(row: Dictionary) -> int:
+	if routed and route_at>0.: return 54
+	return roundi(p.position.distance_to(row.pos)) if Strip.Levels.number(row.pos)==Strip.Levels.number(p.position) else -1
 func blocked() -> bool: return false
 func gameplay() -> bool: return true
 
@@ -116,6 +119,13 @@ func run():
 	check(Strip.shortcut(p,"aid",true)=="" and Strip.shortcut(p,"lure",true)=="X","only actionable supplies have shortcut caps")
 	check(Strip.shortcut(p,"lure",false)=="","no use key when the field is blocked")
 	await sample("departure")
+	job=MAIN.duplicate()
+	job.pos=Vector3(0,Strip.Levels.datum(3),0)
+	route_at=0.
+	await sample("different-floor-pending")
+	route_at=1.
+	await sample("different-floor-walking")
+	job=MAIN
 	p.supplies.aid=2; p.battery=100.; p.inventory.equipped="battery"; state.noise_at=7.
 	check(Strip.shortcut(p,"aid",true)=="" and Strip.shortcut(p,"lure",true)=="","stable identity and armed radio leave counts, not hotkeys")
 	check(Strip.ShiftUse.verb(p,"battery")=="" and Strip.drop_target(p.inventory.equipped,false)=="battery","keep G when a charged terminal hides primary use")

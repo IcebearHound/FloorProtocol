@@ -24,6 +24,20 @@ var prefer_maintenance=false
 var medical_detour=false
 const Care=preload("res://scripts/campaign/facility_care.gd")
 
+# Result and boot can arrive in the same network poll, before _process.
+func reset_round():
+	entries=[]
+	manual_target=""
+	medical_detour=false
+	prefer_maintenance=false
+	had_rescue=false
+	page=0
+	refresh_at=0.
+	last_stock=-1
+	last_ground=-1
+	last_dispatch=-1
+	point_at("")
+
 func first_aid() -> bool:
 	if not campaign_facility(): return false
 	var p=game.local_player
@@ -60,8 +74,11 @@ func destination(key: String) -> Dictionary:
 	var id=key.get_slice("_",2)
 	var row=game.state.get("ground",{}).get(id,{})
 	if row.get("region")!="facility" or row.get("item")!=key.get_slice("_",1): return {}
+	# A private walk can overlap the public floor at the exact same XYZ.
+	# Match Ground.target until lost property returns the parcel to a sill.
+	if int(row.get("walk",-1))!=Passage.lane(game.state,game.local_player): return {}
 	if not game.ground.owns(game.local_player,row): return {}
-	return {"position":game.ground.position(row)+Vector3.UP*.09,"pickup":id}
+	return {"position":game.ground.position(row)+game.ground.PICKUP_OFFSET,"pickup":id}
 
 func loose(out: Array,s: Dictionary,item: String,ready:=0):
 	for id in s.get("ground",{}):
@@ -183,7 +200,8 @@ func catalogue() -> Array:
 			if not s.fuses_installed and ready<2:
 				loose(out,s,"fuse",ready)
 				for key in s.get("containers",{}):
-					if s.containers[key].items.get("fuse",0)>0: add_task(out,key,"保险丝 · "+game.world.layout.at(game.world.targets[key].position).title)
+					if game.world.targets.has(key) and s.containers[key].items.get("fuse",0)>0:
+						add_task(out,key,"保险丝 · "+game.world.layout.at(game.world.targets[key].position).title)
 			else: add_task(out,"power","安装保险丝 / 校准主配电")
 	if s.has("double_entry"):
 		return handover(out,s)
@@ -253,59 +271,79 @@ func extras(out: Array,s: Dictionary,p) -> Array:
 func walking_distance(job: Dictionary) -> int:
 	var feet=game.local_player.position
 	if Passage.lane(game.state,game.local_player)>=0 or Levels.private_floor(feet) or Levels.private_floor(job.pos): return -1
-	if job.key==selected and routed and turns.start<turns.remaining.size():
+	if job.key==selected and routed and route_at>0. and turns.start<turns.remaining.size():
 		return roundi(feet.distance_to(turns.steps[turns.start])+turns.remaining[turns.start])
 	if Levels.number(feet)!=Levels.number(job.pos): return -1
 	return roundi(feet.distance_to(job.pos))
 
-func current() -> Dictionary:
-	for job in entries:
-		if job.key==selected: return job
+func entry_for(key: String) -> Dictionary:
+	if not key.is_empty():
+		for job in entries:
+			if job.key==key: return job
 	return {}
+
+func current() -> Dictionary:
+	return entry_for(selected)
 
 func presentation_signature() -> int:
 	# Moving rescue targets and elapsed time do not rebuild the phone page.
 	return hash([selected,prefer_maintenance,entries.map(func(job):return [job.key,job.label,job.optional,job.get("hint",""),job.get("cue",{})])])
 
 func point_at(key: String):
-	if selected==key: return
+	var target=Vector3.ZERO if key.is_empty() else destination(key).get("position",Vector3.ZERO)
+	if selected==key and not key.is_empty():
+		if key!="dossier" and not key.begins_with("loose_"): return
+		if target==(turns.focus if routed else waypoint): return
 	selected=key; route_at=0; routed=false; route_points.clear(); turns.clear()
-	var mark=destination(key)
-	if not mark.is_empty(): waypoint=mark.position
+	waypoint=target
 
 func track(key: String):
 	if campaign_facility() or game.subway.active():
-		if not entries.any(func(job):return job.key==key): return
-		medical_detour=false
-		if key!="rescue": manual_target=key
+		if entry_for(key).is_empty(): return
+		if key!="rescue":
+			medical_detour=false
+			manual_target=key
 		refresh()
 	else:
-		point_at(key)
+		# The row that was clicked may have been completed since it was drawn.
+		# Resolve that key, never a replacement that slipped into the same row.
+		refresh()
+		if not entry_for(key).is_empty(): point_at(key)
 
 func refresh():
+	# B-07 serves two different tasks. A remaining dressing is not a reason
+	# to keep following a fuse that somebody else has already collected.
+	var fuse_pin=manual_target=="supply_campaign" and entry_for(manual_target).get("cue",{}).get("fuses",false)
 	entries=catalogue()
 	var rescue=not entries.is_empty() and entries[0].key=="rescue"
 	if campaign_facility() or game.subway.active():
-		if not entries.any(func(job):return job.key==manual_target): manual_target=""
-		if manual_target=="supply_campaign" and game.local_player.storage_key=="supply_campaign": manual_target=""
-		if medical_detour and (not entries.any(func(job):return job.key==Care.KEY) or game.local_player.inventory.amount("aid",game.local_player)>0):
+		var pin=entry_for(manual_target)
+		if pin.is_empty() or (fuse_pin and pin.optional): manual_target=""
+		if manual_target=="supply_campaign" and game.local_player.storage_key==manual_target: manual_target=""
+		if medical_detour and (entry_for(Care.KEY).is_empty() or game.local_player.inventory.amount("aid",game.local_player)>0):
 			medical_detour=false
 		var target=Care.KEY if medical_detour else manual_target
 		if target.is_empty() and prefer_maintenance and campaign_facility():
 			var next=maintenance_target(game.state)
-			if entries.any(func(job):return job.key==next): target=next
+			if not entry_for(next).is_empty(): target=next
 		if target.is_empty() and not entries.is_empty(): target=str(entries[0].key)
 		point_at("rescue" if rescue else target)
 	else:
-		manual_target=""
+		# The rescue desk interrupts only once. Respect an explicit switch
+		# during the rescue, otherwise resume the interrupted stop if still live.
+		if rescue and not had_rescue:
+			manual_target=selected
+			point_at("rescue")
+		elif not rescue:
+			if had_rescue and selected=="rescue": point_at(manual_target)
+			manual_target=""
 		# If a teammate reads our paper, follow its controls rather than
 		# sending the whole group back to the first unrelated pickup.
 		if selected.begins_with("order_note_"):
 			var station="order_console_"+selected.trim_prefix("order_note_")
-			if entries.any(func(job): return job.key==station): point_at(station)
-		if not entries.any(func(job): return job.key==selected):
+			if not entry_for(station).is_empty(): point_at(station)
+		if current().is_empty():
 			point_at(entries[0].key if not entries.is_empty() else "")
-		if rescue and not had_rescue: point_at("rescue")
 	had_rescue=rescue
 	page=clampi(page,0,ShiftLog.pages(self)-1)
 
@@ -332,14 +370,15 @@ func _process(_delta):
 	var now=Time.get_ticks_msec()/1000.0
 	# Catch the replicated change while the cabinet is still open. Closing
 	# the bag inside one polling interval used to leave the compass on B-07.
-	if campaign_facility() and is_instance_valid(game.local_player):
+	if (campaign_facility() or ShiftLog.standalone(game)) and is_instance_valid(game.local_player):
 		var stock=int(game.state.get("team_fuses",0))
 		var drawer=manual_target=="supply_campaign" and game.local_player.storage_key==manual_target
 		var lift=0
 		if game.director.Car.called(game.state):
 			lift=1 if game.state.elapsed<game.state.elevator_ready_at else 2
 		var serial=int(game.state.get("ground_serial",0))
-		if drawer or stock!=last_stock or lift!=last_dispatch or serial!=last_ground:
+		var collected=selected=="dossier" and not game.state.get("case_ground",false)
+		if collected or drawer or stock!=last_stock or lift!=last_dispatch or serial!=last_ground:
 			last_ground=serial
 			refresh_at=0.
 			route_at=0.
@@ -371,7 +410,7 @@ func in_reach(p,key: String,distance: float) -> bool:
 	if mark.is_empty(): return false
 	var target=mark.position
 	if mark.has("pickup"):
-		var eye=p.position+Vector3.UP*(1.04 if p.crouching else 1.64)
+		var eye=game.ground.pickup_eye(p)
 		return eye.distance_to(target)<=minf(game.ground.REACH,distance) and game.ground.line(p,eye,target).is_empty()
 	if key=="power" and p.position.x>target.x-.6: return false
 	return game._near(p,key,minf(distance,Reach.RANGE)) and can_aim(p.position,key)
@@ -414,18 +453,26 @@ func update_route():
 			if not game.nav.is_in_boundsv(cell) or game.nav.is_point_solid(cell): continue
 			var pos=Levels.point(cell)
 			if game.world.layout.at(pos).id=="holding": continue
-			if mark.has("reach") and not game.within_reach(pos,selected): continue
-			var eye=pos+Vector3.UP*1.45
-			var face=target if mark.has("pickup") else Reach.nearest(mark.area,eye)
-			if not game.clear_line(eye,face): continue
+			# Use the same range and side as the eventual interaction, including
+			# stations without a custom range. A ground item uses eye distance.
+			if mark.has("pickup"):
+				if (pos+Vector3.UP*1.64).distance_to(target)>game.ground.REACH: continue
+			else:
+				if selected=="power" and pos.x>target.x-.6: continue
+				if not game.within_reach(pos,selected): continue
+				var eye=pos+Vector3.UP*1.45
+				if not game.clear_line(eye,Reach.nearest(mark.area,eye)): continue
 			var gap=Vector2(pos.x-target.x,pos.z-target.z).length()
-			if mark.has("pickup") and pos.distance_to(Levels.seated(target))>1.94: continue
 			var score=absf(gap-1.55)+pos.distance_to(p.position)*.12
-			if selected=="power": score+=absf(pos.z-target.z)+maxf(0,pos.x-target.x)
+			if selected=="power": score+=absf(pos.z-target.z)
 			candidates.append({"cell":cell,"score":score})
 	candidates.sort_custom(func(a,b): return a.score<b.score)
-	for candidate in candidates.slice(0,8):
+	# A row of blocked sight lines must not consume the pathfinding budget.
+	var tries=0
+	for candidate in candidates:
+		if tries>=8: break
 		if not can_aim(Levels.point(candidate.cell),selected): continue
+		tries+=1
 		var path=preload("res://scripts/campaign/safe07_airlock.gd").route(game,from,candidate.cell)
 		if path.is_empty(): continue
 		turns.build(game,path,target)

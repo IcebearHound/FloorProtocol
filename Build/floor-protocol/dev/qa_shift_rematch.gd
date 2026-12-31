@@ -63,7 +63,10 @@ func owner_route():
 	other.position_revision+=7
 	var final_revision=other.position_revision
 	var stamp=other.last_packet
+	var guide=game.guidance
+	guide.manual_target="power"; guide.medical_detour=true; guide.prefer_maintenance=true
 	game.finish(false,"本班结束")
+	check(guide.entries.is_empty() and guide.manual_target.is_empty() and not guide.medical_detour and not guide.prefer_maintenance,"receipt releases every route preference without waiting for a frame")
 	game._accept_input(id,{"revision":final_revision,"pos":other.last_safe,"monitor":true,"hold":true})
 	game._action(id,"inventory_bag","open")
 	check(other.last_packet==stamp and not other.task_hold and not other.monitor and not other.inventory.bag_open,"settled employee ignores input")
@@ -71,7 +74,9 @@ func owner_route():
 
 	# No snapshots yet. The reliable boot must suffice even with the same seed.
 	game.set_physics_process(false)
+	guide.medical_detour=true
 	game.start_round(SHIFT_SEED)
+	check(not guide.medical_detour and guide.route_points.is_empty() and guide.waypoint==Vector3.ZERO,"boot independently clears a previous medical route")
 	other=game.players[id]
 	check(other.position_revision>final_revision and not game.state.has("position_revision"),"host-only correction included in boot, not live state")
 	for rev in [0,final_revision]:

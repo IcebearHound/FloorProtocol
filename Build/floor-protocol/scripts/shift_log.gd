@@ -101,6 +101,7 @@ static func has_stop(guide,key: String) -> bool:
 static func trace(g,key: String):
 	if not has_stop(g.guidance,key): return
 	g.guidance.track(key)
+	if g.guidance.selected!=key: return
 	follow(g.guidance)
 	g.sound.ui("confirm")
 
@@ -523,14 +524,18 @@ static func routes(h,g,p,mouse: Vector2):
 		var tag="紧急" if urgent else "支线" if job.optional else "交接"
 		label(h,322,y+6,tag,16,tint if chosen or urgent else DIM)
 		label(h,405,y+7,fit(str(job.label).trim_prefix("可选 · ").trim_prefix("紧急 · "),454,18),18,tint)
-		var delta=job.pos-p.position
-		var at=Vector2(906,y)
-		var dir=Bearing.planar(delta,p.yaw)
-		if dir.length_squared()>.01 and delta.length()>1.:
-			var side=dir.orthogonal()*7
-			h.canvas.draw_colored_polygon(PackedVector2Array([at+dir*12,at-dir*9+side,at-dir*5,at-dir*9-side]),tint)
-		else: h.canvas.draw_circle(at,4.,tint)
-		number(h,941,y+8,"%d m"%roundi(delta.length()),19,tint,65)
+		# Untraced stops on a different storey have a floor, not a walking
+		# bearing. The selected row follows the exact leg shown on the dial.
+		var meters=guide.walking_distance(job)
+		if meters>=0:
+			var next_point=guide.waypoint if chosen and guide.routed and guide.route_at>0. else job.pos
+			var at=Vector2(906,y)
+			var dir=Bearing.planar(next_point-p.position,p.yaw)
+			if dir.length_squared()>.01 and meters>1:
+				var side=dir.orthogonal()*7
+				h.canvas.draw_colored_polygon(PackedVector2Array([at+dir*12,at-dir*9+side,at-dir*5,at-dir*9-side]),tint)
+			else: h.canvas.draw_circle(at,4.,tint)
+			number(h,941,y+8,"%d m"%meters,19,tint,65)
 		if not g.subway.active():
 			var levels=preload("res://scripts/campaign/safe07_levels.gd")
 			number(h,1014,y+8,"B%d"%levels.number(levels.public_pin(job.pos)),18,tint,45)

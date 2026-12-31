@@ -25,6 +25,10 @@ static func keycap(h,at: Vector2,key: String):
 static func needle(h,guide,p,job: Dictionary,ink: Color,center:=Vector2(85,83)):
 	var destination: Vector3=guide.waypoint if guide.routed else job.pos
 	var tip=Bearing.planar(destination-p.position,p.yaw)
+	# Until a stair leg is known, keep the destination floor and station
+	# symbol rather than point horizontally through a ceiling.
+	if not guide.routed and guide.campaign_facility() and Levels.number(p.position)!=Levels.number(job.pos):
+		tip=Vector2.ZERO
 	var c=h.canvas
 	c.draw_circle(center,35.,Color("071013bc"),true,-1.,true)
 	c.draw_circle(center,34.5,Color("d2e1de8a"),false,1.15,true)

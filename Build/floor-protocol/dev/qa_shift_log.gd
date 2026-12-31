@@ -14,6 +14,7 @@ var shots=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 var screen=false
 
 class Player extends Node3D:
+	var peer_id=1
 	var captured=false
 	var hidden=false
 	var monitor=false
@@ -161,9 +162,27 @@ func proof():
 	check(click(Log.ticket(2,6)) and guide.selected=="order_note_2","choose paper")
 	await shot("bench")
 	check(click(Log.ticket(4,6)) and guide.selected=="order_note_2","completed never replaces selection")
-	s.orders[2].seen=true
+	g.players[2]={"captured":false,"downed":true}
 	guide.refresh()
-	check(guide.selected=="order_console_2" and guide.waypoint==g.world.targets.order_console_2.position,"a teammate reading the paper advances our compass")
+	check(guide.selected=="order_note_2" and not Log.has_stop(guide,"rescue"),"downed teammate belongs to the hands-on aid display, not the holding desk")
+	g.players[2]={"captured":true,"downed":false}
+	guide.refresh()
+	check(guide.selected=="rescue","the holding desk interrupts the selected paper")
+	s.orders[2].seen=true
+	g.players.erase(2)
+	guide.refresh()
+	check(guide.selected=="order_console_2" and guide.waypoint==g.world.targets.order_console_2.position,"on release, resume the paper read by a teammate at its controls")
+	var sounds=g.seen.size()
+	s.orders[1].done=true
+	Log.trace(g,"order_console_1")
+	check(guide.selected=="order_console_2" and g.seen.size()==sounds and not Log.has_stop(guide,"order_console_1"),"a completed row cannot steal the pin or play confirm before the next poll")
+	s.orders[1].done=false
+	g.players[2]={"captured":true,"downed":false}
+	guide.refresh()
+	Log.trace(g,"archive")
+	g.players.erase(2)
+	guide.refresh()
+	check(guide.selected=="archive","manual retarget during rescue takes precedence on release")
 	check(click(Log.ticket(1,6)) and guide.selected=="order_console_1","trace available console")
 	Pad.active=false; Pad.cursor=false
 	check(click(Log.tab(2)) and g.journal_page==2,"tasks tab")

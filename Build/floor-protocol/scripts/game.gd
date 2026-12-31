@@ -1032,8 +1032,7 @@ func _apply_round_start(revision: int=0):
 			p.position_revision=revision
 			if authority and not p.local: shift_action_pending[p.peer_id]=true
 	campaign.vitals.reset_actions()
-	guidance.prefer_maintenance=false; guidance.manual_target=""
-	guidance.point_at(""); guidance.page=0; guidance.refresh_at=0.; guidance.had_rescue=false
+	guidance.reset_round()
 	hud.journal_page=0
 	var residential=state.get("residential_entry",false)
 	world.visible=not residential
@@ -2150,6 +2149,7 @@ func _finish_rpc(data: Dictionary):
 
 func _show_round_result():
 	phase="result"
+	guidance.reset_round()
 	ui_block=true
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	if not campaign.enabled:

@@ -5,6 +5,7 @@ const Frame=preload("res://scripts/field_frame.gd")
 const Ink=preload("res://scripts/registry_skin.gd")
 const Pad=preload("res://scripts/pad_caps.gd")
 const Bearing=preload("res://scripts/travel_bearing.gd")
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Items=preload("res://scripts/item_icons.gd")
 const ShiftUse=preload("res://scripts/shift_use.gd")
@@ -34,9 +35,10 @@ static func draw(h,objective: String,aim=null):
 	if not job.is_empty() and not g.world.targets.has(job.key):
 		# A dropped fuse has a live ledger position, not a station Area3D.
 		if not job.key.begins_with("loose_") or guide.destination(job.key).is_empty(): job={}
-	navigator(h.canvas,p,guide,job,objective,s)
+	var meters=-1 if job.is_empty() else guide.walking_distance(job)
+	navigator(h.canvas,p,guide,job,objective,s,meters)
 	# A strip drawn on its own has no shared world marker layer.
-	if not is_instance_valid(h.get("facility_markers")) and not job.is_empty():
+	if not is_instance_valid(h.get("facility_markers")) and meters>=0:
 		var routed=guide.routed and guide.route_at>0.
 		pin(h.canvas,p,job,guide.waypoint if routed else job.pos,routed,ALERT if job.key=="rescue" else JADE,aim)
 	var pursuit=preload("res://scripts/exposure_hunt.gd").seconds(s,p.peer_id)
@@ -133,7 +135,7 @@ static func pin(c: Control,p,job: Dictionary,waypoint: Vector3,routed: bool,ink:
 	c.draw_circle(at,14.,ink,false,1.6,true)
 	Signs.stamp(c,at,"route" if routed else Signs.symbol(job.key),18,ink)
 
-static func navigator(c: Control,p,guide,job: Dictionary,objective: String,s: Dictionary):
+static func navigator(c: Control,p,guide,job: Dictionary,objective: String,s: Dictionary,meters: int):
 	var key=str(job.get("key",""))
 	var urgent=key=="rescue"
 	var optional=job.get("optional",false)
@@ -169,13 +171,22 @@ static func navigator(c: Control,p,guide,job: Dictionary,objective: String,s: Di
 		text(c,136,142,"交接清单",15,DIM)
 	else:
 		# Never point to a previous task while the new path is pending.
-		var waypoint: Vector3=guide.waypoint if routed else job.pos
-		direction=Bearing.planar(waypoint-p.position,p.yaw)
-		var instruction=Bearing.instruction(Bearing.turn(direction)) if direction!=Vector2.ZERO else "已到达"
-		text(c,136,142,instruction,16,ink)
-		text(c,202,142,note,15,AMBER if note=="需供电" else DIM)
-		number(c,369,144,str(roundi(p.position.distance_to(job.pos))),22,ink)
-		text(c,375,142,"m",15,ink)
+		var here=Levels.number(p.position)
+		var floor_id=Levels.number(Levels.public_pin(job.pos))
+		if here!=floor_id:
+			if note=="需供电" or note.begins_with("已备"): note+=" · B%d"%floor_id
+			else: note="B%d → B%d"%[here,floor_id]
+		if meters>=0:
+			var waypoint: Vector3=guide.waypoint if routed else job.pos
+			direction=Bearing.planar(waypoint-p.position,p.yaw)
+			var instruction="看脚下" if key.begins_with("loose_") else "附近"
+			if direction!=Vector2.ZERO: instruction=Bearing.instruction(Bearing.turn(direction))
+			text(c,136,142,instruction,16,ink)
+			number(c,369,144,str(meters),22,ink)
+			text(c,375,142,"m",15,ink)
+		elif here!=floor_id: text(c,136,142,"跨层",16,ink)
+		else: note="定位中断"
+		text(c,202,142,note,15,AMBER if note.begins_with("需供电") else DIM)
 	dial(c,direction,ink)
 	Frame.dock(c)
 
