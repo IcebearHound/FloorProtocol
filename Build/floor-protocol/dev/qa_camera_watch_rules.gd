@@ -193,14 +193,28 @@ func test_phone_entry():
 	check(story.entry_page(phone)=="spiderbot" and data.spiderbot.inputs.is_empty(),"opening the feed does not take control")
 	f.done.bot=true
 	check(story.entry_page(phone)=="monitor" and chapter.channel=="yard" and f.world.preparation.alarm_on,"handoff opens the yard without silencing the alarm")
+	f.world.lure.merge({"source":"fixed","route_index":3})
+	f.world.preparation.bot_alarm=false
+	var job=Rules.find_task(data,"handoff")
+	check(story.entry_page(phone)=="spiderbot" and "按 R" in Rules.action_words(data,job),"a silent robot needs a driver even after passing the yard test")
+	f.world.preparation.bot_alarm=true; f.world.lure.route_index=2
+	check(story.entry_page(phone)=="spiderbot" and "开回侧院" in Rules.action_words(data,job),"offsite handoff returns to the controls, not a blocked switch")
+	f.world.lure.route_index=3; f.world.lure.source="bot"; f.world.preparation.alarm_on=false
 	f.done.handoff=true; chapter.channel="garage"
 	check(story.entry_page(phone)=="monitor" and chapter.channel=="yard","reopening follows the exit")
+	f.world.preparation.bot_alarm=false
+	check(story.entry_page(phone)=="spiderbot" and data.spiderbot.inputs.is_empty(),"missing outdoor sound takes priority without granting a pilot")
+	f.world.preparation.bot_alarm=true
 	f.done.outside=true
 	check(story.entry_page(phone)=="spiderbot","pilot returns to the north lane")
 	f.world.lure.pilot=9; chapter.task_focus.reset()
 	check(story.entry_page(phone)=="home","the free partner has doors to close")
 	f.done.distance=true; f.done.close=true
 	check(story.entry_page(phone)=="spiderbot","the last transmission still belongs on the console")
+	f.world.preparation.bot_alarm=false
+	check("按 R" in Rules.action_words(data,Rules.find_task(data,"signal")),"reaching the distance alone does not retire the siren")
+	f.world.lure.source="wreck"
+	check(Rules.Work.relay_recovery(f).is_empty(),"never ask the wreck to sound during the last transmission")
 	f.done.signal=true
 	check(story.entry_page(phone)=="home","repairs never reopen the lost feed")
 

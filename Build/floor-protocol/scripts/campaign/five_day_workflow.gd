@@ -25,6 +25,17 @@ static func alarm_replaced(f: Dictionary) -> bool:
 	var prep=f.get("world",{}).get("preparation",{})
 	return not prep.get("alarm_on",true) and float(prep.get("alarm_energy",0))>0
 
+# A passed siren test does not keep the remote sounding. Before the
+# handoff R only works in the yard; afterwards it works along the lane.
+static func relay_recovery(f: Dictionary) -> String:
+	if f.get("event","")!="D4-04" or not f.done.has("bot") or f.done.has("signal"): return ""
+	var lure=f.world.get("lure",{})
+	if lure.get("source","") not in ["fixed","bot"]: return ""
+	var sounding=f.world.get("preparation",{}).get("bot_alarm",false)
+	if not f.done.has("handoff") and int(lure.get("route_index",3))<3:
+		return "把机器狗开回侧院" if sounding else "把机器狗开回侧院，按 R 鸣笛"
+	return "" if sounding else "接管机器狗，按 R 恢复鸣笛"
+
 static func sealing(f: Dictionary) -> bool:
 	return f.get("event","")=="D4-04" and f.done.has("signal") and not f.done.has("close") and not f.get("failed",false)
 

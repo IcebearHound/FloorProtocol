@@ -451,6 +451,8 @@ func navigation() -> Dictionary:
 			return {"mode":"home","title":"已停靠","alarm":sounding}
 		return waypoint(guide,"自动回充" if auto else "返回车库",home,progress)
 	var state=f.world.get("lure",{}) if night else s
+	if night and f.done.has("handoff") and not sounding:
+		return {"mode":"stay","title":"按 R 恢复鸣笛","alarm":false}
 	if (night and f.done.has("outside")) or (not night and s.get("lure_tested",false)):
 		var i=int(state.get("away_index" if night else "escape_index",0))
 		if night and i>=w.lure.AWAY.size() and at_lane_end(bot.position): return {"mode":"stay","title":"留在巷尾","alarm":sounding}

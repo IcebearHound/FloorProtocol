@@ -65,7 +65,7 @@ func monitor_page(phone,lens: String,recorded: bool=false) -> String:
 func task_page(phone,f: Dictionary,task: Dictionary) -> String:
 	if f.event=="D4-02" and task.id=="route": return "tasks"
 	if f.event=="D4-04":
-		if task.station=="spider_lure": return "spiderbot"
+		if task.station=="spider_lure" or (task.station in ["fixed_alarm","outdoor_monitor"] and not Workflow.relay_recovery(f).is_empty()): return "spiderbot"
 		if task.station in ["fixed_alarm","outdoor_monitor"]: return monitor_page(phone,"yard")
 	if task.station=="bedroom_monitor" or (task.id=="record" and Flow.Shift.needs_record(f)):
 		return monitor_page(phone,Flow.destination(phone.c),task.id=="record")
@@ -430,7 +430,8 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 		else: button.call("电视回放",tv.open_record)
 	elif f.event=="D4-04" and task.station in ["spider_lure","fixed_alarm","outdoor_monitor"]:
 		var labels={"outdoor_monitor":"打开侧院监控","fixed_alarm":"打开固定警报控制","spider_lure":"遥控机器狗"}
-		button.call(labels[task.station],func(): apps.phone.open(task_page(apps.phone,f,task)))
+		var label=labels[task.station] if Workflow.relay_recovery(f).is_empty() else labels.spider_lure
+		button.call(label,func(): apps.phone.open(task_page(apps.phone,f,task)))
 	elif task.station in STATIONS or (f.event=="D4-01" and task.id=="camera"):
 		var link=app_action(apps,f,task)
 		button.call(link.title,link.go)

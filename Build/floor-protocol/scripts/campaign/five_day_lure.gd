@@ -459,8 +459,13 @@ func alarm_start_blocker(f: Dictionary) -> String:
 func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 	var prep=f.world.get("preparation",{})
 	if f.done.has("signal"): return "四道门已关严。" if f.done.has("close") else "还没关严："+w.Rules.Work.door_list(f)
+	if f.done.has("handoff") and Time.get_ticks_msec()<recall_deadline: return "再按一次，屋里的声音会把它们引回来。"
+	var restart=w.Rules.Work.relay_recovery(f)
+	if not restart.is_empty():
+		if c.public.spiderbot.packed: return "到车库充电座放下机器狗。"
+		if c.public.spiderbot.battery<=0: return "机器狗没电了。带电池靠近机身，按左键更换。"
+		return restart
 	if f.done.has("handoff"):
-		if Time.get_ticks_msec()<recall_deadline: return "再按一次，屋里的声音会把它们引回来。"
 		if f.done.has("outside"): return "都出来了。把机器狗开进北巷。"
 		if c.channel!="yard": return "切回侧院，盯着车库出口。"
 		if is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0: return "单击走出车库的人影，别漏掉最后一个。"

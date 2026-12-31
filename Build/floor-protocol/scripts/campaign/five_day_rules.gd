@@ -546,10 +546,12 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 		if task.id=="rollcall": return Forecourt.inquiry(data.five_day,Forecourt.first_contact(data.five_day))
 	if data.five_day.event=="D1-04" and task.id=="checkout":
 		return "订两台摄像头和量好的侧窗玻璃" if data.five_day.branches.get("broken_window",false) else "订两台摄像头，一台照前门，一台照侧院"
-	if (data.five_day.event=="D4-02" and task.id=="lure") or (data.five_day.event=="D4-04" and task.id in ["bot","handoff","outside","distance"]):
+	if (data.five_day.event=="D4-02" and task.id=="lure") or (data.five_day.event=="D4-04" and task.id in ["bot","handoff","outside","distance","signal"]):
 		var device=data.get("spiderbot",{})
 		if device.get("packed",false): return "到车库充电座放下机器狗"
 		if not device.get("destroyed",false) and float(device.get("battery",100))<=0: return "带电池靠近机器狗，按左键更换"
+		var restart=Work.relay_recovery(data.five_day)
+		if not restart.is_empty(): return restart
 	if data.five_day.event=="D4-02":
 		if task.id=="rest": return preload("res://scripts/campaign/house_priority.gd").bedtime(data.five_day)
 		if task.id=="pickup" and data.five_day.world.get("preparation",{}).has("supplement"):
