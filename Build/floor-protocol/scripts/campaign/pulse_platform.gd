@@ -95,7 +95,18 @@ static func create(s,roster: Array):
 static func signed_in(m,p) -> bool:
 	return m.verified.get("p"+str(p.peer_id),false)
 
+func retain_online(m: Dictionary,online: Dictionary):
+	# Only project current employees. The next person to receive an old
+	# connection number cannot inherit its stamp, gaze or reflection.
+	for key in m.verified.keys():
+		if str(key).begins_with("p") and not online.has(int(str(key).substr(1))): m.verified.erase(key)
+	for id in gaze.keys():
+		if not online.has(id): gaze.erase(id)
+	for actor in m.actors:
+		if not online.has(actor.claim): actor.claim=0
+
 static func aimed(s,p,target: String,reach: float) -> bool:
+	if p.downed or p.hidden or p.revive_target!=0: return false
 	if p.focus_blocked or p.monitor or p.inventory.bag_open or p.death_until>s.game.state.elapsed: return false
 	if not s.game._near(p,target,reach): return false
 	return Physical.aimed(p,s.game.world.targets[target].area,reach)
@@ -287,7 +298,7 @@ func feedback(s,dt: float):
 		if last_ticket>=0: handoff=g.state.elapsed
 		last_ticket=m.issued
 	if not is_instance_valid(p): return
-	if g.ui_block or g.hud.rules_visible or m.stage!="docked" or p.captured or not g.pointer.gameplay():
+	if g.ui_block or g.hud.rules_visible or m.stage!="docked" or p.captured or p.downed or p.hidden or p.revive_target!=0 or not g.pointer.gameplay():
 		if not g.authority: gaze.clear()
 		return
 	var target=p.aim_target()

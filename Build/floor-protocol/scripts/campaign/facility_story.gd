@@ -73,6 +73,8 @@ func project_bands():
 		if game.players.has(peer): online[peer]=chapter.member_tokens[peer]
 	game.state.wristbands=Band.project(chapter.model.data,online,game.roster)
 	game.state.replacement=Band.public_card(chapter.model.data)
+	if game.subway.active() and not game.subway.frozen():
+		game.subway.pulse.retain_online(game.state.metro,online)
 
 # The archive and the phone share the local observer's frame. Looking at
 # the photo, then letting go early, does not file the transfer sheet.
@@ -144,6 +146,9 @@ func can_record_rolling_party() -> bool:
 func player_record(p) -> Dictionary:
 	var record={"counts":p.supplies.duplicate(true),"tape_ids":p.inventory.tape_ids.duplicate(),"equipped":p.inventory.equipped}
 	record["section_revision"]=Address.V
+	# Registration is durable for this transfer; a half-read carriage is not.
+	if game.subway.active() and game.subway.Pulse.signed_in(game.state.metro,p):
+		record["platform_signed"]=true
 	var lane=Passage.lane(game.state,p)
 	if lane>=0: record["walk"]=lane
 	if lane==Passage.STAFF:
@@ -300,6 +305,8 @@ func restore_member(id: int,token: String,live_reconnect: bool=false) -> bool:
 			var p=game.players[id]; p.position=Vector3(-5,0,43); p.target_pos=p.position; p.last_safe=p.position; p.position_revision+=1
 		return false
 	var p=game.players[id]
+	if game.subway.active() and record.get("platform_signed")==true:
+		game.state.metro.verified["p"+str(id)]=true
 	# Counts alone don't identify the originals: team evidence is shared
 	# but only the recorded owner may hand over or replay a physical tape.
 	var inventory=preload("res://scripts/inventory.gd").new().snapshot()
@@ -398,6 +405,11 @@ func remap_peers(saved: Dictionary,explicit_mapping: Dictionary={}):
 			if str(key).begins_with("p"):
 				var id=int(str(key).substr(1))
 				if mapping.has(id): verified["p"+str(mapping[id])]=metro.verified[key]
+				elif explicit_mapping.is_empty() and old.has(str(id)) and metro.verified[key]==true:
+					# Earlier saves kept the stamp only on the live peer. Bind it
+					# before the first autosave drops the absent peer's slot.
+					var parked=chapter.model.data.get("facility_players",{}).get(old[str(id)],{})
+					if not parked.is_empty(): parked["platform_signed"]=true
 			else: verified[key]=metro.verified[key]
 		metro.verified=verified
 	for actor in metro.get("actors",[]): actor.claim=mapping.get(int(actor.get("claim",0)),0)

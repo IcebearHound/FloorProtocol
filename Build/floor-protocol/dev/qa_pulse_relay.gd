@@ -59,10 +59,38 @@ func play_scene():
 		check(state.metro.escort==1 and state.metro.actors[1].sample==game.state.metro.actors[1].sample,"guest choice persists on host")
 	if not await join_at("done"): return
 	var args=OS.get_cmdline_user_args()
+	if "--stamp-return" in args:
+		await stamp_return()
+		return
 	if "--sealed-bag" in args or "--timeout-bag" in args:
 		await departure_disconnect("--timeout-bag" in args)
 		return
 	await step(28 if host else 3)
+
+# --stamp-return on both peers: leave the running train and rejoin with
+# the original local profile. No second E press or manually restored seal.
+func stamp_return():
+	if host:
+		var prior=game.players.keys().filter(func(id):return id!=1)[0]
+		var token=c.member_tokens[prior]
+		write("stamp-ready")
+		if not await wait_for(func():return not game.players.has(prior),"guest leaves the platform",30.): return
+		var disk=c.State.new()
+		if not check(disk.load_game(c.model.save_path),"read the offline platform checkpoint"): return
+		check(disk.data.facility_players[token].get("platform_signed")==true,"save the stamp with the absent guest")
+		check(not game.state.metro.verified.has("p"+str(prior)) and not game.subway.pulse.gaze.has(prior),"release old registration and partial views")
+		write("stamp-parked")
+		if not await wait_for(func():return game.players.size()==2,"guest returns to a running transfer",90.): return
+	else:
+		if not await wait_for(func():return marked("stamp-ready"),"the host noted the original seat",10.): return
+		game.return_menu()
+		if not await wait_for(func():return marked("stamp-parked"),"host parked the guest",30.): return
+		game.join_game("127.0.0.1:"+str(port))
+		if not await wait_for(func():return ready() and game.subway.active() and game.players.size()==2,"rejoin on the same platform",120.): return
+	var guest=game.players.keys().filter(func(id):return id!=1)[0]
+	if not await wait_for(func():return game.state.metro.verified.get("p"+str(guest),false),"stamp follows returning guest",8.): return
+	check(game.state.metro.verified.size()==1 and game.state.metro.escort==1 and game.state.metro.inspected.has("metro_lights"),"no extra stamp or lost shared checks")
+	await join_at("stamp-returned")
 
 # Add --sealed-bag or --timeout-bag on both peers. Spend one battery after
 # the last playable save, then actually disconnect from the closed service.
