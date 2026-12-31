@@ -3,7 +3,6 @@ extends Node3D
 ## now come from the same editable section sheets. There is no flattened twin.
 const Section=preload("res://scripts/campaign/section_grade.gd")
 const Hardware=preload("res://scripts/sliding_door.gd")
-const Air=preload("res://scripts/campaign/safe07_airlock.gd")
 const BOUNDS=Rect2(-42.,-28.,84.,48.)
 const SPAWN=Vector3(0,0,16)
 const CUSTODY=Vector3(-7.84,0,-13.035)
@@ -34,7 +33,6 @@ var routes: Array[Vector3]=[]
 var floors: Array[Node]=[]
 var directory={}
 var frames={}
-var footprints={}
 var booths={}
 var lookup={}
 var drawings={}
@@ -96,12 +94,8 @@ func register(floor_node: Node3D):
 			"normal":door.normal,"angle":door.angle,"width":door.opening_width,
 			"negative":before,"positive":after,"gate":root.get_meta("gate")}
 		portals.append(portal)
-		if Air.ONEWAY.has(key): footprints[key]=portal
 	if level<=BEATS.size():
 		for pt in BEATS[level-1]: routes.append(Vector3(pt[0],Section.datum(level),pt[1]))
-
-func direct(nav):
-	for key in footprints: nav.restrict(footprints[key],Air.ONEWAY[key])
 
 static func channel_for(level: int,p: Vector2) -> int:
 	match level:

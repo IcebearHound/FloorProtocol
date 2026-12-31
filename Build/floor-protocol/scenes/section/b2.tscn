@@ -10798,10 +10798,10 @@ shape = SubResource("s272")
 [node name="door_b2_47" type="Node3D" parent="Doors"]
 position = Vector3(70.49, 0, 9)
 metadata/mechanism = "slide"
-metadata/gate = "穿戴单向"
+metadata/gate = "穿戴间门"
 metadata/rooms = [40, 42]
 metadata/clear_width = 1.248
-metadata/title = "穿戴单向"
+metadata/title = "穿戴间门"
 metadata/schedule = 47
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b2_47"]
@@ -10841,7 +10841,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b2_47"
-metadata/caption = "穿戴单向"
+metadata/caption = "穿戴间门"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b2_47/Interaction"]
 shape = SubResource("s274")
@@ -11060,10 +11060,10 @@ shape = SubResource("s278")
 position = Vector3(69, 0, 22.5)
 rotation = Vector3(0, 1.5708, 0)
 metadata/mechanism = "slide"
-metadata/gate = "脱卸单向"
+metadata/gate = "脱卸间门"
 metadata/rooms = [47, 48]
 metadata/clear_width = 1.268
-metadata/title = "脱卸单向"
+metadata/title = "脱卸间门"
 metadata/schedule = 51
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b2_51"]
@@ -11103,7 +11103,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b2_51"
-metadata/caption = "脱卸单向"
+metadata/caption = "脱卸间门"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b2_51/Interaction"]
 shape = SubResource("s280")
@@ -11148,10 +11148,10 @@ shape = SubResource("s272")
 [node name="door_b2_53" type="Node3D" parent="Doors"]
 position = Vector3(62, 0, 21)
 metadata/mechanism = "slide"
-metadata/gate = "洗消单向"
+metadata/gate = "洗消间门"
 metadata/rooms = [45, 46]
 metadata/clear_width = 1.198
-metadata/title = "洗消单向"
+metadata/title = "洗消间门"
 metadata/schedule = 53
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b2_53"]
@@ -11191,7 +11191,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b2_53"
-metadata/caption = "洗消单向"
+metadata/caption = "洗消间门"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b2_53/Interaction"]
 shape = SubResource("s270")

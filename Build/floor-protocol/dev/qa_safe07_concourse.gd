@@ -68,6 +68,22 @@ func survey():
 	for id in [Hall.WING,Hall.SOUTH]:
 		check(not sensors.permits(c,p.peer_id,id,1.) and sensors.permits(c,p.peer_id,id,-1.),"no entry without clearance, egress free: "+str(id))
 
+	# A crossing does not flip the leaf. A fresh visit after it parks does.
+	var start=p.global_position
+	for id in [2,23]:
+		var gate=sensors.gates[id]
+		for side in [-1.,1.]:
+			p.global_position=gate.root.to_global(Vector3(0,0,side))
+			sensors.update(c,1.)
+			p.global_position=gate.root.to_global(Vector3(0,0,-side))
+			sensors.update(c,1.)
+			for leaf in gate.leaves:
+				var panel=gate.root.to_local(leaf[0].get_node("Contact").global_position)
+				check(panel.z*side<-.01,"detector keeps approach side "+str(id)+" "+str(side))
+			p.global_position=start
+			sensors.update(c,1.)
+			check(gate.amount==0.,"detector resets after passage "+str(id))
+
 func detour():
 	if not await walk_line("south detector",c.map.to_global(Vector3(0,0,1.14))): return
 	await step(66)

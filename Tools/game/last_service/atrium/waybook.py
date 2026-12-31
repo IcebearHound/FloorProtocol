@@ -29,8 +29,6 @@ RED='a52e19'
 SHADE={'file':'e7ceb0','dry':'e7c49c','guard':'c4cdd8','staff':'ded1b5','log':'dfbb92',
        'sick':'c4d4e2','clean':'dce3e8','ward':'cbdbef','plant':'ddc6a2',
        'lock':'eda768','wet':'afcce1','shade':'c9c4c1','blind':'979493','no':'a6a19c'}
-ONE_WAY={'入闸外门':-1,'入闸内门':-1,'出闸内门':1,'出闸外门':1,
-         '穿戴单向':1,'脱卸单向':-1,'洗消单向':-1}
 
 
 def badge(title,x,y,z,w,h,vertical=False):
@@ -91,11 +89,6 @@ def locator(d,x,z):
     for g in d.doors:
         if g.gate=='检修封板':
             stroke(g.x,g.z,g.w+.21,.241)
-            continue
-        if g.gate not in ONE_WAY: continue
-        u,v=xy(g.x,g.z)
-        with at((u,v,.055),(0,0,g.yaw-Q*ONE_WAY[g.gate])):
-            panel('AtrDirectory',WHITE,(0,0,0),(.044,.022),(975/1536,881/1024,1102/1536,941/1024))
     u,v=xy(x,z)
     ring('Oil',RED,(u,v,.059),.016,.003,24,5)
     rod('Oil',RED,(u,v,.055),(u,v,.061),.009,18,True)

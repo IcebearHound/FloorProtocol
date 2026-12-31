@@ -195,13 +195,12 @@ def jambs(dwg,g,cut,style,move):
                 panel('Rubber','1c2026',(0,cut+.073,.188),(w+.188,.01))
             label(g,dwg,s,cut,rim)
             if dwg.code=='B2':
-                if '单向' in g.gate or g.index in (44,48,49,55,56,57,58,59):
+                if g.index in (44,47,48,49,51,53,55,56,57,58,59):
                     for x in (-.206,.206):
                         box('Alloy',rim,(x,2.414,.164),(.024,.213,.04))
                     box('Steel',metal,(0,2.325,.164),(.57,.195,.022))
-                if '单向' in g.gate:
-                    ahead=s==(-1 if g.index==47 else 1)
-                    safety('单向通行' if ahead else '禁止逆行',(0,2.315,.189),.556)
+                if g.index in (47,51,53):
+                    safety('当心夹手',(0,2.315,.189),.556)
                 if g.index in (44,48,49,55,56,57,58,59):
                     title='应急通道' if g.index in (48,49) else '双门联锁'
                     safety(title,(0,2.324,.191),.558)
@@ -227,7 +226,7 @@ def gate(dwg,g,key):
                 sign(title,(0,2.927,.571),width=1.904)
                 sign('入闸' if inbound else '出闸',(-1.635,1.623,.525),width=.768)
                 station(7,(-1.644,1.169,.53),.404)
-                safety('双门联锁' if outer==inbound else '禁止逆行',(-1.642,2.04,.55),.718)
+                safety('双门联锁',(-1.642,2.04,.55),.718)
             else:
                 safety('当心夹手',(1.646,1.444,.444),.433)
                 sign('八角观察厅' if face==1 else '来访前厅',(0,2.749,.417),width=1.53)

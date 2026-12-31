@@ -31,7 +31,6 @@ func bind_step(world,budget_usec: int=0) -> bool:
 			world.game.nav.begin(world.layout.floors)
 		Binding.PLANT:
 			if not world.game.nav.advance(deadline): return false
-			world.layout.direct(world.game.nav)
 		Binding.FINISH:
 			world.terminals=load("res://scripts/campaign/wall_terminal.gd").install(world.targets,world.game)
 			var folder=load("res://scripts/facility_dossier.gd").new()

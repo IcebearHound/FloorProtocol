@@ -29,6 +29,7 @@ static func register(world,root: Node3D) -> Dictionary:
 	var item={
 		"key":key,"root":root,"slab":leaves[0],"leaves":leaves,"opened":false,"amount":0.0,
 		"mechanism":action,"normal":normal,"angle":atan2(-normal.y,normal.x),
+		"reversed":false,"want_reverse":false,
 		"locked":SEALED.has(key),"ai_next":0.,"opening_width":width,"moving":false,
 		"duration":.62 if action=="pneumatic" else .76 if action=="fold" else .58,
 		"light":null if action=="pneumatic" else Sheet.strike(root)
@@ -53,10 +54,44 @@ static func pack(world,states: Dictionary) -> PackedByteArray:
 static func unpack(world,s: Dictionary) -> bool:
 	var bits=s.get("doors")
 	if not bits is PackedByteArray or bits.size()!=((world.door_keys.size()+7)>>3): return false
+	var flips=s.get("door_reverse")
+	if s.has("door_reverse") and (not flips is PackedByteArray or flips.size()!=bits.size()): return false
 	var states={}
-	for i in world.door_keys.size(): states[world.door_keys[i]]=bool(bits[i>>3]&(1<<(i&7)))
+	var reversed={}
+	for i in world.door_keys.size():
+		var key=world.door_keys[i]
+		states[key]=bool(bits[i>>3]&(1<<(i&7)))
+		if flips!=null and (flips[i>>3]&(1<<(i&7)))!=0: reversed[key]=true
 	s.doors=states
+	if flips!=null: s.door_reverse=reversed
 	return true
+
+# The authored first swing leaf reaches along +X, so positive yaw carries
+# both meeting edges towards -Z. A fold's elbow travels along its fold sign.
+# Only a fresh opening chooses a side. Closing and safety rebounds retrace it.
+static func command(door: Dictionary,s: Dictionary,opened: bool,actor:=Vector3.INF):
+	if opened and door.amount==0. and actor.is_finite():
+		var z=door.root.to_local(actor).z
+		match door.mechanism:
+			"swing": door.reversed=door.slab.get_meta("swing")*z<0.
+			"fold": door.reversed=door.fold*z>0.
+	door.opened=opened
+	door.want_reverse=door.reversed
+	s.doors[door.key]=opened
+	if opened and door.reversed:
+		var flips=s.get_or_add("door_reverse",{})
+		flips[door.key]=true
+	elif s.has("door_reverse"):
+		s.door_reverse.erase(door.key)
+		if s.door_reverse.is_empty(): s.erase("door_reverse")
+
+static func sync(door: Dictionary,s: Dictionary,snap:=false):
+	door.opened=s.has("doors") and s.doors.get(door.key,false)
+	door.want_reverse=door.opened and s.has("door_reverse") and s.door_reverse.has(door.key)
+	if snap:
+		door.reversed=door.want_reverse
+		door.amount=1. if door.opened else 0.
+		tick(door,0.)
 
 static func set_locks(world,s: Dictionary):
 	var file=s.get("section_file",{})
@@ -74,10 +109,11 @@ static func set_locks(world,s: Dictionary):
 static func pose(door: Dictionary,leaf: StaticBody3D,index: int,eased: float) -> Transform3D:
 	var closed: Vector3=leaf.get_meta("closed_position")
 	var yaw=0.
+	var travel=-eased if door.reversed else eased
 	match door.mechanism:
-		"swing": yaw=leaf.get_meta("swing")*eased
+		"swing": yaw=leaf.get_meta("swing")*travel
 		"fold":
-			var angle=door.angle_limit*eased
+			var angle=door.angle_limit*travel
 			var side=signf(closed.x)
 			var width=door.opening_width*.25
 			var outer=index%2==0
@@ -103,6 +139,11 @@ static func intersects(door: Dictionary,actor: Vector3,eased: float) -> bool:
 
 static func tick(door: Dictionary,delta: float,game=null):
 	var target=1. if door.opened else 0.
+	# A peer can miss the closed snapshot between two opposite pushes.
+	# Meet at the jamb first rather than teleporting a collider across it.
+	if door.opened and door.want_reverse!=door.reversed:
+		if door.amount==0.: door.reversed=door.want_reverse
+		else: target=0.
 	if delta>0. and door.amount==target: return
 	var stroke=move_toward(door.amount,target,delta/door.duration)
 	var eased=stroke*stroke*(3.0-2.0*stroke)
@@ -113,7 +154,7 @@ static func tick(door: Dictionary,delta: float,game=null):
 			if p.hidden or p.captured or not (p.collision_mask&9): continue
 			if intersects(door,p.position,eased): return
 	door.amount=stroke
-	door.moving=stroke!=target
+	door.moving=stroke!=target or (door.opened and target==0.)
 	for i in door.leaves.size():
 		var leaf=door.leaves[i]
 		leaf.transform=pose(door,leaf,i,eased)

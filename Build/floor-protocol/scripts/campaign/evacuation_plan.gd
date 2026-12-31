@@ -13,7 +13,6 @@ const TEAL=Sheet.AQUA
 const BLUEPRINT=Sheet.GROUND
 const DIM=Sheet.DIM
 const ALARM=Sheet.ALERT
-const Air=preload("res://scripts/campaign/safe07_airlock.gd")
 # At a room scale the UV die goes back inside its own outline. At fit,
 # leave the floor clear and index the commonly used rooms in the margins.
 const INDEX=[
@@ -345,13 +344,6 @@ func diagram(layout,deck: int):
 		if door.locked and plan_scale>=11.:
 			draw_circle(at,9.,BLUEPRINT,true,-1.,true)
 			Signs.stamp(self,at,"lock",14.,ALARM)
-		elif gate.key in Air.ONEWAY:
-			var v=gate.normal*Air.ONEWAY[gate.key]
-			var tip=at+v*6.
-			var arm=v.orthogonal()*4.75
-			var points=PackedVector2Array([tip-v*6.-arm,tip,tip-v*6.+arm])
-			draw_polyline(points,BLUEPRINT,4.,true)
-			draw_polyline(points,Section.tint(deck),1.9,true)
 
 # The carbon impression stops in the margin behind the west wall.
 # It cannot be clicked or used for routing; no room or person is revealed.

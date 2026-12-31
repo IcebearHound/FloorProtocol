@@ -107,20 +107,22 @@ func _ready():
 	pose(plan.SPAWN,Vector3(-4.,1.64,11.))
 	for d in plan.portals:
 		var gate=game.world.doors[d.key]
-		if d.key in SurveyAir.RAIL:
-			var channel=SurveyAir.RAIL[d.key]
-			game.state.erase(channel)
-			for id in SurveyAir.PAIRS[channel]:
-				var leaf=game.world.doors[id]
-				leaf.opened=false; game.state.doors[id]=false
-				SurveyLeaf.tick(leaf,leaf.duration)
-		gate.opened=false; game.state.doors[d.key]=false
-		SurveyLeaf.tick(gate,gate.duration)
-		game.state.elapsed+=4.
-		var step=Vector3(d.normal.x,0,d.normal.y)*SurveyAir.ONEWAY.get(d.key,1.)
-		game.try_ai_door(d.pos-step,d.pos+step)
-		var barred=d.key in SurveyLeaf.SEALED
-		check(gate.locked==barred and gate.opened!=barred,("ai_respects_seal_" if barred else "ai_can_open_")+d.key)
+		for side in [-1.,1.]:
+			if d.key in SurveyAir.RAIL:
+				var channel=SurveyAir.RAIL[d.key]
+				game.state.erase(channel)
+				for id in SurveyAir.PAIRS[channel]:
+					var leaf=game.world.doors[id]
+					SurveyLeaf.command(leaf,game.state,false)
+					SurveyLeaf.tick(leaf,leaf.duration)
+			else:
+				SurveyLeaf.command(gate,game.state,false)
+				SurveyLeaf.tick(gate,gate.duration)
+			game.state.elapsed+=4.
+			var step=Vector3(d.normal.x,0,d.normal.y)*side
+			game.try_ai_door(d.pos-step,d.pos+step)
+			var barred=d.key in SurveyLeaf.SEALED
+			check(gate.locked==barred and gate.opened!=barred,("ai_respects_seal_" if barred else "ai_can_open_")+d.key+"_"+str(side))
 	for channel in SurveyAir.PAIRS: game.state.erase(channel)
 	for gate in game.world.doors.values():
 		gate.opened=true; game.state.doors[gate.key]=true

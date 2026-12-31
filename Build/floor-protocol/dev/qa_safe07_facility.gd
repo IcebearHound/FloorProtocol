@@ -130,14 +130,19 @@ func closed_doors():
 			if d.locked:
 				game._action(p.peer_id,"door",key)
 				check(not d.opened and not game.state.doors[key],"sealed handle rejects a real command "+key)
-		if Air.ONEWAY.has(key):
-			var direction=d.root.global_basis.z*Air.ONEWAY[key]
-			var center=d.root.global_position
-			check(not Air.return_only(game,key,center-direction*1.1),"permitted direction "+key)
-			if not Air.RAIL.has(key) or not Air.inside(center+direction*1.1,key):
-				face_at(center+direction*1.1,game.world.targets[key].position)
+			elif key in ["door_b2_47","door_b2_51","door_b2_53","door_b1_42","door_b2_29"]:
 				game._action(p.peer_id,"door",key)
-				check(Air.return_only(game,key,p.position) and not d.opened,"wrong-way command rejected "+key)
+				check(d.opened and game.state.doors[key],"open from either face "+key+" "+str(side))
+				Hardware.tick(d,d.duration,game)
+				if d.mechanism in ["swing","fold"]:
+					for leaf in d.leaves:
+						var panel=d.root.to_local(leaf.get_node("Contact").global_position)
+						check(panel.z*side<-.01,"leaf moves away from the caller "+key+" "+str(side))
+				face_at(d.root.to_global(Vector3(0,0,-side*.90)),game.world.targets[key].position)
+				game._action(p.peer_id,"door",key)
+				check(not d.opened and not game.state.doors[key],"close from opposite face "+key+" "+str(side))
+				Hardware.tick(d,d.duration,game)
+				check(d.amount==0.,"settled before the next push "+key)
 
 func doorways(layout):
 	for portal in layout.portals:
@@ -152,7 +157,6 @@ func doorways(layout):
 		var here=Levels.cell(portal.pos)
 		var step=Vector2i(portal.normal)
 		var tangent=Vector2i(step.y,-step.x)
-		var dir=Air.ONEWAY.get(d.key,0)
 		var forward=false
 		var backward=false
 		for j in range(-ceili(d.opening_width),ceili(d.opening_width)+1):
@@ -161,7 +165,7 @@ func doorways(layout):
 			if game.nav.is_point_solid(cell): continue
 			if game.nav.get_id_path(cell-step,cell+step).size()==3: forward=true
 			if game.nav.get_id_path(cell+step,cell-step).size()==3: backward=true
-		check(forward==(dir>=0) and backward==(dir<=0),"directed graph at the actual jamb "+d.key)
+		check(forward and backward,"two-way graph at the actual jamb "+d.key)
 
 # Each channel is tested on its own relay clock. One physics tick per
 # 1/60 s of leaf travel, even when the renderer has not drawn a new frame.
@@ -180,10 +184,10 @@ func pressure_cycle():
 	for channel in Air.PAIRS:
 		var pair=Air.PAIRS[channel]
 		await cross_lock(channel,pair[0])
-		if not Air.ONEWAY.has(pair[1]): await cross_lock(channel,pair[1])
+		await cross_lock(channel,pair[1])
 		s=game.state
 		# A guest saved between leaves with no surviving timer can always
-		# call either face, even on a normally one-way route.
+		# call either face without starting a new admission cycle.
 		for key in pair:
 			var d=game.world.doors[key]
 			var other=game.world.doors[Air.other(key)]
@@ -222,6 +226,7 @@ func cross_lock(channel: String,key: String):
 	if not check(entry.opened and s.has(channel) and not Air.request(game,exit_gate.key,b+inward),"exclusive request "+key): return
 	await stroke(.81)
 	check(rays(entry,true) and sweep(p.position,center),"walk to the middle "+key)
+	if entry.mechanism=="fold": check((entry.slab.global_position-a).dot(inward)>0.,"fold into chamber "+key)
 	check(not exit_gate.opened and exit_gate.amount==0. and rays(exit_gate,false),"opposite side closed "+exit_gate.key)
 	p.position=a
 	s.elapsed+=6.; Air.tick(game)
@@ -254,6 +259,7 @@ func cross_lock(channel: String,key: String):
 	s.elapsed+=duration*.30; Air.tick(game)
 	await stroke(.81)
 	check(exit_gate.opened and rays(exit_gate,true) and sweep(center,b+inward*1.2),"opposite passage clear "+exit_gate.key)
+	if exit_gate.mechanism=="fold": check((exit_gate.slab.global_position-b).dot(inward)>0.,"fold out of chamber "+exit_gate.key)
 	check(not entry.opened and entry.amount==0. and rays(entry,false),"entry stays sealed during release "+key)
 	p.position=b; s.elapsed+=2.; Air.tick(game)
 	check(exit_gate.opened and not entry.opened,"exit beam holds open "+key)

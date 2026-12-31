@@ -62,26 +62,6 @@ func advance(until: int=0) -> bool:
 		toes.clear()
 	return true
 
-func restrict(door: Dictionary,direction: int):
-	# Positive means along the door's surveyed normal. Sever only reverse
-	# edges across its plane, not an entire row of an adjacent corridor.
-	var loc: Vector3=door.pos
-	var center=Grade.cell(loc)
-	var radius=ceili(door.width)+1
-	var axis: Vector2=door.normal
-	var tangent=Vector2(axis.y,-axis.x)
-	for dx in range(-radius,radius+1):
-		var cell=center+Vector2i(tangent*dx)
-		var id=serial(cell)
-		if not graph.has_point(id): continue
-		var original=graph.get_point_position(id)
-		var across=Vector2(original.x-loc.x,original.z-loc.z)
-		if absf(across.dot(tangent))>door.width*.5+.05: continue
-		for neighbor in graph.get_point_connections(id):
-			var point=graph.get_point_position(neighbor)
-			var toward=Vector2(point.x-original.x,point.z-original.z).dot(axis)
-			if direction*toward<-.1: graph.disconnect_points(id,neighbor,false)
-
 func station_survey(subway,space: PhysicsDirectSpaceState3D):
 	# The subway still changes its collision footprint when the car arrives.
 	for id in station: graph.remove_point(id)

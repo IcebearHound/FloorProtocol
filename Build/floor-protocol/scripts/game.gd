@@ -1009,9 +1009,7 @@ func _apply_round_start():
 	for key in world.doors:
 		var door=world.doors[key]
 		door.ai_next=0.
-		door.opened=state.get("doors",{}).get(key,false)
-		door.amount=1. if door.opened else 0.
-		Sliding.tick(door,0.)
+		Sliding.sync(door,state,true)
 	hud.show_game()
 	hud.rules_visible=false
 	hud.rules_until=0
@@ -1418,6 +1416,7 @@ func send_field_snapshot(delta: float):
 			# The save stays keyed by name; only the repeated wire image is packed.
 			var fields=state.duplicate()
 			fields.doors=Sliding.pack(world,state.doors)
+			if state.has("door_reverse"): fields.door_reverse=Sliding.pack(world,state.door_reverse)
 			var raw=var_to_bytes([fields,_player_snapshots()])
 			var payload=PackedByteArray()
 			payload.resize(8)
@@ -1695,7 +1694,7 @@ func _apply_snapshot(payload: PackedByteArray):
 			p.pitch=s.get("pitch",0.0); p.flashlight=s.get("flashlight",false)
 			p.crouching=s.crouch
 		if p.local and p.monitor and not monitoring.can_operate(p): p.monitor=false
-	for key in state.get("doors",{}): world.doors[key].opened=state.doors[key]
+	for key in state.get("doors",{}): Sliding.sync(world.doors[key],state)
 	if boot_args.has("--join-test") and state.get("net_supply_check",false) and net_test_stage==0 and is_instance_valid(local_player) and local_player.supplies.battery>0:
 		net_test_stage=1
 		request_action("use_supply","battery")
@@ -1865,15 +1864,12 @@ func _action(id: int,action: String,value: String):
 			if world.doors.has(value) and _near(p,value):
 				if world.doors[value].locked:
 					notify_player(id,Sliding.SEALED.get(value,"门禁已锁定。"),3.); return
-				if Airlock.return_only(self,value,p.position):
-					notify_player(id,Airlock.refused(value),3.)
-					return
 				if value in Airlock.RAIL:
 					if Airlock.request(self,value,p.position): p.inventory.begin(p,"interact")
 					else: notify_player(id,Airlock.status(state,value),1.8)
 					return
-				world.doors[value].opened=not world.doors[value].opened
-				state.doors[value]=world.doors[value].opened
+				var door=world.doors[value]
+				Sliding.command(door,state,not door.opened,p.position)
 				p.inventory.begin(p,"interact")
 				broadcast_sound("door",world.targets[value].position)
 				p.quiet_rule.toggle_door(self,p,value)
@@ -1970,13 +1966,12 @@ func try_ai_door(from: Vector3,to: Vector3) -> bool:
 		# A patrol walking parallel to a ward never opens it from the far
 		# side of the wall. Wait behind the safety beam until the leaf clears.
 		if absf(reach.x+heading.x*absf(reach.z/heading.z))>gate.width*.5: continue
-		if d.locked or Airlock.return_only(self,gate.key,from): return false
+		if d.locked: return false
 		if not d.opened and state.elapsed>=float(d.ai_next) and Airlock.reachable(self,from,gate.key):
 			if gate.key in Airlock.RAIL:
 				Airlock.request(self,gate.key,from)
 			else:
-				d.opened=true
-				state.doors[gate.key]=true
+				Sliding.command(d,state,true,from)
 				d.ai_next=state.elapsed+3.
 				broadcast_sound("door",center)
 		if d.amount<.92 and absf(reach.z)<(1.14 if d.mechanism=="swing" else .89): return false

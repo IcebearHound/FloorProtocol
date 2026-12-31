@@ -47,7 +47,9 @@ func setup(c):
 		gates[number]={"root":door,"leaves":leaves,"amount":0.,"goal":false,"linger":0.,"lens":Sheet.strike(door)}
 	# Booting from a saved motion is never consent to passage. Restore
 	# clinical progress first and reacquire the occupancy from real bodies.
-	if c.game.authority: c.model.data.flags.erase("intake_sensors")
+	if c.game.authority:
+		c.model.data.flags.erase("intake_sensors")
+		c.model.data.flags.erase("intake_reverse")
 
 func permits(c,id: int,door: int,z: float) -> bool:
 	if c.public.stage!="intake": return true
@@ -76,7 +78,7 @@ func sense(c,dt: float):
 			var q=dr.root.to_local(p.global_position)
 			if absf(q.x)>.5*float(dr.root.get_meta("clear_width"))+.61: continue
 			if absf(q.z)<.507: threshold[i]=true
-			if absf(q.z)<1.7 and permits(c,p.peer_id,i,q.z): request[i]=true
+			if absf(q.z)<absf(request.get(i,1.7)) and permits(c,p.peer_id,i,q.z): request[i]=q.z
 	for i in gates:
 		var dr=gates[i]
 		dr.linger=.73 if request.has(i) else maxf(0.,dr.linger-dt)
@@ -90,11 +92,23 @@ func sense(c,dt: float):
 		gates[NORTH if gates[SOUTH].amount>0 else SOUTH].goal=false
 	if gates[SOUTH].amount>0.: gates[NORTH].goal=false
 	if gates[NORTH].amount>0.: gates[SOUTH].goal=false
+	# Latch the nearest visitor's side only at rest. Walking across the
+	# threshold or a second visitor approaching must not flip moving leaves.
 	var mask=0
+	var flags=c.model.data.flags
+	var previous=int(flags.get("intake_reverse",0))
+	var reverse=previous
 	for i in gates:
-		if gates[i].goal: mask|=1<<i
-	if int(c.model.data.flags.get("intake_sensors",0))!=mask:
-		c.model.data.flags.intake_sensors=mask
+		var dr=gates[i]
+		if not dr.goal: continue
+		mask|=1<<i
+		var swing=dr.leaves[0][3]
+		if swing==0. or dr.amount>0.: continue
+		if swing*request.get(i,0.)<0.: reverse|=1<<i
+		else: reverse&=~(1<<i)
+	if int(flags.get("intake_sensors",0))!=mask or previous!=reverse:
+		flags.intake_sensors=mask
+		flags.intake_reverse=reverse
 		c.model.data.revision+=1
 		c.public=c.model.public_view()
 		c.sync_state()
@@ -104,7 +118,9 @@ func update(c,delta: float):
 	next_sample-=delta
 	if next_sample<=0. and c.game.authority:
 		sense(c,.083-next_sample); next_sample=.083
-	var mask=int(c.public.get("flags",{}).get("intake_sensors",0))
+	var flags=c.public.get("flags",{})
+	var mask=int(flags.get("intake_sensors",0))
+	var reverse=int(flags.get("intake_reverse",0))
 	var p=c.game.local_player
 	for i in gates:
 		var dr=gates[i]
@@ -123,5 +139,6 @@ func update(c,delta: float):
 			if leaf[2]!=0.:
 				if moved: leaf[0].position=leaf[1]+Vector3.RIGHT*leaf[2]*smoothstep(0.,1.,amount)
 			else:
-				Separation.advance(c,leaf[0],leaf[3] if opening else 0.,delta)
+				var angle=-leaf[3] if (reverse&(1<<i))!=0 else leaf[3]
+				Separation.advance(c,leaf[0],angle if opening else 0.,delta)
 	first=false

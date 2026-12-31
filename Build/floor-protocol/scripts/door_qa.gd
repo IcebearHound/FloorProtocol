@@ -25,7 +25,7 @@ func phase_pose(d,stroke: float) -> bool:
 		match d.mechanism:
 			"swing":
 				if not leaf.position.is_equal_approx(rest): return false
-				var turn=leaf.get_meta("swing")
+				var turn=leaf.get_meta("swing")*(-1. if d.reversed else 1.)
 				if absf(absf(turn)-PI*.5)>.001 or not leaf.basis.is_equal_approx(Basis(Vector3.UP,turn*eased)): return false
 				# A trolley may not occupy the path of a rigid leaf, even if
 				# a body can still pass through the centre of the opening.
@@ -46,7 +46,7 @@ func phase_pose(d,stroke: float) -> bool:
 					var reach=d.opening_width*.5
 					var expected=reach*(1.-cos(eased*acos(.158/reach)))
 					if absf((leaf.position-arm).x-side*expected)>.002: return false
-				if stroke>0. and leaf.position.z*d.fold<=.001: return false
+				if stroke>0. and leaf.position.z*d.fold*(-1. if d.reversed else 1.)<=.001: return false
 			"slide","pneumatic":
 				if not leaf.basis.is_equal_approx(Basis.IDENTITY): return false
 				var offset=leaf.get_meta("slide_offset")
@@ -114,10 +114,35 @@ func _ready():
 		await get_tree().physics_frame
 		for d in batch: check(phase_pose(d,0.) and door_rays(d,false),"reclosed_"+d.key)
 	for key in ["door_b1_42","door_security_back",GateSafety.A]: await safety_stop(key)
+	for d in game.world.doors.values():
+		if d.mechanism in ["swing","fold"]: both_faces(d)
 	game.world.set_physics_process(true)
 	await entrance_route()
 	await visual_entrance()
 	finish("door-report")
+
+func both_faces(d):
+	var saved={"doors":{}}
+	for side in [-1.,1.]:
+		var at=d.root.to_global(Vector3(0,0,side))
+		Drive.command(d,saved,true,at)
+		Drive.tick(d,d.duration)
+		var away=true
+		for leaf in d.leaves:
+			away=away and d.root.to_local(leaf.get_node("Contact").global_position).z*side<-.01
+		check(away and phase_pose(d,1.),"push_away_"+d.key+"_"+str(side))
+		var flip=d.reversed
+		d.reversed=not flip
+		Drive.sync(d,saved,true)
+		check(d.reversed==flip and phase_pose(d,1.),"restore_face_"+d.key+"_"+str(side))
+		Drive.command(d,saved,false)
+		Drive.tick(d,d.duration*.5)
+		Drive.command(d,saved,true,d.root.to_global(Vector3(0,0,-side)))
+		check(d.reversed==flip and phase_pose(d,.5),"rebound_same_arc_"+d.key+"_"+str(side))
+		Drive.command(d,saved,false)
+		Drive.tick(d,d.duration)
+		check(phase_pose(d,0.),"return_to_jamb_"+d.key+"_"+str(side))
+	Drive.sync(d,game.state,true)
 
 func wall_planes(deck):
 	# Count coincident runs only at chest height on this deck. Stacked
@@ -238,6 +263,8 @@ func network():
 				stage+=1
 			elif not net_acks.has(key) and game.state.doors[key] and d.amount==1.:
 				check(phase_pose(d,1.) and door_rays(d,true),"client_opens_synchronized_"+key)
+				if key!=GateSafety.A:
+					check(d.root.to_local(d.slab.get_node("Contact").global_position).z<0.,"guest_pushes_away_"+key)
 				net_acks[key]=true
 				acknowledge.rpc_id(1,key+":open")
 			elif net_acks.has(key) and not game.state.doors[key] and d.amount==0.:

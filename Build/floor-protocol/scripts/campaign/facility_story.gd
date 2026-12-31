@@ -434,27 +434,19 @@ func remap_peers(saved: Dictionary,explicit_mapping: Dictionary={}):
 	for actor in metro.get("actors",[]): actor.claim=mapping.get(int(actor.get("claim",0)),0)
 
 func _restore_door_poses():
-	# The save stores target booleans only. Resolve those to the original
-	# settled geometry before the restored player can interact or be moved.
+	# Restore the chosen side as well as the open command before placing bodies.
+	# Saves without a side use the orientation authored in the survey.
 	SlidingDoor.set_locks(game.world,game.state)
 	var saved_flags: Variant=game.state.get("doors")
 	var live_flags={}
 	for key in game.world.doors:
 		var door: Dictionary=game.world.doors[key]
 		var opened: Variant=saved_flags.get(key) if saved_flags is Dictionary else null
-		door.opened=opened is bool and opened and not door.locked
-		door.amount=1.0 if door.opened else 0.0
-		SlidingDoor.tick(door,0.0)
-		live_flags[key]=door.opened
+		live_flags[key]=opened is bool and opened and not door.locked
 	game.state["doors"]=live_flags
 	var lock=preload("res://scripts/campaign/safe07_airlock.gd")
 	lock.resume(game.state)
-	for key in lock.RAIL:
-		if not live_flags.has(key): continue
-		var leaf=game.world.doors[key]
-		leaf.opened=live_flags[key]
-		leaf.amount=1. if leaf.opened else 0.
-		SlidingDoor.tick(leaf,0.)
+	for door in game.world.doors.values(): SlidingDoor.sync(door,game.state,true)
 
 func restore() -> bool:
 	if not game.authority: return false

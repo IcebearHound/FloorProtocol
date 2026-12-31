@@ -57,9 +57,7 @@ static func aim(h,key: String):
 		return
 	if key.begins_with("door_") and g.world.doors.has(key):
 		var door=g.world.doors[key]
-		if Airlock.return_only(g,key,g.local_player.position):
-			stamp(h,Airlock.refused(key),INK)
-		elif key in Airlock.RAIL:
+		if key in Airlock.RAIL:
 			var notice=Airlock.status(s,key)
 			if not notice.is_empty(): stamp(h,notice,GOLD)
 			elif g._near(g.local_player,key): Prompt.aim(h.canvas,"E","开启"+Airlock.LABEL[key])
