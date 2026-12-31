@@ -21,7 +21,7 @@ var mode_letter="M"
 var cargo_text=""
 var cargo_label=""
 const BAR=68
-var feed: TextureRect
+var feed: Drive.Lens
 var status: Label
 var team: Label
 var detail: Button
@@ -56,7 +56,7 @@ func readout(parent: Control,caption: String,point: Vector2,width: float,px: int
 
 func build(bot):
 	name="SpiderConsole"; custom_minimum_size=Vector2(0,510); size_flags_vertical=SIZE_EXPAND_FILL
-	feed=TextureRect.new(); feed.texture=bot.viewport.get_texture()
+	feed=Drive.Lens.new(); feed.texture=bot.viewport.get_texture()
 	feed.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; add_child(feed)
 	feed.set_anchors_and_offsets_preset(PRESET_FULL_RECT); feed.offset_bottom=-BAR
 	feed.mouse_filter=MOUSE_FILTER_IGNORE; feed.clip_contents=true
@@ -101,6 +101,8 @@ func build(bot):
 		for item in [["Space","接入操控","connect"],["Space","小跳","jump"],["F","开灯","lamp"],["R","鸣笛","alarm"],["E","检修","inspect"],["Q","旁观","release"]]:
 			if item[2]=="alarm" and not c.five_day.enabled(): continue
 			add_key(item[0],item[1],item[2],c.request.bind("spider",item[2],""))
+		# An outstanding turn would immediately cancel E's return or route assist.
+		buttons.inspect.pressed.connect(feed.release_drag)
 		if c.five_day.enabled() and c.public.five_day.event=="D4-04":
 			var relay=add_key("E","关楼内警报 · 看侧院","handoff",c.five_day.lure.handoff_and_watch)
 			relay.name="WatchRelay"; relay.accessibility_name="关闭固定警报，查看侧院"

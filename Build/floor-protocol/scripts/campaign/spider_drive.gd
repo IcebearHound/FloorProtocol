@@ -17,6 +17,75 @@ const PITCH=58
 var feed: TextureRect
 var reserve=[]
 
+# Keep the same gestures as the drone. The low-mounted lens can tilt locally;
+# panning must turn the actual chassis through its normal shared steering input.
+class Lens extends TextureRect:
+	const TURN=.72 # fraction of full steering lock
+	const TILT=.85 # radians per second
+	const LAG=.16 # maximum outstanding motor travel in seconds
+	var pitch=0.
+	var pending=Vector2.ZERO
+	var stick=Vector2.ZERO
+	var origin=Vector2.ZERO
+	var button=MOUSE_BUTTON_NONE
+
+	func set_look_enabled(enabled: bool):
+		var filter=MOUSE_FILTER_STOP if enabled else MOUSE_FILTER_IGNORE
+		if mouse_filter==filter: return
+		mouse_filter=filter
+		mouse_default_cursor_shape=CURSOR_DRAG if enabled else CURSOR_ARROW
+		if not enabled:
+			release_drag()
+			pitch=0.
+
+	func release_drag(coast:=false):
+		if button==MOUSE_BUTTON_RIGHT: queue_redraw()
+		button=MOUSE_BUTTON_NONE
+		stick=Vector2.ZERO
+		if not coast: pending=Vector2.ZERO
+
+	func _gui_input(event: InputEvent):
+		if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+			if event.pressed and not event.canceled:
+				release_drag()
+				button=event.button_index
+				origin=event.position
+				if button==MOUSE_BUTTON_RIGHT: queue_redraw()
+			elif button==event.button_index:
+				release_drag(not event.canceled)
+			accept_event()
+		elif event is InputEventMouseMotion and button!=MOUSE_BUTTON_NONE:
+			if button==MOUSE_BUTTON_LEFT and event.button_mask&MOUSE_BUTTON_MASK_LEFT:
+				# Integrate pointer distance, not the number of motion events.
+				pending=(pending-event.relative*.0023).limit_length(LAG)
+			elif button==MOUSE_BUTTON_RIGHT and event.button_mask&MOUSE_BUTTON_MASK_RIGHT:
+				var offset=event.position-origin
+				stick=offset.normalized()*clampf((offset.length()-5.)/72.,0.,1.)
+				queue_redraw()
+			else: release_drag()
+			accept_event()
+
+	func advance(motion: Vector3,dt: float) -> Vector3:
+		if dt<=0. or mouse_filter==MOUSE_FILTER_IGNORE: return motion
+		# A short servo lag softens stops, but a fling never queues a whole
+		# turn. The arrow keys always take over without fighting leftover yaw.
+		pending-=stick*dt
+		if motion.z!=0.: pending.x=0.
+		var step=(pending*(1.-exp(-dt*16.))).limit_length(dt)
+		pending=(pending-step).limit_length(LAG)
+		if pending.length_squared()<.00000025: pending=Vector2.ZERO
+		if motion.z==0.: motion.z=step.x*TURN/dt
+		var target=pitch+step.y*TILT
+		pitch=clampf(target,-.50,.45)
+		if pitch!=target: pending.y=0.
+		return motion
+
+	func _draw():
+		if button!=MOUSE_BUTTON_RIGHT: return
+		draw_circle(origin,43,Color(Deck.Night,.46),true,-1,true)
+		draw_arc(origin,43,0,TAU,48,Color(Deck.White,.55),1.5,true)
+		draw_circle(origin+stick*38,10,ICE,true,-1,true)
+
 # Use the same field bindings, focus and callbacks as the other devices.
 # Only the presentation belongs to the remote. A lit lamp / siren is feedback
 # from the robot, never an optimistic toggle on the local button.
@@ -93,7 +162,7 @@ class Steering extends Control:
 
 	func bindings():
 		pad=Pad.active
-		accessibility_name="左摇杆移动，右摇杆左右转向" if pad else "W A S D 移动，左右方向键转向"
+		accessibility_name="左摇杆移动，右摇杆左右转向" if pad else "W A S D 移动，左右方向键转向。画面上左键拖动调整视角，右键拖动持续转向"
 		sample(Vector3.ZERO)
 		queue_redraw()
 
@@ -147,15 +216,16 @@ class Steering extends Control:
 			cap(Vector2(18,y+12),"A",motion.x<0)
 			cap(Vector2(45,y+12),"S",motion.y>0)
 			cap(Vector2(72,y+12),"D",motion.x>0)
-			cap(Vector2(171,y),"",motion.z>0,-1)
-			cap(Vector2(205,y),"",motion.z<0,1)
+			cap(Vector2(171,y-11),"",motion.z>0,-1)
+			cap(Vector2(205,y-11),"",motion.z<0,1)
+			draw_string(Ink.BODY,Vector2(150,y+20),"鼠标拖动画面",HORIZONTAL_ALIGNMENT_CENTER,124,16,Deck.Pale)
 		draw_line(Vector2(143,y-18),Vector2(143,y+18),Glass.RULE,1.)
-		for item in [[94,travel,ICE,stride.length()],[228,yaw,Desk.COLD,absf(motion.z)]]:
+		for item in [[94,travel,ICE,stride.length(),y],[228,yaw,Desk.COLD,absf(motion.z),y if pad else y-11]]:
 			var ink=item[2] if item[3]>0 else Glass.INK
-			draw_string(Ink.BODY,Vector2(item[0],y+5),item[1],HORIZONTAL_ALIGNMENT_CENTER,40,18,ink)
+			draw_string(Ink.BODY,Vector2(item[0],item[4]+5),item[1],HORIZONTAL_ALIGNMENT_CENTER,40,18,ink)
 			for i in 5:
 				var tone=Color(ink,1. if i<item[3]*5 else .23)
-				draw_rect(Rect2(item[0]+1+i*8,y+13,6,2),tone)
+				draw_rect(Rect2(item[0]+1+i*8,item[4]+13,6,2),tone)
 
 func _init():
 	name="PilotRail"

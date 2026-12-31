@@ -367,6 +367,7 @@ func advance_window_transfer(delta: float):
 		commit(id,"机器狗已收进背包。" if s.packed else "机器狗已从窗户放出，手机摄像头可接入操控。")
 func leave():
 	send_clock=0; sent_motion=Vector3.ZERO
+	if is_instance_valid(console): console.feed.set_look_enabled(false)
 	if is_instance_valid(viewport): viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	if not is_instance_valid(c) or not c.active: return
 	# server_disconnected tears down the GUI after ENet is already inactive.
@@ -459,6 +460,7 @@ func update_controls() -> Dictionary:
 						var target=relay_node(key)
 						if target and key not in s.checked and actor.global_position.distance_to(target.global_position)<=.85 and c.game.clear_line(actor.to_global(Vector3(0,.28,-.22)),target.global_position): available["inspect"]=true
 	console.legends.visible=available.has("move")
+	console.feed.set_look_enabled(available.has("turn") and c.game.pointer.focused and not PadMotion.active)
 	for action in console.buttons:
 		var button=console.buttons[action]
 		button.visible=available.has(action)
@@ -508,7 +510,7 @@ func tick(delta: float):
 	if not is_instance_valid(c) or not c.active: return
 	setup(c)
 	if not is_instance_valid(actor): return
-	update_controls()
+	var available=update_controls()
 	var s=c.model.data.spiderbot if c.game.authority else state()
 	var local=c.game.multiplayer.get_unique_id()
 	if connected(local):
@@ -518,6 +520,7 @@ func tick(delta: float):
 			# Sample before physics. A short tap or release cannot wait for
 			# the next network keepalive, even on the local host.
 			var vector=PadMotion.pilot()
+			if available.has("turn"): vector=console.feed.advance(vector,delta)
 			if vector!=sent_motion or send_clock<=0:
 				sent_motion=vector; send_clock=.08
 				if c.game.authority: submit(local,vector)
@@ -598,9 +601,9 @@ func tick(delta: float):
 		viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if online else SubViewport.UPDATE_DISABLED
 		if online:
 			camera.environment=c.device_optical_environment()
-			var optics=Basis.IDENTITY
-			if c.five_day.enabled() and c.public.five_day.event=="D4-02": optics=Basis(Vector3.RIGHT,-.12)
-			camera.global_transform=actor.global_transform*Transform3D(optics,Vector3(0,.28,-.245))
+			var pitch=-.12 if c.five_day.enabled() and c.public.five_day.event=="D4-02" else 0.
+			if is_instance_valid(console): pitch+=console.feed.pitch
+			camera.global_transform=actor.global_transform*Transform3D(Basis(Vector3.RIGHT,pitch),Vector3(0,.28,-.245))
 		if viewing() and is_instance_valid(console) and not console.dead:
 			console.steer(self,s,online,connected(local),docked,supplied)
 	for house in c.Layout.HOUSES if c.Layout.active(c) else ["HouseA"]:

@@ -116,6 +116,50 @@ func click_ui(item: Control):
 		view.push_input(click,true)
 	await process_frame
 
+func drag_feed(index: MouseButton,delta: Vector2,hold=false):
+	var view=screen.get_viewport()
+	var at=screen.feed.get_global_rect().get_center()
+	var mask=MOUSE_BUTTON_MASK_LEFT if index==MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_RIGHT
+	for down in [true,false]:
+		var click=InputEventMouseButton.new()
+		click.button_index=index; click.pressed=down; click.button_mask=mask if down else 0
+		click.position=at; click.global_position=at
+		view.push_input(click,true)
+		if not down: break
+		var move=InputEventMouseMotion.new()
+		at+=delta
+		move.position=at; move.global_position=at; move.relative=delta; move.button_mask=mask
+		view.push_input(move,true)
+		if hold: break
+
+func check_mouse():
+	var lens=screen.feed
+	var dt=1./60.
+	drag_feed(MOUSE_BUTTON_LEFT,Vector2(300,-120))
+	var command=lens.advance(Vector3(0,-1,0),dt)
+	check(command.y==-1 and command.z<0. and command.z>-.75 and lens.pitch>0. and lens.pitch<dt,"drag up-right tilts and steers slowly without cancelling forward")
+	var turn=absf(command.z)*dt
+	for i in 40: turn+=absf(lens.advance(Vector3.ZERO,dt).z)*dt
+	check(turn>.04 and turn<.13 and lens.advance(Vector3.ZERO,dt)==Vector3.ZERO,"a flick settles with bounded overrun")
+	drag_feed(MOUSE_BUTTON_LEFT,Vector2(-50,0))
+	check(lens.advance(Vector3(0,0,-1),dt).z==-1. and lens.advance(Vector3.ZERO,dt)==Vector3.ZERO,"arrow wins and clears pending yaw")
+	drag_feed(MOUSE_BUTTON_LEFT,Vector2(50,0))
+	press(KEY_E,"inspect")
+	check(lens.advance(Vector3.ZERO,dt)==Vector3.ZERO,"E cannot be overridden by stale mouse input")
+	drag_feed(MOUSE_BUTTON_RIGHT,Vector2(-80,100),true)
+	for i in 90: command=lens.advance(Vector3.ZERO,dt)
+	check(command.z>0. and is_equal_approx(lens.pitch,-.5),"held right stick turns continuously and stops at the lower pitch limit")
+	phone.pointer.focused=false; refresh()
+	var up=InputEventMouseButton.new()
+	up.button_index=MOUSE_BUTTON_RIGHT; up.position=lens.get_global_rect().get_center()
+	lens.get_viewport().push_input(up,true)
+	phone.pointer.focused=true; refresh()
+	check(lens.pitch==0. and lens.advance(Vector3.ZERO,dt)==Vector3.ZERO,"focus loss clears stick, tilt and inertia")
+	phone.public.spiderbot.inputs.clear(); refresh()
+	drag_feed(MOUSE_BUTTON_LEFT,Vector2(90,70))
+	phone.public.spiderbot.inputs["1"]={}; refresh()
+	check(lens.advance(Vector3.ZERO,dt)==Vector3.ZERO and lens.pitch==0.,"spectator cannot queue turns before joining")
+
 func layout(width: int,still=""):
 	screen.size.x=width
 	await process_frame
@@ -179,6 +223,7 @@ func test():
 		check(option.button_pressed,"camera preference remains clickable")
 		await click_ui(drive)
 		check(not drive.has_focus() and phone.calls==["inspect"],"axes steal neither command nor focus")
+		check_mouse()
 	check(screen.buttons.inspect.caption=="装载电池" and not screen.buttons.alarm.visible,"battery controls")
 	check(Bot.recall_mode(phone.public)=="direct","an earlier outing can return before picking up the cell")
 	f.world.preparation.cargo=true
