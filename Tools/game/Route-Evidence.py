@@ -310,6 +310,42 @@ def checkpoint(previous, before, current, after):
     return save
 
 
+STATION_CHARGER_FAILURE = 'low phone finds reachable real charger without leaving bedroom at night'
+STATION_MAP_CHECKS = (
+    'actual carried phone opens app: 地图',
+    'actual phone security permits requested app',
+    'actual panel exposes button: 地图',
+    'station map uses the carried phone on its remaining charge',
+    'actual station phone map selects real train doorway',
+    'actual phone planner supplies a reachable current station leg',
+    'HUD planner and phone agree on the safety waypoint',
+    'closing train map restores actual movement',
+    'controller physical lane: walk real phone route across standing platform',
+    'controller walk: train_door',
+    'wait for the open reception train at door 07',
+    'native movement places injured passenger within actual carriage',
+    'actual carriage occupancy closes the doors without confirmation',
+)
+
+
+def station_map_retest(route, save, passed):
+    # The old residential 25% recharge check ran after the medical handoff.
+    # Require that exact passenger and progress, before even selecting a train.
+    member, = save['members']
+    story = save['five_day']
+    trip = story['world']['evacuation']
+    phone = save['phone_profiles'][member]
+    require(save['stage'] == 'home' and story['event'] == 'E-02'
+            and story['done'] == route['done'] == dict.fromkeys(('answer', 'batch', 'medical', 'route', 'terminal'), True)
+            and trip['medical']['token'] == member == story['injury']['token'] and trip['medical']['treated'] is True
+            and trip['observed_train'] is False and trip['boarded'] is False and trip['departed'] is False
+            and not trip['manifest'] and phone['source'] == '' and 0 < phone['level'] <= 25,
+            'Not the low-charge station checkpoint before train selection')
+    steps = iter(passed)
+    for label in STATION_MAP_CHECKS:
+        require(label in steps, f'Missing or out-of-order station retest: {label}')
+
+
 def retest(before, after, save):
     route, _, _ = before
     _, lines, _ = after
@@ -343,6 +379,10 @@ def retest(before, after, save):
             'holding F opens the lids onto the real door without changing standing aim; release closes them',
             'the pipe remains audible without a wound, receipt or wall panel over the view')), 'Missing real bedside mat and watch retest')
         failures[door] -= 1
+    if route['endpoint'] == 'E-02' and STATION_CHARGER_FAILURE in failures:
+        require(after[2]['checkpoint'] == 'endpoint-save', 'Use the original failed station save')
+        station_map_retest(route, save, passed)
+        failures[STATION_CHARGER_FAILURE] -= 1
     missing = failures - Counter(passed)
     require(not missing, f"Missing retest at {route['endpoint']}: {list(missing)}")
 
@@ -412,10 +452,10 @@ def inspect_chain(options, driver, exe, stamp, engine):
                 if identity is None:
                     identity = campaign(save)
                 require(identity == campaign(save), 'Different campaign or host')
-                retest(before, after, save)
-                summary['retested'] = len(before[0]['failures'])
                 summary['checkpoint'] = 'night-autosave' if resume == 'safe_night' else (
                     'endpoint-save' if current.save.name == 'route-save.json' else 'event-save')
+                retest(before, after, save)
+                summary['retested'] = len(before[0]['failures'])
             if final:
                 check_finish(current, after, identity)
             segments.append(summary)

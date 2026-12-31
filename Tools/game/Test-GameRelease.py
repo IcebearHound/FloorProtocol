@@ -134,6 +134,38 @@ class RouteEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(dict(report, routeSegments=[head | issue, tail]))
 
+    def test_station_retest_requires_ordered_phone_walk_and_boarding_from_the_low_charge_save(self):
+        evidence = runpy.run_path(str(HERE / 'Route-Evidence.py'))
+        done = dict(answer=True, batch=True, medical=True, route=True, terminal=True)
+        trip = dict(medical=dict(token='host', treated=True), observed_train=False,
+                    boarded=False, departed=False, manifest={})
+        story = dict(event='E-02', done=done, injury=dict(token='host'), world=dict(evacuation=trip))
+        phone = dict(level=23.73, source='')
+        save = dict(stage='home', members={'host': {}}, phone_profiles={'host': phone}, five_day=story)
+        failure = evidence['STATION_CHARGER_FAILURE']
+        before = (dict(endpoint='E-02', failures=[failure], done=done), [], {})
+        lines = ['PASS ' + label for label in evidence['STATION_MAP_CHECKS']]
+
+        def check(rows, kind='endpoint-save'):
+            evidence['retest'](before, ({}, rows, dict(checkpoint=kind)), save)
+
+        check(lines)
+        for i in range(len(lines)):
+            with self.assertRaises(ValueError):
+                check(lines[:i] + lines[i + 1:])
+        with self.assertRaises(ValueError):
+            check(lines[::-1])
+        with self.assertRaises(ValueError):
+            check(lines, 'event-save')
+        for obj, key, value in ((phone, 'level', 26), (phone, 'source', 'charger_1'), (trip, 'boarded', True),
+                                (trip, 'observed_train', True), (story, 'event', 'D4-03')):
+            with patch.dict(obj, {key: value}), self.assertRaises(ValueError):
+                check(lines)
+        before[0]['endpoint'] = 'D4-03'
+        with self.assertRaises(ValueError):
+            check(lines)
+        check(['PASS ' + failure])
+
     def test_retest_must_actually_pass_at_the_resumed_event(self):
         retest = runpy.run_path(str(HERE / 'Route-Evidence.py'))['retest']
         before = (dict(endpoint='E-01', failures=['pedal rides the opening original leaf']), [], {})
