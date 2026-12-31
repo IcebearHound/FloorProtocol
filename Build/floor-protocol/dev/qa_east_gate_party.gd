@@ -89,6 +89,7 @@ class Context extends RefCounted:
 	var Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
 	var residential_space=Residence.new()
 	var life_view=Idle.new()
+	var signatures=preload("res://scripts/campaign/signature_work.gd").new()
 	var compound_gates=preload("res://scripts/campaign/compound_gates.gd").new()
 	var rides={"vehicles":{}}
 	var member_tokens={}
