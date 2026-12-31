@@ -27,11 +27,13 @@ const LEGACY_TASK_HISTORY={
 	"四处门都要加固":["领取周师傅保留的最低维修材料","试开合前门","试开合后门","试开合卷帘门","试开合车库内门","拍下后门玻璃边锁扣","查看外部释放机构与旧锁罩"],
 	"三人互相作证":["关闭侧边观察缝并确认他们离开"],
 	"最后采购与设备演练":["关闭并封住二楼卫生间外窗","强化后门玻璃旁锁扣防护","更换车库外部紧急释放锁罩","复核全屋封窗与两处锁扣防护","测试固定警报的声域与能耗","订购社区现货机器狗、室内监控和独立警报","窗和锁件都已固定"],
-	"机器狗把它们带走":["驾驶机器狗达到已标记的最低诱导距离","复核入口修复、破窗防护和全屋净空"],
+	"机器狗把它们带走":["驾驶机器狗达到已标记的最低诱导距离","复核入口修复、破窗防护和全屋净空","回储备柜清点夜里用掉的物资","安全修复结束，继续休息"],
+	"柜子里的图纸":["从一楼柜子下层取出旧检修图纸","查看机械失电指示窗","沿图核对活地板、干支路、两道不同闸门","检查三点固定与腐蚀旧锁座"],
+	"修好撤离路上的地铁闸":["地铁闸断电，地下去不了车站。派一人去侧院井底接电","转紧红轮，让闸门在撤离时能正常开合","先看井口，带拓印回屋等正式撤离通知"],
 	"单人检修井任务":["确认原图与机械指示，一人进入手动梯笼","核对实体铭牌上的维护区段号","插入与图纸对应的低压旁路模块","观察机械回位标记；近场呼叫来源不明","手摇完成末段闭锁","带走实体区段铭牌拓印","借监控与警报窗口安全返回"],
-	"转移卫生间":["全队进入一楼卫生间，落锁并保存准备快照"],
+	"转移卫生间":["利用已测试的警报与可复位门挡延缓靠近","全队进入一楼卫生间，落锁并保存准备快照"],
 	"把人照顾好":["稳定处理与包扎，允许中断","确认最低生存条件，全队交替休息至黎明"],
-	"清晨地下出发":["复听清晨启动批次、区段与当次问答"],
+	"清晨地下出发":["检查双闸，确认通路净空","带上工具箱，只开地铁闸","复听清晨启动批次、区段与当次问答"],
 	"再确认一次":["实地观察实际列车及车厢，与终端比对","列车驶向SAFE-07，进入第二幕登记"]
 }
 static var _events: Dictionary={}
@@ -86,6 +88,7 @@ static func procedural_history(entry: Dictionary) -> bool:
 	if entry.has("kind"): return entry.kind=="activity"
 	var speaker=str(entry.get("speaker",""))
 	if entry.get("text","") in LEGACY_TASK_HISTORY.get(speaker,[]): return true
+	if speaker in ["接通检修井旁路","修好撤离路上的地铁闸"] and entry.get("text","") in LEGACY_TASK_HISTORY["单人检修井任务"]: return true
 	# Older saves used the event/task headings as dialogue. Preserve those
 	# history rows, but do not stage them as spoken lines on existing peers.
 	for event in catalog().values():
@@ -368,22 +371,23 @@ const ACTION_WORDS={
 	"D4-04/sweep_1":"查看南卧室床脚",
 	"D4-04/sweep_2":"看看北卧室的枕头",
 	"D4-04/repair":"检查门窗是否都已修好",
+	"D4-04/cache":"清点储备，取出两件门挡",
 	"D4-04/seventh":"去楼梯转角，推开戏门",
-	"D4-04/rest":"上床休息，睡到天亮",
+	"D4-04/rest":"回卧室休息，睡到天亮",
 	"D5-01/broadcast":"用客厅或卧室电视收看，也可按 Tab 打开手机直播；漏听可回放",
 	"D5-01/siege":"贴近客厅北窗，看看街上",
 	"D5-02/folder":"去车库，拉开红柜的下层抽屉",
-	"D5-02/indicator":"看看一楼卫生间的指示窗",
-	"D5-02/route":"在卫生间地板入口对照图纸找地铁闸",
+	"D5-02/indicator":"看一楼卫生间墙上的指示窗",
+	"D5-02/route":"在活地板旁对照蓝图找路",
 	"D5-02/lock":"试试地板上的三处锁扣",
 	"D5-03/cage":"沿车库外的窄路去检修井",
 	"D5-03/plate":"看清检修台的铭牌",
 	"D5-03/module":"按铭牌上的 BP 编号选模块",
-	"D5-03/mark":"盯住黄柄旁的红针",
-	"D5-03/crank":"转动红轮，锁紧地铁闸",
+	"D5-03/mark":"看黄把手旁的小窗，等「到位」",
+	"D5-03/crank":"转动红轮，锁住通往车站的铁门",
 	"D5-03/rubbing":"取走红轮旁的铭牌拓印",
 	"D5-03/return":"用台下的监视器看看井口",
-	"D5-04/delay":"用警报和门挡拖住它们",
+	"D5-04/delay":"顶住两扇门，开外墙喇叭引开它们",
 	"D5-04/bar":"把横杆顶在旧锁座上",
 	"D5-05/wire":"听完扩音器里的通知",
 	"D5-05/archive":"在扩音器旁按左键，对照白天的通告",
@@ -400,8 +404,8 @@ const ACTION_WORDS={
 	"D5-07/comfort":"喝水或坐稳，缓一口气",
 	"D5-07/dress":"稳住手臂，包扎伤口",
 	"E-01/radio":"听清批次和口令，再看抄件上的段号",
-	"E-01/observe":"在地板入口检查两道闸门",
-	"E-01/open":"打开地铁闸",
+	"E-01/observe":"在活地板旁查看两条路的铁门",
+	"E-01/open":"只开通往车站的铁门",
 	"E-01/steps":"停下，回头看闸后",
 	"E-01/sign":"对照铭牌拓印，按下编号相同的键",
 	"E-01/bridge":"传过重物，扶伤者过桥",
@@ -491,14 +495,14 @@ const RESULTS={
 	"D4-04/signal":"机器狗失联","D4-04/close":"四道门都关上了","D4-04/repair_shutter":"卷帘已修好 · 维修材料 −1",
 	"D4-04/repair_inner":"内门已修好 · 维修材料 −1","D4-04/patch_back":"后门封板没问题了","D4-04/patch_side":"侧窗没问题了",
 	"D4-04/sweep_lower":"脚印还在往上走","D4-04/sweep_0":"西卧 · 手印在玻璃里面","D4-04/sweep_1":"南卧 · 床下在滴水",
-	"D4-04/sweep_2":"北卧 · 枕头响了两声","D4-04/repair":"门框修好了，脚印也断了","D4-04/cache":"已清点储备",
-	"D4-04/rest":"天亮了",
+	"D4-04/sweep_2":"北卧 · 枕头响了两声","D4-04/repair":"门框修好了，脚印也断了","D4-04/cache":"清点完毕，取出了插销和横杆",
+	"D4-04/rest":"昨晚装好了前门插销和车库横杆",
 	"D5-01/broadcast":"通告编号和频道记下了","D5-01/siege":"外面被围住了",
-	"D5-02/folder":"找到了旧图纸","D5-02/indicator":"地铁侧的闸门没电","D5-02/route":"地铁闸的备用开关在侧院井底",
+	"D5-02/folder":"找到了旧图纸","D5-02/indicator":"通往车站的铁门断电卡住了","D5-02/route":"铁门的备用电源在侧院井底",
 	"D5-02/lock":"旧锁座锈了",
-	"D5-03/cage":"进了梯笼","D5-03/plate":"看清了铭牌段号","D5-03/module":"旁路模块就位",
-	"D5-03/mark":"看清了回位标记","D5-03/crank":"闸门修好了，撤离时就能打开","D5-03/rubbing":"拓印收好了",
-	"D5-03/return":"回到了地面",
+	"D5-03/cage":"进了梯笼","D5-03/plate":"看清了铭牌段号","D5-03/module":"备用电源接通了",
+	"D5-03/mark":"小窗显示「到位」","D5-03/crank":"铁门修好了，等接应通知再开","D5-03/rubbing":"拓印收好了",
+	"D5-03/return":"回到家，关好了前门",
 	"D5-04/delay":"脚步声远了","D5-04/cache":"图纸和工具已装箱","D5-04/bar":"横杆已扣紧",
 	"D5-04/gather":"人都到齐了，内门已锁",
 	"D5-05/wire":"有线广播说提前了","D5-05/archive":"白天说要先核验","D5-05/radio":"正式频道还在待命",
@@ -509,7 +513,7 @@ const RESULTS={
 	"D5-07/surface":"台面腾出来了","D5-07/light":"台面亮了","D5-07/kit":"封条拆开了",
 	"D5-07/dress":"血没再渗出来","D5-07/record":"伤情卡已填好","D5-07/power_light":"灯亮了。门外监控已断电",
 	"D5-07/power_camera":"监控有电了。床边只剩手电","D5-07/comfort":"好些了","D5-07/rest":"天亮了",
-	"E-01/radio":"记下了通行信息","E-01/observe":"两道闸门都锁好了","E-01/open":"地铁侧已放行",
+	"E-01/radio":"记下了通行信息","E-01/observe":"铁门和栅栏都关好了","E-01/open":"去车站的路通了",
 	"E-01/steps":"脚步声停在闸后","E-01/sign":"段号对上了","E-01/bridge":"人和工具箱都过桥了",
 	"E-02/batch":"接应牌和清晨批次一致","E-02/route":"段号对上了，左桌的电话响了","E-02/answer":"回拨社区，口令和人数都对上了",
 	"E-02/terminal":"07 号门已通电","E-02/medical":"护士收下了伤情卡","E-02/train":"开门键已解锁",
@@ -533,6 +537,8 @@ static func task_receipt(event: String,task: Dictionary,story: Dictionary={}) ->
 static func action_words(data: Dictionary,task: Dictionary) -> String:
 	if data.five_day.event=="D4-04" and task.id=="close":
 		return Work.seal_action(data.five_day)
+	if data.five_day.event=="D5-03" and task.id=="mark" and float(data.five_day.get("world",{}).get("well_repair",{}).get("return_age",0))>=3.:
+		return "继续看着「到位」，不用按键"
 	if data.five_day.event=="D2-03":
 		if task.id=="isolate" and Forecourt.attendant(data.five_day): return "回窗口等值班员关闸"
 		if task.id=="rollcall": return Forecourt.inquiry(data.five_day,Forecourt.first_contact(data.five_day))
@@ -751,7 +757,7 @@ static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> Str
 				return ACTION_WORDS["D5-05/wire"]
 			"inspect": return "在白线外核对列车与批次\n也可以沿原路返回"
 			"back":
-				if float(f.get("world",{}).get("underground",{}).get("gates",{}).get("metro",0))>.01: return "沿原路返回，最后一人过闸后\n关好地铁分隔闸"
+				if float(f.get("world",{}).get("underground",{}).get("gates",{}).get("metro",0))>.01: return "沿原路返回，最后一人过门后\n关好通往车站的铁门"
 				return "沿梯道回到卫生间\n全员到齐后关好活地板"
 			"archive": return "在扩音器旁按左键对照录音\n也可以到收音机旁等通知"
 			"radio": return "守在收音机旁，等正式通告" if f.branches.has("broadcast_choice") else "对准电池收音机，核对正式频道"
@@ -777,7 +783,7 @@ static func field_title(data: Dictionary) -> String:
 		"D2-01":"另一张面单","D2-02":"洗衣房","D2-03":"备用电源","D2-04":"后巷的三盏灯",
 		"D3-01":"蓝布边","D3-02":"多敲一下","D3-03":"趁热吃","D3-04":"最后过门的人","D3-05":"四道门","D3-06":"车库异响",
 		"D4-01":"三份证词","D4-02":"做足准备","D4-03":"枕边","D4-04":"楼下的警报",
-		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"修好撤离路上的闸门","D5-04":"最后一间房",
+		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"下井修门","D5-04":"最后一间房",
 		"D5-05":"浴室里的广播","D5-06":"脚下的敲门声","D5-07":"等天亮",
 		"E-01":"清晨六点","E-02":"黄线那边"
 	}
@@ -1160,7 +1166,7 @@ static func enter(model,event_id: String):
 		"D3-05":
 			if "D3-04" in f.history: publish_story_sms(model,"D3-05/community_tomorrow_local_stock","社区值守","东门今晚不开了。请先守好自家的门。明早驿站能留货，等社区确认哪条路能走，再出门。")
 		"D5-02":
-			if "D5-01" in f.history: publish_story_sms(model,"D5-02/community_blue_folder","社区值守","刚查了旧图，你家脚下就有条检修道通地铁。车库红柜子最底下有份蓝图。先把路认清，等正式通知。")
+			if "D5-01" in f.history: publish_story_sms(model,"D5-02/community_blue_folder","社区值守","街上走不通了。你家卫生间地板下有条检修道，能走到地铁站。车库红柜最底下有张蓝图。先看看这条路能不能锁上，等接应通知再开门。")
 	close_other_exits(model.data)
 	model._checkpoint()
 
@@ -1286,9 +1292,9 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D4-04/signal": f.branches.bot_destroyed=true; items.spiderbot=false
 		"D4-04/repair": f.branches.safe_repair_complete=true
 		"D5-01/broadcast": evidence(model,"tv_baseline","国家应急广播 · "+f.codes.notice,"预计次日 00:30 在槐荫站接应。出发前另报批次和集合地点。先核验，再确认列车开往 SAFE-07。保持联络，继续收听。正式频道："+f.codes.frequency)
-		"D5-02/folder": items.blueprint=true; evidence(model,"blueprint","车库里的检修图","从卫生间地板下走干燥的岔路，经过排水井旁的步道，就能到地铁检修通道。地铁闸和市政隔离栅各有一套开关。路段编号："+f.codes.section)
+		"D5-02/folder": items.blueprint=true; evidence(model,"blueprint","车库里的检修图","从卫生间活地板下去，向东走到岔口。「地铁分隔闸」是左边通车站的铁门，「市政隔离栅」是右边通排水道的铁栅栏。锁住一边，另一边照样能进来。路段编号："+f.codes.section)
 		"D5-02/indicator":
-			evidence(model,"bypass_indicator","屋内机械指示窗","地铁闸断电，打不开。从卫生间下去也过不了这道闸。屋里能看状态、开喇叭和送工具，只有侧院井底能接上备用电源。")
+			evidence(model,"bypass_indicator","卫生间墙上的指示窗","「失电」「未锁」：去车站的铁门卡住了，升不起来。「低压旁路」是备用供电线路。只有车库西墙外的井底能接电。转红轮把门摇到底、锁紧，撤离时才能从屋里开门。")
 			var echo="灯丝亮了两下。地板也在跳。"
 			if f.world.get("backwash","")=="wet": echo="负一层门里的那个人，又在敲了。这回隔的是脚下这层木板。"
 			elif f.world.get("procession",{}).get("claimed",false): echo="我停下，屋里的脚步没停。这回它们都走进了墙里。"

@@ -9,7 +9,17 @@ func route():
 func fifth_day_well_route():
 	var u=c.five_day.underground
 	if u.tools_line.state().mode=="ready" and c.residential_space.inside_home(c,p.global_position):
-		check(c.handbook.destination()=="five_bypass_indicator","dispatch guidance stays at the indoor indicator before the box is sent")
+		var remote=u.aid.phone_step(c.public.five_day)
+		if remote.is_empty():
+			check(c.handbook.destination()=="five_bypass_indicator","indoor dispatch remains available without a handset")
+		else:
+			check(c.handbook.destination().is_empty() and "外墙喇叭" in c.goal_text(),"phone guidance does not send the player to the wall switch")
+		if OS.get_environment("FLOOR_PROTOCOL_WELL_PHONE")=="1":
+			if not await phone_app("家庭"): return
+			if not await actual_button("开外墙喇叭"): return
+			await step(6)
+			if not check(u.aid.state().alarm_on and not c.public.five_day.world.preparation.alarm_on and c.handbook.destination()=="five_bypass_indicator","remote output starts before visiting the instrument; the next pin is for dispatch"): return
+			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
 	await capture_endpoint("outset")
 	if not await check_survey(): return
 	await super.fifth_day_well_route()
@@ -215,6 +225,9 @@ func try_spare() -> bool:
 func operate_yard(u) -> bool:
 	var face=u.watch.face
 	if not check(is_instance_valid(face) and not face.online and not u.watch.feed.texture and face.caption.text.contains("离线"),"no image at unpowered home station"): return false
+	if OS.get_environment("FLOOR_PROTOCOL_WELL_PHONE")=="1":
+		if not check(face.ringing and face.buttons[0].disabled,"the wall control follows the handset"): return false
+		tap(KEY_2); await step(5)
 	check(c.field_panel.keys.size()==4 and face.buttons[1].disabled and face.buttons[3].disabled,"silent speaker and stowed box show their actual stops")
 	await capture_endpoint("yard")
 	if not await opening_click(face.buttons[0],"start the exterior speaker"): return false

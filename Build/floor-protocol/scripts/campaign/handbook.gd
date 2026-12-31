@@ -75,6 +75,16 @@ func waiting_for_departure() -> bool:
 	var f=c.public.get("five_day",{})
 	return f.get("event","")=="D4-01" and not f.done.has("slit") and f.get("world",{}).get("group_visit",{}).get("slit",false)
 
+# The phone tile, its pin and the compass must follow the same physical
+# substep. A handset-only action has no destination in the street.
+func fifth_day_step() -> Dictionary:
+	var f=c.public.five_day
+	if not is_instance_valid(c.game.local_player): return {}
+	match f.event:
+		"D5-03": return c.five_day.underground.repair.next_step(f,c.game.local_player)
+		"D5-04": return c.five_day.refuge.next_step()
+	return {}
+
 func unscoped_destination() -> String:
 	var step=safe_destination()
 	if not step.is_empty(): return str(step.key)
@@ -92,6 +102,12 @@ func unscoped_destination() -> String:
 	if c.five_day.enabled() and c.five_day.invitation.offered(c.public.five_day):
 		if tracked_place.is_empty() or (not tracked_event.is_empty() and tracked_place in ["five_aunt","door_302"]):
 			return "" if c.five_day.invitation.at_threshold(c.game.local_player) else "door_302"
+	if tracked_event in ["D5-03","D5-04"] and c.five_day.enabled() and tracked_event==c.public.five_day.event:
+		var current_step=fifth_day_step()
+		if not current_step.is_empty() and (tracked_event=="D5-03" or not c.public.five_day.done.has("delay")):
+			tracked_place=current_step.key
+			if tracked_place.is_empty(): tracked_event=""; clear_approach_intent()
+			return tracked_place
 	if not tracked_place.is_empty() and c.targets.has(tracked_place):
 		if c.five_day.enabled() and not tracked_event.is_empty():
 			if tracked_place in c.State.Civic.Archive.PLACES and c.State.Civic.Archive.pinned(c):
@@ -126,12 +142,9 @@ func unscoped_destination() -> String:
 		if c.public.five_day.event=="D5-07" and is_instance_valid(c.game.local_player):
 			var bedside=c.five_day.medical_care.next_step()
 			if not bedside.is_empty(): return bedside.key
-		if c.public.five_day.event=="D5-03" and is_instance_valid(c.game.local_player):
-			var well_step=c.five_day.underground.repair.next_step(c.public.five_day,c.game.local_player)
-			if not well_step.is_empty(): return well_step.key
-		if c.public.five_day.event=="D5-04" and is_instance_valid(c.game.local_player):
-			var refuge_step=c.five_day.refuge.next_step()
-			if not refuge_step.is_empty(): return refuge_step.key
+		if c.public.five_day.event in ["D5-03","D5-04"]:
+			var step_now=fifth_day_step()
+			if not step_now.is_empty(): return step_now.key
 		if c.public.five_day.event=="D5-05":
 			var story=c.public.five_day
 			var job=c.State.FiveDay.find_task(c.public,c.State.FiveDay.refuge_goal(story))
@@ -177,6 +190,7 @@ func marker_title(key: String) -> String:
 	if key=="five_window_boards":
 		return "玄关柜" if c.public.five_day.world.get("emergency_boards",{}).get("mode","")=="cabinet" else "应急板"
 	if Signs.SHAFTS.has(key): return Signs.SHAFTS[key]+" · 下行"
+	if key=="five_fixed_alarm" and c.public.get("five_day",{}).get("event","")=="D5-04": return "一楼警报器 · 外墙喇叭开关"
 	if key=="pipe" and c.public.get("five_day",{}).get("event","")=="D5-05": return "电池收音机"
 	return str(c.targets[key].get_meta("title","任务目的地")).get_slice("/",0)
 

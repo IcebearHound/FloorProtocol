@@ -27,8 +27,8 @@ const START={
 	"D4-04":"白天练习时，怕警报吵到邻居。\n现在恨不得它响到街对面。",
 	"D5-01":"北巷的画面断了一夜。\n天刚亮，电视忽然响了。",
 	"D5-02":"街上已经走不通了。社区来信说，\n我家地板底下还有一条路。",
-	"D5-03":"闸门没电，锁不住。真要从这儿走，\n谁知道会有什么先从那头过来。",
-	"D5-04":"闸门锁住了。昨晚备在卫生间的食水，\n现在倒是离退路最近的东西。",
+	"D5-03":"通往车站的门卡住了，就剩一条缝。\n要是修不好，明早谁也走不了。",
+	"D5-04":"铁门锁住了。昨晚备在卫生间的食水，\n现在倒是离退路最近的东西。",
 	"D5-05":"我把收音机的音量拧小一格。\n要听得清广播，也要听得见地板底下。",
 	"D5-06":"广播说六点才走。\n底下已经有人等不及了。",
 	"D5-07":"盖板扣住了。袖子上全是血。\n林护士给的那张卡，我收在哪儿了？",
@@ -54,7 +54,7 @@ const END={
 	"D4-01":"三个人轮流替对方作证。\n我把他们的名字写成了一圈。",
 	"D4-02":"水和吃的都收进了一楼卫生间。\n关了灯，我把过去的路又走了一遍。",
 	"D4-03":"录像断在车库。切回实时画面，\n卧室外面，站着人。",
-	"D4-04":"机器狗最后传回来的是北巷的地面。\n我还给它留着充电的地方。",
+	"D4-04":"睡前装好了前门插销和车库横杆。\n还是给机器狗留了充电的地方。",
 	"D5-01":"电视里说，暂定零点半撤离。\n外面挤满了人。地面上哪还有路？",
 	"D5-02":"三处锁扣都能扳动。只有三号锁座，\n在我掌心留了一弯红锈。",
 	"D5-03":"摇到最后几圈，手掌都硌麻了。\n我把拓印折好，夹回原图的同一段。",
@@ -193,6 +193,7 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 				return "红伞停在了雨棚底下。\n我等着门上再响一声。没等到。"
 			if d.has("record"): return "卷帘底下，一双脚跨了进来。\n我把画面切到了卧室门口。"
 		"D4-04":
+			if d.has("rest"): return END[id]
 			if d.has("seventh"): return "谢幕了。剪刀合上以前，\n幕布上那个我，还在给人行礼。"
 			if d.has("signal"): return "画面一黑，我下意识去看充电座。\n它该倒着回来，慢慢对准。"
 			if active and facts.has("five_watch_alarm") and not d.has("clear"):
@@ -202,14 +203,14 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 		"D5-02":
 			if d.has("route"):
 				if 2 in world.get("underground",{}).get("locks",[]): return "三号锁座上的锈，沾了我一手。\n图上画得倒和另外两处一样结实。"
-				return "我拿指甲沿着市政那条线往回划。\n没经过地铁闸，就划到脚底下了。"
+				return "我从排水道那头往回划。\n没经过车站那道门，就划到了脚底下。"
 			if d.has("indicator"): return "我把图纸举到指示窗旁。\n地铁那一头，正好是没电的那一头。"
 			if d.has("folder"): return "图上的线一直通到地铁。\n起点就在我每天刷牙的地方。"
 		"D5-03":
 			if not active and world.get("well_repair",{}).get("call_sent",false):
-				return "那声「上来吧」响起时，闸还没锁。\n我把拓印折好，夹回原图的同一段。"
+				return "那声「上来吧」响起时，门还没锁。\n我把拓印折好，夹回原图的同一段。"
 			if d.has("rubbing"): return END[id]
-			if d.has("crank") and world.get("well_repair",{}).get("cough_sent",false): return "红轮拧到底，闸终于合上了。\n舱门外，有人咳了一声。"
+			if d.has("crank") and world.get("well_repair",{}).get("cough_sent",false): return "红轮拧到底，铁门终于合上了。\n舱门外，有人咳了一声。"
 			if active and world.get("well_repair",{}).get("call_sent",false):
 				return "「好了，上来吧。」\n那声催得太早。红轮还没摇到底。"
 		"D5-04":
@@ -247,7 +248,7 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 			if d.has("steps"): return "我停了。身后又走了两步。\n影子撞上铁网，灯就灭了。"
 			if d.has("open") and world.get("evacuation",{}).get("route",{}).get("gate_secured",false):
 				return "门闩落下去了。\n我把脚跟也贴在地上，没再往前走。"
-			if d.has("observe"): return "昨晚我在图上划过的那条市政支路，\n现在横着一道落到底的栅。"
+			if d.has("observe"): return "昨晚我在图上划过的那条排水道，\n现在横着一道落到底的栅。"
 			if d.has("radio") and facts.has("five_wire_notice") and f.get("codes",{}).has("batch"):
 				return "「第%s批」。我把昨晚那一格填上。\n又把抄件和拓印上的段号对了一遍。"%f.codes.batch
 			if d.has("radio"): return "收音机报了批次和口令。\n我把抄件和拓印摊在一起，核对段号。"

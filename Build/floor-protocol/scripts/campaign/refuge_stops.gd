@@ -66,8 +66,8 @@ func impact_sound(tap: bool) -> AudioStreamPlayer3D:
 	player.max_distance=12. if tap else 23.
 	return player
 
-func present(s: Dictionary,now: float,closed: bool,beats: Array=[]):
-	visible=closed and not s.is_empty() and not s.breached
+func present(s: Dictionary,now: float,mounted: bool,beats: Array=[]):
+	visible=mounted and not s.is_empty() and not s.breached
 	var since=last_time
 	last_time=now
 	# The final blow is still audible after the assembly comes off.

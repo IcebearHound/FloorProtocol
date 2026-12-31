@@ -297,6 +297,9 @@ func monitor_controls(toolbar: Container=null):
 		c.switchboard.motion=preload("res://scripts/campaign/motion_key.gd").new()
 		c.switchboard.motion.install(toolbar,"motion",w.group_visit.play_on_monitor)
 		return
+	if toolbar!=null and c.public.five_day.event in ["D5-03","D5-04"]:
+		c.switchboard.mount_speaker(toolbar)
+		if c.public.five_day.event=="D5-03": return
 	if c.public.five_day.event=="D5-04":
 		w.refuge.controls(toolbar)
 		return

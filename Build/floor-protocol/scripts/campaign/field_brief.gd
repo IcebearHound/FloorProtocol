@@ -206,7 +206,8 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("wake"): return ["楼下有敲击声","留在卧室看监控，别开门。\n看清是谁进了车库。"]
 			return ["床边的响声","北窗的木帘没响过。\n那声音是从哪里来的？"]
 		"D4-04":
-			if d.has("repair"): return ["准备继续过夜","脚印断了，去清点物资。" if not d.has("cache") else "破口堵好了，储备也清点过了。"]
+			if d.has("cache"): return ["准备过夜","睡前把插销装在前门，\n长横杆装在车库卷帘门上。"]
+			if d.has("repair"): return ["清点储备","驿站领的两件门挡，\n也该从箱里拿出来了。"]
 			if focus in ["patch_back","patch_side"] and Rules.Work.patch_needed({"five_day":f},focus.trim_prefix("patch_")): return ["补上缺口","从一楼箱里拿一组维修材料。"]
 			if d.has("repair_shutter") and d.has("repair_inner"): return ["湿脚印上楼了","顺着脚印，挑一间卧室看看。"]
 			if d.has("signal") and d.has("close"):
@@ -226,28 +227,35 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if facts.has("five_cut_shadow"): return ["清晨的电视声","剪了红线，影子跟回了家。\n北巷的画面却始终没回来。"]
 			return ["清晨的电视声","北巷的画面断了一夜。\n天刚亮，电视里响起了提示音。"]
 		"D5-02":
-			if d.has("route"): return ["检查撤离入口","地板下的路通往车站。\n下井接电前，先试三处锁扣。"]
-			if d.has("indicator"): return ["找到断电的闸门","地铁闸没电，打不开。\n对照蓝图，看哪里能接电。"]
-			if d.has("folder"): return ["检查地下通道","一楼卫生间的地板下有通道。\n先看盖板旁的指示窗。"]
-			return ["寻找地下退路","街上走不通。社区说你家下面\n有一条检修道，能通到地铁。"]
+			if d.has("route"): return ["守住入口","下井接电前，先试试盖板。\n排水道那头还能进人。"]
+			if d.has("indicator"): return ["认清岔路","车站那边的铁门断电卡住了。\n右边通排水道。看图找井口。"]
+			if d.has("folder"): return ["找到入口","图上通往地铁站的检修道，\n就从卫生间的地板下起头。"]
+			return ["寻找地下退路","街上走不通。社区说家里\n有条检修道，能通到地铁。"]
 		"D5-03":
-			if d.has("rubbing"): return ["带着拓印回屋","撤离时，闸门能打开了。\n先看井口，回屋等广播。"]
-			if d.has("crank"): return ["取走铭牌拓印","闸门修好了。带走路段编号，\n撤离时在岔路口认路。"]
+			if d.has("rubbing"): return ["带拓印回家","井口的画面慢了两秒。\n听听舱外动静，回家等广播。"]
+			if d.has("crank"): return ["带走段号","铁门修好了。带走路段编号，\n撤离时在岔路口认路。"]
+			if d.has("mark"): return ["锁住铁门","把门摇到底，锁紧。\n撤离时才能从屋里开门。"]
 			if d.has("module"):
 				if f.get("world",{}).get("well_repair",{}).get("call_sent",false):
-					return ["锁紧地铁闸","「好了，上来吧。」\n可最后一段还没锁上。"]
-				return ["锁紧地铁闸","电接上了。等红针回到原位，\n再转动红轮锁紧闸门。"]
-			if not d.has("cage"):
-				return ["修好撤离闸门","地下闸门没电，到不了车站。\n派一人去侧院井底接电。"]
-			return ["给地铁闸送电","闸门不开，全队都到不了站。\n先看井下铭牌，别接错线。"]
+					return ["看检修台","「好了，上来吧。」\n可通车站的门还没锁。"]
+				return ["看检修台","电通了。黄把手旁边，\n有个小窗还写着「回位」。"]
+			if d.has("plate"): return ["接通备用电源","铭牌上有两个编号。\n选电源模块，看 BP 开头的。"]
+			if d.has("cage"): return ["找检修台","备用电源就在井底。\n先看清台上的铭牌。"]
+			return ["下井修门","铁门断了电，去不了车站。\n派一人去侧院井底接电。"]
 		"D5-04":
 			if d.has("bar"): return ["守住避难间","黄环横杆顶住了旧锁座。\n还差卫生间这道门。"]
 			if d.has("cache"):
 				var stock=f.get("world",{}).get("reserve",{}).get("goods",{})
 				if int(stock.get("parts",0))<2: return ["守住避难间","剩下的材料得留给锁销。\n进卫生间，锁好内门。"]
 				return ["守住避难间","旧锁座锈了。锁门前还可以\n加一道黄环横杆。"]
-			if d.has("delay"): return ["转移物资","脚步声远了一点。\n趁现在把东西搬到活地板旁。"]
-			return ["转移到卫生间","闸修好了，回屋等撤离通知。\n市政那一头还通着。"]
+			if d.has("delay"): return ["转移物资","排水道那边还敞着。\n趁门外没人，去守住盖板。"]
+			var doors=f.get("world",{}).get("refuge_pressure",{}).get("doors",{})
+			for door in doors.values():
+				if not door.breached and door.uses==0:
+					return ["顶住两扇门","昨晚装的门挡能扛几下。\n灯全灭了就再扣一次。"]
+			if f.get("world",{}).get("well_aid",{}).get("alarm_on",false):
+				return ["看门外","外墙喇叭响了。\n看实时画面，等人离开门口。"]
+			return ["引开门外的人","外墙喇叭离门远，\n让他们跟着声音走。"]
 		"D5-05":
 			if Rules.platform_sealed(f): return ["退路被封","栅栏已经落到底。"]
 			if b.get("broadcast_choice")=="descend":
@@ -283,9 +291,9 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("open"):
 				if f.get("world",{}).get("evacuation",{}).get("route",{}).get("gate_secured",false):
 					return ["停步，回头看","铁闸落锁了。\n站着不动，听听还有几步。"]
-				return ["穿过地铁闸","最后一个人过去，闸才会落锁。\n别把工具箱留在这头。"]
-			if d.has("observe"): return ["只开地铁闸","市政那头的隔离栅落下了。\n井下修好的旁路现在能用了。"]
-			if d.has("radio"): return ["检查地下通道","批次记下了。昨晚还开着的\n那道市政隔离栅呢？"]
+				return ["穿过铁门","等人都过了，铁门才会锁上。\n别把工具箱留在这头。"]
+			if d.has("observe"): return ["去地铁站","排水道那边已经封住了。\n现在能开昨天修好的铁门了。"]
+			if d.has("radio"): return ["查看岔路","接应的人负责封住排水道。\n出发前，看看栅栏落下没有。"]
 			return ["确认出发批次","六点了。昨夜只更正了时间，\n还得听清这次让谁走。"]
 		"E-02":
 			var trip=f.get("world",{}).get("evacuation",{})

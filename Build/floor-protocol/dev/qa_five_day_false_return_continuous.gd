@@ -81,7 +81,7 @@ func route():
 func observe_queue():
 	await step(45)
 	var queue=c.public.five_day.world.false_platform.crowd
-	if not check(c.handbook.destination()=="five_hatch" and c.goal_text().contains("分隔闸"),"after inspection, HUD and map agree on the return route and gate"): return
+	if not check(c.handbook.destination()=="five_hatch" and c.goal_text().contains("通往车站的铁门"),"after inspection, HUD and map agree on the return route and gate"): return
 	if not check(absf(angle_difference(queue[0].yaw,-PI*.5))<.17 and absf(angle_difference(queue[1].yaw,PI*.5))<.17 and c.public.five_day.world.false_platform.danger.is_empty(),"a single member looks back before crossing, no pursuit outside the line"): return
 	if not check(c.five_day.false_platform.train.all(func(record):return not record.node.visible),"actual false station has no train"): return
 	# A resumed observation save may have been looking away.

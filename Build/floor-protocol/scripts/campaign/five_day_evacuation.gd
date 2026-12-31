@@ -66,7 +66,7 @@ func setup(world):
 	_world=weakref(world); c=w.c; observed={}; signs={}; staff=[]; train_layers={}; door_records=[]
 	props=Node3D.new(); props.name="DawnEvacuation"; w.root.add_child(props)
 	var at=c.map.get_node("Entrances/A02_Bathroom").get_meta("shaft_center")
-	w.anchor("five_evac_view","下方观察端 · 市政隔离栅",at+Vector3(-.3,.45,-.2),at+Vector3(-.7,0,.4))
+	w.anchor("five_evac_view","查看车站铁门和排水道栅栏",at+Vector3(-.3,.45,-.2),at+Vector3(-.7,0,.4))
 	var steps=Vector3(-9,-10,-30) if Space.active(c) else Vector3(-2.15,-9.305532,-35)
 	var junction=Vector3(-9,-10,-40) if Space.active(c) else Vector3(-2.15,-9.305532,-46)
 	bridge=Vector3(-18,-10,-45) if Space.active(c) else Vector3(-15,-9.305532,-55.5)
@@ -426,14 +426,14 @@ func guard(event: String,task: String,id: int,section: String="") -> String:
 	if s.is_empty(): return "正式撤离现场尚未准备。"
 	if task=="radio" and not w.preparation.reserve.state().get("radio_cell",false): return "独立收音机尚未接入电池。先在原收音机处补齐电池。"
 	if task=="observe":
-		if float(s.observations.get(token,{}).get("clear",0))<3: return "先在观察端看清下方双闸与通路。"
-		if float(w.underground.state().gates.municipal)>=.01 or float(w.underground.state().gates.metro)>=.01: return "等下方双闸合实后，再核查通路净空。"
-	if task=="open" and (not w.underground.state().metro_power or not w.underground.state().metro_latched): return "先恢复地铁闸低压旁路并完成机械闭锁。"
+		if float(s.observations.get(token,{}).get("clear",0))<3: return "在盖板旁往下看，确认铁门和栅栏后面没人。"
+		if float(w.underground.state().gates.municipal)>=.01 or float(w.underground.state().gates.metro)>=.01: return "等铁门和栅栏都落到底，再看路上有没有人。"
+	if task=="open" and (not w.underground.state().metro_power or not w.underground.state().metro_latched): return "先在井底接通备用电源，转动红轮锁好车站铁门。"
 	if task=="open" and s.route.cargo.mode!="held": return "先提上储备箱旁的工具箱。"
 	if task=="steps" and float(s.observations.get(token,{}).get(task,0))<3: return "请停下来，看清现场目标。"
 	if task=="sign" and section!=f.codes.section: return "对照拓印，按下同号的键。"
 	if task=="sign" and (not f.items.get("blueprint",false) or not f.items.get("plate_rubbing",false)): return "需携带原图与现场拓印，不能仅凭岔口的熟人声选择路线。"
-	if task=="steps" and not s.route.get("gate_secured",false): return "等待最后一名队员实际过闸，闭锁身后的地铁闸后再核查多余脚步。"
+	if task=="steps" and not s.route.get("gate_secured",false): return "等最后一个人过去、身后的铁门锁上，再停下听脚步。"
 	if task=="bridge":
 		var reason=route.guard()
 		if not reason.is_empty(): return reason

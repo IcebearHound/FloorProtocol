@@ -2,6 +2,9 @@ extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Existing residents reach and strike original doors; reusable stops buy time.
 const DOORS={"front":"home_door","garage":"garage_front"}
+const STOP_NAMES={"front":"前门插销","garage":"车库横杆"}
+# Mounted overnight, not yet armed. This pose must never count as a use.
+const PARKED={"uses":0,"charge":0.0,"fraction":0.0,"breached":false,"hit_at":-100.0}
 const ACTORS={"siege_0":"front","well_watcher":"garage"}
 const Echo=preload("res://scripts/campaign/refuge_echo.gd")
 const Carbon=preload("res://scripts/campaign/meter_record.gd")
@@ -30,9 +33,14 @@ func setup(world):
 	_world=weakref(world); c=w.c; targets={}; fittings={}; sessions={}
 	for key in DOORS:
 		var source=c.targets[DOORS[key]]; var at=source.global_position-c.ORIGIN
+		var pivot=c.door_pivot(DOORS[key])
+		if key=="front" and is_instance_valid(pivot) and pivot.is_ancestor_of(source):
+			var hinge=pivot.global_position-c.ORIGIN
+			at=hinge+(at-hinge).rotated(Vector3.UP,float(pivot.get_meta("closed_angle",0))-pivot.rotation.y)
 		at.y=1.39 if key=="front" else 1.29; at.z-=.32
 		var target="five_refuge_"+key; targets[key]=target
-		w.anchor(target,"前门插销" if key=="front" else "车库落杆",at,Vector3(at.x,.5,at.z-.94))
+		w.anchor(target,STOP_NAMES[key],at,Vector3(at.x,.5,at.z-.94))
+		c.targets[target].collision_layer=0
 		c.targets[target].get_child(0).shape.size=Vector3(1.14 if key=="garage" else .45,.61,.36)
 		fittings[key]=preload("res://scripts/campaign/refuge_stops.gd").new()
 		fittings[key].build(w.root,at,key=="garage")
@@ -44,7 +52,7 @@ func initialize():
 	# The normal story already deployed the morning crowd. Old development
 	# checkpoints without it receive the same deployment, not a doorway spawn.
 	w.siege.initialize("D5-01")
-	c.model.record_activity("入口准备","前门与车库内侧可安放止挡。收好物资，退向一楼卫生间。",0)
+	c.model.record_activity("入口准备","压下昨晚装的前门插销和车库横杆，能多挡几下撞击。灯全灭了就再扣一次。",0)
 func door_action(id: int,key: String):
 	if c.model.data.five_day.event!="D5-04" or key not in DOORS or state().is_empty() or w.request_context(id,targets[key]).is_empty(): return
 	var s=state().doors[key]
@@ -85,8 +93,8 @@ func guard(task: String) -> String:
 	var s=state()
 	if s.is_empty(): return "先核对入口情况。"
 	for key in DOORS:
-		if not s.doors[key].breached and s.doors[key].uses==0: return "放下前门插销。" if key=="front" else "放下车库落杆。"
-	if s.alarm_seconds<3 or s.repelled.is_empty(): return "去楼下警报器旁打开外墙喇叭，响满 3 秒，等门外的人走远。"
+		if not s.doors[key].breached and s.doors[key].uses==0: return "压下"+STOP_NAMES[key]+"。"
+	if s.alarm_seconds<3 or s.repelled.is_empty(): return "用手机监控开外墙喇叭，让它响满 3 秒，等门外的人走远。"
 	if s.viewed.is_empty(): return "打开手机监控，盯住前门或侧院，看人有没有走远。"
 	if not s.viewed.any(func(key): return route_clear(str(key))): return "刚看过的入口又有人靠近。重新引开后再查看。"
 	return ""
@@ -202,11 +210,12 @@ func observe_monitor():
 		if f.done.has("delay"): hint="回卫生间装箱"
 		elif not s.is_empty():
 			var step=next_step()
-			if not step.key.is_empty(): hint=step.title
-			elif replay: hint="切回实时镜头再看"
+			if replay: hint="切回实时镜头再看"
+			elif is_instance_valid(c.switchboard.speaker) and c.switchboard.speaker.visible: hint="按 E 开外墙喇叭，把人引离家门"
+			elif not step.key.is_empty(): hint=step.title
 			elif current.is_empty(): hint="切到门前或侧院"
 			elif ("siege_0" if current=="entry" else "well_watcher") in s.repelled: hint="保持画面"
-			elif not s.repelled.is_empty(): hint="看看另一侧"
+			elif not s.repelled.is_empty(): hint="切到侧院看" if current=="entry" else "切到门前看"
 			else: hint="等脚步声走远"
 		if c.switchboard.hint.text!=hint: c.switchboard.hint.text=hint
 	var now:float=c.public.total_time
@@ -313,15 +322,33 @@ func tick(delta: float):
 		var s=state().doors[key]; s.fraction=move_toward(float(s.fraction),1.0 if s.charge>0 else 0.0,dt*1.5)
 		if s.fraction>=1. or s.charge<=0: s.erase("pressed_by")
 		if s.breached: c.model.data.flags[DOORS[key]+"_open"]=true
+# The interaction point stays on the closed frame. The hardware follows
+# the moving leaf; the rigid rail parks under the roller instead of winding up.
+func follow_leaf(key: String,pivot: Node3D,base: Vector3):
+	var part=fittings[key]
+	if key=="front":
+		var swing=pivot.rotation.y-float(pivot.get_meta("closed_angle",0))
+		var hinge=pivot.global_position-c.ORIGIN
+		part.position=hinge+(base-hinge).rotated(Vector3.UP,swing)
+		part.rotation.y=PI+swing
+	else:
+		var travel=float(pivot.get_meta("opening",0))*(float(pivot.get_meta("shutter_height",0))+.42)
+		var limit=maxf(0.,pivot.global_position.y-c.ORIGIN.y-base.y-.48)
+		part.position=base+Vector3.UP*minf(travel,limit)
+
 func visuals():
 	var f=c.public.five_day; var s=f.world.get("refuge_pressure",{})
 	observe_monitor()
+	var idle=PARKED if f.event in ["D5-01","D5-02","D5-03","D5-04"] else {}
 	for key in targets:
-		var door=s.get("doors",{}).get(key,{})
+		var door=s.get("doors",{}).get(key,idle)
 		var pivot=c.door_pivot(DOORS[key])
-		var closed=is_instance_valid(pivot) and not c.public.flags.get(DOORS[key]+"_open",false) and w.reinforcement.opening("shutter" if key=="garage" else "front")<=.025
-		fittings[key].present(door,c.public.total_time,closed,Echo.replies(f) if key=="front" and door.get("reply_at",-1.)>=0 else [])
-		c.targets[targets[key]].collision_layer=4 if f.event=="D5-04" and fittings[key].visible else 0
+		var anchor=c.targets[targets[key]]
+		var part=fittings[key]
+		part.present(door,c.public.total_time,is_instance_valid(pivot),Echo.replies(f) if key=="front" and door.get("reply_at",-1.)>=0 else [])
+		if part.visible: follow_leaf(key,pivot,anchor.position)
+		var closed=part.visible and not c.public.flags.get(DOORS[key]+"_open",false) and w.reinforcement.opening("shutter" if key=="garage" else "front")<=.025
+		anchor.collision_layer=4 if f.event=="D5-04" and not s.is_empty() and closed else 0
 
 # Only the operator whose press was accepted works the door stop.
 # The same fraction drives both the moving part and the sleeve.
@@ -342,13 +369,13 @@ func grip(p) -> Dictionary:
 	return {}
 
 func hint(key: String) -> String:
-	var door=c.public.five_day.world.refuge_pressure.doors[key]
+	var door=c.public.five_day.world.get("refuge_pressure",{}).get("doors",{}).get(key,{})
+	if door.is_empty(): return ""
 	if door.charge>0:
 		var monitor=monitor_hint(targets[key])
 		if monitor.is_empty() and key=="front" and door.fraction>=.98 and c.near_peephole(): return "[ 左键 ] 看猫眼"
 		return monitor
-	var part="前门插销" if key=="front" else "车库落杆"
-	return "[ E ] "+("重新扣紧" if door.uses>0 else "压下")+part
+	return "[ E ] "+("重新扣紧" if door.uses>0 else "压下")+STOP_NAMES[key]
 
 func next_step() -> Dictionary:
 	var f=c.public.five_day
@@ -360,7 +387,7 @@ func next_step() -> Dictionary:
 			if door.breached or door.uses>0: continue
 			var opened=c.public.flags.get(DOORS[key]+"_open",false)
 			var title="关上前门" if key=="front" else "合上车库卷帘"
-			if not opened: title="压下前门插销" if key=="front" else "放下车库落杆"
+			if not opened: title="压下"+STOP_NAMES[key]
 			return {"key":DOORS[key] if opened else targets[key],"title":title}
 		var prep=f.world.get("preparation",{})
 		var need_alarm=not f.world.get("well_aid",{}).get("alarm_on",false) and (s.repelled.is_empty() or s.alarm_seconds<3)
@@ -369,14 +396,18 @@ func next_step() -> Dictionary:
 		if (empty or dark) and w.preparation.cells()<=0 and w.preparation.box_cells()>0:
 			return {"key":"five_lower_stock","title":"从储备箱取一节电池"}
 		if dark: return {"key":"pantry","title":"到厨房给监控换电池"}
-		if need_alarm: return {"key":"five_fixed_alarm","title":"给警报器换电池" if empty else "打开外墙喇叭，引开门外的人"}
-		var dock=c.phone_power.needed_dock()
-		if not dock.is_empty(): return {"key":dock,"title":"取回手机，看看门外"}
-		if not c.phone_power.wireless_enabled() and not c.phone_power.online():
-			return {"key":"","title":"手机没电了，先充电" if c.phone_power.level()<=0 else "打开手机的无线网络","phone":"settings"}
+		if need_alarm:
+			var remote=w.underground.aid.phone_step(f)
+			if not remote.is_empty(): return remote
+			return {"key":"five_fixed_alarm","title":"给一楼警报器换电池" if empty else "在一楼警报器上开外墙喇叭"}
+		if c.phone_power.docked(): return {"key":c.phone_power.state().source,"title":"取回手机，看看门外"}
+		if c.phone_power.dropped(): return {"key":"","title":"捡起手机，看看门外"}
+		if c.phone_power.level()<=0: return {"key":"","title":"手机没电了，先充电"}
+		if not c.phone_power.household_link() and not c.phone_power.online():
+			return {"key":"","title":"检查手机的家庭网络连接","phone":"settings"}
 		var choices=approaches(s)
 		if choices.is_empty(): return {"key":"pantry","title":"检查监控供电"}
-		var instruction="用监控确认门前或侧院" if choices.size()>1 else "看%s监控，等人走远"%("侧院" if choices.front()=="yard" else "门前")
+		var instruction="Tab 看门前或侧院，等人走远" if choices.size()>1 else "Tab 看%s监控，等人走远"%("侧院" if choices.front()=="yard" else "门前")
 		return {"key":"","title":instruction,"phone":"monitor","channel":choices.front()}
 	if not f.done.has("cache"): return {"key":"five_lower_stock","title":"到一楼卫生间，把东西装箱"}
 	var bar=f.world.get("hatch_brace",{})

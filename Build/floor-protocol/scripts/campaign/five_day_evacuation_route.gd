@@ -321,7 +321,7 @@ func input(code: int) -> bool:
 func hint(key: String) -> String:
 	if e==null: return ""
 	var f=e.c.public.get("five_day",{})
-	if key in ["five_gate_metro_near","five_gate_metro_far"] and f.get("event","") in ["E-01","E-02"] and f.done.has("open") and not f.world.evacuation.get("boarded",false): return "[ E ] 开关地铁方向分隔闸"
+	if key in ["five_gate_metro_near","five_gate_metro_far"] and f.get("event","") in ["E-01","E-02"] and f.done.has("open") and not f.world.evacuation.get("boarded",false): return "[ E ] 开关通往车站的铁门"
 	if f.get("event","") not in ["E-01","E-02"] or f.world.evacuation.get("boarded",false): return ""
 	if key=="five_evac_cargo": return "[ E ] 提起工具箱" if f.world.evacuation.route.cargo.mode=="ground" else "同伴提着工具箱"
 	if key=="five_evac_support" and f.event=="E-01":

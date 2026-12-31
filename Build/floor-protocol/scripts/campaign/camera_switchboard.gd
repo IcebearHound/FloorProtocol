@@ -18,6 +18,7 @@ var stage: VBoxContainer
 var power: Bank.Supply
 var hint: Label
 var next_sample=0.
+var speaker: TextureButton
 var robot_view: Button
 var takeover: Button
 var receiver: Control
@@ -60,6 +61,48 @@ func build(chapter):
 	hint=c.label("",18); hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; hint.size_flags_horizontal=SIZE_EXPAND_FILL
 	hint.custom_minimum_size.x=320
 	_process(0.)
+
+# Reuse the actual PA-02 face. The little glass readout shows the live
+# binding, not a second simulated view of the gate or a second battery.
+func mount_speaker(toolbar: Container):
+	speaker=TextureButton.new()
+	speaker.name="OutsideSpeaker"
+	speaker.texture_normal=preload("res://scripts/campaign/pa_box.gd").PA
+	speaker.ignore_texture_size=true
+	speaker.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	speaker.custom_minimum_size=Vector2(104,52)
+	speaker.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+	speaker.accessibility_name="开启外墙喇叭"
+	speaker.tooltip_text="开启外墙喇叭（E）"
+	speaker.pressed.connect(start_speaker)
+	speaker.draw.connect(draw_speaker_key)
+	for changed in [speaker.mouse_entered,speaker.mouse_exited,speaker.focus_entered,speaker.focus_exited]:
+		changed.connect(speaker.queue_redraw)
+	toolbar.add_child(speaker)
+	toolbar.move_child(speaker,0)
+	refresh_speaker()
+
+func draw_speaker_key():
+	var hot=speaker.is_hovered() or speaker.has_focus()
+	var at=speaker.size*.5+Vector2(23,-7)
+	speaker.draw_string(Registry.INDEX,at,"E",HORIZONTAL_ALIGNMENT_LEFT,-1,18,OFFLINE if hot else Color.WHITE)
+	if hot: speaker.draw_rect(Rect2(Vector2.ZERO,speaker.size),OFFLINE,false,2.)
+
+func refresh_speaker():
+	var f=c.public.five_day
+	const Aid=preload("res://scripts/campaign/five_day_well_aid.gd")
+	var replay=is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0
+	speaker.visible=beat==f.event and not replay and not mosaic.visible and Aid.can_start(f) and c.handbook.phone.device_online("monitor")
+	if f.event=="D5-03":
+		var line="切回实时画面再开喇叭" if replay else "按 E 开外墙喇叭，把人引离井口" if speaker.visible else ""
+		if f.world.get("well_aid",{}).get("alarm_on",false):
+			line="外墙喇叭响了。去卫生间指示窗送箱。" if f.world.get("well_tools",{}).get("mode","") in ["ready","returning"] else "外墙喇叭响着，留意侧院。"
+		hint.text=line
+
+func start_speaker():
+	if not is_instance_valid(speaker) or not speaker.is_visible_in_tree() or c.switchboard!=self: return
+	refresh_speaker()
+	if speaker.visible: c.request("five_well_aid","phone_on",beat)
 
 func show_selection(item: Button):
 	if not is_inside_tree(): return
@@ -179,6 +222,7 @@ func _process(delta: float):
 		beat="D4-04"
 		if is_instance_valid(hint) and hint.get_parent() is Container:
 			c.five_day.lure.controls(hint.get_parent())
+	if is_instance_valid(speaker): refresh_speaker()
 	if is_instance_valid(receiver): refresh_relay()
 	if not is_instance_valid(tape): refresh_signal()
 	next_sample-=delta
@@ -401,6 +445,9 @@ func input(event: InputEvent) -> bool:
 		if not event.echo: wall(false)
 		return true
 	if is_instance_valid(watch) and watch.input(key,event.echo): return true
+	if key==KEY_E and is_instance_valid(speaker) and speaker.is_visible_in_tree():
+		if not event.echo: start_speaker()
+		return true
 	if key==KEY_E and beat=="D4-04" and Shift.alarm_shortcut(c.public.five_day):
 		var button=c.five_day.lure.fixed_alarm_switch
 		if not is_instance_valid(button) or not button.is_visible_in_tree(): return false

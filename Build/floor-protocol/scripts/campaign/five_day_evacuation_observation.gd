@@ -66,9 +66,9 @@ func visuals():
 		var watched=float(f.world.evacuation.observations.get(token,{}).get("clear",0))
 		for key in channels:
 			channels[key].sync(float(gates[key])<.01,watched/3.,f.done.has("observe"))
-		if f.done.has("open"): status.text="地铁侧已放行。沿检修梯下去。"
-		elif gates.municipal>=.01 or gates.metro>=.01: status.text="等两道闸都落锁。"
-		elif f.done.has("observe"): status.text="通路净空。回到活地板开闸。" if f.world.evacuation.route.cargo.mode=="held" else "通路净空。带上工具箱再开闸。"
+		if f.done.has("open"): status.text="去车站的门开了。沿检修梯下去。"
+		elif gates.municipal>=.01 or gates.metro>=.01: status.text="等铁门和栅栏都落到底。"
+		elif f.done.has("observe"): status.text="路上没人。回到活地板开铁门。" if f.world.evacuation.route.cargo.mode=="held" else "路上没人。带上工具箱再开铁门。"
 		else: status.text="铁网后面有人吗？"
 func close():
 	if e==null or views.is_empty(): return

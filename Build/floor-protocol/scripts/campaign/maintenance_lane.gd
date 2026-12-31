@@ -266,8 +266,8 @@ func next_step() -> Dictionary:
 	var point=p.global_position-c.ORIGIN
 	if s.cargo.mode=="ground" and not s.cargo.crossed:
 		return {"key":"five_evac_cargo","title":"带上工具箱" if f.done.has("open") else "提起储备箱旁的工具箱"}
-	if not f.done.has("observe"): return {"key":"five_evac_view","title":"在活地板旁检查双闸"}
-	if not f.done.has("open"): return {"key":"five_hatch","title":"只打开地铁闸"}
+	if not f.done.has("observe"): return {"key":"five_evac_view","title":"在活地板旁查看铁门和栅栏"}
+	if not f.done.has("open"): return {"key":"five_hatch","title":"只开通往车站的铁门"}
 	if point.y> -6: return {"key":"five_hatch","title":"等同伴下完梯子" if not p.traversing and c.access.shafts.has(e.w.underground.SHAFT) else "沿检修梯下去"}
 	if not f.done.has("steps"):
 		var at_gate=point.z<gate.z

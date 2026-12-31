@@ -19,12 +19,9 @@ func entry_page(phone) -> String:
 	var chapter=phone.c
 	var f=chapter.public.five_day
 	if f.failed or chapter.failure or chapter.paused: return "home"
-	if f.event=="D5-04":
-		var step=chapter.five_day.refuge.next_step()
-		match step.get("phone",""):
-			"settings": return phone.settings.prepare("network")
-			"monitor": return monitor_page(phone,step.channel)
-		return "home"
+	if f.event in ["D5-03","D5-04"]:
+		var step=chapter.handbook.fifth_day_step()
+		return step_page(phone,step)
 	# The visitors can be turned away without investigating. While a scan
 	# is still possible, give the phone a direct route to the original lens.
 	if f.event=="D4-01" and Rules.available(chapter.public,Rules.find_task(chapter.public,"camera")):
@@ -40,6 +37,13 @@ func entry_page(phone) -> String:
 		return "spiderbot"
 	if Rules.guide_station(f,task) not in STATIONS: return "home"
 	return task_page(phone,f,task)
+
+func step_page(phone,step: Dictionary) -> String:
+	match step.get("phone",""):
+		"settings": return phone.settings.prepare("network")
+		"monitor": return monitor_page(phone,step.channel)
+		"terminal": return "terminal"
+	return "home"
 
 func monitor_page(phone,lens: String,recorded: bool=false) -> String:
 	var chapter=phone.c
@@ -155,7 +159,7 @@ func records(apps,f: Dictionary):
 	if world.has("broadcast"):
 		entries.append(["StoryArchiveBroadcast","国家应急广播 · 编号与完整规则",c.five_day.tv.open_record,event=="D5-01" and not f.done.has("broadcast")])
 	if has_blueprint:
-		entries.append(["StoryArchiveBlueprint","旧检修图纸 · 两道独立闸门",c.five_day.underground.open_archive,event=="D5-02" and Rules.available(c.public,Rules.find_task(c.public,"route"))])
+		entries.append(["StoryArchiveBlueprint","旧检修图纸 · 车站和排水道",c.five_day.underground.open_archive,event=="D5-02" and Rules.available(c.public,Rules.find_task(c.public,"route"))])
 	if event=="D4-03" or not entrance.is_empty():
 		var title="入口离线 · 回看入口影像" if archive.garage_disconnected() else "回看入口影像"
 		entries.append(["StoryArchiveEntrance",title,archive.open_replay,not entrance.is_empty() and event=="D4-03" and Rules.available(c.public,Rules.find_task(c.public,"record"))])
@@ -366,7 +370,8 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 	if (f.event=="D3-05" and task.id=="rest") or (f.event=="D3-06" and task.id=="dispose"):
 		task=task.duplicate()
 		task.station=Rules.guide_station(f,task)
-	var words=Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id())
+	var step=c.handbook.fifth_day_step() if f.event=="D5-03" or (f.event=="D5-04" and task.id=="delay") else {}
+	var words=step.get("title",Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id()))
 	if c.inquiry.current(c.public) and not compact:
 		words=c.inquiry.source_title(f,task,words)
 	var notes=[]
@@ -379,7 +384,9 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 		face.mount(tile,apps,task,words,notes)
 		return tile
 	if compact:
-		if Rules.guide_station(f,task) in STATIONS:
+		if not step.is_empty():
+			if not step.key.is_empty() and c.targets.has(step.key): notes.append(c.handbook.marker_title(step.key))
+		elif Rules.guide_station(f,task) in STATIONS:
 			if task.station=="phone_shop" and not apps.phone.online():
 				notes.append("离线 · 联网后可下单；原记录仍可查看。")
 		else:
@@ -394,7 +401,12 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 			elif not action.is_empty() and action.id==task.id and action.mode=="hold" and Workflow.zone(f.event,task.id)!="":
 				var amount=float(held.get("progress",0))
 				notes.append("按住 "+preload("res://scripts/field_mouse.gd").caption(c.five_day.hold_key(f.event,task.id))+(" · %d%%"%mini(100,roundi(amount/float(action.get("seconds",1))*100)) if amount>0 else ""))
-	if f.event=="D5-01" and task.id=="broadcast":
+	if step.has("phone"):
+		var labels={"terminal":"打开家庭","monitor":"打开监控","settings":"网络设置"}
+		button.call(labels[step.phone],func(): apps.phone.open(step_page(apps.phone,c.handbook.fifth_day_step())))
+	elif not step.get("key","").is_empty():
+		button.call("在地图中追踪",track.bind(apps,step.key,str(f.event)))
+	elif f.event=="D5-01" and task.id=="broadcast":
 		var tv=c.five_day.tv
 		if tv.live() and tv.can_receive(): button.call("看应急直播",tv.watch_phone)
 		else: button.call("电视回放",tv.open_record)

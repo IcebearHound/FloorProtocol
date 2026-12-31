@@ -608,7 +608,7 @@ func _interaction_hint(key: String) -> String:
 		if key=="five_evac_steps" or not inspect.is_empty(): return inspect
 	var evacuation_hint=evacuation.route.hint(key)
 	if key=="five_evac_support" or not evacuation_hint.is_empty(): return evacuation_hint
-	if c.public.five_day.event=="E-01" and key=="five_evac_view": return "[ 左键 ] 观察下方双闸"
+	if c.public.five_day.event=="E-01" and key=="five_evac_view": return "[ 左键 ] 查看两条路的铁门"
 	if c.public.five_day.event=="E-01" and key=="pipe": return "[ 左键 ] 复查清晨撤离广播 · [ E ] 收起收音机" if c.public.five_day.done.has("radio") else "[ E ] 核对清晨撤离广播"
 	if key=="five_hatch" and evacuation.active(c.public) and underground.hatch_open(c.public.five_day):
 		if c.public.five_day.event=="E-01" and c.access.shafts.has(underground.SHAFT): return ""
@@ -624,7 +624,7 @@ func _interaction_hint(key: String) -> String:
 		var watch=medical_care.rest.hint()
 		return watch+"\n[ 左键 ] 看轮班表" if not watch.is_empty() else "[ 左键 ] 看轮班表"
 	if c.public.five_day.event=="D5-05":
-		if key in ["five_gate_metro_near","five_gate_metro_far"]: return "[ E ] 开关地铁方向分隔闸"
+		if key in ["five_gate_metro_near","five_gate_metro_far"]: return "[ E ] 开关通往车站的铁门"
 		if key=="five_hatch":
 			var f=c.public.five_day
 			if not f.world.get("false_platform",{}).get("opened",false):
@@ -677,7 +677,7 @@ func _interaction_hint(key: String) -> String:
 			if c.game.local_player.inventory.equipped!="well_bypass": return "[ E ] 拿出模块"
 			return "[ 按住 E ] 插入 BP-"+str(int(part))
 		if path=="D5-03/rubbing": return "[ E ] 收起拓印"
-		if path=="D5-03/crank": return "[ 按住 E ] 摇紧"
+		if path=="D5-03/crank": return "[ 按住 E ] 转动红轮，锁门"
 		if path=="D3-04/survivor": return "[ 按住 E ] 拉她起来"
 		if path in ["D3-03/gather","D3-03/share"]: return "[ E ] 坐下吃" if path.ends_with("gather") else "[ E ] 接着吃"
 		if path=="D3-03/pack": return "[ E ] 接过披萨盒"
@@ -1122,7 +1122,10 @@ func transact(id: int,action: String,value: String,station: String):
 	if action=="five_archive": underground.request(id,value); return
 	if action=="five_well_lift": underground.lift.request(id,value); return
 	if action=="five_well_repair": underground.repair.request(id,value); return
-	if action=="five_well_aid": underground.aid.request(id,value); return
+	if action=="five_well_aid":
+		if value=="phone_on": underground.aid.start_from_phone(id,station)
+		else: underground.aid.request(id,value)
+		return
 	if action==Fare.ACTION:
 		if station==Fare.KEY and value=="take" and is_instance_valid(preparation.boarding.ferry): preparation.boarding.ferry.take(self,id)
 		return

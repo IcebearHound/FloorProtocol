@@ -22,9 +22,9 @@ static func active(chapter) -> bool:
 
 static func note(f: Dictionary) -> String:
 	var s=f.world.get("underground",{})
-	if s.get("metro_latched",false): return "闸门修好了。带拓印回屋等通知。"
-	if s.get("metro_power",false): return "已经通电。等指针回位，再摇紧红轮。"
-	return "通往车站的地铁闸断电了。备用开关在侧院井底。"
+	if s.get("metro_latched",false): return "铁门修好了。带拓印回屋等通知。"
+	if s.get("metro_power",false): return "等小窗显示「到位」，再转红轮锁门。"
+	return "通往车站的铁门断电了。备用电源在侧院井底。"
 
 static func points(chapter,lower: bool) -> Array:
 	if not active(chapter): return []
@@ -37,13 +37,13 @@ static func points(chapter,lower: bool) -> Array:
 	var well=chapter.map.to_local(chapter.ORIGIN+u.well.CENTER)
 	if lower:
 		var gate=chapter.map.to_local(u.gates.metro.global_position)
-		var text="地铁闸 · 已修好" if ready else "地铁闸 · 待锁紧" if power else "地铁闸 · 断电不通"
+		var text="车站铁门 · 已修好" if ready else "车站铁门 · 待锁紧" if power else "车站铁门 · 断电不通"
 		return [
 			{"at":Vector2(gate.x,gate.z),"label":text,"color":SKY if ready else AMBER},
 			{"at":Vector2(well.x,well.z),"label":"检修台 · 取拓印" if ready and not f.done.has("rubbing") else "检修井底" if ready else "井底 · 备用电源","color":SKY}]
 	var eye=chapter.map.to_local(chapter.targets.five_bypass_indicator.global_position)
 	var home=chapter.map.to_local(chapter.targets.home_door.global_position)
-	var inside="屋内 · 看井口" if f.done.has("cage") else "屋内 · 送工具" if not f.items.get("fixed_alarm",false) else "屋内 · 喇叭和导索"
+	var inside="卫生间 · 看井口" if f.done.has("cage") else "卫生间 · 送工具"
 	return [
 		{"at":Vector2(well.x,well.z),"label":"侧院井口 · 返回" if ready else "侧院井口 · 下井接电" if not power else "侧院井口 · 井下作业","color":BLUE if ready else RUST},
 		{"at":Vector2(home.x,home.z) if ready else Vector2(eye.x,eye.z),"label":"回屋等广播" if ready else inside,"color":RUST if ready else BLUE}]

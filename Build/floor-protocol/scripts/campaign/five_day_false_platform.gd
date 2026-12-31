@@ -339,7 +339,7 @@ func restore_position(pos: Vector3,fallback: Vector3) -> Vector3:
 func guard(task: String,id: int) -> String:
 	var f=c.model.data.five_day
 	if task=="descend":
-		if not w.underground.state().get("metro_power",false): return "检修旁路尚未恢复，地下通路不能使用。"
+		if not w.underground.state().get("metro_power",false): return "通往车站的铁门还没电，先别下去。"
 		if not c.Layout.in_bathroom(c,c.game.players[id].global_position): return "请在原卫生间活地板旁操作。"
 	if task=="inspect":
 		if float(state().get("seen",{}).get(c.member_tokens.get(id,""),0))<3: return "别过白线。停下，看看核验区里的人。"
@@ -347,7 +347,7 @@ func guard(task: String,id: int) -> String:
 		if not state().get("danger",{}).is_empty(): return "仍有队员在危险区。请先撤回；已有队员遇难时请由全队选择统一重试。"
 		for p in c.game.players.values():
 			if p.downed or p.traversing or not c.Layout.in_bathroom(c,p.global_position): return "通路仍可返回。请让全队沿原路爬回卫生间，再关好活地板。"
-		if float(w.underground.state().gates.metro)>.01: return "请由最后一位队员在下方关好地铁方向分隔闸，再沿干式支路回到卫生间。"
+		if float(w.underground.state().gates.metro)>.01: return "最后一人关好通往车站的铁门，再沿原路回卫生间。"
 	if task=="cross": return "轨道上没有列车，核验岗也没人。沿来路还能返回。"
 	return ""
 
@@ -366,7 +366,7 @@ func effect(task: String,who: Dictionary):
 				row.position=[at.x,at.y,at.z]
 		state().opened=true
 		var opening="黄环横杆已放回箱边。" if c.model.data.five_day.branches.get("extra_bar",false) else "盖板打开了。"
-		c.send_message(int(who.id),opening+"对准梯口按 E，按住 S 下行，W 返回。地铁分隔闸用 E 开关。")
+		c.send_message(int(who.id),opening+"对准梯口按 E，按住 S 下行，W 返回。通往车站的铁门用 E 开关。")
 	elif task=="back":
 		state().returned=true; state().opened=false
 		# The authoritative input can precede the next rendered frame
@@ -452,7 +452,7 @@ func gate_request(id: int,key: String):
 	if not active(c.model.data) or not state().get("opened",false) or key not in ["five_gate_metro_near","five_gate_metro_far"] or w.request_context(id,key).is_empty(): return
 	if not w.underground.state().metro_power: return
 	state().gate_goal=0.0 if float(state().gate_goal)>.5 else 1.0; w.commit()
-	c.send_message(id,"地铁方向分隔闸正在开启，市政侧隔离栅未改变。" if state().gate_goal>.5 else "地铁方向分隔闸正在落下，最后一位队员返回前请确认合实。")
+	c.send_message(id,"通往车站的铁门正在打开。排水道的栅栏没动。" if state().gate_goal>.5 else "通往车站的铁门正在落下。等它合严再走。")
 
 func tick(delta: float):
 	if not active(c.model.data) or state().is_empty(): return
@@ -502,7 +502,7 @@ func tick(delta: float):
 		# Caught or disconnected identities never donate or erase their danger.
 		if not group_sealed and row.phase in ["warning","chase"] and not p.downed and not p.hidden and not p.traversing and Space.legacy(c,"B10",p.global_position-c.ORIGIN).x<LINE-.3:
 			s.danger.erase(token); s.votes.clear()
-			c.send_message(int(id),"退回白线外了。沿原路回卫生间，最后一人过闸后关好分隔闸。")
+			c.send_message(int(id),"退回白线外了。沿原路回卫生间，最后一人过门后关好铁门。")
 			continue
 		row.elapsed=minf(CHASE+WARNING,float(row.elapsed)+dt)
 		if row.phase=="warning" and row.elapsed>=WARNING: row.phase="chase"; row.elapsed=0.0

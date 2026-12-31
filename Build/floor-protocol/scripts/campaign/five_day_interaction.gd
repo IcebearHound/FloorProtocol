@@ -165,7 +165,7 @@ func hint(key: String) -> String:
 		if Workflow.inspection_seconds(w.c.public,str(task.id))>0: return "靠近并看清门框" if event=="D3-05" else "靠近检查木板 · 没破就不用修"
 		if event=="D4-04" and str(task.id).begins_with("sweep_"): return examine("按住细看")
 		if name=="D5-03/plate": return examine("按住看铭牌")
-		if name=="D5-03/mark": return "红针回到绿线了吗？"
+		if name=="D5-03/mark": return w.Rules.action_words(w.c.public,task)
 		if name=="D3-02/label": return examine("按住看签收牌")
 		if name=="D1-05/bag":
 			var player=w.c.game.local_player

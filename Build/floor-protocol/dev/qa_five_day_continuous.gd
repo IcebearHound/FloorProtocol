@@ -3501,7 +3501,7 @@ func fifth_day_blueprint_route():
 		else:
 			if not await phone_app("记录与核验"): return
 			if not await actual_button("回拨与资料"): return
-			if not await actual_button("旧检修图纸 · 两道独立闸门"): return
+			if not await actual_button("旧检修图纸 · 车站和排水道"): return
 			await step(5*60+10)
 			if not check(c.modal_key=="five_archive" and float(c.five_day.underground.state().route_read.get(c.member_tokens.get(1,""),0))>=5,"actual original blueprint read through independently maintained archive session"): return
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
@@ -3546,7 +3546,7 @@ func fifth_day_well_route():
 		if c.residential_space.inside_home(c,p.global_position):
 			if not await phone_app("记录与核验"): return
 			if not await actual_button("回拨与资料"): return
-			if not await actual_button("旧检修图纸 · 两道独立闸门"): return
+			if not await actual_button("旧检修图纸 · 车站和排水道"): return
 			if not check(c.modal_key=="five_archive","actual acquired blueprint can be reviewed before leaving the house"): return
 			await capture_endpoint("service-route-blueprint")
 			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)

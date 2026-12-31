@@ -194,6 +194,10 @@ func fifth_day_traces():
 	f.done.module=true
 	f.world.well_repair={"call_sent":false}
 	check("上来吧" not in leaf(m.data,"D5-03").body and "上来吧" not in Brief.story(f)[1],"the bypass module cannot speak before the call")
+	check("黄把手" in Rules.action_words(m.data,{"id":"mark"}),"look at the actual gauge beside the handle")
+	f.world.well_repair.return_age=3.
+	check("不用按键" in Rules.action_words(m.data,{"id":"mark"}),"hold gaze, not E, once the flag changes")
+	check(Rules.procedural_history({"speaker":"接通检修井旁路","text":"手摇完成末段闭锁"}),"pre-rename task receipts are not dialogue")
 	f.world.well_repair.call_sent=true
 	check("上来吧" in leaf(m.data,"D5-03").body and "没锁" in Brief.story(f)[1],"the call contradicts the unfinished latch")
 	Rules.enter(m,"D5-06")

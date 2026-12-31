@@ -74,7 +74,7 @@ func _draw():
 	draw_colored_polygon(PackedVector2Array([at+Vector2(-9,-4),at+Vector2(-4,-4),at+Vector2(2,-10),at+Vector2(2,10),at+Vector2(-4,4),at+Vector2(-9,4)]),tint)
 	if sounding:
 		for r in [7.,12.]: draw_arc(at,r,-.8,.8,10,tint,1.8,true)
-	draw_string(Ink.BODY,Vector2(54,152),"外放中" if sounding else "已静音",HORIZONTAL_ALIGNMENT_LEFT,-1,17,tint)
+	draw_string(Ink.BODY,Vector2(54,152),"外墙喇叭响着" if sounding else "外墙喇叭静音",HORIZONTAL_ALIGNMENT_LEFT,-1,17,tint)
 	draw_string(Ink.INDEX,Vector2(right-67,153),"%d%%"%charge,HORIZONTAL_ALIGNMENT_RIGHT,67,18,AMBER if charge<=15 else tint)
 
 func draw_lens():

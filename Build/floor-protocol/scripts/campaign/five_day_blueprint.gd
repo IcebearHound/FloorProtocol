@@ -13,13 +13,13 @@ const LINE=Color("afd3d9")
 const DARK=Color("142934")
 const GOLD=Color("ffd07b")
 const RUST=Color("fb915f")
-const SECTIONS=["去地铁","检修井","工具箱","闭锁","活地板"]
+const SECTIONS=["去地铁","检修井","工具箱","两道门","活地板"]
 const SYMBOLS=["metro","ladder","tools","lock","hatch"]
 const NOTES=[
-	"从活地板向东，岔口左转。穿过地铁闸，沿井边步道去核验区。",
-	"沿车库西墙去侧院。梯笼只装得下一人；备用开关在井底，屋里接不了电。",
-	"在屋内开外墙喇叭，再用导索送箱。下井的人走近工具箱就能接住，不用绕路。",
-	"井下铭牌要对上维护段。装模块，等拨杆回位再摇紧。地铁闸和市政栅各锁各的。",
+	"从卫生间活地板下去，向东走到岔口。左转穿过铁门去地铁站，右转是排水道。",
+	"沿车库西墙去侧院。梯笼只装得下一人，只有井底能给车站铁门接上备用电源。",
+	"用手机开外墙喇叭，再到卫生间指示窗送箱。下井的人路过就能接住。",
+	"井底的红轮只锁通往车站的铁门。另一边的铁栅栏由接应人员控制，封的是排水道。",
 	"站在卫生间门口看，马桶旁有两处固定点。靠墙的旧锁座也得试。"
 ]
 const PINS=[Vector2(847,126),Vector2(54,126),Vector2(269,126),Vector2(654,377),Vector2(260,342)]
@@ -100,10 +100,10 @@ func update_note():
 	if selected==4 and 2 in locks: note.text="03 的锁座锈穿了。先用横杆顶住，合上盖板后还得补上最后的锁销。"
 	if selected!=0: return
 	if not power:
-		note.text="从卫生间下去，得过地铁闸才能到车站。闸门没电，打不开。\n先派一人去侧院井底接电。屋里能开喇叭、送工具。"
-	elif not latched: note.text="电通了，闸门还不能用。等井底的指针回位，摇紧红轮。"
+		note.text="从活地板下去，向东走。左边通车站的铁门断了电，升不起来。右边是排水道。\n派一人去侧院井底接电。手机能开外墙喇叭，卫生间指示窗能送工具。"
+	elif not latched: note.text="电通了。等黄把手旁的小窗显示「到位」，再转红轮把门摇到底。\n门锁紧了，撤离时才能从屋里开。"
 	elif chapter.public.five_day.event in ["D5-03","D5-04"]:
-		note.text="地铁闸修好了，先带拓印回屋。等正式通知再撤离。市政隔离栅仍是另一条线。"
+		note.text="通往车站的铁门修好了，带拓印回屋等接应通知。排水道那边的栅栏还开着。"
 
 func _process(_delta):
 	if not is_instance_valid(chapter) or not is_visible_in_tree(): return
@@ -161,7 +161,7 @@ func backing():
 	for i in 2:
 		var x=708+171*i
 		draw_rect(Rect2(x,43,160,45),LINE,false,1.)
-		ink(Vector2(x+10,72),"维护段" if i==0 else "旁路件",17)
+		ink(Vector2(x+10,72),"维护段" if i==0 else "电源模块",17)
 		ink(Vector2(x+82,76),section if i==0 else module,26,PAPER,Ink.INDEX)
 
 func diagram():
@@ -172,14 +172,14 @@ func diagram():
 	draw_dashed_line(Vector2(585,425),Vector2(975,425),LINE,1.6,7.)
 	# Gates are independent, with a separate isolation path to the south.
 	ink(Vector2(607,306),"交汇口",19)
-	ink(Vector2(313,274),"干 式 支 路    →    东",19)
+	ink(Vector2(313,274),"检 修 道    →    东",19)
 	ink(Vector2(219,197),"导索",17)
-	ink(Vector2(630,156),"地铁分隔闸",20,PAPER)
+	ink(Vector2(630,156),"通往车站的铁门",20,PAPER)
 	ink(Vector2(621,265),"已修好" if latched else "待锁紧" if power else "断电 · 不通",18,LINE if latched else RUST)
 	ink(Vector2(793,250),"井边步道  →  核验区",19,PAPER)
-	ink(Vector2(625,359),"市政隔离栅",19)
-	ink(Vector2(829,402),"排水检修步道",18)
-	ink(Vector2(618,466),"市政侧单独隔离",18,RUST)
+	ink(Vector2(625,359),"排水道铁栅栏",19)
+	ink(Vector2(829,402),"市政排水道",18)
+	ink(Vector2(618,466),"两边分开上锁",18,RUST)
 	draw_line(Vector2(685,165),Vector2(685,192),LINE,1.3)
 	# Stop the live trace at the fault. The faint remainder is the
 	# promised evacuation route, never an invitation to descend yet.
@@ -215,9 +215,9 @@ func diagram():
 	if progress>=1:
 		ink(Vector2(835,477),"✓  路线已描好",21,GOLD)
 	elif tracing:
-		ink(Vector2(831,477),"再点出口",20,GOLD)
+		ink(Vector2(831,477),"再点「1 去地铁」",20,GOLD)
 	else:
-		ink(Vector2(807,477),"先点入口，再点出口",20,GOLD)
+		ink(Vector2(807,477),"先点「5 活地板」",20,GOLD)
 
 func _draw():
 	if tabs.is_empty(): return

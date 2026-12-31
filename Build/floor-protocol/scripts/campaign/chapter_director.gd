@@ -2977,7 +2977,8 @@ func direct_goal() -> String:
 		if public.five_day.event=="D5-02":
 			var f=public.five_day
 			if not f.done.has("folder") and five_day.underground.drawer_ready(): return "拿走蓝色文件夹"
-			if f.done.has("indicator") and not f.done.has("route") and not five_day.underground.knows_route(): return "在活地板旁展开蓝图"
+			if f.done.has("indicator") and not f.done.has("route"):
+				return "对准卫生间盖板，按 E 核对入口" if five_day.underground.knows_route() else "对准盖板按 R，沿图找去车站的路"
 			if f.done.has("route") and f.world.has("underground"):
 				var left=3-f.world.underground.locks.size()
 				return "再试一处锁扣" if left==1 else "确认锁扣" if left==0 else "试试地板上的锁扣  ·  %s / 3"%(3-left)

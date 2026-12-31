@@ -57,7 +57,7 @@ func setup_base(world):
 		area.collision_layer=0
 	var at=entry.get_meta("shaft_center")
 	w.anchor("five_hatch","一楼卫生间 · 原木活地板门",at+Vector3(-.30,.15,.32),entry.get_meta("surface_position"))
-	w.anchor("five_bypass_indicator","地铁闸指示窗",Space.point(c,"A02",Vector3(-10.97,1.82,-29.2)),Space.point(c,"A02",Vector3(-11.7,.57,-29.2)))
+	w.anchor("five_bypass_indicator","车站铁门指示窗",Space.point(c,"A02",Vector3(-10.97,1.82,-29.2)),Space.point(c,"A02",Vector3(-11.7,.57,-29.2)))
 	setup_hatch_fittings(entry)
 	fittings=preload("res://scripts/campaign/survey_fittings.gd").new()
 	props.add_child(fittings); fittings.build(self,cabinet)
@@ -120,7 +120,7 @@ func build_gate(key: String,z: float):
 	gate_labels[key]=preload("res://scripts/campaign/scene_wayfinding.gd").passage(props,lintel,width,key=="metro")
 	for side in [-1,1]:
 		var name="five_gate_"+key+("_near" if side==1 else "_far")
-		w.anchor(name,"地铁方向闸门" if key=="metro" else "市政方向隔离栅",Vector3(x-.8,-8.9 if Space.active(c) else FLOOR+2.0,z+side*.25),Vector3(x-.8,-10.0 if Space.active(c) else -9.305532,z+side*1.1))
+		w.anchor(name,"通往车站的铁门" if key=="metro" else "排水道铁栅栏",Vector3(x-.8,-8.9 if Space.active(c) else FLOOR+2.0,z+side*.25),Vector3(x-.8,-10.0 if Space.active(c) else -9.305532,z+side*1.1))
 
 func initialize():
 	var f=c.model.data.five_day
@@ -189,7 +189,7 @@ func field_hint(key: String) -> String:
 	if f.event!="D5-02": return ""
 	if key=="five_bypass_indicator":
 		if not f.done.has("folder"): return ""
-		return "[ R ] 展开蓝图" if f.done.has("indicator") else "看清指示窗"
+		return "[ R ] 展开蓝图" if f.done.has("indicator") else "看看墙上两格小窗写着什么"
 	if key=="five_hatch" and f.done.has("indicator"):
 		if f.done.has("route"): return "[ E ] 确认锁扣"
 		return "[ E ] 对照入口   [ R ] 蓝图" if knows_route() else "[ E ] 对照蓝图"
@@ -281,10 +281,10 @@ func guard(task: String,id: int) -> String:
 	if task=="folder":
 		if not drawer_ready(): return "拉开下层抽屉。"
 		if not c.Reach.accessible(c.game.players[id],c.targets[CABINET],2.): return "靠近抽屉。"
-	if task=="indicator" and (s.metro_power or not is_instance_valid(gates.get("metro"))): return "请核对实际地铁闸门及屋内失电指示。"
+	if task=="indicator" and (s.metro_power or not is_instance_valid(gates.get("metro"))): return "看看墙上的指示窗，确认车站铁门有没有电。"
 	if task=="route":
 		var token=c.member_tokens.get(id,"")
-		if token not in s.get("traced",[]) and float(s.route_read.get(token,0))<5: return "在蓝图上标出入口和出口。"
+		if token not in s.get("traced",[]) and float(s.route_read.get(token,0))<5: return "展开蓝图，先点「5 活地板」，再点「1 去地铁」。"
 	if task=="lock" and s.locks.size()<3: return "还有没试过的锁扣。"
 	return ""
 
@@ -321,8 +321,8 @@ func access_reason(key: String) -> String:
 	if not key.ends_with("_down"): return ""
 	if key!=DESCENT: return "当前地下检修通道尚未开放；请按已核实的检修任务使用指定入口。"
 	if hatch_open(c.model.data.five_day): return ""
-	if c.model.data.five_day.event=="E-01": return "先通过清晨正式广播、净空观察和双闸核验。"
-	return "活地板暂时闭锁。先检查原图和固定点，等候独立撤离核验。"
+	if c.model.data.five_day.event=="E-01": return "听清晨的广播，再看铁门和栅栏是否都关好了。"
+	return "这块盖板先别开。检查好锁扣，等接应通知。"
 
 func visuals():
 	# The original ladder's surface approach is in the hall. Once the team

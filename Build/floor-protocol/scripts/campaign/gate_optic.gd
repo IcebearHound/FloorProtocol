@@ -15,7 +15,7 @@ var cleared=false
 func attach(camera: Camera3D,side: String):
 	lens=camera
 	number=1 if side=="municipal" else 2
-	title="市政隔离栅" if number==1 else "地铁分隔闸"
+	title="排水道栅栏" if number==1 else "车站铁门"
 	accessibility_name=title+" · 切换放大"
 	flat=true
 	mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND

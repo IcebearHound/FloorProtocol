@@ -149,8 +149,8 @@ func monitor():
 			draw_line(Vector2(264,202),Vector2(324,202),ORANGE,3.)
 			draw_line(Vector2(460,202),Vector2(520,202),ORANGE,3.)
 			draw_line(Vector2(340,199),Vector2(427,168),ORANGE,4.,true)
-			center_notice(330,"地铁闸断电，地下这条路到不了车站。",25,ORANGE)
-			var next="先开外墙喇叭引开伪人，再把工具箱送到井口。"
+			center_notice(330,"铁门断电卡住了，去不了车站。",25,ORANGE)
+			var next="用手机或按 1 开外墙喇叭，再按 3 把工具箱送到井口。"
 			if mode=="taken": next="工具箱已接走。井底接通备用电源后，监控会恢复。"
 			elif jam: next="导索卡住了。经过工具箱时，靠近就能接住。"
 			elif mode in ["outbound","at_well"]: next="只派一人沿车库西墙下井接电。经过箱子就能接住。"
@@ -160,7 +160,7 @@ func monitor():
 			for i in 16: box(265+i*16,306,12,9,MINT if i<warmup*16 else HULL)
 	box(57,507,211,50,DARK)
 	light(84,532,MINT if latched else RED)
-	ink(109,540,"闸门已锁紧" if latched else "闸门未锁紧",24,MINT if latched else RED)
+	ink(109,540,"车站铁门已锁" if latched else "车站铁门未锁",24,MINT if latched else RED)
 	draw_set_transform(Vector2(319,516),-.028)
 	box(0,0,213,43,Color("d2c69e"))
 	for x in [7,192]: box(x,4,13,35,Color("ab9b72"))

@@ -35,7 +35,7 @@ const STORY_DESCRIPTIONS={
 	"strap":"备用固定带。已收入背包，可按 B 查看或拿出；与帆布、线路模块分别收纳。",
 	"alley_module":"备用线路模块。前往后巷后，先完成断路检查，再拿在手里对准配电箱按住 E 更换。",
 	"repair_stock":"每扇门用一组。看清门框后对准标记按住 E，配件会从包里取出。合严后听见一声咔哒，锁就扣上了。",
-	"well_bypass":"按图纸和铭牌上的 BP 编号选模块。拿起模块，对准插座按住 E 装好。等红针回到原位，再转动红轮锁紧地铁闸。",
+	"well_bypass":"按铭牌上的 BP 编号选电源模块。对准插座按住 E 装好。看着黄把手旁的小窗，等它显示「到位」，再转红轮锁门。",
 	"well_toolbox":"沿绳索送到井口的工具箱。检修后把它带回一楼卫生间，对准储备箱按 E 存放。清晨撤离时还要带上它。",
 	"evac_toolbox":"从检修井带回的工具箱。按 G 放下，空手时按 E 接手。带伤独自过浅水桥时，蹲下靠近栏杆，按左键扶栏慢行。",
 	"hatch_brace":"拿起横杆，对准卫生间地板盖板按住 E 加固。要用一组维修材料，还得留一组装锁销。也可以不装，直接集合。",
@@ -486,7 +486,7 @@ func build():
 		var lines=VBoxContainer.new(); lines.size_flags_vertical=Control.SIZE_SHRINK_CENTER; lines.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(lines)
 		var title=receipt_type(row_title(entry),22)
 		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; lines.add_child(title)
-		if str(entry.key)=="well_bypass": lines.add_child(receipt_type("对照原图与铭牌核对 BP 编号。",16,Registry.MUTED))
+		if str(entry.key)=="well_bypass": lines.add_child(receipt_type("核对铭牌上的 BP 编号。",16,Registry.MUTED))
 	else:
 		stack=grouped_receipt(rows)
 	add_receipt_actions(stack)

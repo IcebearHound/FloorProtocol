@@ -63,6 +63,8 @@ func close_door(name: String) -> bool:
 	return await super.close_door(name)
 
 func phone_monitor() -> bool:
+	if OS.get_environment("FLOOR_PROTOCOL_ROOM_PHONE")=="1":
+		return check(c.modal_key=="handbook" and c.handbook.page=="monitor","the handset stays on the live view after starting the speaker")
 	if c.aim()=="five_refuge_garage":
 		await seal_check("garage")
 		print("GARAGE_LINK ",c.phone_power.household_link()," mains=",c.phone_power.mains(c.public)," wifi=",c.phone_power.wifi_connected()," garage=",c.five_day.preparation.boarding.garage_bounds.has_point(p.global_position))
@@ -97,7 +99,20 @@ func monitor_channel(camera: String) -> bool:
 
 func refuge_alarm() -> bool:
 	if c.aim()=="five_refuge_garage": await seal_check("garage")
-	return await super.refuge_alarm()
+	if OS.get_environment("FLOOR_PROTOCOL_ROOM_PHONE")!="1": return await super.refuge_alarm()
+	if not check(not c.Reach.accessible(p,c.targets.five_fixed_alarm) and c.phone_power.household_link() and not c.phone_power.wifi_online(),"operate from the garage on backup Wi-Fi, out of reach of the indoor alarm"): return false
+	if not check(c.handbook.destination().is_empty() and "外墙喇叭" in c.goal_text(),"no compass detour to the indoor panel"): return false
+	c.request("five_well_aid","phone_on","D5-03"); await step(3)
+	if not check(not c.public.five_day.world.well_aid.alarm_on,"late shaft command cannot start a different encounter"): return false
+	key(KEY_TAB); key(KEY_TAB,false); await step(4)
+	if not await ready_phone(): return false
+	if not check(c.modal_key=="handbook" and c.handbook.page=="monitor" and c.channel in ["entry","yard"] and is_instance_valid(c.switchboard.speaker) and c.switchboard.speaker.is_visible_in_tree(),"Tab opens a live entrance with a speaker control"): return false
+	await capture_endpoint("garage-phone")
+	key(KEY_E); key(KEY_E,false); await step(5)
+	var world=c.public.five_day.world
+	if not check(world.well_aid.alarm_on and not world.preparation.alarm_on and not c.switchboard.speaker.visible,"E starts only the exterior output"): return false
+	c.request("five_well_aid","phone_on","D5-04"); await step(3)
+	return check(c.public.five_day.world.well_aid.alarm_on and not c.public.five_day.done.has("delay"),"duplicate start neither toggles the siren nor certifies the live view")
 
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	match task_id:

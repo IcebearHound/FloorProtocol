@@ -88,11 +88,11 @@ static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
 				return pair("它还记得",["喜门 · 红绸","我照着她的样子行礼。"],["戏门 · 剪线以前","我站直了，影子还在行礼。"],"在喜门前，是我学她。","D2-04")
 		"D5-02":
 			if facts.has("five_blueprint") and facts.has("five_bypass_indicator") and (d.has("route") or not active):
-				return pair("另一条线",["蓝图 · 地铁方向","分隔闸，旁路失电。"],["蓝图 · 市政方向","隔离栅，另一路。"],"锁上地铁闸，挡得住哪边？")
+				return pair("岔路",["蓝图 · 去地铁站","铁门断电，升不起来。"],["蓝图 · 去排水道","另有一道铁栅栏。"],"锁住车站那边，排水道呢？")
 		"D5-03":
 			if facts.has("five_blueprint") and facts.has("five_plate") and codes.has("section"):
 				var plate="维护段　"+str(codes.section)
-				return pair("井下的路标",["车库红柜 · 原图",plate],["分隔闸旁 · 铭牌拓印",plate],"黑里摸路，手里总算有个准数。","D5-02")
+				return pair("井下的路标",["车库红柜 · 原图",plate],["井底红轮旁 · 铭牌拓印",plate],"黑里摸路，手里总算有个准数。","D5-02")
 		"D5-05":
 			if not facts.has("five_wire_notice"): return {}
 			if facts.has("five_correction") and not active and "D1-02" in history and facts.has("five_aunt_sms"):
@@ -106,7 +106,7 @@ static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
 		"D5-06":
 			if facts.has("five_blueprint") and "D5-02" in history:
 				var held=b.get("extra_bar",false)
-				return pair("先动的那一角",["白天 · 三号锁座","扳一下，掉了一手锈。"],["夜里 · 盖板下沿","黄环横杆替锁座撑了一阵。" if held else "盖板从旧锁座那头翘起来。"],"那条市政支路，没经过地铁闸。","D5-02")
+				return pair("先动的那一角",["白天 · 三号锁座","扳一下，掉了一手锈。"],["夜里 · 盖板下沿","黄环横杆替锁座撑了一阵。" if held else "盖板从旧锁座那头翘起来。"],"从排水道进来，不经过车站铁门。","D5-02")
 		"D5-07":
 			if facts.has("five_injury_record") and "D3-02" in history:
 				var minute=int(f.get("injury",{}).get("time",-1))

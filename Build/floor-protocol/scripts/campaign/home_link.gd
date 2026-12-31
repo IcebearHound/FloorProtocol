@@ -64,7 +64,14 @@ static func readout(chapter) -> Dictionary:
 		var status="响铃中" if prep.get("alarm_on",false) else "没电了" if level<=0 else "待机" if prep.get("alarm_tested",false) else "待测试"
 		var mode="locate" if chapter.targets.has("five_fixed_alarm") else ""
 		var blocked=""
-		if Flow.Shift.remote_alarm(f):
+		if f.get("event","") in ["D5-03","D5-04"]:
+			if f.world.get("well_aid",{}).get("alarm_on",false):
+				status="外墙喇叭响着"
+				mode="monitor" if connected and not cameras.is_empty() and view.get("flags",{}).get("terminal_unlocked",false) else ""
+			elif connected and preload("res://scripts/campaign/five_day_well_aid.gd").can_start(f):
+				mode="outside"
+				status="外墙喇叭待机"
+		elif Flow.Shift.remote_alarm(f):
 			mode="monitor"
 			if Flow.Shift.alarm_shortcut(f) and not bot.get("destroyed",false):
 				mode="start"
@@ -109,7 +116,10 @@ func setup(handset):
 		device("spiderbot","SpiderBot",view.bot[0],view.bot[1],"查看设备",phone.open.bind("spiderbot"))
 	if not view.alarm.is_empty():
 		var alarm=view.alarm
-		if alarm.mode=="start":
+		if alarm.mode=="outside":
+			device("fixed_alarm","一楼警报器",alarm.status,alarm.level,"开外墙喇叭",
+				c.request.bind("five_well_aid","phone_on",c.public.five_day.event),"HomeSpeakerStart")
+		elif alarm.mode=="start":
 			device("fixed_alarm","独立警报器",alarm.status,alarm.level,"开启固定警报",
 				c.request.bind("five_lure","alarm_on","handbook"),"HomeAlarmStart",alarm.blocked)
 		else:

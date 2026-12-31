@@ -2154,7 +2154,7 @@
         {
           "id": "cache",
           "station": "bath_storage",
-          "title": "回储备柜清点夜里用掉的物资",
+          "title": "清点储备，取出前门插销和车库横杆",
           "needs": [
             "repair"
           ],
@@ -2174,7 +2174,7 @@
         {
           "id": "rest",
           "station": "bed",
-          "title": "安全修复结束，继续休息",
+          "title": "装好两件门挡，回卧室休息",
           "needs": [
             "cache",
             "seventh"
@@ -2224,7 +2224,7 @@
         {
           "id": "folder",
           "station": "blue_folder",
-          "title": "从一楼柜子下层取出旧检修图纸",
+          "title": "从车库红柜的下层抽屉里拿蓝图",
           "needs": [],
           "required": true,
           "mode": "interact"
@@ -2232,7 +2232,7 @@
         {
           "id": "indicator",
           "station": "bypass_indicator",
-          "title": "查看机械失电指示窗",
+          "title": "看一楼卫生间墙上的指示窗",
           "needs": [
             "folder"
           ],
@@ -2242,7 +2242,7 @@
         {
           "id": "route",
           "station": "hatch",
-          "title": "沿图核对活地板、干支路、两道不同闸门",
+          "title": "对照蓝图，找到活地板下通往车站的路",
           "needs": [
             "indicator"
           ],
@@ -2252,7 +2252,7 @@
         {
           "id": "lock",
           "station": "hatch",
-          "title": "检查三点固定与腐蚀旧锁座",
+          "title": "逐一试试活地板上的三处锁扣",
           "needs": [
             "route"
           ],
@@ -2267,12 +2267,12 @@
       "id": "D5-03",
       "day": 5,
       "minute": 720,
-      "title": "修好撤离路上的地铁闸",
+      "title": "修好通往车站的铁门",
       "tasks": [
         {
           "id": "cage",
           "station": "service_well",
-          "title": "地铁闸断电，地下去不了车站。派一人去侧院井底接电",
+          "title": "铁门断电，去不了车站。派一人到侧院井底接电",
           "needs": [],
           "required": true,
           "mode": "interact"
@@ -2280,7 +2280,7 @@
         {
           "id": "plate",
           "station": "well_plate",
-          "title": "核对实体铭牌上的维护区段号",
+          "title": "看清检修台铭牌上的编号",
           "needs": [
             "cage"
           ],
@@ -2290,7 +2290,7 @@
         {
           "id": "module",
           "station": "well_module",
-          "title": "插入与图纸对应的低压旁路模块",
+          "title": "按 BP 编号装好备用电源模块",
           "needs": [
             "plate"
           ],
@@ -2301,7 +2301,7 @@
         {
           "id": "mark",
           "station": "well_mark",
-          "title": "观察机械回位标记；近场呼叫来源不明",
+          "title": "看着黄把手旁的小窗，等它显示「到位」",
           "needs": [
             "module"
           ],
@@ -2311,7 +2311,7 @@
         {
           "id": "crank",
           "station": "well_crank",
-          "title": "转紧红轮，让闸门在撤离时能正常开合",
+          "title": "转动红轮，锁住通往车站的铁门",
           "needs": [
             "mark"
           ],
@@ -2322,7 +2322,7 @@
         {
           "id": "rubbing",
           "station": "well_rubbing",
-          "title": "带走实体区段铭牌拓印",
+          "title": "拿走红轮旁的铭牌拓印",
           "needs": [
             "crank"
           ],
@@ -2332,7 +2332,7 @@
         {
           "id": "return",
           "station": "home_door",
-          "title": "先看井口，带拓印回屋等正式撤离通知",
+          "title": "先看井口，带拓印回家关好前门，等接应通知",
           "needs": [
             "rubbing"
           ],
@@ -2352,7 +2352,7 @@
         {
           "id": "delay",
           "station": "fixed_alarm",
-          "title": "利用已测试的警报与可复位门挡延缓靠近",
+          "title": "顶住前门和卷帘门，用外墙喇叭引开门外的人",
           "needs": [],
           "required": true,
           "mode": "interact"
@@ -2687,7 +2687,7 @@
         {
           "id": "observe",
           "station": "hatch_observation",
-          "title": "检查双闸，确认通路净空",
+          "title": "确认排水道和车站两边都已封住",
           "needs": [
             "radio"
           ],
@@ -2697,7 +2697,7 @@
         {
           "id": "open",
           "station": "hatch",
-          "title": "带上工具箱，只开地铁闸",
+          "title": "带上工具箱，只开通往车站的铁门",
           "needs": [
             "observe"
           ],

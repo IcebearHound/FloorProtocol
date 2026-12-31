@@ -52,18 +52,18 @@ func install(props: Node3D, bench: Vector3) -> void:
 			bolt("BezelScrew",Vector3(x,y,-.042),Vector3.FORWARD,screw,slot,.004)
 
 	var z := FACE_Z - BODY_CENTER.z - .0035
-	word("ElectricalKey", "旁路",Vector3(.126,VALUE_UP,z),38,.00061,KEY_INK)
+	word("ElectricalKey", "铁门",Vector3(.126,VALUE_UP,z),38,.00061,KEY_INK)
 	word("SightKey", "井口",Vector3(.126,VALUE_DOWN,z),38,.00061,KEY_INK)
 	electrical = word("ElectricalValue","",Vector3(VALUE_LEFT,VALUE_UP,z),VALUE_FONT_SIZE,VALUE_PIXEL_SIZE, INK)
 	sighting = word("SightValue","",Vector3(VALUE_LEFT,VALUE_DOWN,z),VALUE_FONT_SIZE,VALUE_PIXEL_SIZE, INK)
 	update_state({})
 
 func update_state(s: Dictionary) -> void:
-	var lock_text := "失电 · 模块待装"
+	var lock_text := "没电 · 装模块"
 	if s.get("latched",false):
-		lock_text = "闭锁 · 待撤离核验"
+		lock_text = "已锁 · 等通知"
 	elif s.get("inserted",false):
-		lock_text = "有电 · 末段未闭锁"
+		lock_text = "有电 · 未锁"
 	# The camera is delayed. The hard-wired instrument only knows its power.
 	var visible_text := "延时影像可用" if s.get("inserted",false) else "影像离线"
 	write_value(electrical, lock_text)

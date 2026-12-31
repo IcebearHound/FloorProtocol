@@ -98,6 +98,10 @@ func test_catches() -> bool:
 
 func route():
 	u=c.five_day.underground
+	var ref=c.five_day.refuge
+	for door in ref.DOORS:
+		var part=ref.fittings[door]
+		check(part.is_visible_in_tree() and part.state==0 and c.targets[ref.targets[door]].collision_layer==0 and not ref.stopped(ref.DOORS[door]),"the overnight fitting is mounted but does not catch the door or reticle: "+door)
 	if not await test_drawer(): return
 	if not await test_map(): return
 	if not await test_catches(): return

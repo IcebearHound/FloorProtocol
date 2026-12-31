@@ -42,7 +42,7 @@ func late_bulletin():
 		check(Rules.guide_station(f,previous).is_empty() and not m.has_fact("five_correction"),"the old pin retires without inventing a listening receipt")
 		if away:
 			f.world.underground={"gates":{"metro":1.0}}
-			check(Rules.refuge_goal(f)=="back" and "分隔闸" in Rules.objective(m.data) and "没有列车" not in Rules.objective(m.data),"return before inspection without claiming to have seen the tracks")
+			check(Rules.refuge_goal(f)=="back" and "通往车站的铁门" in Rules.objective(m.data) and "没有列车" not in Rules.objective(m.data),"return before inspection without claiming to have seen the tracks")
 			check(not execute(m,"correction").ok and not f.done.has("inspect"),"a new bulletin cannot teleport someone home")
 			f.world.underground.gates.metro=0.
 			check(execute(m,"back").ok,"retreat does not require inspecting the platform")

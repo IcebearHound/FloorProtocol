@@ -25,6 +25,40 @@ func initialize():
 	if f.event not in ["D4-02","D5-01","D5-02","D5-03","D5-04"]: return
 	if state().is_empty(): f.world.well_aid={"alarm_on":false,"toward":false,"waypoint":0}
 	if f.event.begins_with("D5-") and not f.world.actors.has(ACTOR): w.spawn_actor(ACTOR,2,ROUTE[0],"well_wait")
+
+# The PA has one battery and one output, regardless of which control sent
+# the instruction. A remote press is START, never a toggle or a task receipt.
+static func can_start(f: Dictionary) -> bool:
+	if f.get("event","") not in ["D5-03","D5-04"] or f.get("failed",false): return false
+	if f.event=="D5-04" and f.done.has("delay"): return false
+	var yard=f.get("world",{}).get("well_aid",{})
+	return not yard.is_empty() and not yard.alarm_on and f.get("items",{}).get("fixed_alarm",false) and float(f.world.get("preparation",{}).get("alarm_energy",0))>0
+
+func connected(id: int) -> bool:
+	var phone=c.phone_power
+	return phone.carried(id) and phone.level_for(id)>0 and (phone.household_link(id) or phone.online(id))
+
+func phone_step(f: Dictionary) -> Dictionary:
+	if not can_start(f) or not connected(c.game.multiplayer.get_unique_id()): return {}
+	var lens="yard" if f.event=="D5-03" else "entry"
+	var other="entry" if lens=="yard" else "yard"
+	if not c.public.cameras.has(lens) or (not c.Household.camera_online(c.public,lens) and c.public.cameras.has(other) and c.Household.camera_online(c.public,other)):
+		lens=other
+	if not c.public.flags.get("terminal_unlocked",false) or not c.public.cameras.has(lens):
+		return {"key":"","phone":"terminal","title":"Tab 打开家庭，开外墙喇叭"}
+	return {"key":"","phone":"monitor","channel":lens,"title":"Tab 打开监控，E 开外墙喇叭"}
+
+func start_from_phone(id: int,event: String):
+	var f=c.model.data.five_day
+	if f.event!=event or not can_start(f) or not c.active or c.map_kind!="home": return
+	if c.member_tokens.get(id,"").is_empty() or (id!=1 and not c.ready_peers.has(id)): return
+	var p=c.game.players.get(id)
+	if not c.phone_power.can_operate(id) or p.traversing or p.captured or p.lift_riding or p.dev_flying or p.dev_noclip or p.death_until>c.game.state.elapsed: return
+	if not connected(id):
+		c.send_message(id,"手机没连上。可以直接用屋里的开关。")
+		return
+	set_output(id,true)
+
 func request(id: int,action: String):
 	var p=c.game.players.get(id); var f=c.model.data.five_day
 	if f.event not in ["D4-02","D5-03","D5-04"] or state().is_empty() or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return
@@ -43,9 +77,15 @@ func request(id: int,action: String):
 	if f.event=="D5-04" and not c.Reach.accessible(p,c.targets.five_fixed_alarm): return
 	if action=="on":
 		if not f.items.get("fixed_alarm",false) or float(prep.get("alarm_energy",0))<=0: c.send_message(id,"固定警报无可用电量。到屋内警报器旁用一节备用电池更换。"); return
-		prep.alarm_on=false
-	state().alarm_on=action=="on"; w.commit()
-	if f.event=="D5-04": c.send_message(id,"外墙喇叭响了。" if state().alarm_on else "外墙喇叭关了。")
+	set_output(id,action=="on")
+
+func set_output(id: int,enabled: bool):
+	var f=c.model.data.five_day
+	if enabled: f.world.preparation.alarm_on=false
+	state().alarm_on=enabled
+	w.commit()
+	if f.event=="D5-04": c.send_message(id,"外墙喇叭响了，留意门前和侧院。" if enabled else "外墙喇叭关了。")
+
 func panel(key: String) -> bool:
 	if key!="five_fixed_alarm": return false
 	if not c.actions.gathering: preload("res://scripts/campaign/alarm_face.gd").new().open(c)

@@ -38,7 +38,7 @@ func fit(plaque: Node3D):
 		var caption=Label3D.new()
 		caption.name="SectionName" if i==0 else "BypassName"
 		add_child(caption)
-		caption.text="维护段" if i==0 else "旁  路"
+		caption.text="维护段" if i==0 else "模  块"
 		caption.font=section.font
 		caption.position=Vector3(-.064,ROW if i==0 else -ROW,0.)
 		Plate.mark_style(caption,72,.000293)
