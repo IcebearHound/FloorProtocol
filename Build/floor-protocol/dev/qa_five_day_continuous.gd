@@ -4147,22 +4147,35 @@ func dawn_evacuation_route():
 			print("CHEST contact_mm=",1000*gap," bar=",bar.global_position.distance_to(pivot)," cuff_mm=",1000*cuff_gap," eye=",bar.is_visible_in_tree())
 			if not check(cuff_ok and cuff_gap<.003 and trip.case.has_node("Tooling07/Drawbolts") and bar.is_visible_in_tree() and absf(bar.global_position.distance_to(pivot)-.009)<.0006 and gap<.002,"the stencilled case stays on the same original hand with a 9 mm grip and fitted cuff"): return
 			if not check(not c.five_day.underground.tools_line.body.visible and not c.public.five_day.world.reserve.gear.has("well_tools"),"dawn custody exposes only one original tool case"): return
-		if not c.public.five_day.done.has("open"):
+		# "open" records gate clearance, not the descent. A save on the
+		# ladder restores its starting landing, so mount again from upstairs.
+		var gate_pending=not c.public.five_day.done.has("open")
+		if gate_pending or (not c.public.five_day.done.has("steps") and c.Layout.in_bathroom(c,p.global_position)):
 			if not check(c.targets.five_evac_cargo.collision_layer==0 and evacuation.route.carrying(c.public,1),"own carried case leaves the real hatch ray available"): return
-			if not await physical("open"): return
-			await step(185)
+			if gate_pending:
+				if not await physical("open"): return
+				await step(185)
+			elif not await take_out_evac_case(): return
 			if not check(c.public.five_day.world.underground.gates.metro>.99 and c.public.five_day.world.underground.gates.municipal<.01,"controlled metro opening preserves municipal isolation"): return
 			var hatch=c.five_day.hatch_struggle
 			var lid=c.five_day.underground.cover
 			if not check(hatch.rod.position.is_equal_approx(c.targets.five_final_bar.position) and hatch.rod_rack.is_visible_in_tree(),"red bar returned to its socket"): return
 			var shoe=hatch.fittings.pads[0].shoe
-			var shoe_pose=lid.global_transform.affine_inverse()*shoe.global_transform
+			if not check(lid.is_ancestor_of(shoe) and shoe.is_visible_in_tree(),"original pedal is mounted on the wooden hatch"): return
+			# At world x ~2988 m, inverting two world poses loses more than
+			# the local pose epsilon. Compose the real mount chain instead.
+			var shoe_pose=hatch.bar_mesh.relative_transform(shoe,lid)
 			await aim(c.targets.five_hatch); key(KEY_E); key(KEY_E,false); await step(3)
-			if not check(c.access.riders.has(1),"normal E engages actual original bathroom ladder"): return
+			if not check(c.access.riders.has(1) and c.access.riders[1].key==c.five_day.underground.DESCENT and c.access.riders[1].cover==lid,"normal E engages actual original bathroom ladder"): return
 			for frame in 60:
 				if absf(lid.rotation.z)>.25: break
 				await step()
-			if not check(absf(lid.rotation.z)>.25 and (lid.global_transform.affine_inverse()*shoe.global_transform).is_equal_approx(shoe_pose),"pedal rides the opening original leaf"): return
+			if not check(absf(lid.rotation.z)>.25,"original ladder opens its wooden hatch"): return
+			var expected: Transform3D=lid.global_transform*shoe_pose
+			var gap_mm=1000.*shoe.global_position.distance_to(expected.origin)
+			var fixed=lid.is_ancestor_of(shoe) and hatch.bar_mesh.relative_transform(shoe,lid).is_equal_approx(shoe_pose)
+			print("EVAC_HATCH angle=",lid.rotation.z," pedal_gap_mm=",gap_mm," fixed=",fixed)
+			if not check(fixed and shoe.is_visible_in_tree() and shoe.global_basis.is_equal_approx(expected.basis) and gap_mm<1.,"pedal rides the opening original leaf"): return
 			Input.action_press("back")
 			for i in 1500:
 				if not c.access.riders.has(1) or c.failure: break
