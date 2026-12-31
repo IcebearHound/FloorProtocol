@@ -16,6 +16,7 @@ var revive_target=0
 var c
 var game
 var sound
+var samples={}
 var vitals
 var view
 var players={}
@@ -90,6 +91,16 @@ func _initialize():
 	call_deferred("run")
 
 func effect(_key:String,_volume:float,_pitch:float=1.): pass
+func duck_for_cue(_key:String,_duration:float): pass
+
+func check_emitter(source: Node3D,clip: String):
+	if samples.is_empty(): return
+	assert(lens.stage.emitters.has(source))
+	var player: AudioStreamPlayer3D=lens.stage.emitters[source]
+	assert(player.get_parent()==source and player.stream==samples[clip])
+	assert(player.get_world_3d()==lens.eye.get_world_3d() and player.get_world_3d()!=root.world_3d)
+	assert(player.bus==&"SFX" and player.max_db==player.volume_db and player.volume_db<=-8.)
+
 func max_health() -> float: return 100.
 func busy() -> bool: return false
 func rescue_hint(_j,_p) -> String: return ""
@@ -118,6 +129,13 @@ func remote_clocks():
 
 func run():
 	remote_clocks()
+	if "--audio-qa" in OS.get_cmdline_user_args():
+		var palette=preload("res://scripts/sound.gd")
+		palette.ensure_buses()
+		var clips=palette.effects([])
+		for cue in ["other_bed","other_bellows","other_stamp","other_axle","other_sheet","case_clasp","other_ratchet","lung_filament","lung_spit","other_thread","step_scrape","spindle_stop","locker_rattle"]:
+			samples[cue]=load(clips[cue])
+			assert(samples[cue] is AudioStream)
 	lens=Lens.new()
 	root.add_child(lens)
 	lens.install()
@@ -301,6 +319,7 @@ func machinery_views(a: Dictionary,r: Dictionary):
 				assert(deck.moving.position.z>-a.d+4.)
 				r.round_time=Signals.LOOK+Signals.SIREN+.503
 				await shot("ward-trolleys-"+str(i))
+				check_emitter(deck.carts[0],"other_bed")
 				for n in deck.carts.size():
 					assert(absf(deck.carts[n].position.z+Signals.bed_depth(r,n))<.01)
 			r.marks=2; r.round_time=0.
@@ -316,6 +335,7 @@ func machinery_views(a: Dictionary,r: Dictionary):
 			assert(deck.seals[1].visible and not deck.seals[0].visible)
 			r.t=Signals.POUR+Signals.ECHO+.312
 			await shot("kiln-echo")
+			check_emitter(deck.waves[1],"other_bellows")
 			assert(deck.waves[0].visible and deck.waves[1].visible)
 		"claim":
 			a.x=2.12; a.d=10.27; a.yaw=0.; a.pitch=.212; r.marks=1
@@ -330,6 +350,7 @@ func machinery_views(a: Dictionary,r: Dictionary):
 			r.drop_time=Signals.DROP+.081
 			a.pitch=-.16
 			await shot("claim-stamp")
+			check_emitter(deck.moving,"other_stamp")
 			assert(deck.danger.visible and deck.moving.position.y<.09)
 			assert(lens.stage.creature.scale.y<.05)
 		"switch":
@@ -340,9 +361,14 @@ func machinery_views(a: Dictionary,r: Dictionary):
 			r.t=2.*Signals.CROSSING+2.067
 			a.x=0.; a.d=14.43; a.yaw=0.
 			await shot("switch-twins")
+			check_emitter(lens.stage.runner,"other_axle")
+			check_emitter(lens.stage.counter,"other_axle")
 			assert(lens.stage.runner.visible and lens.stage.counter.visible)
 			assert(lens.stage.mandibles.size()==2 and lens.stage.mandibles[0].scale.y>1.)
 			assert(absf(lens.stage.runner.position.x-Signals.SPLIT)<.01 and absf(lens.stage.counter.position.x+Signals.SPLIT)<.01)
+			lens.suspend()
+			assert(not lens.room.audio_listener_enable_3d)
+			for speaker in lens.stage.emitters.values(): assert(not speaker.playing)
 			r.t=3.*Signals.CROSSING
 			await shot("switch-land")
 			assert(not lens.stage.runner.visible and not lens.stage.counter.visible and lens.stage.portal.position.y==0.)
@@ -350,6 +376,7 @@ func machinery_views(a: Dictionary,r: Dictionary):
 			r.t=Signals.EXPOSURES[0]+.89
 			a.d=Trial.pool(r).y-1.76; a.x=0.; a.pitch=-.42
 			await shot("print-transfer")
+			check_emitter(lens.stage.trespasser,"other_sheet")
 			assert(lens.stage.trespasser.visible and lens.stage.spare.visible and lens.stage.change_arrow.visible)
 			assert(absf(lens.stage.spare.position.x-Signals.second_pool(r).x)<.01)
 			assert(lens.stage.spare.position.z<lens.stage.enlarger.position.z-2.)
@@ -363,6 +390,7 @@ func machinery_views(a: Dictionary,r: Dictionary):
 			assert(lens.stage.gallery.subject.visible and absf(lens.stage.gallery.subject.position.z+Signals.procession(r))<.01)
 			a.d=Signals.procession(r); a.pitch=-.75
 			await shot("veil-bow")
+			check_emitter(lens.stage.gallery.subject,"other_thread")
 			assert(lens.eye.position.y<1.14 and Signals.under_poles(a,r))
 
 func capsize_views(a: Dictionary,r: Dictionary):
@@ -384,6 +412,7 @@ func capsize_views(a: Dictionary,r: Dictionary):
 		Capsize.change(r,"perch")
 		a.x=Trial.gap(r,2); a.d=9.81; a.pitch=.51
 		await shot("hooks-above")
+		check_emitter(lens.stage.creature,"lung_filament")
 		Capsize.change(r,"shriek")
 		r.beat=Capsize.DUCK*.69
 		await shot("hooks-swoop")
@@ -414,6 +443,7 @@ func capsize_views(a: Dictionary,r: Dictionary):
 		Capsize.change(r,"bite")
 		r.beat=Capsize.wind(r)+.231
 		await shot("flood-breaker")
+		check_emitter(lens.stage.creature,"lung_spit")
 		assert(lens.stage.machinery.ready.visible and lens.stage.machinery.ready.position.x<0.)
 		r.beat=Capsize.wind(r)+Capsize.DASH+Capsize.RESURFACE+.02
 		await shot("flood-gate")
@@ -460,6 +490,7 @@ func shot(label:String,observing:=false,contact:=false,age:=1.68):
 		lens.present(self,j,"A",self,row,observing,.058 if contact else .1)
 		await process_frame
 	var env=lens.eye.environment
+	assert(lens.room.audio_listener_enable_3d==(row.phase=="escape" and j.film.is_empty()))
 	if not shared_sky: shared_sky=env.sky
 	assert(shared_sky and env.sky==shared_sky and shared_sky.radiance_size==Sky.RADIANCE_SIZE_64)
 	assert(env.tonemap_mode==Environment.TONE_MAPPER_AGX and not env.ssil_enabled)

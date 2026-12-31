@@ -46,6 +46,9 @@ func sync_optics():
 	room.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if main.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR2 else main.screen_space_aa
 
 func suspend():
+	if room.audio_listener_enable_3d:
+		stage.hush()
+		room.audio_listener_enable_3d=false
 	hide()
 	room.render_target_update_mode=SubViewport.UPDATE_DISABLED
 
@@ -146,45 +149,55 @@ func space_audio(sound,row,r,who):
 	var changed=previous.get("act","")!=act
 	var beat=r.get("beat",0.)
 	var last=0. if changed else previous.get("beat",0.)
-	var close=Trial.point(row).distance_to(Trial.point(r)) if r.kind in ["ward","claim"] else 0.
 	match r.kind:
 		"switch":
 			var leg=Signals.run(r)
 			var prior_leg=previous.get("leg",leg)
-			if leg!=prior_leg and leg<3:
-				sound.effect("spindle_return",-11.,1.17 if leg==1 else .71)
-				sound.effect("metro_arrival",-12.,.73 if leg==1 else 1.078)
+			if leg!=prior_leg:
+				# The rails reuse one car. Don't carry the previous axle
+				# across the listener when the return trip is positioned.
+				stage.hush()
+				if leg<3: sound.effect("spindle_return",-11.,1.17 if leg==1 else .71)
 			var distance=Signals.car_offset(r,row.d)
 			var old=previous.get("head",distance) if prior_leg==leg else -50.
-			if leg<3 and distance>=-6.36 and old< -6.36:
-				sound.effect("metro_depart",-9.,.84 if leg==2 else 1.16)
+			if leg<3 and distance>=-7.46 and old< -7.46:
+				if leg==2:
+					stage.foley(sound,stage.runner,"other_axle",-13.,.91,.66,5.1)
+					stage.foley(sound,stage.counter,"other_axle",-13.,1.19,.66,5.1)
+				else: stage.foley(sound,stage.runner,"other_axle",-10.,.79 if leg==1 else 1.07,.66,5.1)
 			if leg<3 and distance>=-.11 and old<-.11:
 				sound.effect("lung_joists",-12.,.81 if leg==2 else 1.1)
-			if Trial.board_clear(r) and not previous.get("clear",true): sound.effect("lift_seal",-10.)
+			if Trial.board_clear(r) and not previous.get("clear",true):
+				sound.effect("lift_seal",-10.)
+				sound.effect("metro_depart",-17.,1.13)
 			previous.head=distance; previous.leg=leg; previous.clear=Trial.board_clear(r)
 		"print":
 			var age=Signals.exposure(r)
 			var before=previous.get("exposure",-1.)
-			if age>=0. and before<0.: sound.effect("other_sheet",-9.,.692)
+			if age<0. and before>=0.: stage.hush()
+			if age>=0. and before<0.: stage.foley(sound,stage.trespasser,"other_sheet",-9.,.692,1.32)
 			elif age>=Signals.SHUTTER and before<Signals.SHUTTER: sound.effect("lung_shutter",-8.,1.13)
 			elif not Trial.inside_light(row,r) and previous.get("lit",true): sound.effect("lung_filament",-13.,.869)
-			elif floori(clock*1.8)!=floori(r.t*1.8): sound.effect("case_clasp",-22.,.925)
+			elif floori(clock*1.8)!=floori(r.t*1.8):
+				stage.foley(sound,stage.spare if age>=0. else stage.enlarger,"case_clasp",-18.,.925,2.71)
 			previous.exposure=age
 		"veil":
+			if Trial.lantern(r)<fmod(clock,Signals.SEDAN): stage.hush()
 			if Trial.lantern(r)>=Signals.BELL and fmod(clock,Signals.SEDAN)<Signals.BELL: sound.effect("bell",-9.,.71)
 			if Trial.lantern(r)>=Signals.STILL and fmod(clock,Signals.SEDAN)<Signals.STILL: sound.effect("sleeve_swish",-13.,.628)
 			var passing=Signals.procession(r)-row.d
 			if passing<2.71 and previous.get("poles",passing)>=2.71:
 				sound.effect("strike_silk",-9.,.818)
-				sound.effect("other_thread",-14.,1.176)
+				stage.foley(sound,stage.gallery.subject,"other_thread",-12.,1.176)
 			previous.poles=passing
 		"kiln":
 			var cycle=Trial.furnace(r)
 			var then=fmod(clock,Signals.BELL_PERIOD)
 			if cycle>=Signals.POUR-.807 and then<Signals.POUR-.807: sound.effect("lung_filament",-12.,.8)
-			if cycle>=Signals.POUR and then<Signals.POUR: sound.effect("other_bellows",-9.,.679)
+			if cycle>=Signals.POUR and then<Signals.POUR:
+				stage.foley(sound,stage.machinery.waves[0],"other_bellows",-10.,.679,0.,8.6)
 			if Signals.double_bell(r) and cycle>=Signals.POUR+Signals.ECHO and then<Signals.POUR+Signals.ECHO:
-				sound.effect("other_bellows",-10.,.97)
+				stage.foley(sound,stage.machinery.waves[1],"other_bellows",-11.,.97,0.,8.6)
 			var age=Signals.wave(r,row.d)
 			var prior=previous.get("wave",age)
 			if (age>=0. and prior<0.) or (Signals.double_bell(r) and age>=Signals.ECHO and prior<Signals.ECHO):
@@ -198,11 +211,13 @@ func space_audio(sound,row,r,who):
 				var passed=0
 				for i in Signals.BEDS:
 					if Signals.bed_depth(r,i)>row.d-1.697: passed+=1
-				if passed>previous.get("passed",0): sound.effect("other_bed",-9.,.773+.156*passed)
+				if passed>previous.get("passed",0):
+					stage.foley(sound,stage.machinery.carts[passed-1],"other_bed",-11.,.773+.156*passed,.81)
 				previous.passed=passed
 			else: previous.passed=0
 			if marks<r.marks: sound.effect("spindle_stop",-10.,1.12)
-			if time<Signals.LOOK and not Trial.watched([row],r) and floori(clock*3.8)!=floori(r.t*3.8): sound.effect("step_scrape",clampf(-4.-close,-23.,-7.),.73)
+			if time<Signals.LOOK and not Trial.watched([row],r) and floori(clock*3.8)!=floori(r.t*3.8):
+				stage.foley(sound,stage.creature,"step_scrape",-8.,.73,.24)
 			previous.round=time
 		"flood":
 			if marks!=r.marks:
@@ -211,32 +226,33 @@ func space_audio(sound,row,r,who):
 			if Capsize.charging(r):
 				if changed: sound.effect("lung_draw",-8.,.71 if r.marks else 1.09)
 				if Capsize.breaking(r) and changed: sound.effect("strike_gulp",-9.,.597)
-				if last<Capsize.wind(r) and beat>=Capsize.wind(r): sound.effect("lung_spit",-7.,1.21)
+				if last<Capsize.wind(r) and beat>=Capsize.wind(r): stage.foley(sound,stage.creature,"lung_spit",-8.,1.21)
 				if act=="ram" and last<Capsize.WIND+.35 and beat>=Capsize.WIND+.35:
-					sound.effect("spindle_stop",-8.,.75)
+					stage.foley(sound,stage.drains[int(r.marks)],"spindle_stop",-8.,.75)
 			elif act=="lure" and r.marks and changed: sound.effect("lung_drip",-7.,.66)
 		"hooks":
 			if act=="swing":
-				if beat>0. and (last==0. or last>beat): sound.effect("other_ratchet",-10.,.86)
+				if beat>0. and (last==0. or last>beat): stage.foley(sound,stage.arms[stage.striker],"other_ratchet",-10.,.86,-.52)
 				if last<Capsize.SNAP-.16 and beat>=Capsize.SNAP-.16: sound.effect("sleeve_swish",-7.,.71)
 			elif changed:
 				match act:
 					"behind": sound.effect("lung_tangle",-7.,.68)
 					"roll","fall": sound.effect("metro_depart",-9.,.54 if act=="roll" else 1.17)
-					"perch": sound.effect("lung_filament",-10.,.69)
+					"perch": stage.foley(sound,stage.creature,"lung_filament",-10.,.69,-.68)
 					"shriek": sound.effect("lung_squall",-9.,.82)
 					"flight": sound.effect("locker_rattle",-8.,.81)
 			elif act in ["behind","flight"] and floori(beat*3.7)!=floori(last*3.7):
-				sound.effect("step_scrape",clampf(-6.-3.*absf(r.d-row.d),-22.,-8.),.73)
+				stage.foley(sound,stage.creature,"step_scrape",-8.,.73,-1.14,1.7)
 		"claim":
 			var prior=previous.get("drop",0.)
 			if r.drop_time>0. and prior<=0.: sound.effect("case_clasp",-11.,1.192)
 			if r.drop_time>=Signals.WEIGH and prior<Signals.WEIGH: sound.effect("other_ratchet",-8.,.81)
 			if r.drop_time>=Signals.DROP and prior<Signals.DROP:
-				sound.effect("other_stamp",-7.,.66)
+				stage.foley(sound,stage.machinery.moving,"other_stamp",-8.,.66,.233)
 				sound.effect("spindle_stop",-11.,.937)
 			elif marks!=r.marks: sound.effect("case_clasp",-9.)
-			elif floori(clock*1.7)!=floori(r.t*1.7): sound.effect("locker_rattle",clampf(-9.-close,-25.,-10.),.819)
+			elif floori(clock*1.7)!=floori(r.t*1.7) and not Signals.pressing(r):
+				stage.foley(sound,stage.creature,"locker_rattle",-10.,.819,1.02)
 			previous.drop=r.drop_time
 	previous.t=r.t; previous.marks=r.marks
 	previous.act=act; previous.beat=beat
@@ -271,6 +287,9 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 		id="film-"+str(int(j.film.serial))
 		code="film"
 	if id!=key: change(route,token,j,row,r,id,code,g.sound)
+	# Only this isolated SubViewport hears the moving props. Ticket stops
+	# and the receipt sequence keep their original non-spatial mix.
+	room.audio_listener_enable_3d=code in Trial.HIT
 	if not visible or room.render_target_update_mode!=SubViewport.UPDATE_ALWAYS:
 		sync_optics()
 		show()

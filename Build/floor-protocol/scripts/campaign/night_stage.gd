@@ -20,6 +20,34 @@ var tide: MeshInstance3D
 var glow: OmniLight3D
 var alarm: OmniLight3D
 var people={}
+var emitters: Dictionary[Node3D,AudioStreamPlayer3D]={}
+
+# This world has its own camera, never the character's ears back at B10.
+# There is one reusable voice per physical source. A wheel stays on its
+# axle when the listener turns; the same applies to the ceiling and jaws.
+func foley(sound,source: Node3D,cue: String,db: float,pitch: float,height:=0.,reach:=4.3):
+	if not sound.samples.has(cue): return
+	if not emitters.has(source):
+		var speaker=AudioStreamPlayer3D.new()
+		speaker.bus=&"SFX"
+		speaker.attenuation_model=AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		source.add_child(speaker)
+		emitters[source]=speaker
+	var voice=emitters[source]
+	var sample: AudioStream=sound.samples[cue]
+	if voice.playing and voice.stream==sample: return
+	voice.position=Vector3.UP*height
+	voice.unit_size=reach
+	voice.volume_db=db
+	# A near miss can be centimetres from the lens. Never amplify it.
+	voice.max_db=db
+	voice.pitch_scale=pitch
+	voice.stream=sample
+	sound.duck_for_cue(cue,sample.get_length())
+	voice.play()
+
+func hush():
+	for voice in emitters.values(): voice.stop()
 
 func build(eye: Camera3D,code: String,room: Dictionary,j: Dictionary,row: Dictionary,token: String,route):
 	kind=code
