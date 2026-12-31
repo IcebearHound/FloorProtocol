@@ -3601,11 +3601,65 @@ func fourth_day_lure_route():
 	check(c.public.five_day.event=="D5-01","actual fourth-night lure, destroyed bot, door repairs and sleep reach fifth day")
 	if c.public.five_day.event=="D5-01" and wants_after("D5-01"): await fifth_day_blueprint_route()
 
+func broadcast_view_ready() -> bool:
+	# ReviewPointer owns the isolated input stream, but the receiver also
+	# listens to Window focus. An unfocusable player cannot regain OS focus.
+	# Deliver that missing input edge once; only the real presentation pass
+	# may resume playback and renew the reader's expiring session.
+	var tv=c.five_day.tv
+	var lost=tv.focus_lost
+	if lost and tv.window==root and root.unfocusable and game.pointer is ReviewPointer and game.pointer.owns_focus() and not c.paused and not c.failure:
+		root.focus_entered.emit()
+	if tv.suspended: await after_campaign_presentation()
+	print("D5_01_QA_FOCUS ",JSON.stringify({"unfocusable":root.unfocusable,"pointer":game.pointer.owns_focus(),
+		"lost_before":lost,"lost_after":tv.focus_lost,"suspended":tv.suspended,"signal":tv.last_signal,
+		"elapsed":tv.state().get("elapsed",0),"finished":tv.state().get("finished",false),"cinema":tv.cinema.active}))
+	return check(not tv.focus_lost and not tv.suspended and not c.paused and not c.failure,"the rendered broadcast receiver has resumed before viewing")
+
+func broadcast_record() -> Dictionary:
+	# Observe the host ledger without creating a receipt on the reader's behalf.
+	return c.five_day.tv.state().get("receipts",{}).get(c.member_tokens[p.peer_id],{})
+
+func read_broadcast_record(shots: Array) -> bool:
+	if not await phone_app("记录与核验"): return false
+	if not await actual_button("回拨与资料"): return false
+	if not await actual_button("国家应急广播 · 编号与完整规则"): return false
+	var tv=c.five_day.tv
+	if not check(is_instance_valid(tv.tuner) and tv.tuner.is_visible_in_tree() and tv.tuner.available==shots.size(),
+		"the completed programme exposes all recording presets"): return false
+	# A partial live viewing opens on the first gap, not necessarily page one.
+	if tv.record_page!=0 and not await opening_click(tv.tuner.presets[0],"first broadcast preset"): return false
+	for i in shots.size():
+		var shot=shots[i]
+		var deck=tv.tuner
+		if not check(c.modal_key=="five_broadcast_record" and tv.record_page==i and tv.reading and is_instance_valid(deck)
+			and deck.segment==i and deck.captions.is_visible_in_tree() and deck.captions.get_parsed_text()==tv.Film.format_text(str(shot.narration),c.public.five_day.codes),
+			"actual broadcast record page: "+str(i+1)): return false
+		if int(shot.id) not in broadcast_record().get("seen",[]):
+			var required=maxf(4.,str(shot.narration).length()/12.)
+			var start=c.model.data.total_time
+			var heartbeat=tv.pulse
+			for tick in ceili(required/DT)+10:
+				if int(shot.id) in broadcast_record().get("seen",[]): break
+				if c.failure or tv.suspended or c.modal_key!="five_broadcast_record" or tv.record_page!=i: break
+				await step()
+			var receipt=broadcast_record()
+			var seconds=float(receipt.get("reading",{}).get(str(i),0))
+			print("D5_01_QA_RECEIPT ",JSON.stringify({"page":i+1,"id":shot.id,"required":required,"reading":seconds,
+				"seen":receipt.get("seen",[]),"elapsed":c.model.data.total_time-start,"pulse_before":heartbeat,"pulse_after":tv.pulse,
+				"live_reader":tv.live_reader(p.peer_id),"focus_lost":tv.focus_lost,"suspended":tv.suspended,"modal":c.modal_key}))
+			if not check(seconds>=required and int(shot.id) in receipt.get("seen",[]),"the host credits the displayed segment before turning: "+str(i+1)): return false
+		if i<shots.size()-1:
+			if not check(is_instance_valid(tv.record_next) and tv.record_next.accessibility_name=="下一段","actual panel exposes button: 下一段"): return false
+			if not await opening_click(tv.record_next,"下一段"): return false
+	return true
+
 func fifth_day_blueprint_route():
 	if c.public.five_day.event=="D5-01" and not c.public.five_day.done.has("broadcast"):
 		if not check(DisplayServer.get_name()!="headless","fifth-day television requires actual rendered programme"): return
-		if c.five_day.tv.cinema.active and not check(c.five_day.tv.cinematic_viewer(1),"active actual narrative view has an authoritative viewing session"): return
 		var fresh_programme=float(c.five_day.tv.state().get("elapsed",0))<c.five_day.tv.LEAD+.3
+		if not await broadcast_view_ready(): return
+		if c.five_day.tv.cinema.active and not check(c.five_day.tv.cinematic_viewer(1),"active actual narrative view has an authoritative viewing session"): return
 		var saw_cinema=false; var tv_captured=false; var crowd_captured=false
 		var street_cut=OS.get_environment("FLOOR_PROTOCOL_QA_STREET_CUT")=="1"
 		var glance=0
@@ -3662,19 +3716,14 @@ func fifth_day_blueprint_route():
 		if c.public.five_day.event=="D5-01" and not await boundary_checkpoint("D5-01"): return
 		if not await refuge_drink(): return
 		var shots=c.five_day.tv.programme_shots()
-		var complete=shots.all(func(shot): return int(shot.id) in c.five_day.tv.receipt(1).seen)
+		var complete=shots.all(func(shot): return int(shot.id) in broadcast_record().get("seen",[]))
 		# A fully watched cinematic already owns its real per-member receipt.
 		# Only missing sections require a second timed reading; no receipt or
 		# programme clock is written by this QA route.
 		if c.public.five_day.event=="D5-01" and not c.public.five_day.done.has("broadcast") and not complete:
-			if not await phone_app("记录与核验"): return
-			if not await actual_button("回拨与资料"): return
-			if not await actual_button("国家应急广播 · 编号与完整规则"): return
-			for i in shots.size():
-				if not check(c.modal_key=="five_broadcast_record" and c.five_day.tv.record_page==i,"actual broadcast record page: "+str(i+1)): return
-				if int(shots[i].id) not in c.five_day.tv.receipt(1).seen:
-					await step(ceili(maxf(4,str(shots[i].narration).length()/12.0)*60)+10)
-				if i<shots.size()-1 and not await actual_button("下一段"): return
+			if not await read_broadcast_record(shots): return
+		if not check(shots.size()==12 and shots.all(func(shot): return int(shot.id) in broadcast_record().get("seen",[])),
+			"the current member has all twelve broadcast receipts"): return
 		if not await wait_story_fact("D5-01","broadcast"): return
 		if not check(c.public.five_day.event=="D5-02" or c.public.five_day.done.has("broadcast"),"actual per-member broadcast evidence and programme duration accepted"): return
 		if c.panel.visible: key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
