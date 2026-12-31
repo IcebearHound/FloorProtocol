@@ -374,7 +374,7 @@ const ACTION_WORDS={
 	"D4-04/cache":"清点储备，取出两件门挡",
 	"D4-04/seventh":"去楼梯转角，推开戏门",
 	"D4-04/rest":"回卧室休息，睡到天亮",
-	"D5-01/broadcast":"用客厅或卧室电视收看，也可按 Tab 打开手机直播；漏听可回放",
+	"D5-01/broadcast":"看客厅或卧室的电视，或按 Tab 看直播",
 	"D5-01/siege":"贴近客厅北窗，看看街上",
 	"D5-02/folder":"去车库，拉开红柜的下层抽屉",
 	"D5-02/indicator":"看一楼卫生间墙上的指示窗",
@@ -584,6 +584,8 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 				if flags.get("hall_door_open",false): return "关上车库内门，对齐插销"
 				return "把插销推到底" if second else "装上车库内门的插销座"
 	if data.five_day.event=="D4-04" and task.id in Work.TRACES: return task.title
+	if data.five_day.event=="D5-01" and task.id=="broadcast" and data.five_day.get("world",{}).get("broadcast",{}).get("finished",false):
+		return "用电视或手机回放漏看的通告"
 	return ACTION_WORDS.get(str(data.five_day.event)+"/"+str(task.id),task.title)
 
 # The same real leaf can be shut during the repair or in an older save.
@@ -800,12 +802,19 @@ static func field_title(data: Dictionary) -> String:
 	if event.get("id","")=="D2-03":
 		var d=data.five_day.get("done",{})
 		if d.has("cart") and not d.has("isolate"): return "谁在喊漏气"
+	# The old chapter name is the clue. Earn it by actually connecting
+	# the line; the other recording and pre-relay saves have no such ending.
+	if event.get("id","")=="D3-02":
+		match data.five_day.get("branches",{}).get("visit_line",""):
+			Visit.HOME: return "多敲一下"
+			Visit.ECHO: return "两通电话"
+		return "老钱的照片"
 	if event.get("id","")=="D4-04" and data.five_day.done.has("signal"):
 		return "屋里还有谁" if data.five_day.done.has("close") else "赶在它们回来前"
 	const TITLES={
 		"D1-01":"断线","D1-02":"101 的委托","D1-03":"门外的人","D1-04":"第二通电话","D1-05":"最后一支手电",
 		"D2-01":"另一张面单","D2-02":"洗衣房","D2-03":"备用电源","D2-04":"后巷的三盏灯",
-		"D3-01":"蓝布边","D3-02":"多敲一下","D3-03":"趁热吃","D3-04":"最后过门的人","D3-05":"四道门","D3-06":"车库异响",
+		"D3-01":"蓝布边","D3-03":"趁热吃","D3-04":"最后过门的人","D3-05":"四道门","D3-06":"车库异响",
 		"D4-01":"三份证词","D4-02":"做足准备","D4-03":"枕边","D4-04":"楼下的警报",
 		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"下井修门","D5-04":"最后一间房",
 		"D5-05":"浴室里的广播","D5-06":"脚下的敲门声","D5-07":"等天亮",

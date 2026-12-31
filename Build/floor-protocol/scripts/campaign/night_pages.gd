@@ -153,7 +153,7 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 		"D3-02":
 			if b.get("visit_line")=="guilan": return "老钱接过去，比她又多敲了一下。\n走到一楼，还听见他们在敲。"
 			if b.get("visit_line")=="repeat": return "我把老钱的声音接给了老钱。\n他没再问了。"
-			if d.has("visit_note"): return "厂车玻璃上全是雾。他们就隔着雾，\n你一下，我一下。"
+			if d.has("visit_note"): return "两通电话，都说是桂兰。\n我又读了一遍照片底下的留言。"
 			if d.has("record"): return "「要是真伤着了，记一下几点。」\n我把那张卡翻过来看了看。"
 			if d.has("extension"): return "挂了内线，林护士发来短信。\n他妻子叫桂兰。她也带着那张照片。"
 			if d.has("wheelchair"): return "他问护士，老婆找着没有。\n门外跟着问了一遍，一字不差。"
@@ -216,9 +216,9 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 		"D5-04":
 			if b.get("extra_bar",false): return "我多扣了一道横杆。\n坐下来时，后脚跟正好挨着它。"
 		"D5-05":
-			if d.has("back"): return "盖板又合上了。以前听着嫌吵的电流声，\n这会儿还好没关。"
-			if d.has("inspect"): return "白线那边一直不见动静。\n喇叭催得倒急。"
 			if d.has("correction"): return END[id]
+			if d.has("back"): return "盖板合上了。收音机里还在沙沙响。\n我头一次觉得这声音好听。"
+			if d.has("inspect"): return "白线那边一直不见动静。\n喇叭催得倒急。"
 			if d.has("radio"): return "我把收音机挪到喇叭旁边。\n两段话，我分两行记了下来。"
 			if d.has("archive"): return "我把白天那份通告翻到背面，\n记下了刚才的广播。"
 			if d.has("wire"): return "「本批人员」。我在纸上写了个「第」。\n笔尖停在那儿，等他往下念。"
@@ -361,7 +361,7 @@ static func pages(data: Dictionary,signal_note: String="",reader: String="") -> 
 		var codes=f.get("codes",{})
 		var entry={"id":id,"day":Rules.event_day(definition,codes),"live":active,"choice":"",
 			"clock":Clock.text(data) if active else "%02d:%02d"%[int(definition.minute)/60,int(definition.minute)%60],
-			"heading":Rules.field_title(data) if active else Rules.field_title({"five_day":{"event":id,"done":{}}}),
+			"heading":Rules.field_title(data) if active else Rules.field_title({"five_day":{"event":id,"done":{},"branches":f.get("branches",{})}}),
 			"body":recollection(f,id,active,reader,data.get("evidence",{}))}
 		for group in definition.get("groups",[]):
 			entry.choice=CHOICES.get(group,{}).get(f.get("branches",{}).get(group,""),"")
@@ -371,7 +371,10 @@ static func pages(data: Dictionary,signal_note: String="",reader: String="") -> 
 			var back=f.get("world",{}).get("false_platform",{}).get("returned",false)
 			if back or active and f.get("done",{}).has("back"):
 				entry.choice="重新关上了活地板"
-				if again: entry.body="二号站台没有车。沿原路往回走，\n手一直没敢松开扶手。"
+				if again:
+					entry.body="二号站台没有车。沿原路往回走，\n手一直没敢松开扶手。"
+					if not active or f.done.has("correction"):
+						entry.body="二号站台没有车。我划掉零点半。\n六点。「第　批」中间，还是空的。"
 			elif active and again:
 				entry.body="我顺着铁轨看到尽头。\n广播里催着上车的地方，空荡荡的。"
 		var connection=Threads.for_page(data,id,active)

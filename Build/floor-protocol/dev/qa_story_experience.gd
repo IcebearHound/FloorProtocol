@@ -94,9 +94,18 @@ func check_briefs():
 		check(brief[0]=="做足准备" and "邻里互助" in brief[1],"daylight checklist remains in the same place: "+job)
 	f=view("D4-04").five_day
 	f.done.outside=true
-	check("失联" not in Brief.story(f,"close")[1] and "关好四道门" in Brief.story(f,"close")[0],"doors can be closed before losing the signal")
+	var closing=Brief.story(f,"close")
+	check("关好四道门" in closing[0] and "失联" not in " ".join(closing),"doors can be closed before losing the signal")
 	f.done.signal=true
-	check("失联" in Brief.story(f,"close")[1],"an actual loss of signal explains the urgency")
+	closing=Brief.story(f,"close")
+	check("失联" in closing[0] and closing[1]==Rules.Work.door_status(f),"signal loss owns the heading; keep all four door states readable")
+	f.done.merge({"close":true,"repair_shutter":true,"repair_inner":true,"sweep_lower":true,"sweep_1":true})
+	check("可以不查" in Brief.story(f,"repair")[1],"no second compulsory bedroom after a real inspection")
+	var tv=view("D5-01")
+	var programme=Rules.find_task(tv,"broadcast")
+	check("直播" in Rules.action_words(tv,programme),"a new viewer can join the live programme")
+	tv.five_day.world.broadcast={"finished":true}
+	check("回放" in Rules.action_words(tv,programme) and "直播" not in Rules.action_words(tv,programme),"a late viewer gets the recording, not a dead live link")
 	f=view("D5-05").five_day
 	f.done.wire=true
 	check("待命" not in Brief.story(f)[1],"an unheard radio cannot contradict the wire")
@@ -146,6 +155,15 @@ func leaving_laundry(chapter,owner: String):
 
 func check_inquiry():
 	const Inquiry=preload("res://scripts/campaign/field_inquiry.gd")
+	const Instrument=preload("res://scripts/campaign/field_instrument.gd")
+	for id in Inquiry.CARDS:
+		var card=Inquiry.CARDS[id]
+		check(card.size()==4 and "？" not in card[2] and "?" not in card[2],"one observation, one source, one action: "+id)
+		for i in range(1,4):
+			var rows=Instrument.balance(card[i]).split("\n")
+			var fits=rows.size()<=2 and not str(card[i]).is_empty()
+			for row in rows: fits=fits and Instrument.FACE.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x<=253.
+			check(fits,"each hint fits two lines of the real instrument: "+id+" #"+str(i))
 	for example in [
 		["D1-01",["wifi_check","data_pack","repair_sms","ask"],"slip","维修单"],
 		["D2-01",["ask"],"label","面单"],
@@ -183,6 +201,33 @@ func check_inquiry():
 	check(guide.level==0 and guide.key=="D1-05/receipt","new evidence starts a new question")
 	for id in ["D3-04","D5-06"]:
 		check(Inquiry.select_key(view(id).five_day,"").is_empty(),"no waiting during danger: "+id)
+	var second=view("D1-03").five_day
+	second.done.ask=true
+	check(Inquiry.select_key(second,"refuse")=="D1-03/door","an ordinary return does not invent a chase")
+	second.branches.aunt_exposed=true
+	check(Inquiry.select_key(second,"refuse")=="D1-03/returned","the same voice means something different after a chase")
+	var room=view("D4-04")
+	room.five_day.done.sweep_lower=true
+	guide.tick(room,"sweep_0",0.,-1)
+	guide.advance(); guide.advance()
+	room.five_day.done.patch_side=true
+	guide.tick(room,"sweep_1",0.,-1)
+	check(guide.level==2 and guide.current(room),"another task and a new nearest room do not undo requested help")
+	room.five_day.done.sweep_1=true
+	guide.tick(room,"sweep_2",0.,-1)
+	check(guide.key.is_empty(),"no compulsory trail to a second bedroom")
+	var visit=view("D3-02")
+	visit.five_day.done.visit_note=true
+	check("多敲" not in Rules.field_title(visit),"a chapter title must not solve the bedside telephone")
+	for result in [Rules.Visit.HOME,Rules.Visit.ECHO]:
+		visit.five_day.branches.visit_line=result
+		check(("多敲" in Rules.field_title(visit))==(result==Rules.Visit.HOME),"the title follows the line actually connected: "+result)
+	var platform=view("E-02").five_day
+	platform.done.route=true
+	check(Inquiry.select_key(platform,"answer")=="E-02/answer","a ringing phone still invites investigation")
+	for line in [{"returned":true},{"invited":true},{"dial_at":4.}]:
+		platform.world.evacuation={"line":line}
+		check(Inquiry.select_key(platform,"answer").is_empty(),"a real call defers to the receiver's next action")
 	var notice=Receipt.new()
 	notice.tick(shop,0.,true)
 	shop.evidence["five_night_post"]={"source":"取件联"}
