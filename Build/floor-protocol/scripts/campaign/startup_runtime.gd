@@ -147,6 +147,7 @@ const NEIGHBORHOOD=PACKAGE_TYPES+[
 	"res://scripts/campaign/huaiyin_manhole_paint.gd",
 	"res://scripts/campaign/neighborhood_preparation.gd",
 	"res://scripts/campaign/preparation_state.gd",
+	"res://scripts/campaign/animal_actor.gd",
 ]
 # Resolve the big subgraphs individually so progress advances and the
 # compiler can be stopped between them before it reaches five_day_world.

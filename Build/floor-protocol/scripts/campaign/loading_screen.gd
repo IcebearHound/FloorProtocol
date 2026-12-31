@@ -783,6 +783,9 @@ func startup(force_residential: bool=false) -> bool:
 	if ticket!=generation: return false
 	var complete=await prepare_runtime(ticket,common,not Cache.recording and background_pipelines())
 	if complete: complete=await prepare_startup(ticket)
+	# Early platform/activation failures can precede the story barrier.
+	# A cancelled generation already hands both readers to retirement.
+	if ticket==generation and not complete and story_job: await join_story(ticket,false)
 	if ticket!=generation: return false
 	if not complete:
 		preloading=false; startup_complete=false
@@ -1174,10 +1177,12 @@ func prepare_startup(ticket: int) -> bool:
 	# Stream and assemble each page once, continuing through actors, fixtures
 	# and offscreen shader warmup while the menu remains interactive.
 	var loaded=await prepare_resources(SCENES[0],ticket)
-	if ticket!=generation or not await join_story(ticket,loaded): return false
-	# The lighting graph now compiles alongside the static street. Reuse
-	# baked drawings or overlap the source CPU pass with actor activation.
-	prepare_patterns()
+	if ticket!=generation or not loaded: return false
+	# Live entries can fit residents and furniture while the last story
+	# scripts compile. Offline capture still observes a fully joined tree.
+	if Cache.recording or static_scene_prepared.has_connections():
+		if not await join_story(ticket,true): return false
+		prepare_patterns()
 	static_scene_prepared.emit(prepared_map)
 	if ticket!=generation: return false
 	static_ready=true
@@ -1270,6 +1275,13 @@ func prepare_activation(ticket: int) -> bool:
 	chapter.companions.setup(chapter)
 	await next_work_frame(ticket)
 	if ticket!=generation: return false
+	# First access to either controller instantiates its script. Never
+	# race that lookup or restore a cancelled ticket's temporary model.
+	if story_job:
+		if not await join_story(ticket,true):
+			restore_activation_context(ticket)
+			return false
+		prepare_patterns()
 	chapter.spiderbot.setup(chapter)
 	var complete=await chapter.five_day.prepare(chapter,self,ticket)
 	if complete and ticket==generation:
