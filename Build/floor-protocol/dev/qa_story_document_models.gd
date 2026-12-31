@@ -8,6 +8,7 @@ var factory
 const SAVE="E:/GameDevelop/Tools/game/diagnostics/continuous-20261025/dawn-station-r1/report-save.json"
 class Preparation extends Node:
 	var generation=1
+	func next_work_frame(_ticket: int): await get_tree().process_frame
 var checks=[]
 var failures=[]
 func _initialize(): call_deferred("run")
