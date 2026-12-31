@@ -186,6 +186,7 @@ func check_street(lighting):
 	if not shots.is_empty():
 		check(shots["street-D3-06"]<shots["street-D1-01"]*.7,"night reads darker at the identical street viewpoint")
 	await check_power_change(lighting,home,lamps)
+	await check_tv_supply(lighting,home)
 	check(c.map.get_node("Atmosphere").get_child_count()==effects and c.neighborhood_environment.lamps==lamps and c.environment.sky==sky,"time changes reuse the same sky and lamp batch")
 
 func check_power_change(lighting,home,lamps):
@@ -217,6 +218,38 @@ func check_power_change(lighting,home,lamps):
 		check(shots["road-cut"]>.01 and shots["road-cut"]<shots["road-on"]*.8 and absf(shots["road-restored"]-shots["road-on"])<.025,"the street darkens and recovers in the same minute")
 		check(shots["smile-cut"]>.005 and shots["smile-cut"]<shots["smile-on"]*.55 and shots["smile-released"]<shots["smile-on"]*.55,"the abnormal print stays dim beyond the shutter cycle and after release")
 		check(absf(shots["smile-restored"]-shots["smile-on"])<.025,"normal advertising resumes with the original backlight")
+
+func check_tv_supply(lighting,home):
+	# Keep the four paddles closed and the sets off. A supply transition,
+	# not an hour change or a tuner action, must invalidate the idle glass.
+	var tv=c.five_day.tv
+	var west=tv.screens.filter(func(screen):return screen.name=="TV_03_001")
+	check(tv.bindings.size()==4 and west.size()==1,"four idle televisions and the west bedroom")
+	if west.is_empty(): return
+	var prior=p.camera.global_transform
+	var switches=c.public.flags.home_lights
+	c.public.flags.home_lights=switches.duplicate()
+	for room in tv.silver.ROOMS.values(): c.public.flags.home_lights[lighting.PREFIX+room[0]]=true
+	var centre=west[0].node.to_global(west[0].point)
+	var eye=centre+west[0].front*1.49+Vector3.UP*.16
+	var before=Vector3.ZERO
+	for state in ["on","cut","restored"]:
+		var cut=state=="cut"
+		c.public.power=0. if cut else 120.
+		lighting.tick()
+		tv.visuals()
+		var sky=lighting.memory.sky_in_glass
+		if state=="on": before=sky
+		check(sky.length()>0. and (sky.length()<before.length() if cut else sky.is_equal_approx(before)),"the dim street return follows the supply: "+state)
+		check(tv.last_signal=="off" and tv.viewport.render_target_update_mode==SubViewport.UPDATE_DISABLED,"no broadcast or decoder during the circuit change: "+state)
+		for b in tv.bindings:
+			var ink=b.material
+			check(not ink.get_shader_parameter("powered") and ink.get_shader_parameter("lamplit")!=cut and ink.get_shader_parameter("sky").is_equal_approx(sky),"ceiling and window reflections: "+str(b.node.name)+" "+state)
+		await shot("idle-tv-"+state,home.to_local(eye),home.to_local(centre))
+	c.public.flags.home_lights=switches
+	lighting.tick()
+	tv.visuals()
+	p.camera.global_transform=prior
 
 func check_roofs(cladding: Array):
 	var roofs=preload("res://scripts/campaign/river_roofs.gd")
