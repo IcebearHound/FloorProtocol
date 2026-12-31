@@ -2,6 +2,7 @@ extends SceneTree
 ## Only save-format fixtures. To walk the tray itself use qa_shift_tray --review
 ## with a *real* completed slot that contains a review sheet.
 const State=preload("res://scripts/campaign/campaign_state.gd")
+const Fixture=preload("res://dev/facility_save_fixture.gd")
 const Book=State.Review
 const Files=Book.Files
 const Wallet=preload("res://scripts/campaign/ticket_wallet.gd")
@@ -52,7 +53,8 @@ func examine(base: String):
 	m.data.five_day.done.wire=true
 	check(first[0]!=null and m.save_game() and first==Files.imprint(Book.location(base,"night")),"keep the first blank choice, not a later reading")
 	m.transition("facility")
-	var s={"campaign_mode":true,"monsters":[],"containers":{},"section_file":{"matched":19.2}}
+	var s=Fixture.floor_state()
+	s.section_file={"matched":19.2}
 	stage(m,s)
 	s.section_file.merge({"opened":21.,"entered":34.,"at_desk":42.,"offer":{"actor":2},"last_call":true})
 	var ready=s.duplicate(false)
@@ -60,7 +62,7 @@ func examine(base: String):
 	check(s.section_file.has("offer") and not ready.section_file.has("offer") and not ready.section_file.has("last_call"),"retire only the copy's half-press")
 	stage(m,ready)
 	s.section_file.choice="sign"
-	s.metro={"stage":"arriving","cycle":1,"facts":{"sign":"south"},"verified":{},"escort":-1,"inspected":{},"actors":[{"id":0,"sample":[]},{"id":1,"sample":[]}]}
+	s.metro=Fixture.arrival()
 	stage(m,s)
 	s.metro.actors[0].sample=[1,3,5,7,9,11]
 	check(Book.section(s)=="","used paper is not a fresh arrival")

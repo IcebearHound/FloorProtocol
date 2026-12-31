@@ -2,6 +2,7 @@ extends SceneTree
 ## Hand changes start writes asynchronously. Normal saves, loads, book
 ## changes and shutdown must remain barriers to a previous hand snapshot.
 const State=preload("res://scripts/campaign/campaign_state.gd")
+const Fixture=preload("res://dev/facility_save_fixture.gd")
 var failures=0
 var checks=0
 var receipt=[]
@@ -100,15 +101,63 @@ func run():
 	print("HAND_DEPOSIT ",checks," checks; ",failures," failures")
 	quit(0 if failures==0 else 1)
 
+func nested_records(source: Dictionary,world: Dictionary):
+	var data=source.duplicate(false)
+	var saved=world.duplicate(true)
+	var m=saved.metro
+	m.reference=[8,32,57,84]
+	m.actors[0].sample=[14,36,58,80]
+	m.actors[1].sample=m.reference.duplicate()
+	data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(saved))
+	check(State.Review.Facility.valid(data),"legacy four-peak tickets and samples stay readable")
+	m.actors[0].sample[1]=INF
+	data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(saved))
+	check(not State.Review.Facility.valid(data),"nonfinite peaks never reach the ticket renderer")
+	m.stage="floor"; m.actors[0].sample=[]
+	data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(saved))
+	check(not State.Review.Facility.valid(data),"a floor cannot carry an active escort")
+	m.stage="docked"
+	for key in ["reference","issued","escort"]: m.erase(key)
+	m.actors=[{"claim":1,"verified":"valid"}]
+	m.verified={"p1":true,"n0":false}
+	data.erase("facility_runtime")
+	data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(saved))
+	check(State.Review.Facility.valid(data),"pre-escort transfer can still issue the new tickets on restore")
+	m.actors.append(null)
+	data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(saved))
+	check(not State.Review.Facility.valid(data),"old actor claims must be readable before migration")
+	saved=Fixture.floor_state()
+	saved.monsters=[{"key":"guard","kind":"stalker","mode":"inspect","pos":Vector3.ONE,"yaw":0.,"until":35.,"serial":7,"target":1,"home":0,"seen":22.}]
+	saved.hide_spots={"hide_supply":1}
+	saved.locker_checks={"monster_7":{"peer":1,"key":"hide_supply","stage":"look","until":28.,"door":Vector3.ONE,"front":Vector3.BACK}}
+	saved.monitor_probes={2:{"by":1,"until":26.,"expires":46.,"good":true,"result":"pending"}}
+	saved.monitor_marks={1:{"ch":2,"target":"","until":28.,"pos":Vector3.ZERO}}
+	data.facility_players={"owner":{"counts":{},"yaw":0.,"platform_signed":true,"shelter":{"leaving":false}}}
+	data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(saved))
+	check(State.Review.Facility.valid(data),"a live inspection and pending pulse survive remapping")
+	for fault in [{"elapsed":NAN},{"monsters":[{}]},{"locker_checks":{"monster_7":{}}},{"monitor_probes":{2:null}},{"monitor_marks":{1:{}}}]:
+		var damaged=saved.duplicate(false)
+		damaged.merge(fault,true)
+		data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(damaged))
+		check(not State.Review.Facility.valid(data),"reject broken restore input: "+str(fault.keys()[0]))
+	data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(saved))
+	for fault in [{"yaw":null},{"platform_signed":"true"},{"shelter":[]},{"steps":false},{"steps":{"landings":1}}]:
+		data.facility_players={"owner":{"counts":{}}}
+		data.facility_players.owner.merge(fault)
+		check(not State.Review.Facility.valid(data),"reject broken locker or player value: "+str(fault.keys()[0]))
+
 func floor_snapshot(host):
 	host.begin(703)
 	host.transition("facility")
 	check(host.save_game(),"an actual first visit can start at the facility entrance")
-	var world={"campaign_mode":true,"monsters":[],"containers":{},"elapsed":24.}
+	var world=Fixture.floor_state()
 	host.data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(world))
 	check(host.save_game(),"legacy floor without a runtime table remains readable")
 	var floor_bytes=FileAccess.get_file_as_bytes(slot)
-	world.metro={"stage":"docked","verified":{},"escort":0,"actors":[{"id":0},{"id":1}]}
+	world.metro=Fixture.arrival()
+	world.metro.stage="docked"; world.metro.escort=0; world.metro.issued=1
+	world.metro.actors[0].sample=Fixture.Rail.Pulse.sample(world.metro,false)
+	world.metro.actors[0].step=2; world.metro.actors[0].mode="boarding"
 	host.data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(world))
 	host.data.facility_runtime=Marshalls.raw_to_base64(var_to_bytes({"rng_state":57,"metro_truth":{0:false,1:true}}))
 	var cache={}
@@ -117,6 +166,10 @@ func floor_snapshot(host):
 		return
 	var primary=FileAccess.get_file_as_bytes(slot)
 	var good=host.data.facility_snapshot
+	nested_records(host.data,world)
+	world.metro.actors[0].step=5
+	host.data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(world))
+	check(not host.save_game() and FileAccess.get_file_as_bytes(slot)==primary and FileAccess.get_file_as_bytes(slot+".bak")==floor_bytes,"an out-of-path boarding step cannot displace either file")
 	host.data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes({"campaign_mode":true}))
 	check(not host.save_game() and not host.deposit.ok,"a malformed nested world cannot replace the primary")
 	host.data.facility_snapshot=good

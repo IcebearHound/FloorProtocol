@@ -135,7 +135,7 @@ func hold(p,key: String,delta: float) -> bool:
 
 # Only durable, token-owned records survive a process restart. In-flight UI
 # commands and input packets are intentionally never restored.
-const PLAYER_FIELDS=["downed","rescue_left","health","hurt_until","battery","exposure","exposure_spent","yaw","pitch","stamina","captured","hidden","hide_key","hide_yaw","hide_pressure","hide_check_after","hide_witnessed","safe_until","coffee_until","death_until","death_started","death_actor","death_style","death_serial","flashlight","crouching"]
+const PLAYER_FIELDS=Review.Facility.PLAYER_FIELDS
 const VECTOR_FIELDS=Review.Facility.VECTORS
 
 func can_record_rolling_party() -> bool:
