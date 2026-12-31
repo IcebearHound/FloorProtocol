@@ -502,7 +502,15 @@ func restore_checkpoint():
 	var snapshot=data.checkpoint
 	if snapshot.get("stage","") not in STAGES or not FiveDay.valid(snapshot.get("five_day",{})): return
 	if not Replacement.valid(snapshot): return
-	data=data.checkpoint.duplicate(true); data.outcome=""; _checkpoint()
+	# A retry rewinds the errand and health, not a crossing already seen.
+	# Keep the checkpoint's own outcome if it was taken after the encounter.
+	var day=data.get("five_day",{})
+	var passed=day.get("event","")=="D4-02" and preload("res://scripts/campaign/walking_wake.gd").spent(day)
+	data=snapshot.duplicate(true)
+	if passed and data.five_day.event=="D4-02" and data.five_day.has("world") and data.five_day.world.get("procession",{}).is_empty():
+		data.five_day.world.procession={"seen":1,"claimed":false}
+	data.outcome=""
+	_checkpoint()
 
 # Only rotate a known-good primary. If the loader recovered a damaged file
 # from .bak, the first autosave must not copy the damaged one over the rescue.

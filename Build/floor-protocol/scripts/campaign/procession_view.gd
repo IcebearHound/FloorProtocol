@@ -3,8 +3,10 @@ extends Node3D
 ## clients interpolate between those and look over each shoulder in passing.
 const Tenant=preload("res://scripts/campaign/airless.gd")
 const Ground=preload("res://scripts/campaign/rain_ground.gd")
-var number=0
+const NUMBER=1
 var cast=[]
+var volume: BoxMesh
+var fitted_frame=-1
 var age=0.
 var previous=-1.
 var foot=-1
@@ -12,52 +14,52 @@ var sun: ShaderMaterial
 var resting=0.
 var marks=PackedVector4Array()
 
-func mount(row):
-	number=row.n
+func prepare():
 	name="WrongWay"
-	age=row.t
 	var shadow=MeshInstance3D.new()
 	shadow.mesh=QuadMesh.new()
 	shadow.mesh.size=Vector2(2,2)
 	shadow.extra_cull_margin=1000.
 	add_child(shadow)
 	sun=preload("res://scripts/campaign/rain_in_reverse.gd").veil(shadow,preload("res://shaders/sidewalk_well.gdshader"),1)
-	sun.set_shader_parameter("along",Vector2(-row.way.x,-row.way.z))
 	sun.set_shader_parameter("grain",preload("res://assets/fieldwork/old_zinc.png"))
 	marks.resize(5)
-	var volume=BoxMesh.new()
+	volume=BoxMesh.new()
 	volume.size=Vector3(3.,4.6,3.)
 	var ink=ShaderMaterial.new()
 	ink.shader=preload("res://shaders/sidewalk_mist.gdshader")
 	ink.render_priority=1
 	volume.material=ink
-	for i in row.line.size():
-		var skin=Tenant.new()
-		add_child(skin)
-		skin.build(i+number)
-		var scale_x=.87+.08*((i*3+number)%4)
-		skin.scale=Vector3(scale_x,.94+.059*((number+i*3)%5),scale_x)
-		var variant=(number+i-1)%5
-		var extra
-		if variant==2:
-			extra=Tenant.part(skin.torso,"cranium",Vector3(.174,.703,.014))
-		var place=row.line[i]
-		var dir=place[1]
-		skin.rotation.y=atan2(dir.x,dir.z)
-		var mist=MeshInstance3D.new()
-		mist.mesh=volume
-		mist.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mist.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
-		mist.set_meta("optical_only",true)
-		mist.hide()
-		add_child(mist)
-		var parts=skin.find_children("*","GeometryInstance3D",true,false)
-		cast.append({"body":skin,"parts":parts,"mist":mist,"form":variant,"extra":extra,
-			"at":place[0],"step":0.,"look":0.,"heard":false})
+
+# Several physics updates can share one render frame. Never build the
+# whole line on a catch-up tick, even when joining a crossing in progress.
+func fit_more(limit: int):
+	if cast.size()>=limit or fitted_frame==Engine.get_process_frames(): return
+	fitted_frame=Engine.get_process_frames()
+	var i=cast.size()
+	var skin=Tenant.new()
+	skin.hide()
+	add_child(skin)
+	skin.build(i+NUMBER)
+	var scale_x=.87+.08*((i*3+NUMBER)%4)
+	skin.scale=Vector3(scale_x,.94+.059*((NUMBER+i*3)%5),scale_x)
+	var extra
+	if i==2:
+		extra=Tenant.part(skin.torso,"cranium",Vector3(.174,.703,.014))
+	var mist=MeshInstance3D.new()
+	mist.mesh=volume
+	mist.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mist.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	mist.set_meta("optical_only",true)
+	mist.hide()
+	add_child(mist)
+	var parts=skin.find_children("*","GeometryInstance3D",true,false)
+	cast.append({"body":skin,"parts":parts,"mist":mist,"form":i,"extra":extra,
+		"at":null,"step":0.,"look":0.,"heard":false})
 
 func carried(piece: Dictionary,t: float,gape: float,swipe: float):
 	var body=piece.body
-	var sway=sin(3.61*t+number)
+	var sway=sin(3.61*t+NUMBER)
 	var hang=1.-swipe
 	match piece.form:
 		0: # Knock on the token with the back of one wrist.
@@ -94,15 +96,24 @@ func past(t: float) -> bool:
 func present(c,row: Dictionary,dt: float,walk):
 	var p=c.game.local_player
 	if not is_instance_valid(p): return
+	if not visible:
+		age=row.t
+		sun.set_shader_parameter("along",Vector2(-row.way.x,-row.way.z))
+		show()
 	age=clampf(age+dt,row.t,row.t+.12)
 	var approach=1.-exp(-dt*19.)
 	var nearest=-1
 	var first=INF
 	var visible_ends=0.
 	resting=move_toward(resting,1. if p.peer_id in row.quiet else 0.,dt*2.5)
-	for i in cast.size():
+	# A narrow street can fit fewer people than we dressed. Unused
+	# suits stay hidden, without a transform update or a footprint.
+	for i in mini(cast.size(),row.line.size()):
 		var mark=row.line[i]
 		var piece=cast[i]
+		if piece.at==null:
+			piece.at=mark[0]
+			piece.body.rotation.y=atan2(mark[1].x,mark[1].z)
 		var t=age-walk.delay(i)
 		# Only the entrance moves through the pavement. The whole figure
 		# fades at its last footfall, leaving the mist on the same clock.
@@ -162,5 +173,5 @@ func present(c,row: Dictionary,dt: float,walk):
 		var beat=floori((age-.92)*2.26)
 		if beat>foot:
 			foot=beat
-			c.game.sound.spatial(Ground.splash(beat+number),at,-17.)
+			c.game.sound.spatial(Ground.splash(beat+NUMBER),at,-17.)
 	previous=age

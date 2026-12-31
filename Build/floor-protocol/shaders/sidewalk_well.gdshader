@@ -12,7 +12,10 @@ uniform float power;
 uniform float silent;
 
 void vertex(){
-	POSITION=vec4(VERTEX.xy,1.,1.);
+	// A distant resident or CCTV lens gets zero opacity. Cull the whole
+	// quad there instead of running the depth pass at every pixel.
+	vec3 delta=CAMERA_POSITION_WORLD-lead;
+	POSITION=dot(delta,delta)>=576. ? vec4(2.,2.,1.,1.) : vec4(VERTEX.xy,1.,1.);
 }
 
 float stroke(vec2 p,vec2 a,vec2 b,float width){
@@ -84,14 +87,20 @@ void fragment(){
 			if(mark.w>.001 && abs(here.y-mark.y)<.28){
 				vec2 dx=here.xz-mark.xz;
 				vec2 q=vec2(dot(dx,across),dot(dx,along));
+				// Neither the widest ripple nor the longest stretched
+				// silhouette reaches outside this strip.
+				if(abs(q.x)>=1.52 || q.y< -1.86 || q.y>10.86){ continue; }
 				float run=smoothstep(.04,1.,mark.w);
-				float water=length(q*vec2(1.07,.9)+noise*.18)+.072*cut;
-				float edge=.36+.37*(1.-run);
-				stain=max(stain,(1.-smoothstep(.14,edge+.24,water))*mark.w);
-				float ripple=pow(max(0.,sin(water*31.-age*9.)),4.);
-				rim=max(rim,(1.-smoothstep(.24,edge+.53,water))*ripple*mark.w);
+				if(abs(q.y)<1.6){
+					float water=length(q*vec2(1.07,.9)+noise*.18)+.072*cut;
+					float edge=.36+.37*(1.-run);
+					stain=max(stain,(1.-smoothstep(.14,edge+.24,water))*mark.w);
+					float ripple=max(0.,sin(water*31.-age*9.));
+					ripple*=ripple;
+					rim=max(rim,(1.-smoothstep(.24,edge+.53,water))*ripple*ripple*mark.w);
+				}
 				q.y/=1.04+1.42*run+1.16*dusk*(1.-silent);
-				if(abs(q.x)<1.52 && q.y>-.51 && q.y<3.){
+				if(q.y>-.51 && q.y<3.){
 					float s=shade(q,float(i)*1.42,noise.r)+.051*noise.g+.061*cut;
 					shadow=max(shadow,(1.-smoothstep(-.023,.053,s))*mark.w);
 				}

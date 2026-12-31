@@ -1,21 +1,18 @@
 extends RefCounted
-## A funeral held in reverse. Spend metres of travel, not time, camera
-## motion or repeated button presses. Once the mourners pass you they
-## cannot turn round. The next cortege uses your *new* direction.
+## One shared crossing on the way to the depot. The first clear line
+## spends it for the whole party, even if everyone stops to let it pass.
 const Ground=preload("res://scripts/campaign/rain_ground.gd")
 const Street=preload("res://scripts/campaign/updraft.gd")
-const ROWS=4
+const View=preload("res://scripts/campaign/procession_view.gd")
+const LEGACY_MAX_SEEN=4
 const SAMPLE=1./15.
 const STILL=.38
 const DISSOLVE=.66
 const STEP=1.02
 const FINISH=6.38
-const DISTANCES=[3.25,12.4,10.7,14.5]
-const LANES=[
-	[0.,-1.67,1.67,-3.42,3.42],
-	[-.32,2.49,-1.95,3.97,-3.35],
-	[.18,-2.81,1.19,-4.22,2.56],
-	[0.,-1.48,1.48,-2.92,2.92]]
+const WALK_IN=3.25
+const DESK_CLEARANCE=8.
+const LANE=[0.,-1.67,1.67,-3.42,3.42]
 # Network row per actor: feet, heading, start of dispersal (-1 while walking).
 # Server-only motion history and contact checks never enter a save file.
 var wave={}
@@ -23,7 +20,7 @@ var strides={}
 var marked={}
 var wait=0.
 var accumulated=0.
-var stage
+var stage: View
 
 func reset():
 	wave={}
@@ -39,22 +36,33 @@ func remove_visuals():
 		stage.queue_free()
 	stage=null
 
+static func spent(f: Dictionary) -> bool:
+	return f.get("world",{}).get("procession",{}).get("seen",0)>0
+
+static func on_errand(f: Dictionary) -> bool:
+	return f.event=="D4-02" and not f.failed and not f.done.has("pickup")
+
 func present(w,row: Dictionary,delta: float):
-	if row.is_empty():
+	var f=w.c.public.five_day
+	if not on_errand(f) or (row.is_empty() and spent(f)):
 		if is_instance_valid(stage): remove_visuals()
 		return
-	if is_instance_valid(stage) and stage.number!=row.n: remove_visuals()
+	# Dress the cast while the player is still at home. A late join builds
+	# at the same bounded rate, following the host's clock, not a new rise.
 	if not is_instance_valid(stage):
-		stage=preload("res://scripts/campaign/procession_view.gd").new()
+		stage=View.new()
+		stage.hide()
 		w.root.add_child(stage)
-		stage.mount(row)
+		stage.prepare()
+	stage.fit_more(LANE.size() if row.is_empty() else row.line.size())
+	if row.is_empty(): return
 	stage.present(w.c,row,delta,self)
 
 static func valid(record: Variant) -> bool:
 	if not record is Dictionary: return false
 	if record.is_empty(): return true
 	var count=record.get("seen")
-	return (count is int or count is float) and is_finite(count) and count>=1 and count<=ROWS and int(count)==count and record.get("claimed") is bool
+	return (count is int or count is float) and is_finite(count) and count>=1 and count<=LEGACY_MAX_SEEN and int(count)==count and record.get("claimed") is bool
 
 func measure(c,dt: float):
 	for id in strides.keys():
@@ -84,6 +92,10 @@ func measure(c,dt: float):
 		record.still=0.
 		record.walked+=length
 
+static func at_desk(c,point: Vector3) -> bool:
+	var desk=c.targets.get("parcel_desk")
+	return is_instance_valid(desk) and Ground.flat(point-desk.global_position).length_squared()<DESK_CLEARANCE*DESK_CLEARANCE
+
 static func safe_start(c,point: Vector3,from: Vector3) -> bool:
 	if not point.is_finite() or absf(point.y-from.y)>.42: return false
 	for member in c.game.players.values():
@@ -93,40 +105,45 @@ static func safe_start(c,point: Vector3,from: Vector3) -> bool:
 		if not c.game.clear_line(from+offset,point+offset): return false
 	return true
 
-func row_ahead(c,here: Vector3,dir: Vector3,n: int) -> Array:
+func row_ahead(c,here: Vector3,dir: Vector3) -> Array:
 	var side=dir.cross(Vector3.UP)
-	var lane=LANES[n]
 	for scale in [1.,.72]:
 		var line=[]
-		for j in lane.size():
-			var along=9.15+(.63 if j%2 else -.22)+.46*j+.31*n
-			var at=here+dir*along+side*lane[j]*scale
+		for j in LANE.size():
+			var along=9.15+(.63 if j%2 else -.22)+.46*j
+			var at=here+dir*along+side*LANE[j]*scale
+			if at_desk(c,at): continue
 			var spot=Ground.road(c,at)
 			if not safe_start(c,spot,here): continue
-			var heading=(-dir-side*lane[j]*.055).normalized()
+			var heading=(-dir-side*LANE[j]*.055).normalized()
 			line.append([spot,heading,-1.])
 		if line.size()>=3: return line
 	return []
 
-func call_next(w,n: int):
+# This encounter changes no stage. Publish its evidence immediately but
+# let the campaign's serialized writer flush the snapshot off the walk tick.
+func publish(c):
+	c.model.data.revision=int(c.model.data.get("revision",0))+1
+	if c.model.get_script()==c.State: c.model.save_hand()
+	else: c.model.save_game()
+	c.sync_state(true)
+
+func cross(w):
 	var c=w.c
 	for id in strides:
 		var record=strides[id]
-		if record.walked<DISTANCES[n] or record.still>.12: continue
+		if record.walked<WALK_IN or record.still>.12: continue
 		var p=c.game.players[id]
-		if not Street.in_street(w,p,12.): continue
-		var line=row_ahead(c,p.global_position,record.direction,n)
+		if at_desk(c,p.global_position) or not Street.in_street(w,p,12.): continue
+		var line=row_ahead(c,p.global_position,record.direction)
 		if line.is_empty():
 			wait=.28
 			continue
-		wave={"n":n+1,"t":0.,"way":record.direction,"line":line,"quiet":[],"taken":marked.keys()}
-		for stride in strides.values(): stride.walked=0.
-		var world=c.model.data.five_day.world
-		world["procession"]={"seen":n+1,"claimed":world.get("procession",{}).get("claimed",false)}
-		if n==0:
-			w.Rules.publish_story_sms(c.model,"D4-02/opposite","04 号 · 叫号","前面有人替您排队。请停下脚步，等他们经过。")
-			w.Rules.evidence(c.model,"fourth_queue","取件单 · 背面","有人把我的鞋印剪下来，贴在了队伍最前面。")
-		w.commit()
+		wave={"n":1,"t":0.,"way":record.direction,"line":line,"quiet":[],"taken":[]}
+		c.model.data.five_day.world.procession={"seen":1,"claimed":false}
+		w.Rules.publish_story_sms(c.model,"D4-02/opposite","04 号 · 叫号","前面有人替您排队。请停下脚步，等他们经过。")
+		w.Rules.evidence(c.model,"fourth_queue","取件单 · 背面","有人把我的鞋印剪下来，贴在了队伍最前面。")
+		publish(c)
 		return
 
 static func delay(index: int) -> float:
@@ -145,7 +162,7 @@ func steer(c,at: Vector3,i: int) -> Vector3:
 		var ahead=d.dot(-wave.way)
 		if ahead<-.4 or ahead>12.: continue
 		var lateral=across.dot(d)
-		if id in wave.quiet or marked.has(id):
+		if id in wave.quiet or id in wave.taken:
 			# Split the line at a stationary shoulder, drawing even closer
 			# as the last face passes. Never walk the camera through a skull.
 			if ahead<3.3 and absf(lateral)<1.14:
@@ -158,14 +175,16 @@ func steer(c,at: Vector3,i: int) -> Vector3:
 
 func reach(c,row: Array) -> bool:
 	for id in strides:
-		if id in wave.quiet or marked.has(id): continue
+		if id in wave.quiet or id in wave.taken: continue
 		var p=c.game.players[id]
 		var delta=p.global_position-row[0]
 		if absf(delta.y)>.65 or Ground.flat(delta).length_squared()>STEP*STEP or delta.dot(row[1])<-.18: continue
-		if not Street.eligible(c,p) or not Street.clear_above(c,p): continue
+		if at_desk(c,p.global_position) or not Street.eligible(c,p) or not Street.clear_above(c,p): continue
 		if not c.game.clear_line(row[0]+Vector3.UP*1.45,p.global_position+Vector3.UP*1.24): continue
-		if c.vitals.damage(p,minf(12.,maxf(0.,p.health-1.)),"",{"kind":"procession"}):
-			marked[id]=true
+		var owner=c.member_tokens.get(id,id)
+		if marked.has(owner): continue
+		if c.vitals.procession_contact(p):
+			marked[owner]=true
 			wave.taken.append(id)
 			c.model.data.five_day.world.procession.claimed=true
 			return true
@@ -174,6 +193,12 @@ func reach(c,row: Array) -> bool:
 func advance(c,dt: float) -> bool:
 	wave.t+=dt
 	wave.quiet=[]
+	# Rebind immunity on reconnect; only live peer IDs travel over the wire.
+	var before=marked.size()
+	if before>0:
+		wave.taken=[]
+		for id in c.game.players:
+			if marked.has(c.member_tokens.get(id,id)): wave.taken.append(id)
 	for id in strides:
 		if strides[id].still>=STILL: wave.quiet.append(id)
 	var alive=false
@@ -197,15 +222,15 @@ func advance(c,dt: float) -> bool:
 		row[0]=at
 		row[1]=dir
 		if t>1.17 and reach(c,row): row[2]=wave.t
+	if marked.size()>before: publish(c)
 	return alive
 
 func tick(w,delta: float):
 	var f=w.c.model.data.five_day
-	if f.event!="D4-02" or not f.done.has("route") or f.done.has("pickup") or f.failed:
+	if not on_errand(f) or not f.done.has("route"):
 		if not wave.is_empty() or not strides.is_empty() or not marked.is_empty(): reset()
 		return
-	var seen=int(f.world.get("procession",{}).get("seen",0))
-	if seen>=ROWS and wave.is_empty(): return
+	if wave.is_empty() and spent(f): return
 	accumulated+=delta
 	if accumulated<SAMPLE: return
 	var dt=accumulated
@@ -213,15 +238,13 @@ func tick(w,delta: float):
 	measure(w.c,dt)
 	if wave.is_empty():
 		wait-=dt
-		if wait<=0.: call_next(w,seen)
+		if wait<=0.: cross(w)
 		return
 	if advance(w.c,dt): return
-	wave={}
-	wait=.53
-	if seen>=ROWS:
-		var words="他们从我身边经过。鞋底全是干的。" if not f.world.procession.claimed else "队尾那张号牌上，多了一个湿手印。指纹和我的一模一样。"
-		w.Rules.evidence(w.c.model,"queue_ends","04 号 · 已过号",words)
-		w.commit()
+	reset()
+	var words="他们从我身边经过。鞋底全是干的。" if not f.world.procession.claimed else "队尾那张号牌上，多了一个湿手印。指纹和我的一模一样。"
+	w.Rules.evidence(w.c.model,"queue_ends","04 号 · 已过号",words)
+	publish(w.c)
 
 static func guide(row: Dictionary,p) -> Array:
 	if row.is_empty() or not is_instance_valid(p) or p.downed or p.restrained(): return []
@@ -229,7 +252,7 @@ static func guide(row: Dictionary,p) -> Array:
 	for item in row.line:
 		if item[2]<0. and item[0].distance_squared_to(p.global_position)<16.*16. and row.way.dot(item[0]-p.global_position)>-1.45: nearby=true
 	if not nearby: return []
-	var title="逆行队列  %d / %d"%[row.n,ROWS]
+	var title="逆行队列"
 	if p.peer_id in row.taken: return [title,"它们拿走了你的号。","从队伍旁边走过去"]
 	if p.peer_id in row.quiet: return [title,"它们开始给你让路了。","别动，等最后一个经过"]
 	return [title,"它们只拦走动的人。","停下脚步，或从侧面绕开"]

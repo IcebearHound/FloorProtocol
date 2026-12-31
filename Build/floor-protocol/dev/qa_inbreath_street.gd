@@ -362,25 +362,41 @@ func ward():
 	print("INBREATH_LANE ",c.public.five_day.done," aim=",c.aim()," panel=",c.modal_key)
 	check(c.public.five_day.done.has("lane") and c.model.has_fact("five_empty_bed"),"the bed gets its own entry at the real yellow mark")
 
-func approach_wave(action: String,n: int) -> bool:
+func approach_wave() -> bool:
 	var wake=w.air.wake
-	Input.action_press(action)
+	Input.action_press("forward")
+	var last=Time.get_ticks_usec()
+	var frames=[]
 	for i in 428:
-		await step()
-		if wake.wave.get("n",0)==n: return true
-	Input.action_release(action)
+		if visual:
+			await RenderingServer.frame_post_draw
+			var now=Time.get_ticks_usec()
+			frames.append((now-last)*.001)
+			last=now
+		else: await step()
+		if not wake.wave.is_empty():
+			Input.action_release("forward")
+			if visual: print("INBREATH_REVEAL approach_ms=",frames.slice(-12,-1)," first_draw_ms=",frames.back())
+			return true
+	Input.action_release("forward")
 	print("INBREATH_NO_ROW ",p.global_position," ",wake.strides," ",wake.wave," ",c.model.data.five_day.done)
 	return false
 
 func procession():
 	var wake=w.air.wake
+	var unspent=c.model.data.duplicate(true)
 	var start=p.global_position
 	await face(start+Vector3(-10,1.,0))
 	await step(43)
 	check(wake.wave.is_empty() and not c.public.five_day.world.has("procession"),"turning in place spends no footsteps")
-	if not check(await approach_wave("forward",1),"the first actual walk calls a group"): return
-	Input.action_release("forward")
+	var prepared=wake.stage
+	if visual:
+		if not check(is_instance_valid(prepared) and not prepared.visible and prepared.cast.size()==wake.LANE.size(),"the whole cast is dressed offscreen before walking"): return
+		check(prepared.cast.all(func(piece): return not piece.body.visible and not piece.mist.visible),"no spare suit or mist visible")
+	if not check(await approach_wave(),"the first actual walk calls a group"): return
 	var row=wake.wave
+	if visual: check(wake.stage==prepared,"the reveal uses the prepared cast")
+	check(c.public.five_day.world.procession.seen==1 and c.model.has_fact("five_fourth_queue"),"opening spends the encounter before any contact")
 	var first=row.line[0][0]
 	print("INBREATH_FIRST ",row," player=",p.global_position," start=",start)
 	check(row.line.size()>=3 and row.line.all(func(m): return (m[0]-p.global_position).dot(Vector3.LEFT)>7.),"several bodies emerge ahead, not around or on the player")
@@ -389,7 +405,7 @@ func procession():
 	await step(74)
 	await take("line")
 	if visual:
-		if not check(is_instance_valid(wake.stage) and wake.stage.cast.size()==row.line.size(),"one visible suit per body"): return
+		if not check(is_instance_valid(wake.stage) and wake.stage.cast.filter(func(piece): return piece.body.visible).size()==row.line.size(),"one visible suit per body"): return
 		check(wake.stage.cast[0].step>0.,"motion drives the gait")
 	check(p.peer_id in row.quiet and w.air.guide(c)[2].contains("别动"),"standing still opens a way")
 	check(row.line[0][0].distance_to(first)>1.45 and row.line[0][0].distance_to(p.global_position)<first.distance_to(p.global_position),"after the rise they walk towards the player")
@@ -421,26 +437,39 @@ func procession():
 		await face(start+Vector3(-10,1.,0))
 	check(wake.wave.is_empty() and p.health==100 and not p.restrained() and row.line.any(func(m):return m[0].x>p.global_position.x),"the procession passes without striking a still player")
 	check(not is_instance_valid(wake.stage) and absf(p.global_position.y-y)<.09,"no invisible wall or stale cast")
-	if not check(await approach_wave("back",2),"fresh movement calls a second group"): return
-	Input.action_release("back")
+	check(c.model.has_fact("five_queue_ends") and not c.public.five_day.world.procession.claimed,"letting them pass closes the encounter too")
+	for action in ["back","forward"]:
+		Input.action_press(action)
+		await step(245)
+		Input.action_release(action)
+		check(wake.wave.is_empty() and wake.strides.is_empty() and not is_instance_valid(wake.stage) and p.health==100,"returning on foot cannot call another group: "+action)
+
+	# Independent fresh run: keep the real collision and portrait coverage
+	# without depending on a second wave in the same save.
+	c.model.finish_hand()
+	c.model.data=unspent
+	Marks.place(c,episode)
+	await step(24)
+	if not check(await approach_wave(),"a fresh errand still allows contact"): return
 	row=wake.wave
-	check(row.way.dot(Vector3.RIGHT)>.97 and row.line[0][0].x>p.global_position.x+7.,"backing up changes the spawn side without turning the camera")
-	await face(p.global_position+Vector3(10,1.,0))
 	Input.action_press("forward")
 	for i in 245:
 		await step()
-		if i==82: await take("again")
 		if p.restrained(): break
 	Input.action_release("forward")
 	print("INBREATH_RETURN ",row," hp=",p.health," portrait=",p.impact.kind," pos=",p.global_position)
-	check(p.impact.kind=="procession" and p.health==88 and p.restrained(),"walking into the second group costs exactly one grab")
+	check(p.impact.kind=="procession" and p.health==88 and p.restrained(),"walking into the group costs exactly one grab")
 	await step(19)
 	await take("hit")
+	c.model.finish_hand()
+	var copy=preload("res://scripts/campaign/campaign_state.gd").new()
+	var saved=copy.load_game(c.model.save_path)
+	check(saved and copy.data.five_day.world.get("procession",{}).get("seen")==1 and copy.data.five_day.world.procession.claimed and not copy.data.has("inbreath"),"the automatic contact save includes the outcome but no live actors or grab")
+	if saved:
+		copy.restore_checkpoint()
+		check(wake.spent(copy.data.five_day) and not copy.data.five_day.world.procession.claimed,"retry restores the pre-hit outcome without replaying the crossing")
 	await step(56)
 	check(not p.restrained() and p.health>=88 and row.taken==[p.peer_id],"let go in the middle of the line")
-	var copy=preload("res://scripts/campaign/campaign_state.gd").new()
-	var saved=c.model.save_game() and copy.load_game(c.model.save_path)
-	check(saved and copy.data.five_day.world.get("procession",{}).get("seen")==2 and copy.data.five_day.world.procession.claimed and not copy.data.has("inbreath"),"a mid-wave save has no live actors or grab")
 
 func windows():
 	var boarding=w.preparation.boarding

@@ -64,6 +64,10 @@ func damage(p,amount: float,visitor: String="",hit: Dictionary={}) -> bool:
 	c.model.save_game()
 	return true
 
+# WalkingWake saves all contacts in the tick together with the claimed flag.
+func procession_contact(p) -> bool:
+	return _damage(p,clampf(p.health-1.,0.,12.),"",{"kind":"procession"})
+
 # All contacts in this physics step share one checkpoint, including
 # the weather result. The storm alone cannot wipe a wounded team.
 func wind_impact(landed: Array):
