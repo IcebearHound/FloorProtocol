@@ -172,7 +172,26 @@ func extend_legacy_branch():
 
 func collision_for(mesh: MeshInstance3D):
 	var body=StaticBody3D.new(); body.collision_layer=1; body.collision_mask=2; mesh.add_child(body)
-	var shape=CollisionShape3D.new(); shape.shape=mesh.mesh.create_trimesh_shape(); body.add_child(shape)
+	var shape=CollisionShape3D.new()
+	shape.shape=paving_shape(mesh.mesh) if mesh.name==&"LevelPaving" and mesh.mesh is ArrayMesh else mesh.mesh.create_trimesh_shape()
+	body.add_child(shape)
+
+func paving_shape(surface: ArrayMesh) -> ConcavePolygonShape3D:
+	# The cut cache already has this exact, unindexed triangle stream on
+	# the CPU. Avoid reading the mesh back and building a second, render-side
+	# TriangleMesh BVH just to extract faces for the physics tree.
+	var data=Cut.mesh_data.get(surface.get_instance_id())
+	if (data==null or surface.get_surface_count()!=1
+			or surface.surface_get_primitive_type(0)!=Mesh.PRIMITIVE_TRIANGLES
+			or (surface.surface_get_format(0)&Mesh.ARRAY_FORMAT_INDEX)!=0):
+		return surface.create_trimesh_shape()
+	var faces: PackedVector3Array=data.arrays[0][Mesh.ARRAY_VERTEX].duplicate()
+	# Match TriangleMesh::create in the pinned engine. Keep the original
+	# order and winding, and never snap the visible mesh or the cached array.
+	for i in faces.size(): faces[i]=faces[i].snappedf(.0001)
+	var shape=ConcavePolygonShape3D.new()
+	shape.set_faces(faces)
+	return shape
 
 func cut_mesh(node: Node,box: AABB):
 	for child in node.get_children(): cut_mesh(child,box)
@@ -219,7 +238,10 @@ func cut_paving(hole: AABB):
 			body_shape(body,Vector3(rect.get_center().x,bounds.get_center().y,rect.get_center().y)-c.ORIGIN,Vector3(rect.size.x,bounds.size.y,rect.size.y))
 
 func fitted(source: Node3D,parent: Node3D,size: Vector3,at: Vector3):
-	var model=source.duplicate(); parent.add_child(model); model.transform=source.global_transform
+	return fit_instance(source.duplicate(),parent,source.global_transform,size,at)
+
+func fit_instance(model: Node3D,parent: Node3D,frame: Transform3D,size: Vector3,at: Vector3) -> Node3D:
+	parent.add_child(model); model.transform=frame
 	for child in model.find_children("*","PhysicsBody3D",true,false): child.free()
 	var box=Library.new().bounds(model)
 	var stretch=size/box.size; model.transform=Transform3D(Basis.from_scale(stretch),at-box.position*stretch)*model.transform

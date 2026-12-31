@@ -274,8 +274,37 @@ func run():
 		if "--controls" in args: await control_checks(game.campaign)
 		if "--camera" in args: await camera_checks(game.campaign)
 		if "--profiles" in args: await graphics_checks(game.campaign)
+		if "--well-grids" in args: check_well_grids(game.campaign)
 	print("REGISTRY_ENTRY ",JSON.stringify({"times":measurements,"errors":failures,"regressions":backwards.slice(0,5)}))
 	await close_after_entry()
+
+# Opt in after all entry and camera timings: get_faces() itself builds the
+# mesh's picking tree. Never warm it while the loading pass is being measured.
+func check_well_grids(c):
+	var well=c.five_day.underground.well
+	var paving=well.root.get_node_or_null("LevelPaving")
+	if check(paving is MeshInstance3D and paving.has_meta("functional_opening"),"live well uses cut LevelPaving"):
+		var solids=paving.find_children("*","CollisionShape3D",true,false)
+		if check(solids.size()==1 and solids[0].shape is ConcavePolygonShape3D,"one concave support on the cut paving"):
+			var support=solids[0].shape
+			var expected: PackedVector3Array=paving.mesh.get_faces()
+			var same_faces=support.get_faces().to_byte_array()==expected.to_byte_array()
+			check(not expected.is_empty() and not support.backface_collision and same_faces,"well cut keeps all %d ordered collision vertices"%expected.size())
+	var station=c.five_day.false_platform
+	var bodies=[station.gate]+station.containment.fences
+	var library=load("res://scripts/asset_library.gd").new()
+	var fitted={}
+	for body in bodies:
+		var grid=body.get_node_or_null("gate2")
+		var boxes=body.find_children("*","CollisionShape3D",true,false)
+		if not grid or not grid.has_node("AnimationPlayer") or not grid.has_node("gate"): continue
+		if boxes.size()!=1 or not boxes[0].shape is BoxShape3D or boxes[0].disabled: continue
+		var box=boxes[0]
+		var bounds: AABB=library.bounds(grid)
+		if bounds.get_center().distance_to(box.position)<.0001 and bounds.size.distance_to(box.shape.size)<.0001:
+			fitted[grid]=true
+	check(bodies.size()==34 and fitted.size()==34,"inner gate and 33 separate animated fence panels fit their collision boxes")
+	check(station.crowd.size()==station.CROWD,"all platform passengers present at entry")
 
 func close_after_entry():
 	game.request_quit()

@@ -101,8 +101,7 @@ func setup(world):
 
 	gate=AnimatableBody3D.new(); gate.name="FalsePlatformInnerGate"; gate.sync_to_physics=false; gate.collision_layer=1; gate.collision_mask=2; w.root.add_child(gate)
 	gate.position=Space.point(c,"B10",Vector3(LINE,FLOOR,-73.8))
-	var source=w.Assets.instantiate("isolation_grid"); w.root.add_child(source); source.global_transform=Transform3D(Basis(Vector3.UP,PI/2),Vector3.ZERO)
-	w.underground.well.fitted(source,gate,Vector3(.08,2.55,10),Vector3(-.04,0,-5)); source.free()
+	fit_grid(gate,Vector3(.08,2.55,10),Vector3(-.04,0,-5),PI/2)
 	w.underground.well.body_shape(gate,Vector3(0,1.275,0),Vector3(.08,2.55,10))
 	# A gate partly lowered from the lintel leaves a visible standing passage.
 	gate.position.y=FLOOR+2.05
@@ -113,6 +112,13 @@ func setup(world):
 		var actor=w.Actor.new(); actor.name="FalseQueue_"+str(i); w.root.add_child(actor)
 		actor.build(c.RESIDENT_SKINS[i%c.RESIDENT_SKINS.size()]); actor.position=queue_point(i); actor.rotation.y=PI/2
 		actor.travel_speed=9.0; actor.precise_steps=true; crowd.append(actor)
+
+func fit_grid(parent: Node3D,size: Vector3,at: Vector3,angle: float):
+	# These grids have no live source edits to copy. Fit one fresh scene
+	# directly to each body, including its own mesh node and animation player.
+	var model=w.Assets.instantiate("isolation_grid")
+	var pose=Transform3D(Basis(Vector3.UP,angle),Vector3.ZERO)
+	w.underground.well.fit_instance(model,parent,pose,size,at)
 
 func batch_piece(parent: Node3D,title: String,at: Vector3,size: Vector3,finish: Material) -> MeshInstance3D:
 	var model=MeshInstance3D.new(); model.name=title

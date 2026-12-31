@@ -25,24 +25,22 @@ var capsule=CapsuleShape3D.new()
 func setup(platform):
 	_platform=weakref(platform); fences=[]; free_cells.clear(); edges.clear(); routes.clear(); clock=0.0
 	capsule.radius=.26; capsule.height=1.68
-	var source=a.w.Assets.instantiate("isolation_grid"); a.w.root.add_child(source)
 	# Tile the source grid rather than stretching one mesh along 42 metres.
 	for z in [RAIL,WALL]:
 		for i in 15:
 			var left=a.LINE-.04+(END-a.LINE+.08)*i/15.0
 			var right=a.LINE-.04+(END-a.LINE+.08)*(i+1)/15.0
-			fence(source,"FalsePlatformSideFence",Vector3((left+right)*.5,a.FLOOR,z),Vector3(right-left,HEIGHT,.08),0)
+			fence("FalsePlatformSideFence",Vector3((left+right)*.5,a.FLOOR,z),Vector3(right-left,HEIGHT,.08),0)
 	for i in 3:
 		var near=RAIL-.04+(WALL-RAIL+.08)*i/3.0
 		var far=RAIL-.04+(WALL-RAIL+.08)*(i+1)/3.0
-		fence(source,"FalsePlatformEndFence",Vector3(END,a.FLOOR,(near+far)*.5),Vector3(.08,HEIGHT,far-near),PI/2)
-	source.free(); visuals(false)
+		fence("FalsePlatformEndFence",Vector3(END,a.FLOOR,(near+far)*.5),Vector3(.08,HEIGHT,far-near),PI/2)
+	visuals(false)
 
-func fence(source: Node3D,title: String,at: Vector3,size: Vector3,angle: float):
+func fence(title: String,at: Vector3,size: Vector3,angle: float):
 	var body=StaticBody3D.new(); body.name=title; a.w.root.add_child(body)
 	body.position=Space.point(a.c,"B10",at); body.collision_mask=2; body.set_meta("npc_no_vault",true)
-	source.global_transform=Transform3D(Basis(Vector3.UP,angle),Vector3.ZERO)
-	a.w.underground.well.fitted(source,body,size,Vector3(-size.x*.5,-.08,-size.z*.5))
+	a.fit_grid(body,size,Vector3(-size.x*.5,-.08,-size.z*.5),angle)
 	a.w.underground.well.body_shape(body,Vector3(0,size.y*.5-.08,0),size)
 	fences.append(body)
 
