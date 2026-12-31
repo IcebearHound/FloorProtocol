@@ -3987,6 +3987,7 @@ func dawn_evacuation_route():
 				if not await walk_line("original station walkway and public stair",c.ORIGIN+at): return
 		for task in ["batch","route","answer","terminal","medical","train"]:
 			var pending=not c.public.five_day.done.has(task)
+			if task=="answer" and pending and not await train_checkpoint("before-call"): return
 			if task=="train" and not c.public.five_day.done.has(task) and not await train_guidance(): return
 			if not c.public.five_day.done.has(task) and not await physical(task): return
 			if pending and task in ["train","medical"]: await capture_endpoint("station-"+task)

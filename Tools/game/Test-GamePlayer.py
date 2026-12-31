@@ -90,14 +90,14 @@ CASES = {**dict.fromkeys(CLOSE_CASES, 'quality_close'), 'cancel': 'loading_cance
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
          'danger': 'five_day_danger_continuous', 'jump': 'jump_field_relay',
          'lobby': 'switchboard_relay', 'crew': 'crew_relay', 'kit': 'personal_kit_relay',
-         'daily': 'daily_relay', 'echo': 'echo_relay', 'junction': 'night_relay',
+         'daily': 'daily_relay', 'echo': 'echo_relay', 'junction': 'night_relay', 'station': 'station_relay',
          'watch': 'camera_watch_party', 'juxin': 'juxin_relay', 'drone': 'drone_relay',
          'tunnel': 'sakura_tunnel', 'mapping': 'sakura_desk', 'slap': 'slap_relay',
          'lens': 'lens_relay', 'source': 'source_pair', 'records': 'archive_relay',
          'digest': 'bulletin_relay', 'pad': 'pad_shift', 'night': 'shift_live'}
 WALK_CASES = {'front', 'facility', 'triage'}
 MAINTENANCE_CASES = WALK_CASES | {'retry', 'locker', 'compass', 'ward', 'stamp'}
-SAVE_CASES = MAINTENANCE_CASES | {'train', 'lens', 'doors', 'false', 'source', 'records', 'digest', 'rainrelay', 'counter', 'setting'}
+SAVE_CASES = MAINTENANCE_CASES | {'train', 'station', 'lens', 'doors', 'false', 'source', 'records', 'digest', 'rainrelay', 'counter', 'setting'}
 THREE_SIDES = {'crew', 'kit', 'laundrycrew'}
 RELAY_CASES = {name for name, driver in CASES.items() if driver.endswith(('_relay', '_party'))}
 ENDS = ['D%d-%02d' % (d, n) for d, count in enumerate([5, 4, 6, 4, 7], 1)
@@ -822,7 +822,7 @@ def main():
     parser.add_argument('--headless-host', action='store_true')
     parser.add_argument('--lag-third', action='store_true',
                         help='Three-player cases: simulate 30-60 ms one-way delay and 2%% packet loss for the third player')
-    parser.add_argument('--save', type=Path, help='Use only a checkpoint made by the matching test')
+    parser.add_argument('--save', type=Path, help='Use only a matching test checkpoint; station needs route-before-call-save.json from route --checkpoints before-call')
     parser.add_argument('--resume', choices=ENDS, default='')
     parser.add_argument('--end', choices=ENDS)
     parser.add_argument('--checkpoints', default='', help='Comma separated route stops for subsequent tests')
