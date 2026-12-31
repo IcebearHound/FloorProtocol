@@ -322,6 +322,19 @@ func physical_route_path(label: String,parameters: NavigationPathQueryParameters
 	if label=="hospital_phone": return c.handbook.extension_navigation_path(parameters,"five_medical_phone",native_path)
 	return native_path
 
+func extension_guidance(opening: Node3D,goal: Vector3) -> bool:
+	# Read the live map again on the public side, not just the path we
+	# started walking. The lock and landing are unchanged across the jamb.
+	var route: Dictionary=c.handbook.navigation_route()
+	var points: PackedVector3Array=route.path
+	var inside:=opening.to_local(p.global_position).z<0
+	print("CONTINUOUS_CLINIC_RETURN ward=",inside," at=",p.global_position-c.ORIGIN," key=",route.get("key","")," status=",route.status," bends=",Array(points).map(func(v):return v-c.ORIGIN))
+	if not check(route.get("key","")=="five_medical_phone" and route.status=="ready" and not points.is_empty() and points[-1].distance_to(goal)<.65,"live hospital map reaches the actual telephone landing"): return false
+	if inside: return check(not route.get("detour",{}).is_empty(),"live hospital map leads through the pharmacy side passage")
+	for at in points:
+		if opening.to_local(at).z<0: return check(false,"telephone route turns back into the ward")
+	return check(route.get("detour",{}).is_empty(),"the lobby route retires the side passage after crossing")
+
 func release_night_view():
 	var night=c.five_day.night
 	check(night.protected_scene() and not night.saved_cameras.is_empty(),"C is pressed while the crossing still owns the camera")
@@ -422,6 +435,10 @@ func walk(label: String,to: Vector3) -> bool:
 			print("CONTINUOUS_NAV_LINK path=",link.get_path()," enabled=",link.enabled," correct_map=",link.get_navigation_map()==nav," start=",link.get_global_start_position()-c.ORIGIN," end=",link.get_global_end_position()-c.ORIGIN)
 	if not check(not path.is_empty() and path[-1].distance_to(to)<.65,"navigation: "+label): return false
 	if label=="hospital_phone" and c.handbook.extension_isolation_locked("five_medical_phone"):
+		var opening: Node3D=c.handbook.extension_opening("five_medical_phone")
+		if not check(is_instance_valid(opening),"original pharmacy passage is loaded"): return false
+		if not extension_guidance(opening,to): return false
+		var in_ward:=opening.to_local(p.global_position).z<0
 		# Follow the phone's real bypass bends with the physical controller. The
 		# generic .5 m door probe can overshoot a .24 m exit bend and mistake
 		# the correctly locked leaf for a door that the player should operate.
@@ -429,7 +446,10 @@ func walk(label: String,to: Vector3) -> bool:
 			var at: Vector3=path[i]
 			if Vector2(p.position.x-at.x,p.position.z-at.z).length()<.10: continue
 			if not await walk_line("actual displayed extension map point "+str(i),at,false,.09): return false
-		return true
+			if in_ward and opening.to_local(p.global_position).z>=0:
+				if not extension_guidance(opening,to): return false
+				in_ward=false
+		return check(not in_ward and c.five_day.interaction.closed(c.five_day.clinic.DOOR),"walked out to the telephone with the original isolation leaf still closed")
 	var index=1; var still=0; var previous=p.position; var count=0; var night_scene_captured=false
 	while index<path.size() and count<12000:
 		if p.lost:
@@ -1218,6 +1238,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	for i in tasks.size():
 		if tasks[i].id==task_id: index=i; break
 	if not check(index>=0 and index<4,"aim exposes task: "+event+"/"+task_id+" at "+aimed): return false
+	if event=="D3-02" and task_id=="extension":
+		if not check(aimed=="five_medical_phone" and c.Reach.accessible(p,c.targets.five_medical_phone),"normal ray and reach select the original hospital phone before E"): return false
 	if event=="D5-07" and task.station=="bath_power":
 		var choices=tasks.map(func(row): return row.id)
 		if not check(aimed=="five_medical_surface" and "分配剩余电力" in c.five_day.hint(aimed) and "power_light" in choices and "power_camera" in choices,"the bench offers both power choices after recording"): return false

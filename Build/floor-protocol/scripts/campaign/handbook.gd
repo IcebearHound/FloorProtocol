@@ -415,17 +415,27 @@ func extension_navigation_path(query: NavigationPathQueryParameters3D, key: Stri
 	var centre:=hospital.to_local(opening.global_position)
 	var from:=hospital.to_local(query.start_position)
 	var goal:=hospital.to_local(query.target_position)
-	if from.z>=centre.z or goal.z<=centre.z: return PackedVector3Array()
+	if goal.z<=centre.z: return PackedVector3Array()
 	var near:=hospital.to_global(centre+Vector3(0,.04,-1.73))
 	var far:=hospital.to_global(centre+Vector3(0,.04,.83))
+	# The far jamb is still behind the receiving counter. A free query from
+	# there to registration can double back through the locked ward. Round
+	# the counter in the public aisle at its surveyed handover depth first.
+	var front: Vector3=c.five_day.clinic.Survey.get_meta("stations").five_medical_table[1]
+	var aisle:=hospital.to_global(Vector3(centre.x,front.y,front.z))
+	var stops=[aisle,hospital.to_global(front),query.target_position]
+	# A fresh phone/HUD query on the threshold must not turn the player
+	# back to the ward-side bend or lose the rest of the walk.
+	var approach:=from.z<centre.z and absf(from.x-centre.x)>.65
+	if from.z<centre.z: stops.push_front(far)
+	if approach: stops.push_front(near)
 	var result:=NavigationPathQueryResult3D.new()
 	var leg:=NavigationPathQueryParameters3D.new()
 	leg.map=query.map; leg.navigation_layers=query.navigation_layers
 	leg.path_search_max_polygons=query.path_search_max_polygons; leg.path_postprocessing=query.path_postprocessing
-	var stops=[near,far,query.target_position]
 	var chair:=c.five_day.clinic.chair as CharacterBody3D
 	var seat:=chair.get_child(0) as CollisionShape3D if is_instance_valid(chair) else null
-	if seat!=null and seat.shape is BoxShape3D:
+	if approach and seat!=null and seat.shape is BoxShape3D:
 		var box_size: Vector3=seat.shape.size
 		var direct:=extension_leg(leg,result,query.start_position,near)
 		if corridor_hits(direct,seat,AABB(-box_size*.5,box_size),true):
