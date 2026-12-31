@@ -17,6 +17,7 @@ const Exchange=preload("res://scripts/campaign/safe07_circuit.gd")
 const Refund=preload("res://scripts/campaign/safe07_refund.gd")
 const Resume=preload("res://scripts/campaign/safe07_vertical.gd")
 const October=preload("res://scripts/campaign/october88_station.gd")
+const Index=preload("res://scripts/campaign/record_index.gd")
 var q
 var g
 var p
@@ -99,8 +100,9 @@ func wall_case():
 		sheet.display(g)
 		var contact=File.transcript(snapshot,1)
 		q.check(contact.has("measure:asbuilt_recall") and sheet.runners[3].visible and is_equal_approx(sheet.prior,1.),"return photograph survives resume")
-		var index=preload("res://scripts/campaign/record_index.gd").new()
+		var index=Index.new()
 		index.collect(q.c)
+		q.check(index.rows["fact:measure:asbuilt"].reel.title.get_slice(" · ",0)!=index.rows["fact:measure:asbuilt_recall"].reel.title.get_slice(" · ",0),"the strip distinguishes the two exposures before opening them")
 		q.check(index.counterpart("fact:measure:asbuilt_recall")=="fact:measure:asbuilt" and index.counterpart("fact:measure:asbuilt")=="fact:measure:asbuilt_recall","separate versions paired, not replaced")
 		s.elapsed+=2.42; sheet.display(g)
 		q.check(sheet.runners[3].visible==(choice=="sign") and sheet.last_mask==(9 if choice=="sign" else 1),"only the signed duplicate keeps its lamp")
@@ -118,6 +120,10 @@ func correspondence():
 	relay.present(g,s.imprints)
 	var pass1=relay.paper.get_shader_parameter("paper_metres")
 	q.check(relay.feed.visible and pass1>2. and pass1<relay.metres and not s.imprints.has("payee"),"phone feeds a partial strip, not the clerk's identity")
+	s.imprints["notices"]={"monthly":s.elapsed}
+	var directory=Index.new()
+	directory.collect(q.c)
+	q.check(directory.counterpart("fact:measure:print:monthly").is_empty() and not directory.rows["fact:measure:personnel"].entry.text.contains("赵建新"),"the phone directory alone does not identify the signatory")
 	var start=relay.feed.to_global(relay.ROLL.front())
 	var page=relay.feed.to_global(relay.END)
 	q.check(start.distance_to(g.world.layout.mount("tractor"))<.42 and page.distance_to(g.world.layout.floors[0].get_node("Details/office_platen").global_position)<.18,"the continuous strip bridges the B1 tractor and typewriter")
@@ -127,6 +133,9 @@ func correspondence():
 	q.face_at(Vector3(24.9,0,-11.82),page)
 	relay.tick(g); relay.present(g,s.imprints)
 	q.check(relay.paper.get_shader_parameter("paper_metres")>=relay.metres and not relay.badge.visible and s.imprints.has("payee"),"read the name only at the other end of the paper")
+	var dossier=Index.new()
+	dossier.collect(q.c)
+	q.check(dossier.counterpart("fact:measure:print:monthly")=="fact:measure:personnel" and dossier.counterpart("fact:measure:personnel")=="fact:measure:print:monthly","the full personnel file identifies the signatures on the inspection sheet")
 	s.elapsed+=1.8
 	relay.present(g,s.imprints)
 	q.check(relay.badge.visible and relay.badge.scale.y>.99,"the typewriter triggers the punch clock")
@@ -298,7 +307,7 @@ func clip(tag: String,point: Vector3,front: Vector3,corner: Vector2):
 	if q.check(page.get("cutting","")==tag and d.reading(s,p).size()==3,"filed only the witnessed rule, retained after resume "+tag):
 		var leaf=preload("res://scripts/campaign/record_media.gd").cutting(tag)
 		q.check(leaf is AtlasTexture and leaf.region==Rect2(corner,Vector2.ONE*(1246 if tag=="ring" else 621)) and leaf.atlas.get_size()==Vector2(1254,1254),"same crop as the physical print "+tag)
-		var index=preload("res://scripts/campaign/record_index.gd").new()
+		var index=Index.new()
 		index.collect(q.c)
 		var observation="fact:measure:"+tag
 		q.check(index.counterpart("fact:"+key)==observation and index.counterpart(observation)=="fact:"+key,"desk can pair the sheet with the observation "+tag)
@@ -731,6 +740,8 @@ func fourth():
 		branch.facility_done[job]=true
 		q.check(File.signed(branch),"slip and depth agree: "+job)
 	var file=File.transcript(save,1).get("measure:stub",{})
+	var lead=str(file.get("text","")).get_slice("\n",0)
+	q.check(lead.begins_with("23:17") and lead.contains("签收") and lead.contains("23:29") and lead.contains("到场"),"the two times can be read together on the first line")
 	var media=preload("res://scripts/campaign/record_media.gd")
 	q.check(file.get("cutting","")=="stub" and file.text.contains("23:17") and file.text.contains("23:29") and media.cutting(file.cutting).get_size()==Vector2(1536,1024),"the phone holds the original two timestamps")
 
@@ -827,8 +838,9 @@ func switchboard():
 	returned(gear,"ring")
 	q.check(record.has("closed") and File.witness(s,File.THIRD) and not File.witness(s,File.SECOND) and s.facility_done.is_empty(),"measured height without a forged inspection or receipt")
 	s.imprints["refund"]={"released":2.,"claimed":3.}
-	var pair=preload("res://scripts/campaign/record_index.gd").new()
+	var pair=Index.new()
 	pair.collect(q.c)
+	q.check(pair.rows["fact:measure:patchlog"].entry.text.begins_with("23:17") and pair.rows["fact:measure:stub"].entry.text.begins_with("23:17"),"time is the shared first detail, not just the heading of one original")
 	q.check(pair.counterpart("fact:measure:stub")=="fact:measure:patchlog" and pair.counterpart("fact:measure:patchlog")=="fact:measure:stub","pair both 23:17 originals")
 	for edge in 4:
 		p.position=Exchange.face(0,edge)*Vector3(0,0,1.41)
@@ -1031,6 +1043,7 @@ func return_route(choice: String):
 
 func original_exhibits():
 	var before=s.duplicate(true)
+	s.imprints["notices"]={"monthly":s.elapsed}
 	for i in File.October.TAGS.size():
 		var key=File.October.TAGS[i]
 		cover(key)
@@ -1046,6 +1059,11 @@ func original_exhibits():
 		s.elapsed+=File.October.RUNOUT[i]+.05
 		File.October.tick(g)
 		q.check(File.transcript(s,1).has("measure:"+key) and not File.transcript(s,1).has("measure:relief"),"original works before B4 without exposing the memorandum "+key)
+		if key=="oct_cancel":
+			var archive=Index.new()
+			archive.collect(q.c)
+			var clock_card=archive.rows["fact:measure:oct_cancel"].entry.text
+			q.check(archive.counterpart("fact:measure:print:monthly")=="fact:measure:oct_cancel" and clock_card.begins_with("23:17") and clock_card.contains("23:31"),"the cancelled card gives the inspection dates meaning")
 	p.station_latched=false; p.hold_progress=.0
 	s=before; g.state=s
 

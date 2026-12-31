@@ -7,9 +7,9 @@ const TAGS=["oct_roll","oct_cancel","oct_line"]
 const COPIES=["oct_roll_copy","oct_cancel_copy","oct_line_copy"]
 const DOORS=["喜门   应答","白门   注销","戏门   替班"]
 const RECORDS=[
-	["点名器 · 1988 年 10 月 12 日","联调合影八个人，签到八笔。我又按了一下。空椅子上有人答了声「到」。","oct_roll"],
-	["考勤钟 · 赵建新","23:17 签收，23:29 本人到场。两张 S-07 的打孔严丝合缝。23:31 按下注销，两张都没了。退出来的那张，姓名栏还是赵建新。","oct_cancel"],
-	["回线架 · 07-乙","从 23:29 往回拨。每亮一盏，早两分钟。第六盏，23:17。替赵建新答到的那一头在 −18.90 米，比图底还低一层。","patchlog"]
+	["点名器 · 1988 年 10 月 12 日","联调合影里八个人，签到簿上八笔。\n我又按了一下。\n「到。」\n声音是从空椅子上传来的。","oct_roll"],
+	["考勤钟 · 赵建新","23:17 签收。23:29 赵建新才到。\n两张 S-07 叠在一起，卡孔严丝合缝。\n10 月 12 日 23:31，按下注销。\n吞了两张，只退回来一张。还是赵建新。","oct_cancel"],
+	["回线架 · 07-乙","从 23:29 往回拨。每亮一盏，早两分钟。\n第六盏亮了。23:17。\n替赵建新答「到」的那头在 −18.90 米，\n比图上最深的地方还低一层。","patchlog"]
 ]
 const REACH=2.12
 const HOLD=[2.76,1.12,2.61]
@@ -114,6 +114,6 @@ static func append(out: Dictionary,s: Dictionary,day: int):
 		var record=RECORDS[i]
 		out["measure:"+TAGS[i]]={"source":record[0],"text":record[1],"day":day,"cutting":record[2]}
 	if not s.get("section_file",{}).has("entered") or not marks.has_all(TAGS): return
-	var report="值班长把第九声挂到临时岗 07，封了图外一层。重开转运，空岗又在找人。\n"
-	report+="第十三份饭是给接班人的。送来的腕带：%s。"%resident(s)
+	var report="值班长把第九声「到」记在临时岗 07 名下。\n他封了图外那层。转运一开，空岗又在找人。\n"
+	report+="第十三份饭是给接班人的。\n送来的腕带上写着：%s。"%resident(s)
 	out["measure:relief"]={"source":"留置室 · 临时岗 07","text":report,"day":day,"cutting":"oct_memo"}

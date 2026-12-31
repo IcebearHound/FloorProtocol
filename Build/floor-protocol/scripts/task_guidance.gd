@@ -211,10 +211,10 @@ func handover(out: Array,s: Dictionary) -> Array:
 	var pair=preload("res://scripts/campaign/double_entry.gd")
 	if not s.reception_done: add_task(out,"reception",pair.label(s))
 	elif File.active(s) and not File.witness(s,File.SECOND):
-		add_task(out,"facility_office","B1 · 听人事科内线",false,"有人还没下楼，却已经在 B1 签收。按住 E 听内线。医务冷柜、04 窗的退号存根也能作证。")
-		add_task(out,"facility_cold","B2 · 改查冷链留存",true,"按住 E 校准温控，读出同号手环的记录。可替代值班内线。")
+		add_task(out,"facility_office","B1 · 听人事科内线",false,"按住 E 听内线，核对签收时间。也可查 04 窗存根或 B2 医务冷柜。")
+		add_task(out,"facility_cold","B2 · 改查冷链留存",true,"按住 E 校准温控。查到手环记录就不用再听内线。")
 	elif File.active(s) and not File.witness(s,File.THIRD):
-		add_task(out,"facility_dense","B1 · 查密集库目录",false,"按住 E 翻出封存目录，查西货梯的标高。也可去 B3 泄压，或在电话交换室回铃。")
+		add_task(out,"facility_dense","B1 · 查密集库目录",false,"按住 E 翻目录，查西干管标高。也可在交换室回铃，或去 B3 泄压。")
 	elif not s.orders[pair.LOCK].done: add_task(out,pair.STATION,"B1 · 拼合 06 号底片")
 	elif not s.archive_done: add_task(out,"archive","取走出楼档案")
 	elif s.case_ground: add_task(out,"dossier","找回遗落档案")

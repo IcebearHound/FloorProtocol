@@ -47,11 +47,21 @@ const LABELS={
 	"morning_knock":"门外的声音","morning_echo":"门下的餐票","morning_bowl":"碗底的圈",
 	"morning_stub":"餐票存根","morning_list":"早餐名单","morning_log":"医务门禁","morning_return":"值守台录像"
 }
+# Names on the strip double as Q targets. Keep the two prints distinct
+# even when their full sources both start with 竣工剖面图.
+const SHEETS={
+	"measure:print:monthly":"月检表","measure:oct_cancel":"考勤卡","measure:oct_line":"回线架",
+	"measure:asbuilt":"剖面原图","measure:asbuilt_recall":"剖面复拍",
+	"measure:stub":"退号存根","measure:patchlog":"转接单","measure:voucher":"夜餐券",
+	"measure:meal":"槐荫晚报","measure:personnel":"人事科","measure:pipe":"管线标高",
+	"measure:rollcall":"回程复秤","measure:carbon":"留置底联","measure:palm":"掌纹",
+	"measure:valve":"回水联锁","measure:step":"平台复测","measure:time":"到场复核"
+}
 # Q still pins the selected record. Suggest a source only if the player
 # has actually found it. A/D and the strip remain free after that first turn.
 const RELATED={
 	"measure:oct_roll":["measure:oct_cancel","five_red_cord"],
-	"measure:oct_cancel":["measure:oct_line","measure:stub","five_hot_rice"],
+	"measure:oct_cancel":["measure:oct_line","measure:stub","measure:print:monthly","measure:personnel","five_hot_rice"],
 	"measure:oct_line":["measure:oct_cancel","measure:pipe","five_cut_shadow"],
 	"measure:relief":["measure:relief_book","measure:carbon","line_receipt"],
 	"measure:relief_book":["morning_return","five_wire_notice","five_aunt_sms","measure:oct_cancel"],
@@ -70,15 +80,19 @@ const RELATED={
 	"measure:patchlog":["measure:stub","measure:pipe","measure:ring","measure:print:ring"],
 	"measure:stub":["measure:patchlog","measure:voucher","measure:personnel","measure:meal","measure:refund"],
 	"measure:voucher":["measure:stub","measure:personnel","measure:meal"],
-	"measure:personnel":["measure:stub","measure:voucher","measure:meal"],
+	"measure:personnel":["measure:stub","measure:voucher","measure:oct_cancel","measure:print:monthly","measure:meal"],
+	"measure:print:monthly":["measure:oct_cancel","measure:personnel"],
 	"measure:meal":["measure:pipe","measure:voucher","measure:stub","measure:personnel"],
-	"measure:pipe":["measure:meal","measure:carbon"],
-	"measure:carbon":["measure:rollcall","measure:pipe"],
+	"measure:time":["measure:stub","measure:oct_cancel"],
+	"measure:pipe":["measure:meal","measure:carbon","measure:asbuilt","measure:step"],
+	"measure:step":["measure:valve","measure:pipe"],"measure:rain":["measure:pipe"],
+	"measure:end":["measure:pipe"],"measure:palm":["measure:carbon"],
+	"measure:carbon":["measure:rollcall","measure:palm","measure:pipe"],
 	"measure:rollcall":["measure:carbon","measure:asbuilt_recall","measure:stub"],
 	"measure:asbuilt":["measure:asbuilt_recall","measure:pipe"],
 	"measure:asbuilt_recall":["measure:asbuilt","measure:rollcall"],
 	"measure:refund":["measure:stub","measure:print:refund"],
-	"measure:valve":["measure:print:valve"],
+	"measure:valve":["measure:print:valve","measure:step"],
 	"measure:sounding":["measure:print:sounding"],
 	"measure:negative":["measure:print:negative"],
 	"five_aunt_sms":["five_aunt_callback","five_community_callback"],
@@ -117,10 +131,15 @@ func counterpart(id: String) -> String:
 	var key=row.get("fact","")
 	if key.begins_with("measure:print:"):
 		var field="fact:measure:"+key.trim_prefix("measure:print:")
-		return field if rows.has(field) else ""
+		if rows.has(field): return field
 	for other in RELATED.get(key,[]):
 		var target="fact:"+str(other)
-		if rows.has(target): return target
+		if not rows.has(target): continue
+		# A directory is not yet Zhao's record. The name is only
+		# legible at the far end of the room, once the paper arrives.
+		if key=="measure:personnel" or other=="measure:personnel":
+			if rows["fact:measure:personnel"].entry.get("cutting")!="dossier": continue
+		return target
 	return ""
 
 # The station and the shelter share day 6 in the save. Zero is already
@@ -153,12 +172,11 @@ func collect(c):
 		var person=int(f.get("person",-1))
 		if person<0 and key.begins_with("resident_"): person=int(key.get_slice("_",1))
 		if key=="five_blueprint" and source=="Day1起就在柜内的旧图纸": source="第一天就放在柜里的旧图纸"
-		var title=LABELS.get(key,source.get_slice(" · ",0))
-		if key in ["measure:asbuilt","measure:asbuilt_recall"]: title="剖面图 · "+source.get_slice(" · ",1)
+		var title=LABELS.get(key,SHEETS.get(key,source.get_slice(" · ",0)))
 		if person in range(6): title=c.State.RESIDENTS[person][0]
 		var kind="记录"
 		if key==PRINT: kind="底片"
-		elif key.begins_with("measure:print:"): kind="规程"
+		elif key.begins_with("measure:print:") and key!="measure:print:monthly": kind="规程"
 		elif f.has("cutting"): kind="原件"
 		elif key in Negative.FRAMES:
 			title=Negative.FRAMES[key]

@@ -13,9 +13,9 @@ const CONFIRM=1.48
 const COMPARE=.86
 const SETTLE=.65
 const SWITCH="night_call"
-const TRACE="01 窗吐出一张转接单。23:17，主叫 07-乙，标高 −18.90 米。来电是从楼下打上来的。"
+const TRACE="23:17，07-乙 从 −18.90 米打来。转接单在 01 窗。"
 const FOURTH="return_stub"
-const RECEIPT="04 窗的存根：赵建新，23:17 签收，23:29 才到。签字的人是谁？"
+const RECEIPT="04 窗存根：23:17 赵建新签收。23:29，他才到。"
 const SECOND=["facility_office","facility_cold"]
 const THIRD=["facility_dense","facility_outlet"]
 const KEYS=["stub_withdraw","stub_sign","stub_retire"]
@@ -87,9 +87,9 @@ static func evidence(game,key: String) -> bool:
 		SWITCH: line=TRACE
 		FOURTH: line=RECEIPT
 		"facility_office": line="赵建新的内线录音：「我在中间平台。别放行，我还没到登记处。」"
-		"facility_cold": line="同一条 S-07 手环，两个体温。相隔十二级台阶，同时送检。"
+		"facility_cold": line="S-07 同时测出两个体温。两处隔了十二级台阶。"
 		"facility_outlet": line="压力表归零了。最下端的回水口还在响，标高 −18.90 米。"
-		"facility_dense": line="封存目录夹着第四张交接单。收件地点：西干管 07-乙，−18.90 米。"
+		"facility_dense": line="第四张交接单寄往西干管 07-乙，−18.90 米。"
 		_: return false
 	var kind="voice" if key in SECOND or key==FOURTH else "depth"
 	if not file.has(kind): file[kind]=key
@@ -118,7 +118,7 @@ static func tick(game):
 		game.log_event("交接单背面","07-乙，西干管。图纸在这里少画了一层。")
 	if file.has("matched") and not file.has("opened") and not file.has("note") and s.elapsed-file.matched>5.8:
 		file["note"]=true
-		game.broadcast("「从 B3 双梯前室往西，过电缆廊，看 07-乙 的封板。听见第一声再转身。下面还有个人没上来。」",6.4)
+		game.broadcast("「下面还有人没上来。从 B3 双梯前室沿电缆廊往西。看着 07-乙 封板，听到一声再转身。」",6.4)
 		game.broadcast_sound("desk_knock",END+Vector3.UP*1.3)
 	if not witness(s,SECOND) or not witness(s,THIRD): return
 	if file.has("opened"):
@@ -180,9 +180,9 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 	preload("res://scripts/campaign/safe07_notices.gd").append(out,marks,day)
 	October.append(out,s,day)
 	if marks.get("notices",{}).has("asbuilt"):
-		out["measure:asbuilt"]={"source":"竣工剖面图 · 原图","text":"HY-07，1988 年 10 月。图上只有三层。最下面一层是机房，标高 −14.70 米。","day":day,"cutting":"asbuilt"}
+		out["measure:asbuilt"]={"source":"竣工剖面图 · 原图","text":"图上只有三层，最底下是机房。\n机房标高：−14.70 米。\nHY-07　1988 年 10 月","day":day,"cutting":"asbuilt"}
 	if marks.has("overprint") and s.elapsed-marks.overprint>=2.89:
-		var impression="玻璃没动。机房往上挤了一格，图纸下面多出五扇窗，第一扇里坐着个人。"
+		var impression="玻璃没动。图上的机房往上挪了一格。\n底下多出五扇窗。第一扇里坐着个人。"
 		if s.elapsed-marks.overprint>=5.04:
 			match file.get("choice"):
 				"withdraw": impression+="\n图纸已经变回去，留底上还有那个人。"
@@ -191,99 +191,99 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		out["measure:asbuilt_recall"]={"source":"竣工剖面图 · 复拍","text":impression,"day":day,"cutting":"asbuilt_recall"}
 	if marks.has("ring"):
 		var circuit=marks.ring
-		var entry="进来时正对 01 窗。再回头看，门的位置已经装了四台齐整的线柜。铜铃下有一块黑玻璃。"
-		if circuit.turns>0: entry="绕着总机房一直向前。过了 04，按图就该回到 01。多出来的那一面却挂了块红牌。"
-		if circuit.has("wrong"): entry="我按错了，四只簧片一起落下去。门还是四台线柜。"
-		if circuit.has("reply"): entry="回铃以后，耳机慢慢转到正面。玻璃后面有人戴着它。我只看得见耳机。"
+		var entry="进门正对 01 窗。铜铃下面是块黑玻璃。\n一回头，门没了。原地排着四台线柜。"
+		if circuit.turns>0: entry="按图绕总机房一圈，过了 04 就该回到 01。\n我又拐了个弯。多出来的那面墙上挂着红牌。"
+		if circuit.has("wrong"): entry="按错了，四只簧片一起落了下去。\n门口还是那四台线柜。"
+		if circuit.has("reply"): entry="回铃后，耳机慢慢转过来，正对着我。\n玻璃后面有人戴着它。\n我只看得见耳机。"
 		out["measure:ring"]={"source":"交换室 · 接线记录","text":entry,"day":day}
 		if circuit.has("closed"):
-			var message="主叫 07-乙，标高 −18.90 米。被叫 05 总机。第五席已经没了，第一窗的纸上还有它的号码。"
-			if marks.get("refund",{}).has("claimed"): message+="\n这通电话拨出的时间和 04 窗的签收时间一模一样。"
+			var message="23:17　07-乙 呼叫 05 总机。\n来电标高：−18.90 米。\n第五席没了，01 窗的纸上还留着它的号码。"
+			if marks.get("refund",{}).has("claimed"): message+="\n04 窗的存根，签收也是这一分钟。"
 			out["measure:patchlog"]={"source":"夜班转接单 · 23:17","text":message,"day":day,"cutting":"patchlog"}
 	if marks.has("folded"):
-		out["measure:step"]={"source":"平台复测","text":"两跑，每跑十二级。在中间平台抄了两次表。两次都是 −08.40 米。我又走了一层，两块表上还是 −08.40。脚下的水逆着坡往上流。","day":day}
+		out["measure:step"]={"source":"平台复测","text":"两跑，每跑十二级。\n中间平台抄了两次表，都是 −08.40 米。\n又走了一层。两块表还是 −08.40 米。\n脚下的水正顺着台阶往上流。","day":day}
 	var loop=marks.get("water",{})
 	if not loop.is_empty():
-		var note="我往下走，水却从鞋尖漫到鞋跟，拐过平台又往上爬。手轮上方钉着一张检修图。"
-		if loop.stage==1: note="关了倒灌那一路，水停在台阶边沿。另两只表的刻度还是对不上。"
-		if loop.has("restored"): note="水面齐了，台阶才接上。多走了 %d 级。登记簿上，%s 签了两次到。"%[loop.count*12,October.resident(s)]
+		var note="我往下走，水却从鞋尖往鞋跟爬。\n手轮上方钉着一张检修图。"
+		if loop.stage==1: note="关掉倒灌那路，水停在台阶边。\n另两只表的刻度还是对不上。"
+		if loop.has("restored"): note="水面齐了，台阶才接上。多走了 %d 级。\n登记簿上，%s 签了两次到。"%[loop.count*12,October.resident(s)]
 		out["measure:valve"]={"source":"回水联锁 · "+L.LETTERS[loop.leg]+" 梯","text":note,"day":day}
 	if marks.has("headline"):
-		var issue="1988 年 10 月 12 日，第四版。《地下三层全部贯通》。看报的人只在电视上有，翻报纸的声音倒是在我背后。"
+		var issue="《地下三层全部贯通》\n1988 年 10 月 12 日　第四版\n看报的人只在电视里。\n翻报纸的声音却在我背后。"
 		out["measure:meal"]={"source":"职工休息室 · 槐荫晚报","text":issue,"day":day,"cutting":"gazette"}
 		if marks.has("last_copy"):
-			out["measure:voucher"]={"source":"夜餐券 · 已领","text":"第四版里夹着一张 S-07，已经领过了。桌上那张还是完整的。两张都印着「一人一券」。","day":day,"cutting":"voucher"}
+			out["measure:voucher"]={"source":"夜餐券 · 已领","text":"第四版里夹着一张 S-07，已经领过了。\n桌上那张还是完整的。\n两张都印着「一人一券」。","day":day,"cutting":"voucher"}
 	if marks.has("payroll"):
-		var order="电话挂断，针式打印机往外吐纸。纸头横过了房间，往对面那台打字机去了。"
+		var order="电话一挂，针式打印机就往外吐纸。\n纸头横穿房间，直奔对面那台打字机。"
 		if marks.has("payee"):
-			order="纸头钻进了对面那台打字机。整条纸上只印了一个人：赵建新，行政科副科长，1988 年 10 月调往办公室。每份都盖了注销。纸尾还粘着他的考勤卡。"
-			if marks.has("last_copy"): order+=" 他的档号和那两张夜餐券一样，都是 S-07。"
+			order="纸钻进打字机。整卷只印了一个人。\n赵建新，行政科副科长。\n1988 年 10 月调往办公室。\n每份都盖了「注销」。纸尾还粘着他的考勤卡。"
+			if marks.has("last_copy"): order+="\n档号 S-07，和那两张夜餐券一样。"
 		out["measure:personnel"]={"source":"人事科 · 调动记录","text":order,"day":day,"cutting":"dossier" if marks.has("payee") else "directory"}
 	var slip=marks.get("call_slip",{})
 	if slip.has("seen"):
-		var film="档案架里有间小小的复核室，话筒、传递槽一样不少。蓝椅子上坐着%s。"%October.resident(s)
-		if slip.has("sealed"): film+=" 我一转身，号牌就变成了「S-07 已归档」。"
+		var film="档案架里有间小得出奇的复核室。\n话筒、传递槽，一样不少。\n蓝椅子上坐着%s。"%October.resident(s)
+		if slip.has("sealed"): film+="\n我一转身，号牌就换成了「S-07 已归档」。"
 		out["measure:pigeonhole"]={"source":"调卷单 · 第 %02d 架"%(slip.index+1),"text":film,"day":day}
 	if marks.has("inversion"):
-		var pool="泵房关了进水。地上的水珠一颗颗落到了天花板上。水里倒映着楼上的入闸口。排队的人都在抬头看我。"
-		if marks.has("discharge"): pool+=" 泄压之后，天花板先干了。"
+		var pool="进水一关，地上的水珠一颗颗落到天花板上。\n水里映着楼上的入闸口。\n排队的人都在抬头看我。"
+		if marks.has("discharge"): pool+="\n泄压后，天花板先干了。"
 		out["measure:rain"]={"source":"回水口 · 管线点检","text":pool,"day":day}
 	if marks.has("bed_seen"):
-		var chart="隔离 %02d 室，床尾卡从空床换成 S-07。帘子拉开后，枕头中间陷着一个窝。有人在被子底下吸气。"%(marks.first_bed+1)
-		if marks.has("bed_return"): chart="对照床也挂上了 S-07。刚才那张床平了。护理交接单上两行“空”都划掉了，边上只写了个 1。"
+		var chart="隔离 %02d 室。床尾卡从「空床」换成 S-07。\n我拉开帘子，枕头中间陷着一个窝。\n被子底下有人吸了口气。"%(marks.first_bed+1)
+		if marks.has("bed_return"): chart="对照床也挂上了 S-07。刚才那张床平了。\n交接单上，两个「空」都划掉了。\n旁边只写了个 1。"
 		out["measure:admission"]={"source":"隔离病区 · 护理交接","text":chart,"day":day}
 	if marks.has("negative"):
-		var note="隔着五扇窗子看进去，五张桌上是同一份值班记录。总闸旁边钉着一张冲印规程。"
-		if marks.negative.has("dark"): note="灯灭了。玻璃后面落下五张底片。我挪了半步，底片上的手也跟着挪了半步。"
-		if marks.negative.has("clear"): note="我往旁边让了让，那只手还贴在原处。按下铜片后，玻璃里面敲了一声，墙背后又敲了一声。"
+		var note="五扇窗，五张桌子。同一份值班记录。\n总闸旁边钉着一张冲印规程。"
+		if marks.negative.has("dark"): note="灯一灭，玻璃后面落下五张底片。\n我挪了半步，底片上的手也挪了半步。"
+		if marks.negative.has("clear"): note="我往旁边让了让，那只手还贴在原处。\n按下铜片，玻璃里面敲了一声。\n墙背后又敲了一声。"
 		out["measure:negative"]={"source":"留置室 · 显影记录","text":note,"day":day}
 	if marks.has("sounding"):
 		var dial=marks.sounding
-		var text="一层记两跑，每跑十二级。往上走也在下沉，水准数最深到了 −%.2f 米。铜钉对面的纸倒是一张新的。"%(.1*(189+21*dial.deepest))
-		if dial.has("restored"): text+=" 我学着鞋印倒了十二步。灯再亮时，尽头的铁板那边还多走了一步。"
+		var text="一层两跑，每跑十二级。\n我往上走，读数最低到了 −%.2f 米。\n铜钉对面的纸是新的。"%(.1*(189+21*dial.deepest))
+		if dial.has("restored"): text+="\n照着鞋印退了十二步。灯亮了。\n铁板那边还多走了一步。"
 		out["measure:sounding"]={"source":"B4 · 铜钉读数","text":text,"day":day}
 	if marks.has("refund"):
-		var ink="走过 04 窗又是 04 窗。后面原本放着三排椅子。每个窗口边都贴了一张退号须知。"
-		if marks.refund.has("released"): ink="退掉了交接、问询、登记。三下落章以后，还有第四声。最后那张纸从值班员那边退了回来。"
+		var ink="04 窗后面原来有三排椅子。\n走过去，又是 04 窗。\n每个窗口边都贴着退号须知。"
+		if marks.refund.has("released"): ink="交接、问询、登记。退了三个号，盖了三次章。\n又响了第四声。\n最后那张纸从值班员那边退了回来。"
 		out["measure:refund"]={"source":"交档厅 · 退号联","text":ink,"day":day}
 		if marks.refund.has("claimed"):
-			var copy="1988 年 10 月 12 日。23:17 签收，23:29 到场。\n抽出来的是粉色那联。隔着玻璃，另一张跟着我从左滑到了右。"
+			var copy="23:17 签收。23:29 本人到场。\n1988 年 10 月 12 日　04 窗\n我抽出粉色存根，往右一挪。\n玻璃那头，另一联也跟着往右滑。"
 			if marks.has("last_copy"): copy+="\n和晚报里那张夜餐券一样，编号 S-07。"
 			out["measure:stub"]={"source":"04 窗 · 退号存根","text":copy,"day":day,"cutting":"stub"}
 	if marks.has("ahead"):
-		out["measure:well"]={"source":"防火玻璃","text":"对面那跑楼梯有人。他走到一半，停下来等了我两秒。我抬头的时候，他已经转过去了。","day":day}
+		out["measure:well"]={"source":"防火玻璃","text":"对面那跑楼梯上，有人停下来等了我两秒。\n我一抬头，他已经转过去了。","day":day}
 	if file.has("voice") and file.voice!=FOURTH:
-		var line="「我在中间平台。别放行，我还没到登记处。」内线录音的时间在签收以后。" if file.voice==SECOND[0] else "同一条手环同时测出了两个体温。两个测点之间差一跑楼梯。"
+		var line="「我在中间平台。别放行，我还没到登记处。」\n赵建新打来这通内线时，签收栏已经填好了。" if file.voice==SECOND[0] else "同一条 S-07 手环，同时测出两个体温。\n两个测点之间，隔了十二级台阶。"
 		out["measure:time"]={"source":"到场复核 · "+("内线" if file.voice==SECOND[0] else "医务冷柜"),"text":line,"day":day}
 	if file.has("depth"):
-		out["measure:pipe"]={"source":"B3 西干管复测","text":"竣工图上最深的一层：−14.70 米。西干管最末端：−18.90 米。差 4.20 米，刚好一层。","day":day}
+		out["measure:pipe"]={"source":"B3 西干管复测","text":"竣工图最底层　−14.70 米\n西干管最末端　−18.90 米\n差了 4.20 米。刚好一层。","day":day}
 	if file.has("matched"):
-		out["measure:end"]={"source":"交接单背面","text":"B3 从双梯前室沿电缆廊向西。看清 07-乙 的检修终点牌，听到第一声后背对封板，等第二声。","day":day}
+		out["measure:end"]={"source":"交接单背面","text":"从 B3 双梯前室出发，沿电缆廊往西。\n看着 07-乙 的检修终点牌，听第一声。\n再背对封板，等第二声。","day":day}
 	if file.has("at_desk") and s.elapsed>=file.at_desk+2.7:
-		var shift="上一班失踪三天。每过两分钟，茶又热了。101 拔了，乙排还有个 101。"
-		shift+="\n洗衣房的声音总慢半拍。这里，%s 还没落笔，底联上已经有了签名。"%October.resident(s)
+		var shift="上一班失踪三天了。茶却每两分钟热一次。\n101 拔掉了，乙排却还有个 101。"
+		shift+="\n洗衣房的声音慢半拍。这里的笔快了一步。\n%s 还没落笔，底联上就有了签名。"%October.resident(s)
 		out["measure:relief_book"]={"source":"七楼 · 交班簿留底","text":shift,"day":day}
 	if file.has("compared"):
 		var label=October.resident(s)
 		out["measure:palm"]={"source":"留置台 · 掌纹复核","text":"第一联："+label+"。\n第二联："+label+"。\n两只手叠在一起，连掌心那道断纹都对上了。","day":day}
 	if file.has("entered"):
-		var text="交接钟背面写着「复位 64 秒」。楼梯没关，上行仍通西干管。"
+		var text="交接钟背面写着「复位 64 秒」。\n楼梯还在。往上走能回西干管。"
 		match file.get("choice"):
 			"withdraw": text="签收栏里只划了一道，两个名字一起消失了。"
-			"sign": text="替玻璃后面的%s签了收条。那边接了班，得等下一个重号。"%October.resident(s)
-			"retire": text="红线断在 07 的岗号上。夏禾和%s的名字都在，交班簿再也没翻页。"%October.resident(s)
+			"sign": text="我替玻璃后面的%s签了收条。\n那边接了班，得等下一个重号。"%October.resident(s)
+			"retire": text="红线断在 07 的岗号上。\n夏禾和%s的名字都在。\n交班簿再也没翻页。"%October.resident(s)
 		out["measure:carbon"]={"source":"B4 留置底联","text":text,"day":day}
 	if marks.has("rollcall") and s.elapsed-marks.rollcall>=2.5:
 		var n=marks.weighed
 		var report="内闸闭锁。进闸 %02d 人。"%n
 		if file.choice=="sign":
-			report+="登记轮先走到了 %02d。玻璃响了一声，实测轮也跟了上去。"%(n+1)
+			report+="\n登记轮先走到 %02d。\n玻璃响了一声，实测轮也跟了上去。"%(n+1)
 			if marks.has("emptylock"): report+="\n最后一个人出闸以后，两只表都停在 01。"
 		elif file.choice=="retire":
-			report+="登记、实测，都是 %02d。玻璃上没有手印。"%n
+			report+="\n登记、实测，都是 %02d。\n玻璃上没有手印。"%n
 			if marks.has("emptylock"): report+="\n人走完，两只表一道归零。"
 		else:
-			report+="实测轮跳到 %02d，登记轮没动。手从玻璃上滑了下去，实测轮才退回来。"%(n+1)
+			report+="\n实测轮跳到 %02d，登记轮没动。\n手从玻璃上滑下去，实测轮才退回来。"%(n+1)
 			if marks.has("emptylock"): report+="\n再看时，都是 00。"
 		out["measure:rollcall"]={"source":"出闸外门 · 回程复秤","text":report,"day":day}
 	return out

@@ -231,20 +231,11 @@ func render():
 				var name_on_file=str(book.rows[other].reel.title)
 				if name_on_file.length()<=5: action="对照"+name_on_file
 			elif row.get("paired","")=="fact:morning_list": action="对照早餐名单"
-			elif other.begins_with("fact:measure:print:"): action="对照规程"
-			elif row.fact.begins_with("measure:print:") and not other.is_empty(): action="对照现场"
-			elif other=="fact:measure:rollcall": action="对照复秤"
-			elif other=="fact:measure:carbon": action="对照底联"
-			elif row.entry.has("cutting"):
-				match other:
-					"fact:measure:stub": action="对照存根"
-					"fact:measure:patchlog": action="对照转接单"
-					"fact:measure:voucher": action="对照夜餐券"
-					"fact:measure:meal": action="对照晚报"
-					"fact:measure:pipe": action="对照标高"
-					"fact:measure:personnel": action="对照人事科"
-					"fact:measure:asbuilt": action="对照原图"
-					"fact:measure:asbuilt_recall": action="对照复拍"
+			elif other.begins_with("fact:measure:"):
+				var sheet=other.trim_prefix("fact:")
+				if Index.SHEETS.has(sheet): action="对照"+Index.SHEETS[sheet]
+				elif sheet.begins_with("measure:print:"): action="对照规程"
+				elif row.fact.begins_with("measure:print:"): action="对照现场"
 			elif row.has("frame"):
 				match other:
 					"fact:morning_bowl": action="对照碗底"
