@@ -309,10 +309,14 @@ func move_stock(p) -> Vector3:
 func draw(view,delta: float):
 	var p=view.player
 	var floor_item=not loose_id.is_empty()
+	# A hitch before E (or first-use clip setup) must not consume the
+	# approach and land a closed hand in one frame. Bound only this
+	# visual gesture; keep following the real leaf, never replay its time.
+	var step=delta if floor_item or stroke else minf(delta,1./30.)
 	if stroke:
 		stroke=false
 		age=maxf(age,fitting.release_at)
-	age+=delta
+	age+=step
 	if age>=LIFE or not is_instance_valid(part) or not part.is_inside_tree() or not available(p) or not is_instance_valid(p.equipment) or not p.equipment.palms.has("right"):
 		finish(); return
 	# A client's receipt can precede the equipment snapshot. Accept the

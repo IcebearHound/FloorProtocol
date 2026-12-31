@@ -79,7 +79,8 @@ func latch_keys_visible() -> bool:
 	return strip.is_visible_in_tree() and is_instance_valid(strip.door_chip) and strip.door_chip.motion=="bolt" and strip.get_child_count()==2 and strip.get_child(1).get("motion")=="iris"
 
 func inspect(expected: Node3D,label: String):
-	var take={"label":label,"part":expected,"frames":{},"base":expected.global_basis}
+	var take={"label":label,"part":expected,"frames":{},"base":expected.global_basis,
+		"ages":[],"worst":0.,"late":"","binds":[],"names":[]}
 	takes.append(take)
 	var record=observe.bind(take)
 	RenderingServer.frame_post_draw.connect(record)
@@ -90,30 +91,64 @@ func inspect(expected: Node3D,label: String):
 	RenderingServer.frame_post_draw.disconnect(record)
 	check(take.frames.has("grip"),"contact window: "+label)
 
+# Read the palette that was actually submitted to the renderer, not just
+# the current CPU pose. Check the extremities and both sleeve segments on
+# *every* draw (including the first); retain the full loaded palettes.
+func submitted(take: Dictionary,palm,t: float,loaded: bool) -> Array:
+	var mesh: MeshInstance3D=palm.mesh
+	if take.binds.is_empty():
+		for i in mesh.skin.get_bind_count():
+			var bone=mesh.skin.get_bind_bone(i)
+			if bone<0: bone=palm.rig.find_bone(mesh.skin.get_bind_name(i))
+			take.binds.append(bone)
+			take.names.append(str(palm.rig.get_bone_name(bone)))
+	var rid=RID()
+	if DisplayServer.get_name()!="headless":
+		var ref=mesh.get_skin_reference()
+		if ref: rid=ref.get_skeleton()
+		if not rid.is_valid() or RenderingServer.skeleton_get_bone_count(rid)!=take.binds.size():
+			take.worst=INF; take.late="missing palette at "+str(t)
+			return []
+	var palette=[]
+	for i in take.binds.size():
+		if not loaded and take.names[i] not in ["Wrist","Forearm","UpperSleeve","IndexTip","ThumbTip"]: continue
+		var expected=palm.rig.get_bone_global_pose(take.binds[i])*mesh.skin.get_bind_pose(i)
+		var actual=RenderingServer.skeleton_bone_get_transform(rid,i) if rid.is_valid() else expected
+		if loaded: palette.append(actual)
+		var error=actual.origin.distance_to(expected.origin)
+		for j in 3:
+			error=maxf(error,.3*actual.basis[j].distance_to(expected.basis[j]))
+		if error>take.worst:
+			take.worst=error
+			take.late=take.names[i]+" at "+str(t)
+	return palette
+
 func observe(take: Dictionary):
 	var arm=p.arm_motion
 	var action=arm.contact
 	var t=action.age
-	if action.part!=take.part or t<.042: return
+	if action.part!=take.part or t<=0.: return
+	take.ages.append(t)
 	var phase=""
-	if t<.084: phase="reach"
+	if t>=.042 and t<.084: phase="reach"
 	elif t>=.105 and t<.15: phase="grip"
 	elif t>=.15 and t<.194: phase="drive"
 	elif t>=.26 and t<.34: phase="release"
 	if take.label=="landline" and take.frames.has("release"):
 		if not take.frames.has("half") and absf(take.part.rotation.y)>=.77: phase="half"
 		elif t>=.37: phase="withdraw"
-	if phase.is_empty() or take.frames.has(phase): return
-	var label=take.label
 	var palm=arm.driver_hand if action.left else arm.hand
+	var loaded=phase in ["grip","drive"] and not take.frames.has(phase)
+	var palette=submitted(take,palm,t,loaded)
+	if phase.is_empty() or take.frames.has(phase) or (loaded and palette.is_empty()): return
+	var label=take.label
 	var frame={"age":t,"curl":palm.curl,"pose":take.part.global_transform}
 	if label=="cabinet":
 		var row=c.field_calm.lanes.feedback
 		frame["old_latch"]=c.notice_kind==c.actions.LATCH_NOTICE+"home_door" or c.notice.text==latch_reply or (row.is_visible_in_tree() and row.signature==latch_reply)
 	take.frames[phase]=frame
 	if DisplayServer.get_name()!="headless": frame["photo"]=root.get_texture().get_image()
-	# Undo the two camera projections, not the fitter's stored pose. Freeze
-	# all active skin matrices while this exact frame is on screen.
+	# Undo both camera projections independently of the fitter.
 	var mesh=palm.mesh
 	var lens=arm.view_camera
 	var ratio=lens.get_camera_projection().y.y/p.camera.get_camera_projection().y.y
@@ -135,14 +170,9 @@ func observe(take: Dictionary):
 		frame["yaw"]=take.part.rotation.y
 		frame["cloth"]=palm.finish.get_shader_parameter("jacket")
 		frame["matches"]=frame.cloth==arm.hand.finish.get_shader_parameter("jacket")
-	if phase!="grip" and phase!="drive": return
-	frame["skin"]=[]
-	frame["names"]=[]
-	for i in mesh.skin.get_bind_count():
-		var bone=mesh.skin.get_bind_bone(i)
-		if bone<0: bone=palm.rig.find_bone(mesh.skin.get_bind_name(i))
-		frame.skin.append(local*palm.rig.get_bone_global_pose(bone)*mesh.skin.get_bind_pose(i))
-		frame.names.append(str(palm.rig.get_bone_name(bone)))
+	if not loaded: return
+	frame["skin"]=palette.map(func(bind): return local*bind)
+	frame["names"]=take.names
 	take["mesh"]=mesh.mesh
 	if DisplayServer.get_name()!="headless": frame["overlay"]=arm.viewport.get_texture().get_image()
 	if phase!="grip": return
@@ -221,10 +251,26 @@ func porcelain_radius(x: float) -> float:
 func verify(take: Dictionary):
 	var label=take.label
 	var frames=take.frames
+	print("WALK_UPLOAD ",label," peak_mm=",take.worst*1000.," bone=",take.late," ages=",take.ages)
+	check(not take.ages.is_empty() and take.ages.front()<=1./30.+.00001,"first draw starts on the approach: "+label)
+	if DisplayServer.get_name()!="headless":
+		check(not take.ages.is_empty() and take.worst<.0001,"first reach through return: displayed skin matches this frame's grip and sleeve: "+label)
 	for phase in frames:
 		var name="walk-"+label+("" if phase=="grip" else "-"+phase)
 		if frames[phase].has("photo"):
 			check(frames[phase].photo.save_png(dir.path_join(name+".png"))==OK,"normal lens: "+name)
+		if frames[phase].has("overlay"):
+			check(frames[phase].overlay.save_png(dir.path_join(name+"-skin.png"))==OK,"actual hand layer: "+name)
+	# A missing phase must still fail below, but keep the measurements for
+	# the other loaded images so the missing frame cannot mask a second bug.
+	if take.has("mesh"):
+		var hardware=geometry(take)
+		if not hardware.is_empty():
+			var data=take.mesh.surface_get_arrays(0)
+			for phase in ["grip","drive"]:
+				if not frames.has(phase): continue
+				check_sleeve(data,frames[phase],label+" "+phase)
+				verify_skin(data,frames[phase],hardware,label+" "+phase)
 	if not check(frames.size()==(6 if label=="landline" else 4) and frames.has_all(["reach","grip","drive","release"]),"reach, grip, drive and open before retreat: "+label): return
 	if label=="cabinet": check(not frames.values().any(func(frame): return frame.old_latch),"the door refusal is gone from reach through cabinet release")
 	check(frames.values().all(func(f): return f.left),"one reflected left rig at every phase: "+label)
@@ -243,12 +289,6 @@ func verify(take: Dictionary):
 	var motion=take.base.get_rotation_quaternion().angle_to(frames.grip.pose.basis.get_rotation_quaternion())
 	print("WALK_PHASE ",label," times=",frames.values().map(func(f): return f.age)," curl=",frames.values().map(func(f): return f.curl)," rotation=",motion)
 	check(frames.reach.curl<.8 and frames.drive.curl>.94 and frames.release.curl<.24 and motion>.03,"pre-open, load the moving part, then release: "+label)
-	var hardware=geometry(take)
-	if hardware.is_empty(): return
-	var data=take.mesh.surface_get_arrays(0)
-	for phase in ["grip","drive"]:
-		check_sleeve(data,frames[phase],label+" "+phase)
-		verify_skin(data,frames[phase],hardware,label+" "+phase)
 
 # The axes are taken from the deformed forearm in this exact frame.
 # Measure actual skin and cloth widths, not costume or bone scale flags.
@@ -293,6 +333,7 @@ func verify_skin(data: Array,frame: Dictionary,hardware: Dictionary,label: Strin
 	var pads={"Thumb":INF,"Index":INF,"Middle":INF}
 	if not hardware.knob: pads.merge({"Ring":INF,"Little":INF})
 	var points={}
+	var metal={}
 	var clearance=INF
 	var back=INF
 	for i in vertices.size():
@@ -335,11 +376,91 @@ func verify_skin(data: Array,frame: Dictionary,hardware: Dictionary,label: Strin
 		var faces=hardware.faces
 		for i in range(0,faces.size(),3):
 			var near=Surface.closest_triangle(points[key],faces[i],faces[i+1],faces[i+2])
-			gap=minf(gap,points[key].distance_to(near))
+			var separation=points[key].distance_to(near)
+			if separation<gap:
+				gap=separation
+				metal[key]=near
 		pads[key]=gap*1000.
 	print("WALK_SKIN ",label," pads_mm=",pads," clearance_mm=",clearance*1000.," panel_mm=",back*1000.," opposed=",opposed)
 	check(opposed and pads.values().max()<3.5 and clearance>-.0015 and back>0.,"opposed pads on the metal without penetrating it or the panel: "+label)
-	if frame.has("overlay"): visible_metal(frame,hardware,label)
+	if frame.has("overlay"):
+		visible_metal(frame,hardware,label)
+		check_pixels(frame,points,metal,label)
+		check_contour(frame,label)
+
+func on_layer(frame: Dictionary,point: Vector3) -> Vector2:
+	var eye=frame.eye*point
+	var clip=frame.projection*Vector4(eye.x,eye.y,eye.z,1.)
+	return (Vector2(clip.x,-clip.y)*(.5/clip.w)+Vector2(.5,.5))*Vector2(frame.overlay.get_size())
+
+# Find real coverage at the projected pad and its closest point on the
+# hardware. Also check the opaque neighbourhood in the final composite;
+# a correctly skinned but displaced or hidden viewport is not a contact.
+func check_pixels(frame: Dictionary,points: Dictionary,metal: Dictionary,label: String):
+	var image: Image=frame.overlay
+	var photo: Image=frame.photo
+	var size=Vector2(image.get_size())
+	var scale=Vector2(photo.get_size())/size
+	var pads={}
+	var edges={}
+	var matched=0
+	var samples=0
+	for key in points:
+		var pad=on_layer(frame,points[key])
+		var edge=on_layer(frame,metal[key])
+		pads[key]=INF; edges[key]=INF
+		var patch=Rect2i(Vector2i(pad)-Vector2i(8,8),Vector2i(17,17)).intersection(Rect2i(Vector2i.ZERO,image.get_size()))
+		for y in range(patch.position.y,patch.end.y):
+			for x in range(patch.position.x,patch.end.x):
+				var color=image.get_pixel(x,y)
+				if color.a<.6: continue
+				var at=Vector2(x+.5,y+.5)
+				pads[key]=minf(pads[key],at.distance_to(pad))
+				edges[key]=minf(edges[key],at.distance_to(edge))
+				if color.a<.96 or at.distance_squared_to(pad)>25.: continue
+				var out=photo.get_pixelv(Vector2i(at*scale))
+				samples+=1
+				if maxf(absf(color.r-out.r),maxf(absf(color.g-out.g),absf(color.b-out.b)))<.055: matched+=1
+	print("WALK_INK ",label," pad_px=",pads," metal_px=",edges," composite=",matched,"/",samples)
+	check(pads.values().max()<=2. and edges.values().max()<=.5+4.*size.y/900.,"opaque fingers reach the actual contour on screen: "+label)
+	check(samples>=points.size()*12 and matched>=samples*.80,"the normal-lens photo contains the same fingers at the same pixels: "+label)
+
+# Trace the contiguous opaque run from the wrist to the bottom row.
+# A disconnected phone or a dark cabinet cannot supply a missing sleeve.
+func check_contour(frame: Dictionary,label: String):
+	var image: Image=frame.overlay
+	var w=image.get_width()
+	var h=image.get_height()
+	var wrist=Vector2i(on_layer(frame,frame.wrist.origin))
+	var left=wrist.x
+	var right=wrist.x
+	var end=-1
+	var minimum=w
+	if Rect2i(0,0,w,h).has_point(wrist):
+		for y in range(wrist.y,h):
+			var seed=(left+right)>>1
+			if image.get_pixel(seed,y).a<.6:
+				seed=left
+				while seed<=right and image.get_pixel(seed,y).a<.6: seed+=1
+				if seed>right: break
+			left=seed; right=seed
+			while left>0 and image.get_pixel(left-1,y).a>=.6: left-=1
+			while right<w-1 and image.get_pixel(right+1,y).a>=.6: right+=1
+			minimum=mini(minimum,right-left+1)
+			end=y
+	var fore=frame.wrist.origin.lerp(frame.fore.origin,.57)
+	var center=on_layer(frame,fore)
+	var across=(on_layer(frame,frame.fore.origin)-Vector2(wrist)).normalized().orthogonal()
+	var width=0
+	for side in [-1,1]:
+		for i in range(0 if side<0 else 1,w):
+			var pos=Vector2i(center+across*(side*i))
+			if not Rect2i(0,0,w,h).has_point(pos) or image.get_pixelv(pos).a<.6: break
+			width+=1
+	var diameter=-2000.*width*(frame.eye*fore).z/(h*frame.projection.y.y)
+	print("WALK_CONTOUR ",label," wrist_px=",wrist," last_row=",end," narrowest_px=",minimum," fore_px=",width," apparent_mm=",diameter)
+	check(end==h-1 and minimum>=.015*h,"unbroken opaque sleeve from the wrist through the frame edge: "+label)
+	check(diameter>82.,"actual rendered forearm has cloth volume: "+label)
 
 # Sample the transparent hand layer at projected points on the real cap
 # or sleeve. A well-aligned fist that hides the entire fitting still fails.
@@ -358,11 +479,9 @@ func visible_metal(frame: Dictionary,hardware: Dictionary,label: String):
 				point+=Vector3(.0044*i-.002,.0014*j,.013*signf(hardware.at.z))
 			else:
 				point+=Vector3(.005*i-.016,.0014*j,-.011)
-			var eye=frame.eye*point
-			var clip=frame.projection*Vector4(eye.x,eye.y,eye.z,1.)
-			var uv=Vector2(clip.x,-clip.y)*(.5/clip.w)+Vector2(.5,.5)
-			if not Rect2(0,0,1,1).has_point(uv): continue
+			var pixel=on_layer(frame,point)
+			if not Rect2(Vector2.ZERO,Vector2(image.get_size())).has_point(pixel): continue
 			samples+=1
-			if image.get_pixelv(Vector2i(uv*Vector2(image.get_size()))).a<.2: clear+=1
+			if image.get_pixelv(Vector2i(pixel)).a<.2: clear+=1
 	print("WALK_METAL ",label," visible=",clear,"/",samples)
 	check(samples>80 and clear>=samples*.15,"the working hardware remains legible between the digits: "+label)

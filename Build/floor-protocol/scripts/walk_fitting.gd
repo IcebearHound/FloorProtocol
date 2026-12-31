@@ -124,6 +124,15 @@ var extended
 var dressed
 var release_at=.203
 
+# Run after the leaf and return spring, in the *same* process-group queue
+# as Skeleton3D. A regular call_deferred runs after that queue has drained:
+# the model root moves this frame but the renderer keeps the previous skin.
+class AfterLeaf extends Node:
+	func solve(job: Callable):
+		job.call()
+
+var after_leaf: AfterLeaf
+
 static func turn(v: Vector3) -> Quaternion:
 	return Quaternion(v.normalized(),v.length())
 
@@ -155,14 +164,9 @@ static func install(poses: AnimationPlayer,key: String):
 		poses.add_animation_library(&"Fitting",AnimationLibrary.new())
 	poses.get_animation_library(&"Fitting").add_animation(key.get_slice("/",1),anim)
 
-func undress():
-	if dressed!=null and is_instance_valid(dressed.rig):
-		for bone in [dressed.forearm,dressed.wrist,dressed.sleeve]:
-			dressed.rig.set_bone_pose_scale(bone,Vector3.ONE)
-	dressed=null
-
 func reset():
-	undress()
+	if dressed!=null and is_instance_valid(dressed.rig): dressed.restore_sleeve()
+	dressed=null
 	if extended!=null and is_instance_valid(extended.rig):
 		extended.rig.set_bone_pose_scale(extended.sleeve,Vector3.ONE)
 	extended=null; clip=""; posed=false; release_at=.203
@@ -177,10 +181,12 @@ func draw(view,reach):
 	view.hand.model.hide()
 	if not palm.poses.has_animation(clip): install(palm.poses,clip)
 	view.player.held_arms.show()
-	# The leaf motor and latch spring can both tick after the player.
-	fit.call_deferred(view,reach,palm,reach.part,reach.age)
+	if not is_instance_valid(after_leaf):
+		after_leaf=AfterLeaf.new()
+		palm.model.add_child(after_leaf)
+	after_leaf.call_deferred_thread_group(&"solve",fit.bind(view,reach,palm,reach.part,reach.age))
 
-func fit(view,reach,palm,part: Node3D,age: float):
+func fit(view,reach,palm,part,age: float):
 	if clip.is_empty() or reach.age!=age or not is_instance_valid(part) or reach.part!=part or not part.is_inside_tree() or not is_instance_valid(palm.model): return
 	var cam=view.player.camera
 	var focal=cam.get_camera_projection().y.y
@@ -221,7 +227,7 @@ func fit(view,reach,palm,part: Node3D,age: float):
 	var neutral=Basis.from_euler(Vector3(-.46,.22,.32))*Basis(turn(pose[1])).inverse()
 	aim.basis=aim.basis.slerp(neutral,unwind)
 	aim.origin=wrist-aim.basis*pose[0]
-	palm.place(aim,clip,curl,true)
+	palm.pose_grip(aim,clip,curl)
 	if not sleeve(palm,plane):
 		reach.finish(); return
 	view.driver_error=palm.bone_pose(palm.wrist).origin.distance_to(wrist)
@@ -246,6 +252,7 @@ func sleeve(palm,plane: Vector3) -> bool:
 	var fold=Quaternion(Vector3.DOWN,anchor.basis.inverse()*direction)
 	var rig=palm.rig
 	dressed=palm
+	palm.tailored=true
 	rig.set_bone_pose_position(palm.forearm,(fold*rig.get_bone_rest(palm.forearm).origin)*girth)
 	rig.set_bone_pose_rotation(palm.forearm,fold)
 	rig.set_bone_pose_scale(palm.forearm,Vector3.ONE*girth)

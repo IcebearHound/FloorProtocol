@@ -36,6 +36,7 @@ var socket: int
 var forearm: int
 var wrist: int
 var sleeve: int
+var tailored=false
 var costume=0
 var clip=""
 var curl=-1.
@@ -160,10 +161,20 @@ func match_sleeve(other):
 		finish.set_shader_parameter(key,other.finish.get_shader_parameter(key))
 	costume=other.costume
 
-func place(target: Transform3D,grip: String,squeeze: float,braced: bool=false) -> float:
+# A new grip can inherit this hand before the previous gesture retires.
+# Restore its proportions once on handover, not between successive frames
+# of the same loaded pose (where the forearm translation is still scaled).
+func restore_sleeve():
+	if not tailored: return
+	for bone in [forearm,wrist,sleeve]:
+		rig.set_bone_pose_scale(bone,Vector3.ONE)
+	tailored=false
+
+func pose_grip(target: Transform3D,grip: String,squeeze: float):
 	model.global_transform=target
 	if grip!=clip or not is_equal_approx(curl,squeeze):
 		if grip!=clip:
+			restore_sleeve()
 			# This corrective restores volume lost as the palm cups the barrel.
 			# Its contact shading is baked for this pose only, not the open hand.
 			var power_grip=1. if grip=="Torch" else 0.
@@ -174,6 +185,9 @@ func place(target: Transform3D,grip: String,squeeze: float,braced: bool=false) -
 		curl=squeeze
 		poses.seek(poses.get_animation(grip).length*curl,true)
 		poses.pause()
+
+func place(target: Transform3D,grip: String,squeeze: float,braced: bool=false) -> float:
+	pose_grip(target,grip,squeeze)
 	# Socket is the wrist target baked into each grip in prop coordinates.
 	# Bend from the elbow and counterrotate the wrist, leaving all contacts
 	# fixed. Fold the upper sleeve back out of frame on high/central reaches.

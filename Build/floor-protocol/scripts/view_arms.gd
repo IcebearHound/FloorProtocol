@@ -186,9 +186,6 @@ func prepare_papers():
 
 func update(delta: float,running: bool=false,_speed: float=0):
 	counter_lift.finish(self)
-	# A held load or tool can inherit the second rig before the reach
-	# is retired below. Never carry the door sleeve's scale into it.
-	contact.fitting.undress()
 	presented_contact=false
 	update_pose(delta,running)
 	if contact.age>=0. and not presented_contact: contact.finish()
