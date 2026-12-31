@@ -2,6 +2,7 @@ extends RefCounted
 ## The badges on the landing are the same four pictograms used in play.
 ## Only the two rules actually drawn for the shift appear on the wall.
 const Pad=preload("res://scripts/pad_caps.gd")
+const Quiet=preload("res://scripts/facility_quiet.gd")
 static var painted={}
 const LABELS={"bell":["二次铃响","走廊止步"],"light":["走廊黄灯","关闭手电"],"quiet":["静默时段","避免噪音"],"crouch":["红框通道","低姿通过"]}
 const PATHS={
@@ -39,9 +40,11 @@ static func signals(g,p) -> Array:
 			alerts.append(["bell",title,color,(40. if pending else 44.)-phase,4.])
 	if s.rules.has("crouch") and p.position.distance_to(g.world.layout.GATE)<3.9:
 		alerts.append(["crouch","低姿通过" if p.crouching else "Ctrl   蹲下",SAFE if p.crouching else WAIT,0.,0.])
-	var quiet=fmod(float(s.elapsed),72.)
-	if s.rules.has("quiet") and quiet>=52.:
-		alerts.append(["quiet",LABELS.quiet[1],WAIT,72.-quiet,20.])
+	if Quiet.active(s):
+		var source=p.quiet_rule.cue
+		var title=LABELS.quiet[1] if source.is_empty() else "%s 暴露%d"%[source,floori(p.exposure)]
+		var left=Quiet.PERIOD-fmod(float(s.elapsed),Quiet.PERIOD)
+		alerts.append(["quiet",title,WAIT if source.is_empty() else STOP,left,Quiet.PERIOD-Quiet.START])
 	return alerts
 
 static func draw(h,g,p):
@@ -56,7 +59,7 @@ static func shift(h,g,p):
 	var intro=alerts.is_empty() and g.state.elapsed<6.
 	if intro:
 		for key in g.state.rules:
-			alerts.append([key,LABELS[key][1],WAIT,0.,0.])
+			alerts.append([key,"定时静默" if key=="quiet" else LABELS[key][1],WAIT,0.,0.])
 	for a in alerts:
 		if not painted.has(a[0]): painted[a[0]]=icon(a[0])
 	paint(h,p,alerts,painted,intro)

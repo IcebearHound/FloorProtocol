@@ -1,5 +1,5 @@
 extends "res://dev/qa_custody_relay.gd"
-## One real ENet guest, one host. Only the host injects violations; both
+## One real ENet guest, one host. A guest calls out during quiet hours; both
 ## sides must receive the same targets, independent clocks and retirements.
 const Hunt=preload("res://scripts/exposure_hunt.gd")
 
@@ -11,14 +11,19 @@ func play_scene():
 	if not await join_at("floor"): return
 	if host:
 		var s=game.state
-		s.night_phase="calm"; s.phase_until=s.elapsed+90.; s.rules=[]; s.mimic_active=false
+		s.elapsed=ceilf((s.elapsed-53.)/72.)*72.+53.
+		s.night_phase="calm"; s.phase_until=s.elapsed+90.; s.rules=["quiet"]; s.mimic_active=false
 		game.director.automatic=true; game.monsters.automatic=true
 		for m in s.monsters:
 			m.mode="stun"; m.until=s.elapsed+90.
 		for member in [owner,guest]:
 			member.exposure=0.; member.safe_until=0.; member.hurt_until=s.elapsed+90.
-		game.violate(guest,100.,"QA",false)
+		guest.exposure=82.
+	else:
+		if not await wait_for(func():return game.state.rules.has("quiet") and guest.exposure==82.,"quiet shift armed",8.): return
+		game.request_action("say_quick","0")
 	if not await wait_for(func():return Hunt.seconds(game.state,guest.peer_id)>0,"guest alarm replicated",8.): return
+	check(guest.quiet_rule.cue=="喊话" and owner.quiet_rule.cue.is_empty() and owner.exposure==0.,"only the guest sees a red speech warning")
 	var first=Hunt.find(game.state,guest.peer_id).duplicate()
 	check(first.target==guest.peer_id and guest.exposure==100. and Hunt.find(game.state,1).is_empty(),"nearby host cannot take the guest mark")
 	check((Hunt.seconds(game.state,p.peer_id)>0)==(not host),"only the guest has a countdown")

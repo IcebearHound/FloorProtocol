@@ -147,10 +147,11 @@ func approach(key: String) -> bool:
 		else:
 			face(direction)
 			var gap=p.position-game.world.layout.GATE
-			if absf(gap.y)<1.84 and absf(gap.x)<1.9 and absf(gap.z)<1.6: Input.action_press("crouch")
+			var quiet=preload("res://scripts/facility_quiet.gd").active(game.state)
+			if quiet or (absf(gap.y)<1.84 and absf(gap.x)<1.9 and absf(gap.z)<1.6): Input.action_press("crouch")
 			else: Input.action_release("crouch")
 			Input.action_press("forward")
-			if p.position.distance_to(point)>3.5 and Grades.flight(p.position).is_empty() and (door.is_empty() or p.position.distance_to(direction)>4.): Input.action_press("sprint")
+			if not quiet and p.position.distance_to(point)>3.5 and Grades.flight(p.position).is_empty() and (door.is_empty() or p.position.distance_to(direction)>4.): Input.action_press("sprint")
 			else: Input.action_release("sprint")
 		await advance()
 	brake()

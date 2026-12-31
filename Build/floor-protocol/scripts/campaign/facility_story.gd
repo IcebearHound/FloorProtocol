@@ -389,7 +389,7 @@ func remap_peers(saved: Dictionary,explicit_mapping: Dictionary={}):
 	if saved.get("case_ground",false) and saved.get("case_pos") is Vector3 and saved.get("metro",{}).get("stage","floor")=="floor":
 		saved.case_pos=preload("res://scripts/campaign/safe07_lost_property.gd").case_stop(saved.case_pos,lane)
 		saved.case_pos=Address.outside_locker(game,saved.case_pos)
-	for key in ["case_carrier","case_last_owner","mimic_target","mimic_execution_target"]:
+	for key in ["case_carrier","case_last_owner","mimic_target","mimic_execution_target","noise_owner"]:
 		if saved.has(key): saved[key]=mapping.get(int(saved[key]),0)
 	for key in ["monitor_marks","monitor_ping_next","grip"]:
 		if not saved.get(key) is Dictionary: continue

@@ -55,7 +55,8 @@ static func actors_ready(world: Dictionary) -> bool:
 	if not number(world.get("elapsed")) or not number(world.get("remaining")): return false
 	if not world.get("rules") is Array or not world.get("seed") is int: return false
 	if world.get("case_ground",false) and not point(world.get("case_pos")): return false
-	for field in ["case_carrier","case_last_owner","mimic_target","mimic_execution_target"]:
+	if world.has("noise_counted") and not world.noise_counted is bool: return false
+	for field in ["case_carrier","case_last_owner","mimic_target","mimic_execution_target","noise_owner"]:
 		if world.has(field) and not world[field] is int: return false
 	for field in ["searched","hide_spots","locker_checks","monitor_probes","monitor_marks","monitor_ping_next"]:
 		if world.has(field) and not world[field] is Dictionary: return false

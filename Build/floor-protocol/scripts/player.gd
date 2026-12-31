@@ -132,6 +132,7 @@ var tool_charges: int:
 	get: return int(inventory.counts.tool)
 	set(value): inventory.counts.tool=maxi(0,value)
 var current_violation = ""
+var quiet_rule=preload("res://scripts/facility_quiet.gd").new()
 var supplies: Dictionary:
 	get: return inventory.counts
 	set(value): inventory.counts.merge(value,true)

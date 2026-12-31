@@ -14,7 +14,8 @@ func advance():
 	await super.advance()
 	if "--through" not in OS.get_cmdline_user_args() or not guide.campaign_facility(): return
 	for rule in preload("res://scripts/facility_signals.gd").signals(game,p):
-		var key=str(rule[0])+"-"+str(rule[1])
+		# A rising exposure readout is still one warning, not 100 screenshots.
+		var key=str(rule[0])+"-"+str(rule[1]).get_slice(" 暴露",0)
 		if recorded.has(key): continue
 		recorded[key]=true
 		print("FIELD_SIGNAL ",key," at ",game.state.elapsed," time left ",rule[3]," zone ",game.world.layout.at(p.position).id)

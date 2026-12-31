@@ -39,7 +39,7 @@ const DeferredQuality = preload("res://scripts/render_quality_deferred.gd")
 const ROLES = ["接待员", "安保", "维修工", "临时员工"]
 const RULES = {
 	"bell": ["第二声铃响后，停止移动。", "首铃预告 4 秒；第二声后在走廊静止 4 秒。房间内可继续工作。"],
-	"quiet": ["静默时段，避免噪音。", "每 72 秒的最后 20 秒，喊话、开咖啡机、播放广播、投放诱饵或触发警报都会留下破绽。"],
+	"quiet": ["静默时段，避免噪音。", "每 72 秒的最后 20 秒，蹲着走，别跑跳、喊话或反复开关门。咖啡机、广播、诱饵和警报响着也会增加暴露。"],
 	"light": ["黄灯期间，请关闭手电。", "走廊灯变黄后有 2 秒准备；在线摄像机会记录亮着的手电。按 F 关闭。"],
 	"crouch": ["经过红框门时，保持低姿。", "北侧红色门框处由感应器核验姿态。用 Ctrl 蹲下再通过。"]
 }
@@ -1603,6 +1603,7 @@ func _player_snapshots() -> Dictionary:
 		var p=players[id]
 		data[id]={"grounded":p.grounded,"pos":p.position,"revision":p.position_revision,"pitch":p.pitch,"flashlight":p.flashlight,"yaw":p.rotation.y,"exposure":p.exposure,"battery":p.battery,"captured":p.captured,"hold_key":p.hold_key,"hold_progress":p.hold_progress,"station_latched":p.station_latched,"badge":p.badge,"crouch":p.crouching,"inventory":p.inventory.snapshot(),"hidden":p.hidden,"hide_yaw":p.hide_yaw,"hide_return":p.hide_return,"hide_key":p.hide_key,"hide_cabinet":p.hide_cabinet,"emf_signal":p.emf_signal,"emf_until":p.emf_until,"coffee_until":p.coffee_until,"death_until":p.death_until,"death_source":p.death_source}
 		data[id].merge({"death_started":p.death_started,"death_actor":p.death_actor,"death_style":p.death_style,"death_serial":p.death_serial})
+		if not p.quiet_rule.cue.is_empty(): data[id]["quiet_cue"]=p.quiet_rule.cue
 		if p.has_meta("physical_container"): data[id]["storage_intent"]=p.get_meta("physical_container")
 		data[id].merge({"storage_key":p.storage_key,"storage_serial":p.storage_serial,"health":p.health,"hurt_until":p.hurt_until,"downed":p.downed,"revive_target":p.revive_target,"revive_progress":p.revive_progress,"revive_echo":p.revive_echo,"life":campaign.vitals.Life.snapshot(p)})
 		data[id].merge({"gaze":p.gaze,"safe_until":p.safe_until,"hide_pressure":p.hide_pressure})
@@ -1640,6 +1641,7 @@ func _apply_snapshot(payload: PackedByteArray):
 		var s=poses[id]
 		if id==1 and is_instance_valid(campaign) and campaign.enabled and not campaign.active: campaign.developer_tools.receive_access(s.get("debug_shared",false))
 		p.exposure=s.exposure
+		p.quiet_rule.cue=s.get("quiet_cue","")
 		campaign.vitals.Life.apply(p,s.get("life",[]))
 		p.downed=bool(s.get("downed",false)); p.revive_target=int(s.get("revive_target",0)); p.revive_progress=float(s.get("revive_progress",0)); p.revive_echo=int(s.get("revive_echo",-1)); p.health=float(s.get("health",p.max_health())); p.hurt_until=float(s.get("hurt_until",0))
 		p.battery=s.battery
@@ -1734,6 +1736,7 @@ func _tick_players(delta):
 			if p.battery<=0: p.monitor=false
 		var corridor=world.layout.at(p.position).hall
 		if corridor and world.depth and world.depth.caught(state,p): corridor=false
+		var noisy=state.rules.has("quiet") and p.quiet_rule.tick(self,p,delta)
 		var breaking=""
 		var part=fmod(state.elapsed,48.0)
 		if state.rules.has("bell") and part>=40 and part<44 and corridor and Vector2(p.velocity.x,p.velocity.z).length()>.35:
@@ -1750,7 +1753,7 @@ func _tick_players(delta):
 				log_event("身份破绽",p.name_tag+"："+breaking)
 			p.exposure=minf(100,p.exposure+delta*13)
 			if not state.get("campaign_mode",false) and int(state.elapsed*2)!=int((state.elapsed-delta)*2): notify_player(id,breaking,1.2)
-		elif p.exposure<65 and (not monsters.on_patrol_floor(p) or monsters.nearest_distance(p.position)>7):
+		elif not noisy and p.exposure<65 and (not monsters.on_patrol_floor(p) or monsters.nearest_distance(p.position)>7):
 			p.exposure=maxf(0,p.exposure-delta*1.9)
 		p.current_violation=breaking
 		if RosterClock.step(self,p,delta): continue
@@ -1873,6 +1876,7 @@ func _action(id: int,action: String,value: String):
 				state.doors[value]=world.doors[value].opened
 				p.inventory.begin(p,"interact")
 				broadcast_sound("door",world.targets[value].position)
+				p.quiet_rule.toggle_door(self,p,value)
 		"install_fuse":
 			if state.fuses_installed or p.inventory.equipped!="fuse" or p.inventory.amount("fuse",p)<1 or p.inventory.busy(p) or p.inventory.bag_open: return
 			if not load("res://scripts/campaign/physical_items.gd").aimed(p,world.targets.get("power",{}).get("area")): return

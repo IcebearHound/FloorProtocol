@@ -68,6 +68,7 @@ static func stand_down(game,slots: Array):
 	for key in ["mimic_execute_until","mimic_execution_started","mimic_execution_target","mimic_reveal_until","surge_until"]:
 		s.erase(key)
 	s.noise_at=0.; s.noise_active=false; s.noise_until=0.
+	s.erase("noise_owner"); s.erase("noise_counted")
 	s.hide_spots.clear(); game.lockers.reset()
 	# Preserve the encounter deck and the actors' identities. A patrol
 	# camping the new doorway goes back to a distant patrol waypoint.

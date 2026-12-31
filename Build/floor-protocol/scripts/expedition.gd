@@ -40,14 +40,17 @@ func tick(delta: float):
 		s.noise_active=true
 		s.noise_until=s.elapsed+SOUND_SPAN
 		game.broadcast_sound("radio",s.noise_pos)
-	if s.noise_active and s.elapsed>=s.noise_until: s.noise_active=false
+	if s.noise_active and s.elapsed>=s.noise_until:
+		s.noise_active=false
+		s.erase("noise_owner"); s.erase("noise_counted")
 	for p in game.players.values():
 		if p.captured: continue
 		if s.overheat and p.monitor and not p.stationary_monitor:
 			p.battery=maxf(0,p.battery-delta*.67)
 		p.emf_until=maxf(0,p.emf_until-delta)
-		if p.hidden:
-			if p.hide_pressure<20: p.exposure=maxf(0,p.exposure-delta*3.2)
+		# Hidden players skip the walking tick, not their own running radio.
+		if p.hidden and not p.quiet_rule.playback(game,p,delta) and p.hide_pressure<20:
+			p.exposure=maxf(0,p.exposure-delta*3.2)
 
 func detained() -> int:
 	var count=0
@@ -251,8 +254,8 @@ func noise(p,where: Vector3):
 	game.state.noise_pos=Levels.seated(where)
 	game.state.noise_at=game.state.elapsed+SOUND_DELAY
 	game.state.noise_active=false
-	if game.state.rules.has("quiet") and fmod(game.state.elapsed,72)>=52:
-		game.violate(p,20,"静默时段制造了噪音。")
+	game.state["noise_owner"]=p.peer_id
+	game.state["noise_counted"]=p.quiet_rule.burst(game,p,"设备")
 
 func exit_hiding(p):
 	if not p.hidden: return

@@ -141,6 +141,7 @@ func select_target(m):
 			"listener":
 				var speed=Vector2(p.velocity.x,p.velocity.z).length()
 				if not p.crouching and speed>1.8 and distance<12: value=20-distance
+				if game.state.elapsed<p.quiet_rule.heard_until: value=24-distance
 				if distance<2.2 and visible: value=25
 			"watcher":
 				if p.effective_flashlight() and visible: value=22-distance

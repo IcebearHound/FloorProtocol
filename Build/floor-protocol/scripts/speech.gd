@@ -73,7 +73,7 @@ func action(p, action_name: String, value: String) -> bool:
 	cooldowns[p.peer_id]=game.state.elapsed+1.2
 	emit_line("p"+str(p.peer_id),p.name_tag,message)
 	# Text dialogue is heard in the game world, including by sound-sensitive foes.
-	if not game.subway.active(): game.expedition.noise(p,p.position)
+	if not game.subway.active(): p.quiet_rule.shout(game,p)
 	var candidates=[]
 	if game.subway.active():
 		for actor in game.state.metro.actors:
