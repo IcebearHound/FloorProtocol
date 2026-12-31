@@ -63,12 +63,12 @@ func verify_robot_loss():
 		check(not workflow.valid_seal({"close_limit":30,"close_remaining":31}),"reject extended seal clock")
 		check(not workflow.valid_seal({"open_doors":["inner","inner"]}),"no duplicate door credit in a save")
 		check(c.model.valid(c.model.data),"destroyed device and full encounter remain save-valid")
-		c.model.save_game(); var reloaded=c.State.new()
+		check(c.model.save_game(),"save after signal loss"); var reloaded=c.State.new()
 		var loaded=reloaded.load_game(c.model.save_path)
 		check(loaded,"destroyed encounter loads through production save validator")
 		check(loaded and is_equal_approx(reloaded.data.five_day.world.lure.close_remaining,seal.close_remaining),"loading a save does not refill the seal clock")
 		check(loaded and equivalent(reloaded.data.spiderbot.last_record,s.last_record),"saved last coordinates, route and actions round-trip within JSON precision")
-		c.model.save_game("user://qa-five-day-robot-loss-complete.json")
+		check(c.model.save_game("user://qa-five-day-robot-loss-complete.json"),"export the loss-presentation fixture")
 		var invalid=s.duplicate(true); invalid.last_record.position=["bad",0,0]
 		check(not c.spiderbot.Rules.valid(invalid),"malformed wreck coordinates rejected")
 		c.spiderbot.reset(); c.spiderbot.setup(c); bot=c.spiderbot.actor; c.spiderbot.tick(1.0/60)
@@ -81,13 +81,13 @@ func verify_robot_loss():
 		c.five_day.lure.tick_doors(seal.close_remaining)
 		check(f.failed and f.failure=="four_doors" and "车库卷帘" in c.model.data.outcome,"timeout names the real unsealed entrances")
 	print("FIVE_DAY_ROBOT_LOSS ",checks," checks ",failures.size()," failures")
-	FileAccess.open("res://qa/five-day-robot-loss.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"\t"))
+	FileAccess.open(output_path("five-day-robot-loss.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"\t"))
 	game.return_menu(); game.queue_free(); await frames(); quit(0 if failures.is_empty() else 1)
 
 func capture(title: String):
 	if DisplayServer.get_name()=="headless": return
 	await process_frame; await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("res://qa/five-day-robot-loss-"+title+".png")
+	root.get_texture().get_image().save_png(output_path("five-day-robot-loss-"+title+".png"))
 
 func equivalent(a: Variant,b: Variant) -> bool:
 	if (a is float or a is int) and (b is float or b is int): return absf(float(a)-float(b))<1e-8
@@ -110,4 +110,4 @@ func overview():
 	camera.global_position=bot.global_position+Vector3(4,3,5); camera.look_at(bot.global_position+Vector3.UP*.4); camera.current=true
 	viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	await process_frame; await RenderingServer.frame_post_draw
-	viewport.get_texture().get_image().save_png("res://qa/five-day-robot-loss-wreck.png"); viewport.queue_free()
+	viewport.get_texture().get_image().save_png(output_path("five-day-robot-loss-wreck.png")); viewport.queue_free()
