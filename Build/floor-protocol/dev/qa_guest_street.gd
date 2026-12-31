@@ -10,6 +10,8 @@ var prior_us=0
 var prior_draw=-1
 var peak_draws=0
 var peak_primitives=0
+var first_palm=false
+var peek: Image
 
 func observe_draw():
 	var drawn=Engine.get_frames_drawn()
@@ -93,6 +95,42 @@ func carton_prompt(stage,tag: String) -> Rect2:
 	check(lanes.pickup.encloses(paper) and not lanes.occupied(screen,false,true).any(func(area): return ink.intersects(area)),"pickup clears the carton and other occupied lanes: "+tag)
 	return ink
 
+# The 80 mm palm section is below the moving finger bindings. Read it
+# from the two displayed hands without changing the stage clock or pose.
+func carton_lead():
+	if first_palm: return
+	var stage=w.air.other.stage
+	if not is_instance_valid(stage) or not stage.mounted or stage.opened<.3 or stage.fingers.size()!=2: return
+	var left=stage.fingers[0]
+	var right=stage.fingers[1]
+	if not left.is_visible_in_tree() or not right.is_visible_in_tree(): return
+	var a=w.parcel.to_local(left.to_global(Vector3.UP*.08)).y
+	var b=w.parcel.to_local(right.to_global(Vector3.UP*.08)).y
+	if a<.155 or b>.142: return
+	first_palm=true
+	print("PLUS_BOX_LEAD opening=",stage.opened," palms_m=",Vector2(a,b))
+	if not OS.get_environment("FLOOR_PROTOCOL_QA_DIR").is_empty(): peek=root.get_texture().get_image()
+
+func carton_edges(stage):
+	var paper=w.parcel.get_node_or_null("AuntWaybill/Adhesive")
+	if not check(is_instance_valid(paper) and stage.fingers.size()==2 and stage.tears.size()==2,"the two openings share the original labelled lid"): return
+	var half=paper.mesh.size*.5
+	for i in 2:
+		var hole=stage.tears[i]
+		var palm=stage.fingers[i]
+		var space=paper.global_transform.affine_inverse()*hole.global_transform
+		var gap=INF
+		var data=hole.mesh.surface_get_arrays(0)
+		for v in data[Mesh.ARRAY_VERTEX]:
+			var q=space*v
+			gap=minf(gap,maxf(absf(q.x)-half.x,absf(q.y)-half.y))
+		var cuff=palm.flesh.get_shader_parameter("cuff")
+		var low=w.parcel.to_local(palm.to_global(Vector3.UP*cuff)).y
+		var high=w.parcel.to_local(palm.to_global(Vector3.UP*.08)).y
+		print("PLUS_BOX_EDGE side=",i," adhesive_gap_mm=",gap*1000.," wrist_m=",low," palm_m=",high," triangles=",data[Mesh.ARRAY_INDEX].size()/3)
+		check(hole.is_visible_in_tree() and hole.mesh.get_surface_count()==1 and gap>.0005,"one torn panel clear of the complete original adhesive: "+str(i))
+		check(palm.is_visible_in_tree() and low<.13 and high>.16,"the wrist stays inside while the knuckles break the lid: "+str(i))
+
 func carton():
 	var box=w.parcel
 	var stage=w.air.other.stage
@@ -100,10 +138,16 @@ func carton():
 	await step(49)
 	await take("hand")
 	p.pitch=-.78
+	if visual: RenderingServer.frame_post_draw.connect(carton_lead)
 	await step(139)
+	if visual: RenderingServer.frame_post_draw.disconnect(carton_lead)
 	await take("open")
 	if visual: check(stage.fingers.size()==2 and stage.opened>.65 and not stage.chit.visible,"fingertips but no second waybill")
 	check(not c.model.has_fact("five_box_guest") and box.visible and box.has_node("AuntWaybill"),"original label stays on the same parcel")
+	if visual:
+		check(first_palm,"one palm is through the lid while the second is still inside")
+		carton_edges(stage)
+		first_palm=false
 	p.pitch=0.
 	key(KEY_G)
 	await step(14)
@@ -140,6 +184,9 @@ func carton():
 	c.public=c.model.public_view()
 	await step(7)
 	check(not is_instance_valid(w.air.other.stage) and not w.air.snapshot().has("guest") and w.parcel==box and box.visible,"stored parcel is quiet, even before changing event")
+	if peek!=null:
+		check(peek.save_png(OS.get_environment("FLOOR_PROTOCOL_QA_DIR").path_join("Carton-peek.png"))==OK,"save the leading hand on the normal camera")
+		peek=null
 
 func extension():
 	var pivot=c.door_pivot("home_door")

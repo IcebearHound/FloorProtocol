@@ -48,20 +48,86 @@ func tick(w,delta: float):
 	if reading>.48:
 		remember(w,"box_guest","101 包裹 · 第二联","放在地上才看清，胶带下还压着一张单子。寄件人和收件人都没填，随行人数写了个壹。")
 
+# Local stock, in millimetres on the lid. Use one PAINT surface for the
+# torn edge, its kick of fluting and the few strands still attached to it.
+# X is distance from the centre seam; the left cut mirrors at placement.
+static func chip(b,a: Vector3,u: Vector3,v: Vector3,dye: Color):
+	var start=b.count
+	var normal=(v-a).cross(u-a).normalized()
+	var reverse=normal.y<0.
+	if reverse: normal=-normal
+	b.point(a,normal,dye)
+	b.point(u,normal,dye)
+	b.point(v,normal,dye)
+	if reverse: b.tri(start,start+2,start+1)
+	else: b.tri(start,start+1,start+2)
+
+# A folded tongue: hinge, sprung crease, a hooked raw edge with a
+# dark flute under the lighter liner. The torn tips don't share a pitch.
+static func peel(b,a: Vector3,end: Vector3,ridge: Vector3,lip: Vector3,cuts: Array,dye: Color,fibre: Array=[]):
+	var last=[]
+	for i in cuts.size():
+		var u=float(i)/(cuts.size()-1)
+		var base=a.lerp(end,u)
+		var bend=base+ridge*(.54+.46*sin(PI*u))
+		var tip=bend+lip*cuts[i]+Vector3.UP*(cuts[i]-.6)*3.
+		var edge=Vector3.DOWN*(1.6+.7*cuts[i])
+		var now=[base,bend,bend.lerp(tip,.82),tip,tip+edge*.27,tip+edge]
+		if i:
+			var tones=[dye,dye.lightened(.12),Color("d5ab77"),Color("efd199"),Color("5e391d") if i%3 else Color("946138")]
+			for j in 5:
+				chip(b,last[j],now[j],now[j+1],tones[j])
+				chip(b,last[j],now[j+1],last[j+1],tones[j])
+		if not fibre.is_empty() and i==fibre[0]:
+			b.sweep(PackedVector3Array([tip,tip+fibre[1],tip+fibre[2]]),.54,Color("eac38e"),b.PAINT,4)
+		last=now
+
 func tear(parent: Node3D,sign_x: float):
 	var b=Meshwork.new()
-	var rim=Color("271413")
-	b.turn(Vector3.ZERO,[Vector2(.0,-.001),Vector2(.06,.001),Vector2(.05,.006),Vector2(.043,.004),Vector2(.0,.004)],rim,b.PAINT,21)
-	for i in 30:
-		var a=TAU*i/30.
-		var dir=Vector3(cos(a),0,sin(a))
-		var tall=.005+.022*absf(sin(i*24.6+sign_x))
-		var rot=Basis(Vector3.UP,-a)*Basis(Vector3.BACK,.52)
-		b.box(dir*.054+Vector3.UP*tall*.29,Vector3(.005,tall,.012),Color("926342") if i%3==0 else Color("cfad72"),b.PAINT,rot)
-		b.box(dir*.053+Vector3.UP*tall*.33,Vector3(.007,tall*.59,.0007),Color("654524"),b.PAINT,rot)
-		b.rod(dir*.042+Vector3.UP*.003,dir*(.058+tall)+Vector3.UP*.002,.0011,rim,b.PAINT,5)
+	b.use(b.PAINT)
+	var first=sign_x<0.
+	var at=Vector3(196,0,64) if first else Vector3(194,0,127)
+	b.pose=Transform3D(Basis.from_scale(Vector3.ONE*.001),-at*.001)
+	# A split along the tape on the left, a diagonal bite on the right.
+	# Neither opening extends under the original adhesive waybill.
+	var outline=[
+		Vector2(165,49),Vector2(173,50),Vector2(180,34),Vector2(186,40),Vector2(207,37),
+		Vector2(211,26),Vector2(218,43),Vector2(231,48),Vector2(235,58),Vector2(242,68),
+		Vector2(240,86),Vector2(242,104),Vector2(234,100),Vector2(229,111),Vector2(219,107),
+		Vector2(209,117),Vector2(196,111),Vector2(175,116),Vector2(170,101),Vector2(159,97),
+		Vector2(162,79),Vector2(160,72)] if first else [
+		Vector2(161,84),Vector2(168,79),Vector2(175,70),Vector2(185,78),Vector2(194,63),
+		Vector2(205,67),Vector2(219,62),Vector2(215,76),Vector2(233,87),Vector2(237,111),
+		Vector2(233,114),Vector2(240,124),Vector2(225,132),Vector2(222,150),Vector2(209,148),
+		Vector2(200,156),Vector2(180,150),Vector2(167,154),Vector2(169,143),Vector2(158,135),
+		Vector2(159,125),Vector2(160,108)]
+	var heart=Vector3(198,0,79 if first else 111)
+	b.point(heart,Vector3.UP,Color("100e10"))
+	for pt in outline:
+		var edge=Vector3(pt.x,0,pt.y)
+		b.point(edge.lerp(heart,.12),Vector3.UP,Color("281b14"))
+		b.point(edge,Vector3.UP,Color("55361e"))
+	for i in outline.size():
+		var j=1+2*i
+		var k=1+2*((i+1)%outline.size())
+		b.tri(0,j,k)
+		b.tri(j,j+1,k+1)
+		b.tri(j,k+1,k)
+	if first:
+		peel(b,Vector3(230,0,49),Vector3(234,0,100),Vector3(3,18,-3),Vector3(8,-4,3),
+			[.16,.48,.42,.89,.74,.35,1.1,.81,.13],Color("bf894f"),[4,Vector3(1,4,-5),Vector3(4,5,-11)])
+		peel(b,Vector3(173,0,114),Vector3(220,0,109),Vector3(0,5,6),Vector3(-4,-2,9),
+			[.37,1.2,.73,.85,.23,.6,.08],Color("a26a3b"),[1,Vector3(-4,2,3),Vector3(-11,-1,6)])
+		peel(b,Vector3(179,0,37),Vector3(203,0,38),Vector3(-3,8,-3),Vector3(-2,3,-10),
+			[.08,.75,.39,.6,.06],Color("c4945f"))
+	else:
+		peel(b,Vector3(166,0,150),Vector3(221,0,149),Vector3(-2,18,5),Vector3(5,-5,12),
+			[.24,.5,1.1,.96,.3,.63,.5,.73,.08],Color("9a6131"),[5,Vector3(4,5,5),Vector3(11,4,8)])
+		peel(b,Vector3(174,0,80),Vector3(213,0,71),Vector3(1,8,-4),Vector3(7,2,-12),
+			[.07,.27,.9,.53,1.1,.2],Color("c69a63"),[4,Vector3(4,2,2),Vector3(6,-2,8)])
 	var slit=prop(b,parent,"Fibres")
-	slit.position=Vector3(.147*sign_x,.154,.104)
+	slit.mesh.surface_get_material(0).cull_mode=BaseMaterial3D.CULL_DISABLED
+	slit.position=Vector3(sign_x*at.x*.001,.1532,at.z*.001)
 	tears.append(slit)
 
 func manifest():
@@ -90,6 +156,7 @@ func mount(_w):
 		var hand=Hand.new()
 		add_child(hand)
 		hand.flesh.set_shader_parameter("ambient",.21)
+		hand.flesh.set_shader_parameter("cuff",-.052)
 		fingers.append(hand)
 	manifest()
 	var kit=Fit.new()
@@ -106,8 +173,6 @@ func sample(w,s: Dictionary,delta: float):
 	var down=s.carrier==0
 	var round_no=floori(age/14.69)
 	var beat=fposmod(age,14.69)-1.37
-	var stopped=not is_instance_valid(p) or Vector2(p.velocity.x,p.velocity.z).length()<.23
-	var curious=1. if is_instance_valid(p) and p.pitch<-.28 else 0.
 	var target=smoothstep(.54,1.61,beat)*(1.-smoothstep(5.23,6.79,beat))
 	var cue=""
 	if down:
@@ -133,15 +198,28 @@ func sample(w,s: Dictionary,delta: float):
 		tears[i].visible=part>.02
 		hand.visible=part>.02
 		if not hand.visible: continue
-		tears[i].scale=Vector3(.9,1.,.78)*part
+		# The split widens before fingers can reach the surface. The left
+		# knuckles break through first, then fold onto the near torn lip.
+		# The other hand comes up diagonally and feels along the tape.
+		var wide=smoothstep(.01,.28,part)
+		tears[i].basis=Basis.from_scale(Vector3(sign_x*wide,smoothstep(.0,.66,part),smoothstep(.0,.22,part)))
+		var reach=smoothstep(.04+.13*i,.67+.16*i,part)
+		var grip=smoothstep(.46+.14*i,.94+.06*i,part)
 		var paw=time*(3.2-.5*i)+i*2.14
 		var tug=sin(paw)+.18*sin(paw*3.5)
-		var higher=down and i==0
-		var high=(.122+.021*tug if higher else .027) if down else lerpf(-.017,.026,curious)+(.016 if stopped else 0.)
-		var factor=1.15 if down else .82
-		hand.position=tears[i].position+Vector3(0,lerpf(-.19,high,part),0)
-		hand.scale=Vector3(sign_x,1,1)*factor
-		hand.flesh.set_shader_parameter("cuff",-.157 if down else -.093)
-		hand.rotation=Vector3(.04+.041*tug if higher else -.31+.119*tug,-sign_x*(.16+.24*tug),sign_x*(.12+.113*tug))
-		var point=smoothstep(.7,1.49,age) if higher else (.88*smoothstep(.4,1.,tug) if i==1 else 0.)
-		hand.reach(time+i,.70+.115*tug if down else .59+.14*tug,.92 if higher else .81,point)
+		var rise=-.0075+.0015*tug if i==0 else -.016+.0028*tug
+		var pitch=-.619+.021*tug if i==0 else -.289-.048*tug
+		var yaw=3.01+.036*tug if i==0 else -.45+.023*tug
+		var roll=.065 if i==0 else .06
+		var factor=(.74 if i==0 else .70)*lerpf(.85,1.,grip)
+		var turn=Basis.from_euler(Vector3(lerpf(.12,pitch,grip),yaw,roll))
+		var wrist=tears[i].position+Vector3.UP*lerpf(-.154,rise,reach)
+		hand.transform=Transform3D(Basis.from_scale(Vector3(sign_x,1.,1.)*factor)*turn,wrist)
+		var curl=.932+.021*tug if i==0 else .895+.022*tug
+		var point=0.
+		if i==1:
+			if down: point=.93*smoothstep(.7,1.49,age)
+			elif is_instance_valid(p):
+				var stopped=1.-smoothstep(.08,.45,Vector2(p.velocity.x,p.velocity.z).length())
+				point=.14+.31*smoothstep(.16,.53,-p.pitch)+.18*stopped+.13*tug
+		hand.reach(time+i,lerpf(.51,curl,grip),(.51 if i==0 else .48)*grip,point*grip)
