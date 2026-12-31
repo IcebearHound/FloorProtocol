@@ -1,80 +1,85 @@
-extends "res://scripts/campaign/night_cast.gd"
-## All the tells are fixtures on the actual rolling duplicate, not a
-## colour filter or a correct/incorrect badge on the ticket.
-var time=0.
-var wave=-1
+extends Node3D
+## All services carry the same pair of grips under the luggage rack.
+## Let both settle after braking. Only then can the passenger tell.
+const Line=preload("res://scripts/campaign/night_junction.gd")
+const Masks=preload("res://scripts/campaign/night_masks.gd")
+const LEFT=Vector3(-.414,2.032,-.926)
+var leather=ShaderMaterial.new()
+var silk=ImmediateMesh.new()
+var last_curl=-1.
+var thread=MeshInstance3D.new()
+var drops: MultiMeshInstance3D
 var arrival=-1
-var scene={}
-var claws=[]
-var lamps=[]
-var skin
-var eel
-var bulbs={}
-var face
-var previous=""
-var entry: Vector3
+var bell=-1
+var wave=-1
 
 func install(e):
 	name="NightExpress"
 	position=e.entry
-	# A trapped layer of air lies between the steel doors and the glass.
-	# Keep it shallow at the compact stop where there is no second screen.
-	var depth=.094 if e.Space.active(e.c) else maxf(.066,(e.Station.Screens.EDGE-e.entry.z)*.51)
-	entry=Vector3(0,0,depth)
-	for kind in Line.CARS:
-		var root=mount(self,entry)
-		root.name=kind
-		scene[kind]=root
-		root.hide()
-		var color={"hooks":"b2f7cd","veil":"ff321d","flood":"27eaff"}[kind]
-		bulbs[kind]=light(root,Vector3(0,1.53,.137),Color(color),.47,3.5)
-	for i in [-4,-3,-2,-1,0,1,2,3,4]:
-		if i==0: continue
-		var x=.32*signi(i) if absi(i)==1 else (1.09*absi(i)-.71)*signi(i)
-		var arm=piece("hooks",scene.hooks,Vector3(x,2.49,.023),.84 if absi(i)==1 else 1.15)
-		arm.scale.z=.44
-		claws.append(arm)
-		var lamp=warmth(scene.veil,Vector3(x,1.96+.146*sin(i*8.8),0),.86 if absi(i)==1 else 1.12)
-		lamp.scale.z*=.52
-		lamps.append(lamp)
-	face=piece("bride",scene.veil,Vector3(1.93,.03,-1.526),1.14)
-	piece("veil",face,Vector3(0,1.78,.09))
-	skin=water(scene.flood,Vector3(0,.718,.028),Vector2(12.,1.48),true)
-	eel=piece("flood",scene.flood,Vector3(0,1.496,.05),.74)
-	eel.scale.z=.29
+	var grips=MultiMeshInstance3D.new()
+	var pair=MultiMesh.new()
+	pair.transform_format=MultiMesh.TRANSFORM_3D
+	pair.use_custom_data=true
+	pair.mesh=preload("res://assets/after_hours/car_grip.res")
+	pair.instance_count=2
+	for i in 2:
+		pair.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(LEFT.x*(1-2*i),LEFT.y,LEFT.z)))
+		pair.set_instance_custom_data(i,Color(1.,0.,.32,.5*i))
+	grips.multimesh=pair
+	leather.shader=preload("res://shaders/grab_loop.gdshader")
+	grips.material_override=leather
+	grips.extra_cull_margin=.27
+	add_child(grips)
+	var dye=StandardMaterial3D.new()
+	dye.cull_mode=BaseMaterial3D.CULL_DISABLED
+	dye.albedo_color=Color("ba3331")
+	dye.emission_enabled=true
+	dye.emission=Color("6b1618")
+	thread.material_override=dye
+	thread.mesh=silk
+	thread.position=LEFT+Vector3(0,-.086,.035)
+	add_child(thread)
+	drops=Masks.drift(self,Vector3(.355,1.032,-.812),Vector3(.123,1.832,.105),16,Color("cceaffdf"),.41,.018,2.57)
 
-func sync(e,j: Dictionary,platform: bool,dt: float):
-	visible=platform
-	if not platform: return
-	time+=dt
+# A loose end of wedding silk. It curls up instead of falling.
+func curl(t: float):
+	silk.clear_surfaces()
+	silk.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 21:
+		var u=i*.05
+		var a=3.72*u-t*2.46
+		var tip=Vector3(.058*sin(a)*u,-.535*u+.168*pow(u,5.)*(1.+sin(t*2.46)),.062*cos(a)*u)
+		var edge=Vector3(cos(a),.17,sin(a))*.009
+		silk.surface_add_vertex(tip-edge)
+		silk.surface_add_vertex(tip+edge)
+	silk.surface_end()
+
+func sync(e,j: Dictionary,platform: bool):
+	var t=float(j.get("dwell",0.))
+	visible=t>=0.
+	if not visible: return
 	var kind=Line.train(j)
-	var g=e.c.game
-	var sound=g.sound
-	if wave<0: wave=int(j.wave)
-	if j.wave!=wave:
-		if j.delay>Line.CHANGE*.5 and previous!="": kind=previous
-		else: wave=int(j.wave)
-		if j.delay>Line.CHANGE*.5 and arrival!=int(j.wave):
-			sound.spatial("metro_depart",e.props.to_global(e.entry),-15)
-			arrival=int(j.wave)
-	if previous!=kind:
-		for key in scene: scene[key].visible=key==kind
-		if previous!="": sound.spatial("metro_arrival",e.props.to_global(e.entry),-14)
-		previous=kind
-	var t=time
-	pose(time*1.78,.61 if kind=="veil" else 0.)
-	if kind=="hooks":
-		for i in claws.size():
-			claws[i].rotation.z=.13*sin(t*1.04+i*2.)
-			claws[i].rotation.x=-.027*sin(t*2.37+i)
-			claws[i].position.y=2.495+.066*sin(t*1.63+i*3.6)
-	elif kind=="veil":
-		for i in lamps.size():
-			lamps[i].rotation.z=.14*sin(t*1.62+i*.6)
-		bulbs.veil.light_energy=.72+.31*sin(t*2.4)
-		face.rotation.y=sin(t*1.2)*.37
-	elif kind=="flood":
-		skin.material_override.set_shader_parameter("tide",t)
-		skin.position.y=.813+.059*cos(t*.98)
-		eel.position=Vector3(1.37*sin(t*1.04),1.42+.213*sin(t*2.3),.039)
-		eel.rotation.z=sin(t*1.42)*.37
+	var docked=platform and j.delay<=0.
+	if platform:
+		var at=e.props.to_global(e.entry)
+		var sound=e.c.game.sound
+		if wave!=-1 and j.wave!=wave: sound.spatial("metro_depart",at,-16)
+		wave=int(j.wave)
+		if j.delay<=Line.CHANGE*.5 and j.people.is_empty() and arrival!=wave:
+			sound.spatial("metro_arrival",at,-15)
+			arrival=wave
+		if docked and t>=Line.DWELL-Line.WARNING and bell!=wave:
+			sound.spatial("metro_chime",at,-14)
+			bell=wave
+	var settle=.23*sin(t*6.5)*exp(-t*1.52)
+	leather.set_shader_parameter("travel",Vector3(settle,0,0))
+	var pull=0.
+	if docked and kind=="hooks":
+		var beat=fmod(t,3.1)
+		pull=smoothstep(1.36,1.83,beat)*(1.-smoothstep(2.17,2.84,beat))
+	leather.set_shader_parameter("catch_at",Vector3(.5,pull,0))
+	thread.visible=docked and kind=="veil"
+	if thread.visible and t!=last_curl:
+		last_curl=t
+		curl(t)
+	drops.visible=docked and kind=="flood"

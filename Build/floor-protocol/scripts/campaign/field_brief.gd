@@ -328,9 +328,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 					return ["收好伤情卡","原来的伤情卡拿回来了。\n到 SAFE-07 还要交给医生。"]
 				return ["前往安全区","人到齐了，车门正在合上。\n伤情卡还在护士手里。"]
 			if d.has("medical") and d.has("train"): return ["07 号门",""]
-			if d.has("medical"):
-				if trip.has("knock_at"): return ["07 号门","玻璃里面，也有人按了一次。"]
-				return ["07 号门","接应车是空车。"]
+			if d.has("medical"): return ["07 号门","门会自己开。等车停稳，再看看车里。"]
 			if d.has("terminal"): return ["医务岗",""]
 			if d.has("answer"): return ["列车终端",""]
 			if d.has("route"):

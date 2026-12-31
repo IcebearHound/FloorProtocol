@@ -1,6 +1,8 @@
 extends RefCounted
 ## Run from the disposable Dawn preview, after the actual checkpoint setup.
 ## Move between stations but use the player camera, live keys and host guards.
+const Trip=preload("res://dev/qa_night_trip.gd")
+const Walk=preload("res://dev/qa_night_walk.gd")
 var c
 var e
 var p
@@ -91,64 +93,74 @@ func run(game) -> bool:
 	if not tr.input(KEY_E) or not await wait_for("medical"): return false
 	await visit("train_door")
 	var s=e.state()
-	var side=e.Release.wet_side(s)
-	var switches=tr.release.switches
-	await aim(e.entry+c.ORIGIN+Vector3(0,1.24,0))
-	if c.aim()!="five_evac_train" or e.Release.side_at(e,p)!=0 or "[ E ]" in tr.hint(c.aim()): return false
-	var wave=s.junction.wave
-	if not tr.input(KEY_E) or s.junction.wave!=wave or not s.junction.people.is_empty(): return false
-	await aim(switches[side].seat.global_position+Vector3.UP*.498)
-	var trip=preload("res://dev/qa_night_trip.gd")
-	if "--preview-trials" in OS.get_cmdline_user_args():
-		var focus=game.pointer
-		game.pointer=preload("res://dev/pointer_phone_input.gd").new()
-		game.pointer.game=game; game.pointer.focused=true; game.pointer.engaged=true
-		var ok=await trials(s,switches[-side].seat)
-		game.pointer=focus
-		if not ok: return false
-	elif not await trip.pass_impostors(c,shot,true): return false
-	await aim(switches[side].seat.global_position)
-	await frames(8)
-	await shot("knock")
-	if c.aim()!="five_evac_train" or s.observed_train: return false
-	if not tr.input(KEY_E): return false
-	await frames(3)
-	print("B10 wet side=",side," blocked=",s.has("knock_at")," door=",e.door_open)
-	if not s.has("knock_at") or s.observed_train or e.bar.collision_layer!=1: return false
-	await shot("occupied")
-	await aim(switches[-side].seat.global_position)
-	if c.aim()!="five_evac_train" or not tr.input(KEY_E) or not await wait_for("train"): return false
-	for i in 200:
-		if e.door_open>=.99: break
-		await frames(1)
-	await shot("boarding")
-	var panels=c.five_day.false_platform.architecture.screens
-	var clear=e.door_open>=.99 and e.bar.collision_layer==0 and panels.stop.collision_layer==0
-	if not tr.release.print_node.visible or c.notice.text==e.Release.OCCUPIED: return false
-	print("B10 open=",clear," carried=",p.inventory.equipped," valid=",c.model.valid(c.model.data))
-	return clear and s.observed_train and p.inventory.equipped=="evac_toolbox" and c.model.valid(c.model.data)
+	var focus=game.pointer
+	game.pointer=preload("res://dev/pointer_phone_input.gd").new()
+	game.pointer.game=game; game.pointer.focused=true; game.pointer.engaged=true
+	var ok=await boarding(s)
+	Walk.keys(Vector2.ZERO)
+	game.pointer=focus
+	return ok
 
-func trials(s: Dictionary,switch: Node3D) -> bool:
+func boarding(s: Dictionary) -> bool:
+	if "--preview-trials" in OS.get_cmdline_user_args():
+		if not await trials(s): return false
+	else:
+		# Step inside, change our mind, then let the actual train leave.
+		var wave=s.junction.wave
+		if not await enter_car(s): return false
+		Walk.keys(Vector2.DOWN)
+		for tick in 160:
+			if p.global_position.z>=c.five_day.approach("train_door").z: break
+			await c.get_tree().physics_frame
+		Walk.keys(Vector2.ZERO)
+		for tick in 960:
+			if s.junction.wave!=wave: break
+			await c.get_tree().physics_frame
+		if s.junction.wave==wave or not s.junction.people.is_empty() or s.observed_train: return false
+	await visit("train_door")
+	if not await Trip.pass_impostors(c,shot): return false
+	if not await enter_car(s): return false
+	await shot("boarding")
+	for tick in 960:
+		if s.observed_train: break
+		await c.get_tree().physics_frame
+	return s.observed_train and s.junction.people.is_empty() and c.model.valid(c.model.data)
+
+func enter_car(s: Dictionary) -> bool:
+	p.yaw=0.; p.pitch=0.
+	for tick in 360:
+		if e.door_open>=.99 and s.junction.dwell>1.25: break
+		await c.get_tree().physics_frame
+	var panels=c.five_day.false_platform.architecture.screens
+	if e.door_open<.99 or e.bar.collision_layer!=0 or panels.stop.collision_layer!=0: return false
+	if not e.transfer.input(KEY_E) or not e.transfer.input(MOUSE_BUTTON_LEFT): return false
+	if c.panel.visible or s.observed_train or not s.junction.people.is_empty(): return false
+	await shot("waiting-"+e.journey.Line.train(s.junction))
+	Walk.keys(Vector2.UP)
+	for tick in 180:
+		if e.aboard(p): break
+		await c.get_tree().physics_frame
+	Walk.keys(Vector2.ZERO)
+	return e.aboard(p) and not s.observed_train and p.rail_phase.is_empty()
+
+func trials(s: Dictionary) -> bool:
 	var line=e.journey.Line
 	var token=c.member_tokens[1]
-	var trip=preload("res://dev/qa_night_trip.gd")
-	# Force a three-car rotation in the disposable preview. No player
-	# coordinates, injuries, switches or encounter clocks are written.
-	s.junction.seed=1
-	c.five_day.commit()
+	# Fix only the service order in this disposable fixture. Door, player
+	# and survival state advance through the same host code as live play.
 	var j=s.junction
+	j.seed=1
+	j.wave=0
+	c.five_day.commit()
 	for kind in line.CARS:
-		var walker=preload("res://dev/qa_night_walk.gd").new()
-		await aim(switch.global_position+Vector3.UP*.479)
-		await frames(7)
-		if c.aim()!="five_evac_train" or line.train(j)!=kind or j.delay>0.: return false
-		await shot("waiting-"+kind)
+		var walker=Walk.new()
+		await visit("train_door")
+		if line.train(j)!=kind or not await enter_car(s): return false
 		var health=p.health
-		trip.key(c,KEY_E)
-		await frames(3)
-		if p.rail_phase!="escape" or s.observed_train or s.boarded or c.panel.visible:
-			print("B10 wrong door ",kind," aim=",c.aim()," ptr=",c.game.pointer.gameplay()," msg=",c.notice.text)
-			return false
+		for tick in 960:
+			if p.rail_phase=="escape": break
+			await c.get_tree().physics_frame
+		if p.rail_phase!="escape" or s.observed_train or s.boarded or c.panel.visible: return false
 		var row=j.people[token]; var r=j.rooms[row.room]
 		if r.kind!=kind or not c.model.valid(c.model.data) or e.guard("E-02","board",1)=="": return false
 		await shot("trapped-"+kind)
@@ -159,7 +171,7 @@ func trials(s: Dictionary,switch: Node3D) -> bool:
 		walker.keys(Vector2.ZERO)
 		await frames(7)
 		var ok=not p.downed and p.health>=health and not j.people.has(token) and j.rooms.is_empty() and p.rail_phase.is_empty() and not s.observed_train and e.bar.collision_layer==1
-		print("PASS " if ok else "FAIL ","walk through ",kind," using real switches, room=",row," health=",p.health)
+		print("PASS " if ok else "FAIL ","walk through ",kind," after automatic departure, room=",row," health=",p.health)
 		if not ok: return false
 		for i in 310:
 			if j.delay<=0.: break

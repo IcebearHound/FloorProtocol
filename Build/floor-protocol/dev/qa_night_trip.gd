@@ -1,6 +1,5 @@
 extends RefCounted
-## Real keys for the station regression runners. Let every train finish
-## moving before touching the switch, and advance only from a stable sign.
+## Wait outside the doors and use the actual passenger controls on board.
 const Line=preload("res://scripts/campaign/night_junction.gd")
 const Walk=preload("res://dev/qa_night_walk.gd")
 var issued=-1
@@ -17,42 +16,23 @@ static func key(c,code: int):
 		var press=preload("res://dev/pointer_phone_input.gd").field_event(code,held)
 		c.game._input(press)
 
-static func pass_impostors(c,save_picture: Callable=Callable(),direct: bool=false,step: Callable=Callable(),saved: Dictionary={}) -> bool:
+static func pass_impostors(c,save_picture: Callable=Callable(),step: Callable=Callable(),saved: Dictionary={}) -> bool:
 	var e=c.five_day.evacuation
-	var j=e.journey.junction(c.public)
-	if j.is_empty(): return false
-	var seed_value=int(j.seed)
-	var first=int(saved.get("wave",0))
-	if j.wave!=first or seed_value!=saved.get("seed",seed_value): return false
-	# A missed safe car starts another circuit. A checkpoint gives us a
-	# position in that circuit, never a list of cars we actually inspected.
-	var count=2 if seed_value%4==0 else 3
-	var offset=first%(count+1)
-	var seen=[]
-	for wave in range(first,first+count-offset+1):
-		# A pause save may have been made while the previous car was leaving.
-		for tick in 680:
-			j=e.journey.junction(c.public)
-			if j.is_empty(): return false
-			if j.wave==wave and j.delay<=0.: break
-			if step.is_valid(): await step.call()
-			else: await c.get_tree().physics_frame
-		if j.wave!=wave or j.delay>0.: return false
-		if wave!=first or saved.get("delay",0.)>0.:
-			if step.is_valid(): await step.call(4)
-			else:
-				for n in 4: await c.get_tree().physics_frame
-			j=e.journey.junction(c.public)
-		if j.is_empty() or j.wave!=wave or j.delay>0. or j.seed!=seed_value or c.panel.visible or e.bar.collision_layer!=1: return false
-		var kind=Line.train(j)
-		if not save_picture.is_null(): await save_picture.call("vehicle-"+kind)
-		if kind==Line.SAFE:
-			print("NIGHT_PLATFORM saved_wave=",first," circuit_offset=",offset," passed_now=",seen," safe_wave=",wave)
-			return offset+seen.size()==count
-		if kind not in Line.CARS or kind in seen or offset+seen.size()>=count or c.aim()!="five_evac_train": return false
-		seen.append(kind)
-		if direct: e.transfer.input(MOUSE_BUTTON_LEFT)
-		else: key(c,MOUSE_BUTTON_LEFT)
+	var seen=-1
+	# A save or a walk to the door can land anywhere in the timetable.
+	# Never chase closing leaves. Allow a second circuit if we missed one.
+	for tick in 7800:
+		var j=e.journey.junction(c.public)
+		if j.is_empty() or j.seed!=saved.get("seed",j.seed) or c.panel.visible: return false
+		if c.public.five_day.done.has("train") or not j.people.is_empty(): return false
+		if j.delay<=0. and j.dwell>Line.OPEN+.12 and j.dwell<Line.DWELL-1.:
+			if e.bar.collision_layer!=0 or e.door_open<.99: return false
+			if j.wave!=seen:
+				seen=int(j.wave)
+				if save_picture.is_valid(): await save_picture.call("vehicle-"+Line.train(j))
+			if Line.train(j)==Line.SAFE and j.dwell<6.5: return true
+		if step.is_valid(): await step.call()
+		else: await c.get_tree().physics_frame
 	return false
 
 func completed_ride(s: Dictionary,token: String,saved: Dictionary) -> bool:

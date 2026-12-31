@@ -525,7 +525,7 @@ const RESULTS={
 	"E-01/radio":"记下了通行信息","E-01/observe":"铁门和栅栏都关好了","E-01/open":"去车站的路通了",
 	"E-01/steps":"脚步声停在闸后","E-01/bridge":"人和工具箱都过桥了",
 	"E-02/batch":"接应牌和清晨批次一致","E-02/route":"段号对上了，左桌的电话响了","E-02/answer":"回拨社区，口令和人数都对上了",
-	"E-02/terminal":"终端核准了接应车次","E-02/medical":"护士收下了伤情卡","E-02/train":"开门键已解锁",
+	"E-02/terminal":"终端核准了接应车次","E-02/medical":"护士收下了伤情卡","E-02/train":"接应车已停靠",
 	"E-02/board":"全员到齐","E-02/arrive":"抵达 SAFE-07"
 }
 
@@ -1404,10 +1404,8 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 			var note="06:00　第"+f.codes.batch+"批\n识别语："+f.codes.answer+"\n维护段："+f.codes.section+"\n黄线后先核验，再上开往 SAFE-07 的列车。"
 			if trip.get("sources",{}).has("radio"): note=EvacChecks.content("pipe",trip,f)
 			evidence(model,"dawn_broadcast","电池收音机正式频道",note)
-		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","07 号门　先看车里。\n不该有人、积水或红灯笼。\n按没有掌印的开门键。")
-		"E-02/train":
-			var answered=f.get("world",{}).get("evacuation",{}).has("knock_at")
-			evidence(model,"train_observed","实际车厢与站台现场","换了另一侧，开门键才亮。那枚掌印还贴在玻璃上。" if answered else "车厢里是空的。按下没有掌印的开门键，灯转绿了。")
+		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","07 号门自动开启。车停稳后，车里的东西也该停了。\n有不对劲的地方，就留在站台等下一班。")
+		"E-02/train": evidence(model,"train_observed","实际车厢与站台现场","门开了，两只吊环晃了一会儿，一起停了。")
 	return effects
 
 static func owns_flashlight(data: Dictionary,who: Dictionary) -> bool:

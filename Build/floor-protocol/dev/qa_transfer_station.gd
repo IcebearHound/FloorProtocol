@@ -14,7 +14,7 @@ func route():
 	for leaf in leaves:
 		var b: AABB=leaf.node.global_transform*leaf.node.mesh.get_aabb()
 		span.append(b.end.x if leaf.side<0 else b.position.x)
-	if not check(absf(span[0]-span[1])<.003 and absf(span[0]-c.ORIGIN.x-e.entry.x)<.003,"closed sliding leaves actually meet over the boarding barrier"): return
+	if not check(absf(span[0]-span[1])<.003 and absf(span[0]-e.train_frame.position.x-c.ORIGIN.x-e.entry.x)<.003,"closed sliding leaves actually meet over the boarding barrier"): return
 	if not e.Space.active(c):
 		if not printed_guides(): return
 		var panels=c.five_day.false_platform.architecture.screens
@@ -23,7 +23,7 @@ func route():
 		if not check(e.state().destination=="SAFE-07" and points_to_express(panels,false),"the direct evacuation service replaces the ordinary destination before verification"): return
 		if not check(panels.legend.text=="%s车厢 · 核验中"%e.state().sources.plate.carriage,"07 identifies a door; the status strip identifies the actual carriage"): return
 		var body: AABB=e.train_source.global_transform*e.train_source.mesh.get_aabb()
-		if not check(absf(body.get_center().x-span[0])<.003 and absf(e.threshold.position.x-e.entry.x)<.003,"the closed pair covers the native opening, not an offset cut through a jamb"): return
+		if not check(absf(body.get_center().x+e.train_frame.position.x-span[0])<.003 and absf(e.threshold.position.x-e.entry.x)<.003,"the closed pair covers the native opening, not an offset cut through a jamb"): return
 	if not check(t.badge.text==e.state().sources.staff.credential and t.section.text==e.state().sources.entrance.section,"yellow line stand belongs to this save"): return
 	await capture_endpoint("arrival")
 	await dawn_evacuation_route()
@@ -129,11 +129,11 @@ func aim(target: Node3D):
 	if target==c.targets.five_evac_train and not plate_checked and not c.public.five_day.done.has("train"):
 		plate_checked=true
 		p.pitch=-1.32; await step(198)
-		if not check(not e.state().observed_train and e.bar.collision_layer==1,"a floor stare cannot verify the carriage"): return
+		if not check(not e.state().observed_train and not e.aboard(p),"a floor stare cannot board the carriage"): return
 		await super.aim(target)
-		if not check(c.aim()=="five_evac_train" and e.transfer.carriage.text==e.state().sources.plate.car,"the actual sliding leaf number is on the active ray"): return
+		if not check(c.aim()=="five_evac_train" and e.transfer.carriage.text==e.state().sources.plate.car,"the berth remains targetable while its numbered leaf moves"): return
 		await step(198)
-		if not check(not e.state().observed_train and e.bar.collision_layer==1,"even a long stare cannot press a real release"): return
+		if not check(not e.state().observed_train and e.state().junction.people.is_empty(),"waiting on the platform never commits a passenger"): return
 	await super.aim(target)
 	if target==c.targets.five_evac_train: await capture_endpoint("number")
 	if target==c.targets.five_evac_phone and e.Call.phase(c.public.five_day,c.public.total_time)=="incoming":

@@ -5,7 +5,6 @@ const FieldInput=preload("res://scripts/field_mouse.gd")
 const Line=preload("res://scripts/campaign/night_junction.gd")
 const Trial=preload("res://scripts/campaign/night_trial.gd")
 const Motion=preload("res://scripts/pad_motion.gd")
-const Items=preload("res://scripts/campaign/physical_items.gd")
 const SURVIVAL=["revive_hold","offer_echo","answer_echo","release_life","recall","retry","save","menu","pause_vote","leave"]
 var _owner: WeakRef
 var e:
@@ -37,7 +36,7 @@ static func junction(view: Dictionary) -> Dictionary:
 	return view.five_day.world.get("evacuation",{}).get("junction",{})
 
 static func choosing(f: Dictionary) -> bool:
-	return f.event=="E-02" and f.done.has("terminal") and not f.done.has("train") and f.world.evacuation.has("junction")
+	return f.event=="E-02" and f.done.has("terminal") and f.done.has("medical") and not f.done.has("train") and f.world.evacuation.has("junction")
 
 func current() -> Dictionary:
 	return junction(c.model.data if c.game.authority else c.public)
@@ -49,10 +48,12 @@ func initialize(s: Dictionary,f: Dictionary):
 	if f.event!="E-02": return
 	if not s.has("junction"):
 		s.junction=Line.make(int(c.model.data.seed))
-		# A save already past the dry plunger retains its door and seat.
+		# A save already cleared for boarding retains its door and seat.
 		if s.observed_train or f.done.has("train"):
 			while Line.train(s.junction)!=Line.SAFE: s.junction.wave+=1
 	var j=s.junction
+	if not j.has("dwell"): j.dwell=0.
+	if f.done.has("train"): j.dwell=Line.DWELL
 	if first_load:
 		first_load=false
 		if not s.arrived: j.film={}
@@ -71,8 +72,7 @@ func roster_ready(s: Dictionary) -> bool:
 func guard(task: String,s: Dictionary) -> String:
 	var j=s.get("junction",{})
 	if task=="train":
-		if j.is_empty() or j.delay>0.: return "黄线后等车停稳。"
-		if Line.train(j)!=Line.SAFE: return "车里不对劲，先别开门。"
+		if j.is_empty() or j.delay>0. or j.get("dwell",0.)<Line.DWELL or Line.train(j)!=Line.SAFE: return "请等候关门铃。"
 	if task in ["board","medical"] and not roster_ready(s):
 		return "等同伴重连" if j.people.is_empty() else "等同伴回站台"
 	if task=="arrive" and (not Line.projected(j,s.manifest) or not Line.gathered(j,s.manifest,alive())):
@@ -114,35 +114,6 @@ func announce():
 	bind_players(current())
 	e.w.commit()
 
-func train_input(code: int) -> bool:
-	if not choosing(c.public.five_day): return false
-	var j=junction(c.public)
-	if j.delay<=0. and code in [KEY_E,MOUSE_BUTTON_LEFT]:
-		if code==KEY_E and not e.Space.active(c) and e.Release.side_at(e,c.game.local_player)==0:
-			c.message("对准左边或右边的开门键")
-			return true
-		c.request("night_train",str(int(j.wave)),"open" if code==KEY_E else "pass")
-	return true
-
-func train_action(id: int,p,j: Dictionary,token: String,value: String,command: String):
-	if not choosing(c.model.data.five_day) or j.delay>0. or value!=str(int(j.wave)): return
-	if j.people.has(token) or p.traversing or p.hidden or p.lift_riding or p.monitor: return
-	if not Items.aimed(p,c.targets.get("five_evac_train")): return
-	var who=e.w.request_context(id,"train_door")
-	if who.is_empty(): return
-	var kind=Line.train(j)
-	if command=="pass":
-		Line.roll(j,Line.rejection(kind))
-	elif command=="open":
-		if not e.Space.active(c) and e.Release.side_at(e,p)==0: return
-		if kind==Line.SAFE:
-			e.w.finish_task("E-02","train",who)
-			return
-		Line.open_room(j,token,kind,-1)
-		Line.roll(j,"车门关了。%s 没回来。"%p.name_tag.left(10))
-	else: return
-	announce()
-
 func request(id: int,action: String,value: String,command: String):
 	if not e or not c.game.authority or not c.active or c.paused or c.failure or c.game.phase!="playing": return
 	var j=current()
@@ -150,9 +121,6 @@ func request(id: int,action: String,value: String,command: String):
 	var p=c.game.players.get(id)
 	if j.is_empty() or not j.crew.has(token) or not is_instance_valid(p) or p.downed or p.captured or p.revive_target: return
 	var s=e.state()
-	if action=="night_train":
-		train_action(id,p,j,token,value,command)
-		return
 	if action=="night_rescue":
 		var patient=c.game.players.get(int(value))
 		if not is_instance_valid(patient) or not patient.downed or p.hidden or p.lift_riding or p.monitor: return
@@ -244,6 +212,9 @@ func simulate(j: Dictionary,dt: float) -> bool:
 			if row.d>2.:
 				Line.disembark(j,token)
 				changed=true
+			elif row.age>=Line.STOP_TIME:
+				row.phase="leaving"; row.age=0.; row.d=minf(row.d,.78)
+				changed=true
 			continue
 		if row.phase=="gate":
 			if row.d>7.68:
@@ -277,7 +248,8 @@ func simulate(j: Dictionary,dt: float) -> bool:
 
 func tick(s: Dictionary,dt: float):
 	var j=s.junction
-	j.delay=maxf(0.,j.delay-dt)
+	if not s.boarded and choosing(c.model.data.five_day):
+		if e.Release.tick(e,s,dt): return
 	var reached=s.boarded and float(s.ride_seconds)>=35.
 	var changed=false
 	if reached and j.people.size()!=s.manifest.size():
@@ -445,12 +417,11 @@ func visuals(s: Dictionary,delta: float):
 	var dt=clampf(delta,0.,.12) if not suspended else 0.
 	var platform=choosing(c.public.five_day)
 	if show and DisplayServer.get_name()!="headless": stock.warm()
-	if platform and not consist:
+	if (platform or s.get("observed_train",false)) and not consist:
 		consist=preload("res://scripts/campaign/night_train.gd").new()
-		consist.store=stock
 		e.train_frame.add_child(consist)
 		consist.install(e)
-	if consist: consist.sync(e,j,platform,dt)
+	if consist: consist.sync(e,j,platform)
 	var observing=p.rail_phase==Line.SAFE or p.fully_dead()
 	var person=p
 	if observing and is_instance_valid(g.spectator):
@@ -464,7 +435,7 @@ func visuals(s: Dictionary,delta: float):
 		c.ui.add_child(beacon)
 		beacon.open()
 	if beacon:
-		beacon.platform(self,j,p,show and not on_stage and not p.downed and not observing and not s.boarded,dt)
+		beacon.platform(self,j,p,show and not on_stage and not p.downed and not observing and not s.boarded)
 	if cinema_id!=-1 and (not show or not on_stage or j.film.is_empty()):
 		# A pause or a missing passenger must never hide a live platform.
 		g.campaign_loading.gate_approach(0.,true)

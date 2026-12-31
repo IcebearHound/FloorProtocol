@@ -34,12 +34,10 @@ func stage_task(id: String,station: String,target: String) -> bool:
 		await shot("boarding-line")
 	mark_player(1,c.five_day.approach(station))
 	await step(22)
-	if not await focus_on(target): return false
 	if id=="train":
-		var side=e.Release.wet_side(s())
 		var trip=preload("res://dev/qa_night_trip.gd")
-		if not check(await trip.pass_impostors(c),"only the empty train releases"): return false
-		await point_at(e.transfer.release.switches[-side].seat)
+		return check(await trip.pass_impostors(c),"automatic stops do not collect anyone on the platform")
+	if not await focus_on(target): return false
 	await take()
 	return await wait_for(func(): return c.public.five_day.done.has(id),"real action "+id,8.)
 
@@ -93,7 +91,7 @@ func play_scene():
 		var car=c.ORIGIN+Vector3(e.entry.x,e.entry.y,e.interior.get_center().z)
 		mark_player(c.ready_peers.keys()[0],car+Vector3(-.75,.04,0))
 		mark_player(1,car+Vector3(.42,.04,0))
-	if not await wait_for(func():return e.ride.active(c.public),"party boards automatically",85.): return
+	if not await wait_for(func():return e.ride.active(c.public),"party boards automatically",155.): return
 	if not check(s().manifest.size()==2 and s().seats.size()==2 and same_call(),"actual pair assigned two seats, no extra seat"): return
 	var index=e.ride.slot(c.public,p.peer_id)
 	if not await wait_for(func():return s().ride_seconds>=6.,"card reaches patient",12.): return

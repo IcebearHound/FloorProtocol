@@ -1097,9 +1097,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		print("PARCEL_HINT_REVIEW ",JSON.stringify({"task":task_id,"hint":item_hint,"hud":c.prompt.text,"pointer_engaged":game.pointer.engaged,"scope":"Production hint at actual native ray target; offscreen ReviewPointer does not certify foreground HUD/input."}))
 	if event=="E-02" and task_id=="train":
 		var trip=preload("res://dev/qa_night_trip.gd")
-		var title="send two or three anomalous trains past the actual numbered door" if saved_junction.get("wave",0)==0 else "verify the remaining cars from the saved wave to the stopped reception train"
-		if not check(await trip.pass_impostors(c,capture_endpoint,false,step,saved_junction),title): return false
-		if not await train_checkpoint("E-02-train"): return false
+		if not check(await trip.pass_impostors(c,capture_endpoint,step,saved_junction),"wait for the open reception train at door 07"): return false
+		return await train_checkpoint("E-02-train")
 	if event=="E-02" and task_id in ["batch","route","answer","terminal","medical"]:
 		var target_id=c.aim()
 		if task_id=="batch":
@@ -1136,16 +1135,6 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await capture_endpoint("counter-pass")
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 		if not check(not c.panel.visible and c.aim()==target_id,"closing the source returns to the same world target"): return false
-	if event=="E-02" and task_id=="train":
-		var e=c.five_day.evacuation
-		if not e.Space.active(c):
-			var side=e.Release.wet_side(e.state())
-			await aim(e.transfer.release.switches[-side].seat)
-		key(KEY_E); key(KEY_E,false)
-		for i in 120:
-			if c.public.five_day.done.has("train") and e.door_open>=.99: break
-			await step()
-		return check(c.public.five_day.done.has("train") and e.door_open>=.99,"a single dry-side press opens the paired leaves")
 	if c.five_day.interaction.automatic(event,task):
 		if event=="D3-02" and task_id=="door":
 			var door=c.five_day.clinic.DOOR
@@ -3955,11 +3944,14 @@ func dawn_evacuation_route():
 			if not c.public.five_day.done.has(task) and not await physical(task): return
 			if pending and task in ["train","medical"]: await capture_endpoint("station-"+task)
 			if pending and task=="medical" and not c.public.five_day.done.has("train"):
-				if not check(evacuation.door_open<.01 and evacuation.bar.collision_layer==1,"medical-first handoff leaves actual train doors and boarding barrier closed until physical plate verification"): return
+				if not check(not evacuation.state().observed_train and not evacuation.state().boarded,"medical handoff alone never selects a service"): return
 		if not c.public.five_day.done.has("board"):
 			if not await reclaim_evacuation_case(): return
 			if not evacuation.aboard(p):
 				if not await walk_target("real train doorway before boarding","five_evac_train",point("train_door")): return
+				if not c.public.five_day.done.has("train"):
+					var timetable=preload("res://dev/qa_night_trip.gd")
+					if not check(await timetable.pass_impostors(c,Callable(),step,saved_junction),"enough dwell after collecting the case"): return
 				var lamp_box=evacuation.signs.five_evac_inside
 				const Prints=preload("res://scripts/campaign/station_signs.gd")
 				var lens=lamp_box.get_node("Boarding")
@@ -3970,7 +3962,7 @@ func dawn_evacuation_route():
 				await capture_endpoint("boarding-signal")
 				if not await walk_line("actual original carriage entry",c.ORIGIN+Vector3(evacuation.entry.x,evacuation.entry.y,evacuation.interior.get_center().z)): return
 			if not check(evacuation.aboard(p),"native movement places injured passenger within actual carriage"): return
-			for i in 600:
+			for i in 1080:
 				if c.public.five_day.world.evacuation.boarded: break
 				await step()
 			if not check(c.public.five_day.world.evacuation.boarded,"actual carriage occupancy starts departure without confirmation"): return

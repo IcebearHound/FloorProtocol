@@ -1590,7 +1590,7 @@ func perform(id: int,action: String,value: String,station: String):
 	if active and EastSignal.blocks(model.data.get("five_day",{}),action,value): return
 	if active and _five_day!=null and game.players.has(id) and model.data.get("five_day",{}).get("event","")=="E-02":
 		var journey=five_day.evacuation.journey
-		if action in ["night_train","night_rescue","night_step","night_seen"]:
+		if action in ["night_rescue","night_step","night_seen"]:
 			journey.request(id,action,value,station)
 			return
 		if journey.blocked(game.players[id],action): return

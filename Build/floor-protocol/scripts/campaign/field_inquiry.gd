@@ -55,7 +55,8 @@ const CARDS={
 	"D5-05/archive":["白天的原话","电台让待命，喇叭却催人走。","白天那份通告留了录音。","对准红牌喇叭按左键对照录音"],
 	"D5-05/wait":["出发之前","还没听见自己的批次。要下去吗？","再听一遍，留意批次和集合地点。","蓝牌旁左键加速守听，或开盖下楼"],
 	"D5-07/light":["备用电源耗尽","门外的画面灭了。还能留哪盏灯？","照明还有独立电源。","在急救台按 E，选台面照明"],
-	"D5-07/power":["只够一路","照亮台面，还是看清门外？","洗衣机上方的分电器只够保一路。","对准急救台按 E，选照明或监控"]
+	"D5-07/power":["只够一路","照亮台面，还是看清门外？","洗衣机上方的分电器只够保一路。","对准急救台按 E，选照明或监控"],
+	"E-02/train":["07 号门","车停稳了，里面还有什么在动？","看看门里那对吊环。有没有多出来的线，或是往上走的水滴？","等两只吊环都停稳，确认没有异样，再带箱子走进去"]
 }
 
 var key=""
@@ -109,6 +110,8 @@ static func select_key(f: Dictionary,task: String) -> String:
 			if d.has("record") and not b.has("power_priority"):
 				if float(w.get("preparation",{}).get("backup_seconds",0))<=0: return "D5-07/light"
 				return "D5-07/power"
+		"E-02":
+			if d.has("medical") and not d.has("train"): return "E-02/train"
 	var id=str(f.event)+"/"+task
 	return id if CARDS.has(id) else ""
 
@@ -128,7 +131,9 @@ func tick(view: Dictionary,task: String,delta: float,meters: int):
 		# Real walking progress buys time. Pacing back and forth does not.
 		best=meters; age=0.
 	age+=minf(delta,.25)
-	if age>=DELAYS[level]: advance()
+	# The train's tells are a deliberate second look. Don't reveal them
+	# just because the passenger let several services go by.
+	if age>=DELAYS[level] and key!="E-02/train": advance()
 
 func advance():
 	if not key.is_empty() and level<2:

@@ -271,7 +271,7 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 			if d.has("board"): return "工具箱塞进了座位底下。\n我还在看前排，等那张卡传回来。"
 			if d.has("train"):
 				if trip.has("knock_at"): return "换了另一边，开关亮了。\n玻璃上的掌印还没松开。"
-				return "玻璃那边没坐人，也没挂红灯笼。\n我按了干净的那一边。"
+				return "车停了。两只吊环晃了两下，也停了。\n我这才把箱子提起来。"
 			if d.has("medical"): return "我正要报受伤时间，护士低下了头。\n她已经在看那一格了。"
 			if trip.has("knock_at"): return "我只按了一下。\n玻璃里面也有一只手按了一下。"
 			if d.has("answer"):

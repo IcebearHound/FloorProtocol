@@ -13,17 +13,27 @@ func check(ok: bool,reason: String):
 
 func _initialize():
 	var variants={}
+	var slots={}
 	for seed_value in range(1,3000,11):
 		var plan=Line.make(seed_value)
-		var cars=[]
-		for cycle in 6:
+		check(Line.displacement(plan)<-40. and Line.aperture(plan)==0.,"no train before arrival")
+		var cars={}
+		var decoys=2 if seed_value%4==0 else 3
+		for index in range(decoys+1):
 			var kind=Line.train(plan)
-			if kind==Line.SAFE: break
-			cars.append(kind)
-			Line.roll(plan,Line.rejection(kind))
-		check(cars.size() in [2,3] and cars[0]!=cars[1] and Line.train(plan)==Line.SAFE,"distinct cars before transfer")
-		Line.roll(plan,"")
-		check(Line.train(plan)!=Line.SAFE,"refused a real train")
+			check(not cars.has(kind),"no duplicate service in one circuit")
+			cars[kind]=true
+			if kind==Line.SAFE: slots[index]=true
+			plan.delay=0.
+			plan.dwell=Line.OPEN
+			check(Line.displacement(plan)==0. and Line.aperture(plan)==1.,"every train opens")
+			plan.dwell=Line.DWELL
+			check(Line.aperture(plan)==1.,"full aperture at the beam")
+			plan.dwell+=Line.CLOSE
+			check(is_zero_approx(Line.aperture(plan)),"paired doors close before motion")
+			Line.roll(plan)
+			check(Line.aperture(plan)==0. and plan.delay==Line.CHANGE,"automatic exchange")
+		check(cars.has(Line.SAFE) and cars.size()==decoys+1,"one reception train per circuit")
 		var ticket=Line.sign_at(plan)
 		var kinds={}
 		for i in 6:
@@ -34,8 +44,14 @@ func _initialize():
 				check(i>=3,"at least three decoys before the ticket can match")
 			check((Line.sign_at(plan,stop)==ticket)==(stop==Line.SAFE),"one matching platform with visible clues")
 		check(kinds.size()==6,"five different traps, one exit")
+	check(slots.size()==4,"neither first nor last is a guaranteed safe choice")
 	check(variants.size()==3,"the true station is not a fixed ordinal")
 	boarding_gap()
+	var saved=Line.make(165)
+	saved.erase("timetable")
+	saved.erase("dwell")
+	saved.wave=3
+	check(Line.train(saved)==Line.SAFE,"legacy reception train keeps its old slot")
 	for kind in Line.CARS+Line.STATIONS:
 		exercise(kind)
 		for n in 6:

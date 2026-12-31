@@ -21,6 +21,10 @@ const ORDER=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]
 const NAMES=[["青石渡","青石渡东"],["槐安桥","槐安街"],["东堤口","西堤口"],["南栀巷","南枝巷"]]
 const CHANGE=3.8
 const OPEN=.88
+const DWELL=11.
+const CLOSE=.94
+const STOP_TIME=13.
+const WARNING=1.75
 const LEAVE=1.16
 const MOVIE=11.8
 const SAFE="safe"
@@ -28,7 +32,7 @@ const LIMIT=8
 
 static func make(seed_value: int) -> Dictionary:
 	return {"seed":absi(seed_value)%1000003,"wave":0,"delay":0.,"notice":"","crew":{},
-		"serial":0,"people":{},"rooms":{},"film":{},"turnback":{}}
+		"serial":0,"people":{},"rooms":{},"film":{},"turnback":{},"dwell":-1.,"timetable":true}
 
 static func register(j: Dictionary,members: Array):
 	for token in members:
@@ -38,21 +42,28 @@ static func next(j: Dictionary) -> int:
 	j.serial=int(j.serial)+1
 	return int(j.serial)
 
-# Two or three different impostors on each circuit. Missing the true car
-# changes the order on the next circuit, not the punched destination.
+# One ordinary train among two or three lookalikes. Never reinterpret the
+# train at the platform in a save made before the automatic timetable.
 static func train(j: Dictionary) -> String:
 	if j.is_empty(): return SAFE
 	var code=int(j.seed)
 	var count=3 if code%4!=0 else 2
 	var index=int(j.wave)%(count+1)
-	if index==count: return SAFE
 	var turn=floori(float(j.wave)/(count+1))
-	return CARS[ORDER[(floori(code/4.)+turn)%6][index]]
+	var slot=posmod(count-floori(code/41.)-turn,count+1) if j.has("timetable") else count
+	if index==slot: return SAFE
+	return CARS[ORDER[(floori(code/4.)+turn)%6][index if index<slot else index-1]]
 
-static func roll(j: Dictionary,wait: String):
-	j.wave=int(j.wave)+1; j.delay=CHANGE; j.notice=wait
+static func roll(j: Dictionary,notice: String=""):
+	j.wave=int(j.wave)+1; j.delay=CHANGE; j.notice=notice; j.dwell=0.
+
+static func aperture(j: Dictionary) -> float:
+	if j.is_empty() or j.delay>0.: return 0.
+	var t=float(j.get("dwell",0.))
+	return smoothstep(0.,OPEN,t)*(1.-smoothstep(DWELL,DWELL+CLOSE,t))
 
 static func displacement(j: Dictionary) -> float:
+	if j.get("dwell",0.)<0.: return -43.
 	var t=1.-float(j.get("delay",0.))/CHANGE
 	# The cut to the following train takes place outside the glazed bays.
 	if t<.5: return 43.*smoothstep(0.,.5,t)
@@ -84,18 +95,11 @@ static func sign_at(j: Dictionary,kind: String=SAFE) -> Dictionary:
 	var names=NAMES[floori(int(j.seed)/47.)%NAMES.size()]
 	var rings=2+floori(int(j.seed)/7.)%2
 	return {"name":names[1] if kind in ["ward","switch"] else names[0],
-		"count":5-rings if kind in ["kiln","print"] else rings,"round":kind not in ["claim","switch","print"]}
+		"count":5-rings if kind=="kiln" else rings,"round":kind not in ["claim","print"]}
 
 static func ticket(j: Dictionary) -> String:
 	var tag=sign_at(j)
 	return "%s   ·   %s盏圆灯"%[tag.name,"两" if tag.count==2 else "三"]
-
-static func rejection(kind: String) -> String:
-	match kind:
-		"hooks": return "车走了。倒吊的人还在车顶爬。"
-		"veil": return "红灯笼灭了。那顶盖头没有落下来。"
-		"flood": return "一车水退进了隧道。"
-	return "那是接应车。等它绕回来。"
 
 static func start(j: Dictionary,token: String,cursor: int,phase: String,room: String="") -> Dictionary:
 	var row={"serial":next(j),"phase":phase,"room":room,"cursor":cursor,"age":0.,
@@ -329,6 +333,8 @@ static func valid(s: Dictionary) -> bool:
 	var j=s.junction
 	if not j is Dictionary or not integer(j.get("seed"),0,1000002) or not integer(j.get("serial"),0) or not integer(j.get("wave"),0): return false
 	if not number(j.get("delay"),0.,CHANGE) or not j.get("notice") is String or j.notice.length()>72: return false
+	if j.has("timetable") and (not j.timetable is bool or not j.timetable or not j.has("dwell")): return false
+	if not number(j.get("dwell",0.),-1.,DWELL+CLOSE): return false
 	for field in ["crew","people","rooms","film"]:
 		if not j.get(field) is Dictionary or j[field].size()>LIMIT: return false
 	for token in j.crew:

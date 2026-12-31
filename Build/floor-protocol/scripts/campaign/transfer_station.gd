@@ -6,8 +6,7 @@ const Items=preload("res://scripts/campaign/physical_items.gd")
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 const KEYS=["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_medic","five_evac_train"]
 const SHOW=["route","medical"]
-const ACT={"batch":"出示检修图","route":"出示检修图","terminal":"核对车次","medical":"递交伤情卡","train":"开门"}
-var release=preload("res://scripts/campaign/platform_release.gd").new()
+const ACT={"batch":"出示检修图","route":"出示检修图","terminal":"核对车次","medical":"递交伤情卡"}
 var handing=""
 var deadline=0.
 var previous_done={}
@@ -185,22 +184,12 @@ func build_plate():
 		plate_lamps.append(lit(segment,GOLD))
 	light(train_tag,Vector3(.09,1.59,.228),Color("b6ded5"),.165,1.19)
 	var target=e.c.targets.five_evac_train
-	# Project the same small plate to the passenger face of the glazing.
-	# Both selection rays still hit the same leaf-mounted target. Nothing
-	# ignores solid walls, other panes or the boarding interlock.
+	# Keep navigation at the public doorway as the leaf retracts.
 	var compact=e.Space.active(e.c)
-	var projection=0. if compact else maxf(0.,e.Station.Screens.EDGE+.133-(start.z+.2855))
 	var hit=target.get_child(0)
-	hit.shape.size=Vector3(.62,.48,.269+projection)
-	hit.position.z=projection*.5
-	target.position=start+Vector3(0,1.309,.151)
+	hit.shape.size=Vector3(1.66,1.094,.084)
+	target.position=Vector3(e.entry.x,1.25+e.entry.y,e.entry.z+.17 if compact else e.Station.Screens.EDGE+.148)
 	shots.five_evac_train=[Vector3(0,1.345,.65 if compact else 1.12),Vector3(0,1.31,0),31. if compact else 18.6]
-	if not compact:
-		release.install(self,e.w.false_platform.architecture.screens)
-		# Keep the original target/approach for navigation. Project both keys
-		# and the optional close-up onto the passenger side of the glazing.
-		hit.shape.size=Vector3(1.77,1.094,.084)
-		hit.position=Vector3(e.entry.x-start.x,-.062,e.Station.Screens.EDGE+.148-target.position.z)
 	if compact:
 		var stop=mount(e.train_frame,e.entry+Vector3(0,2.37,.09))
 		plate(stop,Vector3.ZERO,Vector3(1.285,.24,.087),INK)
@@ -274,7 +263,6 @@ func sync(f: Dictionary,s: Dictionary):
 	var r=s.sources
 	var t=float(e.c.public.total_time)
 	telephone(f,t)
-	release.sync(e,f,s,t)
 	if f.event=="E-02":
 		if not previous_done.is_empty() and not s.get("boarded",false):
 			for key in ["route","answer","medical"]:
@@ -299,29 +287,23 @@ func sync(f: Dictionary,s: Dictionary):
 	destination.text=r.plate.destination
 	code.text=r.plate.carriage
 	var boarded=s.get("boarded",false)
-	var go=e.Checks.boarding_cleared(f)
-	var alarm=s.has("knock_at") and t-float(s.knock_at)<1.25 and not f.done.has("train")
+	var selecting=e.journey.choosing(f)
+	var go=e.Checks.boarding_cleared(f) or selecting
+	var open=go and not boarded and e.door_open>=.99
 	for bulb in plate_lamps:
-		bulb.emission=GREEN if go else WIRE if alarm else GOLD
+		bulb.emission=GREEN if open else GOLD
 		bulb.emission_energy_multiplier=1.42 if f.done.has("terminal") else .09
-	# The door number and the carriage number are different in B10.
-	# Do not invite boarding before both interlocks have released.
-	var can_enter=go and not boarded and e.door_open>=.99
-	if e.Space.active(e.c):
-		train_arrow.modulate=GREEN if can_enter else GOLD
-		train_arrow.text="已发车" if boarded else "请 登 车" if can_enter else "开门中" if go else "核验中    /    "+str(r.plate.carriage)
-	elif boarded:
-		train_arrow.modulate=GOLD
-		train_arrow.text="已发车" if e.train_frame.position.x>0. else "关门中" if e.door_open>0. else "即将发车"
-	else:
-		train_arrow.modulate=GREEN if can_enter else GOLD
-		var phase="请登车" if can_enter else "开门中" if go else "核验中"
-		if not go and f.done.has("terminal"):
-			phase="等医护" if f.done.has("train") else "门内有人" if alarm else "换车中" if s.get("junction",{}).get("delay",0.)>0. else "先看车内"
-		train_arrow.text="%s车厢 · %s"%[r.plate.carriage,phase]
-	var target=e.c.targets.five_evac_train
-	var at=train_tag.to_global(Vector3(0,1.309,.151))
-	if not target.global_position.is_equal_approx(at): target.global_position=at
+	train_arrow.modulate=GREEN if open else GOLD
+	var phase="请登车" if open else "核验中"
+	if boarded: phase="已发车" if e.train_frame.position.x>0. else "关门中" if e.door_open>0. else "即将发车"
+	elif selecting:
+		var j=s.junction
+		var dwell=float(j.get("dwell",0.))
+		if j.delay>0. or dwell<0.: phase="候车"
+		elif dwell>=e.journey.Line.DWELL-e.journey.Line.WARNING: phase="即将关门"
+		elif not open: phase="开门中"
+	elif f.done.has("terminal") and not go: phase="等医护"
+	train_arrow.text="%s车厢 · %s"%[r.plate.carriage,phase]
 
 func on_site() -> bool:
 	var f=e.c.public.get("five_day",{})
@@ -367,9 +349,8 @@ func next_step() -> String:
 	if not f.done.has("train"):
 		if not e.Space.active(c) and at.x<e.entry.x-4.: return "沿黄线去 07 号门"
 		if trip.get("junction",{}).get("delay",0.)>0.: return "等下一班停稳"
-		if e.Space.active(c): return "先看车内，有异常就等下一班"
-		if trip.has("knock_at"): return "换到没有掌印的那一侧"
-		return "有异常就等下一班，空车按无掌印的一侧"
+		if e.interior.has_point(at): return "关门前能退回站台"
+		return "等车停稳，再看看车里"
 	var pending=e.journey.guard("board",trip)
 	if not pending.is_empty(): return pending
 	if e.door_open<.99: return "等车门打开"
@@ -381,9 +362,6 @@ func document(task: String) -> String:
 	return Items.REQUIRED.get("E-02/"+task,"") if task in SHOW else ""
 
 func verb(task: String) -> String:
-	if task=="train" and not e.Space.active(e.c):
-		var side=release.side_at(e,e.c.game.local_player)
-		return "按左边开门键" if side<0 else "按右边开门键" if side>0 else ""
 	return ACT.get(task,"")
 
 # A loose sheet, a packed case and another player's hand need different
@@ -418,9 +396,7 @@ func hint(key: String) -> String:
 			"reply","redial": return "[ E ] 听社区回电"
 			_: return ""
 	if key=="five_evac_train" and e.journey.choosing(c.public.five_day):
-		if c.public.five_day.world.evacuation.junction.delay>0.: return "等下一班停稳"
-		var open=verb("train")
-		return ("瞄准一侧开门键" if open.is_empty() else "[ E ] "+open)+"   [ 左键 ] 等下一班"
+		return "等车停稳" if e.door_open<.99 else "走进车厢上车，留在站台等下一班"
 	var action=e.w.interaction.primary(key)
 	if action.is_empty():
 		if key=="five_evac_terminal" and c.public.five_day.done.has("terminal"): return "[ 左键 ] 查看车次"
@@ -492,7 +468,7 @@ func input(code_value: int) -> bool:
 	var c=e.c
 	var key=c.aim()
 	if key not in KEYS: return false
-	if key=="five_evac_train" and e.journey.train_input(code_value): return true
+	if key=="five_evac_train" and e.journey.choosing(c.public.five_day): return true
 	if key=="five_evac_phone":
 		if e.Call.phase(c.public.five_day,c.public.total_time)=="":
 			c.message("先给接应员看检修图")

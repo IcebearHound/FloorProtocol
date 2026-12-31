@@ -2756,7 +2756,7 @@
         {
           "id": "train",
           "station": "train_door",
-          "title": "在 07 号门放走异常列车，打开接应车",
+          "title": "在 07 号门辨认并登上接应车",
           "needs": [
             "terminal"
           ],

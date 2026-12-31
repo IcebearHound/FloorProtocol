@@ -209,7 +209,7 @@ func build_train():
 	if not compact: threshold.mesh=Station.Screens.tread(slab.size)
 	# Approach the real label from the public side of the closed glass.
 	var approach=entry+Vector3(0,-.04,.65 if compact else 1.96)
-	w.anchor("five_evac_train","车门开关",entry+Vector3(0,1.25,.20),approach)
+	w.anchor("five_evac_train","07 号候车位",entry+Vector3(0,1.25,.20),approach)
 	# A carriage-sized interaction contains the camera, so ordinary selection
 	# rays starting inside it never hit its surface. Keep passenger custody in
 	# the interior AABB and put the usable confirmation on the rear notice.
@@ -217,10 +217,11 @@ func build_train():
 	w.anchor("five_evac_inside","全员登车 / 乘车抵达",manifest_at,Vector3(entry.x,entry.y,interior.get_center().z))
 	c.targets.five_evac_inside.get_child(0).shape.size=Vector3(.7,.5,.18)
 	signs.five_evac_inside=preload("res://scripts/campaign/line_fittings.gd").baggage(train_frame,entry+Vector3(0,2.127,-.94))
-	for key in ["five_evac_inside","five_evac_train"]:
-		var stop=Vector3(entry.x,entry.y,interior.get_center().z) if key=="five_evac_inside" else approach
-		c.targets[key].reparent(train_frame,true)
-		c.targets[key].set_meta("approach",train_frame.to_local(c.ORIGIN+stop))
+	# Berth 07 stays on the platform between trains.
+	c.targets.five_evac_inside.reparent(train_frame,true)
+	c.targets.five_evac_inside.set_meta("approach",train_frame.to_local(c.ORIGIN+Vector3(entry.x,entry.y,interior.get_center().z)))
+	if c.targets.five_evac_train.get_parent()!=props: c.targets.five_evac_train.reparent(props,true)
+	c.targets.five_evac_train.set_meta("approach",props.to_local(c.ORIGIN+approach))
 	bar=StaticBody3D.new(); train_frame.add_child(bar); bar.position=entry+Vector3(0,1.2,0); bar.collision_layer=1
 	var shape=CollisionShape3D.new(); bar.add_child(shape); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(1.36 if compact else 1.74,2.4,.12)
 	pa_speaker=Node3D.new(); pa_speaker.name="CarriagePASpeaker"; train_frame.add_child(pa_speaker)
@@ -459,10 +460,12 @@ func guard(event: String,task: String,id: int) -> String:
 	if task in ["train","board","arrive"]:
 		var why=journey.guard(task,s)
 		if why!="": return why
-	if task=="train": return Release.check(self,id)
+	if task=="train":
+		var rider=c.game.players.get(id)
+		if not f.done.has("medical") or not is_instance_valid(rider) or not aboard(rider): return "在 07 号门等车。"
 	if task=="answer" and Call.phase(f,c.model.data.total_time)!="reply": return "挂断来电，用登记号码回拨社区。"
 	if task in ["board","arrive"]:
-		if not Checks.boarding_cleared(f): return "把伤情卡交给护士，再按车门上的开关。"
+		if not Checks.boarding_cleared(f): return "交完伤情卡，到 07 号门等车。"
 		if ride.seats.size()<8: return "请等车内座位准备好。"
 		if not all_aboard(): return "等全队和伤者进入车厢后再出发。"
 		if task=="board" and not route.boarding_ready(): return "把工具箱带进车厢，坐下后会自动收好。"
@@ -566,9 +569,15 @@ func visuals(delta: float=0):
 	# Once everybody is seated, lower the tread into the platform pocket
 	# during the last part of the closing bell. It must clear the train
 	# before any horizontal travel. The compact stop has a fixed slab.
+	var selecting=visible and journey.choosing(c.public.five_day)
 	var retract=0.
 	if is_instance_valid(station) and visible:
 		retract=smoothstep(Departure.CLOSE_SECONDS-.32,Departure.CLOSE_SECONDS,float(s.get("ride_seconds",0.)))
+		if not s.get("boarded",false) and s.has("junction"):
+			# Withdraw into the same pocket between services. The tread
+			# is fully seated before the passenger barrier can unlock.
+			if travel(s)!=0.: retract=1.
+			elif selecting: retract=1.-smoothstep(.01,.62,journey.Line.aperture(s.junction))
 		var at=entry+Vector3(0,-.09-.085*smoothstep(0.,.22,retract),.05+.86*retract)
 		if threshold.position!=at: threshold.position=at
 	threshold.visible=visible and retract<1.
@@ -594,8 +603,9 @@ func visuals(delta: float=0):
 		if f.event!="E-01" or not s.route.gate_secured or f.done.has("steps"): layers[c.targets.five_evac_steps]=0
 	for body in train_frame.find_children("*","PhysicsBody3D",true,false): layers[body]=solid_layer
 	var opening=1.0 if Checks.boarding_cleared(c.public.five_day) and not s.get("boarded",false) else 0.0
+	if selecting: opening=journey.Line.aperture(s.junction)
 	if not visible or offset!=0.: door_open=0.; doors_initialized=false
-	elif not doors_initialized: door_open=opening; doors_initialized=true
+	elif selecting or not doors_initialized: door_open=opening; doors_initialized=true
 	elif not c.paused: door_open=move_toward(door_open,opening,maxf(0,delta)*1.25)
 	if visible: keepsake.sync(float(s.get("ride_seconds",0.)),door_open)
 	for leaf in train_doors:
@@ -624,7 +634,7 @@ func visuals(delta: float=0):
 	if visible and s.get("boarded",false) and float(s.get("ride_seconds",0))>=Departure.CLOSE_SECONDS and not sound_departed:
 		sound_departed=true; c.game.sound.spatial("metro_depart",train_frame.to_global(entry),-20)
 	if visible:
-		signs.five_evac_inside.visible=not s.get("boarded",false) and opening>0
+		signs.five_evac_inside.visible=not s.get("boarded",false) and door_open>.05
 		c.targets.five_evac_inside.set_meta("title","列车转运 · SAFE-07" if s.get("boarded",false) else "车内点名 / 全员登车")
 	if visible and is_instance_valid(transfer): transfer.sync(c.public.five_day,s)
 	if is_instance_valid(station):

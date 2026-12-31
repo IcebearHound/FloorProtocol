@@ -131,7 +131,7 @@ func platform(clinic: String,sign: Dictionary,returning:=false):
 	for side in [-1,1]:
 		Print.board(root,Vector3(6.94*side,2.755,-1.059),Vector2(1.725,.171),Print.Board.GAP).rotation.x=PI*.25
 		Print.Press.number(root,Vector3(side*3.51,2.014,-5.258),Vector2(.494,.292),6,Basis.IDENTITY,.45)
-		var tint=Color(Masks.LIGHT[clinic])
+		var tint=Color(Masks.LIGHT[clinic]) if returning else Color("b4c3d2")
 		light(root,Vector3(2.734*side,1.991,-3.452),tint.lightened(.22),1.471,4.375)
 	Print.board(root,Vector3(0,2.637,-6.284),Vector2(1.505,.197),Print.Board.RAILWAY,.52)
 	if returning:
@@ -141,13 +141,19 @@ func platform(clinic: String,sign: Dictionary,returning:=false):
 		Print.destination(root,Vector3(0,2.072,-6.215),sign.name)
 		for i in int(sign.count):
 			var x=(float(i)-float(sign.count-1)*.5)*.731
-			piece("roundel" if sign.round else "delta",root,Vector3(x,1.226,-6.166))
+			var odd=not sign.round and i==(int(sign.count)-1 if clinic=="print" else 0)
+			piece("delta" if odd else "roundel",root,Vector3(x,1.226,-6.166))
 	light(root,Vector3(0,2.549,-5.767),Color("cadbc5"),1.133,3.871)
 	light(root,Vector3(.18,3.207,-10.121),Color("ffc779"),3.992,8.107)
 	Masks.cone(root,Vector3(1.497,4.031,-4.276),Vector3(-.461,0,-4.841),Color("c2e6d5"),4.292,7.61,59.)
 	Masks.drift(root,Vector3(.304,1.758,-4.416),Vector3(6.217,-3.721,3.641),97,Color("b2c2b896"),.089,.023)
-	# Station details stay out of the name, lamp bank and opening. The
-	# ticket is the only reliable answer; there is no colour-coded solution.
+	# The same benches, lighting and litter at every public stop. Only
+	# the service siding, after the abduction, shows the real machinery.
+	if not returning:
+		piece("seat",root,Vector3(-2.388,0,-5.091)).rotation.y=.394
+		piece("seat",root,Vector3(2.581,0,-4.786)).rotation.y=-.717
+		piece("papers",root,Vector3(-1.733,0,-3.896))
+		return
 	match clinic:
 		"ward":
 			piece("cot",root,Vector3(-2.187,0,-4.884)).rotation.y=.537

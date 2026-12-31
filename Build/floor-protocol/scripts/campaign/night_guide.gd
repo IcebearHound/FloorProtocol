@@ -21,9 +21,6 @@ var prompt=""
 var rescue=""
 var ticket={}
 var urgent=false
-var wave=-1
-var due=0.
-var time=0.
 var hud=true
 var watching=false
 var people=""
@@ -38,8 +35,7 @@ func open():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hide()
 
-func platform(route,j,p,allowed: bool,dt: float):
-	time+=dt
+func platform(route,j,p,allowed: bool):
 	if not allowed: hide(); return
 	rescue=route.rescue_hint(j,p)
 	if not rescue.is_empty():
@@ -64,11 +60,19 @@ func platform(route,j,p,allowed: bool,dt: float):
 			prompt="队友正在"+ "、".join(names.slice(0,2))+"找出口"
 			urgent=false
 		elif route.choosing(route.c.public.five_day):
-			if wave!=j.wave:
-				wave=int(j.wave); due=time+Line.CHANGE
-			title="07 号门   /   第 %02d 班"%(wave+1)
-			prompt=j.notice if j.notice!="" and time<due and j.delay>0. else "X  放走这班   ·   RT  按眼前的开门键" if Motion.active else "左键  放走这班   ·   E  按眼前的开门键"
-			urgent=j.delay>0.
+			title="07 号门"
+			var dwell=float(j.get("dwell",0.))
+			urgent=j.delay<=0. and dwell>=Line.DWELL-Line.WARNING
+			# Give back the view over the doorway once the doors have settled.
+			if not urgent and dwell>3.6: hide(); return
+			if j.delay>0. or dwell<Line.OPEN:
+				prompt="请在黄线后候车"
+			elif urgent:
+				prompt="请勿停在门口" if dwell==Line.DWELL else "车门即将关闭"
+			elif e.interior.has_point(p.global_position-route.c.ORIGIN):
+				prompt="关门前可以退回站台"
+			else:
+				prompt="走进车厢上车　·　留在站台等下一班"
 		else: hide(); return
 	phase="platform"
 	show(); queue_redraw()
@@ -78,7 +82,6 @@ func sync(route,j: Dictionary,token: String,row: Dictionary,room: Dictionary,p,o
 	if phase=="leaving": phase="stop"
 	cinema=t
 	watching=observer
-	time=row.age
 	ticket=Line.sign_at(j)
 	people=""
 	rescue=""
@@ -131,8 +134,8 @@ func sync(route,j: Dictionary,token: String,row: Dictionary,room: Dictionary,p,o
 				var wait="等队友从外侧开闸" if token==turn.victim else "等被拖走的队友到闸内"
 				prompt="%s   ·   %s  摇铃保护闯关的队友"%[wait,exit_key]
 		"stop":
-			title="第 %02d 站"%(int(row.cursor)+1)
-			prompt="车门关闭，驶向下一站" if row.phase=="leaving" else "开门中" if row.age<Line.OPEN else "%s  下车       %s  留在车上"%[exit_key,skip_key]
+			title="临时停靠"
+			prompt="车门关闭，驶向下一站" if row.phase=="leaving" else "开门中" if row.age<Line.OPEN else "车门即将关闭" if row.age>Line.STOP_TIME-Line.WARNING else "%s  下车    ·    留在车内续乘    ·    %s  跳过等候"%[exit_key,skip_key]
 		"gate":
 			title="接应通道"
 			prompt="接应闸已封闭" if Line.needs_ride(j,token) else "穿过蓝灯闸，别落下同伴"

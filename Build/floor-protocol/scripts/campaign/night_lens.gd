@@ -87,6 +87,9 @@ func passage_audio(sound,j: Dictionary,t: float):
 	var last=previous.get("age",0.)
 	previous.age=t
 	match stage.kind:
+		"stop":
+			if last<Line.STOP_TIME-Line.WARNING and t>=Line.STOP_TIME-Line.WARNING:
+				sound.effect("metro_chime",-14.)
 		"snatch","witness":
 			if last<.684 and t>=.684: sound.effect("step_scrape",-8.,.731)
 			if last<1.472 and t>=1.472: sound.effect("attack_hit",-10.,.84)
