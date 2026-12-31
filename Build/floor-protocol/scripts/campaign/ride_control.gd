@@ -439,7 +439,9 @@ func blocked(p,v) -> String:
 	if trials.leases.has(v.key) and seat_for(p,v)<0: return "试驾专车 · 仅限预约人单独驾驶"
 	if service.busy(v.key) or service.session.get("actor")==p.peer_id: return "等油枪归位后再上车"
 	if service.level(c,v)<=0.:
-		if not v.motor: return "已耗尽 · 请用「载具与设备」召回充电" if service.charging_bay(self,v)<0 else "电量耗尽 · 等待无线充电"
+		if not v.motor:
+			if service.charging_bay(self,v)<0: return "电量耗尽，请用「载具与设备」召回充电。"
+			return "电量耗尽，正在充电。" if c.phone_power.chargers_powered(c.public) else "充电位停电了。"
 		return "油已用尽 · 用「载具与设备」拖至加油站"
 	if not v.seats.has(0): return "座位已满"
 	if v.car and seat_for(p,v)<0: return "车主上车后，队友可以同乘"
@@ -486,28 +488,22 @@ func wait_for_shutter(v,dt: float) -> bool:
 	return false
 
 func hint(p) -> String:
+	return offer(p).get("hint","")
+
+func offer(p) -> Dictionary:
 	var v=nearest(p,true)
-	if v==null: return ""
+	if v==null: return {}
 	var fuel_hint=service.hint(self,p,v)
-	if fuel_hint!="": return fuel_hint
-	var receiving=service.charging_bay(self,v)>=0
-	if receiving:
-		var level=service.level(c,v)
-		var power="充电位停电" if not c.phone_power.chargers_powered(c.public) else "充电中" if level<100. else "已充满"
-		if not c.public.flags.get("garage_front_open",false): power+="  ·  "+shutter_hint()
-		return "平衡车  %d%% · %s"%[Power.percent(level),power]+("   [ E ] 上车" if level>0. else "")
-	var why=blocked(p,v)
-	if not why.is_empty(): return why
+	if not fuel_hint.is_empty(): return {"hint":fuel_hint}
+	if not blocked(p,v).is_empty(): return {"hint":"[ E ] 上车","unavailable":"E"}
 	if trials.leases.has(v.key):
-		return "[ E ] 试驾 "+trials.Catalog.title(trials.leases[v.key].sku)+"  ·  限时 %d 分钟，离车即还"%(trials.DRIVE/60)
+		return {"hint":"[ E ] 试驾 "+trials.Catalog.title(trials.leases[v.key].sku)}
 	if v.car:
 		var seat=seat_for(p,v)
-		var status=Power.reading(service.level(c,v),true,v.code)
-		var places=v.seats.size()
-		return "[ E ] %s  ·  %s  ·  %d/%d 座  ·  %s"%["驾驶" if seat==0 else "坐进"+Cars.place(v.code,seat),Round.label(v.key),places-v.seats.count(0),places,status]
-	if v.seats[0]!=0: return "[ E ] 坐上摩托车后座"
-	var status=Power.reading(service.level(c,v),v.motor)
-	return "[ E ] 驾驶"+Round.INFO[Round.kind(v.key)].name+"   ·   "+status
+		return {"hint":"[ E ] "+("驾驶"+Round.label(v.key) if seat==0 else "坐进"+Cars.place(v.code,seat))}
+	if v.seats[0]!=0: return {"hint":"[ E ] 坐上摩托车后座"}
+	if not v.motor: return {"hint":"[ E ] 上车"}
+	return {"hint":"[ E ] 驾驶"+Round.INFO[Round.kind(v.key)].name}
 
 func attach(p,v,seat: int):
 	var rec=Rider.start(p,v,seat)

@@ -60,7 +60,7 @@ func check_dock_power(prep: Dictionary):
 		c.spiderbot.tick(1./60.)
 		await physics_frame
 	check(c.spiderbot.dock_contact(device) and device.battery==0. and prep.backup_seconds==before,"a parked robot cannot draw from a disconnected reserve")
-	check("断电" in c.five_day.preparation.robot.dock_hint(),"an unpowered dock does not promise charging")
+	check(c.five_day.preparation.robot.flat() and c.five_day.preparation.robot.dock_hint()=="[ R ] 接入机器狗","a flat robot cannot connect; the pad makes no charging promise")
 	prep.backup_connected=true; prep.backup_seconds=.01
 	c.spiderbot.tick(.1)
 	check(is_equal_approx(device.battery,.15) and prep.backup_seconds==0.,"last fraction of backup supplies only the charge it pays for")
@@ -109,9 +109,9 @@ func check_bedside():
 	check("对准" in list.live_status(c).robot.get("short",""),"the open checklist distinguishes near from charging")
 	bot.position=dock
 	var hint=c.furniture.bed_hint(key)
-	check("59%" in hint and "60%" in hint,"bedside shows current charge without rounding up to the threshold")
+	check(hint=="[ E ] 上床休息" and c.furniture.bed_blocked(key),"bedside dims the action without showing battery percentages")
 	c.furniture.transact(1,"rest",key)
-	check(c.notice_time>0 and "机器狗" in c.notice.text and "60%" in c.notice.text,"blocked sleep reaches the solo host, not just remote clients")
+	check(c.notice_time>0 and "机器狗" in c.notice.text and "59%" in c.notice.text and "60%" in c.notice.text,"blocked sleep reaches the solo host, not just remote clients")
 	check(c.furniture.session(1).is_empty() and c.five_day.preparation.sleep.pending().is_empty(),"a refused attempt leaves no bed vote")
 	data.spiderbot.battery=60.; s.bot_alarm=true; c.public=c.model.public_view()
 	check("按 R" in c.direct_goal() and c.five_day.phone.entry_page(c.handbook.phone)=="spiderbot" and not list.live_status(c).robot.is_empty(),"a sounding robot is not marked ready just because it is charged")
@@ -121,7 +121,7 @@ func check_bedside():
 	s.bot_alarm=false; s.backup_seconds=1.; c.public=c.model.public_view()
 	check(c.phone_power.needed_dock().is_empty(),"an unrelated trip for reserve power does not force phone retrieval")
 	phone.source=""
-	check(c.handbook.destination()=="pantry" and "补电" in c.furniture.bed_hint(key),"monitor reserve can run low after sealing the box")
+	check(c.handbook.destination()=="pantry" and c.furniture.bed_blocked(key) and "补电" in c.five_day.preparation.bedtime_blocker(c.public,1),"monitor reserve can run low after sealing the box")
 	s.backup_seconds=1200.; s.priority="store"; f.world.reserve.goods.parts=89; c.public=c.model.public_view()
 	check(c.handbook.destination()=="five_lower_stock" and list.live_status(c).full,"a full reinforced box needs four free spaces before sleep")
 	f.world.reserve.goods.parts=6; s.priority=""; c.public=c.model.public_view()
@@ -136,13 +136,13 @@ func check_bedside():
 	c.public=c.model.public_view()
 	c.door_pivot(c.five_day.intrusion.DOORS[0]).rotation.y=0.
 	west.rotation.y=.6
-	check("西卧室" in c.furniture.bed_hint(key),"exact charge threshold reveals the still-open second bedroom door")
+	check(c.furniture.bed_blocked(key),"exact charge threshold reveals the still-open second bedroom door")
 	c.furniture.transact(1,"rest",key)
 	check("西卧室" in c.notice.text and "一扇" in c.notice.text,"a retry reports the new blocker")
 	west.rotation.y=0.
 	var shutter=c.door_pivot("garage_front")
 	shutter.set_meta("opening",1.)
-	check("车库卷帘" in c.furniture.bed_hint(key),"identify the actual open entrance")
+	check(c.furniture.bed_blocked(key) and "车库卷帘" in c.five_day.preparation.bedtime_blocker(c.public,1),"identify the actual open entrance")
 	var before=list.live_status(c)
 	check(c.handbook.destination()=="five_frame_shutter" and "车库卷帘" in c.direct_goal(),"bed navigation identifies the actual downstairs leaf")
 	shutter.set_meta("opening",0.)
@@ -150,7 +150,7 @@ func check_bedside():
 	inner.rotation.y=.6
 	check(c.handbook.destination()=="five_frame_inner" and before.pending!=list.live_status(c).pending,"different doors with the same open count invalidate the checklist")
 	inner.rotation.y=0.
-	check("上床休息" in c.furniture.bed_hint(key) and c.handbook.destination()==key and c.handbook.tracked_place=="bed","clearing the last blocker restores the original bedroom pin")
+	check(not c.furniture.bed_blocked(key) and "上床休息" in c.furniture.bed_hint(key) and c.handbook.destination()==key and c.handbook.tracked_place=="bed","clearing the last blocker restores the original bedroom pin")
 	# Later that night only house closure remains. Keep the daytime route
 	# and model intact while testing a post-chase public snapshot.
 	var daytime=c.public
@@ -160,14 +160,14 @@ func check_bedside():
 	c.handbook.tracked_event=later.event
 	c.public.spiderbot.destroyed=true; c.public.spiderbot.battery=0.
 	c.public.flags.garage_front_open=true
-	check("车库卷帘" in c.furniture.bed_hint(key) and c.handbook.destination()=="five_frame_shutter","a reopening shutter blocks bedtime before the first visible frame")
+	check(c.furniture.bed_blocked(key) and "车库卷帘" in c.five_day.preparation.bedtime_blocker(c.public,1) and c.handbook.destination()=="five_frame_shutter","a reopening shutter blocks bedtime before the first visible frame")
 	c.public.flags.garage_front_open=false; c.public.flags.bedroom_door_open=true
-	check("西卧室" in c.furniture.bed_hint(key),"a bedroom opening command also precedes leaf motion")
+	check(c.furniture.bed_blocked(key) and "西卧室" in c.five_day.preparation.bedtime_blocker(c.public,1),"a bedroom opening command also precedes leaf motion")
 	c.public.flags.bedroom_door_open=false
-	check(c.handbook.destination()==key and "上床休息" in c.furniture.bed_hint(key),"the post-chase bed never sends a survivor to recharge a lost robot")
+	check(not c.furniture.bed_blocked(key) and c.handbook.destination()==key and "上床休息" in c.furniture.bed_hint(key),"the post-chase bed never sends a survivor to recharge a lost robot")
 	later.done.erase("cache"); later.world.reserve.goods.parts=0
 	var missing=c.furniture.hint(key)
-	check("储备箱" in missing and "[ E ]" not in missing,"reopened stock after the seventh door has a reason, not a false nap")
+	check(missing=="[ E ] 上床休息" and c.furniture.bed_blocked(key) and "储备箱" in c.furniture.reserve_hint(),"reopened stock blocks overnight rest, not a false nap")
 	c.public=daytime; c.handbook.tracked_event=f.event
 
 func run():

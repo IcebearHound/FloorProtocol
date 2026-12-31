@@ -1959,11 +1959,14 @@ func _perform_action(id: int,action: String,value: String,station: String):
 			send_message(id,reason,ticket)
 			return
 	if action=="home_light":
-		var response=home_lighting.toggle(model,station)
+		var refusal=home_lighting.toggle(model,station)
+		if not refusal.is_empty():
+			send_message(id,refusal,"unavailable")
+			return
 		model.data.revision=int(model.data.get("revision",0))+1; public=model.public_view()
 		home_lighting.tick(); model.save_game(); sync_state()
 		game.sound.spatial("switch",target.global_position,-23)
-		send_message(id,response); return
+		return
 	if action=="taste_fruit":
 		if target.is_visible_in_tree() and target.collision_layer==4: Fruit.take(self,p,station)
 		return
@@ -2072,6 +2075,7 @@ func _notice(text: String,kind: String=""):
 	if _present_facility_threat(text,kind): return
 	if five_day.receive_hold_feedback(text,kind): return
 	if not active: game.hud.notify(text,5)
+	elif kind=="unavailable": message(text,2.5,"activity")
 	else: message(text,7,kind)
 
 var handling_input=false
@@ -2571,7 +2575,11 @@ func request_door(key: String,source: String=""):
 		icon_hints.rattle()
 		if is_instance_valid(game.local_player): game.local_player.arm_motion.contact.door(game.local_player,door_pivot(key))
 		preload("res://scripts/world_interaction_audio.gd").play(self,targets.get(key),"lock_cam")
+		message(ExitGate.refusal(public,key),3.5,"activity")
 		return
+	var leaf=door_pivot(key)
+	if is_instance_valid(leaf) and leaf.get_meta("door_obstructed",false):
+		message("请让开门板滑动路径。" if leaf.get_meta("door_motion","")=="sliding" else "请让开门板下方。",2.5,"activity")
 	if key=="home_door" and five_day.enabled() and five_day.latch_held(public,key):
 		icon_hints.rattle()
 		var pivot=door_pivot(key)
@@ -3208,7 +3216,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_presentation",false) else null
 	icon_hints.work={}
 	icon_hints.leaf=null
-	icon_hints.interlock={}
+	icon_hints.unavailable=""
 	icon_hints.drive_axis=null
 	icon_hints.grip={}
 	icon_hints.cell={}
@@ -3260,12 +3268,13 @@ func update_interaction_prompt(receipt: Dictionary={}):
 				interaction_indicator.present(fuel_meter)
 				prompt.text=""
 				return
-			var vehicle_hint="" if seated else rides.hint(player)
-			if seated or not vehicle_hint.is_empty():
+			var vehicle={} if seated else rides.offer(player)
+			if seated or not vehicle.is_empty():
 				five_day.refresh_hold_attempt("")
 				interaction_indicator.reset()
 				if seated: crosshair.hide()
-				prompt.text=vehicle_hint
+				prompt.text=vehicle.get("hint","")
+				icon_hints.unavailable=vehicle.get("unavailable","")
 				return
 			var climbing=fence_vault.sessions.has(player.peer_id)
 			var rail_hint="" if climbing else fence_vault.hint(player)
@@ -3274,6 +3283,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 				interaction_indicator.reset()
 				if climbing: crosshair.hide()
 				prompt.text=rail_hint
+				if not climbing and not fence_vault.reason(player).is_empty(): icon_hints.unavailable="空格"
 				return
 			if trace: trace.mark("prompt/motion")
 			if not furniture.session(player.peer_id).is_empty():
@@ -3302,11 +3312,12 @@ func update_interaction_prompt(receipt: Dictionary={}):
 				icon_hints.grip=grip_hint
 				prompt.text=grip_hint.hint
 				return
-			var pickup=game.ground.hint(player)
+			var pickup=game.ground.offer(player)
 			if not pickup.is_empty() and player.revive_target==0:
 				five_day.refresh_hold_attempt("")
 				interaction_indicator.reset()
-				prompt.text=pickup
+				prompt.text=pickup.hint
+				icon_hints.unavailable=pickup.get("unavailable","")
 				return
 	if trace: trace.mark("prompt/grip_pickup")
 	var key=actions.talking if not actions.talking.is_empty() else presentation_aim()
@@ -3320,7 +3331,6 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	icon_hints.leaf=door_pivot(key)
 	if icon_hints.leaf:
 		icon_hints.requested_open=public.flags.get(key+"_open",false)
-		if ExitGate.locked(public,key): icon_hints.interlock=ExitGate.seal(public,key)
 	if trace: trace.mark("prompt/door")
 	prompt.text=actions.context_hints(key) if not panel.visible and actions.talking.is_empty() else ""
 	if trace: trace.mark("prompt/context")
@@ -3343,7 +3353,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if not panel.visible and five_day.enabled() and game.local_player.peer_id==int(public.five_day.injury.get("actor",0)) and not five_day.hatch_struggle.escape.hint().is_empty(): prompt.text=five_day.hatch_struggle.escape.hint()
 	if trace: trace.mark("prompt/furniture")
 	if not panel.visible and actions.talking.is_empty() and not State.FiveDay.active(public) and Household.carrying(public,game.multiplayer.get_unique_id()):
-		prompt.text+="\n手提"+("饮水箱" if public.cargo.item=="water" else "代收包裹")+" · G 放下 / 到 101 门前直接签收"
+		prompt.text+="\n[ G ] 放下"+("饮水箱" if public.cargo.item=="water" else "代收包裹")
 	if not panel.visible and actions.talking.is_empty() and State.FiveDay.active(public) and key=="five_cargo":
 		var cargo=public.five_day.world.get("cargo",{})
 		prompt.text="[ E ] 捡起包裹" if int(cargo.get("holder",-1))==0 and not cargo.get("stored",false) else "[ E ] 接手包裹"
@@ -3365,7 +3375,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		var transfer=public.get("five_day",{}).get("world",{}).get("evacuation",{})
 		if public.stage=="home" and transfer.get("boarded",false) and not transfer.get("arrived",false):
 			prompt.text=""
-		else: prompt.text="梯子 · W 上行 / S 下行 · 松键停留 · 可反向返回"
+		else: prompt.text="[ W ] 上行  [ S ] 下行"
 	if trace: trace.mark("prompt/rest")
 	update_interaction_indicator(key,receipt)
 	if trace: trace.mark("prompt/indicator")
@@ -3377,8 +3387,12 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		if connect or (prompt.text.is_empty() and phone_power.state().get("source","")=="bank"):
 			prompt.text="[ E ] 连接手机" if connect else "随身充电"
 			icon_hints.pad=phone_power
-	if key.begins_with("charger_") and key==phone_power.state().get("source","") and prompt.text.begins_with("[ E ] 拿回手机"):
+	if key.begins_with("charger_") and key==phone_power.state().get("source","") and phone_power.can_pickup() and prompt.text.begins_with("[ E ] 拿回手机"):
 		icon_hints.pad=phone_power
+	if not prompt.text.is_empty() and physical_hint.is_empty() and rescue_hint.is_empty() and not icon_hints.pad:
+		icon_hints.unavailable=actions.unavailable_key(key)
+	if key in ["spider_dock","spiderbot"] and five_day.enabled() and five_day.preparation.robot.flat():
+		icon_hints.unavailable="R"
 	if key.begins_with("water_") and Layout.active(self) and not prompt.text.is_empty():
 		icon_hints.tap=actions.Water.offer(self,key)
 	if key in ["five_fixed_alarm","pantry"] and five_day.enabled() and not prompt.text.is_empty():
@@ -3395,6 +3409,7 @@ func update_interaction_indicator(key: String,receipt: Dictionary={}):
 	var feedback=load("res://scripts/interaction_feedback.gd")
 	var data=feedback.campaign(self,key)
 	if icon_hints.inline_work(data):
+		if not icon_hints.work.is_empty(): five_day.explain_hold(data)
 		interaction_indicator.reset()
 		return
 	present_interaction(data,receipt,feedback.outcome(game,interaction_indicator.current))

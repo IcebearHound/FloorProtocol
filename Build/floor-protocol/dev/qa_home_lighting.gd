@@ -154,7 +154,21 @@ func run():
 	c.model.data.day=4; c.model.data.power=0; c.public=c.model.public_view(); lighting.tick()
 	check(room.clocks.all(func(led):return not led.visible) and lighting.fixtures.home_light_kitchen.pilot.emission_energy_multiplier==0,"power failure blanks digital displays and locators even on open circuits")
 	check(not row.light.visible and row.glass.emission_energy_multiplier==0 and lighting.switched(c.public,key) and row.rockers.all(func(n):return n.rotation.x<0.),"power failure extinguishes light and emission while retaining physical switch position")
+	var bath="home_light_bath"
+	check(await aim_panel(c.targets[bath]),"aim at the first-floor bathroom switch in a blackout")
+	var revision=c.model.data.revision
+	c.notice.text=""; c.notice_time=0.
+	c.update_interaction_prompt()
+	await process_frame; await process_frame
+	check(c.prompt.text=="[ E ] 打开一楼卫生间灯" and c.notice.text.is_empty(),"aim shows only the verb; no outage notice yet")
+	check(c.icon_hints.get_child_count()==1 and c.icon_hints.get_child(0).unavailable,"grey action even before the first press")
+	check(c.actions.input(input) and c.notice.text=="停电了。" and c.notice_time>0.,"E explains the outage below the action")
+	check(not lighting.switched(c.model.data,bath) and c.model.data.revision==revision,"a refused press cannot latch a switch or publish a change")
+	check(lighting.toggle(c.model,key)=="停电了。" and lighting.switched(c.model.data,key),"the same refusal protects a switch already on")
 	c.model.data.power=120; c.public=c.model.public_view(); lighting.tick()
+	c.update_interaction_prompt()
+	await process_frame; await process_frame
+	check(c.prompt.text=="[ E ] 打开一楼卫生间灯" and c.icon_hints.get_child_count()==1 and not c.icon_hints.get_child(0).unavailable,"power restores the key without re-aiming or changing the verb")
 	check(room.clocks.all(func(led):return led.visible) and lighting.fixtures.home_light_kitchen.pilot.emission_energy_multiplier>0,"restored power brings back displays and open-circuit locators")
 	check(row.light.visible and row.glass.emission_enabled,"restoring supply restores the saved on position")
 	for lamp_key in lighting.fixtures: c.model.data.flags.home_lights[lamp_key]=true

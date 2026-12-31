@@ -204,23 +204,28 @@ static func boost_ceiling(view: Dictionary,charge: float) -> float:
  var budget=maxf(0.,float(cells.backup_seconds)-RESERVE_FLOOR)
  return minf(RAPID_LIMIT,charge+budget/RAPID_PRICE)
 
+# Use the same decision on the local snapshot and on the host at key-down.
+# Loss of supply never prevents taking a phone off its own pad.
+func dock_refusal(view: Dictionary,id: int,key: String) -> String:
+ if not can_touch_pad(id,key): return "请靠近充电座。"
+ if dropped(id): return "先捡起手机。"
+ var source=str(state(id).get("source",""))
+ if source==key: return ""
+ if docked(id): return "手机在另一处充电座上。"
+ if not source.is_empty(): return "手机已连接充电宝。"
+ if not chargers_powered(view): return "充电座停电了。"
+ if peers.values().any(func(other): return other.get("source","")==key): return "队友正在使用充电座。"
+ if level_for(id)>=99.9: return "手机电量已满。"
+ return ""
+
 func dock_hint(key: String) -> String:
- if dropped(): return "先捡起手机"
- var source=str(state().get("source",""))
- var powered=chargers_powered(c.public)
- if not can_touch_pad(c.game.multiplayer.get_unique_id(),key): return "靠近床头充电座" if key!="charger_3" else "靠近充电座"
- if source==key:
-  var label="已充满" if level()>=99.9 else ("充电中" if powered else "已停电")
-  var pickup="[ E ] 拿回手机 · %s %d%%"%[label,shown_percent()]
+ if state().get("source","")==key:
+  var pickup="[ E ] 拿回手机"
+  if not can_pickup(): return pickup
   if state().get("rapid",false): return pickup+"  [ 左键 ] 停止快充"
   if rapid_limit(c.public,state())>=level()+1.: return pickup+"  [ 左键 ] 应急快充"
   return pickup
- if docked(): return "手机在另一处充电座上"
- if not source.is_empty(): return "手机已连接充电宝"
- if not powered: return outage_hint(c.public)+"，或用充电宝"
- if peers.values().any(func(other): return other.get("source","")==key): return "队友正在使用充电座"
- if level()>=99.9: return "手机已满电"
- return "[ E ] 放上手机充电 · %d%%"%shown_percent()
+ return "[ E ] 放上手机充电"
 
 func request(action: String,value: String=""):
  if c.game.authority: perform(c.game.multiplayer.get_unique_id(),action,value)
@@ -234,7 +239,7 @@ func perform(id: int,action: String,value: String):
  if action=="mode":
   if RATES.has(value) and (carried(id) or value=="standby"): modes[id]=value
   return
- if dropped(id): return
+ if dropped(id) and action!="dock": return
  if action=="setting":
   if docked(id): return
   var key=value.get_slice(":",0); var raw=value.get_slice(":",1)
@@ -275,13 +280,12 @@ func perform(id: int,action: String,value: String):
    else:
     s.bank_uses-=1; s.source="bank"; message=""
  elif action=="dock":
-  if not can_touch_pad(id,value): return
+  if not value.begins_with("charger_") or not c.targets.has(value): return
+  var refusal=dock_refusal(c.model.data,id,value)
+  if not refusal.is_empty():
+   c.send_message(id,refusal,"unavailable")
+   return
   if s.get("source","")==value: s.source=""; message="已拿起手机。"
-  elif not str(s.get("source","")).is_empty(): message="手机已连接其他电源。"
-  elif not chargers_powered(c.model.data):
-   message=outage_hint(c.model.data)+"。也可以拿出充电宝，按 E 连接手机。"
-  elif peers.values().any(func(other): return other.get("source","")==value): message="充电器正在被队友使用。"
-  elif s.level>=99.9: message="手机电量已满。"
   else:
    s.source=value; modes[id]="standby"; c.social.perform(id,"pose","")
    message="离开时记得拿手机，它会留在充电座上。"

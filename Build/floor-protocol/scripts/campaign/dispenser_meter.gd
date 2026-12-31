@@ -25,22 +25,19 @@ static func offer(c,key: String) -> Dictionary:
 	var fill=state.is_empty()
 	var drink=fill and level<100.
 	var benefit="+%d"%gain if gain>0 else "+<1"
-	var hint="饮水机   %d/%d   每人每天一份"%[left,Nutrition.CAPACITY]
-	if drink: hint+="   [ E ] 饮用  水分 "+benefit
-	if fill: hint+="   [ 左键 ] 装瓶"
-	else: hint+="   "+state
+	var hint="[ E ] 饮用   [ 左键 ] 装瓶"
 	return {"left":left,"drink":drink,"fill":fill,"state":state,"benefit":benefit,"hint":hint}
 
 func bind(data: Dictionary,hotkeys=true):
 	name="DispenserMeter"
 	tap=data; controls=hotkeys
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
-	accessibility_name=tap.hint
+	accessibility_name="饮水机 %d/%d  "%[tap.left,Nutrition.CAPACITY]+tap.hint
 	custom_minimum_size=Vector2(206,62)
-	if not tap.fill: custom_minimum_size.x+=132
-	elif controls:
-		custom_minimum_size.x+=Key.width("左键","装瓶")+51
-		if tap.drink: custom_minimum_size.x+=Key.width("E","饮用")+76
+	if controls:
+		custom_minimum_size.x+=Key.width("E","饮用")+Key.width("左键","装瓶")+51
+		if tap.drink: custom_minimum_size.x+=76
+	elif not tap.fill: custom_minimum_size.x+=132
 
 func _draw():
 	draw_rect(Rect2(Vector2.ZERO,size),Color("091116ed"))
@@ -54,16 +51,15 @@ func _draw():
 	draw_string(Ink.BODY,Vector2(54,27),"饮水机",HORIZONTAL_ALIGNMENT_LEFT,-1,19,Ink.INK)
 	draw_string(Ink.BODY,Vector2(54,49),"每日一份",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Ink.MUTED)
 	draw_string(Ink.INDEX,Vector2(135,40),"%d / %d"%[tap.left,Nutrition.CAPACITY],HORIZONTAL_ALIGNMENT_RIGHT,53,23,WATER if tap.left else Ink.WARM)
-	if not tap.fill:
-		draw_string(Ink.BODY,Vector2(204,38),tap.state,HORIZONTAL_ALIGNMENT_CENTER,132,18,Ink.WARM)
+	if not controls:
+		if not tap.fill: draw_string(Ink.BODY,Vector2(204,38),tap.state,HORIZONTAL_ALIGNMENT_CENTER,132,18,Ink.WARM)
 		return
-	if not controls: return
 	var x=209.
+	Key.paint(self,Vector2(x,8),"E","饮用",true,tap.drink)
+	x+=Key.width("E","饮用")
 	if tap.drink:
-		Key.paint(self,Vector2(x,8),"E","饮用")
-		x+=Key.width("E","饮用")
 		draw_texture_rect(Strip._status_texture("hydration"),Rect2(x+1,19,24,24),false,WATER)
 		draw_string(Ink.INDEX,Vector2(x+26,38),tap.benefit,HORIZONTAL_ALIGNMENT_LEFT,-1,20,WATER)
 		x+=76
-	Key.paint(self,Vector2(x,8),"左键","装瓶",not tap.drink)
+	Key.paint(self,Vector2(x,8),"左键","装瓶",not tap.drink,tap.fill)
 	draw_texture_rect(Art.field_texture("water"),Rect2(x+Key.width("左键","装瓶")-1,10,42,42),false)

@@ -816,8 +816,8 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 	if is_instance_valid(ctx.notice):
 		glyphs.add_theme_font_override("font",ctx.notice.get_theme_font("font"))
 		glyphs.add_theme_font_size_override("font_size",18)
-	for data in ROOMS: glyphs.text+=data[1]+"灯已打开。灯已关闭。"
-	glyphs.text+="当前停电，来电后按开关位置恢复。"
+	for data in ROOMS: glyphs.text+=data[1]+"灯打开关闭"
+	glyphs.text+="停电了。"
 	if is_instance_valid(background_view): background_view.add_child(glyphs)
 	else: ctx.ui.add_child(glyphs)
 	if is_instance_valid(background_view): background_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
@@ -936,11 +936,12 @@ func operable(key: String) -> bool:
 
 func hint(key: String) -> String:
 	if not operable(key): return ""
-	var suffix=" · 当前停电" if not powered(c.public) else ""
-	return "[ E ] "+("关闭" if switched(c.public,key) else "打开")+fixtures[key].title+"灯"+suffix
+	return "[ E ] "+("关闭" if switched(c.public,key) else "打开")+fixtures[key].title+"灯"
 
+# Empty means the switch moved. An outage must not queue a change for later.
 func toggle(model,key: String) -> String:
 	if not operable(key) or model.data.stage not in ["home"]: return "现在无法操作这盏灯。"
+	if not powered(model.data): return "停电了。"
 	if not model.data.flags.has("home_lights"): model.data.flags.home_lights={}
 	model.data.flags.home_lights[key]=not switched(model.data,key)
-	return fixtures[key].title+"灯已"+("打开。" if switched(model.data,key) else "关闭。")+("当前停电，来电后按开关位置恢复。" if not powered(model.data) else "")
+	return ""

@@ -30,7 +30,7 @@ func route():
 	c.public.power=120.
 	check(supply.cells()==0 and not Calls.service(c.public,supply.cells()) and int(c.public.supplies.battery)==start,"a teammate's cell cannot service a camera")
 	for key in [BELL,"pantry"]:
-		check(not supply.offer(key).hint.contains("[ 左键 ]") and not supply.replace_cell(key),"no spend action for someone else's cell: "+key)
+		check(supply.offer(key).cells==0 and not supply.replace_cell(key),"cannot spend someone else's cell: "+key)
 	c.public=old
 	check(not supply.low_alarm({"alarm_energy":50.001}) and supply.low_alarm({"alarm_energy":50.}),"including exactly half on the shared alarm")
 	check(not supply.low_backup({"backup_connected":true,"backup_seconds":1000.001}) and supply.low_backup({"backup_connected":true,"backup_seconds":1000.}),"include exactly 1000 on backup")
@@ -40,7 +40,9 @@ func route():
 	bag.battery=0; c.model.data.supplies.battery=0
 	c.public=c.model.public_view()
 	await step(8)
-	if not check(shown() and not c.prompt.text.contains("[ 左键 ]") and not supply.replace_cell(BELL),"empty pocket shows charge only"):return
+	if not check(shown() and c.icon_hints.cell.cells==0 and c.icon_hints.cell.hint=="[ 左键 ] 换电池" and not supply.replace_cell(BELL),"empty pocket keeps a grey replacement key"):return
+	await spend()
+	if not check("备用电池" in c.notice.text and supply.cells()==0 and prep.alarm_energy<=50.,"no-cell click explains the shortage without charging"):return
 	await capture_endpoint("no-cell")
 	bag.battery=start; c.model.data.supplies.battery=start
 	c.public=c.model.public_view()

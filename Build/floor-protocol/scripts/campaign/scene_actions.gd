@@ -179,6 +179,17 @@ func context_hints(key: String) -> String:
 		text+=("\n" if not text.is_empty() else "")+"[ 左键 ] 看猫眼"
 	return text
 
+# Only the affected binding is dimmed. Secondary actions (e.g. the
+# peephole or listening to the wired speaker) can still be usable.
+func unavailable_key(key: String) -> String:
+	if c.home_lighting.operable(key) and not c.home_lighting.powered(c.public): return "E"
+	if key.begins_with("charger_") and not c.phone_power.dock_refusal(c.public,c.game.local_player.peer_id,key).is_empty(): return "E"
+	if key.begins_with("arc_") and not c.rides.ready(): return "E"
+	if key=="five_wired_speaker" and c.phone_power.level()<=0: return "左键"
+	if key=="five_lower_stock" and c.five_day.preparation.reserve.deposit_blocked(): return "E"
+	if c.furniture.bed_blocked(key): return "E"
+	return ""
+
 func hints(key: String) -> String:
 	if key in [CounterCards.SPARES,CounterCards.SHIPPING]: return CounterCards.hint(c,key)
 	if key.begins_with("arc_"): return preload("res://scripts/campaign/arc_showroom.gd").hint(c,key)
@@ -198,7 +209,7 @@ func hints(key: String) -> String:
 		CabinetPolicy.apply(cabinet)
 		if c.Layout.base_key(key)=="bath_storage": return "[ E ] 打开应急物资箱"
 		if cabinet.can_hide and c.five_day.enabled() and c.Household.carrying(c.public,c.game.multiplayer.get_unique_id()):
-			return "[ G ] 放下包裹后可躲藏"
+			return "[ G ] 放下包裹"
 		return "[ E ] 进入躲藏" if cabinet.can_hide else "[ E ] 储物" if CabinetPolicy.storage(key) else "[ E ] 检修柜" if CabinetPolicy.network(key) else ""
 	if key.begins_with("access_"): return c.access.hint(key)
 	var station=key; key=c.Layout.base_key(key)
@@ -222,10 +233,9 @@ func hints(key: String) -> String:
 			if c.five_day.reinforcement.stowed(c.public.five_day,station): return ""
 		if station==c.five_day.laundry.BACK and c.five_day.enabled() and c.public.five_day.world.get("laundry",{}).get("latched",false):
 			return ""
-		if preload("res://scripts/campaign/house_exit_gate.gd").locked(c.public,station):
-			return preload("res://scripts/campaign/house_exit_gate.gd").seal(c.public,station).hint
+		if c.ExitGate.locked(c.public,station): return "[ E ] 试门"
 		if c.door_pivot(station).get_meta("door_obstructed",false):
-			return "[ E ] 反向操作 · 请让开门板滑动路径" if c.door_pivot(station).get_meta("door_motion","")=="sliding" else "[ E ] 反向操作 · 请让开门板下方"
+			return "[ E ] 反向操作"
 		if c.Layout.active(c) and not c.State.Jobs.door_job(c.public,station).is_empty(): return "[ E ] 开关门  [ 左键 ] 敲门 / 邻里委托"
 		if key!="home_door": return "[ E ] 开关门"
 		var held=c.five_day.enabled() and c.five_day.latch_held(c.public,station)
@@ -348,14 +358,14 @@ func input(event: InputEvent) -> bool:
 			begin(key)
 			return true
 		return false
-	# Use a fresh decision even between replication ticks. A hidden Drink
-	# binding must never shift Fill onto E or send the previous action.
+	# Recheck at key-down. A grey Drink binding must never shift Fill onto E.
 	if key.begins_with("water_") and c.Layout.active(c) and code in [KEY_E,MOUSE_BUTTON_LEFT]:
 		var tap=Water.offer(c,key)
 		if (tap.drink if code==KEY_E else tap.fill):
 			c.request("water_source","drink" if code==KEY_E else "fill",key)
-			return true
-		return false
+		else:
+			c.message(tap.state if not tap.state.is_empty() else "水分已满。",2.5,"activity")
+		return true
 	var index=KEYS.find(code)
 	if index>=0:
 		collect(key,true)

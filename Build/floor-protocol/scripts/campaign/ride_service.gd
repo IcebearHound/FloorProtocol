@@ -190,10 +190,10 @@ func hint(rides,p,v) -> String:
 		var capacity=Power.tank(v.code)
 		return "%s    %.2f / %d L"%[verb,amount*capacity*.01,capacity]
 	if not v.motor or v.occupied() or not in_lane(rides.c,v): return ""
-	if amount>=100.: return "" if v.car else "[ E ] 驾驶摩托车   ·   油箱已满"
+	if amount>=100.: return ""
 	if not session.is_empty(): return "油枪使用中，等同伴归枪"
 	var prompt="按住 %s 加油"%Caps.label("R") if can_fill(rides,p,v) else "对准右后侧加油口" if v.car else "靠近并看向油箱加油"
-	return prompt+"   ·   "+Power.reading(amount,true,v.code)+("   [ E ] 驾驶" if amount>0. else "")
+	return prompt+("   [ E ] 驾驶" if amount>0. else "")
 
 func input(rides,p,event: InputEvent) -> bool:
 	if event.is_action_released("rules") and holding!="":

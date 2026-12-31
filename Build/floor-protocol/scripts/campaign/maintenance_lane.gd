@@ -343,7 +343,7 @@ func before_open(f: Dictionary) -> String:
 func hint(key: String) -> String:
 	var c=e.c; var f=c.public.five_day
 	if f.event!="E-01": return ""
-	if key=="five_evac_view": return "[ 左键 ] 查看双闸" if not f.done.has("observe") else "[ 左键 ] 再看双闸 · 通路净空"
+	if key=="five_evac_view": return "[ 左键 ] 查看双闸" if not f.done.has("observe") else "[ 左键 ] 再看双闸"
 	if key=="five_hatch" and not f.done.has("open"): return before_open(f)
 	if key=="five_evac_sign":
 		if f.done.has("sign"): return "%s 已接通 · 往右走，到岔口左转"%f.codes.section

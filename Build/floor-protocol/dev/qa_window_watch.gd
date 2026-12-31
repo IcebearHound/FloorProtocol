@@ -57,17 +57,21 @@ func run():
 	p.set_physics_process(false)
 	p.camera.look_at(home.to_global(Vector3(-5.72,4.5,.94)))
 	await process_frame
-	check(c.furniture.hint(c.aim()).contains("躺下"),"the actual mattress still offers Q to rest")
+	check(c.furniture.hint(c.aim())=="[ E ] 小睡","the actual mattress offers a nap, not an overnight vote")
 	var original=p.global_transform
 	var charger=c.targets.charger_0
 	p.global_position=home.to_global(Vector3(-5.63,3.83,-.887)); p.target_pos=p.position
 	p.camera.look_at(charger.global_position)
 	await snap("pad")
 	print("AIM ",c.aim()," / ",c.prompt.text)
-	check(c.aim()=="charger_0" and c.prompt.text.contains("放上手机充电"),"looking at the actual pad offers a deposit")
+	check(c.aim()=="charger_0" and c.prompt.text=="[ E ] 放上手机充电","the pad offers a deposit without a percentage suffix")
+	var outage=c.public.duplicate(true)
+	outage.home_tasks={"isolated":true}
+	check("停电" in c.phone_power.dock_refusal(outage,p.peer_id,"charger_0"),"no deposit on a dead pad")
 	await keypress(KEY_E)
 	await snap("charging")
 	check(c.phone_power.docked() and c.prompt.text.contains("拿回手机"),"E docks the phone and shows the pickup action with live charge")
+	check(c.phone_power.dock_refusal(outage,p.peer_id,"charger_0").is_empty(),"power loss cannot trap the owner's handset")
 	check(c.handbook.quickbar.text.contains("Tab 取回手机"),"nearby Tab offers retrieval rather than remote use")
 	var pad_pose=p.global_transform
 	p.global_position=home.to_global(Vector3(-3.38,3.83,-.9)); p.target_pos=p.position

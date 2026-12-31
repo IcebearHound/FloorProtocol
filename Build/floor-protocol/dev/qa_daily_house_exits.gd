@@ -38,13 +38,13 @@ func look(key: String,locked: bool):
 	print("AIM ",key," -> ",c.aim()," : ",c.prompt.text)
 	check(c.aim()==key and is_instance_valid(chip) and chip.is_visible_in_tree(),key+": actual ray shows a door control")
 	if locked:
-		check(is_instance_valid(chip) and chip.motion=="sealed" and "先用手机报修" in chip.accessibility_name and "[ E ]" not in c.prompt.text,key+": pre-visit shows the next action, not an open key")
-		var previous=c.notice.text
+		check(is_instance_valid(chip) and chip.motion=="bolt" and chip.unavailable and c.prompt.text=="[ E ] 试门",key+": locked exit shows only a grey try-door command")
+		c.notice.text=""
 		c.request_door(key)
-		check(c.notice.text==previous and not c.model.flag(key+"_open"),key+": blocked local tap does not repeat the HUD in a toast")
+		check(c.notice.text==Gate.refusal(c.public,key) and "先用手机报修" in c.notice.text and not c.model.flag(key+"_open"),key+": the tap explains the next step without opening")
 		await create_timer(.08).timeout
 	else:
-		check(is_instance_valid(chip) and chip.motion==str(c.door_pivot(key).get_meta("door_motion")) and "[ E ]" in c.prompt.text,key+": released lock gives back the moving key")
+		check(is_instance_valid(chip) and not chip.unavailable and chip.motion==str(c.door_pivot(key).get_meta("door_motion")) and "[ E ]" in c.prompt.text,key+": released lock gives back the moving key")
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		var picture=root.get_texture().get_image()
@@ -80,7 +80,7 @@ func run():
 			leaf_layers[key].append([leaf,leaf.collision_layer]); leaf.collision_layer=0
 		var body=barrier(key)
 		check(body!=null and body.collision_layer==1,key+": fixed lock enabled")
-		check(c.actions.hints(key).contains(Gate.seal(c.public,key).hint),key+": visible task-lock hint")
+		check(c.actions.hints(key)=="[ E ] 试门",key+": no task explanation on hover")
 		for side in [-1,1]:
 			p.global_position=body.global_position+body.global_basis.z.normalized()*side*1.1
 			p.global_position.y=body.global_position.y-body.get_child(0).shape.size.y*.5+.03

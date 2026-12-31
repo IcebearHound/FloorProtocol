@@ -280,6 +280,9 @@ func pickup_title(id: String) -> String:
 	return title(row.item)+(" "+tape_number(row) if row.item=="tapes" else "")
 
 func hint(p) -> String:
+	return offer(p).get("hint","")
+
+func offer(p) -> Dictionary:
 	var id=target(p)
 	# Share only this displayed target. A second ray could pick another
 	# item through an overlapping assisted margin.
@@ -287,9 +290,11 @@ func hint(p) -> String:
 		hint_frame=Engine.get_process_frames()
 		hint_visual=visuals.get(id)
 	var item=pickup_title(id)
-	if item.is_empty(): return game.campaign.aircraft.hint(p) if story() else ""
+	if item.is_empty():
+		var drone=game.campaign.aircraft.hint(p) if story() else ""
+		return {} if drone.is_empty() else {"hint":drone}
 	var refusal=pickup_refusal(p,ledger(game.authority).ground[id])
-	return refusal if not refusal.is_empty() else "[ E ] 捡起"+item
+	return {"hint":"[ E ] 捡起"+item,"unavailable":"" if refusal.is_empty() else "E"}
 
 func input(event: InputEvent) -> bool:
 	if not event is InputEventKey or not event.pressed or event.echo or event.is_command_or_control_pressed() or event.alt_pressed: return false

@@ -8,6 +8,11 @@ const LIT=Color("#ffc388")
 var text=""
 var binding=""
 var primary=false
+var unavailable=false:
+	set(value):
+		if unavailable==value: return
+		unavailable=value
+		queue_redraw()
 var reserved_width=0.
 var work_fraction=0.
 var working=false
@@ -46,7 +51,7 @@ func show_work(fraction: float,active: bool):
 	work_fraction=fraction; working=active; queue_redraw()
 
 func _draw():
-	paint(self,Vector2.ZERO,binding,text,primary or working)
+	paint(self,Vector2.ZERO,binding,text,primary or working,not unavailable)
 	if work_fraction<=0.: return
 	var span=reserved_width-4.
 	draw_rect(Rect2(2,42,span,3),Color("#ffffff30"))
@@ -80,9 +85,10 @@ static func paint(surface: CanvasItem,at: Vector2,key: String,verb,lit=true,enab
 
 static func paint_key(surface: CanvasItem,box: Rect2,key: String,tint: Color,lit: bool,enabled=true):
 	if pad_key(surface,box,key,tint if enabled else Ink.MUTED,lit and enabled): return
-	if enabled and lit: surface.draw_rect(box,tint)
-	else: surface.draw_rect(box,Color(Ink.MUTED,.78 if enabled else .42),false,1.)
-	var fg=Color("#1b1614") if lit and enabled else Ink.INK if enabled else Ink.MUTED
+	if not enabled: surface.draw_rect(box,Color("#989ba0"))
+	elif lit: surface.draw_rect(box,tint)
+	else: surface.draw_rect(box,Color(Ink.MUTED,.78),false,1.)
+	var fg=Color("#1b1614") if lit or not enabled else Ink.INK
 	if key in ["鼠标左键","左键"]:
 		var icon=preload("res://scripts/action_ui.gd").glyph(&"mouse_left")
 		surface.draw_texture_rect(icon,Rect2(box.position+Vector2(2,2),Vector2(28,28)),false,fg)

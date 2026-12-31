@@ -54,8 +54,7 @@ func reason(p) -> String:
 
 func hint(p) -> String:
 	if fence_hit(p).is_empty(): return ""
-	var why=reason(p)
-	return why if not why.is_empty() else "[ 空格 ] 攀过围墙  ·  体力 −%d"%int(COST)
+	return "[ 空格 ] 攀过围墙  体力 −%d"%int(COST)
 
 func input(event: InputEvent,p) -> bool:
 	if sessions.has(p.peer_id):

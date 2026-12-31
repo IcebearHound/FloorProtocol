@@ -310,6 +310,13 @@ func refresh():
 	var f=c.model.data.five_day
 	if f.event in ["D4-02","D4-04","D5-04"] and not guard().is_empty(): f.done.erase("cache"); f.items.bathroom_stock=false
 
+func deposit_blocked() -> bool:
+	if packing.active() or not str(c.get_meta("physical_pickup","")).is_empty(): return false
+	var p=c.game.local_player
+	var hand=p.inventory.equipped
+	if not (hand in GOODS or hand=="portable_power") or int(Physical.owned(c.public,p.peer_id).get(hand,0))<1: return false
+	return needs_connection(c.public.five_day) if hand=="portable_power" else amount(c.public)>=CAPACITY
+
 func hint() -> String:
 	if packing.active(): return ""
 	var pickup=str(c.get_meta("physical_pickup",""))
@@ -323,10 +330,9 @@ func hint() -> String:
 	if equipped>0:
 		if hand in GOODS:
 			var fit=mini(equipped,CAPACITY-amount(c.public))
-			if fit<=0: return options+" · 储备箱已满，先取出一些物资"
+			if fit<=0: return "[ E ] 存入"+GOODS[hand]+"    "+options
 			return "[ E ] 存入"+GOODS[hand]+" × %d    "%fit+options
 		if hand=="radio": return ("[ E ] 放回收音机" if c.public.five_day.world.reserve.radio_cell else "[ E ] 放置收音机并装电池")+"    "+options
-		if gear=="portable_power" and needs_connection(c.public.five_day): return options+" · 请去厨房接入备用线路"
 		if gear=="portable_power" and reconnects(c.public.five_day): return "[ E ] 放回便携电源，接回监控    "+options
 		if gear in gear_names(c.public): return "[ E ] 存入"+gear_names(c.public)[gear]+"    "+options
 	var task=w.interaction.primary("five_lower_stock")
@@ -334,9 +340,9 @@ func hint() -> String:
 		var ready=packing.available(self).size()
 		if ready>0: return "[ 按住 E ] 补入 %d 项    [ 左键 ] 开箱"%ready
 		var gap=first_gap(c.public,p.peer_id)
-		if not gap.is_empty(): return "[ 左键 ] 开箱    /    "+gap
+		if not gap.is_empty(): return options
 		return "[ E ] 封箱    "+options
-	return options+" · 存取物资"
+	return options
 
 func panel():
 	if c.actions.gathering: return

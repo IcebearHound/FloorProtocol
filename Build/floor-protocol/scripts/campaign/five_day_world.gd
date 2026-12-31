@@ -575,7 +575,7 @@ func _interaction_hint(key: String) -> String:
 	if key=="five_night_chicken" and Rules.bundle_lost(c.public.five_day): return "[ E ] 接手污染包裹"
 	if key=="five_night_window" and c.public.five_day.event=="D3-06" and c.public.five_day.done.has("rest"):
 		if night.at_window(c.public) or c.game.local_player.effective_flashlight(): return ""
-		return "[ E ] 凑近窗户  ·  也可以用手电照"
+		return "[ E ] 凑近窗户"
 	if key.begins_with("five_fuel_") and c.public.five_day.event=="D2-03":
 		if fuel.Shift.panel(key): return fuel.call_hint(key)
 		if key=="five_fuel_counter":
@@ -627,14 +627,13 @@ func _interaction_hint(key: String) -> String:
 				if f.done.has("correction"): return "盖板已锁好 · 留意脚下"
 				if f.branches.has("broadcast_choice"): return "盖板已锁好 · 去蓝牌处听更正" if f.correction_published else "盖板已锁好 · 在蓝牌处等通知"
 				return "[ E ] 打开盖板，去看站台"
-			if false_platform.can_close(): return "[ E ] 关好盖板 · 下楼请对准梯口"
+			if false_platform.can_close(): return "[ E ] 关好盖板"
 			var ladder=c.access.hint(underground.DESCENT,"沿梯道下行 · W / S 攀爬")
 			var back=false_platform.return_step() if Rules.refuge_goal(f)=="back" else {}
 			return ladder if back.is_empty() else str(back.title)+"\n"+ladder
 		if key=="five_wired_speaker":
 			var f=c.public.five_day
 			if not f.done.has("wire") and f.correction_published: return "[ E ] 补看有线通知"
-			if c.phone_power.level()<=0: return "[ E ] 听有线广播 · 手机没电，不能对照"
 			var paired=f.done.has("wire") and refuge_radio.Film.Media.matches(f.codes)
 			return "[ E ] 听有线广播  [ 左键 ] "+("对照录音" if paired else "白天通告")
 		if key=="pipe":
@@ -644,7 +643,7 @@ func _interaction_hint(key: String) -> String:
 			if refuge_radio.Band.can_wait(f):
 				var tuner=not refuge_radio.Band.can_watch(f)
 				return ("[ E ] 调台听人声" if tuner else "[ E ] 听待命记录")+"  [ 左键 ] 加速等待"
-			if refuge_radio.Band.open_line(f): return "[ E ] 核对频道 · 调台听人声"
+			if refuge_radio.Band.open_line(f): return "[ E ] 调台听人声"
 			return "[ E ] 核对收音机频道"
 	if key=="computer" and interaction.primary(key).get("id","")=="camera":
 		return c.actions.hints(key)+"  [ 左键 ] 运动物体识别"
@@ -746,12 +745,12 @@ func _interaction_hint(key: String) -> String:
 	var observation_hint=interaction.hint(key)
 	if not observation_hint.is_empty(): lines.push_front(observation_hint)
 	if key=="five_siege_window" and siege.available(): lines.append("[ 左键 ] 看窗外")
-	if key==underground.brace.KEY and underground.brace.available(c.public.five_day): lines.append("[ E ] 取横杆  ·  安装耗 1 组材料")
+	if key==underground.brace.KEY and underground.brace.available(c.public.five_day): lines.append("[ E ] 取横杆")
 	if key=="five_router" and interaction.primary(key).is_empty():
 		var repairing_connector=c.public.five_day.event=="D1-01" and c.public.five_day.world.get("repair_tool",{}).get("mode","")=="repairing"
 		if repairing_connector:
 			var cabinet_open=c.public.flags.get("cabinets",{}).get(repair_tool.CABINET,{}).get("open",false)
-			lines.append("[ E ] 关弱电柜门 · 关闭会暂停维修" if cabinet_open else "[ E ] 打开弱电柜门 · 打开后继续维修")
+			lines.append("[ E ] 关弱电柜门" if cabinet_open else "[ E ] 打开弱电柜门")
 		else: lines.append("[ E ] 关弱电柜门")
 	if key in ["five_fixed_alarm","pantry"]:
 		var offer=preparation.offer(key)
@@ -783,7 +782,7 @@ func door_hint(key: String) -> String:
 		return "[ 左键 ] 看猫眼" if c.near_peephole() else ""
 	# Native locks, obstructions, peepholes and window transfers own their keys.
 	var label=c.actions.hints(key)
-	if label.is_empty() or not label.begins_with("[ E ]") or c.door_pivot(key).get_meta("door_obstructed",false): return label
+	if not label.begins_with("[ E ]") or c.ExitGate.locked(c.public,key) or c.door_pivot(key).get_meta("door_obstructed",false): return label
 	var opened=c.public.flags.get(key+"_open",false)
 	var verb=("降下卷帘门" if opened else "升起卷帘门") if key=="garage_front" else ("关门" if opened else "开门")
 	label=label.replace("开关门",verb)
@@ -869,7 +868,7 @@ func input(event: InputEvent) -> bool:
 			else: tv.open_record()
 			return true
 		if code==MOUSE_BUTTON_LEFT and c.aim()=="five_lower_stock": c.open_panel("five_lower_stock"); return true
-		if code==MOUSE_BUTTON_LEFT and preparation.replace_cell(c.aim()): return true
+		if code==MOUSE_BUTTON_LEFT and preparation.press_cell(c.aim()): return true
 		if code==MOUSE_BUTTON_LEFT and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D4-02" and c.public.five_day.done.has("alarm"): c.request("five_well_aid","preview",""); return true
 		if c.aim()=="five_camera_console" and preparation.surveillance.available(c.aim()):
 			if code==MOUSE_BUTTON_LEFT and preparation.surveillance.installing() and preparation.surveillance.required().any(func(site):return not c.public.cameras.has(site)):
@@ -879,6 +878,9 @@ func input(event: InputEvent) -> bool:
 		if socket.begins_with("camera_") and preparation.surveillance.operate(socket,code): return true
 		if code==KEY_R and (c.aim() in ["spider_dock","spiderbot"] or (preparation.robot.at_shutter(c.aim()) and not c.public.five_day.done.has("lure") and c.public.flags.get("garage_front_open",false))):
 			if preparation.robot.link_ready(): c.request("spider","connect","")
+			elif preparation.robot.flat():
+				var outage=c.aim()=="spider_dock" and not c.phone_power.chargers_powered(c.public)
+				c.message("底座停电了，机器狗需要换电池。" if outage else "机器狗没电了。",2.5,"activity")
 			return true
 		if code==KEY_C and not night.saved_cameras.is_empty(): night.skip_view(); return true
 		if code==KEY_E and c.aim()=="five_night_chicken" and Rules.bundle_lost(c.public.five_day): c.request("five_night_cargo","pickup"); return true
@@ -1021,6 +1023,16 @@ func hold_request_value(key: String) -> String:
 	refresh_hold_attempt(key)
 	if hold_attempt.is_empty(): hold_attempt={"id":next_hold_attempt(),"live":false}
 	return value+"/"+str(hold_attempt.id)
+
+# One bottom notice per live attempt, not on aim or every progress tick.
+func explain_hold(data: Dictionary):
+	if not hold_attempt.get("live",false) or hold_attempt.task!=data.id or hold_attempt.event!=data.event: return
+	if data.status not in ["blocked","waiting"]: return
+	var why=data.get("status_text","同伴正在操作")
+	if data.status=="blocked" and not data.get("tip","").is_empty(): why=data.tip
+	if hold_attempt.get("explained","")==why: return
+	hold_attempt["explained"]=why
+	c.message(why,2.5,"activity")
 
 func receive_hold_feedback(text: String,kind: String) -> bool:
 	if not kind.begins_with("five_hold_feedback/"): return false
@@ -1462,8 +1474,8 @@ func world_guard(event: String,task: String,who: Dictionary) -> String:
 	return intrusion_reason if not intrusion_reason.is_empty() else preparation.guard(event,task,who)
 
 func door_intercept(id: int,key: String) -> bool:
-	if preload("res://scripts/campaign/house_exit_gate.gd").locked(c.model.data,key):
-		c.send_message(id,preload("res://scripts/campaign/house_exit_gate.gd").seal(c.model.data,key).hint); return true
+	if c.ExitGate.locked(c.model.data,key):
+		c.send_message(id,c.ExitGate.refusal(c.model.data,key),"unavailable"); return true
 	if enabled() and refuge.door_intercept(id,key): return true
 	if Rules.refuge_door_locked(c.model.data,key):
 		c.send_message(id,"卫生间内门已反锁。保持室内避险，通过收音机核对撤离安排。"); return true

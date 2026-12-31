@@ -269,7 +269,7 @@ func input(event: InputEvent) -> bool:
 
 func open(kind: String):
 	if kind=="archive" and c.phone_power.level()<=0:
-		c.message("手机没电，白天的录音暂时打不开。可以在蓝牌收音机旁等通知。")
+		c.message("手机没电了，无法播放录音。",2.5,"activity")
 		return
 	if kind=="splice":
 		if not ringing(c.public): return

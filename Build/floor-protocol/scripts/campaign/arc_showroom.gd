@@ -150,16 +150,15 @@ func _physics_process(delta):
 		if not is_equal_approx(yaw,advisor.rotation.y):
 			advisor.rotation.y=move_toward(advisor.rotation.y,yaw,delta*2.8)
 
-static func hint(chapter,key: String) -> String:
-	if not chapter.rides.ready(): return "弧光 4S 店  ·  暂停营业"
-	if key==Catalog.DESK: return "[ E ] 找"+Catalog.ADVISOR+"免费试驾或购车"
+static func hint(_chapter,key: String) -> String:
+	if key==Catalog.DESK: return "[ E ] 找"+Catalog.ADVISOR+"试驾或购车"
 	var sku=key.get_slice("_",2)
 	if not Catalog.PRICE.has(sku): return ""
-	return "[ E ] 看车  ·  "+Catalog.caption(sku)+"    首付 "+Catalog.money(Catalog.down(Catalog.cost(sku),12))
+	return "[ E ] 查看"+Catalog.title(sku)
 
 static func interact(chapter,key: String):
 	if not chapter.rides.ready():
-		chapter.message("今天暂停交车。"); return
+		chapter.message("今天暂停营业。",2.5,"activity"); return
 	var area=chapter.targets.get(key)
 	if not is_instance_valid(area) or not chapter.Reach.accessible(chapter.game.local_player,area): return
 	var hall=chapter.targets[Catalog.DESK].get_parent()

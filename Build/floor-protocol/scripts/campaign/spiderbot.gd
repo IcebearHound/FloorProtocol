@@ -278,6 +278,9 @@ func transact(id: int,value: String,station: String):
 		"dock":
 			if s.packed: release_carrier(id)
 			deploy(s,station)
+			if not c.phone_power.chargers_powered(c.model.data):
+				commit(id,"机器狗已部署。底座停电，无法充电。")
+				return
 			if c.five_day.enabled(): commit(id,""); return
 			commit(id,"手机「家庭」已接入机器狗。检修窗边和室外的继电器，再带回充电座上传报告，可得 ¥160 和维修材料。"); return
 		"connect":

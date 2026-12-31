@@ -13,12 +13,12 @@ var action_width=0.
 func bind(data: Dictionary):
 	stock=data
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
-	accessibility_name=stock.hint
+	accessibility_name=stock.title+" %d%%  "%stock.level+stock.hint
+	action_width=Key.width("左键",stock.verb)
 	if stock.cells>0:
-		action_width=Key.width("左键",stock.verb)
 		accessibility_name+="   换后 %d%%"%stock.goal
-	else: accessibility_name+="   随身没有电池"+("，储备箱还有" if stock.stored>0 else "")
-	custom_minimum_size=Vector2(204+action_width+(66 if stock.cells>0 else 144),56.)
+	else: accessibility_name+="   暂不可用"
+	custom_minimum_size=Vector2(208+action_width+(66 if stock.cells>0 else 0),56.)
 
 func _draw():
 	var tint=GREEN if stock.level>50 else HONEY if stock.level>20 else Color("ff8964")
@@ -34,12 +34,8 @@ func _draw():
 		elif stock.cells>0 and i*5<stock.goal: draw_line(pos+Vector2(1.,8.),pos+Vector2(6.,1.),GREEN,1.65,true)
 	draw_rect(Rect2(9,30,184,17),Color("90978e"),false,1.)
 	draw_rect(Rect2(193,35,3,7),Color("90978e"))
-	if stock.cells>0: Key.paint(self,Vector2(208,5),"左键",stock.verb)
+	Key.paint(self,Vector2(208,5),"左键",stock.verb,true,stock.cells>0)
+	if stock.cells<=0: return
 	var x=210.+action_width
-	draw_texture_rect(Art.field_texture("battery"),Rect2(x,10,36,36),false,Color.WHITE if stock.cells>0 else Color("a6aca9"))
-	if stock.cells>0:
-		draw_string(Ink.INDEX,Vector2(x+36,36),"×1",HORIZONTAL_ALIGNMENT_LEFT,-1,20,Ink.INK)
-	else:
-		draw_line(Vector2(x+1,43),Vector2(x+33,12),Color("ff8964"),2.,true)
-		var note="储备箱 ×%s"%stock.stored if stock.stored>0 else "没有备件"
-		draw_string(Ink.BODY,Vector2(x+41,35),note,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Ink.INK)
+	draw_texture_rect(Art.field_texture("battery"),Rect2(x,10,36,36),false)
+	draw_string(Ink.INDEX,Vector2(x+36,36),"×1",HORIZONTAL_ALIGNMENT_LEFT,-1,20,Ink.INK)

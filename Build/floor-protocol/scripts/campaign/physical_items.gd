@@ -823,12 +823,11 @@ static func hint(c) -> String:
 	if not legacy.is_empty():
 		if legacy[0]=="spider":
 			if legacy[1]=="dock":
-				return "[ E ] 放上充电座" if c.phone_power.chargers_powered(c.public) else "[ E ] 部署机器狗 · 底座断电"
+				return "[ E ] 放上充电座" if c.phone_power.chargers_powered(c.public) else "[ E ] 部署机器狗"
 			var prompt="[ E ] 收起机器狗"
 			if c.five_day.enabled():
-				if c.five_day.preparation.robot.link_ready(): prompt+="  [ R ] 接入镜头"
+				if c.five_day.preparation.robot.link_ready() or c.five_day.preparation.robot.flat(): prompt+="  [ R ] 接入镜头"
 				if c.five_day.preparation.can_swap_robot_cell(): prompt+="  [ 左键 ] 换电池 ×1"
-				elif c.public.spiderbot.battery<=0: prompt+=" · 需备用电池或有电的底座"
 			return prompt
 		if legacy[0]=="radio":
 			if c.presentation_aim()=="pipe" and c.five_day.enabled() and c.public.five_day.event in ["D5-05","D5-06","D5-07","E-01"]:
@@ -839,7 +838,7 @@ static func hint(c) -> String:
 					if c.public.five_day.event=="E-01": return "[ 左键 ] 重听广播   [ E ] 收起收音机"
 					return "[ E ] 收起收音机"
 			return "[ E ] 放下收音机" if legacy[1]=="place" else "[ E ] 拿起收音机"
-		return "[ E ] 领取 / 交接实体物品 · 递出前从背包选中拿出"
+		return "[ E ] 交接物品"
 	return ""
 static func legacy_action(c,station: String) -> Array:
 	var base=c.Layout.base_key(station)

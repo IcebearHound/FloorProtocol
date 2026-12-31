@@ -129,10 +129,11 @@ func route():
 	await capture_endpoint("tap-gain")
 	await advance_hud(130)
 	await aim(target); await advance_hud()
-	if not check(c.aim()==source and c.icon_hints.tap.get("state","")=="今日已取" and not c.prompt.text.contains("[") and c.actions.collect(source,true).is_empty(),"used dispenser has no drink or bottle key"): return
+	if not check(c.aim()==source and c.icon_hints.tap.get("state","")=="今日已取" and not c.icon_hints.tap.fill and not c.icon_hints.tap.drink and "今日已取" not in c.prompt.text and c.actions.collect(source,true).is_empty(),"both tap actions are unavailable; no reason on hover"): return
 	if not check(is_equal_approx(cooler.volume,float(portion-1)) and is_zero_approx(cooler.lever.rotation.x),"one dose gone from real jug and paddle comes back"): return
 	await capture_endpoint("tap-spent")
 	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await advance_hud()
+	if not check(c.notice.text=="今日已取","a second attempt explains the daily limit below the controls"): return
 	c.request("water_source","fill",source)
 	await advance_hud()
 	check(int(c.Nutrition.source(c.model.data,source).remaining)==portion-1 and int(Physical.owned(c.public,1).get("water",0))==personal and box.state()==original,"neither the key nor a stale request draws again")

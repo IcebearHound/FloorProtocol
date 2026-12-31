@@ -1,13 +1,12 @@
 extends HFlowContainer
-## Shortcut chips are display-only. Never abbreviate away a condition or a
-## second meaning (e.g. "反向操作 · 请让开门板滑动路径").
+## Display-only. Keep a blocked shortcut pressable; its owner explains why on input.
 const Prompt=preload("res://scripts/field_prompt.gd")
 const DoorKey=preload("res://scripts/campaign/door_keycap.gd")
 var leaf: Node3D
 var requested_open=false
 var leaf_id=0
 var door_chip: DoorKey
-var interlock={}
+var unavailable=""
 const FieldInfo=preload("res://scripts/campaign/field_context.gd")
 var source: Label
 var caption: Control
@@ -68,12 +67,8 @@ func inline_work(data: Dictionary) -> bool:
 				var verb=part.get_string(2).strip_edges()
 				source.text=source.text.replace(command+verb,command+str(data.title))
 				break
-	var note=""
-	match data.status:
-		"waiting": note=data.get("status_text","同伴正在操作")
-		"blocked": note=data.tip if not data.tip.is_empty() else data.get("status_text","暂时无法操作")
-		"pending": note=data.get("status_text","等待确认")
-		"active","idle","paused": note=data.get("status_text","")
+	if data.status in ["blocked","waiting"] or (data.kind=="push_route" and data.status in ["idle","paused"]): return true
+	var note=data.get("status_text","")
 	if not note.is_empty(): source.text+="\n"+note
 	return true
 
@@ -143,14 +138,11 @@ func append_status(fragment: String):
 	for line in fragment.split("\n",false):
 		var words=line.strip_edges().trim_suffix("·").strip_edges()
 		if words.is_empty(): continue
-		if not interlock.is_empty() and interlock.hint==words:
-			door_chip=DoorKey.new(); door_chip.seal(interlock); add_child(door_chip)
-			continue
 		var info=FieldInfo.new()
 		info.configure(words,size.x); add_child(info)
 
 func rattle():
-	if is_instance_valid(door_chip) and door_chip.motion in ["bolt","sealed"]: door_chip.rattle()
+	if is_instance_valid(door_chip) and door_chip.motion=="bolt": door_chip.rattle()
 
 # The fitted hand is the feedback for this toggle. Keep the controls live
 # underneath: releasing the grip or changing target restores them this frame.
@@ -207,9 +199,14 @@ func _process(_delta):
 	elif is_instance_valid(door_chip): door_chip.watch(leaf,requested_open)
 	if is_instance_valid(pair): pair.queue_redraw()
 	for chip in get_children():
-		if chip is Prompt and chip.binding.begins_with("按住 "):
+		if not chip is Prompt: continue
+		# Power and occupancy can change without changing the verb or rebuilding the row.
+		if chip.binding.begins_with("按住 "):
 			var linked=not work.is_empty() and chip.binding=="按住 "+str(work.key)
-			chip.show_work(float(work.progress) if linked else 0.,linked and work.status=="active")
+			chip.unavailable=linked and work.status in ["blocked","waiting"]
+			chip.show_work(float(work.get("progress",0.)) if linked else 0.,linked and work.status=="active")
+		else:
+			chip.unavailable=chip.binding==unavailable or (chip is DoorKey and chip.motion=="bolt")
 	if not is_notice: source.visible=false
 	visible=use_chips and (not is_notice or source.visible) and not (is_instance_valid(modal) and modal.visible) and not yields_to_contact()
 	if not visible: return

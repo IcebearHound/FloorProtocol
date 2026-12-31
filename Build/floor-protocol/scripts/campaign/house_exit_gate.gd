@@ -6,35 +6,32 @@ const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
 static func locked(data: Dictionary,key: String) -> bool:
 	return Rules.other_exit_locked(data,Layout.base_key(key))
 
-# The side exits share the morning interlock. Describe the unfinished
-# visit rather than advertising an opening command or a story flag.
-static func seal(data: Dictionary,key: String) -> Dictionary:
+# Explain the morning interlock only when someone tries this exit.
+static func refusal(data: Dictionary,key: String) -> String:
 	var door={"garden_door_left":"庭院门","garden_door_right":"庭院门","garage_front":"车库前门","garage_rear":"车库后门"}[Layout.base_key(key)]
-	var f=data.five_day
-	var why=pending_visit(f)
-	return {"door":door,"glyph":why[0],"reason":why[1],"hint":door+"已锁 · "+why[1]}
+	return door+"已锁。"+pending_visit(data.five_day)+"。"
 
-static func pending_visit(f: Dictionary) -> Array:
+static func pending_visit(f: Dictionary) -> String:
 	var done=f.done
 	match f.event:
 		"D1-01":
-			if not done.has("repair_sms"): return [&"phone","先用手机报修"]
-			if not done.has("admit"): return [&"inspect","先到正门核对维修单"]
-			if not done.has("network"): return [&"repair","先修好网络"]
-			return [&"exit","送客后关好正门"]
+			if not done.has("repair_sms"): return "先用手机报修"
+			if not done.has("admit"): return "先到正门核对维修单"
+			if not done.has("network"): return "先修好网络"
+			return "送客后关好正门"
 		"D2-01":
-			if done.has("open") and not done.has("escape"): return [&"warning","先甩开闯进来的人"]
-			if not done.has("receive"): return [&"inspect","到正门核对快递"]
-			if not done.has("entry_camera") or not done.has("side_camera"): return [&"repair","先装好屋外的监控"]
-			return [&"repair","先修补侧窗"]
+			if done.has("open") and not done.has("escape"): return "先甩开闯进来的人"
+			if not done.has("receive"): return "到正门核对快递"
+			if not done.has("entry_camera") or not done.has("side_camera"): return "先装好屋外的监控"
+			return "先修补侧窗"
 		"D3-01":
-			if done.has("place"): return [&"home","回屋关好正门"]
-			if done.has("donate"): return [&"give","把帆布放进绿箱"]
-			return [&"inspect","正门有人来取件"]
+			if done.has("place"): return "回屋关好正门"
+			if done.has("donate"): return "把帆布放进绿箱"
+			return "正门有人来取件"
 		"D4-01":
-			if done.has("open") and not done.has("escape"): return [&"warning","先甩开闯进来的人"]
-			if done.has("reject") or done.has("escape"): return [&"home","合上观察缝，等人离开"]
-	return [&"inspect","先确认正门来客的身份"]
+			if done.has("open") and not done.has("escape"): return "先甩开闯进来的人"
+			if done.has("reject") or done.has("escape"): return "合上观察缝，等人离开"
+	return "先确认正门来客的身份"
 
 static func update(c,key: String,pivot: Node3D,is_locked: bool):
 	if Layout.base_key(key) not in Rules.OTHER_EXITS: return

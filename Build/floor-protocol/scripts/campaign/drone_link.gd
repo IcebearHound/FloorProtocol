@@ -142,8 +142,7 @@ func hint(p) -> String:
 	if hit.is_empty(): return ""
 	if hit.cmd.begins_with("take:"): return "[ E ] 从无人机接过"+Catalog.title(hit.item)
 	if hit.cmd.begins_with("give:"): return "[ E ] 把"+Catalog.title(hit.item)+"装上无人机"
-	var verb="放上充电底座" if hit.cmd=="place" else "收回无人机"
-	return "[ E ] %s  ·  %d%%"%[verb,Power.percent(hit.unit.charge)]
+	return "[ E ] 放上充电底座" if hit.cmd=="place" else "[ E ] 收回无人机"
 
 func stow_payload(p,row: Dictionary,item: String) -> bool:
 	if row.load!="" or not c.game.ground.remove(p,{"item":item}): return false

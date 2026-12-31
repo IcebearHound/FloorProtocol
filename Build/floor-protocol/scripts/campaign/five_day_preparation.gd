@@ -85,9 +85,7 @@ func offer(key: String) -> Dictionary:
 	var spare=cells()
 	var title=("共用警报" if f.event=="D5-03" else "固定警报") if alarm else "监控备用"
 	var verb="换电池" if alarm else "补电"
-	var hint=title+"  %d%%"%level
-	if spare>0: hint+="  [ 左键 ] "+verb+" · 电池 ×1"
-	elif (alarm and Rules.Work.alarm_empty(f)) or (not alarm and charge<=0): hint+=" · 背包里没有备用电池"
+	var hint="[ 左键 ] "+verb
 	return {"hint":hint,"title":title,"level":level,"goal":100 if alarm else mini(100,level+50),
 		"verb":verb,"cells":spare,"stored":box_cells()}
 
@@ -103,6 +101,13 @@ func replace_cell(key: String) -> bool:
 	if int(offer(key).get("cells",0))<1: return false
 	if key=="pantry": c.request("five_backup","recharge","pantry")
 	else: c.request("five_lure" if c.public.five_day.event=="D4-04" else "five_well_aid","battery","")
+	return true
+
+func press_cell(key: String) -> bool:
+	if replace_cell(key): return true
+	var cell=offer(key)
+	if cell.is_empty(): return false
+	c.message("备用电池在储备箱里。" if cell.stored>0 else "没有备用电池。",2.5,"activity")
 	return true
 
 func setup(world):

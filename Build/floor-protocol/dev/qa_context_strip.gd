@@ -21,6 +21,20 @@ func run():
 	if not out.is_empty() and DisplayServer.get_name()!="headless":
 		RenderingServer.force_draw(false)
 		root.get_texture().get_image().save_png(out.path_join("shortcuts.png"))
+	label.text="[ E ] 打开一楼卫生间灯  [ 左键 ] 看猫眼"
+	strip.unavailable="E"
+	await process_frame; await process_frame
+	var light=strip.get_child(0)
+	check(light.unavailable and light.text=="打开一楼卫生间灯" and not strip.get_child(1).unavailable,"only the affected binding is grey")
+	strip.unavailable=""
+	await process_frame; await process_frame
+	check(light==strip.get_child(0) and not light.unavailable,"power returns without a new label or a new chip")
+	label.text="[ 按住 E ] 推车"
+	var hold={"source":"five_day","kind":"hold","key":"E","id":"cart","event":"D2-03","progress":0.,"status":"waiting","tip":"等同伴松手"}
+	check(strip.inline_work(hold) and label.text=="[ 按住 E ] 推车","a busy hold adds no extra line")
+	await process_frame; await process_frame
+	check(strip.get_child_count()==1 and strip.get_child(0).unavailable,"busy hold uses the same grey key")
+	strip.work={}
 	await doors(strip,label,chapter)
 	label.text="双手正忙\n[ E ] 放下纸箱\n沿楼梯下楼"
 	await process_frame; await process_frame
