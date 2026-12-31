@@ -59,7 +59,7 @@ static func passengers(g) -> Vector2i:
 	for p in g.players.values():
 		if p.captured: continue
 		count.y+=1
-		if aboard(g.state,p): count.x+=1
+		if aboard(g.state,p) and not g.network_session.waiting_for_play(p.peer_id): count.x+=1
 	return count
 
 static func close_age(s: Dictionary) -> float:

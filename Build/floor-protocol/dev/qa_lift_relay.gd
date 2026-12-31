@@ -44,6 +44,19 @@ func play_scene():
 	if not host:
 		if not await walk_line("guest crosses",Vector3(.48,0,21.05)): return
 	if not await wait_for(func():return game.director.Car.passengers(game)==Vector2i(1,2),"one inside and one outside",7.): return
+	if host:
+		var id=game.players.keys().filter(func(peer):return peer!=1)[0]
+		var passenger=game.players[id]
+		var link=game.network_session
+		if not await wait_for(func():return link.statuses.get(id,{}).get("state","加载中")!="加载中","accepted floor input releases the load indicator",4.): return
+		# The same saved pose can be restored before the first input. A
+		# stale but previously admitted packet is different from no packet.
+		var accepted=passenger.last_packet
+		passenger.last_packet=0.
+		check(accepted>0. and link.waiting_for_play(id) and game.director.Car.passengers(game)==Vector2i(0,2),"an unconfirmed restored pose cannot fill the car")
+		passenger.last_packet=.001
+		check(not link.waiting_for_play(id) and game.director.Car.passengers(game)==Vector2i(1,2),"an idle passenger keeps their place")
+		passenger.last_packet=accepted
 	var until=game.state.elapsed+3.1
 	if not await wait_for(func():return game.state.elapsed>=until,"wait more than one closure",8.): return
 	if not check(not game.subway.active() and not game.state.has("lift_full_at") and game.director.lift_step(p)==("enter" if host else "gather"),"one in the lobby keeps doors open"): return

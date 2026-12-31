@@ -339,8 +339,19 @@ func outside_lift() -> int:
 		return n.y-n.x
 	var missing=0
 	for ally in game.players.values():
-		if not ally.captured and (ally.downed or game.world.layout.at(ally.position).id!="elevator"): missing+=1
+		if ally.captured: continue
+		# A new shift starts in this very lobby. An unconfirmed spawn or
+		# an execution awaiting its downed tick is not a standing arrival.
+		if ally.downed or ally.death_until>0. or ally.hidden or game.network_session.waiting_for_play(ally.peer_id) or game.world.layout.at(ally.position).id!="elevator":
+			missing+=1
 	return missing
+
+func assembly_hint() -> String:
+	for ally in game.players.values():
+		if ally.captured: continue
+		if ally.downed or ally.death_until>0.: return "先救回同伴，再核验撤离"
+		if game.network_session.waiting_for_play(ally.peer_id): return "等待同伴进入夜班"
+	return "还有 %d 人未到电梯"%outside_lift()
 
 func lift_step(p) -> String:
 	var s=game.state

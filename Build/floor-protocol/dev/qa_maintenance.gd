@@ -342,9 +342,21 @@ func drill():
 		guide.refresh()
 		if not check(guide.selected==key,"next "+key+" observed "+guide.selected): return
 		if not reach(key): return
+		if key=="campaign_service":
+			game.roster[975]=game.roster[1].duplicate()
+			game.connection_tokens[975]="restoring-to-service-room"
+			game._spawn_player(975)
+			var guest=game.players[975]
+			guest.position=p.position
+			guest.last_safe=p.position; guest.target_pos=p.position
 		floor_test.held(key,5.1)
 		if key=="campaign_service" and p.station_latched and game.state.get("section_file",{}).has("last_call"):
 			if not check(not game.subway.active() and p.hold_progress==0,"first knock interrupts departure"): return
+			game._accept_input(p.peer_id,{"pos":p.position,"yaw":p.yaw,"pitch":p.pitch,"hold":false,"target":key})
+			floor_test.held(key,5.1)
+		if key=="campaign_service":
+			if not check(not game.subway.active() and game.state.campaign_route=="elevator" and game.network_session.waiting_for_play(975),"a restored pose in the phone room is not consent to leave during loading"): return
+			game._peer_disconnected(975)
 			game._accept_input(p.peer_id,{"pos":p.position,"yaw":p.yaw,"pitch":p.pitch,"hold":false,"target":key})
 			floor_test.held(key,5.1)
 		if key=="campaign_manifest":

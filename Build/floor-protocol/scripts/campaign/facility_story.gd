@@ -125,6 +125,9 @@ func hold(p,key: String,delta: float) -> bool:
 	elif key=="campaign_service":
 		if not route_ready(): game.notify_player(p.peer_id,"维护路线需要：恢复主配电、完成泵房隔离与泄压并重启旁路、在 B1 的 02 复核窗核对转运名单。",8); return true
 		for ally in game.players.values():
+			if game.network_session.waiting_for_play(ally.peer_id):
+				game.notify_player(p.peer_id,"等同伴进入设施后，再呼叫接应。",4)
+				return true
 			if ally.captured or ally.downed or ally.hidden or ally.death_until>game.state.elapsed or Passage.lane(game.state,ally)>=0 or game.world.layout.at(ally.position).id!="fallback":
 				game.notify_player(p.peer_id,"接应已核实。请救回同伴，全员到 B3 备用出口的红电话旁集合。",6); return true
 		game.state.campaign_route="maintenance"; chapter.model.data.route="maintenance"

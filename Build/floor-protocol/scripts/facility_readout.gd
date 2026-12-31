@@ -143,7 +143,7 @@ static func aim(h,key: String):
 				"off": stamp(h,"先恢复主配电",DIM)
 				"orders": stamp(h,"查看值班簿，完成剩余工作",DIM)
 				"wait": stamp(h,"电梯上行中 · 还需 %d 秒"%ceili(s.elevator_ready_at-s.elapsed),DIM)
-				"gather": stamp(h,"还有 %d 人未到电梯"%g.director.outside_lift(),DIM)
+				"gather": stamp(h,g.director.assembly_hint(),DIM)
 		return
 	if key=="security": Prompt.aim(h.canvas,"E","接入监控"); return
 	var title=str(g.world.targets[key].title).replace(" · 按住 E "," · ").replace(" · 长按 E "," · ").replace(" · E "," · ")

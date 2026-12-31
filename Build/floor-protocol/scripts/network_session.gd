@@ -162,6 +162,15 @@ static func quality(rtt: int,loss: float) -> String:
 	if rtt>120 or loss>2: return "延迟较高"
 	return "良好"
 
+# Residential arrivals have a reliable ready barrier. On the floor, the
+# first accepted pose is the acknowledgement of this particular spawn.
+# An idle guest stays admitted; the packet's age is not a second timeout.
+func waiting_for_play(id: int) -> bool:
+	if id==1 or game.phase!="playing": return false
+	if not game.authority: return statuses.get(id,{}).get("state")=="加载中"
+	if game.campaign.active: return not game.campaign.ready_peers.has(id)
+	return game.connection_tokens.has(id) and (not game.players.has(id) or game.players[id].last_packet<=0.)
+
 func refresh():
 	if not game.authority: return
 	var next={}
@@ -174,7 +183,7 @@ func refresh():
 				rtt=maxi(0,int(peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)))
 				loss=clampf(float(peer.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS))*100.0/65536.0,0,100)
 				state=quality(rtt,loss)
-				if game.campaign.enabled and not game.campaign.ready_peers.has(id): state="加载中"
+				if waiting_for_play(id): state="加载中"
 			next[id]={"rtt":rtt,"loss":snappedf(loss,.1),"state":state}
 		else: next[id]={"rtt":rtt,"loss":loss,"state":state}
 		if game.phase=="lobby": next[id].checked=checked.get(id,false)

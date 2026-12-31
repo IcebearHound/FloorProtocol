@@ -446,6 +446,21 @@ func objectives():
 		s.elapsed=s.elevator_ready_at+.1
 		game.director.on_hold(p,"exit",.1)
 		check(game.phase=="playing" and is_equal_approx(p.hold_progress,.1),"arrival_requires_fresh_verification")
+		game.roster[975]=game.roster[1].duplicate()
+		game.connection_tokens[975]="pending-arrival"
+		game._spawn_player(975)
+		var arrival=game.players[975]
+		game.director.on_hold(p,"exit",.4)
+		check(game.world.layout.at(arrival.position).id=="elevator" and game.director.lift_step(p)=="gather" and p.hold_progress==0.,"pending_spawn_in_lobby_interrupts_verification")
+		arrival.last_packet=.001
+		check(game.director.lift_step(p)=="depart","admitted_idle_employee_still_counts")
+		arrival.death_until=s.elapsed+game.monsters.Timeline.DURATION
+		game.director.on_hold(p,"exit",1.9)
+		check(p.hold_progress==0. and game.director.outside_lift()==1,"execution_inside_lobby_blocks_departure_before_downed_tick")
+		arrival.death_until=0.; arrival.downed=true; arrival.rescue_left=0.
+		check(game.director.lift_step(p)=="gather","fallen_observer_still_needs_rescue")
+		game._peer_disconnected(975)
+		check(game.director.lift_step(p)=="depart","departure_recounts_after_disconnect")
 		game.director.on_hold(p,"exit",2.)
 	check(game.phase=="result" and s.result=="success" and not game.subway.active(),"standalone_shift_ends_at_elevator")
 
