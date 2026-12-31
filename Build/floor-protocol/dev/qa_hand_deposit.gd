@@ -111,6 +111,15 @@ func road_snapshot(host):
 		return
 	var resumed=reader.data.five_day
 	check(resumed.event=="D2-03" and resumed.world.fuel.road.witnesses==[1,2048] and not resumed.done.has("empty"),"only the original observers have seen the traffic; resume before the clerk calls")
+	reader.tv_lamps=[1]
+	reader.watch_link={"event":"D2-03","posts":{"1":"entry"}}
+	check(reader.restore_checkpoint() and reader.tv_lamps.is_empty() and reader.watch_link.is_empty(),"retry clears connection-only lamps and camera seats")
+	check(reader.data.supplies.get("flashlight",0)==1,"same legacy torch rule applies to the older second-day checkpoint")
+	reader.data.checkpoint.supplies.flashlight=0
+	check(reader.restore_checkpoint() and reader.data.supplies.flashlight==0,"a recorded empty stack is not a missing legacy field")
+	reader.tv_lamps=[1]
+	check(reader.load_game(slot) and reader.tv_lamps.is_empty(),"loading another snapshot also ends the old TV session")
+	resumed=reader.data.five_day
 	for bad in [0,-1,1.5,2147483648,"2",null]:
 		resumed.world.fuel.road.witnesses=[bad]
 		check(not reader.valid(reader.data),"invalid witness still refused: "+str(bad))

@@ -17,6 +17,19 @@ static func lesson(c) -> String:
 		"D5-03": return "井口的动静会招来访客。先让警报在别处响起来。"
 	return "听见近处吸气就侧身让开。绕过墙角，再蹲下放轻脚步。"
 
+static func refused(c,reason: String):
+	var note=c.panel_body.find_child("CheckpointUnavailable",true,false)
+	if not is_instance_valid(note):
+		c.message(reason)
+		return
+	note.text=reason+"按 Esc 返回值班室，原存档不变。"
+	note.show()
+	c.game.sound.ui("error")
+
+static func can_leave(c) -> bool:
+	var note=c.panel_body.find_child("CheckpointUnavailable",true,false)
+	return is_instance_valid(note) and note.is_visible_in_tree()
+
 static func show_in(c):
 	var story=Rules.active(c.public)
 	var extent=c.panel.get_parent().size
@@ -77,6 +90,8 @@ static func show_in(c):
 		var h=c.five_day.hatch_struggle
 		if is_instance_valid(h.fittings): h.fittings.break_free(h)
 	var checkpoint=c.model.data.get("checkpoint",{}) if c.game.authority else {}
+	if not checkpoint is Dictionary or not checkpoint.get("five_day") is Dictionary or not checkpoint.five_day.get("done") is Dictionary or not checkpoint.five_day.get("branches") is Dictionary:
+		checkpoint={}
 	var retry_at=checkpoint.get("five_day",{})
 	if story and c.public.five_day.event=="D4-01" and c.vitals.last_contact.begins_with("group_") and retry_at.get("event")=="D4-01" and not retry_at.branches.has("visitors"):
 		stack.add_child(preload("res://scripts/campaign/porch_lesson.gd").new(retry_at.done))
@@ -96,6 +111,10 @@ static func show_in(c):
 		film.install(c.game.hud,c.panel.get_parent(),ticket,[inset])
 		film.chapter_lease(c.panel,inset)
 	if not c.game.authority: return
+	var unavailable=c.label("",19)
+	unavailable.name="CheckpointUnavailable"
+	unavailable.hide()
+	stack.add_child(unavailable)
 	var action="从检查点重试"
 	if Rules.active(checkpoint):
 		action="重试　"+Rules.field_title(checkpoint)

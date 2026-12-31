@@ -53,6 +53,32 @@ func repair_passage():
 	c.door_action(1,"home_door")
 	await motion(120)
 	check(f.event=="D1-02" and w.interaction.closed("home_door"),"closing after departure unlocks the parcel errand")
+func rejected_retry():
+	var view=preload("res://scripts/campaign/checkpoint_view.gd")
+	var epoch=c.session_clock_epoch
+	var stored=FileAccess.get_file_as_bytes(c.model.save_path)
+	var good=c.model.data.duplicate(false)
+	good.erase("checkpoint")
+	var partial=good.duplicate(false)
+	partial.erase("supplies")
+	var foreign=good.duplicate(false)
+	foreign.seed+=1
+	c.failure=true
+	for bad in [null,{},partial,foreign,{"five_day":"damaged"}]:
+		if bad==null: c.model.data.erase("checkpoint")
+		else: c.model.data.checkpoint=bad
+		c.open_panel("failure")
+		var untouched=c.model.data.duplicate(true)
+		check(not view.can_leave(c),"normal failure does not offer a premature exit")
+		c.request("retry")
+		var note=c.panel_body.find_child("CheckpointUnavailable",true,false)
+		check(c.failure and c.session_clock_epoch==epoch and untouched==c.model.data,"a rejected checkpoint never reboots or replaces the live inventory")
+		check(view.can_leave(c) and not c.model.error.is_empty() and c.model.error in note.text and "Esc" in note.text,"missing or invalid retry reports its cause above the failure screen")
+	check(stored==FileAccess.get_file_as_bytes(c.model.save_path),"failed retries preserve the valid save")
+	c.model.data.checkpoint=good
+	c.request("retry")
+	check(not c.failure and c.session_clock_epoch>epoch and c.model.data.five_day.done.has("store") and c.model.data.supplies.flashlight==1,"a valid retry still rebinds the restored world and inventory")
+
 func run():
 	output=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if output.is_empty(): output="res://qa"
@@ -106,6 +132,7 @@ func run():
 	check(f.event=="D1-05" and not f.done.has("rest"),"scene proof leaves first-day rest and progression uncompleted")
 	await reload_state("D1 physical home return")
 	check(c.model.data.five_day.done.has("store") and w.interaction.closed("home_door") and int(c.model.data.supplies.get("flashlight",0))==1,"disk restore retains return completion, flashlight and closed front leaf")
+	rejected_retry()
 	FileAccess.open(output.path_join("persistence-home-return.json"),FileAccess.WRITE).store_string(JSON.stringify({"scope":"D1 repair and shop fixtures; real worker passage, ordinary E, authoritative all-inside/inventory guards, actual leaf animation and disk restore; not first-day playthrough","checks":checks,"failures":failures},"\t"))
 	print("STORY_HOME_RETURN checks=",checks.size()," failures=",failures.size())
 	c.stop(); game.queue_free(); await frames(); quit(0 if failures.is_empty() else 1)

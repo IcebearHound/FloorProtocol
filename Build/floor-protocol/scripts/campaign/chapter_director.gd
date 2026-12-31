@@ -1568,7 +1568,9 @@ func perform(id: int,action: String,value: String,station: String):
 		elif action=="answer_echo": vitals.answer(id,int(value),int(station))
 		else: vitals.request(id,int(value),action=="offer_echo",int(station))
 		return
-	load("res://scripts/campaign/physical_items.gd").reconcile(self,id)
+	# A refused retry has no inventory effects. A successful boot binds the
+	# restored ledger, not the one from the failed attempt.
+	if action!="retry": load("res://scripts/campaign/physical_items.gd").reconcile(self,id)
 	var physical=load("res://scripts/campaign/physical_items.gd")
 	if game.authority and active and game.players.has(id):
 		var reason=physical.legacy_guard(self,id,action,value,station)
@@ -1589,6 +1591,7 @@ func perform(id: int,action: String,value: String,station: String):
 	var personal=game.authority and enabled and game.players.has(id) and member_tokens.has(id) and action not in ["retry","save","menu","pause_vote"]
 	if personal: model.begin_wallet(str(member_tokens[id]))
 	_perform_action(id,action,value,station)
+	if action=="retry" and failure: return
 	if game.authority and active: physical.legacy_effect(self,id,physical_before)
 	load("res://scripts/campaign/physical_items.gd").reconcile(self,id)
 	if personal:
@@ -1728,8 +1731,10 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	if action=="retry":
 		if not failure or id!=1: return
 		var well_retry=model.data.get("five_day",{}).get("event","") in ["D3-04","D5-03","D5-05","D5-06"]
+		if not model.restore_checkpoint():
+			preload("res://scripts/campaign/checkpoint_view.gd").refused(self,model.error)
+			return
 		if well_retry: ready_peers.clear()
-		model.restore_checkpoint()
 		vitals.recover_downed_on_retry()
 		preload("res://scripts/campaign/physical_items.gd").reclaim_story_items(self)
 		# Ordinary retries keep the existing player nodes. Rewind their hands
@@ -2146,6 +2151,9 @@ func dispatch_input(event: InputEvent) -> bool:
 	if failure:
 		if not panel.visible or modal_key!="failure": open_panel("failure")
 		elif panel.get_parent().has_node("LostDeparture") and panel.get_parent().get_node("LostDeparture").playing: return true
+		elif game.authority and event.is_action_pressed("pause") and preload("res://scripts/campaign/checkpoint_view.gd").can_leave(self):
+			game.return_menu()
+			return true
 		elif event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_R and panel.get_parent().has_node("LostDeparture"):
 			panel.get_parent().get_node("LostDeparture").play()
 		elif game.authority and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_KP_ENTER]:

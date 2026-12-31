@@ -496,21 +496,43 @@ func can_recover_facility_entry(host_token: String) -> bool:
 	playable["checkpoint"]={}
 	return valid(playable)
 
-func restore_checkpoint():
+func restore_checkpoint() -> bool:
 	finish_hand()
-	if data.get("checkpoint",{}).is_empty(): return
-	var snapshot=data.checkpoint
-	if snapshot.get("stage","") not in STAGES or not FiveDay.valid(snapshot.get("five_day",{})): return
-	if not Replacement.valid(snapshot): return
+	var snapshot=data.get("checkpoint")
+	error="没有可用的重试检查点。"
+	if not snapshot is Dictionary or snapshot.is_empty(): return false
+	error="检查点损坏或不属于本次战役。"
+	if data.get("stage")=="home":
+		if snapshot.get("stage")!="home" or snapshot.get("seed")!=data.get("seed"): return false
+		# A checkpoint deliberately omits its parent. Validate it as a complete
+		# playable chapter before replacing any live state or resetting peers.
+		var candidate=snapshot.duplicate(false)
+		candidate.checkpoint={}
+		if not valid(candidate):
+			var parsed=_decode(JSON.stringify(candidate,"",true,true).to_utf8_buffer())
+			if parsed.is_empty(): return false
+			snapshot=normalize_json(parsed)
+		if snapshot.five_day.failed: return false
+	elif snapshot.get("stage","") not in STAGES or not FiveDay.valid(snapshot.get("five_day",{})) or not Replacement.valid(snapshot):
+		return false
 	# A retry rewinds the errand and health, not a crossing already seen.
 	# Keep the checkpoint's own outcome if it was taken after the encounter.
 	var day=data.get("five_day",{})
 	var passed=day.get("event","")=="D4-02" and preload("res://scripts/campaign/walking_wake.gd").spent(day)
 	data=snapshot.duplicate(true)
+	tv_lamps=[]
+	watch_link={}
+	if data.stage=="home": _restore_legacy_torch()
 	if passed and data.five_day.event=="D4-02" and data.five_day.has("world") and data.five_day.world.get("procession",{}).is_empty():
 		data.five_day.world.procession={"seen":1,"claimed":false}
 	data.outcome=""
 	_checkpoint()
+	error=""
+	return true
+
+func _restore_legacy_torch():
+	# Later-day saves retain their previous torch as an owned inventory item.
+	if int(data.day)>1 and not data.supplies.has("flashlight"): data.supplies["flashlight"]=1
 
 # Only rotate a known-good primary. If the loader recovered a damaged file
 # from .bak, the first autosave must not copy the damaged one over the rescue.
@@ -655,9 +677,9 @@ func load_game(path: String="") -> bool:
 		if not loaded_backup: _written_primary=bytes
 		error=""
 		data=snapshot
+		tv_lamps=[]
 		watch_link={}
-		# Later-day saves retain their previous torch as an owned inventory item.
-		if int(data.day)>1 and not data.supplies.has("flashlight"): data.supplies["flashlight"]=1
+		_restore_legacy_torch()
 		return true
 	error="没有可用的战役存档，或存档版本不兼容。"; return false
 
