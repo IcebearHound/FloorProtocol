@@ -16,6 +16,7 @@ var steps=0
 var qa_timing="accelerated"
 var native_route_scheduler=false
 var alley_return={}
+var updraft_checked=false
 var native_scheduler_start={}
 var case_trace_rows=[]
 var case_trace_mode=""
@@ -336,15 +337,54 @@ func watch_advert() -> bool:
 		await step()
 	return check(not p.advert.active and not c.failure and not p.downed,"sighting returns control: "+str(panel))
 
+func observe_updraft(front: Dictionary,trace: Dictionary):
+	# Native physics keeps running while capture_endpoint encodes the image.
+	# Measure the hit on the contact frame, before passive recovery resumes.
+	var lifting=not p.wind_lift.is_empty()
+	if front.gust==0: trace.crouched=p.crouching
+	if lifting:
+		if not trace.lifting: trace.lifts+=1
+		if front.gust==1 and not p.grounded and p.restrained():
+			var height=p.position.y-p.wind_lift.foot.y
+			trace.peak=maxf(trace.peak,height)
+			if height>0. and height<trace.peak*.8: trace.falling=true
+	if trace.impact.is_empty() and p.peer_id in front.taken:
+		trace.impact={"time":front.t,"gust":front.gust,"before":trace.hp,"after":p.health,
+			"contact":trace.lifting and p.grounded and not p.restrained(),"hurt":p.hurt_until>trace.hurt_until}
+	elif p.health<trace.hp or p.hurt_until>trace.hurt_until:
+		trace.other_hits+=1
+	trace.lifting=lifting; trace.hp=p.health; trace.hurt_until=p.hurt_until
+
+func check_updraft(front: Dictionary,trace: Dictionary) -> bool:
+	var hit=trace.impact
+	print("CONTINUOUS_UPDRAFT ",trace," gusts=",front.gust," taken=",front.taken)
+	if not check(trace.crouched and trace.peak>.04 and trace.falling,"crouch before the first gust, then physically rise and fall"): return false
+	if not check(not hit.is_empty() and hit.gust==1 and hit.contact and hit.hurt
+		and hit.before>=1. and hit.after==maxf(1.,hit.before-11.),
+		"first street landing restores control and costs exactly min(11, HP - 1)"): return false
+	if not check(front.gust==3 and front.taken==[p.peer_id] and trace.lifts==1 and trace.other_hits==0,
+		"three gusts, one lift, no early or repeat damage"): return false
+	return check(p.grounded and not p.restrained() and not p.downed and not p.crouching
+		and c.model.data.five_day.world.get("updraft","")=="taken" and c.model.data.evidence.has("five_rain_backwards"),
+		"releasing crouch restores standing control and the landing is recorded")
+
 func yield_the_road() -> bool:
-	# Answer the public warnings with normal controls. Don't confuse a
-	# deliberate halt in the road with a stalled navigation waypoint.
+	# Stop steering for both hazards. Unlike the crossing, crouching in
+	# reversed rain cannot prevent the first gust from lifting the player.
 	Input.action_release("forward"); Input.action_release("sprint")
 	var air=c.five_day.air
 	var hp=p.health
-	var rain=not air.weather(c).is_empty()
+	var front=air.weather(c)
+	var rain=not front.is_empty()
 	var number=air.procession(c).get("n",0)
-	if rain: Input.action_press("crouch")
+	var trace={}
+	var observe: Callable
+	if rain:
+		trace={"crouched":false,"lifting":false,"lifts":0,"peak":0.,"falling":false,
+			"hp":hp,"hurt_until":p.hurt_until,"impact":{},"other_hits":0}
+		observe=observe_updraft.bind(front,trace)
+		physics_frame.connect(observe)
+		Input.action_press("crouch")
 	for i in 1120:
 		if air.weather(c).is_empty() and air.procession(c).is_empty(): break
 		if i==116 and (rain or number==1):
@@ -352,8 +392,12 @@ func yield_the_road() -> bool:
 		await step()
 	if rain: Input.action_release("crouch")
 	await step(3)
+	if rain: physics_frame.disconnect(observe)
 	if not check(air.weather(c).is_empty() and air.procession(c).is_empty(),"the weather or crossing clears on the campaign clock"): return false
-	return check(not p.restrained() and p.health>=hp,"crouch under the storm or let group %d pass on foot"%number)
+	if rain:
+		updraft_checked=check_updraft(front,trace)
+		return updraft_checked
+	return check(not p.restrained() and p.health>=hp,"let group %d pass on foot without injury"%number)
 
 func walk(label: String,to: Vector3) -> bool:
 	if not await acknowledge_items(): return false
@@ -2470,12 +2514,15 @@ func hospital_route():
 		if not check(c.public.five_day.event=="D3-02","actual hospital callback and canvas handover start hospital supply story"): return
 		if not await boundary_checkpoint("D3-02"): return
 		if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D3-02": return
+	# A save after landing must not replay the storm. A fresh walk must see it.
+	var rain_due=not c.model.data.five_day.world.has("updraft")
 	if not await drink_water(): return
 	for task in ["cargo","trolley","lane","label","wheelchair","door","extension","visit_note","visit_line","kit"]:
 		if c.public.five_day.done.has(task): continue
 		if task in ["visit_note","visit_line"] and c.five_day.Rules.prior_lesson(c.public.five_day): continue
 		if task=="kit" and not await Survival.hospital_fill(self): return
 		if not await physical(task): return
+		if task=="cargo" and rain_due and not check(updraft_checked,"the walk to the community crate includes the full storm"): return
 	if not check(c.public.five_day.event=="D3-03","actual supply trolley, wheelchair, isolation, family visit and bag handoff finish the hospital without a required lesson"): return
 	if not await boundary_checkpoint("D3-03"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")!="D3-03": await third_day_route()
