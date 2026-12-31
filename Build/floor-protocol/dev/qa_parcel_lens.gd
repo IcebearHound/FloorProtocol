@@ -49,4 +49,16 @@ func visitor(id: String) -> bool:
 				if not check(view.fov<55 and center.y<.55 and slip.text==("速冻披萨" if id=="label" else c.public.five_day.codes.order),"zoom reads the original clue"): return false
 				key(KEY_SHIFT,false)
 	if not await super.visitor(id): return false
+	if id=="label":
+		var reply=preload("res://scripts/campaign/five_day_story_feedback.gd").SPOKEN["D2-01/carton"][0][1]
+		if not check(not c.public.dialogue_log.any(func(row): return row.text==reply),"merely reading the label does not ask about the box"): return false
+		for frame in 900:
+			if not c.dialogue_audio.door_busy(): break
+			await step()
+		await step(3)
+		var picker=c.actions.textbox.choices
+		if not check(picker.rows.size()==2 and picker.rows[0].text.contains("披萨") and c.actions.lens.phone,"ask about the pizza or call the station directly"): return false
+		key(KEY_E); key(KEY_E,false); await step(4)
+		var log=c.public.dialogue_log
+		if not check(log[-2].get("voice_source")=="player" and log[-1].text==reply and not c.public.five_day.done.has("station"),"the borrowed-box excuse follows the question, never certifies delivery"): return false
 	return check(c.actions.lens.visible and not c.actions.textbox.choices.scroll.visible,"live lens owns visitor controls: "+id)

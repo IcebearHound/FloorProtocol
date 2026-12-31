@@ -15,6 +15,8 @@ const RUSH="five_express_box"
 # v1 orders retain their original unit prices, including equipment refunds.
 const LEGACY={"water":2,"food":2,"bread":3,"battery":2,"parts":2,"aid":2,"camera":3,"powerbank":8,"spiderbot":12}
 const ACTOR="optional_courier"
+const REFUSAL="这件我不收。"
+const Feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
 const PICKUP="five_extra_pickup"
 const PACKAGE="five_extra_package"
 const WAIT_SECONDS=18.0
@@ -239,6 +241,7 @@ static func valid(value: Variant) -> bool:
 		if row.has("station_examined") and not row.station_examined is bool: return false
 	var visit=value.visit
 	if not visit.is_empty():
+		if not visit.get("asked",false) is bool: return false
 		if not integer(visit.get("order"),1,100000) or visit.order not in seen or not visit.get("mimic") is bool: return false
 		if not visit.get("examined") is bool or not visit.get("checked") is bool or not visit.get("event") is String or visit.event not in WINDOWS: return false
 	return true
@@ -351,6 +354,12 @@ func observe(delta: float) -> bool:
 				s.visit.examined=true; s.visit["observed"]=clue(d); c.model.fact("extra_waybill_"+str(row.id)+"_"+str(row.attempts),"现场面单",str(s.visit.observed)); changed=true
 		else: observed.erase(source)
 	return changed
+static func question(visit: Dictionary) -> String:
+	return "怎么是披萨？" if visit.get("box","")=="旧食品保温箱" else "面单朝上吗？"
+
+static func question_id(row: Dictionary) -> String:
+	return "ask:%d:%d"%[int(row.id),int(row.attempts)]
+
 func request(id: int,value: String,station: String):
 	var d=c.model.data; var s=state(d); var verb=value.get_slice(":",0); var argument=value.get_slice(":",1); var response=""; var title="预约包裹"
 	if verb in ["add","remove","checkout","express","dispatch","cancel","callback"] and not phone_allowed(id): c.send_message(id,"请用有电且联网的随身手机联系原站点。"); return
@@ -376,7 +385,7 @@ func request(id: int,value: String,station: String):
 		if waiting.is_empty() or int(waiting[0].id)!=int(row.id) or not row.get("station_examined",false): c.send_message(id,"先看清柜台上这只箱子的面单。"); return
 		title="自提 · "+str(row.number)
 		response=claim(c.model,row)
-	elif verb in ["examine","reject","admit","callback","door_claim"]:
+	elif verb in ["ask","examine","reject","admit","callback","door_claim"]:
 		if s.visit.is_empty(): c.send_message(id,"当前没有额外预约来访。"); return
 		var visit=s.visit; var row=order(d,int(visit.order)); var actor=d.five_day.world.actors.get(ACTOR,{})
 		var retained=not visit.mimic and row.status=="door" and actor.get("phase","") in ["waiting","leaving","left"]
@@ -387,6 +396,15 @@ func request(id: int,value: String,station: String):
 		if actor.get("phase","") not in ["waiting","backing","leaving","left"]: c.send_message(id,"来人还在路上或危险尚未隔断，请先保持距离。"); return
 		match verb:
 			"examine": return # Only real sight or the native Q optical session records the waybill.
+			"ask":
+				if station!="visitor" or value!=question_id(row) or not visit.examined or visit.get("asked",false): return
+				if actor.phase!="waiting" or row.status not in ["reserved","door"]: return
+				visit.asked=true
+				var answer=Feedback.SPOKEN["D2-01/carton" if visit.mimic else "D2-01/delivery_spoken"][0]
+				c.model.record_dialogue("玩家",question(visit),id,station,"player","operator")
+				c.model.record_dialogue("快递员",answer[1],id,station,"actor",ACTOR)
+				w.commit()
+				return
 			"callback":
 				visit.checked=true
 				response="这单还在我手边。没派人去啊。" if visit.mimic else "派出去了。灰纸箱，写着 House，单号 "+row.number+"。"
@@ -415,6 +433,7 @@ func request(id: int,value: String,station: String):
 		c.send_message(id,response,"parcel_callback")
 		c.model.record_activity("驿站回电",response,id,station)
 	elif verb=="reject":
+		if station=="visitor": c.model.record_dialogue("玩家",REFUSAL,id,station,"player","operator")
 		c.send_message(id,response,"parcel_return")
 		c.model.record_activity("预约包裹",response,id,station)
 	elif verb=="admit" and not s.visit.mimic:
@@ -438,7 +457,7 @@ func request(id: int,value: String,station: String):
 func clue(data: Dictionary) -> String:
 	var s=state(data); var row=order(data,int(s.visit.get("order",0)))
 	if row.is_empty(): return "暂无包裹。"
-	return "门外保温箱：旧食品面单，速冻披萨。来人：借个箱子装的，你先开门。\n你的订单："+describe(row.goods)+"；单号 "+row.number if s.visit.mimic else "灰纸箱：House · "+row.number+"。\n面单货物："+describe(row.goods)+"。快递员愿意放下箱子，退到门外小路等候。"
+	return "门外保温箱：旧食品面单，速冻披萨。\n你的订单："+describe(row.goods)+"；单号 "+row.number if s.visit.mimic else "灰纸箱：House · "+row.number+"。\n面单货物："+describe(row.goods)+"。"
 static func first_express(s: Dictionary) -> Dictionary:
 	for row in s.get("orders",[]):
 		if row.status=="express": return row
@@ -492,6 +511,10 @@ func panel(key: String) -> bool:
 			c.paragraph(str(s.visit.get("observed","已看清，记录见手机。")))
 		c.option("独立回拨原快递站号码","five_delivery","callback","phone")
 		c.option("保持关门，拒收来访","five_delivery","reject",key)
+		if s.visit.examined and not s.visit.get("asked",false) and actor.get("phase","")=="waiting" and not actor.get("chasing",false):
+			var row=order(c.public,int(s.visit.order))
+			if row.get("status","") in ["reserved","door"]:
+				c.option(question(s.visit),"five_delivery",question_id(row),key)
 	return true
 func end_hunt():
 	var d=c.model.data; var s=state(d)

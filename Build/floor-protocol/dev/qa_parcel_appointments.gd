@@ -39,6 +39,15 @@ func route():
 		await capture_endpoint("zoom-"+kind)
 		key(KEY_SHIFT,false)
 		if not check(lens.ticket.text==("速冻披萨" if kind=="food" else row.number),"label matches its box"): return
+		var before=int(c.public.get("dialogue_serial",0))
+		var words=Module.question(ledger.visit)
+		key(KEY_3); key(KEY_3,false); await step(4)
+		var log=c.public.dialogue_log
+		if not check(ledger.visit.get("asked",false) and not ledger.visit.checked and int(c.public.dialogue_serial)==before+2 and log[-2].text==words and log[-1].source_key==Module.ACTOR,"one question to the actual courier, not a callback or claim"): return
+		for frame in 1000:
+			if not c.dialogue_audio.door_busy(): break
+			await step()
+		await step(2)
 		key(KEY_E); key(KEY_E,false); await step(32)
 		if not check(ledger.visit.checked and c.actions.textbox.speaker.text=="驿站 · 电话","E calls original station"): return
 		await capture_endpoint("callback-"+kind)

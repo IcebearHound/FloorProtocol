@@ -85,8 +85,14 @@ func interrupt_presentation():
 		box.hide(); c.actions.transcript_until=0
 	current={}; current_voice=null; caption_until=0
 
-func door_speech(row: Dictionary) -> bool:
-	return row.get("station","")=="visitor" and row.get("source_key","")=="repair"
+func door_busy() -> bool:
+	if current.get("station","")=="visitor": return true
+	if pending.any(func(row): return row.get("station","")=="visitor"): return true
+	# A local commit refreshes choices before the audio tick takes its copy.
+	if seen>=0 and seen<int(c.public.get("dialogue_serial",0)):
+		for row in c.public.get("dialogue_log",[]):
+			if int(row.id)>seen and row.get("station","")=="visitor" and not Rules.procedural_history(row): return true
+	return false
 
 func enqueue(entry: Dictionary):
 	# The call through the glass is timed to the return. Keep the history
@@ -105,11 +111,12 @@ func enqueue(entry: Dictionary):
 	if entry.get("station","") in ["five_alley_panel","alley_light"]:
 		pending=pending.filter(func(row): return row.get("station","")!="five_alley_panel")
 		if current.get("station","")=="five_alley_panel": interrupt_presentation()
-	# The next question at the door or a lifted receiver cuts off Zhou's
-	# previous answer. Don't play it in the house after he's already inside.
-	if door_speech(entry) or entry.get("speaker","")=="物业值班员 · 原号码":
-		pending=pending.filter(func(row): return not door_speech(row))
-		if door_speech(current): interrupt_presentation()
+	# Reading the slip can finish while the resident is still speaking.
+	# Preserve Zhou's introduction; only a real callback supersedes it.
+	var dialing=entry.get("station","")=="phone" and entry.get("voice_source","")=="player" and int(entry.actor)==c.game.multiplayer.get_unique_id()
+	if dialing or entry.get("speaker","")=="物业值班员 · 原号码":
+		pending=pending.filter(func(row): return row.get("station","")!="visitor")
+		if current.get("station","")=="visitor": interrupt_presentation()
 	# Once he has the tool, catch up to the first frame of his story.
 	if entry.get("station","")==Repair.WORKER and entry.text==Repair.WORK_LINES[2][2]:
 		pending=pending.filter(func(row): return row.get("text","")!=Repair.REQUEST)
@@ -171,6 +178,10 @@ func play(entry: Dictionary):
 	if Rules.procedural_history(entry): return
 	current=entry
 	caption_until=Time.get_ticks_msec()+Pace.caption_ms(str(entry.text).length())
+	if entry.get("voice_source","")=="player" and entry.get("station","") in ["visitor","five_aunt","phone"]:
+		# A short, already-read choice needs only a conversational beat. An
+		# existing voiced take below still owns its full playback duration.
+		caption_until=Time.get_ticks_msec()+maxi(1050,350+str(entry.text).length()*105)
 	var explicit=not str(entry.get("voice_source","")).is_empty()
 	var wake=entry.get("station","")=="safe_wake" and int(entry.get("actor",-1))==0
 	var captioned=wake or int(entry.get("actor",0))==c.game.multiplayer.get_unique_id() or explicit and audible(entry)

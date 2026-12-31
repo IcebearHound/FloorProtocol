@@ -59,6 +59,10 @@ func investigate() -> bool:
 	key(KEY_E); key(KEY_E,false); await step(28)
 	if not check(c.public.five_day.done.has("ask") and not c.public.five_day.done.has("hospital") and not c.model.flag("home_door_open"),"asking is not verification and never opens the door"): return false
 	var v=c.actions
+	if not check(v.textbox.speaker.text=="我" and v.textbox.source_text=="您来找谁？","player speaks before the stranger"): return false
+	for frame in 360:
+		if v.textbox.speaker.text=="门外的男人": break
+		await step()
 	if not check(v.lens.phone and v.textbox.speaker.text=="门外的男人","anonymous reply and direct phone shortcut"): return false
 	key(KEY_SHIFT); await step(27)
 	var point_on_screen=v.camera.unproject_position(kit.label.global_position)/root.get_visible_rect().size

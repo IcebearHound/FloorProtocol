@@ -1,5 +1,6 @@
 extends RefCounted
 const EastSignal=preload("res://scripts/campaign/east_signal.gd")
+const Door=preload("res://scripts/campaign/door_conversation.gd")
 ## Authored event/task routing. No punctuation or keyword-based speech guessing.
 const Sequences=preload("res://scripts/dialogue/story_speech_sequence.gd")
 const OWN_WORDS="帆布我等机器停了再取。"
@@ -20,7 +21,7 @@ const SPOKEN={
 	"D1-05/refuse":[["许店长","我问他话，他怎么一直盯着你？"]],
 	"D1-05/paper_map":[["许店长","认得回去的路吧？这个拿着。"]],
 	"D2-01/delivery_spoken":[["真实快递员",Sequences.COURIER[2].text]],
-	"D2-01/label":[["快递员？","箱子是借的。隔着门哪看得清，你开一下。"]],
+	"D2-01/carton":[["快递员？","箱子是借的。隔着门哪看得清，你开一下。"]],
 	"D2-02/ticket":[["洗衣房管理员","票给你，4号。外套放自助机，帆布就在旁边干衣机里。"]],
 	"D2-02/load":[["玩家",OWN_WORDS]],
 	"D2-02/machine_stop":[["员工间内 · 未核验的声音","洗好了，进来拿吧。"],["洗衣房管理员","谁在里面？"]],
@@ -58,7 +59,9 @@ const SPOKEN={
 	"D3-04/survivor":[[Sequences.GATE_VOICE,Sequences.GATE_WARNING]],
 	"D3-05/weakness":[["周师傅 · 照片回访","玻璃旁边也得挡一下，从这儿能伸手进去。"]],
 	"D3-05/release":[["周师傅 · 照片回访","外头那锁，罩子都烂了，得换。"]],
-	"D4-01/ask":[["工作人员？","社区入户检查，旧通告还在这儿。"],["邻居？","都是一个小区的，我认识他。"],["登记员？","给谁打电话？我们就是社区来的，后面还有好多家。"]],
+	"D4-01/ask":[["工作人员？","社区入户检查，旧通告还在这儿。"]],
+	"D4-01/ask/neighbor":[["邻居？","都是一个小区的，我认识他。"]],
+	"D4-01/phone":[["登记员？","给谁打电话？我们就是社区来的，后面还有好多家。"]],
 	"D4-01/callback":[["社区值班员","今天只做室外巡查，没有入户工单。你说的这三个人，不是我们派过去的。"]],
 	"D4-02/route":[["社区值班员","早上的三名来人已经离开。饭店、便利店和驿站这条有限路线可通行，办好就回家。主折叠门保持关闭，巡查已开放南侧人行门，夜间收回。现货当天自取，外地订单明早才到。"]],
 	"D4-02/pickup":[["驿站员","设备都在这儿，单子对一下。封窗的木条也装好了。检修工具箱在车库西侧，沿导索能送到井口。"]],
@@ -127,7 +130,8 @@ static func handles(event: String,task: String="") -> bool:
 static func record(model,event: String,task: String,narrative: String,who: Dictionary,station: String) -> Dictionary:
 	var key=event+"/"+task
 	if key in ["D1-04/incoming","D1-04/callback"]: return {"activity":"","speech":[]}
-	var speech=SPOKEN.get(key,[])
+	var line_id=str(who.get("door_line",key))
+	var speech=SPOKEN.get(line_id,SPOKEN.get(key,[]))
 	# Only the resident who phoned from the box already heard this line.
 	# Keep the receipt and a different operator's first chance to hear it.
 	if key=="D2-04/onsite": speech=SPOKEN["D2-04/isolate"]
@@ -148,6 +152,9 @@ static func record(model,event: String,task: String,narrative: String,who: Dicti
 	var courier_speakers={"D2-01/ask":"快递员？","D2-01/station":"快递站 · 原号码"}
 	if courier_speakers.has(key): speech=[[courier_speakers[key],narrative]]
 	var activity=str(MIXED_ACTIVITY.get(key,"" if not speech.is_empty() else narrative))
+	# Keep physical outcomes (e.g. the pen stopping) as activity. The words
+	# actually chosen are speech, even when the visitor doesn't answer.
+	if Door.WORDS.has(line_id): speech=[["玩家",Door.WORDS[line_id]]]+speech
 	if not activity.is_empty(): model.record_activity("现场记录",activity,int(who.id),station)
 	for line in speech:
 		var source=SOURCES.get(str(line[0]),[])

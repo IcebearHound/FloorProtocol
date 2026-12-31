@@ -24,6 +24,7 @@ var textbox
 var dialogue_actor: Node3D
 var hidden_nameplates=[]
 const DialogueActor=preload("res://scripts/dialogue/dialogue_actor.gd")
+const DoorTalk=preload("res://scripts/campaign/door_conversation.gd")
 const CabinetPolicy=preload("res://scripts/campaign/cabinet_policy.gd")
 var camera: Camera3D
 var lens: Control
@@ -415,30 +416,20 @@ static func choice_id(option: Dictionary) -> String:
 
 # Objectives describe what happened. Here the player needs a line to say.
 const REPLIES={
-	"D1-01/ask":"哪位？找谁？",
 	"D1-02/parcel":"101 的件。取件码在这儿。",
-	"D1-03/ask":"你来拿什么？",
-	"D1-03/refuse":"不行。门不开。",
 	"D1-05/flashlight":"这支手电我要了。试试灯。",
 	"D1-05/paper_map":"地图也给我一份吧。",
-	"D2-01/ask":"箱子里装的什么？",
-	"D2-01/reject":"这箱我不收。拿走吧。",
-	"D3-01/ask":"谁派你来的？",
-	"D3-01/donate":"我放门外。你退两步。",
-	"D3-01/decline":"对不住，布得留着。",
-	"D4-01/ask":"谁给你们作证？",
-	"D4-01/reject":"没这张工单。请回吧。",
 	"E-02/batch":"麻烦举高一点。我对一下证件和批次。"
 }
 
 func response(option: Dictionary) -> String:
-	if option.action=="five_delivery": return "打给驿站" if option.value=="callback" else "这件我不收。" if option.value=="reject" else option.text
+	if option.action=="five_delivery": return "打给驿站" if option.value=="callback" else c.five_day.delivery.REFUSAL if option.value=="reject" else option.text
 	if option.action=="five_act":
 		if option.value=="D4-02/water":
 			var quote=c.State.FiveDay.Run.quote(c.public,"water",c.game.players.size(),int(c.social.money()))
 			return "买"+quote.items+"　"+quote.price
 		if option.value=="D4-02/pickup": return c.State.FiveDay.Run.pickup_text(c.public,c.game.players.size())
-		return REPLIES.get(option.value,option.text)
+		return DoorTalk.WORDS.get(option.value,REPLIES.get(option.value,option.text))
 	return option.text
 
 func refresh_choices():
@@ -447,9 +438,11 @@ func refresh_choices():
 	# A resolved visit has no further choices, on both the host and peers.
 	if c.Layout.base_key(talking)=="visitor" and options.is_empty() and not c.five_day.enabled():
 		finish(); return
+	var listening=is_instance_valid(lens) and lens.visible and c.dialogue_audio.door_busy()
 	var rows=[]
 	for option in options:
 		var row={"id":choice_id(option),"text":response(option)}
+		if listening and (DoorTalk.WORDS.has(option.value) or option.action=="five_delivery"): row["disabled"]=true
 		if talking=="alarm" and c.safe07.enabled(): row["disabled"]=not c.safe07.fittings.intercom.can_report()
 		rows.append(row)
 	if not mandatory(): rows.append({"id":"__end","text":"结束交谈"})
@@ -458,7 +451,8 @@ func refresh_choices():
 	var clue=visitor_guidance()
 	textbox.details(clue)
 	if is_instance_valid(lens) and lens.visible:
-		var call=options.is_empty() and not c.State.FiveDay.tasks(c.public,"phone").is_empty()
+		# Optional questions never take away the independent phone check.
+		var call=options.all(func(row): return row.action==DoorTalk.FOLLOW_UP) and not c.State.FiveDay.tasks(c.public,"phone").is_empty()
 		textbox.facts.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		lens.hint_callback(call)
 		var f=c.public.five_day
@@ -477,6 +471,8 @@ func refresh_choices():
 		elif f.event=="D2-01":
 			var doorstep=c.five_day.visitors
 			lens.parcel(doorstep.delivery_label if f.world.get("delivery_placed",false) else doorstep.fake_label)
+		if listening and str(c.dialogue_audio.current.get("id",0))==str(textbox.identity):
+			textbox.details(clue,"退格  跳过")
 		textbox.visible=not textbox.source_text.is_empty() or not clue.is_empty()
 		return
 	# The active conversation owns the caption's lifetime. Passive speech
@@ -555,6 +551,8 @@ func begin(key: String):
 				camera.look_at(c.Layout.home_point(c,"Visitor")+Vector3.UP*1.34)
 			lens.enter(camera,textbox.choices,medical)
 			if medical: lens.ticket=c.five_day.hospital.carrier.label
+			if c.dialogue_audio.current.get("station","")=="visitor":
+				transcript(c.dialogue_audio.current)
 			refresh_choices()
 		if key=="visitor" and c.five_day.enabled(): c.five_day.visitors.peek.local_tick(0.)
 		bind_actor(); return
@@ -619,6 +617,8 @@ func reply(text: String,kind: String=""):
 
 func local_speaker(entry: Dictionary) -> String:
 	var source=entry.get("source_key","")
+	if entry.get("voice_source","")=="player" and entry.get("station","") in ["visitor","five_aunt","phone"]:
+		return "我" if int(entry.actor)==c.game.multiplayer.get_unique_id() else "同伴"
 	if source in ["fake_courier","real_courier"]: return "门外的声音"
 	if source=="hospital_logistics" and c.public.five_day.event=="D3-01" and not c.public.five_day.done.has("hospital"): return "门外的男人"
 	return str(entry.speaker)
@@ -640,7 +640,7 @@ func transcript(entry: Dictionary):
 	# the audio queue or narrate the recorded evidence over the images.
 	var group_caption=c.panel.visible and c.modal_key=="five_group_replay" and c.public.five_day.event=="D4-01" and int(entry.get("day",0))==4 and (
 		str(entry.get("source_key","")).begins_with("group_") or
-		entry.get("voice_source","")=="phone" and entry.get("station","")=="phone")
+		entry.get("voice_source","") in ["phone","player"] and entry.get("station","")=="phone")
 	if c.panel.visible and not (handset_visible() or community_caption or group_caption or receipt_caption): return
 	if not receipt_caption: restore_receipt_caption_layout()
 	restore_handset_caption_layer()

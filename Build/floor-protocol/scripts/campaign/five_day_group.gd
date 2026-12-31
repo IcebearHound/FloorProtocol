@@ -403,7 +403,6 @@ func privacy_piece(parent: Node3D,at: Vector3,dimensions: Vector3,material: Mate
 
 func dialogue(task: String) -> String:
 	match task:
-		"ask": return "工作人员：社区入户检查，旧通告还在这儿。\n邻居：都是一个小区的，我认识他。\n登记员：给谁打电话？我们就是社区来的，后面还有好多家。"
 		"callback": return "社区值班员：今天只做室外巡查，没有入户工单。你说的这三个人，不是我们派过去的。"
 		"camera": return "还没到门口，三个人就已经走在一起了。"
 		"reject": return "工作人员继续劝说，登记员忽然停笔，第三人转头看侧窗。关好观察缝，等他们走远。"

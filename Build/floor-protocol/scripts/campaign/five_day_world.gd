@@ -107,6 +107,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Physical adapter. Host validates target reach, active peers, live input and
 ## scene outcomes. Rules is the only owner of narrative transitions.
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const DoorTalk=preload("res://scripts/campaign/door_conversation.gd")
 const Hunt=preload("res://scripts/campaign/door_hunt.gd")
 const Actor=preload("res://scripts/campaign/five_day_actor.gd")
 const VisitingClothes=preload("res://scripts/campaign/visiting_clothes.gd")
@@ -411,7 +412,14 @@ func dialogue_options(key: String):
 		if task.station in phone.STATIONS: continue
 		if interaction.automatic(str(c.public.five_day.event),task) or interaction.door_action(str(c.public.five_day.event),task): continue
 		if action_key(task.station)==key or key=="visitor" and task.station=="home_door":
-			c.option(task.title,"five_act",c.public.five_day.event+"/"+task.id,task.station)
+			var id=c.public.five_day.event+"/"+task.id
+			c.option(DoorTalk.WORDS.get(id,task.title),"five_act",id,task.station)
+			if DoorTalk.OTHER.has(id):
+				var other=DoorTalk.OTHER[id]
+				c.option(DoorTalk.WORDS[other],"five_act",other,task.station)
+	if key=="visitor":
+		for topic in DoorTalk.available(c.public.five_day):
+			c.option(DoorTalk.WORDS[topic],DoorTalk.FOLLOW_UP,topic,key)
 
 func route_waypoints(key: String,start: Vector3) -> Array:
 	var stops=fuel.route_waypoints(key,start)
@@ -503,8 +511,7 @@ func panel(key: String) -> bool:
 	if not enabled() or not narrative_station(key): return false
 	if key=="visitor":
 		c.build_peephole()
-		for task in Rules.tasks(c.public):
-			if task.station=="visitor" and task.mode=="interact" and not interaction.automatic(str(c.public.five_day.event),task): c.option(task.title,"five_act",c.public.five_day.event+"/"+task.id,task.station)
+		dialogue_options(key)
 	return true
 
 func hint(key: String) -> String:
@@ -1146,6 +1153,19 @@ func transact(id: int,action: String,value: String,station: String):
 		if not c.phone_power.can_operate(id) or c.phone_power.level_for(id)<=0: return
 		who={"id":id,"online":c.game.players.keys(),"station":station,"all_here":false,"token":c.member_tokens.get(id,"")}
 	if who.is_empty(): task_refusal(id,action,event,task,attempt,"请到现场，在无遮挡的操作位置继续。"); return
+	if action==DoorTalk.FOLLOW_UP:
+		# A follow-up is conversation, not another task completion. Recheck
+		# both the physical visitor and the shared, unspent topic on the host.
+		var f=c.model.data.five_day
+		if station!="visitor" or value not in DoorTalk.available(f): return
+		if not world_guard(event,"ask",who).is_empty(): return
+		f.world.door_topics.erase(value)
+		preload("res://scripts/campaign/five_day_story_feedback.gd").record(c.model,event,value.trim_prefix(event+"/"),"",who,station)
+		commit()
+		return
+	if DoorTalk.OTHER.has(event+"/"+task):
+		if action!="five_act" or value not in [event+"/"+task,DoorTalk.OTHER[event+"/"+task]]: return
+		who["door_line"]=value
 	# A single sighting may finish the task before the optional comparison.
 	# Only the original session can still file a first pair, never a second award.
 	var porch=action=="five_group_confirm" and event=="D4-01" and task=="camera"
@@ -2447,7 +2467,7 @@ func dialogue(event: String,task: String) -> String:
 		"D1-05/refuse": return "许店长：我问他话，他怎么一直盯着你？\n门外的人看向你，随后离开窗前，沿街走远。"
 		"D1-05/paper_map": return "认得回去的路吧？这个拿着。纸质街区简图已放入随身记录，手机没电也能看。"
 		"D2-01/ask": return "快递。开下门。摄像头，两个。"+("还有块玻璃，都这儿了。" if c.model.data.five_day.order.glass else "都这儿了。")
-		"D2-01/label": return "旧食品面单：速冻披萨。\n门外：箱子是借的。隔着门哪看得清，你开一下。"
+		"D2-01/label": return "旧食品面单：速冻披萨。"
 		"D2-01/station": return "到你门口了？不对吧，送件的刚走。你那件是个灰纸箱，尾号 "+codes.order+"。你再看看。"
 		"D2-01/real_label": return "台阶上的灰纸箱，尾号 "+codes.order+"。昨晚的订单上也是这个号。"
 		"D2-01/receive": return "配送箱已收好，摄像头与订购物资已入库。"

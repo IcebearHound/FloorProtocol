@@ -1555,14 +1555,24 @@ func visitor(task_id: String) -> bool:
 			if c.public.five_day.event!=event or c.public.five_day.done.has(task_id) or c.failure: break
 			await step()
 		return check(c.public.five_day.event!=event or c.public.five_day.done.has(task_id),"actual peephole observation completes without a choice: "+event+"/"+task_id)
+	# The next answer is selectable only after the preceding turn. A physical
+	# observation above is still live while the visitor is speaking.
+	for frame in 1800:
+		if not c.actions.textbox.choices.rows.any(func(row): return row.get("disabled",false)): break
+		await step()
 	var rows=c.actions.textbox.choices.rows; var index=-1
 	for i in rows.size():
 		if str(rows[i].id).contains(event+"/"+task_id): index=i; break
 	if not check(index>=0,"visitor choice: "+event+"/"+task_id): return false
+	if not check(not rows[index].get("disabled",false),"previous doorstep turn has finished"): return false
+	var before=int(c.public.get("dialogue_serial",0))
 	for i in rows.size():
 		if c.actions.textbox.choices.selected==index: break
 		key(KEY_DOWN); key(KEY_DOWN,false)
 	key(KEY_ENTER); key(KEY_ENTER,false); await step(3)
+	if task_id=="ask":
+		var spoken=c.public.dialogue_log.filter(func(line): return int(line.id)>before and line.station=="visitor" and line.kind=="dialogue")
+		if not check(spoken.size()==2 and spoken[0].get("voice_source")=="player" and spoken[0].text==rows[index].text and spoken[1].get("voice_source")=="actor","one resident question and one visitor response: "+event): return false
 	if event=="D1-01" and task_id=="ask":
 		check(c.notice.text not in [task.title,c.five_day.Rules.task_receipt(event,task)],"doorstep reply leaves no stale instruction under the next call")
 	return check(c.public.five_day.event!=event or c.public.five_day.done.has(task_id),"dialogue completed: "+event+"/"+task_id)

@@ -4,6 +4,10 @@ extends Control
 const GOLD=Color("ffcf91")
 const Pad=preload("res://scripts/pad_caps.gd")
 const Point=preload("res://scripts/campaign/inspection_point.gd")
+const TALK_KEY=preload("res://assets/fieldwork/door_reply.png")
+# The speech lamp, display glass, bezel and screws are a single finished key.
+# Only the current binding and the resident's changing line go on its display.
+const FACE=Rect2(16,202,2140,314)
 const INSPECT=-5
 const WHITE=Color("f1ecdf")
 const QUIET=Color("b8b6ac")
@@ -170,19 +174,36 @@ func response_cap(index: int) -> String:
 	if choices.selected==index or choices.rows.size()==2: return "RT"
 	return "十字←" if index<choices.selected else "十字→"
 
-func key_width(cap: String,index: int) -> float:
-	# Changing the selection must not move the neighbouring mouse targets.
-	if Pad.active and index>=0 and choices.rows.size()>2: cap="十字→"
-	return maxf(34.,get_theme_default_font().get_string_size(cap,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+17.)
-
-func action(x: float,y: float,cap: String,words: String,index: int,active: bool,disabled: bool=false):
+func reply_key(area: Rect2,index: int):
+	var row=choices.rows[index]
+	var disabled=row.get("disabled",false)
+	var active=not disabled and index==choices.selected and hovered>=-1
+	hitboxes.append([area,index])
+	var lit=Color.WHITE if active else Color(.78,.81,.88) if not disabled else Color(.52,.54,.6)
+	draw_texture_rect_region(TALK_KEY,area,FACE,lit)
 	var font=get_theme_default_font()
-	var fs=23 if index>=0 else 19
-	var keyw=key_width(cap,index)
+	var cap=response_cap(index)
+	var width=64. if Pad.active and choices.rows.size()>2 else 34.
+	var x=area.position.x+area.size.x*.18
+	var y=area.get_center().y
+	var ink=Color("a5a5ab") if disabled else GOLD if active else WHITE
+	draw_string(font,Vector2(x,y+6.),cap,HORIZONTAL_ALIGNMENT_CENTER,width,17,ink)
+	x+=width+6.
+	var room=area.end.x-area.size.x*.065-x
+	var fs=23
+	while fs>18 and font.get_string_size(row.text,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x>room: fs-=1
+	draw_string(font,Vector2(x,y+fs*.35),row.text,HORIZONTAL_ALIGNMENT_LEFT,room,fs,ink)
+	if active:
+		draw_line(Vector2(x,y+19.),Vector2(x+room,y+19.),GOLD,1.5)
+
+func action(x: float,y: float,cap: String,words: String,index: int,active: bool):
+	var font=get_theme_default_font()
+	var fs=19
+	var keyw=maxf(34.,font.get_string_size(cap,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+17.)
 	var width=keyw+13.+font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
 	var hit=Rect2(x-14,y-29,width+28.,58.)
 	hitboxes.append([hit,index])
-	var tint=Color("777875") if disabled else GOLD if active else WHITE if index>=0 else QUIET
+	var tint=GOLD if active else QUIET
 	var key=Rect2(x,y-16,keyw,32)
 	draw_rect(key,Color("181c1ce0") if not active else tint)
 	draw_rect(key,tint,false,1.15)
@@ -206,29 +227,24 @@ func _draw():
 		draw_string(font,at,"取件那会儿",HORIZONTAL_ALIGNMENT_LEFT,-1,19,Color(GOLD,alpha))
 		draw_string(font,at+Vector2(0,37),"白花别在她右边。",HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color(WHITE,alpha))
 	var line=Color("c9bda53b")
-	draw_line(Vector2(48,y-47),Vector2(size.x-48,y-47),line,1.)
+	var count=choices.rows.size()-1
+	draw_line(Vector2(211 if phone and count>0 else 48,y-47),Vector2(size.x-48,y-47),line,1.)
 	var lit=hovered if hovered!=-1 else primary if not zoom else -1
 	action(55,y,"X" if Pad.active else "Q","回到门前" if primary==-2 else "玄关座机 · 07" if primary==-4 else "离开",-2,lit==-2)
 	action(size.x-207,y,"LT" if Pad.active else "Shift","看登记表" if is_instance_valid(register) else "对尾号" if comparing else "贴近看",-3,zoom or lit==-3)
-	var count=choices.rows.size()-1
 	if count<=0:
 		if phone: action(size.x*.5-85.,y,"LB" if Pad.active else "Tab","查物业号码" if primary==-4 else "拿出手机",-4,lit==-4)
 		return
-	var total=0.
-	var widths=[]
+	if phone: action(55,y-68.,"LB" if Pad.active else "Tab","拿出手机",-4,lit==-4)
+	var gap=24.
+	var width=minf(448.,(size.x-444.-gap*(count-1))/count)
+	var x=(size.x-width*count-gap*(count-1))*.5
 	for i in count:
-		var width=key_width(response_cap(i),i)+13.+font.get_string_size(choices.rows[i].text,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x
-		widths.append(width)
-		total+=width
-	var gap=clampf((size.x-total-464.)/maxi(1,count-1),30.,70.)
-	var x=(size.x-total-gap*(count-1))*.5
-	for i in count:
-		var row=choices.rows[i]
-		action(x,y,response_cap(i),row.text,i,i==choices.selected and hovered>=-1,row.get("disabled",false))
-		x+=widths[i]+gap
+		reply_key(Rect2(x,y-33,width,66),i)
+		x+=width+gap
 
 func activate(index: int):
-	if index>=0 and index<choices.rows.size() and not choices.rows[index].get("disabled",false):
+	if index>=0 and index<choices.rows.size()-1 and not choices.rows[index].get("disabled",false):
 		choices.select(index); choices.accept()
 	elif index==-2: choices.confirmed.emit("__end")
 	elif index==-4 and phone: phone_requested.emit()
@@ -244,7 +260,7 @@ func input(event: InputEvent) -> bool:
 		if key==KEY_TAB and phone: activate(-4); return true
 		if key in [KEY_LEFT,KEY_RIGHT]:
 			choices.move_selection(-1 if key==KEY_LEFT else 1); return true
-		if key==KEY_E:
+		if key==KEY_E or (key in [KEY_ENTER,KEY_KP_ENTER] and choices.rows.size()>1):
 			var index=0 if choices.rows.size()==2 else choices.selected
 			if index>=0 and index<choices.rows.size() and str(choices.rows[index].id)!="__end": activate(index)
 			return true

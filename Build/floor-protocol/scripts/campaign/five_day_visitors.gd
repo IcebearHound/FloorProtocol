@@ -84,6 +84,7 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 
 func effect(event: String,task: String,who: Dictionary):
 	var f=c.model.data.five_day; var actors=f.world.actors
+	Feedback.Door.unlock(f,event+"/"+task,who)
 	match event+"/"+task:
 		"D1-05/flashlight":
 			var player=c.game.players[int(who.id)]
@@ -273,6 +274,7 @@ func visuals():
 
 static func valid(world: Variant) -> bool:
 	if not world is Dictionary or not world.get("actors",{}) is Dictionary: return false
+	if not Feedback.Door.valid(world.get("door_topics",[])): return false
 	if not preload("res://scripts/campaign/door_hunt.gd").valid(world): return false
 	var fake=world.get("actors",{}).get("fake_courier",{})
 	if not fake is Dictionary or not fake.get("printing",false) is bool: return false

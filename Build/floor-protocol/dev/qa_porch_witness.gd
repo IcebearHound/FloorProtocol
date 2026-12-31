@@ -115,7 +115,10 @@ func visitor(task_id: String) -> bool:
 	await aim(c.targets.home_door)
 	key(KEY_Q); key(KEY_Q,false); await step(23)
 	await capture_endpoint(task_id+"-start")
-	if not await super.visitor(task_id): return false
+	var neighbor_first=task_id=="ask" and OS.get_environment("FLOOR_PROTOCOL_ADMIT_VISITORS")=="1"
+	if neighbor_first:
+		dispatched_key(KEY_2); dispatched_key(KEY_2,false); await step(3)
+	elif not await super.visitor(task_id): return false
 	if task_id=="reject":
 		await step(39)
 		var clerk=c.five_day.actors.group_1.get_meta("group_props")
@@ -124,8 +127,9 @@ func visitor(task_id: String) -> bool:
 		check(frozen==clerk.scribble and clerk.reaction>.85,"the clerk really stops writing when refused")
 		await capture_endpoint("pen-stopped")
 		return true
+	var expected=["group_2","group_0","group_1"] if neighbor_first else ["group_0","group_2","group_1"]
 	var heard=[]
-	for tick in 320:
+	for tick in 600:
 		await step(3)
 		var audio=c.dialogue_audio
 		var entry=audio.current
@@ -133,6 +137,7 @@ func visitor(task_id: String) -> bool:
 		if not key_name.begins_with("group_") or key_name in heard: continue
 		var voice=audio.current_voice
 		if not is_instance_valid(voice) or not voice.active or not voice.player.playing: continue
+		if not check(key_name==expected[heard.size()],"only the addressed visitor answers"): return false
 		var body=c.five_day.actors[key_name]
 		heard.append(key_name)
 		await step(37)
@@ -148,7 +153,20 @@ func visitor(task_id: String) -> bool:
 			await capture_endpoint("register")
 			dispatched_key(KEY_SHIFT,false)
 		if heard.size()==3: break
-	return check(heard==["group_0","group_2","group_1"],"three separate speakers in order")
+		for frame in 900:
+			if not audio.door_busy(): break
+			await step()
+		await step(12)
+		var menu=c.actions.textbox.choices
+		var question=menu.rows[0]
+		if not check(not audio.door_busy() and c.actions.lens.phone and menu.rows.size()==4-heard.size(),"silence until another question; callback is independent"): return false
+		if not check(("打个电话" in question.text)==(heard.size()==2),"only mentioning the telephone cues the registrar"): return false
+		var before=int(c.public.dialogue_serial)
+		dispatched_key(KEY_1); dispatched_key(KEY_1,false); await step(4)
+		var log=c.public.dialogue_log
+		if not check(int(c.public.dialogue_serial)==before+2 and log[-2].text==question.text and log[-2].voice_source=="player" and log[-1].source_key==expected[heard.size()],"a new question produces exactly one answer"): return false
+		if not check(not c.public.five_day.done.has("callback") and not c.public.five_day.done.has("camera") and not c.model.flag("home_door_open"),"mentioning a call does not dial, certify or admit"): return false
+	return check(heard==expected,"three separate speakers, each prompted by the resident")
 
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if not await super.physical(task_id,move_to_station): return false
