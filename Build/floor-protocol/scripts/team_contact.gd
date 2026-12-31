@@ -28,6 +28,9 @@ static func available(p) -> bool:
 
 func resolve(p,motion: Vector2,wish: Vector2,dt: float) -> Vector2:
 	if dt<=0. or not p.local or not available(p): return motion
+	# A bystander must not push a stationary rescuer out of reach mid-hold.
+	# Others still feel this shoulder, and a deliberate step still slides.
+	if p.revive_target!=0 and wish.is_zero_approx(): return motion
 	var frame=Engine.get_physics_frames()
 	var travel: Vector3=p.position-previous
 	var speed=Vector2(travel.x,travel.z).length()/dt

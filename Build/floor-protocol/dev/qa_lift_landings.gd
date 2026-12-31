@@ -19,6 +19,7 @@ class Context extends RefCounted:
 	var map: Node3D
 	var targets={}
 	var public={}
+	var model={"data":{}}
 	var game=Runtime.new()
 
 func _initialize(): call_deferred("run")
@@ -51,11 +52,45 @@ func aligned(rig: Node3D,at: int,opening: float) -> bool:
 		if not is_equal_approx(row.get_node("LeftLeaf").position.x,-edge) or not is_equal_approx(row.get_node("RightLeaf").position.x,edge): return false
 	return true
 
+func boarding(lift,ctx):
+	var s={"floor":0,"target":0,"y":lift.heights()[0],"phase":"idle","door":1.,"queue":[1],"dwell":0.}
+	ctx.model.data.elevator=s
+	ctx.public.elevator=s.duplicate(true)
+	var player=preload("res://scripts/player.gd")
+	var edge=player.new(); var jumping=player.new(); var hall=player.new()
+	ctx.game.players={1:edge,2:jumping,3:hall}
+	var basis=lift.cabin_basis()
+	var deck=ctx.ORIGIN+lift.center()+basis*Vector3.UP*s.y
+	edge.position=deck+basis*Vector3(.91,0,.81)
+	edge.campaign_pose_history.append(edge.position); edge.jump_buffer=.09
+	jumping.position=deck+Vector3.UP*.65
+	hall.position=deck+basis*Vector3.BACK*1.55
+	lift.advance(.1)
+	check(edge.lift_riding and edge.jump_buffer==0 and edge.campaign_pose_history.is_empty(),"boarding clears the approach samples and pending jump")
+	check(not jumping.lift_riding and not hall.lift_riding,"do not snap an airborne passenger down or pull a bystander inside")
+	var accepted={"lift_offset":edge.lift_offset}
+	edge.position=deck+basis*edge.lift_offset
+	lift.move_passenger(edge,Vector2.ZERO,1./60.)
+	check(edge.velocity.is_zero_approx() and lift.accept_motion(accepted,edge.position,1./60.),"even an edge capture is a legal stationary cabin stride")
+	check(not lift.accept_motion(accepted,deck,1./60.),"one packet cannot jump from the corner to the middle")
+	jumping.position=deck
+	hall.position=deck+basis*Vector3.BACK*1.19
+	lift.advance(.1)
+	check(jumping.lift_riding and not hall.lift_riding,"a jumper who lands before departure rides; the closing gate does not capture the hall")
+	edge.motion_guard.travel_credit=.1; edge.trail_rejected_at=2.
+	for i in 100:
+		lift.advance(.1)
+		if s.phase=="idle": break
+	check(s.floor==1 and not edge.lift_riding and not jumping.lift_riding and edge.trail_rejected_at<0 and edge.trail_accepted_at<0 and edge.motion_guard.travel_credit==0.,"the landing starts fresh without a stale rejection or banked ride time")
+	ctx.game.players.clear()
+	edge.free(); jumping.free(); hall.free()
+
 func run():
 	var ctx=Context.new(); ctx.map=Node3D.new(); root.add_child(ctx.map)
 	var rig=install(ctx)
 	var lift=Lift.new(); lift.c=ctx
 	var heights=lift.heights()
+	boarding(lift,ctx)
 	var s={"floor":0,"target":0,"y":heights[0],"phase":"idle","door":1.,"queue":[]}
 	ctx.public.elevator=s
 	for floor_id in [0,6,2,2,1,4,3,5,0]:

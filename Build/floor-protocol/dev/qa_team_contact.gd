@@ -97,6 +97,13 @@ func run():
 	third.target_pos=mate.target_pos
 	var push=p.team_contact.resolve(p,idle,idle,DT)
 	check(push.x<-.5 and push.length()<=.78,"a group cannot stack impulses")
+	mate.downed=true; mate.target_pos=p.position+Vector3.RIGHT*2.29
+	p.revive_target=2
+	check(p.team_contact.resolve(p,idle,idle,DT)==idle,"a bystander cannot push the rescuer beyond the 2.3 m hold range")
+	var reach_step=Vector2.RIGHT*2.
+	check(p.team_contact.resolve(p,reach_step,reach_step,DT).x<1.,"a moving rescuer still meets the bystander's shoulder")
+	p.revive_target=0; mate.downed=false
+	check(p.team_contact.resolve(p,idle,idle,DT).x<-.5,"normal contact resumes when the hold ends")
 	room.players.erase(3); third.free()
 
 	var peak=0.; var gap=0.; var stable=true

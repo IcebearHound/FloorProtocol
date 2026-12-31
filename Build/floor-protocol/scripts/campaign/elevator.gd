@@ -99,12 +99,23 @@ func request(id: int,value: String,station: String):
 	if destination!=int(state.target) and destination not in state.queue: state.queue.append(destination)
 	c.model.data.revision=int(c.model.data.get("revision",0))+1
 	c.public=c.model.public_view(); c.sync_state()
-func capture():
+func transfer(p,riding: bool):
+	# A cabin stride and a landing stride have different frames of reference.
+	# Neither may inherit a buffered jump, fall or travel time from the other.
+	p.lift_riding=riding
+	p.campaign_pose_history.clear(); p.remote_walk.reset()
+	p.trail_accepted_at=Time.get_ticks_msec()/1000. if riding else -1.
+	p.trail_rejected_at=-1.
+	p.motion_guard.air_since=-1.; p.motion_guard.travel_credit=0.
+	p.velocity=Vector3.ZERO; p.jump_buffer=0.; p.grounded=true; p.step_supported=false
+	if not riding: p.last_safe=p.position
+
+func capture(margin: float=.18):
 	for p in c.game.players.values():
-		if not p.hidden and inside(p,.18):
-			p.lift_riding=true; p.lift_offset=local_offset(p.position)-Vector3(0,c.model.data.elevator.y,0)
-			p.lift_offset.x=clampf(p.lift_offset.x,-1.03,1.03); p.lift_offset.z=clampf(p.lift_offset.z,-.87,.87); p.lift_offset.y=0
-			p.velocity=Vector3.ZERO; p.grounded=true
+		if p.lift_riding or p.hidden or p.traversing or not inside(p,margin): continue
+		transfer(p,true)
+		var at=local_offset(p.position)
+		p.lift_offset=Vector3(clampf(at.x,-WALK_LIMIT.x,WALK_LIMIT.x),0,clampf(at.z,-WALK_LIMIT.y,WALK_LIMIT.y))
 func move_passenger(p,input: Vector2,delta: float):
 	if not p.lift_riding or c.paused or c.failure: return
 	var step=cabin_basis().inverse()*Vector3(input.x,0,input.y).rotated(Vector3.UP,p.yaw)*WALK_SPEED*delta
@@ -128,8 +139,11 @@ func advance(delta: float):
 		if s.intercom<=0.: s.erase("intercom")
 	if s.phase=="idle": s.dwell=maxf(0,float(s.get("dwell",0))-delta)
 	if s.phase=="idle" and float(s.get("dwell",0))<=0 and not s.queue.is_empty():
-		s.target=int(s.queue.pop_front()); s.phase="closing"; capture()
+		s.target=int(s.queue.pop_front()); s.phase="closing"
 	if s.phase=="closing":
+		# A jump can clear the deck test when the call arrives. Pick up the
+		# landing inside the cabin before it moves, never across a shut gate.
+		capture(.18 if s.door>=1. else 0.)
 		s.door=maxf(0,float(s.door)-delta*1.1)
 		if s.door<=0: s.phase="moving"
 	elif s.phase=="moving":
@@ -140,7 +154,7 @@ func advance(delta: float):
 		if s.door>=1:
 			s.phase="idle"; s.dwell=2.5
 			for p in c.game.players.values():
-				if p.lift_riding: p.lift_riding=false; p.motion_guard.air_since=-1; p.last_safe=p.position
+				if p.lift_riding: transfer(p,false)
 	c.public.elevator=s.duplicate(true)
 # Install the visible fixtures without advancing the authoritative lift,
 # running the intercom or moving any passengers during a load.

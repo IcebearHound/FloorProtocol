@@ -3719,9 +3719,10 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 			p.health=pose[14]; p.downed=pose[15]; p.revive_target=int(pose[16]); p.revive_progress=pose[17]
 			p.revive_echo=int(pose[21]) if pose.size()>21 else -1
 			vitals.Life.apply(p,pose[24] if pose.size()>24 else [])
-		if p.lift_riding!=bool(pose[12]): p.position=pose[0]; p.target_pos=pose[0]; p.velocity=Vector3.ZERO
 		var was_riding=p.lift_riding
-		p.lift_riding=bool(pose[12])
+		if was_riding!=bool(pose[12]):
+			p.position=pose[0]; p.target_pos=pose[0]
+			elevator.transfer(p,bool(pose[12]))
 		if not p.local or not was_riding or not p.lift_riding or p.lift_offset.distance_to(pose[13])>.45: p.lift_offset=pose[13]
 		if p.hidden!=bool(pose[8]): p.position=pose[0]; p.target_pos=pose[0]; p.velocity=Vector3.ZERO; p.yaw=pose[1]
 		if bool(pose[8]): p.yaw=pose[1]
@@ -3812,7 +3813,7 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 		return
 	if p.downed or wardrobe.hidden(p) or p.traversing or life_view.sleeping or not furniture.session(p.peer_id).is_empty() or fence_vault.pose(p): return
 	if p.lift_riding:
-		elevator.accept_motion(p,pos,dt)
+		if elevator.accept_motion(p,pos,dt): p.trail_accepted_at=now
 		p.yaw=yaw; p.target_yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4); p.flashlight=flashlight; return
 	var speed=(3.1 if Household.carrying(public,id) else 5.6)*Progression.speed(model.data)
 	speed*=p.dev_speed
