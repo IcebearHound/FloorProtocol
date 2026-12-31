@@ -46,9 +46,27 @@ func extension():
 	local_body.position=host.ORIGIN+Vector3(-.5,0,-2.5)
 	local_body.yaw=PI
 	walker.yaw=PI
+	host.game.ui_block=true
+	walker.focus_blocked=true
+	advance(16)
+	check(w.air.other.snapshot().is_empty(),"a phone and a stale remote pose cannot start the extension")
+	host.game.ui_block=false
+	walker.focus_blocked=false
 	advance(17)
 	var stage=w.air.other.stage
 	if not check(is_instance_valid(stage) and stage.witnesses==2,"two pairs of eyes on the same leaf"): return
+	host.game.engaged=false
+	walker.yaw=0.
+	advance(13)
+	check(stage.witnesses==0 and stage.away==0.,"lost focus is not the last witness turning away")
+	walker.focus_blocked=true
+	advance(12)
+	check(stage.away==0.,"two covered players cannot advance the door")
+	host.game.engaged=true
+	walker.focus_blocked=false
+	walker.yaw=PI
+	advance(1)
+	check(stage.shared.depth==0,"returning focus does not cause a jump")
 	for p in [walker,local_body]:
 		p.yaw=0.
 		advance(15)
@@ -91,6 +109,10 @@ func exposure():
 	check(stage.shared.end<0. and not host.model.has_fact("five_exposure"),"one gaze cannot finish a paired witness")
 	Places.aim(local_body,stage.shared.pos+Vector3.UP*1.05-stage.eye(local_body))
 	Places.aim(walker,stage.shared.pos+Vector3.UP*1.05-stage.eye(walker))
+	local_body.inventory.bag_open=true
+	advance(17)
+	check(stage.shared.paired and stage.shared.end<0.,"the other player's open bag is not a departure or a sighting")
+	local_body.inventory.bag_open=false
 	advance(17)
 	await sync()
 	var shown=guest.public.inbreath.guest.view
@@ -134,6 +156,10 @@ func collar():
 	wall.queue_free()
 	await physics_frame
 	await physics_frame
+	host.game.hud.rules_visible=true
+	advance(26)
+	check(stage.shared.struggle==0. and stage.shared.fall<0.,"reading rules cannot hold a lamp on the passenger")
+	host.game.hud.rules_visible=false
 	advance(12)
 	await sync()
 	check(guest.public.inbreath.guest.view.struggle>.35 and guest.public.inbreath.guest.view.torch==1,"the held beam reaches the guest")

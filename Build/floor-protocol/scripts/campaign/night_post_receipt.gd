@@ -25,7 +25,7 @@ func watching(w,at: Vector3,reading: bool,dt: float) -> bool:
 	var c=w.c
 	var witness=null
 	for p in c.game.players.values():
-		if not is_instance_valid(p) or p.focus_blocked or (p.local and c.game.ui_block): continue
+		if not is_instance_valid(p): continue
 		if reading and eye(p).z<=at.z+.08: continue
 		if sees(c,p,at,2.25 if reading else 3.2,.957 if reading else .91):
 			witness=p

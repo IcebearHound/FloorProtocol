@@ -35,11 +35,22 @@ static func eye(p) -> Vector3:
 static func look(p) -> Vector3:
 	return Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
 
+static func in_room(p) -> bool:
+	return Items.live(p) and not p.restrained()
+
 static func present_body(p) -> bool:
-	return Items.live(p) and not p.restrained() and not p.monitor and not p.inventory.bag_open
+	return in_room(p) and not p.monitor and not p.inventory.bag_open
+
+# Match the remote pose packet's busy bit on the host too. A phone or a
+# lost window leaves the last aim intact, but not a pair of watching eyes.
+static func field_focus(c,p) -> bool:
+	if not present_body(p) or p.focus_blocked: return false
+	return not p.local or (not c.game.ui_block and not c.game.hud.rules_visible and c.game.pointer.gameplay())
 
 static func sees(c,p,at: Vector3,distance: float,cosine: float) -> bool:
-	if not present_body(p): return false
+	return field_focus(c,p) and in_view(c,p,at,distance,cosine)
+
+static func in_view(c,p,at: Vector3,distance: float,cosine: float) -> bool:
 	var from=eye(p)
 	var ray=at-from
 	return ray.length_squared()<distance*distance and look(p).dot(ray.normalized())>cosine and c.game.clear_line(from,at)

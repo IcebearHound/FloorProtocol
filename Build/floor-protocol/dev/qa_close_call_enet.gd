@@ -22,6 +22,9 @@ class Game extends Node3D:
 	var local_player
 	var practice=false
 	var ui_block=false
+	var hud={"rules_visible":false}
+	var pointer=self
+	var engaged=true
 	var state={"elapsed":0.0}
 	var sound=self
 	var cues=[]
@@ -35,6 +38,7 @@ class Game extends Node3D:
 	var head_bob=true
 	var sensitivity=.004
 	var invert_y=false
+	func gameplay() -> bool: return engaged
 	func effect(key,_volume,_rate=1.): effects.append(key)
 	func room_peers(): return multiplayer.get_peers()
 	func spatial(key,pos,_level,source=null):

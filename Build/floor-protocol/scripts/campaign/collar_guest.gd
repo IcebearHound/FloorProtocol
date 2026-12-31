@@ -37,7 +37,7 @@ func guide(c,s: Dictionary) -> Array:
 
 static func assistant(c,p):
 	for a in c.game.players.values():
-		if a==p or not present_body(a) or a.focus_blocked or occupied(a) or not a.effective_flashlight(): continue
+		if a==p or not present_body(a) or occupied(a) or not a.effective_flashlight(): continue
 		if not c.member_tokens.has(a.peer_id) or a.inventory.amount("flashlight",a)<=0: continue
 		if sees(c,a,shoulder(p),8.6,.938): return a.peer_id
 	return 0
@@ -95,7 +95,7 @@ func tick(w,dt: float):
 		return
 	if now-shared.at<1.08: return
 	var torch=assistant(c,weight)
-	var steady=present_body(weight) and weight.crouching and weight.pitch<-.47 and not weight.focus_blocked
+	var steady=field_focus(c,weight) and weight.crouching and weight.pitch<-.47
 	if not steady or not bow_at.is_finite() or bow_at.distance_squared_to(weight.global_position)>.025:
 		bow_at=weight.global_position
 		steady=false

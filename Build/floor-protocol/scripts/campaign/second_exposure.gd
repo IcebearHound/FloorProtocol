@@ -46,12 +46,12 @@ func lose():
 	last_pos=Vector3.INF
 
 static func ready_player(c,p) -> bool:
-	return present_body(p) and not p.perch.active() and not p.lift_riding and not str(c.member_tokens.get(p.peer_id,"")).is_empty()
+	return in_room(p) and not p.perch.active() and not p.lift_riding and not str(c.member_tokens.get(p.peer_id,"")).is_empty()
 
 func select_walker(c):
 	var best=.095
 	for p in c.game.players.values():
-		if not ready_player(c,p): continue
+		if not ready_player(c,p) or not field_focus(c,p): continue
 		var key=p.get_instance_id()
 		if not starts.has(key): starts[key]=p.global_position
 		var delta=p.global_position-starts[key]

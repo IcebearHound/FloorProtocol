@@ -81,7 +81,7 @@ func tick(w,dt: float):
 			who=p.peer_id
 		# The room listens for a step and its absence. The person who
 		# hears the answer need not be looking at a particular speaker.
-		if present_body(p) and not p.focus_blocked: listening=true
+		if field_focus(c,p): listening=true
 	footsteps=inside
 	if shared.is_empty(): return
 	if who>0:

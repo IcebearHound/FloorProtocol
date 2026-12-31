@@ -52,12 +52,12 @@ func tick(w,dt: float):
 	var seeing=[]
 	var live={}
 	for p in c.game.players.values():
-		if not present_body(p) or p.perch.active() or not c.member_tokens.has(p.peer_id): continue
+		if not in_room(p) or p.perch.active() or not c.member_tokens.has(p.peer_id): continue
 		var head=eye(p)
 		if head.x>at.x-.22 or head.distance_squared_to(at)>4.1*4.1 or not c.game.clear_line(head,at): continue
 		nearby.append(p.peer_id)
 		live[p.peer_id]=p.get_instance_id()
-		if look(p).dot(head.direction_to(at))>.823: seeing.append(p.peer_id)
+		if field_focus(c,p) and look(p).dot(head.direction_to(at))>.823: seeing.append(p.peer_id)
 	if seeing.is_empty():
 		dwell=0.
 		if nearby.is_empty(): shared={}

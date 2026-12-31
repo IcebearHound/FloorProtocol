@@ -42,14 +42,22 @@ func tick(w,delta: float):
 	var at=doorway(w)
 	var target=at.origin+Vector3.UP*.31+at.basis.z*.14
 	witnesses=0
+	var turned=false
+	var covered=false
 	for p in c.game.players.values():
-		if (eye(p)-target).dot(at.basis.z)>.4 and sees(c,p,target,5.95,.785): witnesses+=1
+		if not in_room(p): continue
+		var facing=(eye(p)-target).dot(at.basis.z)>.4 and in_view(c,p,target,5.95,.785)
+		if field_focus(c,p):
+			if facing: witnesses+=1
+			else: turned=true
+		elif facing: covered=true
 	var now=float(f.event_seconds)
 	if shared.is_empty():
 		if witnesses: shared={"at":now,"depth":0,"next":now}
 		return
 	if witnesses==0:
-		away+=delta
+		# Opening a screen while a teammate is facing away is not a turn.
+		away=away+delta if turned and not covered else 0.
 		return
 	if away>.34 and shared.depth<3 and now-shared.next>.51:
 		shared.depth+=1

@@ -27,6 +27,14 @@ func carbon():
 	check(stage.shared.answer<0.,"two people cannot sign by crouching on top of one another")
 	local_body.crouching=false
 	Places.aim(local_body,at-stage.eye(local_body))
+	host.game.ui_block=true
+	advance(22)
+	check(stage.shared.answer<0. and stage.shared.upper.has(1),"a phone covers the upper copy without turning the pair into a solo visitor")
+	host.game.ui_block=false
+	walker.focus_blocked=true
+	advance(22)
+	check(stage.shared.answer<0.,"the guest's old crouch cannot sign behind a menu")
+	walker.focus_blocked=false
 	advance(22)
 	await sync()
 	row=guest.public.inbreath.guest.view
