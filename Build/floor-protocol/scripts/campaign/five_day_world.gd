@@ -293,18 +293,31 @@ func prepare(chapter,loading,ticket: int) -> bool:
 	begin_structure(chapter)
 	var instance_id=map_id
 	var steps=structure_steps()+finishing_steps()
+	var slice=0
 	for i in steps.size():
-		await loading.next_work_frame(ticket)
-		if ticket!=loading.generation or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance_id: return false
-		loading.caption.text="槐荫里 · 住处与街坊"
-		var trace=preload("res://scripts/campaign/loading_trace.gd").new("startup_entities")
-		if steps[i].get_object()==underground and steps[i].get_method()==&"setup":
-			if not await underground.setup_async(self,loading,ticket): return false
-		elif steps[i].get_object()==fuel and steps[i].get_method()==&"setup":
-			if not await fuel.setup_async(self,loading,ticket): return false
-		else: steps[i].call()
-		trace.mark(str(i+1))
-		if ticket!=loading.generation: return false
+		var owner=steps[i].get_object()
+		var setup_step=steps[i].get_method()==&"setup"
+		var jobs=[steps[i]]
+		if setup_step and (owner==false_platform or owner==evacuation):
+			jobs=owner.setup_steps(self)
+		for job in jobs:
+			# Spend one budget across small tasks rather than an entire
+			# presentation frame per task. Heavy groups yield between actors.
+			if slice==0 or Time.get_ticks_usec()-slice>=loading.FRAME_BUDGET_US:
+				await loading.next_work_frame(ticket)
+				if ticket!=loading.generation or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance_id: return false
+				slice=Time.get_ticks_usec()
+				loading.caption.text="槐荫里 · 住处与街坊"
+			var trace=preload("res://scripts/campaign/loading_trace.gd").new("startup_entities")
+			if setup_step and owner==underground:
+				if not await underground.setup_async(self,loading,ticket): return false
+				slice=0
+			elif setup_step and owner==fuel:
+				if not await fuel.setup_async(self,loading,ticket): return false
+				slice=0
+			else: job.call()
+			if trace.enabled: trace.mark(str(i+1) if jobs.size()==1 else "%d:%s"%[i+1,job.get_method()])
+			if ticket!=loading.generation: return false
 		loading.progress.value=maxf(loading.progress.value,90.+2.*(i+1)/steps.size())
 	prepared_structure=true
 	return ticket==loading.generation

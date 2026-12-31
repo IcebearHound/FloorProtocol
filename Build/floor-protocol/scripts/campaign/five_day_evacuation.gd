@@ -62,10 +62,19 @@ var visuals_active=false
 func active(view: Dictionary) -> bool: return view.get("five_day",{}).get("event","") in ["E-01","E-02"] and view.get("stage","")=="home"
 func state() -> Dictionary: return c.model.data.five_day.world.get("evacuation",{})
 func setup(world):
+	for job in setup_steps(world): job.call()
+
+func setup_steps(world) -> Array:
+	var steps=Vector3(-9,-10,-30) if Space.active(world.c) else Vector3(-2.15,-9.305532,-35)
+	return [register_counter.bind(world,steps),build_checkpoint,fit_counter,fit_waiting_area,
+		fit_desk.bind(-1.2),fit_desk.bind(1.2),fit_phone,fit_attendant.bind(0),fit_attendant.bind(1),
+		receiver.setup.bind(self),build_train,connect_platform,fit_lane.bind(steps),fit_transfer,
+		journey.setup.bind(self),observation.setup.bind(self)]
+
+func register_counter(world,steps: Vector3):
 	visuals_initialized=false; visuals_active=false
 	_world=weakref(world); c=w.c; observed={}; signs={}; staff=[]; train_layers={}; door_records=[]
 	props=Node3D.new(); props.name="DawnEvacuation"; w.root.add_child(props)
-	var steps=Vector3(-9,-10,-30) if Space.active(c) else Vector3(-2.15,-9.305532,-35)
 	bridge=Vector3(-18,-10,-45) if Space.active(c) else Vector3(-15,-9.305532,-55.5)
 	for row in [["five_evac_steps","铁门观察位",steps],["five_evac_bridge","浅水桥 · 全员传递物资",bridge]]:
 		w.anchor(row[0],row[1],row[2]+Vector3(0,1.1,0),row[2])
@@ -87,26 +96,34 @@ func setup(world):
 		w.anchor(row[0],row[1],counter.transform*row[2],counter.transform*row[3])
 		c.targets[row[0]].get_child(0).shape.size=row[4]
 	station_solids=[]
-	build_checkpoint()
+
+func fit_counter():
 	preload("res://scripts/campaign/line_fittings.gd").transfer(counter)
 	if not Space.active(c):
 		station_solids.append(Station.service_window(counter))
+
+func fit_waiting_area():
+	if not Space.active(c):
 		station_solids.append_array(Station.waiting_area(props))
-	for x in [-1.2,1.2]:
-		var desk=Library.new().instantiate("office/desk2_weathered"); counter.add_child(desk); var bounds=Library.new().bounds(desk)
-		desk.scale=Vector3(1.4,.78,.65)/bounds.size; desk.position=Vector3(x,0,-.35)-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*desk.scale
-		if Space.active(c):
-			for mesh in desk.find_children("*","MeshInstance3D",true,false): station_solids.append(collision_for(mesh))
+
+func fit_desk(x: float):
+	var desk=Library.new().instantiate("office/desk2_weathered"); counter.add_child(desk); var bounds=Library.new().bounds(desk)
+	desk.scale=Vector3(1.4,.78,.65)/bounds.size; desk.position=Vector3(x,0,-.35)-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*desk.scale
+	if Space.active(c):
+		for mesh in desk.find_children("*","MeshInstance3D",true,false): station_solids.append(collision_for(mesh))
+
+func fit_phone():
 	var extension=preload("res://scripts/campaign/five_day_assets.gd").instantiate("evac_callback_phone")
 	counter.add_child(extension)
 	extension.position=Vector3(-1.18,.783,-.29)
 	label("terminal_screen","",Vector3(1.2,1.062,-.122))
 	signs.terminal_screen.billboard=BaseMaterial3D.BILLBOARD_DISABLED
 	signs.terminal_screen.outline_size=0
-	for i in 2:
-		var actor=load("res://scripts/staff_avatar.gd").new(); counter.add_child(actor); actor.build(false,i,"cast/psx/Character_24_Female_Doctor" if i==1 else "cast/psx/Character_17_Police"); actor.position=Vector3(-.39+i*.78,0,-.51); staff.append(actor)
-	self.receiver.setup(self)
-	build_train()
+
+func fit_attendant(i: int):
+	var actor=load("res://scripts/staff_avatar.gd").new(); counter.add_child(actor); actor.build(false,i,"cast/psx/Character_24_Female_Doctor" if i==1 else "cast/psx/Character_17_Police"); actor.position=Vector3(-.39+i*.78,0,-.51); staff.append(actor)
+
+func connect_platform():
 	# The baked station still contains the old closed end cap. Join the two
 	# real standing-floor polygons through the opened passage, rather than
 	# letting its path detour onto the rail-edge lip. A link only supplies
@@ -117,12 +134,15 @@ func setup(world):
 	platform_link.end_position=Vector3(entry.x,-10.0,-74)
 	platform_link.set_navigation_map(c.map.get_node("Navigation").neighborhood_map)
 	route.setup(self)
+
+func fit_lane(steps: Vector3):
 	lane=preload("res://scripts/campaign/maintenance_lane.gd").new()
 	lane.build(self,steps)
+
+func fit_transfer():
 	transfer=preload("res://scripts/campaign/transfer_station.gd").new()
 	transfer.build(self,counter.position)
-	journey.setup(self)
-	observation.setup(self)
+
 func build_checkpoint():
 	# Fill light for the staff. TransferStation lights only the active bay.
 	var rig=counter

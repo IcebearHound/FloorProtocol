@@ -192,6 +192,11 @@ func reached(game,phase: String) -> bool:
 			var map=loading.prepared_map
 			return map.has_node("Buildings/NPCResidence/RenderBatches") and not map.has_node("CurrentBuildingOcclusion")
 		"fuel": return loading.generation in loading.fitting_groups.values()
+		"station":
+			var world=game.campaign._five_day
+			if not world or loading.activation_model==null or not is_instance_valid(world.root): return false
+			var platform=world.false_platform
+			return platform.crowd.size()>0 and platform.crowd.size()<platform.CROWD and world.root.get_parent()==loading.prepared_map
 		"departments": return loading.script_job is Loading.DepartmentRead
 		"displays": return loading.script_job is Loading.DisplayRead
 		"platform": return loading.static_ready and loading.pending_requests.has(PLATFORM)
@@ -256,6 +261,7 @@ func run():
 	elif community_only: phases=["community"]
 	elif "--cancel-fuel" in OS.get_cmdline_user_args(): phases=["fuel"]
 	elif "--cancel-departments" in OS.get_cmdline_user_args(): phases=["departments"]
+	elif "--cancel-station" in OS.get_cmdline_user_args(): phases=["station"]
 	elif "--stale-pages" in OS.get_cmdline_user_args(): phases.insert(1,"source")
 	elif prepared: phases.insert(1,"media")
 	while not phases.is_empty():
@@ -375,6 +381,12 @@ func run():
 				await process_frame
 				check(not loading.busy and game.players.is_empty() and not paused_floor.can_process() and not FileAccess.file_exists(game.campaign.model.save_path),"no live round on a partial floor")
 		await loading.begin(false)
+		if "--cancel-station" in OS.get_cmdline_user_args():
+			var world=game.campaign.five_day
+			var platform=world.false_platform
+			check(platform.crowd.size()==platform.CROWD and world.root.find_children("FalseQueue_*","",false,false).size()==platform.CROWD,"restart fits just one waiting line")
+			check(world.evacuation.staff.size()==2 and world.evacuation.counter.get_parent()==world.evacuation.props,"both attendants work at the live counter")
+			check(world.evacuation.platform_link.is_inside_tree() and world.root.has_node("FalsePlatformInnerGate"),"the original passage and transfer links are bound")
 		if "--cancel-departments" in OS.get_cmdline_user_args():
 			check(loading.resources.has_all(Loading.Runtime.DEPARTMENTS) and loading.runtime_ready and loading.script_job==null,"restart completes facility types before entry")
 		if is_instance_valid(paused_floor):

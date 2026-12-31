@@ -48,9 +48,21 @@ const CHASE=12.0
 func state() -> Dictionary: return c.model.data.five_day.world.get("false_platform",{})
 func active(view: Dictionary) -> bool: return view.five_day.event=="D5-05"
 func setup(world):
+	for job in setup_steps(world): job.call()
+
+# The imported platform and its replacement supports form one collision
+# operation. The gate, notices and each waiting passenger can yield.
+func setup_steps(world) -> Array:
+	var station=world.c.map.get_node("Underground/B10")
+	var lib=Library.new()
+	var jobs=[open_bay.bind(world,station),fit_station.bind(station),remember_train.bind(station,lib),
+		fit_barrier,fit_screen.bind(lib)]
+	for i in CROWD: jobs.append(fit_passenger.bind(i))
+	return jobs
+
+func open_bay(world,station):
 	visuals_initialized=false
 	_world=weakref(world); c=w.c; train=[]; targets=[]; labels=[]; crowd=[]
-	var station=c.map.get_node("Underground/B10"); var lib=Library.new()
 	# Keep the imported geometry intact for teardown. On the long B10
 	# platform a single de-partitioned bay remains in place in every phase;
 	# the shutter (not the floor or the walls) is the moving boundary.
@@ -82,9 +94,15 @@ func setup(world):
 		for floor_mesh in [portal,station.get_node("St_01"),station.get_node("St"),station.get_node("St_03"),enclosure.get_node("UnusedBayFloor"),enclosure.get_node("MaintenanceLanding")]:
 			platform_shapes.append_array(preload("res://scripts/campaign/platform_collision.gd").replace(floor_mesh,cut))
 		platform_support.collision_layer=1
-		architecture=preload("res://scripts/campaign/huaiyin_station.gd").new()
-		w.root.add_child(architecture)
-		architecture.install(c,station,enclosure,portal)
+
+func fit_station(station):
+	if Space.active(c): return
+	var enclosure=c.map.get_node("Underground/MetroEnclosure")
+	architecture=preload("res://scripts/campaign/huaiyin_station.gd").new()
+	w.root.add_child(architecture)
+	architecture.install(c,station,enclosure,portal)
+
+func remember_train(station,lib):
 	var box=lib.bounds(station.get_node("subway_car"),station.global_transform).grow(.08)
 	for node in station.get_children():
 		if not node is MeshInstance3D or str(node.name).begins_with("St"): continue
@@ -93,6 +111,8 @@ func setup(world):
 			var record={"node":node,"visible":node.visible,"layers":{}}
 			for body in node.find_children("*","PhysicsBody3D",true,false): record.layers[body]=body.collision_layer
 			train.append(record)
+
+func fit_barrier():
 	# Navigation ends on WAIT. Observe through the open grille at eye level,
 	# not by looking down at an invisible target between the player's feet.
 	w.anchor("five_false_platform","二号站台 · 内侧栅栏线外",WAIT+Vector3(4.,1.5,0),WAIT)
@@ -107,11 +127,14 @@ func setup(world):
 	gate.position.y=FLOOR+2.05
 	mount_gate_notice()
 	containment=Containment.new(); containment.setup(self)
+
+func fit_screen(lib):
 	screen=mount_batch_station(lib)
-	for i in CROWD:
-		var actor=w.Actor.new(); actor.name="FalseQueue_"+str(i); w.root.add_child(actor)
-		actor.build(c.RESIDENT_SKINS[i%c.RESIDENT_SKINS.size()]); actor.position=queue_point(i); actor.rotation.y=PI/2
-		actor.travel_speed=9.0; actor.precise_steps=true; crowd.append(actor)
+
+func fit_passenger(i: int):
+	var actor=w.Actor.new(); actor.name="FalseQueue_"+str(i); w.root.add_child(actor)
+	actor.build(c.RESIDENT_SKINS[i%c.RESIDENT_SKINS.size()]); actor.position=queue_point(i); actor.rotation.y=PI/2
+	actor.travel_speed=9.0; actor.precise_steps=true; crowd.append(actor)
 
 func fit_grid(parent: Node3D,size: Vector3,at: Vector3,angle: float):
 	# These grids have no live source edits to copy. Fit one fresh scene
