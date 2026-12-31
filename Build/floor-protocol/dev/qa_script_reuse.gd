@@ -14,6 +14,10 @@ class InvalidBatch extends Batch:
 		# A failed parse yields a resource, but it isn't executable.
 		return GDScript.new()
 
+class MissingBatch extends Batch:
+	func load_uncached(_path: String) -> Resource:
+		return null
+
 func _initialize():
 	run.call_deferred()
 
@@ -74,6 +78,18 @@ func make_page() -> Package:
 	while not broken.collect(rejected): await process_frame
 	if not broken.script_failed or broken.fault!=unusable or broken.count()!=1 or not rejected.is_empty():
 		push_error("Uncompiled type advanced the loader or released a partial batch"); quit(1); return
+	# A missing registry cannot expose a partial common batch to queue_cast.
+	# A missing speculative texture still leaves the warm prefix reusable.
+	for extension in ["gd","gdc","png"]:
+		var absent=MissingBatch.new()
+		var path="user://absent-%s.%s"%[OS.get_process_id(),extension]
+		if absent.start([ICON,path,FILM])!=OK:
+			push_error("Could not start missing resource fixture"); quit(1); return
+		var prefix={}
+		while not absent.collect(prefix): await process_frame
+		var missing_type=extension!="png"
+		if absent.fault!=path or absent.count()!=1 or absent.script_failed!=missing_type or prefix.is_empty()!=missing_type:
+			push_error("Wrong handoff after missing resource: "+path); quit(1); return
 	var interrupted=Batch.new()
 	interrupted.media_refs[ICON]=scripts[ICON]
 	interrupted.set_paused(true)

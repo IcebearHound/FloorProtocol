@@ -77,6 +77,9 @@ func read(paths: Array,profile: bool) -> Dictionary:
 		if not resource: resource=load_uncached(path)
 		if not resource:
 			fault=path
+			# A missing common type is just as fatal as an uncompiled one.
+			# queue_cast loads the asset registry before the next script pass.
+			script_failed=str(path).get_extension().to_lower() in ["gd","gdc"]
 			break
 		# A parse failure can still return a non-null, cached GDScript.
 		if resource is GDScript:
