@@ -347,10 +347,93 @@ func extension_guidance(opening: Node3D,goal: Vector3) -> bool:
 		if opening.to_local(at).z<0: return check(false,"telephone route turns back into the ward")
 	return check(route.get("detour",{}).is_empty(),"the lobby route retires the side passage after crossing")
 
-func release_night_view():
+var night_view_checked=false
+
+func night_view_sample(night) -> Dictionary:
+	var scene=float(c.model.data.five_day.world.night.scene)
+	return {"wall_ms":Time.get_ticks_msec(),"model_s":c.model.data.total_time,"scene_s":scene,
+		"protected":night.protected_scene(),"natural_end":scene>=3. and not night.skip_camera,
+		"owned":night.saved_cameras.has(p.peer_id),"skipped":night.skip_camera,"caption":c.notice_kind=="door_view",
+		"player_camera":root.get_camera_3d()==p.camera,"ui_block":game.ui_block,"jump":p.jump_buffer,
+		"yaw":p.yaw,"camera_yaw":p.camera.rotation.y}
+
+func capture_night_entry(shot: Dictionary,started: int):
+	# Keep the lit crossing in frame without making the key-up wait for WebP.
+	while c.five_day.night.protected_scene() and float(c.public.five_day.world.night.scene)<1.5 and Time.get_ticks_msec()-started<750:
+		await physics_frame
+	await capture_endpoint("night-chicken-entry")
+	shot.done=true
+
+func check_night_hold(night,at: Vector3,eye: Vector3,trace: Dictionary) -> bool:
+	# The door has three simulation seconds. MediaSkip measures real time,
+	# accepts both edges and can complete in _process before the key-up.
+	dispatched_key(KEY_SPACE)
+	var cue=night.skip_hold
+	var started=cue.started if is_instance_valid(cue) else -1
+	trace.hold=night_view_sample(night)
+	if started<0:
+		dispatched_key(KEY_SPACE,false)
+		print("D3_06_QA_DOOR ",JSON.stringify(trace))
+		return check(false,"the door camera receives the fresh Space hold")
+	var shot={"done":false}
+	capture_night_entry(shot,started)
+	var saw_caption=false
+	while night.protected_scene() and not night.skip_camera and is_instance_valid(cue) and cue.started==started and Time.get_ticks_msec()-started<cue.HOLD_MS:
+		if not saw_caption and c.notice_kind=="door_view" and c.notice.is_visible_in_tree():
+			saw_caption=c.notice.text.contains("长按空格自由转头") and c.prompt.text.is_empty() and not c.objective_hud.visible
+		await step()
+	trace.held_ms=Time.get_ticks_msec()-started
+	dispatched_key(KEY_SPACE,false)
+	trace.release=night_view_sample(night)
+	trace.saw_caption=saw_caption
+	check(saw_caption,"the lit crossing shows the Space hold caption without use prompt or objective")
+	var released=check(trace.held_ms>=1000 and night.protected_scene() and night.skip_camera and night.saved_cameras.is_empty()
+		and not is_instance_valid(night.skip_hold),"one real second of Space releases the camera before door protection ends")
+	if released:
+		while night.protected_scene() and c.notice_kind=="door_view": await step()
+		released=check(night.protected_scene() and not c.notice.text.contains("自由转头") and p.camera.current
+			and p.camera.position.is_equal_approx(eye) and not game.ui_block,"the held key restores the player's eye and clears the caption mid-crossing")
+	if released:
+		# ReviewPointer never grabs the desktop; pass unconsumed screen motion
+		# to the same player look path as the captured mouse.
+		var before=p.yaw
+		var motion=InputEventMouseMotion.new()
+		motion.screen_relative=Vector2(.18/(game.sensitivity*p.study.scale),0)
+		if not c.input(motion): p.screen_look(motion.screen_relative)
+		await step()
+		released=check(night.protected_scene() and absf(angle_difference(before,p.yaw)+.18)<.001
+			and absf(angle_difference(p.camera.rotation.y,p.yaw-p.rotation.y))<.001
+			and p.position.distance_to(at)<.002 and p.velocity.is_zero_approx() and p.jump_buffer==0.,
+			"the camera follows actual free look while the crossing still holds the body")
+	trace.control=night_view_sample(night)
+	print("D3_06_QA_DOOR ",JSON.stringify(trace))
+	while not shot.done: await process_frame
+	return released and saw_caption
+
+func check_night_view() -> bool:
 	var night=c.five_day.night
-	check(night.protected_scene() and not night.saved_cameras.is_empty(),"C is pressed while the crossing still owns the camera")
-	key(KEY_C); key(KEY_C,false)
+	if night_view_checked or not night.saved_cameras.has(p.peer_id): return true
+	if not check(p.lamp.visible==p.effective_flashlight(),"actual short night view preserves the player's flashlight state"): return false
+	if not check(night.door_intercept(p.peer_id,"hall_door"),"the inner leaf cannot close on the crossing body"): return false
+	if not check(night.protected_scene() and not night.skip_camera and is_instance_valid(night.skip_hold) and night.skip_hold.focused(),
+		"the protected door camera owns focused input before Space"): return false
+	var at=p.position
+	var eye=night.saved_cameras[p.peer_id][0].origin
+	# Do not pre-arm Space. Once the live camera owns it, dispatch a complete
+	# tap and the next down edge without spending a render frame between them.
+	var trace={"scale":Engine.time_scale,"tap":night_view_sample(night)}
+	dispatched_key(KEY_SPACE)
+	var started=night.skip_hold.started if is_instance_valid(night.skip_hold) else -1
+	dispatched_key(KEY_SPACE,false)
+	trace.tap_ms=Time.get_ticks_msec()-started if started>=0 else -1
+	trace.tap_release=night_view_sample(night)
+	if not check(started>=0 and is_instance_valid(night.skip_hold) and trace.tap_ms<=night.skip_hold.TAP_MS and night.skip_hold.started<0
+		and night.protected_scene() and not night.skip_camera and night.saved_cameras.has(p.peer_id)
+		and p.jump_buffer==0. and p.velocity.is_zero_approx(),"a real Space tap resets the hold without skipping or jumping"):
+		print("D3_06_QA_DOOR ",JSON.stringify(trace))
+		return false
+	night_view_checked=await check_night_hold(night,at,eye,trace)
+	return night_view_checked
 
 func watch_advert() -> bool:
 	# The street lens brakes the body for longer than a real walking stall.
@@ -462,7 +545,7 @@ func walk(label: String,to: Vector3) -> bool:
 				if not extension_guidance(opening,to): return false
 				in_ward=false
 		return check(not in_ward and c.five_day.interaction.closed(c.five_day.clinic.DOOR),"walked out to the telephone with the original isolation leaf still closed")
-	var index=1; var still=0; var previous=p.position; var count=0; var night_scene_captured=false
+	var index=1; var still=0; var previous=p.position; var count=0
 	while index<path.size() and count<12000:
 		if p.lost:
 			if not await preload("res://dev/lost_walk.gd").solve(self): return false
@@ -478,22 +561,7 @@ func walk(label: String,to: Vector3) -> bool:
 			# second view before reaching this surveyed destination. Respect that
 			# actual movement lock rather than counting it as a navigation stall.
 			Input.action_release("forward")
-			if not night_scene_captured and float(c.public.five_day.world.night.scene)>=1.5:
-				if not check(p.lamp.visible==p.effective_flashlight(),"actual short night view preserves the player's flashlight state"): return false
-				if not check(c.prompt.text.is_empty() and not c.objective_hud.visible,"no use prompt or objective covers the crossing"): return false
-				if not check(c.five_day.night.door_intercept(p.peer_id,"hall_door"),"the inner leaf cannot close on the crossing body"): return false
-				if not check(c.notice.is_visible_in_tree() and c.notice.text.contains("自由转头"),"a short caption still shows the free-look key"): return false
-				# Capture the lit crossing, but send C as soon as that frame is
-				# drawn. Encoding both WebPs can outlast the three-second shot.
-				night_scene_captured=true
-				RenderingServer.frame_post_draw.connect(release_night_view,CONNECT_ONE_SHOT)
-				await capture_endpoint("night-chicken-entry")
-				if RenderingServer.frame_post_draw.is_connected(release_night_view):
-					# No capture requested, or no rendered viewport.
-					RenderingServer.frame_post_draw.disconnect(release_night_view)
-					release_night_view()
-				await process_frame; await step()
-				if not check(c.five_day.night.skip_camera and c.five_day.night.saved_cameras.is_empty() and not c.notice.text.contains("自由转头"),"C returns free look and releases the caption during the crossing"): return false
+			if not await check_night_view(): return false
 			await step(); count+=1; still=0; previous=p.position; continue
 		var delta=path[index]-p.position; delta.y=0
 		if delta.length()<.16:
@@ -1242,6 +1310,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await aim(c.targets.home_door); key(KEY_E); key(KEY_E,false)
 		for i in 1800:
 			if c.public.five_day.event!=event or c.public.five_day.done.has(task_id) or c.failure: break
+			if event=="D3-06" and task_id=="chicken" and c.five_day.night.protected_scene():
+				if not await check_night_view(): return false
 			await step()
 		if event=="D3-02" and task_id=="door":
 			if not check(c.five_day.interaction.closed(c.five_day.clinic.DOOR) and c.public.five_day.world.clinic.isolated and not c.public.five_day.holds.has("door"),"wheelchair delivered and door seated, isolation follows without another press"): return false
@@ -1279,6 +1349,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		key(KEY_E); key(KEY_E,false)
 		await step(4)
 		return check(p.submerged and not c.public.five_day.done.has("coat"),"washer grabs this resident before any garment is issued")
+	var bread_batch={}
 	if event=="D4-02" and task_id in ["food","water","pickup"]:
 		await step(16)
 		var gear=c.five_day.preparation
@@ -1301,6 +1372,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 				var base=dispatch.counter.to_local(extra.global_position).y+extra.get_meta("contact_size").y+.003 if is_instance_valid(extra) and extra.visible else .24
 				if not check(tag.size()==1 and tag[0].text=="H03-17" and dispatch.second.visible==(owed>1),"paper label and loaves match this order"): return false
 				if not check(absf(bag.position.y-base-.344)<.001 and charge.reading>.1 and charge.pan.position.y==0.,"paper sack rests on the loaded scale, above any other parcel"): return false
+				bread_batch={"bag":bag,"balance":charge,"order":c.public.five_day.local_order.number,"owed":owed}
 		await capture_endpoint("counter-"+task_id)
 	if event=="D3-06" and task_id=="face" and OS.get_environment("FLOOR_PROTOCOL_WINDOW_E")!="1":
 		if not check(p.effective_flashlight() and not c.public.five_day.world.night.face_started,"first glance alone cannot reveal the window"): return false
@@ -1604,6 +1676,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		for i in body.get_slide_collision_count():
 			var collision=body.get_slide_collision(i); print("CLINIC_MOVING_BLOCKER ",collision.get_collider().get_path()," normal=",collision.get_normal()," at=",collision.get_position()-c.ORIGIN)
 	var completed=check(c.public.five_day.event!=event or c.public.five_day.done.has(task_id),"input completed: "+event+"/"+task_id+" notice="+c.notice.text)
+	if completed and not bread_batch.is_empty(): return await check_bread_handoff(bread_batch)
 	if completed and event=="D4-02" and task_id.begins_with("board_"):
 		var site=task_id.trim_prefix("board_")
 		# All physics ticks in a slow frame may finish before the
@@ -2681,6 +2754,7 @@ func third_day_route():
 		crossed_d3_sleep=true
 		if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D3-06": return
 	if c.public.five_day.event=="D3-06":
+		var crossing_due=not c.model.data.five_day.world.night.started
 		if not await d3_06_wake_controls(crossed_d3_sleep): return
 		if not await take_out_owned("flashlight"): return
 		if not p.flashlight: dispatched_key(KEY_F); dispatched_key(KEY_F,false); await step(3)
@@ -2707,6 +2781,7 @@ func third_day_route():
 					if not await take_out_owned("flashlight"): return
 					if not p.flashlight: dispatched_key(KEY_F); dispatched_key(KEY_F,false); await step(3)
 			if not await physical(task): return
+			if task=="chicken" and crossing_due and not check(night_view_checked,"the fresh door crossing exercised both Space gestures before settling"): return
 		if not check(c.public.five_day.event=="D4-01","actual night breach, wrapped cargo, repairs, sleep and window reveal reach fourth day"): return
 		if not await boundary_checkpoint("D4-01"): return
 		if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")!="D4-01": await fourth_day_visit_route()
@@ -2804,6 +2879,41 @@ func pin_supply_stop() -> bool:
 	await capture_endpoint("supply-map")
 	return true
 
+func after_campaign_presentation():
+	# process_frame runs before ChapterDirector._process. Observe that pass,
+	# even when several fixed steps share one frame or no GPU is present.
+	await process_frame
+	if DisplayServer.get_name()=="headless": await process_frame
+	else: await RenderingServer.frame_post_draw
+
+func check_bread_handoff(batch: Dictionary) -> bool:
+	# Signing commits in physics. CounterHandover hides the bag and unloads
+	# the balance in ChapterDirector._process, after the process_frame signal.
+	var dispatch=c.five_day.dispatch
+	var visible_before=is_instance_valid(batch.bag) and batch.bag.visible
+	var signed_frame=Engine.get_process_frames()
+	await after_campaign_presentation()
+	var order=c.public.five_day.local_order
+	var balance=batch.balance
+	var same=is_instance_valid(batch.bag) and batch.bag==dispatch.gift and balance==dispatch.balance
+	var unloaded=same and not batch.bag.visible
+	print("D4_02_QA_PICKUP ",JSON.stringify({"order":order.get("number",""),"expected_order":batch.order,
+		"status":order.get("status",""),"owed":batch.owed,"received":order.get("loaves_received",-1),
+		"signed_frame":signed_frame,"presented_frame":Engine.get_process_frames(),"same_batch":same,
+		"visible_before_draw":visible_before,"unloaded":unloaded,"load_kind":balance.load_kind,"elapsed":balance.elapsed}))
+	if not check(unloaded and order.get("number","")==batch.order and order.get("status","")=="received"
+		and order.get("loaves_received",-1)==batch.owed,"parcel and receipt agree after E"): return false
+	if c.five_day.delivery.station_parcel.visible: return true
+	if not check(balance.load_kind==dispatch.Balance.EMPTY,"the same scale unloads on the first presentation after collection"): return false
+	for i in 63:
+		if balance.elapsed>=balance.DAMP: break
+		await step()
+	print("D4_02_QA_SPRING ",{"elapsed":balance.elapsed,"reading":balance.reading,"pan":balance.pan.position.y,"rest":balance.REST})
+	if not check(balance.elapsed>=balance.DAMP and is_zero_approx(balance.reading) and is_equal_approx(balance.pan.position.y,balance.REST),
+		"empty scale and spring return to zero after the bread pickup"): return false
+	await capture_endpoint("bread-removed")
+	return true
+
 func fourth_day_procurement_route():
 	if c.public.five_day.done.has("lure") and c.five_day.preparation.robot.completed(c.public.five_day.world.preparation):
 		await fourth_day_storage_and_sleep(); return
@@ -2842,15 +2952,7 @@ func fourth_day_procurement_route():
 		if not check(counter_lines.size()==int(not refill),"the equipment introduction plays once, not on camera refills"): return
 		if refill and not check(c.public.five_day.local_order.description.contains("已补领"),"the reservation no longer sends anyone back for cameras"): return
 		if not check(int(c.model.data.supplies.get("bread",0))==packed+gift and c.social.money()==paid,"hardware counter hands over reserved bread exactly once at no charge"): return
-		if gift>0:
-			var dispatch=c.five_day.dispatch
-			if not check(not dispatch.gift.visible and c.public.five_day.local_order.loaves_received==gift,"parcel and receipt agree after E"): return
-			if not c.five_day.delivery.station_parcel.visible:
-				for i in 63:
-					if dispatch.balance.elapsed>=dispatch.balance.DAMP: break
-					await step()
-				if not check(is_zero_approx(dispatch.balance.reading) and is_equal_approx(dispatch.balance.pan.position.y,dispatch.balance.REST),"empty scale and spring return to zero after the bread pickup"): return
-				await capture_endpoint("bread-removed")
+		if gift>0 and not check(c.public.five_day.local_order.get("loaves_received",-1)==gift,"the receipt covers the original reservation"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_TASK_STOP")=="pickup":
 		check(c.public.five_day.world.preparation.stock_received,"actual community procurement and same-day pickup completed"); return
 	if int(c.model.data.supplies.get("food",0))>0 and not await preparation_meal(): return
@@ -5108,10 +5210,28 @@ func preparation_robot_route() -> bool:
 		var prep=c.public.five_day.world.preparation
 		if not check(practice.recorded(prep)==turns and prep.get("escape_practiced",false)==(turns==c.five_day.lure.AWAY.size()),"only visited north turns recorded: "+str(turns)): return false
 	if not await robot_home(false): return false
-	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false)
+	await after_campaign_presentation()
+	if not check(not c.spiderbot.viewing() and not c.panel.visible and not game.ui_block and root.get_camera_3d()==p.camera,
+		"Esc returns the operator to the garage with the normal player camera"): return false
 	if not c.public.five_day.done.has("lure") and not await physical("lure"): return false
-	await aim(c.targets.garage_front); await step(6)
-	if not check(c.prompt.text.contains("降下卷帘") and not c.prompt.text.contains("[ R ]"),"finished drill offers closure without a stale remote prompt"): return false
+	# The robot returned to its contacts. The operator is still by the dock,
+	# outside ordinary door reach; use the same indoor approach as the map.
+	var shutter=c.targets.garage_front
+	var eye=p.global_position+c.Reach.EYE_OFFSET
+	var dock_distance=eye.distance_to(c.Reach.nearest(shutter,eye))
+	if not await walk("garage-side shutter control after the drill",point("garage_shutter")): return false
+	await aim(shutter)
+	await after_campaign_presentation()
+	eye=p.global_position+c.Reach.EYE_OFFSET
+	var selected=c.aim()
+	var reachable=c.Reach.accessible(p,shutter)
+	print("D4_02_QA_SHUTTER ",{"dock_distance":dock_distance,"distance":eye.distance_to(c.Reach.nearest(shutter,eye)),
+		"range":c.Reach.RANGE,"reachable":reachable,"aim":selected,"prompt":c.prompt.text,"remote":c.spiderbot.viewing(),
+		"pilot":c.spiderbot.controls(p.peer_id),"open":c.model.flag("garage_front_open"),"at":p.position-c.ORIGIN})
+	if not check(reachable and selected=="garage_front" and c.model.flag("garage_front_open") and not c.spiderbot.controls(p.peer_id)
+		and c.prompt.text.contains("[ E ]") and c.prompt.text.contains("降下卷帘") and not c.prompt.text.contains("[ R ]"),
+		"finished drill offers closure without a stale remote prompt"): return false
 	await capture_endpoint("shutter-close")
 	key(KEY_E); key(KEY_E,false); await step(180)
 	if not check(not c.model.flag("garage_front_open") and c.five_day.reinforcement.opening("shutter")<.025,"actual E closes the garage behind the returning robot"): return false
