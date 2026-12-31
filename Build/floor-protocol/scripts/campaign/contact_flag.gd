@@ -36,7 +36,7 @@ func attach(host):
 	if not finder.sensor.photos.is_empty(): last_file=finder.sensor.photos.front().file
 
 func commit():
-	if armed==0 or not visible: return
+	if armed==0 or not is_visible_in_tree() or finder.sensor.finder!=finder: return
 	# Recheck at release. A mode change mid-click cannot fire a shutter.
 	sample()
 	var which=armed

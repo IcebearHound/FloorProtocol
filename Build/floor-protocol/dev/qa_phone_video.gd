@@ -106,6 +106,35 @@ func replay_power(c):
 	check(power.mode=="standby" and not c.panel.visible,"a late drop receipt closes the garage recording")
 	cell.erase("on_ground")
 
+func lens_edge(button: Button,down: bool):
+	var at=button.get_global_transform_with_canvas()*(button.size*.5)
+	if down: motion(at)
+	var edge=InputEventMouseButton.new()
+	edge.button_index=MOUSE_BUTTON_LEFT; edge.position=at; edge.global_position=at; edge.pressed=down
+	root.push_input(edge,true)
+
+func interrupted_shutter(c,sensor,count: int):
+	var shutter=sensor.finder.buttons[KEY_P]
+	lens_edge(shutter,true)
+	check(shutter.button_pressed,"held shutter belongs to the visible controls")
+	sensor.command(KEY_Z)
+	lens_edge(shutter,false)
+	check(not sensor.busy and sensor.photos.size()==count,"a new focal length cannot inherit an old press")
+	sensor.command(KEY_Z)
+	var layer=sensor.overlay
+	sensor.command(KEY_P)
+	check(sensor.busy,"the current lens accepts a fresh exposure")
+	var cell=c.phone_power.state()
+	var before=cell.level
+	cell.level=0.
+	c.phone_power._process(0.)
+	cell.level=before
+	check(not sensor.live and not sensor.busy and not layer.visible and not root.disable_3d and c.handbook.page=="home","loss of power retires the overlay and restores world rendering immediately")
+	await RenderingServer.frame_post_draw
+	check(sensor.photos.size()==count,"the canceled readback never reaches the album")
+	sensor.phone.open("camera",false)
+	for n in 4: await process_frame
+
 func camera_checks(c):
 	preview_timing()
 	gates()
@@ -129,12 +158,18 @@ func camera_checks(c):
 	check(not sensor.busy and sensor.photos.size()==count and is_equal_approx(sensor.view.scaling_3d_scale,scale_before),"interrupted replacement restores preview scale without saving a photo")
 	game.pointer.focused=true
 	game.graphics_quality=tier; sensor.apply_sensor_quality(); sensor.command(KEY_Z)
+	await interrupted_shutter(c,sensor,count)
+	if not check(sensor.live and not game.pointer.engaged,"the camera reopens with the pointer still released"): return
 	await key(KEY_V)
 	if not check(sensor.clip.output!=null,"record from the sensor"): return
 	await create_timer(.7).timeout
 	await shot("video-take")
+	var stop=sensor.finder.buttons[KEY_V]
+	lens_edge(stop,true)
+	check(stop.button_pressed,"holding the visible recording stop control")
 	await key(KEY_V)
-	if not check(not sensor.clip.output and sensor.photos.size()==count,"a clip does not consume photo slots"): return
+	lens_edge(stop,false)
+	if not check(not sensor.clip.output and sensor.photos.size()==count,"releasing the stale stop cannot restart a clip or consume a photo slot"): return
 	await key(KEY_ESCAPE)
 	for n in 6: await process_frame
 	var launcher=c.panel_body.find_child("Open_video",true,false)

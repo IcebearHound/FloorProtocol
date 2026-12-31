@@ -75,8 +75,14 @@ func storage():
 	if FileAccess.file_exists(album+"/album.json"):
 		var data=JSON.parse_string(FileAccess.get_file_as_string(album+"/album.json"))
 		if data is Array:
+			var seen={}
 			for item in data:
-				if item is Dictionary and str(item.get("file","")).is_valid_filename() and FileAccess.file_exists(album+"/"+str(item.file)): photos.append(item)
+				if not item is Dictionary: continue
+				var file=str(item.get("file",""))
+				if not file.is_valid_filename() or seen.has(file) or not FileAccess.file_exists(album.path_join(file)): continue
+				# The newest row owns the pixels when an old roll reused a name.
+				seen[file]=true
+				photos.append(item)
 
 func page(wants_scan: bool=false):
 	if wants_scan: front=false; thermal=false; zoom=1.0; bearing=Vector2.ZERO
@@ -508,8 +514,10 @@ func stop():
 	generation+=1; busy=false; live=false
 	if is_instance_valid(overlay):
 		phone.c.services.notifications.place_banner(phone.c.panel.get_parent())
+		# queue_free alone leaves the old lens buttons clickable until frame end.
+		overlay.hide()
 		overlay.queue_free()
-	overlay=null; finder=null; scan_ui=null; preview=null
+	overlay=null; finder=null; scan_ui=null; preview=null; saved_flash=null
 	if is_instance_valid(selfie_actor): selfie_actor.visible=avatar_was_visible
 	selfie_actor=null
 	for sensor in sensors.values():
@@ -547,6 +555,7 @@ func rear_frame() -> Array:
 func can_expose() -> bool:
 	if not live or scanning or not is_instance_valid(finder) or not is_instance_valid(view): return false
 	var c=phone.c
+	if album!=album_path(c.public): return false
 	return c.game.pointer.owns_focus() and not c.game.campaign_loading.busy and not c.game.ui_block and c.phone_power.carried() and c.phone_power.level()>0
 
 func cancel_exposure():
@@ -600,13 +609,25 @@ func picture_entry(lens: String,infrared: bool=false,magnification: float=1.0,fr
 		entry.taken=int(Time.get_unix_time_from_system())
 	return entry
 
+# The shutter and a developed print can share the same millisecond. Choose
+# a free name at write time, including files not present in the index.
+func new_picture_path(entry: Dictionary) -> String:
+	var stem=str(entry.file).get_basename()
+	var indexed={}
+	for item in photos: indexed[item.file]=true
+	var suffix=0
+	while indexed.has(entry.file) or FileAccess.file_exists(album.path_join(entry.file)):
+		suffix+=1
+		entry.file="%s_%d.png"%[stem,suffix]
+	return album.path_join(entry.file)
+
 # A local picture, not proof for a host-side mission.
 func store_picture(picture: Image,lens: String,infrared: bool=false,magnification: float=1.0,frame: Array=[]) -> String:
 	storage()
 	if photos.size()>=60: return ROLL_FULL
 	if picture==null or picture.is_empty(): return SAVE_FAILED
 	var entry=picture_entry(lens,infrared,magnification,frame)
-	if picture.save_png(album+"/"+entry.file)!=OK: return SAVE_FAILED
+	if picture.save_png(new_picture_path(entry))!=OK: return SAVE_FAILED
 	return index_picture(entry)
 
 func begin_print(lens: String,finish: Callable) -> Dictionary:
@@ -618,7 +639,7 @@ func store_print(entry: Dictionary,png: PackedByteArray) -> String:
 	pending_print=Callable()
 	if photos.size()>=60: return ROLL_FULL
 	if png.is_empty(): return SAVE_FAILED
-	var path=album+"/"+entry.file
+	var path=new_picture_path(entry)
 	var file=FileAccess.open(path,FileAccess.WRITE)
 	if not file: return SAVE_FAILED
 	file.store_buffer(png); file.flush()
@@ -648,6 +669,7 @@ func gallery():
 	sheet.setup(self)
 
 func delete_photo(filename: String) -> bool:
+	if album!=album_path(phone.c.public): return false
 	if filename!=filename.get_file() or not filename.ends_with(".png") or selected!=filename: return false
 	var index=photos.find_custom(func(item): return item.file==filename)
 	if index<0: return false

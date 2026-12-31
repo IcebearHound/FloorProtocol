@@ -22,6 +22,7 @@ var message=""
 var problem=false
 var expires=0
 var shade=GradientTexture2D.new()
+var gesture=[]
 
 func setup(owner_camera):
 	sensor=owner_camera
@@ -49,7 +50,8 @@ func setup(owner_camera):
 		for state in ["normal","pressed","hover","hover_pressed","disabled"]:
 			button.add_theme_stylebox_override(state,empty)
 		add_child(button); buttons[key]=button
-		button.pressed.connect(sensor.command.bind(key))
+		button.button_down.connect(arm.bind(key))
+		button.pressed.connect(commit.bind(key))
 		button.mouse_entered.connect(queue_redraw); button.mouse_exited.connect(queue_redraw)
 		button.button_down.connect(queue_redraw); button.button_up.connect(queue_redraw)
 	resized.connect(layout)
@@ -59,6 +61,22 @@ func setup(owner_camera):
 		var path=sensor.album.path_join(str(sensor.photos.front().file))
 		if FileAccess.file_exists(path): thumbnail(Image.load_from_file(path))
 	refresh()
+
+func intent(key: int) -> Array:
+	# Navigation still works while a shot finishes. Lens controls, however,
+	# must refer to the same camera and recording as when pressed.
+	if key in [KEY_ESCAPE,KEY_TAB,KEY_G]: return [key]
+	if key==KEY_P: return [key,sensor.generation,sensor.busy,sensor.selected]
+	if key==KEY_V: return [key,sensor.generation,sensor.clip.output]
+	return [key,sensor.generation]
+
+func arm(key: int):
+	gesture=intent(key)
+
+func commit(key: int):
+	if not is_visible_in_tree() or sensor.finder!=self or gesture!=intent(key): return
+	gesture=[]
+	sensor.command(key)
 
 func layout():
 	var center=size.x*.5
@@ -112,7 +130,7 @@ func refresh():
 	queue_redraw()
 
 func _process(_delta):
-	if not is_instance_valid(sensor) or not sensor.live: return
+	if not is_instance_valid(sensor) or not sensor.live or sensor.finder!=self: return
 	if not message.is_empty() and Time.get_ticks_msec()>=expires:
 		message=""; queue_redraw()
 	if sensor.phone.time_text()!=clock or sensor.phone.c.game.pointer.gameplay()!=aim or (sensor.thermal and not sensor.thermal_scene.is_ready())!=calibrating:

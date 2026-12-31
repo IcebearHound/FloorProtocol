@@ -21,6 +21,7 @@ var sheet: Sheet
 var c={}
 var apps
 var phone
+var album="mock"
 var photos=[]
 var selected=""
 var next_page=""
@@ -151,6 +152,14 @@ func run():
 	check(removed=="" and not sheet.cancel.visible,"repeat click at the old point keeps photo")
 	click(center(sheet.remove)); click(center(sheet.rows[0]))
 	check(not sheet.cancel.visible and selected=="heat.png","selection disarms deletion")
+	click(center(sheet.remove)); sheet.hide()
+	check(not sheet.cancel.visible,"leaving the sheet cancels confirmation immediately")
+	sheet.show()
+	click(center(sheet.remove))
+	album="next"
+	click(center(sheet.remove))
+	check(removed=="" and not sheet.cancel.visible,"a stale confirmation cannot delete a same-name frame on a different roll")
+	album="mock"
 	click(center(sheet.remove)); click(center(sheet.remove))
 	check(removed=="heat.png" and next_page=="gallery","two deliberate button clicks delete only the selected frame")
 	for i in 58: photos.append({"file":"old%d.png"%i,"time":"11:15","day":2,"lens":"未登记镜头"})

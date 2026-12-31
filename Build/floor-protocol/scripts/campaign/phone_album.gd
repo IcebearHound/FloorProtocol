@@ -26,6 +26,7 @@ var enlarge: Button
 var hint: Label
 var _full={}
 var _armed=""
+var _album=""
 const HEIGHT=128
 const GAP=10
 
@@ -47,6 +48,7 @@ class Frame extends Button:
 
 func setup(sensor):
 	camera=sensor
+	_album=camera.album
 	items=camera.photos.duplicate()
 	name="ContactSheet"
 	add_theme_constant_override("separation",20)
@@ -138,7 +140,15 @@ func setup(sensor):
 		if camera.selected==items[i].file: initial=i
 	_loaded.resize(items.size())
 	select(initial)
-	strip.ensure_control_visible.call_deferred(rows[initial])
+	reveal_selected.call_deferred()
+	get_window().focus_exited.connect(cancel_deletion)
+	visibility_changed.connect(cancel_deletion)
+
+func reveal_selected():
+	if is_visible_in_tree(): strip.ensure_control_visible(rows[selected])
+
+func cancel_deletion():
+	if cancel.visible: disarm()
 
 # An empty viewfinder uses the same four brackets and gold focus mark as
 # the live camera. Opening it is a real handset action, not a fake shot.
@@ -200,7 +210,7 @@ func add_row(list: Control,i: int):
 func read(i: int) -> Image:
 	var file=str(items[i].file)
 	if not file.is_valid_filename(): return null
-	var path=camera.album.path_join(file)
+	var path=_album.path_join(file)
 	return Image.load_from_file(path) if FileAccess.file_exists(path) else null
 
 func preview(i: int,image: Image):
@@ -329,7 +339,8 @@ func disarm():
 	info.text="第 %d 天    %s     /     %s    %.0f×"%[item.get("day",1),item.get("time","--:--"),sensor,item.get("zoom",1.)]
 
 func erase():
-	if selected<0 or wipe.visible: return
+	if selected<0 or wipe.visible or not is_visible_in_tree(): return
+	if camera.album!=_album: cancel_deletion(); return
 	if not cancel.visible:
 		_armed=items[selected].file
 		compare.hide(); enlarge.hide(); hint.hide()

@@ -52,10 +52,20 @@ func run():
 	check(photo.day==3 and photo.time=="21:00" and photo.position==[1.,2.,3.] and photo.lens==Print.LABELS[Print.REAR],"shutter position, day, time and label")
 	check(camera.delete_photo(photo.file) and not FileAccess.file_exists(camera.album+"/"+photo.file) and is_instance_valid(service.photo(Print.REAR)),"deletion keeps independent evidence")
 	check(camera.store_picture(image,"前置",true,1.5,[7])=="" and camera.photos.front().frame==[7] and camera.photos.front().thermal and camera.photos.front().zoom==1.5,"normal shutter still records metadata")
+	# Force the name collision that a shutter and a print in the same
+	# millisecond can produce. Only this fixture's private album is used.
+	var original=camera.photos.front()
+	var twin=original.duplicate(true)
+	var red=image.duplicate()
+	red.fill(Color.RED)
+	check(camera.store_print(twin,red.save_png_to_buffer())=="" and camera.photos.size()==2 and twin.file!=original.file,"a colliding print gets its own name")
+	check(Image.load_from_file(camera.album.path_join(original.file)).get_pixel(0,0)==Color.BLUE and Image.load_from_file(camera.album.path_join(twin.file)).get_pixel(0,0)==Color.RED,"the two files keep their own pixels")
+	check(camera.delete_photo(twin.file) and camera.selected==original.file and FileAccess.file_exists(camera.album.path_join(original.file)),"deleting the print preserves the original")
 
 	var old_album=camera.album
 	service.queue_photo(image,[Print.GARAGE],Print.GARAGE)
 	phone.public.evidence_album+="-next"
+	check(not camera.delete_photo(original.file),"a save switch rejects the old album's pending deletion")
 	camera.storage()
 	var saved=JSON.parse_string(FileAccess.get_file_as_string(old_album+"/album.json"))
 	check(saved is Array and saved.size()==2 and saved.front().lens==Print.LABELS[Print.GARAGE] and camera.photos.is_empty(),"new album never receives previous print")
