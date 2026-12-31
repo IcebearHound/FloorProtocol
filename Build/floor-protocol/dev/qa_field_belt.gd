@@ -51,7 +51,46 @@ func check_closeup(target: String):
 	check(arms.surface.visible==drawing and arms.viewport.render_target_update_mode==mode,"composite and equipment world switch together: "+target)
 	if drawing: check(arms.item_models.has(target) and arms.item_models[target].visible,"returning item is in the live close-up: "+target)
 
+## A partial latch is persistent work, not a permanent lock on both hands.
+func interrupted_work():
+	var inv=c.campaign_inventory
+	var dial=inv.belt
+	var w=c.five_day
+	c.State.FiveDay.enter(c.model,"D4-02")
+	c.public=c.model.public_view()
+	w.initialize_event()
+	c.public=c.model.public_view()
+	await create_timer(.75).timeout
+	inv.assign("quick",0,{"item":"food"})
+	inv.assign("quick",1,{"item":"aid"})
+	var stock=inv.contents().duplicate()
+	var serial=p.inventory.serial
+	wheel(1)
+	if not check(dial.is_visible_in_tree() and dial.choice=="food","wheel reaches first occupied pocket before work"): return
+	dial.cancel()
+	var latch={"actor":p.peer_id,"station":"five_board_latch","progress":.16}
+	c.model.data.five_day.holds.board_latch=latch.duplicate()
+	c.public=c.model.public_view()
+	w.hold_event="D4-02"; w.local_hold="board_latch"
+	wheel(1)
+	check(not dial.visible and p.inventory.serial==serial,"no swap during latch operation")
+	# No key is held. Let the regular world tick stop the local attempt.
+	await physics_frame; await physics_frame
+	if not check(w.local_hold.is_empty() and c.public.five_day.holds.get("board_latch")==latch,"release retains progress only"): return
+	wheel(1); wheel(1)
+	if not check(dial.is_visible_in_tree() and dial.choice=="aid" and dial.arc_items==["none","food","aid"],"release restores the whole wheel despite saved work"): return
+	await settled("aid")
+	check(p.inventory.equipped=="aid" and p.inventory.serial==serial+1,"one equip after release")
+	if DisplayServer.get_name()!="headless": await capture("field-latch")
+	wheel(-1)
+	await settled("food")
+	check(p.inventory.equipped=="food" and inv.contents()==stock and c.model.data.five_day.holds.get("board_latch")==latch,"reverse keeps progress and stock intact")
+
 func drill():
+	if "--interrupted-work" in OS.get_cmdline_user_args():
+		await interrupted_work()
+		print("FIELD_BELT interrupted checks=",floor_test.checks.size()," failures=",floor_test.failed)
+		return
 	check_dial()
 	await create_timer(.75).timeout
 	var inv=c.campaign_inventory

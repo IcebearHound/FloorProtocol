@@ -81,9 +81,9 @@ static func allowed(c,p) -> bool:
 	var f=c.public.get("five_day",{})
 	if f.is_empty() or f.get("event","")=="D5-06" or c.five_day.pizza.seated(p.peer_id) or c.five_day.medical_care.rest.sleeping() or c.five_day.preparation.reserve.packing.active(): return false
 	if c.fence_vault.sessions.has(p.peer_id) or not c.five_day.camp.operating(p.peer_id).is_empty(): return false
-	for job in f.get("holds",{}).values():
-		if int(job.get("actor",0))==p.peer_id: return false
-	return true
+	# Saved holds keep interrupted progress and its owner even after a reload.
+	# Only the live local attempt occupies the hand; it clears on key release.
+	return c.five_day.local_hold.is_empty()
 
 func turn(inv,event: InputEventMouseButton,now: int) -> bool:
 	if not event.pressed or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed: return false
