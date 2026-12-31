@@ -56,8 +56,9 @@ static func feet(e,s: Dictionary) -> Vector3:
 static func gaze(p) -> Vector3:
 	return Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
 
-static func direction(p,target: Vector3) -> Vector3:
-	return (target-p.global_position-Vector3.UP*1.04).normalized()
+static func direction(p,target: Vector3,row: Dictionary={}) -> Vector3:
+	var height:=lerpf(1.04,1.64,smoothstep(0.,1.,row.get("rise",0.)))
+	return (target-p.global_position-Vector3.UP*height).normalized()
 
 static func tick(e,s: Dictionary,dt: float):
 	var t=float(s.ride_seconds)
@@ -73,7 +74,7 @@ static func tick(e,s: Dictionary,dt: float):
 		var p=e.c.game.players[id]
 		if id!=1 and not e.c.ready_peers.has(id): continue
 		if not s.seats.has(e.c.member_tokens.get(id,"")) or p.downed: continue
-		if gaze(p).dot(direction(p,face))>.958:
+		if gaze(p).dot(direction(p,face,s.get("walkers",{}).get(e.c.member_tokens[id],{})))>.958:
 			held=true
 			break
 	if held or a.held>0.:
@@ -133,7 +134,7 @@ func sync(e,s: Dictionary):
 	if in_view:
 		if is_instance_valid(player):
 			var look=gaze(player)
-			var diff=direction(player,here+Vector3.UP*1.56)
+			var diff=direction(player,here+Vector3.UP*1.56,s.get("walkers",{}).get(e.identity(c.public,player.peer_id),{}))
 			angle=atan2(look.cross(diff).y,look.dot(diff))
 			peek=""
 			if progress<=0. and absf(angle)<1.4 and player.study.phase==0. and player.study.allowed(player):

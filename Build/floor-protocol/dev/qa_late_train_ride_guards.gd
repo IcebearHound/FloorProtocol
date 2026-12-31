@@ -1,5 +1,5 @@
 extends SceneTree
-## Only eight source seat meshes and pure identity rules. No map/main scene.
+## Source cushions, seated/standing transitions and passenger identities.
 const Ride=preload("res://scripts/campaign/five_day_train_ride.gd")
 var checks=0
 var failures=0
@@ -20,6 +20,9 @@ class Passenger extends CharacterBody3D:
 	var grounded=false
 	var crouching=false
 	var traversing=false
+	var downed=false
+	var captured=false
+	var revive_target=0
 	var yaw=0.0
 	var pitch=0.0
 	var study=preload("res://scripts/campaign/eye_focus.gd").new()
@@ -32,11 +35,14 @@ class Game extends RefCounted:
 	var players={}
 class Context extends RefCounted:
 	var public={}
+	var model={}
 	var ORIGIN=Vector3.ZERO
 	var game=Game.new()
 	var member_tokens={}
 class Evacuation extends RefCounted:
 	var c=Context.new()
+	var ride
+	func state() -> Dictionary: return c.public.five_day.world.evacuation
 	var train_frame=Node3D.new()
 	var staff=[]
 	func identity(_view: Dictionary,id: int) -> String: return str(c.member_tokens.get(id,""))
@@ -104,6 +110,49 @@ func run():
 	check(ride.offered and paper.get_parent()==evacuation.train_frame and is_instance_valid(ride.card_label) and ride.card_label==medical_card.record_label,"automatic medic offer moves original hospital paper with same printed face")
 	s.ride_seconds=6.0; s.card_return.returned=true; ride.visuals()
 	check(paper.global_position.distance_to(replacement.global_position)<1.1 and ride.card_label.text.contains("01 : 00") and medical_card.record==s.medical,"automatic completed offer places exact card beside original patient with actual record time")
+	evacuation.ride=ride
+	evacuation.c.model={"data":evacuation.c.public}
+	s.manifest={token:true,other:true}
+	s.seats[other]=1
+	original.local=false
+	evacuation.c.game.players[1]=original
+	evacuation.c.member_tokens[1]=other
+	var aisle=ride.aisle
+	aisle.center=ride.seats[0].point-Vector3(0.,0.,1.42)
+	aisle.floor_area=Rect2(-10.,-1.4,20.,2.8)
+	aisle.benches.append(Rect2(-2.,.79,4.,1.1))
+	aisle.poles.append(Vector2(1.,0.))
+	check(aisle.move(Vector2.ZERO,Vector2(3.,0.)).x<.72 and aisle.move(Vector2.ZERO,Vector2(0.,3.)).y<.79,"a slow frame cannot tunnel through a post or seat")
+	check(aisle.move(Vector2(0.,-.65),Vector2(12.,0.)).x==10.,"open aisle reaches but never crosses the end wall")
+	s.ride_seconds=2.5; s.card_return.returned=false
+	for i in 7:
+		aisle.accept(evacuation,42,Vector2.RIGHT,0.,false)
+		aisle.tick(evacuation,s,.08)
+	ride.visuals()
+	check(replacement.avatar.locomotion=="walk" and is_equal_approx(replacement.camera.position.y,1.64) and not paper.visible and not s.card_return.returned,"movement during the exchange stands up without prematurely advancing the story")
+	check(original.avatar.locomotion=="seated" and original.position==ride.point(1,2.5) and not s.walkers.has(other),"a teammate stays on their own cushion while the patient walks")
+	s.ride_seconds=6.; s.card_return.returned=true
+	ride.visuals()
+	check(not paper.visible and medical_card.record==s.medical,"the exchange stays stowed and keeps the same medical record")
+	var saved=JSON.parse_string(JSON.stringify(s))
+	check(Ride.valid(saved) and saved.walkers.has(token),"walking state survives a JSON save under the original identity")
+	saved.walkers[token].x=89.
+	check(not Ride.valid(saved),"off-car save rejected")
+	ride.release(replacement)
+	evacuation.c.game.players.erase(42); evacuation.c.member_tokens.erase(42)
+	replacement.peer_id=43; evacuation.c.game.players[43]=replacement; evacuation.c.member_tokens[43]=token
+	var held=replacement.position
+	replacement.position=Vector3.ZERO
+	check(ride.pose(replacement) and replacement.position.is_equal_approx(held),"walking passenger resumes in the aisle after a peer ID change")
+	aisle.tick(evacuation,s,.25)
+	s.ride_seconds=9.
+	ride.visuals()
+	check(replacement.position.is_equal_approx(held+Vector3.RIGHT*(Ride.Departure.displacement(9.)-Ride.Departure.displacement(6.))),"stale input stops; the passenger travels only with the train")
+	check(ride.can_sit(replacement,s),"the assigned seat stays available")
+	aisle.accept(evacuation,43,Vector2.ZERO,0.,true)
+	for i in 6: aisle.tick(evacuation,s,.08)
+	ride.visuals()
+	check(replacement.position==ride.point(0,9.) and replacement.avatar.locomotion=="seated" and not paper.visible,"sit back down without replaying the exchange")
 	var old_fov=replacement.camera.fov
 	# Release during a latched close look, not after restoring it by hand.
 	replacement.study.plain=old_fov

@@ -1642,6 +1642,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 	clinks.tick(self,delta)
 	air.lost.local_tick(c,delta)
 	if not c.game.authority: air.storm.guest_tick(air.weather(c),delta)
+	evacuation.ride.aisle.local_tick(evacuation,delta)
 	evacuation.journey.local_tick(delta)
 	hatch_struggle.local_tick(delta)
 	var pressing=c.game.pointer.gameplay() and not c.game.ui_block and holding_task()

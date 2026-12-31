@@ -467,7 +467,7 @@ func _process_modification_with_delta(_delta: float):
 		current_item=""; carrying=false; sync_items(); return
 	if push.pose(self):
 		current_item=""; carrying=false; sync_items(); return
-	if player.traversing and actor.locomotion=="seated":
+	if player.traversing and (actor.locomotion=="seated" or (is_instance_valid(player.game.campaign) and player.game.campaign.active and player.game.campaign.five_day.evacuation.ride.active(player.game.campaign.public))):
 		current_item=""; carrying=false; sync_items(); return
 	if (is_instance_valid(hatch_contact) and hatch_contact.at_cover()) or actor.get_meta("sleep_pose",false) or (is_instance_valid(player.game.campaign) and player.game.campaign.active and (player.game.campaign.five_day.pizza.seated(player.peer_id) or not player.game.campaign.five_day.camp.operating(player.peer_id).is_empty())):
 		current_item=""; carrying=false; sync_items(); return

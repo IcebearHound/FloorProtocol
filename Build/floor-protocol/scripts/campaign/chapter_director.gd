@@ -3403,7 +3403,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if game.local_player.traversing and not panel.visible:
 		var transfer=public.get("five_day",{}).get("world",{}).get("evacuation",{})
 		if public.stage=="home" and transfer.get("boarded",false) and not transfer.get("arrived",false):
-			prompt.text=""
+			prompt.text="[ E ] 坐回原位" if five_day.evacuation.ride.can_sit(game.local_player,transfer) else ""
 		else: prompt.text="[ W ] 上行  [ S ] 下行"
 	if trace: trace.mark("prompt/rest")
 	update_interaction_indicator(key,receipt)
@@ -3873,6 +3873,12 @@ func _drone_command(epoch: int,motion: Vector3,pan: Vector2,boost: bool):
 	if active and ready_peers.has(id): aircraft.steer(id,epoch,motion,pan,boost)
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
+func _carriage_stride(epoch: int,axis: Vector2,yaw: float,sit: bool):
+	var id=multiplayer.get_remote_sender_id()
+	if not game.authority or not active or paused or failure or epoch!=session_clock_epoch or not ready_peers.has(id): return
+	if _five_day!=null: five_day.evacuation.ride.aisle.accept(five_day.evacuation,id,axis,yaw,sit)
+
+@rpc("any_peer","call_remote","unreliable_ordered",1)
 func _night_stride(epoch: int,serial: int,axis: Vector2,gaze: Vector2,sprint: bool):
 	var id=multiplayer.get_remote_sender_id()
 	if not game.authority or not active or paused or failure or epoch!=session_clock_epoch or not ready_peers.has(id): return
@@ -3920,8 +3926,9 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 	var elapsed=now-p.trail_accepted_at if p.trail_accepted_at>=0 else .1
 	var dt=clampf(elapsed,.01,.5)
 	if p.trail_accepted_at<0: p.motion_guard.travel_credit=0.
-	# A passenger may turn their head, never translate the moving seat.
+	# Only a carriage stride can move a passenger; ignore world-space trails.
 	if p.traversing and five_day.evacuation.ride.active(public) and five_day.evacuation.ride.slot(public,id)>=0:
+		p.trail_accepted_at=now
 		p.yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4)
 		return
 	if p.traversing and access.drain(p):

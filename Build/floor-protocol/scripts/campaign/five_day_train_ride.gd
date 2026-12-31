@@ -2,7 +2,9 @@ extends RefCounted
 ## Passenger identity owns a saved seat; presentation uses the original train
 ## cushions and the one Day3 card, without adding first-person generic arms.
 const Handoff=preload("res://scripts/campaign/train_card_handoff.gd")
+const Aisle=preload("res://scripts/campaign/train_aisle.gd")
 const Departure=preload("res://scripts/campaign/five_day_train_departure.gd")
+var aisle=Aisle.new()
 var _evac: WeakRef
 var e:
 	get: return _evac.get_ref() if _evac else null
@@ -35,6 +37,8 @@ func setup(evac):
 		var toward=e.interior.get_center()-at; toward.y=0
 		seats.append({"point":Vector3(at.x,e.entry.y,at.z),"yaw":atan2(-toward.x,-toward.z),"cushion":at,"source":str(mesh.get_meta("source_node",mesh.name))})
 	seats.sort_custom(func(a,b): return a.source.naturalnocasecmp_to(b.source)<0)
+	aisle=Aisle.new()
+	aisle.fit(e)
 	card=e.w.preparation.reserve.documents.get("medical_card")
 	medical_card=e.w.clinic.medical_card
 	card_label=medical_card.record_label
@@ -93,6 +97,14 @@ func slot(view: Dictionary,id: int) -> int:
 	return int(s.get("seats",{}).get(token,-1))
 func point(index: int,seconds: float) -> Vector3:
 	return e.c.ORIGIN+seats[index].point+Vector3(Departure.displacement(seconds),0,0)
+func location(s: Dictionary,token: String,index: int) -> Vector3:
+	var feet: Vector3=aisle.feet(s.get("walkers",{}).get(token,{}),seats[index].point,token)
+	return e.c.ORIGIN+feet+Vector3(Departure.displacement(s.ride_seconds),0,0)
+func can_sit(p,s: Dictionary) -> bool:
+	if s.get("ride_seconds",0.)>=Departure.DURATION or not is_instance_valid(p): return false
+	var token: String=e.identity(e.c.public,p.peer_id)
+	var index: int=s.get("seats",{}).get(token,-1)
+	return index>=0 and index<seats.size() and aisle.near_seat(s.get("walkers",{}).get(token,{}),seats[index].point)
 func active(view: Dictionary) -> bool:
 	var s=view.get("five_day",{}).get("world",{}).get("evacuation",{})
 	return view.get("stage","")=="home" and view.get("five_day",{}).get("event","")=="E-02" and s.get("boarded",false) and not s.get("arrived",false)
@@ -100,28 +112,36 @@ func pose(p) -> bool:
 	if e==null or not active(e.c.public): release(p); return false
 	var index=slot(e.c.public,p.peer_id)
 	if index<0 or index>=seats.size(): release(p); return false
+	var s=e.c.public.five_day.world.evacuation
+	var token: String=e.identity(e.c.public,p.peer_id)
+	var row: Dictionary=s.get("walkers",{}).get(token,{})
+	var rise:=smoothstep(0.,1.,row.get("rise",0.))
+	var yaw:=float(seats[index].yaw)
 	if not poses.has(p.peer_id):
 		poses[p.peer_id]={"avatar":p.avatar.transform,"camera":p.camera.transform if p.local else Transform3D.IDENTITY,"mask":p.collision_mask if p.collision_mask>0 else 9}
-		if p.local: p.yaw=float(seats[index].yaw); p.pitch=-.12
+		if p.local: p.yaw=row.get("yaw",yaw); p.pitch=-.12
 		# The cut to the low eye is instantaneous. Do not blend a standing
 		# torso through that eye or measure the dressing on the walking arm.
-		if is_instance_valid(p.equipment) and p.avatar.animation.has_animation("motion/seated"):
+		if rise<.5 and is_instance_valid(p.equipment) and p.avatar.animation.has_animation("motion/seated"):
 			p.avatar.animation.play("motion/seated",0.)
 			p.avatar.animation.seek(0.,true)
-	var s=e.c.public.five_day.world.evacuation; var yaw=float(seats[index].yaw)
-	p.position=point(index,float(s.ride_seconds)); p.target_pos=p.position; p.last_safe=p.position
+	p.position=location(s,token,index); p.target_pos=p.position; p.last_safe=p.position
 	p.velocity=Vector3.ZERO; p.grounded=true; p.crouching=false; p.traversing=true; p.collision_mask=0
-	p.rotation.y=yaw; p.avatar.locomotion="seated"; p.avatar.moving=false
+	var facing: float=p.yaw if p.local else row.get("yaw",yaw)
+	p.rotation.y=lerp_angle(yaw,facing,rise)
+	p.avatar.moving=rise>=1. and row.get("pace",0.)>.12 and s.ride_seconds<Departure.DURATION and s.get("waiting",[]).is_empty()
+	var upright:=rise>(.76 if row.get("down",false) else .24)
+	p.avatar.locomotion="walk" if p.avatar.moving else "idle" if upright else "seated"
 	if p.local:
-		# Head movement remains free while hips and feet stay in the same seat.
+		# Only the torso turns as the passenger stands. Keep the same gaze.
 		# Rejoining straight into a seat skips the walking camera's mask
 		# setup. Never put the local third-person arm across the aisle.
 		if p.camera.get_cull_mask_value(3): p.camera.set_cull_mask_value(3,false)
-		var turn:=wrapf(p.yaw-yaw,-PI,PI)
+		var turn:=wrapf(p.yaw-p.rotation.y,-PI,PI)
 		# Lean over the knees on a steep downward look instead of rotating
 		# the eye straight into the open collar. Neither wrist follows it.
 		var lean:=.14*smoothstep(.43,1.36,-p.pitch)
-		p.camera.position=Vector3.UP*1.04+Basis(Vector3.UP,turn)*Vector3.FORWARD*lean
+		p.camera.position=Vector3.UP*lerpf(1.04,1.64,rise)+Basis(Vector3.UP,turn)*Vector3.FORWARD*lean
 		p.camera.rotation=Vector3(p.pitch,turn,0)
 		p.arm_motion.conceal(); p.lamp.visible=false
 	return true
@@ -183,13 +203,22 @@ func visuals():
 	var donor=null
 	for id in e.c.game.players:
 		if e.identity(view,int(id))==ret.get("from",""): donor=e.c.game.players[id]; break
+	if s.get("walkers",{}).has(ret.get("from","")): donor=null
 	if ret.get("from","")=="medic" and e.staff.size()>1:
 		donor=e.staff[1]
 		if medic_home.is_empty(): medic_home={"parent":donor.get_parent(),"transform":donor.transform}
 		if donor.get_parent()!=e.train_frame: donor.reparent(e.train_frame,true)
-		donor.global_position=hurt.to_global(Vector3(.65,0,-.48))
-		var toward: Vector3=hurt.to_global(Handoff.CATCH)-donor.global_position
+		# Stay by the original cushion, even on a walking player's reload.
+		var index:=slot(view,hurt.peer_id)
+		if index<0 or index>=seats.size(): return
+		var seat:=Transform3D(Basis(Vector3.UP,seats[index].yaw),point(index,s.ride_seconds))
+		donor.global_position=seat*Vector3(.65,0,-.48)
+		var toward: Vector3=seat*Handoff.CATCH-donor.global_position
 		donor.global_rotation.y=atan2(toward.x,toward.z)
+	if ret.get("stowed",false):
+		end_handoff()
+		card.hide()
+		return
 	var seconds=float(s.ride_seconds)
 	if seconds>=1.5 and not offered and not ret.get("returned",false) and is_instance_valid(donor):
 		offered=true
@@ -221,4 +250,4 @@ static func valid(s: Dictionary) -> bool:
 		if ret.returned and float(s.get("ride_seconds",0))<5: return false
 		if s.get("medical",{}).has("token") and ret.token!=s.medical.token: return false
 		if ret.get("from","")==ret.token: return false
-	return true
+	return Aisle.valid(s)

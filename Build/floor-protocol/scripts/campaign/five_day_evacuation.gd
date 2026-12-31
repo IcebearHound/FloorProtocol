@@ -298,6 +298,9 @@ func input(event: InputEvent) -> bool:
 	if not active(c.public): return false
 	var code=FieldInput.pressed(event)
 	if code==KEY_NONE: return false
+	if code==KEY_E and ride.active(c.public) and ride.can_sit(c.game.local_player,c.public.five_day.world.evacuation):
+		ride.aisle.sit_request=.24
+		return true
 	if transfer.input(code): return true
 	if c.aim()=="pipe" and code in [KEY_E,MOUSE_BUTTON_LEFT]:
 		var copy=c.public.five_day.event=="E-01" and not c.public.five_day.done.has("radio")
@@ -333,7 +336,7 @@ func restore_passenger(id: int):
 	ride.prepare()
 	var index=int(s.seats.get(token,-1))
 	if index<0 or index>=ride.seats.size(): return
-	c.rehouse_player(id,ride.point(index,float(s.ride_seconds)))
+	c.rehouse_player(id,ride.location(s,token,index))
 func aboard(p) -> bool:
 	return not p.downed and not p.hidden and (not p.traversing or state().get("boarded",false)) and interior.has_point(p.global_position-c.ORIGIN-Vector3(travel(state()),0,0))
 func case_aboard(cargo: Dictionary) -> bool:
@@ -523,6 +526,7 @@ func tick(delta: float):
 			if peer==1 or c.ready_peers.has(peer): present[c.member_tokens.get(peer,"")]=true
 		s.waiting=s.manifest.keys().filter(func(token): return not present.has(token))
 		if not s.waiting.is_empty():
+			ride.aisle.controls.clear()
 			var signature="|".join(s.waiting)
 			if signature!=waiting_signature:
 				waiting_signature=signature
@@ -534,8 +538,8 @@ func tick(delta: float):
 			journey.tick(s,dt)
 			return
 		if not all_aboard(): return
+		ride.aisle.tick(self,s,dt)
 		s.ride_seconds=minf(35,float(s.ride_seconds)+dt)
-		Stranger.tick(self,s,dt)
 		Departure.announce(c.model,s)
 		if float(s.ride_seconds)>=5: s.card_return.returned=true
 		transit_pulse-=dt
@@ -544,8 +548,11 @@ func tick(delta: float):
 			if not transit_masks.has(peer): transit_masks[peer]=ride.poses.get(peer,{}).get("mask",p.collision_mask if p.collision_mask>0 else 9)
 			var index=int(s.seats.get(c.member_tokens.get(peer,""),-1))
 			if index<0 or index>=ride.seats.size(): return
-			p.traversing=true; p.collision_mask=0; p.velocity=Vector3.ZERO; p.position=ride.point(index,float(s.ride_seconds)); p.target_pos=p.position; p.last_safe=p.position
-			if peer!=1 and c.game.multiplayer.has_multiplayer_peer() and transit_pulse<=0: c._evacuation_pose.rpc_id(peer,p.position)
+			var token: String=c.member_tokens[peer]
+			p.traversing=true; p.collision_mask=0; p.velocity=Vector3.ZERO
+			p.position=ride.location(s,token,index); p.target_pos=p.position; p.last_safe=p.position
+			if peer!=1 and c.game.multiplayer.has_multiplayer_peer() and transit_pulse<=0 and not s.get("walkers",{}).has(token): c._evacuation_pose.rpc_id(peer,p.position)
+		Stranger.tick(self,s,dt)
 		if transit_pulse<=0: transit_pulse=.1
 		if s.ride_seconds>=35: journey.tick(s,dt)
 func visuals(delta: float=0):
