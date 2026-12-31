@@ -32,6 +32,7 @@ func setup_trip():
 	s.sources.callback.registry[c.member_tokens[guest_id]]=true
 	e.effect("E-02","train",1)
 	e.effect("E-02","medical",1)
+	preload("res://scripts/campaign/physical_items.gd").effect(c.five_day,"E-02","medical",1)
 	e.effect("E-02","board",1)
 	# Both seeds 0 and 1 lead to the ward and kiln. Use the actual
 	# manifest order, not an assumption about ENet player insertion.
@@ -99,6 +100,37 @@ func retrieve() -> bool:
 		if not await until(func():return p.recall_dials.is_empty() or p.recall_dials[3]==i+1,"lock "+str(i)): return false
 	return true
 
+# setup_trip deliberately keeps the bridge checkpoint from older saves.
+func station_wipe():
+	var epoch=c.session_clock_epoch
+	await take(KEY_E)
+	if not await until(func():return p.rail_phase=="escape","step off at the wrong station"): return
+	if not await join_at("wrong-station"): return
+	if host:
+		c.vitals.down(p,{},true)
+		await create_timer(1.5).timeout
+		check(not c.failure and p.fully_dead() and not game.players[guest_id].downed,"one death still allows rescue")
+		c.vitals.down(game.players[guest_id],{},true)
+	if not await until(func():return c.failure and c.modal_key=="failure","team wipe on both screens"): return
+	if not await join_at("wipe"): return
+	if host: c.request("retry")
+	var both_ready=func():
+		if c.session_clock_epoch<=epoch or c.receiving_boot or game.campaign_loading.busy: return false
+		return c.ready_peers.has(guest_id) if host else c.arrival_epoch==c.session_clock_epoch
+	if not await until(both_ready,"both peers loaded the new round",180.): return
+	await step(12)
+	if not check(not c.failure and journey.choosing(c.public.five_day),"both clients see the waiting task"): return
+	var s=c.public.five_day.world.evacuation
+	check(not s.boarded and s.manifest.is_empty() and not s.has("seats") and not s.has("walkers") and s.ride_seconds==0.,"no stale ride")
+	check(j().crew.size()==2 and j().people.is_empty() and j().rooms.is_empty() and j().turnback.is_empty(),"same two tickets, no encounter")
+	check(p.rail_phase=="" and not p.traversing and p.collision_mask==9 and not p.downed and p.health>0 and not game.spectator.active,"alive and walking")
+	check(p.global_position.distance_to(c.ORIGIN+e.entry)<3.,"both peers at door 07")
+	if host:
+		check(p.position.distance_to(game.players[guest_id].position)>.54,"separate landing slots")
+		check(c.model.valid(c.model.data) and journey.choosing(c.model.data.checkpoint.five_day),"waiting checkpoint replaces old bridge checkpoint")
+	await shot("waiting")
+	await join_at("exit")
+
 func play_scene():
 	if not await wait_for(func():return game.players.size()==2 and (host or c.arrival_epoch==c.session_clock_epoch),"two local games ready",45.): return
 	guest_id=game.players.keys().filter(func(id):return id!=1)[0]
@@ -107,6 +139,9 @@ func play_scene():
 	if not await join_at("ready"): return
 	if host: setup_trip()
 	if not await until(func():return p.rail_phase=="stop" and row(p.peer_id).get("age",0.)>1.07,"both see the first station",120.): return
+	if "--station-wipe" in OS.get_cmdline_user_args():
+		await station_wipe()
+		return
 	await shot("first")
 	write(side+"-first")
 	if not await until(func():return marked(("guest-" if host else "host-")+"first"),"both displays drew the sign",120.): return

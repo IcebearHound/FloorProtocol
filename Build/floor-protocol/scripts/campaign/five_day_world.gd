@@ -1436,6 +1436,11 @@ func publish_finished_task(event: String,task: String,who: Dictionary,_response:
 	initialize_event()
 	if event in ["D5-06","D5-07"] and c.model.data.five_day.event!=event:
 		c.remember_members(); c.model._checkpoint()
+	if event=="E-02" and task=="medical" and evacuation.Release.wait_checkpoint(c.model.data):
+		# The nurse has the original card and all passengers are still on
+		# the platform. Never checkpoint a decoy, a seat or a divided party.
+		c.remember_members(false)
+		c.model._checkpoint()
 	commit()
 	if event=="D5-06" and task=="bar": c.equip_owned_item(actor,"hatch_bar")
 	# On departure, restore the carrier's case after showing the two

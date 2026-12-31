@@ -669,12 +669,12 @@ func _evacuation_release():
 	if not is_instance_valid(game.local_player): return
 	var p=game.local_player; p.traversing=false; p.collision_mask=9; p.velocity=Vector3.ZERO; p.campaign_pose_history.clear()
 
-func rehouse_player(id: int,pos: Vector3):
+func rehouse_player(id: int,pos: Vector3,notify:=true):
 	var p=game.players[id]
 	wardrobe.occupied_house.erase(id)
 	p.hidden=false; p.hide_key=""; p.collision_mask=9; p.lift_riding=false; p.velocity=Vector3.ZERO
 	p.position=pos; p.target_pos=pos; p.last_safe=pos
-	if id!=1 and not game.practice: _housing_pose.rpc_id(id,pos)
+	if notify and id!=1 and not game.practice: _housing_pose.rpc_id(id,pos)
 
 @rpc("authority","call_remote","reliable")
 func _bridge_turn(epoch: int,revision: int,at: Vector3,words: String):
@@ -1799,6 +1799,8 @@ func _restore_checkpoint() -> bool:
 		for peer in game.players: phone_power.ensure(peer)
 	_boot(model.public_view())
 	if Layout.night_locked(model.data): five_day.preparation.sleep.return_to_beds()
+	if five_day.enabled() and five_day.evacuation.Release.wait_checkpoint(model.data):
+		five_day.evacuation.Release.regroup(five_day.evacuation)
 	_send_boot()
 	if well_retry:
 		attach_member(1,game.reconnect_token)

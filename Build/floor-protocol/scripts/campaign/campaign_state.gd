@@ -549,6 +549,15 @@ func can_recover_facility_entry(host_token: String) -> bool:
 	playable["checkpoint"]={}
 	return valid(playable)
 
+# A checkpoint omits its parent. Validate it as a playable chapter before
+# replacing live state, including when upgrading a pre-platform save.
+func _playable_checkpoint(snapshot: Dictionary) -> Dictionary:
+	var candidate=snapshot.duplicate(false)
+	candidate.checkpoint={}
+	if valid(candidate): return candidate
+	var parsed=_decode(JSON.stringify(candidate,"",true,true).to_utf8_buffer())
+	return {} if parsed.is_empty() else normalize_json(parsed)
+
 func restore_checkpoint() -> bool:
 	finish_hand()
 	var snapshot=data.get("checkpoint")
@@ -557,15 +566,12 @@ func restore_checkpoint() -> bool:
 	error="检查点损坏或不属于本次战役。"
 	if data.get("stage")=="home":
 		if snapshot.get("stage")!="home" or snapshot.get("seed")!=data.get("seed"): return false
-		# A checkpoint deliberately omits its parent. Validate it as a complete
-		# playable chapter before replacing any live state or resetting peers.
-		var candidate=snapshot.duplicate(false)
-		candidate.checkpoint={}
-		if not valid(candidate):
-			var parsed=_decode(JSON.stringify(candidate,"",true,true).to_utf8_buffer())
-			if parsed.is_empty(): return false
-			snapshot=normalize_json(parsed)
-		if snapshot.five_day.failed: return false
+		snapshot=_playable_checkpoint(snapshot)
+		if snapshot.is_empty() or snapshot.five_day.failed: return false
+		const Platform=preload("res://scripts/campaign/platform_release.gd")
+		if snapshot.five_day.event=="E-02" and Platform.cleared(data) and not Platform.wait_checkpoint(snapshot):
+			snapshot=_playable_checkpoint(Platform.legacy_wait(data))
+			if snapshot.is_empty(): return false
 	elif snapshot.get("stage","") not in STAGES or not FiveDay.valid(snapshot.get("five_day",{})) or not Replacement.valid(snapshot):
 		return false
 	# A retry rewinds the errand and health, not a crossing already seen.

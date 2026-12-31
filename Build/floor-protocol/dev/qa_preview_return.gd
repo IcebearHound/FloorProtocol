@@ -50,12 +50,14 @@ func drill():
 	preview.place_at_dawn(c)
 	preview.free()
 	var f=c.model.data.five_day
-	for task in ["batch","route","answer","terminal"]: f.done[task]=true
+	for task in ["batch","route","answer","terminal","medical"]: f.done[task]=true
 	var journey=c.five_day.evacuation.journey
 	var j=Line.make(8)
 	var token=c.member_tokens[1]
 	f.world.evacuation.junction=j
 	Line.register(j,[token])
+	c.five_day.publish_finished_task("E-02","medical",{"id":1,"token":token,"station":"station_medic"},{})
+	if not check(journey.choosing(c.model.data.checkpoint.five_day),"handing over the card checkpoints the wait"): return
 	Line.open_room(j,token,"veil",-1)
 	Line.roll(j,"")
 	journey.announce()
@@ -105,3 +107,17 @@ func drill():
 	await settle()
 	check(c.failure and c.modal_key=="failure" and c.panel.is_visible_in_tree() and not lens.visible,"failure sheet and retry are not covered by the carriage")
 	await floor_test.shot("veil-retry")
+	Trip.key(c,KEY_ENTER)
+	await settle()
+	var e=c.five_day.evacuation
+	if not check(not c.failure and e.journey.choosing(c.public.five_day),"retry goes straight to waiting for the train"): return
+	check(p.rail_phase=="" and not p.downed and p.health>0 and not p.traversing and p.collision_mask==9,"walking again outside the decoy")
+	check(p.global_position.distance_to(c.ORIGIN+e.entry)<3. and not e.aboard(p),"standing on the platform at door 07")
+	var line=e.state().junction
+	check(line.people.is_empty() and line.rooms.is_empty() and line.wave==0 and line.dwell>=0.,"first train approaching, no active encounter")
+	var items=preload("res://scripts/campaign/physical_items.gd").owned(c.model.data,1)
+	check(items.get("medical_record",0)==0 and items.get("evac_toolbox",0)==1,"card handed in once, original case available")
+	var saved=c.State.new()
+	if check(saved.load_game(c.model.save_path) and not saved.loaded_backup,"retry wrote a playable primary save"):
+		check(e.journey.choosing(saved.data.five_day) and saved.data.members[token].get("metro_landing",false),"continue from the platform")
+	await floor_test.shot("veil-waiting")

@@ -3,6 +3,65 @@ extends RefCounted
 ## carriage: a look, a click or a packet naming a wave never buys a ride.
 const Line=preload("res://scripts/campaign/night_junction.gd")
 
+static func cleared(data: Dictionary) -> bool:
+	var f=data.get("five_day",{})
+	return (data.get("stage")=="home" and f.get("event")=="E-02" and not f.failed
+		and f.done.has_all(["terminal","medical"]) and not f.done.has("arrive")
+		and f.get("world",{}).has("evacuation") and not f.world.evacuation.arrived)
+
+static func wait_checkpoint(data: Dictionary) -> bool:
+	if not cleared(data) or data.five_day.done.has("train"): return false
+	var s=data.five_day.world.evacuation
+	var j=s.get("junction",{})
+	return not s.boarded and j.get("dwell",0.)<0. and j.people.is_empty()
+
+# Older journeys only had the bridge checkpoint. Keep the verified call,
+# consumed card and bags together, but discard everything owned by the ride.
+static func legacy_wait(data: Dictionary) -> Dictionary:
+	var copy=data.duplicate(false)
+	copy.checkpoint={}
+	copy=copy.duplicate(true)
+	var f=copy.five_day
+	var s=f.world.evacuation
+	f.done.erase("train"); f.done.erase("board"); f.holds.clear()
+	copy.evidence.erase("five_train_observed")
+	copy.evidence.erase("five_evac_train")
+	for key in ["watch","seats","walkers","card_return","pa_announced","knock_at"]: s.erase(key)
+	s.boarded=false; s.departed=false; s.observed_train=false
+	s.ride_seconds=0.; s.manifest={}; s.waiting=[]
+	var old=s.get("junction",{})
+	s.junction=Line.make(int(old.get("seed",data.seed)))
+	Line.register(s.junction,old.get("crew",{}).keys())
+	return copy
+
+static func landing(e,slot: int) -> Vector3:
+	return e.c.ORIGIN+e.entry+Vector3((slot%3-1)*.73,-.04,1.83+floori(slot/3.)*.77)
+
+# Called only on the host's accepted retry, after the actual door has been
+# measured and before guests receive the new round. Continue uses saved feet.
+static func regroup(e):
+	var c=e.c
+	var cargo=e.route.state().cargo
+	var carrier=c.member_tokens.find_key(cargo.holder)
+	if not c.game.players.has(carrier): carrier=1
+	var slot=1 if c.game.players.size()==1 else 0
+	for id in c.game.players:
+		var p=c.game.players[id]
+		c.rehouse_player(id,landing(e,slot),false)
+		p.traversing=false; p.crouching=false
+		p.yaw=0.; p.target_yaw=0.; p.pitch=0.
+		if p.inventory.equipped in ["evac_toolbox","medical_record"]: p.inventory.equipped="none"
+		slot+=1
+	# Return the one original case to its carrier, packed in their bag
+	# until drawn. A guest may still be loading when the host starts ticking.
+	var at=c.game.players[carrier].global_position-c.ORIGIN+Vector3.UP*.65
+	cargo.mode="held"; cargo.holder=c.member_tokens[carrier]
+	cargo.position=[at.x,at.y,at.z]; cargo.erase("stowed")
+	c.public=c.model.public_view()
+	c.remember_members(false)
+	c.model._checkpoint()
+	if not c.model.save_game(): c.message(c.model.error)
+
 static func tick(e,s: Dictionary,dt: float) -> bool:
 	var j=s.junction
 	var c=e.c
@@ -50,8 +109,7 @@ static func tick(e,s: Dictionary,dt: float) -> bool:
 	var n=0
 	for id in riders:
 		Line.open_room(j,riders[id],kind,-1)
-		var park=Vector3((n%3-1)*.73,-.04,1.83+floori(n/3.)*.77)
-		c.rehouse_player(id,c.ORIGIN+e.entry+park)
+		c.rehouse_player(id,landing(e,n))
 		n+=1
 	var cargo=s.route.cargo
 	if e.case_aboard(cargo):

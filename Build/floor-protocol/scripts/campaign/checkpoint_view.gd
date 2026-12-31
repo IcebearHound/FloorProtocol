@@ -123,6 +123,7 @@ static func show_in(c):
 	if Rules.active(checkpoint):
 		action="重试　"+Rules.field_title(checkpoint)
 		if checkpoint.five_day.event=="D1-02" and checkpoint.five_day.done.has("parcel"): action+="  ·  已领取包裹"
+		if preload("res://scripts/campaign/platform_release.gd").cleared(c.public): action="回到 07 号门等车"
 	var retry=preload("res://scripts/field_key.gd").new()
 	retry.configure("Enter",action,func(): c.request("retry"))
 	retry.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
