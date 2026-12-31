@@ -37,23 +37,25 @@ func _ready():
 	# at the normal priority. Project the final pose of this very frame.
 	process_priority=10
 func available() -> bool:
-	if is_instance_valid(chapter) and is_instance_valid(chapter.actions.textbox) and chapter.actions.textbox.is_visible_in_tree(): return false
-	if is_instance_valid(chapter):
-		var player=chapter.game.local_player
-		if is_instance_valid(player) and (player.hidden or player.lost): return false
-		if chapter.safe07.enabled():
-			return chapter.objective_hud.visible and not chapter.game.pointer.blocked()
-		if chapter.five_day.enabled() and chapter.five_day.seventh.in_scene(): return false
-		var f=chapter.public.get("five_day",{})
-		if f.get("event","")=="D2-03" and f.get("world",{}).get("fuel",{}).has("road"): return false
-		if f.get("event","")=="D5-03" and is_instance_valid(chapter.game.local_player) and chapter.game.local_player.traversing: return false
-		if f.get("event","")=="D3-03" and f.get("world",{}).get("pizza",{}).get("active",false): return false
-		if chapter.five_day.preparation.reserve.packing.active(): return false
-		if chapter.five_day.night.quiet_hud(chapter.public): return false
-		if is_instance_valid(chapter.interaction_indicator) and chapter.interaction_indicator.visible and chapter.interaction_indicator.current.get("source","")=="escape": return false
-		var transit=chapter.public.get("five_day",{}).get("world",{}).get("evacuation",{})
-		if transit.get("boarded",false) and not transit.get("arrived",false): return false
-	return is_instance_valid(chapter) and chapter.active and chapter.Layout.active(chapter) and not chapter.game.pointer.blocked()
+	# The HUD is wired while the street is still hidden. Asking for
+	# chapter.five_day here would compile the story on the drawing thread.
+	if not is_instance_valid(chapter) or not chapter.active: return false
+	if is_instance_valid(chapter.actions.textbox) and chapter.actions.textbox.is_visible_in_tree(): return false
+	var player=chapter.game.local_player
+	if is_instance_valid(player) and (player.hidden or player.lost): return false
+	if chapter.safe07.enabled():
+		return chapter.objective_hud.visible and not chapter.game.pointer.blocked()
+	if chapter.five_day.enabled() and chapter.five_day.seventh.in_scene(): return false
+	var f=chapter.public.get("five_day",{})
+	if f.get("event","")=="D2-03" and f.get("world",{}).get("fuel",{}).has("road"): return false
+	if f.get("event","")=="D5-03" and is_instance_valid(chapter.game.local_player) and chapter.game.local_player.traversing: return false
+	if f.get("event","")=="D3-03" and f.get("world",{}).get("pizza",{}).get("active",false): return false
+	if chapter.five_day.preparation.reserve.packing.active(): return false
+	if chapter.five_day.night.quiet_hud(chapter.public): return false
+	if is_instance_valid(chapter.interaction_indicator) and chapter.interaction_indicator.visible and chapter.interaction_indicator.current.get("source","")=="escape": return false
+	var transit=chapter.public.get("five_day",{}).get("world",{}).get("evacuation",{})
+	if transit.get("boarded",false) and not transit.get("arrived",false): return false
+	return chapter.Layout.active(chapter) and not chapter.game.pointer.blocked()
 func _process(_delta):
 	visible=available()
 	bend=Vector2.INF

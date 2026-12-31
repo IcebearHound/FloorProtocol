@@ -19,13 +19,14 @@ var quotes: GridContainer
 var return_key: Button
 const Registry=preload("res://scripts/registry_skin.gd")
 const FieldKey=preload("res://scripts/field_key.gd")
-const QUICK_KEYS=[KEY_F5,KEY_F6,KEY_F7,KEY_F8]
+const Shortcuts=preload("res://scripts/speech_shortcuts.gd")
+const QUICK_KEYS=Shortcuts.QUICK_KEYS
 var echo=""
 var echo_until=0.0
 var next_idle=10.0
-const QUICK=["等等，先检查车厢。","跟我上车，别掉队。","先核对一下你的签章。","我在这里，别认错人。"]
+const QUICK=Shortcuts.QUICK
 
-const FLOOR_QUOTES=["等等，我听见脚步了。","跟紧我，先别开灯。","举一下工作证。","我在这里，别认错人。"]
+const FLOOR_QUOTES=Shortcuts.FLOOR_QUOTES
 
 func phrases() -> Array:
 	return QUICK if game.subway.active() else FLOOR_QUOTES

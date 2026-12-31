@@ -19,7 +19,9 @@ func run():
 	root.add_child(boot); current_scene=boot
 	game=await boot.completed
 	var loader=game.campaign_loading
-	if not check(game.campaign.model.save_path==DEV_SLOT,"isolated development slot selected"):
+	var handoff=Time.get_ticks_msec()+90000
+	while not game.campaign and Time.get_ticks_msec()<handoff: await process_frame
+	if not check(game.campaign!=null and game.campaign.model.save_path==DEV_SLOT,"isolated development slot selected"):
 		game.request_quit(); return
 	var common=loader.script_job
 	game.pointer=MenuPointer.new(); game.pointer.game=game

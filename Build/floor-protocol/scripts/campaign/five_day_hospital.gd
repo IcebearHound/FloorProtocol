@@ -37,7 +37,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D3-01": return ""
 	var f=c.model.data.five_day; var state=f.world.actors.hospital_logistics
 	if task=="ask" and state.phase!="waiting": return "脚步声还在往这边来。"
-	if task=="donate" and not f.items.get("cloth",false): return "当前没有干净帆布，可以婉拒捐赠并继续医院求助。"
+	if task=="donate" and not f.items.get("cloth",false): return "手头没有干净帆布。可以隔门婉拒，之后再帮医院送物资。"
 	if task=="place":
 		if state.phase!="backed_off": return "等他放下箱子，退到台阶外。"
 		if not c.model.flag("home_door_open"): return "开门，把帆布放进箱子。"

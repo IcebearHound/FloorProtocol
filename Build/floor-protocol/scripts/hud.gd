@@ -3,7 +3,8 @@ extends CanvasLayer
 const Frame=preload("res://scripts/field_frame.gd")
 
 const Adwit=preload("res://scripts/registry_skin.gd")
-const Layout=preload("res://scripts/hud_layout.gd")
+var Layout: Script
+var feedback: Script
 const Closeout=preload("res://scripts/campaign/facility_closeout.gd")
 const Lost=preload("res://scripts/campaign/lost_departure.gd")
 const Archive=preload("res://scripts/shift_archive.gd")
@@ -12,7 +13,7 @@ const CAMPAIGN_OVERWRITE="campaign_overwrite"
 const RecaptureMouse=preload("res://scripts/action_glyph_paths.gd")
 const FACILITY_RECAPTURE_AREA=Rect2(645,764,150,48)
 
-var backpack=preload("res://scripts/backpack_panel.gd").new()
+var backpack
 var recorder=preload("res://scripts/shift_recorder.gd").new()
 var tasks=preload("res://scripts/task_transition.gd").new()
 var achievements=preload("res://scripts/achievement_layer.gd").new()
@@ -49,7 +50,6 @@ var facility_recapture_texture: Texture2D
 var facility_release_texture: Texture2D
 
 func _ready():
-	backpack.hud=self
 	recorder.install(self)
 	achievements.install(self)
 	tasks.install(self)
@@ -71,10 +71,19 @@ func _ready():
 	canvas.draw.connect(_draw)
 	add_child(canvas)
 	get_viewport().size_changed.connect(fit_canvas)
-	interaction_indicator=preload("res://scripts/interaction_indicator.gd").new()
-	canvas.add_child(interaction_indicator)
-	if not game.has_meta("boot_loader") or not game.supports_background_loading(): install_monitor()
+	if not game.has_meta("boot_loader") or not game.supports_background_loading():
+		install_field()
+		install_monitor()
 	show_menu()
+
+func install_field():
+	if backpack: return
+	Layout=load("res://scripts/hud_layout.gd")
+	feedback=load("res://scripts/interaction_feedback.gd")
+	backpack=load("res://scripts/backpack_panel.gd").new()
+	backpack.hud=self
+	interaction_indicator=load("res://scripts/interaction_indicator.gd").new()
+	canvas.add_child(interaction_indicator)
 
 func install_monitor():
 	if is_instance_valid(monitor_panel): return
@@ -155,7 +164,7 @@ func toggle_rules():
 	rules_until=0
 	if rules_visible:
 		game.pointer.suspend()
-		var shift=preload("res://scripts/shift_log.gd")
+		var shift=load("res://scripts/shift_log.gd")
 		if shift.standalone(game):
 			game.guidance.refresh()
 			shift.follow(game.guidance)
@@ -241,9 +250,12 @@ func request_new_campaign(launch: Callable):
 
 func _open_books(launch: Callable,mode: Archive.Mode):
 	var source=String(game.phase)
+	if not is_instance_valid(game.campaign):
+		if not await game.campaign_loading.claim_desk(true): return
+		if source!=game.phase: return
 	if not launch.is_valid() or not _can_launch_new_campaign(source) or not modal.is_empty(): return
 	if source=="result" and not game.persist_before_leaving(): return
-	var path=String(game.campaign.model.save_path)
+	var path=String(game.campaign_loading.active_slot())
 	var records=Archive.scan(game)
 	if mode==Archive.Mode.READ_ONLY:
 		var play=records.filter(func(r): return r.ready)
@@ -269,20 +281,20 @@ func _open_books(launch: Callable,mode: Archive.Mode):
 		if is_instance_valid(restore_focus) and restore_focus.is_visible_in_tree(): restore_focus.grab_focus()
 	var confirm=func(entry,read: bool):
 		if modal!=CAMPAIGN_OVERWRITE or modal_controls!=active_panel.get_ref(): return
-		if not launch.is_valid() or not _can_launch_new_campaign(source) or game.campaign.model.save_path!=path:
+		if not launch.is_valid() or not _can_launch_new_campaign(source) or game.campaign_loading.active_slot()!=path:
 			close_modal()
 			return
 		var proof=prints[entry.slot-1]
 		if proof.is_empty() or proof!=Archive.imprint(entry.path):
 			modal_controls.outdated()
 			return
-		game.campaign_loading.select_save_path(entry.path)
+		game.campaign_loading.select_save_path(entry.path,entry.get("stage","home") if read else "home")
 		close_modal(false)
 		if read: launch.call(true)
 		else: launch.call()
 	var reopen=func(doc,pick: Dictionary,confirmed: bool) -> String:
 		if mode==Archive.Mode.NEW_ONLY or modal!=CAMPAIGN_OVERWRITE or modal_controls!=active_panel.get_ref(): return doc.STALE
-		if not launch.is_valid() or not _can_launch_new_campaign(source) or game.campaign.model.save_path!=path: return doc.STALE
+		if not launch.is_valid() or not _can_launch_new_campaign(source) or game.campaign_loading.active_slot()!=path: return doc.STALE
 		var chosen=records.find_custom(func(r): return r.complete and r.path==doc.origin)
 		if chosen<0 or prints[chosen]!=doc.original_bytes: return doc.STALE
 		var trouble=doc.reopen(game.campaign_loading.resume_reader(),pick,confirmed)
@@ -296,7 +308,7 @@ func _open_books(launch: Callable,mode: Archive.Mode):
 func _can_launch_new_campaign(source: String) -> bool:
 	if source not in ["menu","lobby","result"] or game.phase!=source: return false
 	if source!="menu" and not game.authority: return false
-	if not is_instance_valid(game.campaign): return false
+	if not game.campaign_loading.desk_ready(true): return false
 	return not game.campaign_loading.busy and not game.campaign_loading.foreground_claimed
 
 func input_campaign_overwrite(event: InputEvent) -> bool:
@@ -330,7 +342,7 @@ func show_result():
 	var campaign_win=is_instance_valid(game.campaign) and game.state.has("campaign_closeout") and game.state.get("result","")=="success"
 	if campaign_win:
 		file_ticket(game.state.campaign_closeout)
-		carriage=preload("res://scripts/campaign/carriage_ending.gd").new()
+		carriage=load("res://scripts/campaign/carriage_ending.gd").new()
 		carriage.install(self,game.state.get("campaign_closeout",{}))
 		return
 	if game.authority:
@@ -397,7 +409,7 @@ func facility_recovery_action() -> Dictionary:
 	# Read through the same primary/backup loader that Start will use, without
 	# replacing the live campaign model or the result's attempted-shift stats.
 	var model=game.campaign.model
-	var saved=preload("res://scripts/campaign/campaign_state.gd").new()
+	var saved=load("res://scripts/campaign/campaign_state.gd").new()
 	if not saved.load_game(model.save_path) or saved.data.seed!=model.data.get("seed") or saved.data.stage=="complete":
 		return {"note":"没有可恢复的战役存档。"}
 	if not saved.facility_snapshot_wiped():
@@ -446,9 +458,10 @@ func grabbed() -> bool:
 
 func _process(_delta):
 	sync_interaction_indicator()
-	backpack.sync_storage()
-	if (game.ui_block or backpack.visible) and grabbed(): game.campaign.phone_facility.break_away()
-	if backpack.visible and (game.phase!="playing" or not is_instance_valid(game.local_player) or game.local_player.captured or game.local_player.downed or game.local_player.death_until>game.state.get("elapsed",0)): backpack.close(false)
+	if backpack:
+		backpack.sync_storage()
+		if (game.ui_block or backpack.visible) and grabbed(): game.campaign.phone_facility.break_away()
+		if backpack.visible and (game.phase!="playing" or not is_instance_valid(game.local_player) or game.local_player.captured or game.local_player.downed or game.local_player.death_until>game.state.get("elapsed",0)): backpack.close(false)
 	now=Time.get_ticks_msec()/1000.0
 	if rules_until>0 and now>rules_until:
 		rules_visible=false
@@ -471,7 +484,6 @@ func sync_interaction_indicator():
 		interaction_indicator.reset(); return
 	if game.phase!="playing" or not is_instance_valid(p) or game.ui_block or modal!="" or rules_visible or p.captured or p.downed or p.hidden or p.monitor or p.death_until>game.state.get("elapsed",0) or not game.pointer.gameplay() or is_instance_valid(game.campaign) and game.campaign.active:
 		interaction_indicator.reset(); return
-	var feedback=preload("res://scripts/interaction_feedback.gd")
 	var data=feedback.campaign(game.campaign,"") if is_instance_valid(game.campaign) else {}
 	if data.is_empty():
 		var key=p.aim_target()
@@ -553,7 +565,7 @@ func _draw():
 	elif game.phase=="result": _draw_result()
 	if modal=="cast": _draw_cast()
 	elif modal in ["settings",CAMPAIGN_OVERWRITE]: rect(Frame.SHEET,Color(0.02,0.02,0.02,.63))
-	backpack.draw()
+	if backpack: backpack.draw()
 	if game.phase=="playing" and is_instance_valid(game.subway) and is_instance_valid(game.local_player) and not game.local_player.captured:
 		game.subway.draw(self)
 		if not game.reception.talking and game.reception.ending_until==0:
@@ -563,7 +575,7 @@ func _draw():
 	if now<notice_until and modal!=CAMPAIGN_OVERWRITE and not phone_up and not (game.phase=="playing" and is_instance_valid(game.reception) and game.reception.talking):
 		var y=98 if game.phase=="playing" else 31
 		if is_instance_valid(monitor_panel) and monitor_panel.visible: y=31
-		elif rules_visible and preload("res://scripts/shift_log.gd").standalone(game): y=744
+		elif rules_visible and load("res://scripts/shift_log.gd").standalone(game): y=744
 		if game.phase=="playing" and is_instance_valid(game.campaign) and game.campaign.enabled and not game.campaign.active and is_instance_valid(game.local_player) and game.local_player.monitor: y=22
 		var width=564.
 		var left=422.
@@ -598,7 +610,7 @@ func _draw_result():
 	var m=s.get("metro",{})
 	if not success and m.has("escort") and m.stage=="ambush":
 		title=Closeout.TITLES.companion if m.get("finale")=="companion" else "没有南出口"
-		if not closeout_expanded: preload("res://scripts/campaign/pulse_ticket.gd").cancelled(self,m)
+		if not closeout_expanded: load("res://scripts/campaign/pulse_ticket.gd").cancelled(self,m)
 	text(Vector2(160,327),title,76,pale,true)
 	paragraph(Vector2(165,364),s.get("result_reason",""),460,21,muted)
 	if not facility_failure.is_empty():

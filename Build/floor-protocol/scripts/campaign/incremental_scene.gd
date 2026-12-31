@@ -29,7 +29,7 @@ func instantiate(packed: PackedScene,parent: Node,loading,ticket: int) -> Node:
 			if state.get_node_property_name(i,property)==&"script" and value!=null or value is Resource and value.resource_local_to_scene:
 				compatible=false; break
 		if Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
-			await loading.get_tree().process_frame
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation or not is_instance_valid(parent): return null
 			clock=Time.get_ticks_usec()
 	if ticket!=loading.generation or not is_instance_valid(parent): return null
@@ -55,7 +55,7 @@ func instantiate(packed: PackedScene,parent: Node,loading,ticket: int) -> Node:
 			if sibling>=0 and sibling<nodes[parent_path].get_child_count(): nodes[parent_path].move_child(node,sibling)
 		nodes[path]=node; streamed_nodes+=1
 		if Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
-			await loading.get_tree().process_frame
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation or not is_instance_valid(parent):
 				if is_instance_valid(result): result.queue_free()
 				return null

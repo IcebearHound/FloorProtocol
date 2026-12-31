@@ -1,8 +1,10 @@
 extends AudioStreamPlayer3D
 ## Local hauntings, never network events or an enemy locator. One physical
 ## source stays where it sounded, even if the listener turns or walks away.
-const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
-const Experience=preload("res://scripts/campaign/five_day_experience.gd")
+var Layout: Script:
+	get:
+		if Layout==null: Layout=load("res://scripts/campaign/neighborhood_layout.gd")
+		return Layout
 const ROOT="res://assets/audio/through_wall/"
 const THEMES=["register","plaster","hollow","tendon","triage","downline"]
 const LEVELS={
@@ -95,7 +97,7 @@ func advance(sound,selection: Dictionary,quiet: bool,delta: float):
 		return
 	delay-=delta
 	if delay>0. or playing: return
-	if Experience.foreground_scene(c.public):
+	if load("res://scripts/campaign/five_day_experience.gd").foreground_scene(c.public):
 		delay=3.
 		return
 	emit_at(c,p.global_position,sound.samples)

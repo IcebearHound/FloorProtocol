@@ -10,6 +10,8 @@ const LIFT_VOID=Rect2(-1.3,-6.25,5.2,2.95)
 const STAIR_VOID=Rect2(6.65,-5.9,3.65,6.2)
 const STAIR_BOTTOM=Vector3(7.5,.04,.5)
 const STAIR_TOP=Vector3(9.35,.04,.5)
+const FACADE="res://assets/apartment_facade_openings.res"
+const INTERIOR="res://scenes/neighborhood/apartment_interior.scn"
 const NAVIGATION="res://assets/huaiyin-v6-navigation-apartment.res"
 const ROOMS=[Rect2(-10.31,-4.31,8.31,7.96),Rect2(-10.31,3.65,8.31,9.66),Rect2(1.15,2.8,9.16,6.15),Rect2(-1.31,-13.31,11.62,6.26)]
 static func entry(index: int,level: int) -> Vector3:
@@ -63,8 +65,8 @@ static func apply(map: Node3D):
 	var retired_floor=map.get_node_or_null("District/ApartmentLobbyFloor")
 	if retired_floor: retired_floor.free()
 	var facade=map.get_node("Buildings/A01/flat_Lshape_large_alt")
-	facade.mesh=load("res://assets/apartment_facade_openings.res")
-	var packed=load("res://scenes/neighborhood/apartment_interior.scn").instantiate()
+	facade.mesh=load(FACADE)
+	var packed=load(INTERIOR).instantiate()
 	for node in packed.find_children("*","",true,false): node.owner=null
 	for child in packed.get_children():
 		packed.remove_child(child); (map.get_node("Buildings") if child.name=="NPCResidence" else map).add_child(child)

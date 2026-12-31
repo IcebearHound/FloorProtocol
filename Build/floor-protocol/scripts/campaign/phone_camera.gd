@@ -324,8 +324,8 @@ func load_prepared(map: Node3D,entry: Dictionary,loading,ticket: int) -> bool:
 			chunk.free(); release_sensors(); return false
 		loading.caption.text="校准现场镜头"
 		loading.progress.value=maxf(loading.progress.value,86.+float(i+1)/entry.chunks.size()*4.)
-		if Time.get_ticks_usec()-budget_start>=4000:
-			await get_tree().process_frame
+		if Time.get_ticks_usec()-budget_start>=mini(4000,loading.FRAME_BUDGET_US):
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation: discard_prepared(map); return false
 			budget_start=Time.get_ticks_usec()
 	if thermal_scene.entries.size()!=entry.count: discard_prepared(map); return false
@@ -350,14 +350,14 @@ func finish_preparation(loading,ticket: int,preview_camera: Camera3D=null) -> bo
 	while not thermal_scene.pending.is_empty():
 		thermal_scene.pump_registry()
 		if Time.get_ticks_usec()-start>=loading.FRAME_BUDGET_US:
-			await get_tree().process_frame
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation or not is_instance_valid(source): return false
 			start=Time.get_ticks_usec()
 	thermal_scene.selection_clock=0.
 	while true:
 		thermal_scene.update(.016,source.global_position,thermal_range())
 		if thermal_scene.is_ready(): break
-		await get_tree().process_frame
+		await loading.next_work_frame(ticket)
 		if ticket!=loading.generation: return false
 	if ticket!=loading.generation or not sensors.has(true) or not is_instance_valid(source): return false
 	# A real draw warms device-specific shaders while the loading screen is up.

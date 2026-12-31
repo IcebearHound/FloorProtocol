@@ -397,7 +397,7 @@ static func apply_async(map: Node3D,loading,ticket: int) -> bool:
 		group_candidate(node,map,groups,flats,inputs)
 		scanned+=1
 		if (scanned%32==0 or scanned==candidates.size()) and Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
-			await loading.get_tree().process_frame
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation or not is_instance_valid(map) or map.is_queued_for_deletion(): return false
 			clock=Time.get_ticks_usec()
 	var totals=[0,0,0,0]
@@ -405,7 +405,7 @@ static func apply_async(map: Node3D,loading,ticket: int) -> bool:
 		var row=merge_group(key,groups,inputs)
 		for i in 4: totals[i]+=row[i]
 		if Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
-			await loading.get_tree().process_frame
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation or not is_instance_valid(map) or map.is_queued_for_deletion(): return false
 			clock=Time.get_ticks_usec()
 	complete(map,totals,start,inputs)

@@ -44,7 +44,14 @@ var room_fade=0.
 var room_in=0.
 var room_out=0.
 const MIX_BUSES=["Music","SFX","UI","Voice"]
-const Household=preload("res://scripts/campaign/household_tasks.gd")
+static var Household: Script:
+	get:
+		if Household==null: Household=load("res://scripts/campaign/household_tasks.gd")
+		return Household
+static var Experience: Script:
+	get:
+		if Experience==null: Experience=load("res://scripts/campaign/five_day_experience.gd")
+		return Experience
 var voices: Array=[]
 const EFFECT_VOICES=12
 const SPATIAL_VOICES=16
@@ -57,8 +64,7 @@ const DEFAULT_SFX_IDS=[4,6,7,8,13,17,18,19,21,22,31,33,37,40,47,53,55,66,71,75,7
 
 var sfx_ids=DEFAULT_SFX_IDS.duplicate()
 
-# A single catalogue for the loading queue and the live mixer. The boot
-# worker warms only files that _ready would synchronously open anyway.
+# One catalogue feeds the initial desk and the subsequent field reader.
 static func effects(ids: Array) -> Dictionary:
 	var paths={}
 	paths["rain_tap"]="res://assets/audio/registry_rain/knuckle.ogg"
@@ -115,9 +121,37 @@ static func tracks() -> Dictionary:
 	paths.merge(Echo.paths(Echo.THEMES))
 	return paths
 
-static func startup_streams() -> Array:
+const DESK_CUES=["click","door","bell","switch","recorder_arm","handset","desk_paper",
+	"desk_mug","desk_pen","desk_knock","desk_chair","drawer_open","drawer_close","rain_tap"]
+
+const FIELD_TAKES={
+	"dry_cup":"res://assets/steep/dry_cup.wav",
+	"step_wet":"res://assets/landing-step_wet.res",
+	"bed_drip":"res://assets/landing-bed_drip.res",
+	"bed_ring":"res://assets/landing-bed_ring.res",
+}
+
+static func startup_streams(desk_only: bool=false) -> Array:
 	if DisplayServer.get_name()=="headless" and not OS.get_cmdline_user_args().has("--audio-qa"): return []
-	return effects(DEFAULT_SFX_IDS).values()+preload("res://scripts/ui_sound.gd").paths().values()+tracks().values()+[BOW_SNAP]
+	var paths=effects(DEFAULT_SFX_IDS)
+	var music=tracks()
+	var streams=preload("res://scripts/ui_sound.gd").paths().values()
+	if not desk_only:
+		return streams+paths.values()+music.values()+FIELD_TAKES.values()+[BOW_SNAP]
+	for key in DESK_CUES:
+		if paths.has(key): streams.append(paths[key])
+	for key in Wall.THEMES: streams.append(music[key])
+	return streams
+
+# Desk controls and listening-room reels remain live during the handoff.
+# Do not queue them again, even if the player is replaying one of them.
+func field_streams() -> Array:
+	var files=effects(sfx_ids)
+	for key in samples: files.erase(key)
+	var todo=files.values()+FIELD_TAKES.values()+[BOW_SNAP]
+	for key in music_paths:
+		if not music_streams.has(key): todo.append(music_paths[key])
+	return todo
 
 func _ready():
 	ensure_buses()
@@ -127,26 +161,14 @@ func _ready():
 	if DisplayServer.get_name()=="headless" and not OS.get_cmdline_user_args().has("--audio-qa"):
 		set_process(false)
 		return
-	var paths=effects(sfx_ids)
-	for key in paths: samples[key]=load(paths[key])
-	samples["dry_cup"]=preload("res://assets/steep/dry_cup.wav")
-	samples["safe07_bleed"]=preload("res://scripts/campaign/safe07_fault_sound.gd").bleed()
-	samples["step_wet"]=preload("res://assets/landing-step_wet.res")
-	samples["bed_drip"]=preload("res://assets/landing-bed_drip.res")
-	samples["bed_ring"]=preload("res://assets/landing-bed_ring.res")
-	Treads.prepare_bus()
 	prepare_effect_pools()
 	music_paths=tracks()
-	# Cache library tracks before gameplay so a breach never loads a WAV on demand.
-	for key in music_paths:
-		var stream=load(music_paths[key])
-		# Ogg loops are authored in their import settings. Only WAVs need a local edit.
-		if stream is AudioStreamWAV:
-			stream=stream.duplicate()
-			stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
-			stream.loop_begin=0
-			stream.loop_end=int(stream.get_length()*stream.mix_rate)
-		music_streams[key]=stream
+	var office=game and game.has_meta("boot_loader") and game.supports_background_loading()
+	if office:
+		var paths=effects(sfx_ids)
+		for key in DESK_CUES:
+			if paths.has(key): samples[key]=load(paths[key])
+		for key in Wall.THEMES: cache_track(key)
 	if AudioServer.get_bus_index("Music")<0:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count-1,"Music")
@@ -159,11 +181,38 @@ func _ready():
 	add_child(music_b)
 	music_sting=AudioStreamPlayer.new()
 	music_sting.bus="Music"
-	music_sting.stream=load(BOW_SNAP)
 	add_child(music_sting)
 	echo.mount(self)
 	music_a.volume_db=-70
 	music_b.volume_db=-70
+	wall=Wall.new()
+	add_child(wall)
+	if not office: install_field_audio()
+
+func cache_track(key: String,read: Dictionary={}):
+	var stream=read[music_paths[key]] if read.has(music_paths[key]) else load(music_paths[key])
+	# Ogg loops are authored in their import settings. Only WAVs need a local edit.
+	if stream is AudioStreamWAV:
+		stream=stream.duplicate()
+		stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin=0
+		stream.loop_end=int(stream.get_length()*stream.mix_rate)
+	music_streams[key]=stream
+
+# The desk handoff only adds missing streams. Never replace an active
+# player's stream or restart the music when the last field file arrives.
+func install_field_audio(read: Dictionary={},bleed: AudioStreamWAV=null):
+	if is_instance_valid(drone) or not is_instance_valid(music_sting): return
+	var paths=effects(sfx_ids)
+	paths.merge(FIELD_TAKES)
+	for key in paths:
+		if not samples.has(key):
+			samples[key]=read[paths[key]] if read.has(paths[key]) else load(paths[key])
+	samples["safe07_bleed"]=bleed if bleed else preload("res://scripts/campaign/safe07_fault_sound.gd").bleed()
+	Treads.prepare_bus()
+	for key in music_paths:
+		if not music_streams.has(key): cache_track(key,read)
+	music_sting.stream=read[BOW_SNAP] if read.has(BOW_SNAP) else load(BOW_SNAP)
 	drone=AudioStreamPlayer.new()
 	drone.bus="SFX"
 	drone.stream=samples.roomtone
@@ -172,9 +221,7 @@ func _ready():
 	drone.stream.loop_end=int(drone.stream.get_length()*drone.stream.mix_rate)
 	drone.volume_db=-26
 	add_child(drone)
-	drone.play()
-	wall=Wall.new()
-	add_child(wall)
+	if game and game.phase=="playing": drone.play()
 
 static func ensure_buses():
 	for bus in MIX_BUSES:
@@ -459,7 +506,7 @@ func duck_for_cue(key: String,duration: float):
 		music_duck_left=maxf(music_duck_left,clampf(duration+.5,1.5,8.0))
 
 static func chapter_music(view: Dictionary) -> Dictionary:
-	var story=preload("res://scripts/campaign/five_day_experience.gd").pacing(view)
+	var story=Experience.pacing(view)
 	if not story.is_empty():
 		return {"track":story.track,"db":story.db,"event":view.five_day.event,"danger":story.cue=="story_danger"}
 	var stage=str(view.get("stage","home"))

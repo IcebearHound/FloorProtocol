@@ -27,7 +27,7 @@ func tap(code: int):
 func until(ready: Callable,description: String,seconds=8.) -> bool:
 	var limit=Time.get_ticks_msec()+int(seconds*1000)
 	while Time.get_ticks_msec()<limit and not ready.call(): await process_frame
-	if not ready.call(): print("PAD_WAIT ",game.phase," ",pad.mode if pad else "-"," page=",chapter.modal_key," notice=",chapter.notice.text if is_instance_valid(chapter.notice) else "-")
+	if not ready.call(): print("PAD_WAIT ",game.phase," ",pad.mode if pad else "-"," page=",chapter.modal_key if chapter else "-"," notice=",chapter.notice.text if chapter and is_instance_valid(chapter.notice) else "-")
 	return check(ready.call(),description)
 
 func travel(target: Control,description: String) -> bool:
@@ -111,6 +111,8 @@ func shift() -> bool:
 	if not await until(func():return game.hud.modal=="" and desk.room_interactive(),"exit just the settings panel"): return false
 	if not await travel(desk.buttons.new,"fresh campaign"): return false
 	if not await until(func():return game.campaign_loading.foreground_claimed or game.campaign_loading.busy,"a real click starts loading"): return false
+	if not await until(func():return is_instance_valid(game.campaign),"chapter compiled",80.): return false
+	chapter=game.campaign
 	if not await until(func():return chapter.active and game.phase=="playing" and not game.campaign_loading.busy and not game.campaign_loading.foreground_claimed,"new resident enters the house",240.): return false
 	if not await until(func():return pad.mode=="field" and game.pointer.gameplay(),"sticks live without a requested desktop capture"): return false
 	var player=game.local_player
@@ -170,7 +172,6 @@ func run():
 	root.add_child(boot); current_scene=boot
 	game=await boot.completed
 	game.pointer=MenuPointer.new(); game.pointer.game=game; game.pointer.focused=true
-	chapter=game.campaign
 	var ok=await shift()
 	if not ok: await shot("blocked")
 	print("PAD_SHIFT clicks=",clicks," failures=",failures.size()," ok=",ok)

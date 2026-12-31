@@ -2,6 +2,7 @@ extends RefCounted
 ## Host-owned story state. World adapters prove reach, held inputs, geometry,
 ## safe routes and actor positions before submitting a task. UI owns no truth.
 const VERSION=2
+const HomeRecord=preload("res://scripts/campaign/home_record.gd")
 const Porch=preload("res://scripts/campaign/porch_motion.gd")
 const Visit=preload("res://scripts/campaign/visit_line.gd")
 const Work=preload("res://scripts/campaign/five_day_workflow.gd")
@@ -1520,8 +1521,8 @@ static func valid(value: Variant) -> bool:
 	if value.get("world",{}).has("intrusion"):
 		if not load("res://scripts/campaign/neighborhood_layout.gd").valid_night_snapshot(value.world.intrusion): return false
 		if value.world.intrusion.has("palm") and not load("res://scripts/campaign/cinder_hand.gd").valid(value.world.intrusion.palm): return false
-	if not load("res://scripts/campaign/five_day_visitors.gd").valid(value.get("world",{})): return false
-	if value.get("world",{}).has("community_call") and not load("res://scripts/campaign/five_day_community_call.gd").valid(value.world.community_call): return false
+	if not HomeRecord.visitors(value.get("world",{})): return false
+	if value.get("world",{}).has("community_call") and not HomeRecord.community_call(value.world.community_call): return false
 	if value.get("world",{}).has("reserve") and not load("res://scripts/campaign/five_day_reserve.gd").valid(value.world.reserve): return false
 	if not Work.valid_seal(value.get("world",{}).get("lure",{})): return false
 	var prep=value.get("world",{}).get("preparation",{})
@@ -1530,7 +1531,7 @@ static func valid(value: Variant) -> bool:
 	if not Work.valid_drill(prep): return false
 	if value.get("world",{}).has("broadcast") and not load("res://scripts/campaign/five_day_tv.gd").valid(value.world.broadcast): return false
 	if value.get("world",{}).has("siege") and not load("res://scripts/campaign/five_day_siege.gd").valid(value.world.siege): return false
-	if value.get("world",{}).has("underground") and not load("res://scripts/campaign/five_day_underground.gd").valid(value.world.underground): return false
+	if value.get("world",{}).has("underground") and not HomeRecord.underground(value.world.underground): return false
 	if value.get("world",{}).has("well_aid") and not load("res://scripts/campaign/five_day_well_aid.gd").valid(value.world.well_aid): return false
 	if value.get("world",{}).has("well_tools") and not load("res://scripts/campaign/five_day_well_tools.gd").valid(value.world.well_tools): return false
 	if value.get("world",{}).has("hatch_brace") and not load("res://scripts/campaign/five_day_hatch_brace.gd").valid(value.world.hatch_brace): return false
@@ -1543,12 +1544,12 @@ static func valid(value: Variant) -> bool:
 	if value.get("world",{}).has("hatch_struggle") and not load("res://scripts/campaign/five_day_hatch_struggle.gd").valid(value.world.hatch_struggle): return false
 	if value.get("world",{}).has("medical_care") and not load("res://scripts/campaign/five_day_medical_care.gd").valid(value.world.medical_care): return false
 	if value.get("world",{}).has("evacuation") and not load("res://scripts/campaign/five_day_evacuation.gd").valid(value.world.evacuation): return false
-	if value.get("world",{}).has("invitation") and not load("res://scripts/campaign/five_day_invitation.gd").valid(value.world.invitation): return false
-	if value.get("world",{}).has("repair_tool") and not load("res://scripts/campaign/five_day_repair_tool.gd").valid(value.world.repair_tool): return false
+	if value.get("world",{}).has("invitation") and not HomeRecord.invitation(value.world.invitation): return false
+	if value.get("world",{}).has("repair_tool") and not HomeRecord.repair_tool(value.world.repair_tool): return false
 	if value.get("world",{}).has("emergency_boards"):
 		var boards=value.world.emergency_boards
 		var pane=value.world.get("window",{})
-		if not load("res://scripts/campaign/five_day_emergency_boards.gd").valid(boards) or not pane is Dictionary: return false
+		if not HomeRecord.emergency_boards(boards) or not pane is Dictionary: return false
 		if (boards.mode=="installed")!=bool(pane.get("boarded",false)): return false
 	if not catalog().has(value.get("event","")): return false
 	for key in ["done","branches","items","holds","injury","codes"]:

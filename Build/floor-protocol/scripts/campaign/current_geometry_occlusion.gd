@@ -29,7 +29,7 @@ static func apply(map: Node3D,loading=null,ticket: int=0):
 		if source is ArrayMesh and source.get_script()==null: shared[source]=shared.has(source)
 	for mesh in meshes:
 		if loading and Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
-			await loading.get_tree().process_frame
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation or not is_instance_valid(map) or map.is_queued_for_deletion(): return
 			clock=Time.get_ticks_usec()
 		if not is_instance_valid(mesh) or not mesh.mesh or not mesh.is_visible_in_tree() or mesh.skin: continue

@@ -29,10 +29,13 @@ static func prepare_navigation(map: Node3D):
 	if map.get_meta("layout_revision","")!="huaiyin-v6": return
 	var navigation=map.get_node_or_null("Navigation")
 	if navigation and ResourceLoader.exists(NAVIGATION): navigation.navigation_mesh=load(NAVIGATION)
-static func apply(map: Node3D):
+static func apply(map: Node3D,retained_navigation: NavigationMesh=null):
 	if map.get_meta("layout_revision","")!="huaiyin-v6": return
 	if map.has_meta("water_facility_cleanup"): return
-	prepare_navigation(map)
+	# The full street arrives with its final mesh. Keep the dispenser
+	# cleanup, without first re-installing the water-only bake.
+	if not retained_navigation or map.get_node("Navigation").navigation_mesh!=retained_navigation:
+		prepare_navigation(map)
 	var removed=[]
 	for building in map.get_node("Buildings").get_children():
 		if str(building.name) in KEEP or str(building.name) in KEEP_VISUALS: continue

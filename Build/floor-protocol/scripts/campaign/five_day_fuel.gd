@@ -47,6 +47,7 @@ func setup_async(world,loading,ticket: int) -> bool:
 	var map=world.c.map
 	if not _current(world,loading,ticket,story,map): return false
 	var tree=loading.get_tree()
+	var pending=loading.fitting_groups
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("fuel_setup")
 	var start=Time.get_ticks_usec()
 	var frame=start
@@ -66,6 +67,7 @@ func setup_async(world,loading,ticket: int) -> bool:
 				var rows=parts.jobs()
 				var lanes=clampi(OS.get_processor_count()-1,1,3)
 				group=WorkerThreadPool.add_group_task(Castings.form.bind(rows),rows.size(),lanes,false,"B02 fittings")
+				pending[group]=ticket
 				steps=_base_steps(world)
 			&"yard":
 				steps=stage.steps(self,parts)
@@ -80,13 +82,16 @@ func setup_async(world,loading,ticket: int) -> bool:
 				continue
 			if group>=0 and (cancelled or index==steps.size()) and WorkerThreadPool.is_group_task_completed(group):
 				WorkerThreadPool.wait_for_group_task_completion(group)
+				pending.erase(group)
 				if cancelled: return false
 				break
 			var elapsed=Time.get_ticks_usec()-frame
 			active+=elapsed
 			peak=maxi(peak,elapsed)
 			slices+=1
-			await tree.process_frame
+			# The scene may be gone while private CPU tools are still finishing.
+			if cancelled: await tree.process_frame
+			else: await loading.next_work_frame(ticket)
 			if not _current(world,loading,ticket,story,map):
 				if group<0: return false
 				# No more scene writes. Reap the group without blocking

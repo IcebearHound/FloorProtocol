@@ -173,13 +173,13 @@ func bind_fittings(rig: Node3D,car: Node3D,levels: Array) -> bool:
 	if not is_instance_valid(silver) or silver.get_parent()!=carrier:
 		silver=carrier.get_node_or_null("BlindSpot")
 		if not silver:
-			silver=preload("res://scripts/campaign/lift_silver.gd").new()
+			silver=load("res://scripts/campaign/lift_silver.gd").new()
 			silver.mount(carrier)
 	if not is_instance_valid(landing_door):
 		var landing=rig.get_node("Landing6")
 		landing_door=landing.get_node_or_null("NightShift")
 		if not landing_door:
-			landing_door=preload("res://scripts/campaign/seventh_landing.gd").new()
+			landing_door=load("res://scripts/campaign/seventh_landing.gd").new()
 			landing_door.install(c,landing)
 	return true
 

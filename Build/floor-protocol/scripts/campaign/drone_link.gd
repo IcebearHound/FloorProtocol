@@ -29,7 +29,7 @@ var turns={}
 var impacts={}
 var sphere=SphereShape3D.new()
 var sweep=PhysicsShapeQueryParameters3D.new()
-var screen=preload("res://scripts/campaign/drone_screen.gd").new()
+var screen=load("res://scripts/campaign/drone_screen.gd").new()
 
 func reset():
 	for craft in rigs.values():

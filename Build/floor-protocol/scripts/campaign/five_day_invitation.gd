@@ -1,6 +1,7 @@
 extends RefCounted
 ## Uses the authored Unit101 opening and the same host-owned aunt body.
 ## Observation, crossing and retreat are world facts, not dialogue buttons.
+const HomeRecord=preload("res://scripts/campaign/home_record.gd")
 const Tea=preload("res://scripts/campaign/upturned_cup.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
 const UNIT="Buildings/NPCResidence/Floor1/Unit101"
@@ -8,7 +9,7 @@ const DOOR="npc_302"
 const CUP="five_aunt_empty_cup"
 const TASKS=["threshold","enter","retreat"]
 const APPROACH_SECONDS=6.0
-const FREE_SECONDS=1.1
+const FREE_SECONDS=HomeRecord.FREE_SECONDS
 const OBSERVE_SECONDS=.8
 const RETREAT_AT=1.4
 var _world: WeakRef
@@ -412,22 +413,4 @@ func restore():
 	contact.clear(); observation.clear(); unit=null; tray=null; turn_cup=false; cup=null; table=null; lamp=null
 
 static func valid(value: Variant) -> bool:
-	if not value is Dictionary: return false
-	for key in ["observer","grabbed","effort"]:
-		var n=value.get(key)
-		if not (n is int or n is float) or not is_finite(float(n)) or n<0: return false
-	if value.observer!=floor(value.observer) or value.grabbed!=floor(value.grabbed) or value.effort>FREE_SECONDS: return false
-	for key in ["token","grab_token"]:
-		if not value.get(key) is String or value[key].length() not in [0,64]: return false
-	if not value.get("walking") is bool or not value.get("position") is Array or value.position.size()!=3: return false
-	for n in value.position:
-		if not (n is int or n is float) or not is_finite(float(n)): return false
-	if value.has("contact_phase"):
-		if not value.contact_phase is String or value.contact_phase not in ["idle","approach","holding","released"]: return false
-		var pending=value.get("pending",0); var seconds=value.get("contact_seconds",0.0); var token=value.get("pending_token","")
-		if not (pending is int or pending is float) or not is_finite(float(pending)) or pending<0 or pending!=floor(pending): return false
-		if not (seconds is int or seconds is float) or not is_finite(float(seconds)) or seconds<0 or seconds>.35: return false
-		if not token is String or token.length() not in [0,64]: return false
-		if value.contact_phase=="approach" and (pending<=0 or token.is_empty() or int(value.grabbed)!=0): return false
-		if value.contact_phase=="holding" and int(value.grabbed)<=0: return false
-	return true
+	return HomeRecord.invitation(value)

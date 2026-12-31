@@ -40,7 +40,7 @@ func setup_async(loading,ticket: int) -> bool:
 	for row in setup_meshes():
 		add_furniture(row[0],row[1],group)
 		if Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
-			await loading.get_tree().process_frame
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation or not is_instance_valid(group): return false
 			clock=Time.get_ticks_usec()
 	return ticket==loading.generation

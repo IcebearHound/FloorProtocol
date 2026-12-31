@@ -13,12 +13,17 @@ static func retire(node: Node3D):
 	node.hide()
 	if node is CollisionObject3D: node.collision_layer=0; node.collision_mask=0
 	for body in node.find_children("*","CollisionObject3D",true,false): body.collision_layer=0; body.collision_mask=0
-static func trim_legacy_grass(map: Node3D,group: Node3D):
+static func trim_legacy_grass(map: Node3D,group: Node3D,loading=null,ticket: int=0):
 	# A chunk rooted at z=-48 can still cover the pond at z=-43.
 	# Filter blade positions, not the chunk origin, at the site boundary.
 	var removed=0; var off_lawn=0
+	var clock=Time.get_ticks_usec()
 	for node in group.get_children():
 		if not node is MultiMeshInstance3D: continue
+		if loading and Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
+			await loading.next_work_frame(ticket)
+			if ticket!=loading.generation or not is_instance_valid(map): return
+			clock=Time.get_ticks_usec()
 		var source=node.multimesh; var pose=Frame.relative(map,node); var kept=[]
 		for i in source.instance_count:
 			var instance=source.get_instance_transform(i); var at=pose*instance.origin
@@ -35,7 +40,18 @@ static func trim_legacy_grass(map: Node3D,group: Node3D):
 			node.multimesh=trimmed
 	map.set_meta("courtyard_legacy_grass_removed",removed)
 	map.set_meta("outer_walk_grass_removed",off_lawn)
-static func apply(map: Node3D):
+# The park uses numbered materials shared across many meshes. Classify each
+# material once; only those trees and turf need a walk up the parent chain.
+static func park_plant(material) -> bool:
+	if not material is StandardMaterial3D or not material.albedo_texture: return false
+	var path=material.albedo_texture.resource_path
+	if not path.begins_with("res://huaiyin_v6/assets/park/"): return false
+	var texture=path.get_file()
+	if not texture.begins_with("3D Park Pack_"): return false
+	var tile=int(texture.trim_prefix("3D Park Pack_").trim_suffix(".png"))
+	return tile in [0,2,4,6,8,32,34] or tile>=72
+
+static func apply(map: Node3D,loading=null,ticket: int=0):
 	if map.get_meta("layout_revision","")!="huaiyin-v6" or map.has_meta("courtyard_revision"): return
 	var bundle=load(ADDITION).instantiate()
 	for node in bundle.get_children():
@@ -62,7 +78,10 @@ static func apply(map: Node3D):
 	for path in ["Vegetation","Ground/OriginalLawnPatches","Ground/SiteLandscape","GodotGrass"]:
 		var group=map.get_node_or_null(path)
 		if not group: continue
-		if path=="GodotGrass": trim_legacy_grass(map,group); continue
+		if path=="GodotGrass":
+			await trim_legacy_grass(map,group,loading,ticket)
+			if loading and (ticket!=loading.generation or not is_instance_valid(map)): return
+			continue
 		for node in group.get_children():
 			if not node is Node3D or not inside(map,node): continue
 			if path=="Ground/SiteLandscape" and not (node is MeshInstance3D or node is StaticBody3D): continue
@@ -81,15 +100,20 @@ static func apply(map: Node3D):
 			if key=="grass_soil": continue
 			if key.begins_with("tree") or key.begins_with("grass") or key.begins_with("bush") or key.begins_with("hedge") or key.begins_with("natureplants") or key.begins_with("plants_flowers") or key.begins_with("flowers"):
 				retire(node); retired.append(str(map.get_path_to(node)))
-	# The park's source uses numbered meshes/textures for trees and turf.
+	var plants={}
+	var clock=Time.get_ticks_usec()
+	var visited=0
 	for node in map.find_children("*","MeshInstance3D",true,false):
-		if not inside(map,node): continue
+		visited+=1
+		if loading and visited%32==0 and Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
+			await loading.next_work_frame(ticket)
+			if ticket!=loading.generation or not is_instance_valid(map): return
+			clock=Time.get_ticks_usec()
+		if not node.mesh or not node.mesh.get_surface_count(): continue
 		var material=node.get_active_material(0)
-		if not material is StandardMaterial3D or not material.albedo_texture: continue
-		if not material.albedo_texture.resource_path.begins_with("res://huaiyin_v6/assets/park/"): continue
-		var texture=material.albedo_texture.resource_path.get_file()
-		var tile=int(texture.trim_prefix("3D Park Pack_").trim_suffix(".png"))
-		if texture.begins_with("3D Park Pack_") and (tile in [0,2,4,6,8,32,34] or tile>=72):
+		if not material: continue
+		if not plants.has(material): plants[material]=park_plant(material)
+		if plants[material] and inside(map,node):
 			retire(node); retired.append(str(map.get_path_to(node)))
 	for node in map.get_node("Buildings/A04").find_children("*","MeshInstance3D",true,false):
 		var key=str(node.get_meta("source_node",node.name)).to_lower()
@@ -107,11 +131,15 @@ static func apply(map: Node3D):
 	map.set_meta("courtyard_revision",2)
 	# Resident routes must follow this bake as well as the dynamic region.
 	if ResourceLoader.exists(NAVIGATION):
-		for key in load(NAVIGATION).get_meta("resident_routes",{}):
+		# Keep the same resource alive through the entire pass, even for a
+		# direct map load where the staging reader does not pin navigation.
+		var mesh=load(NAVIGATION)
+		var routes=mesh.get_meta("resident_routes",{})
+		for key in routes:
 			var route=map.get_node_or_null("ResidentRoutes/Resident"+str(key))
 			if not route: continue
 			for child in route.get_children(): child.free()
-			for at in load(NAVIGATION).get_meta("resident_routes")[key]:
+			for at in routes[key]:
 				var marker=Marker3D.new(); marker.position=at; route.add_child(marker)
 	var garden=map.get_node("Ground/GardenLandscape")
 	preload("res://scripts/campaign/courtyard_sedge.gd").apply(garden)

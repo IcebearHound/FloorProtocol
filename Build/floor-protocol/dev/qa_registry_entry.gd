@@ -46,7 +46,7 @@ func observe_draw():
 	var counts=pipelines()
 	var elapsed=now-last_draw
 	# Observing a menu frame must not load the lighting graph itself.
-	var lighting=game.campaign._home_lighting
+	var lighting=game.campaign._home_lighting if is_instance_valid(game.campaign) else null
 	var key="entry_light" if game.phase=="playing" else "room_lights"
 	var light_peak=lighting!=null and lighting.warming and elapsed>measurements.get(key+"_peak_ms",-1)
 	var slow=profile_entry and elapsed>=100 and (slow_draws.size()<8 or elapsed>slow_draws.back().elapsed_ms)
@@ -194,17 +194,12 @@ func run():
 		check(boot.card.amount.text=="%d%%"%floori(boot.progress.value),"preload shows actual resource progress")
 	if "--close-during-office" in args:
 		while not boot.game: await process_frame
-		var job=boot.read_job
-		if not check(job!=null and not boot.game.boot_ready and boot.game.campaign==null,"close during the office/service overlap"): quit(1); return
-		boot.tree_exiting.connect(func():
-			check(not job.thread.is_started() and boot.service_cancelled and not boot.game,"office close joined services without starting a round"))
+		var shell=boot.game
+		if not check(not shell.boot_ready and not shell.campaign and not shell.campaign_loading.script_job,"close during the desk-only assembly"): quit(1); return
+		shell.tree_exiting.connect(func():
+			check(shell.quitting and not shell.campaign and not shell.campaign_loading.script_job,"office close exited before the service compiler"))
 		root.close_requested.emit()
 		root.close_requested.emit()
-		return
-	if "--close-during-preload" in args:
-		while not boot.game or not boot.game.campaign_loading.script_job: await process_frame
-		check(boot.card.is_visible_in_tree() and not boot.game.campaign.active,"closing during shared preload")
-		boot.card.get_window().close_requested.emit()
 		return
 	if desktop and "--capture-preload" in args:
 		while root.disable_3d: await process_frame
@@ -237,14 +232,25 @@ func run():
 		return
 	last_value=-1.
 	var loader=game.campaign_loading
-	var shared=loader.script_job
-	check(shared!=null and (loader.Cache.checked or loader.Cache.task>=0) and not loader.preloading,"shared reads and cache check started before menu handoff")
-	if shared: measurements.shared_at_menu=shared.count()
+	check(loader.script_job==null and loader.desk_media==null and not loader.preloading and not game.campaign,"only the interactive office at card handoff")
+	check(not game.sound.samples.has("roomtone") and game.sound.music_streams.has("register"),"desk score ready without field audio")
+	for path in ["res://assets/motion/100style.tres","res://scripts/dialogue/speech_curves.gd","res://scripts/campaign/city_detail_batches.gd"]:
+		check(not ResourceLoader.has_cached(path),"no field graph under the card: "+path)
 	var warm_room=ResourceLoader.get_cached_ref(loader.FLOOR)
+	var desk_paper=game.sound.samples.get("desk_paper")
+	var register=game.sound.music_streams.get("register")
 	loader.progress.value_changed.connect(measure)
 	game.pointer=MenuPointer.new(); game.pointer.game=game
+	await RenderingServer.frame_post_draw
 	await process_frame
-	check(game.campaign._five_day==null and game.campaign._home_lighting==null and not game.campaign.active,"first menu frame does not construct the campaign or lighting")
+	check(not game.campaign and not game.world,"first menu frame does not construct the chapter, street or lighting")
+	var shared=loader.script_job
+	check(shared!=null and loader.desk_media!=null,"the visible desk owns both service readers")
+	if shared: measurements.shared_at_menu=shared.count()
+	if "--close-during-preload" in args:
+		check(not game.campaign and not root.disable_3d,"closing during shared preload")
+		root.close_requested.emit()
+		return
 	check(not game.round_services_ready and not is_instance_valid(game.hud.monitor_panel),"first desk frame does not need round services or monitors")
 	check(loader.preloading and not loader.foreground_claimed,"menu owns one background job")
 	var ticket=loader.generation
@@ -262,6 +268,8 @@ func run():
 		entered=await enter(loader,ticket,at)
 		check(entered==true,"complete entry inspection")
 		check(shared!=null and not shared.thread.is_started() and shared.fault.is_empty() and loader.resources.has_all([loader.FLOOR,loader.PLATFORM]),"shared job joined and both rooms retained")
+		check(loader.desk_media==null and not loader.service_error and game.sound.samples.has("roomtone") and game.sound.music_streams.has("plaster"),"full sound bank installed before play")
+		check(desk_paper!=null and register!=null and game.sound.samples.get("desk_paper")==desk_paper and game.sound.music_streams.get("register")==register,"field audio preserves desk clip identities")
 		if warm_room: check(loader.resources.get(loader.FLOOR)==warm_room,"entry reuses the exact floor from preload")
 	# Freeze duration and attribution at the same first playable draw. The
 	# subsequent album captures and quality switches have their own timings.
@@ -322,7 +330,7 @@ func try_exits(loader,ticket: int,button: Button) -> bool:
 			motion(exit.get_global_transform_with_canvas()*(exit.size*.5))
 			await shot("cancel-sheet")
 			if not check(press(exit),"click the printed exit"): return false
-		if not check(game.phase=="menu" and not game.ui_block and not root.disable_3d and not loader.foreground_claimed and loader.preloading and not loader.visible and not exit.is_visible_in_tree() and not game.campaign.active and game.players.is_empty() and not FileAccess.file_exists(game.campaign.model.save_path),"back at the live desk, no save, no player and no restarted map"): return false
+		if not check(game.phase=="menu" and not game.ui_block and not root.disable_3d and not loader.foreground_claimed and loader.preloading and not loader.visible and not exit.is_visible_in_tree() and (not game.campaign or not game.campaign.active) and game.players.is_empty() and not FileAccess.file_exists("user://campaign-five-day-v2-dev.json"),"back at the live desk, no save, no player and no restarted map"): return false
 	# Click again without waiting for the old caller to resume.
 	return true
 
@@ -349,7 +357,7 @@ func enter(loader,ticket: int,at: int):
 		if not shared_visibility and is_instance_valid(loader.staging_view) and game.campaign._home_lighting!=null and game.campaign._home_lighting.warming:
 			var staging=loader.staging_view
 			shared_visibility=staging.find_world_3d()==root.find_world_3d() and staging.use_occlusion_culling==root.use_occlusion_culling
-		var media_read=loader.script_job!=null and loader.script_job.is_media_batch
+		var media_read=loader.desk_media!=null or loader.script_job!=null and loader.script_job.is_media_batch
 		max_requests=maxi(max_requests,loader.pending_requests.size()+int(media_read))
 		if not loader.runtime_ready and (loader.pending_requests.has(loader.PACKAGE) or loader.resources.has(loader.PACKAGE)):
 			early_source=true
@@ -448,6 +456,10 @@ func enter(loader,ticket: int,at: int):
 	if loader.startup_package_path.is_empty():
 		check(loader.resources.has(loader.PACKAGE) and loader.resources.has_all(loader.source_scenery()),"source street and its scenery retained through handoff")
 		check(loader.resources.has_all(loader.layout_caches(true)),"source cut and fitting caches joined before handoff")
+		check(c.map.get_meta("apartment_revision",0)==4 and c.map.has_node("Buildings/NPCResidence"),"apartment interior mounted")
+		var garden=c.map.get_meta("courtyard_refinement",{})
+		check(c.map.get_meta("courtyard_revision",0)==2 and not garden.get("retired_plants",[]).is_empty() and c.map.has_node("Ground/GardenLandscape"),"courtyard pass and original plants retired")
+		check(c.map.has_meta("outer_walk_grass_removed") and c.map.has_meta("courtyard_legacy_grass_removed"),"grass pass completed before handoff")
 	if "--prepared" in OS.get_cmdline_user_args():
 		check(not loader.startup_package_path.is_empty() and c.map.get_meta("prepared_runtime_layout",false),"paged map consumed")
 		check(not early_source and not loader.resources.has(loader.PACKAGE),"prepared pages never request the source shell")

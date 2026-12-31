@@ -1,7 +1,8 @@
 extends RefCounted
+const HomeRecord=preload("res://scripts/campaign/home_record.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
-const DELIVERY_WAIT_SECONDS=18.0
+const DELIVERY_WAIT_SECONDS=HomeRecord.DELIVERY_WAIT_SECONDS
 ## One host-owned delivery at a time. Packages and clue props share the same
 ## serializable actor state as their carrier, including late joins.
 var _world: WeakRef
@@ -273,18 +274,4 @@ func visuals():
 		delivery.visible=not f.world.get("delivery_received",false)
 
 static func valid(world: Variant) -> bool:
-	if not world is Dictionary or not world.get("actors",{}) is Dictionary: return false
-	if not Feedback.Door.valid(world.get("door_topics",[])): return false
-	if not preload("res://scripts/campaign/door_hunt.gd").valid(world): return false
-	var fake=world.get("actors",{}).get("fake_courier",{})
-	if not fake is Dictionary or not fake.get("printing",false) is bool: return false
-	var customer=world.get("actors",{}).get("shop_customer",{})
-	if not customer is Dictionary or not preload("res://scripts/campaign/five_day_shop_sequence.gd").valid(customer): return false
-	var state=world.get("actors",{}).get("real_courier",{})
-	if not state is Dictionary: return false
-	# Both fields are additive: untouched legacy actor dictionaries remain valid.
-	if state.has("delivery_spoken") and not state.delivery_spoken is bool: return false
-	if state.has("waiting_elapsed"):
-		var elapsed=state.waiting_elapsed
-		if not (elapsed is int or elapsed is float) or not is_finite(float(elapsed)) or elapsed<0 or elapsed>DELIVERY_WAIT_SECONDS: return false
-	return true
+	return HomeRecord.visitors(world)

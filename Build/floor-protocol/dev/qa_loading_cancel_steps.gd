@@ -18,6 +18,7 @@ class WarmupTicket extends Node:
 	const FRAME_BUDGET_US=2500
 	var game
 	var generation=1
+	func next_work_frame(_ticket: int): await get_tree().process_frame
 
 func check_handset(game):
 	var catalog=load("res://scripts/campaign/item_catalog.gd")
@@ -190,6 +191,7 @@ func reached(game,phase: String) -> bool:
 		"occlusion":
 			var map=loading.prepared_map
 			return map.has_node("Buildings/NPCResidence/RenderBatches") and not map.has_node("CurrentBuildingOcclusion")
+		"fuel": return loading.generation in loading.fitting_groups.values()
 		"displays": return loading.script_job is Loading.DisplayRead
 		"platform": return loading.static_ready and loading.pending_requests.has(PLATFORM)
 		"room_probe":
@@ -251,6 +253,7 @@ func run():
 	if occlusion_only: phases=["occlusion"]
 	elif displays_only: phases=["displays"]
 	elif community_only: phases=["community"]
+	elif "--cancel-fuel" in OS.get_cmdline_user_args(): phases=["fuel"]
 	elif "--stale-pages" in OS.get_cmdline_user_args(): phases.insert(1,"source")
 	elif prepared: phases.insert(1,"media")
 	while not phases.is_empty():
@@ -276,7 +279,7 @@ func run():
 					check(loading.player_motion_warmed and not is_instance_valid(game.local_player),"player surfaces submitted before street assembly without spawning")
 				check(loading.script_job==null and not loading.startup_media.is_empty() and loading.resources.has_all(loading.startup_media),"restart keeps or reloads every prop before attaching the street")
 			elif loading.startup_package_path.is_empty():
-				phases.append_array(["cabinets","render"])
+				phases.append_array(["cabinets","render","fuel"])
 			else:
 				prepared=DisplayServer.get_name()!="headless" and not preload("res://scripts/campaign/startup_scene_cache.gd").skip_thermal and ResourceLoader.exists(preload("res://scripts/campaign/thermal_preparation.gd").path())
 			if prepared:
@@ -301,6 +304,7 @@ func run():
 		await loading.drain_requests()
 		check(loading.script_job==null,"private script thread joined: "+phase)
 		check(loading.pattern_task<0,"residential patterns joined: "+phase)
+		check(loading.fitting_groups.is_empty(),"all fitting workers reaped: "+phase)
 		if media:
 			check(media.cancelled and not media.thread.is_started() and media.fault.is_empty(),"cancel wakes and joins the paused media batch")
 		if display:

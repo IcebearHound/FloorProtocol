@@ -1,5 +1,43 @@
 extends RefCounted
 ## Compile one ordered script graph on the loading thread.
+# Office handoff: compile in dependency order only after the first desk draw.
+# The validator and tray have no field-service dependency. Let a pressed
+# book open as soon as this prefix has compiled, not after chapter_director.
+const MODEL="res://scripts/campaign/campaign_state.gd"
+const CATALOG=[
+	"res://scripts/campaign/five_day_rules.gd", "res://scripts/campaign/household_tasks.gd",
+	"res://scripts/campaign/five_day_experience.gd",
+	"res://scripts/campaign/neighborhood_jobs.gd", "res://scripts/campaign/civic_jobs.gd",
+	"res://scripts/campaign/nutrition_rules.gd",
+	"res://scripts/campaign/five_day_delivery.gd", "res://scripts/campaign/domestic.gd",
+	"res://scripts/campaign/safe07_intake.gd", MODEL, "res://scripts/shift_tray.gd"
+]
+# The source shell also uses the package base and staff avatar from SHARED.
+# Compile the remaining attached scripts before its resource worker starts.
+const PACKAGE_TYPES=[
+	"res://scripts/world/neighborhood_navigation.gd",
+	"res://scripts/world/manual_door_v090.gd",
+	"res://scripts/campaign/shop_doors.gd",
+]
+const SHELL_TYPES=["res://scripts/campaign/startup_scene_data.gd","res://scripts/staff_avatar.gd"]+PACKAGE_TYPES
+const SERVICES=CATALOG+SHELL_TYPES+[
+	# The chapter constructs its drone screen; a book check needs only drone_link.valid.
+	"res://scripts/campaign/drone_screen.gd",
+	"res://scripts/campaign/carriage_ending.gd", "res://scripts/world.gd",
+	"res://scripts/ground_items.gd", "res://scripts/storage.gd",
+	"res://scripts/campaign/safe07_freight.gd", "res://scripts/campaign/ninth_shift.gd",
+	"res://scripts/hud_layout.gd", "res://scripts/backpack_panel.gd",
+	"res://scripts/interaction_indicator.gd", "res://scripts/interaction_feedback.gd",
+	"res://scripts/campaign/pulse_ticket.gd", "res://scripts/watch_break.gd",
+	"res://scripts/campaign/horror_presentation.gd",
+	"res://scripts/speech.gd",
+	"res://scripts/task_guidance.gd",
+	"res://scripts/campaign/survival.gd",
+	"res://scripts/campaign/nutrition_view.gd", "res://scripts/campaign/campaign_inventory.gd",
+	"res://scripts/campaign/item_introduction.gd", "res://scripts/campaign/scene_actions.gd",
+	"res://scripts/campaign/phone_facility.gd",
+	"res://scripts/campaign/dialogue_audio.gd", "res://scripts/campaign/chapter_director.gd"
+]
 # The two legacy rooms parse scripts and shaders at first sight. Compile
 # these small types with the other gameplay scripts. Packed scenes,
 # their geometry and the phone icon cache remain on their original paths.
@@ -76,16 +114,10 @@ const SHARED=["res://scripts/campaign/startup_scene_data.gd"]+FACILITY_TYPES+ROU
 	"res://scripts/campaign/thermal_preparation.gd",
 	"res://scripts/campaign/offline_preparation.gd",
 ]
-# The source shell also uses the package base and staff avatar from SHARED.
-# Compile the remaining attached scripts before its resource worker starts.
-const PACKAGE_TYPES=[
-	"res://scripts/world/neighborhood_navigation.gd",
-	"res://scripts/world/manual_door_v090.gd",
-	"res://scripts/campaign/shop_doors.gd",
-]
 # A shift restored at the facility needs the same roster, chapter and
 # inventory code, but none of the street construction or layout passes.
 const NEIGHBORHOOD=PACKAGE_TYPES+[
+	"res://scripts/campaign/city_detail_batches.gd",
 	"res://scripts/campaign/compound_gate_collision.gd",
 	"res://scripts/campaign/vent_geometry_cut.gd",
 	"res://scripts/campaign/apartment_cabinet_cache.gd",
@@ -154,10 +186,19 @@ const STORY=[
 	"res://scripts/campaign/five_day_skill_input.gd",
 	"res://scripts/campaign/five_day_world.gd",
 	"res://scripts/campaign/spiderbot.gd",
+]
+# The static map, player and phone can be mounted without constructing the
+# live five-day world. Both activation and sensor handoff still join STORY.
+const FIELD=[
 	"res://scripts/campaign/phone_apps.gd",
 	"res://scripts/campaign/phone_camera.gd",
 	"res://scripts/campaign/handbook.gd",
 	"res://scripts/campaign/neighborhood_environment.gd",
+	# Former catalogue dependencies. The shared home pass already pins
+	# street_fittings, cold_shelves and five_day_assets.
+	"res://scripts/campaign/market_shelf.gd", "res://scripts/campaign/return_feast.gd",
+	"res://scripts/campaign/lift_silver.gd", "res://scripts/campaign/seventh_landing.gd",
 ]
-const FACILITY=SHARED+STORY
-const DEPENDENCIES=SHARED+NEIGHBORHOOD+STORY
+const FACILITY=SHARED+FIELD+STORY
+const ENTRY=SHARED+NEIGHBORHOOD+FIELD+["res://scripts/actor_weapon.gd"]
+const DEPENDENCIES=ENTRY+STORY

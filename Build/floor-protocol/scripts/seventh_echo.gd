@@ -232,7 +232,7 @@ static func facility(g,p,selection: Dictionary) -> String:
 	var s=g.state
 	if p.impact.left>0. or s.get("grip",{}).has(p.peer_id) or p.captured: return "grasp"
 	if p.hidden and p.hide_pressure>0.: return "inspection"
-	if s.has("rules") and preload("res://scripts/night_director.gd").second_bell_active(s): return "listen"
+	if s.has("rules") and preload("res://scripts/night_bell.gd").active(s): return "listen"
 	if selection.get("metro",false):
 		var train=s.get("metro",{})
 		if train.get("stage")=="ambush": return "grasp"

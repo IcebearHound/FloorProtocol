@@ -244,7 +244,7 @@ func install(hud,records: Array,entry_mode: Archive.Mode,on_cancel: Callable,on_
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter=MOUSE_FILTER_STOP
 	mode=entry_mode
-	var latest=records.find(Archive.latest(records,hud.game.campaign.model.save_path))
+	var latest=records.find(Archive.latest(records,hud.game.campaign_loading.active_slot()))
 	var blank=records.find_custom(func(r): return not r.used)
 	var suggested=blank if blank>=0 and (mode==Archive.Mode.NEW_ONLY or latest<0) else maxi(0,latest)
 	for i in records.size():
@@ -265,7 +265,7 @@ func install(hud,records: Array,entry_mode: Archive.Mode,on_cancel: Callable,on_
 	ribbon=_key("ReviewRibbon",Rect2(896,143,280,60),DeskKey.Mark.REVIEW,_inspect.bind(hud,records,on_reopen))
 	ribbon.text="调查卷复查"
 	ribbon.accessibility_name="调查卷复查与乘车存根"
-	unlocked=mode!=Archive.Mode.NEW_ONLY and on_reopen.is_valid() and (records.any(func(r): return r.complete) or Wallet.won(Wallet.read(hud.game.campaign.model.save_path)))
+	unlocked=mode!=Archive.Mode.NEW_ONLY and on_reopen.is_valid() and (records.any(func(r): return r.complete) or Wallet.won(Wallet.read(hud.game.campaign_loading.active_slot())))
 	layout()
 	get_viewport().size_changed.connect(layout)
 	select(suggested)
@@ -278,7 +278,7 @@ func _inspect(hud,records: Array,on_reopen: Callable):
 	if not ribbon.visible or changed or is_instance_valid(folio): return
 	var selected=records[index]
 	if not selected.complete:
-		selected=Archive.latest(records.filter(func(r): return r.complete),hud.game.campaign.model.save_path)
+		selected=Archive.latest(records.filter(func(r): return r.complete),hud.game.campaign_loading.active_slot())
 		if not selected.is_empty(): select(records.find(selected))
 	folio=load("res://scripts/review_folio.gd").new()
 	add_child(folio)

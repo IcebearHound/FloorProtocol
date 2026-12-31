@@ -1,6 +1,7 @@
 extends RefCounted
 ## Existing incoming/callback actions start these calls; only
 ## the completed conversation invokes the existing Rules task and evidence.
+const HomeRecord=preload("res://scripts/campaign/home_record.gd")
 const EVENT="D1-04"
 const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
 var _world: WeakRef
@@ -198,20 +199,4 @@ static func caption_allowed(c,entry: Dictionary) -> bool:
 	return (entry.get("voice_source","")=="phone" and entry.get("source_key","")=="phone" and entry.get("speaker","")=="社区值班员") or (entry.get("voice_source","")=="player" and entry.get("speaker","")=="你")
 
 static func valid(s: Variant) -> bool:
-	if not s is Dictionary or s.get("phase","") not in ["idle","incoming","await_callback","callback","complete"]: return false
-	for key in ["owner","line","remaining"]:
-		var n=s.get(key)
-		if not (n is int or n is float) or not is_finite(float(n)) or n<0: return false
-	if s.owner!=floor(float(s.owner)) or s.line!=floor(float(s.line)) or s.remaining>120.0: return false
-	for key in ["token","first_token"]:
-		if not s.get(key) is String or s[key].length() not in [0,64]: return false
-	if not s.get("incident") is String or not s.incident.begins_with("HY-D1-") or s.incident.length()!=10: return false
-	if not s.get("hung_up") is bool: return false
-	if s.phase in ["callback","complete"] and not s.hung_up: return false
-	if not s.get("hits") is Dictionary or s.hits.size()>32: return false
-	for token in s.hits:
-		if not token is String or token.length()!=64 or s.hits[token]!=true: return false
-	if not s.get("lines") is Array or s.lines.size()>20 or s.line>s.lines.size(): return false
-	for line in s.lines:
-		if not line is Array or line.size()!=3 or not line[0] is String or not line[1] is String or line[2] not in ["phone","player"]: return false
-	return s.phase not in ["incoming","callback"] or (s.owner>0 and s.token.length()==64 and not s.lines.is_empty())
+	return HomeRecord.community_call(s)

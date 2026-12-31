@@ -1,4 +1,5 @@
 extends RefCounted
+const HomeRecord=preload("res://scripts/campaign/home_record.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Existing house access and sewer branch; separate physical gates own their state.
 const CABINET="cabinet_housea_tools"
@@ -9,7 +10,7 @@ const FLOOR=-10.07639
 const BINDINGS={"blue_folder":CABINET,"bypass_indicator":"five_bypass_indicator","hatch":"five_hatch"}
 # Keep both faces of the metro guides in the straight bore. At -31.2
 # the near guide and the moving edges projected into the branch mouth.
-const GATES={"metro":-31.6,"municipal":-24.0}
+const GATES=HomeRecord.GATES
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
@@ -98,11 +99,11 @@ func setup(world):
 
 func setup_async(world,loading,ticket: int) -> bool:
 	setup_base(world)
-	await c.get_tree().process_frame
+	await loading.next_work_frame(ticket)
 	if ticket!=loading.generation: return false
 	well.setup(w)
 	for step in setup_tail_steps():
-		await c.get_tree().process_frame
+		await loading.next_work_frame(ticket)
 		if ticket!=loading.generation: return false
 		step.call()
 	return ticket==loading.generation
@@ -370,23 +371,4 @@ func visuals(delta: float=0.):
 	elif page_open: page_open=false; c.request("five_archive","stop","")
 
 static func valid(value: Variant) -> bool:
-	if not value is Dictionary or not value.get("metro_power") is bool or not value.get("metro_latched") is bool: return false
-	if value.has("notice_sent") and not value.notice_sent is bool: return false
-	if not value.get("gates") is Dictionary or value.gates.size()!=2: return false
-	for key in GATES:
-		var opening=value.gates.get(key)
-		if not (opening is float or opening is int) or not is_finite(float(opening)) or opening<0 or opening>1: return false
-	if not value.get("locks") is Array or value.locks.size()>3: return false
-	var seen=[]
-	for index in value.locks:
-		if not (index is float or index is int) or index!=floor(index) or index<0 or index>2 or index in seen: return false
-		seen.append(index)
-	var marked=value.get("traced",[])
-	if not marked is Array or marked.size()>128: return false
-	for token in marked:
-		if not token is String or token.is_empty() or token.length()>64 or marked.count(token)!=1: return false
-	if not value.get("route_read") is Dictionary or value.route_read.size()>128: return false
-	for token in value.route_read:
-		var duration=value.route_read[token]
-		if not token is String or token.is_empty() or token.length()>64 or not (duration is float or duration is int) or not is_finite(float(duration)) or duration<0 or duration>5: return false
-	return true
+	return HomeRecord.underground(value)

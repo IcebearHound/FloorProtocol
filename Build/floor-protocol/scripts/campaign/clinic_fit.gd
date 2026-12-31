@@ -16,15 +16,24 @@ var finishes={}
 var pieces={}
 var forms={}
 
-static func apply(map: Node3D):
+static func apply(map: Node3D,loading=null,ticket: int=0):
 	var b=map.get_node("Buildings/B01")
 	if not b.has_meta("hospital_architecture") or b.has_node("Clinic2013"): return
+	# The direct layout builder stays synchronous. Only the menu needs
+	# breaks between the existing architectural and furnishing passes.
+	if loading and loading.preloading and not loading.foreground_claimed:
+		await loading.next_work_frame(ticket)
+		if ticket!=loading.generation: return
 	Deck.reframe(b.get_node("HospitalUpper"))
 	services(b,map.get_node("Buildings/Hospital"))
 	var shop=new()
 	for i in 3:
 		var storey=b if i==0 else b.get_node("HospitalUpper/Floor"+str(i+1))
-		shop.install(storey,i)
+		if loading and loading.preloading and not loading.foreground_claimed:
+			await loading.next_work_frame(ticket)
+			if ticket!=loading.generation: return
+		await shop.install(storey,i,loading,ticket)
+		if loading and ticket!=loading.generation: return
 
 static func services(b: Node3D,hall: Node3D):
 	# The exchange, its story closeup and the four line keys must all move
@@ -56,7 +65,7 @@ static func services(b: Node3D,hall: Node3D):
 		item.position=Vector3(10.163,item.position.y,7.74 if jar=="Med_9" else 7.967)
 		item.rotate_y(-PI*.5)
 
-func install(storey: Node3D,deck: int):
+func install(storey: Node3D,deck: int,loading=null,ticket: int=0):
 	var beds: Array[Node3D]=[]
 	for item in storey.get_children():
 		var part=item.get_meta("source_node",item.get_meta("hospital_source_part",""))
@@ -98,7 +107,13 @@ func install(storey: Node3D,deck: int):
 	storey.add_child(fit)
 	place(fit,path,[])
 	var groups: Dictionary=SURVEY.get_meta(path+"_instances")
-	for key in groups: place(fit,key,groups[key])
+	var start=Time.get_ticks_usec()
+	for key in groups:
+		place(fit,key,groups[key])
+		if loading and loading.preloading and not loading.foreground_claimed and Time.get_ticks_usec()-start>=loading.FRAME_BUDGET_US:
+			await loading.next_work_frame(ticket)
+			if ticket!=loading.generation: return
+			start=Time.get_ticks_usec()
 	var body=StaticBody3D.new()
 	body.name="Interior"
 	body.collision_mask=0

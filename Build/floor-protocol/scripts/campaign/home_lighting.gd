@@ -139,7 +139,7 @@ func setup_async(chapter,loading,ticket: int,patterns: Dictionary={}) -> bool:
 		for mesh in group[0].find_children("*","MeshInstance3D",true,false):
 			prepare_surface(mesh,materials,meshes,group[1])
 			if Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
-				await chapter.get_tree().process_frame
+				await loading.next_work_frame(ticket)
 				if ticket!=loading.generation or lifecycle_epoch!=epoch or c!=chapter or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance: return false
 				clock=Time.get_ticks_usec()
 	trace.mark("receivers")
@@ -178,7 +178,7 @@ func setup_async(chapter,loading,ticket: int,patterns: Dictionary={}) -> bool:
 				if elapsed>=200000 or (loading.integrated_pipelines and elapsed>=50000 and int(RenderingServer.call("get_pending_mesh_pipelines"))==0):
 					loading.queue_surfaces()
 					submitted=now; last_work=work; intermediate+=1
-				await chapter.get_tree().process_frame
+				await loading.next_work_frame(ticket)
 				if ticket!=loading.generation or lifecycle_epoch!=epoch or c!=chapter or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance: return false
 				clock=Time.get_ticks_usec()
 		trace.mark(phase)
@@ -868,6 +868,11 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 		var full=Vector2(camera.fov,camera.far)
 		var count=sample.probes.size()
 		for step in count+1:
+			if is_instance_valid(background_view) and loading.hold_background_read():
+				background_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+				await loading.next_work_frame(ticket)
+				if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket) or not is_instance_valid(camera) or not is_instance_valid(main_view):
+					complete=false; break
 			if count:
 				var lens=full.min(sample.probes[step]) if step<count else full
 				camera.fov=lens.x; camera.far=lens.y

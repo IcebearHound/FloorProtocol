@@ -179,6 +179,17 @@ class PlayerTimingTests(unittest.TestCase):
         self.assertEqual(old, dict(material_waits=[dict(stage=None, peak_pending=4, wait_ms=14)]))
         self.assertEqual(player['entry_diagnostics']('GODOT READY\n', {}), {})
 
+    def test_desk_compilation_is_not_a_boot_wait(self):
+        log = ('ENTRY_CATALOG engine_ms=6420 target=home\r\n'
+               'LOAD_SPAN desk_services/scripts 6942.75 ms\n'
+               'LOAD_SPAN desk_services/world 4.1 ms\n'
+               'ENTRY_STORY_JOIN wait_ms=0.002 scripts=36\r\n')
+        self.assertEqual(player['entry_diagnostics'](log, {}),
+                         dict(catalog_engine_ms=6420, catalog_stage='home',
+                              desk_reader_span_ms=6942.75, story_join_ms=.002))
+        self.assertEqual(player['entry_diagnostics']('ENTRY_CATALOG engine_ms=4060 target=facility\n', {}),
+                         dict(catalog_engine_ms=4060, catalog_stage='facility'))
+
     def test_profiled_close(self):
         marker = 'CLOSE_CLOCK_UNIX_MS 11000 12600\r\n'
         samples = [(12400, 100, 1500), (12900, 180, 1900), (13400, 200, 2700)]

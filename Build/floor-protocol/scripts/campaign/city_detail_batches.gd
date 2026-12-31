@@ -168,7 +168,7 @@ static func mount(map: Node3D,loading=null,ticket: int=0) -> bool:
 				var data=row[1].buffer
 				changes.append([row,variant(row[1],parts[0],data),variant(row[2],parts[1],data)])
 			if loading and Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
-				await loading.get_tree().process_frame
+				await loading.next_work_frame(ticket)
 				if ticket!=loading.generation or not is_instance_valid(map) or map.is_queued_for_deletion(): return false
 				clock=Time.get_ticks_usec()
 	# Publish together. A cancelled load leaves even the hidden resources

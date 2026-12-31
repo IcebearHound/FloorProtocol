@@ -208,9 +208,7 @@ func _init():
 	aim_near_query.collision_mask=0xffffffff
 	aim_near_query.collide_with_areas=true; aim_near_query.collide_with_bodies=false
 	aim_near_query.margin=.05
-	if OS.has_feature("five-day-original-v6-preview"): model.save_path="user://campaign-five-day-v2-v6-preview.json"
-	elif "--five-day-v8" in OS.get_cmdline_user_args(): model.save_path="user://campaign-five-day-v8.json"
-	elif "--five-day-dev" in OS.get_cmdline_user_args(): model.save_path="user://campaign-five-day-v2-dev.json"
+	model.save_path=State.initial_slot()
 
 func _exit_tree():
 	model.finish_hand()

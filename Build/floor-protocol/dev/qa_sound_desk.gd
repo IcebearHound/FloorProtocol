@@ -1,5 +1,6 @@
 extends SceneTree
-## Use --headless --audio-qa with an isolated user directory. Exercise the real boot,
+## Use --headless --audio-qa or Forward+ --desk-audio in an isolated user directory.
+## Keep the graphical desk on the same background path as a player. Exercise the real boot,
 ## menu selection and Escape handlers, not a mock of the sound catalogue.
 class Pointer extends "res://scripts/pointer_policy.gd":
 	func owns_focus(): return true
@@ -31,7 +32,9 @@ func physical(id: String,expected: String):
 	check(audio.voice_serial==serial+1,"repeat during cooldown: "+id)
 
 func run():
-	if not "--audio-qa" in OS.get_cmdline_user_args() or OS.get_environment("FLOOR_PROTOCOL_QA_DIR").is_empty(): quit(2); return
+	var args=OS.get_cmdline_user_args()
+	var desk="--desk-audio" in args and DisplayServer.get_name()!="headless"
+	if (not desk and not "--audio-qa" in args) or OS.get_environment("FLOOR_PROTOCOL_QA_DIR").is_empty(): quit(2); return
 	root.unfocusable=true
 	Engine.max_fps=90
 	var boot=load("res://scenes/startup.tscn").instantiate()
@@ -39,6 +42,9 @@ func run():
 	game=await boot.completed
 	game.pointer=Pointer.new(); game.pointer.setup(game)
 	room=game.menu_stage
+	if desk:
+		check(not game.campaign and not game.sound.samples.has("roomtone"),"desk buttons precede field streams")
+		check(game.sound.samples.has_all(game.sound.DESK_CUES),"all physical prop cues at handoff")
 	game.sound.ui_audio.cue_played.connect(func(key): ui_events.append(key))
 	room.navigation.set_exploring(true)
 	await create_timer(.85).timeout

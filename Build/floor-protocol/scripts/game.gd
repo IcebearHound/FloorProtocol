@@ -32,7 +32,7 @@ const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
-const Freight=preload("res://scripts/campaign/safe07_freight.gd")
+var Freight: Script
 const Airlock=preload("res://scripts/campaign/safe07_airlock.gd")
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
@@ -46,7 +46,7 @@ const RULES = {
 	"crouch": ["经过红框门时，保持低姿。", "北侧红色门框处由感应器核验姿态。用 Ctrl 蹲下再通过。"]
 }
 var world: Node3D
-var ground=preload("res://scripts/ground_items.gd").new()
+var ground
 const FACILITY_STEPS=6
 var facility_step=0
 var facility_ready=false
@@ -63,7 +63,7 @@ var campaign_loading=preload("res://scripts/campaign/loading_screen.gd").new()
 var facilities: Node
 var guidance: Node
 var spectator: Node
-var storage=preload("res://scripts/storage.gd").new()
+var storage
 var expedition: Node
 var director: Node
 var orders: Node
@@ -202,7 +202,6 @@ func supports_background_loading() -> bool:
 	return DisplayServer.get_name()!="headless" and not Array(boot_args).any(func(arg): return "-qa" in arg or "-test" in arg or "-net-" in arg or arg in ["--performance","--solo","--facilities"])
 
 func _ready():
-	ground.game=self
 	var boot_trace=preload("res://scripts/campaign/loading_trace.gd").new("boot_ready")
 	# GL's 16-bit spot-shadow depth causes bands on distant hospital walls.
 	# Keep the real flashlight shadows and default bias; only increase depth
@@ -219,7 +218,6 @@ func _ready():
 	get_tree().set_auto_accept_quit(false)
 	get_window().close_requested.connect(request_quit)
 	qa_mode=boot_args.has("--qa") or boot_args.has("--net-test")
-	storage.game=self
 	pointer.setup(self)
 	get_window().focus_exited.connect(field_mouse.clear)
 	_register_inputs()
@@ -228,9 +226,8 @@ func _ready():
 	apply_viewport_quality(get_viewport())
 	boot_trace.mark("settings")
 	if has_meta("boot_loader"): await get_meta("boot_loader").step("打开值班室",87)
-	world=load("res://scripts/world.gd").new()
-	world.game=self
-	add_child(world)
+	var desk_only=has_meta("boot_loader") and supports_background_loading()
+	if not desk_only: install_world()
 	boot_trace.mark("world")
 	if has_meta("boot_loader"): await get_meta("boot_loader").step("接通值班广播",88)
 	sound=load("res://scripts/sound.gd").new()
@@ -265,26 +262,17 @@ func _ready():
 	display_adjustment.film_layer=fx
 	add_child(display_adjustment); apply_color()
 	boot_trace.mark("effects")
-	if has_meta("boot_loader") and not await get_meta("boot_loader").finish_services(): return
 	hud=load("res://scripts/hud.gd").new()
 	hud.game=self
 	add_child(hud)
 	boot_trace.mark("hud")
-	if has_meta("boot_loader"): await get_meta("boot_loader").step("检查值班设备",94)
-	speech=load("res://scripts/speech.gd").new(); speech.name="Speech"; speech.game=self; add_child(speech)
-	guidance=load("res://scripts/task_guidance.gd").new(); guidance.game=self; add_child(guidance)
-	# Direct scene boots and explicit test entries keep their synchronous contract.
-	if not has_meta("boot_loader") or not supports_background_loading(): install_round_services()
-	boot_trace.mark("gameplay_services")
-	if has_meta("boot_loader"): await get_meta("boot_loader").step("核对值班记录",96)
-	campaign=load("res://scripts/campaign/chapter_director.gd").new(); campaign.name="Campaign"; campaign.game=self; add_child(campaign)
-	campaign.model.task_completed.connect(task_complete)
-	boot_trace.mark("chapter")
-	if has_meta("boot_loader"): await get_meta("boot_loader").step("准备交班",98)
+	if has_meta("boot_loader"): await get_meta("boot_loader").step("核对登记簿",95)
 	add_child(campaign_loading); campaign_loading.setup(self)
-	var horror=preload("res://scripts/campaign/horror_presentation.gd").new(); horror.name="HorrorPresentation"; horror.game=self; add_child(horror)
-	if boot_args.has("--development"): campaign.model.save_path="user://campaign-five-day-v2-dev.json"
-	preload("res://scripts/bloodlines_menu.gd").sync_resume(menu_stage)
+	if not desk_only:
+		install_field()
+		install_round_services()
+		install_chapter()
+	boot_trace.mark("desk")
 	multiplayer.peer_connected.connect(_peer_connected)
 	network_session=preload("res://scripts/network_session.gd").new(); network_session.setup(self); add_child(network_session)
 	multiplayer.peer_disconnected.connect(_peer_disconnected)
@@ -299,7 +287,7 @@ func _ready():
 	if facility_ready: _build_navigation()
 	# Sample facility collisions before suspending the unused subtree. The
 	# same static navigation grid is reused when the second act resumes it.
-	world.hide()
+	if is_instance_valid(world): world.hide()
 	if boot_args.has("--neighborhood-qa"):
 		var qa=load("res://scripts/campaign/neighborhood_qa.gd").new(); qa.game=self; add_child(qa)
 	elif boot_args.has("--access-qa"):
@@ -393,6 +381,36 @@ func _ready():
 	if phase=="menu" and startup_preparation_allowed():
 		campaign_loading.prime(self)
 		campaign_loading.startup.call_deferred()
+
+# The interactive office has no floor, roster, inventory or simulation.
+# Direct scene entries still install all of them before their first callback.
+func install_world():
+	world=load("res://scripts/world.gd").new()
+	world.game=self
+	add_child(world)
+	world.hide()
+	ground=load("res://scripts/ground_items.gd").new()
+	ground.game=self
+	storage=load("res://scripts/storage.gd").new()
+	storage.game=self
+	Freight=load("res://scripts/campaign/safe07_freight.gd")
+	RosterClock=load("res://scripts/campaign/ninth_shift.gd")
+
+func install_field():
+	hud.install_field()
+	speech=load("res://scripts/speech.gd").new(); speech.name="Speech"; speech.game=self; add_child(speech)
+	guidance=load("res://scripts/task_guidance.gd").new(); guidance.game=self; add_child(guidance)
+
+func install_chapter():
+	campaign=load("res://scripts/campaign/chapter_director.gd").new(); campaign.name="Campaign"; campaign.game=self; add_child(campaign)
+	campaign.model.task_completed.connect(task_complete)
+	var horror=load("res://scripts/campaign/horror_presentation.gd").new(); horror.name="HorrorPresentation"; horror.game=self; add_child(horror)
+	if campaign_loading.desk_slot.is_empty():
+		campaign.model.save_path=campaign.State.initial_slot(boot_args.has("--development"))
+		preload("res://scripts/bloodlines_menu.gd").sync_resume(menu_stage)
+	else:
+		# The player may already have chosen another book or a review copy.
+		campaign.model.save_path=campaign_loading.desk_slot
 
 func _register_inputs():
 	var keys={"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"jump":KEY_SPACE,"sprint":KEY_SHIFT,"crouch":KEY_CTRL,"flashlight":KEY_F,"terminal":KEY_TAB,"rules":KEY_R,"badge":KEY_Q,"interact":KEY_E,"verify":KEY_V,"camera_1":KEY_1,"camera_2":KEY_2,"camera_3":KEY_3,"camera_4":KEY_4,"camera_5":KEY_5,"camera_6":KEY_6,"camera_7":KEY_7,"camera_8":KEY_8,"pause":KEY_ESCAPE,"fullscreen":KEY_F11,"scan":KEY_Z,"aid_item":KEY_H,"lure_item":KEY_X,"inventory":KEY_B}
@@ -567,6 +585,7 @@ func apply_neighborhood_graphics():
 	sun.directional_shadow_max_distance=30.0 if neighborhood_shadows==1 else 55.0
 
 func start_solo():
+	if not is_instance_valid(campaign) and not await campaign_loading.claim_desk(): return
 	if is_instance_valid(campaign): campaign.stop()
 	_reset_network()
 	authority=true
@@ -575,6 +594,7 @@ func start_solo():
 	start_round()
 
 func host_game():
+	if not is_instance_valid(campaign) and not await campaign_loading.claim_desk(): return
 	if phase in ["connecting","lobby"]: return
 	if campaign_loading.preloading: campaign.stop()
 	network_entry_mode="host"
@@ -596,6 +616,7 @@ func host_game():
 	print("HOST_LISTENING ",listen_port)
 
 func join_game(address: String):
+	if not is_instance_valid(campaign) and not await campaign_loading.claim_desk(): return
 	if phase in ["connecting","lobby"]: return
 	network_entry_mode="join"
 	join_address=address.strip_edges()
@@ -1103,6 +1124,7 @@ func _input(event):
 		_discard_field_input(event)
 		get_viewport().set_input_as_handled()
 		return
+	if phase=="menu": campaign_loading.desk_input(event)
 	# A modal, hit or seat may have taken over since the press.
 	if event is InputEventMouseButton and not event.pressed and field_mouse.release(event.button_index):
 		get_viewport().set_input_as_handled()
@@ -1215,7 +1237,7 @@ func _input(event):
 		return
 	if is_instance_valid(reception) and reception.input(event): get_viewport().set_input_as_handled(); return
 	if is_instance_valid(subway) and subway.ticket_input(event): get_viewport().set_input_as_handled(); return
-	if ground.input(event): get_viewport().set_input_as_handled(); return
+	if ground and ground.input(event): get_viewport().set_input_as_handled(); return
 	if is_instance_valid(field_devices) and field_devices.input(event): get_viewport().set_input_as_handled(); return
 	if is_instance_valid(campaign) and campaign.enabled and campaign.phone_facility.input(event): get_viewport().set_input_as_handled(); return
 	if is_instance_valid(speech):
@@ -1224,7 +1246,7 @@ func _input(event):
 	if is_instance_valid(guidance) and pointer.focused and guidance.input(event): get_viewport().set_input_as_handled(); return
 	if pointer.input(event): get_viewport().set_input_as_handled(); return
 	if not pointer.focused: return
-	if hud.backpack.input(event): get_viewport().set_input_as_handled(); return
+	if hud.backpack and hud.backpack.input(event): get_viewport().set_input_as_handled(); return
 	if phase!="playing" or ui_block or not pointer.gameplay() or not is_instance_valid(local_player): return
 	var p=local_player
 	if event is InputEventMouseButton and not pointer.blocked():
@@ -1280,7 +1302,7 @@ func _unhandled_input(event):
 			pointer.resume_from_ui()
 		else: hud.toggle_pause()
 	if event.is_action_pressed("interact") and phase=="playing" and not ui_block and is_instance_valid(local_player) and not local_player.captured:
-		var recipient=preload("res://scripts/campaign/physical_items.gd").facility_give_target(local_player,local_player.inventory.equipped)
+		var recipient=load("res://scripts/campaign/physical_items.gd").facility_give_target(local_player,local_player.inventory.equipped)
 		if recipient>0:
 			request_action("inventory_give",local_player.inventory.equipped+":"+str(recipient)); return
 		if local_player.monitor:
@@ -1790,7 +1812,7 @@ func _apply_snapshot(payload: PackedByteArray):
 			net_test_stage=3
 			_test_monitor_ack.rpc_id(1,monitor_channel,true,probe.result)
 
-const RosterClock=preload("res://scripts/campaign/ninth_shift.gd")
+var RosterClock: Script
 
 func _tick_players(delta):
 	var alive=0
@@ -1949,7 +1971,7 @@ func _action(id: int,action: String,value: String):
 	if orders.action(p,action,value): return
 	# A team-mate may already be in the plant while someone else
 	# holds the lift. The spare contactor is still locked on mains.
-	if action in ["install_fuse","repair_digit"] and preload("res://scripts/campaign/safe07_fault.gd").on_grid(state): return
+	if action in ["install_fuse","repair_digit"] and load("res://scripts/campaign/safe07_fault.gd").on_grid(state): return
 	match action:
 		"door":
 			if world.doors.has(value) and _near(p,value):
@@ -2027,7 +2049,7 @@ func violate(p,amount: float,reason: String,announce: bool=true):
 
 func objectives_done() -> bool:
 	if not state.get("archive_done",false) or state.get("orders_done",0)<state.get("orders_required",0): return false
-	if state.has("double_entry"): return preload("res://scripts/campaign/double_entry.gd").sealed(state)
+	if state.has("double_entry"): return load("res://scripts/campaign/double_entry.gd").sealed(state)
 	return state.get("power_done",false) and state.get("reception_done",false) and world.wing.complete()
 
 func _refresh_round_navigation():
@@ -2202,7 +2224,7 @@ func return_menu():
 	_reset_network()
 	phase="menu"
 	ui_block=false
-	world.hide()
+	if is_instance_valid(world): world.hide()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	hud.show_menu()
 	if startup_preparation_allowed(): campaign_loading.startup.call_deferred()

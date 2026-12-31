@@ -2,40 +2,24 @@ extends CanvasLayer
 ## Paint the launcher card before compiling scripts or requesting content.
 signal completed(game: Node)
 const Card=preload("res://scripts/menu_preload.gd")
-const READ_END=36.
-const DESK_END=48.
-const SERVICES_END=76.
-const LIGHTS_START=82.
+const READ_END=56.
+const DESK_END=72.
+const LIGHTS_START=86.
 const MAIN="res://scenes/main.tscn"
 # Room and audio stream through one IO request while a dedicated thread
 # prepares the script graph. Only the main thread builds the scene tree.
 const ScriptBatch=preload("res://scripts/loading_scripts.gd")
 const Shutdown=preload("res://scripts/game_shutdown.gd")
 const ROOM="res://scenes/night_registry_menu.tscn"
-# Only the disabled game shell and desk need to be ready for the first
-# construction pass. The same script lane continues during room assembly.
+# The card owns only what can be seen, heard or used at the desk.
+# No story, street or field reader starts under this card.
 const SOUND="res://scripts/sound.gd"
 const SCRIPTS=[
 	SOUND, "res://scripts/campaign/loading_screen.gd", "res://scripts/game.gd", MAIN,
-	"res://scripts/world.gd",
 	"res://scripts/menu_anomalies.gd",
-	"res://scripts/menu_stage.gd", "res://scripts/settings_ui.gd"
+	"res://scripts/menu_stage.gd", "res://scripts/settings_ui.gd", "res://scripts/hud.gd"
 ]
-const SERVICES=[
-	"res://scripts/campaign/carriage_ending.gd",
-	"res://scripts/campaign/neighborhood_jobs.gd", "res://scripts/campaign/civic_jobs.gd",
-	"res://scripts/campaign/nutrition_rules.gd", "res://scripts/campaign/household_tasks.gd",
-	"res://scripts/campaign/five_day_delivery.gd", "res://scripts/campaign/domestic.gd",
-	"res://scripts/campaign/safe07_intake.gd", "res://scripts/campaign/campaign_state.gd",
-	"res://scripts/hud.gd",
-	"res://scripts/speech.gd",
-	"res://scripts/task_guidance.gd",
-	"res://scripts/campaign/survival.gd",
-	"res://scripts/campaign/nutrition_view.gd", "res://scripts/campaign/campaign_inventory.gd",
-	"res://scripts/campaign/item_introduction.gd", "res://scripts/campaign/scene_actions.gd",
-	"res://scripts/campaign/phone_facility.gd",
-	"res://scripts/campaign/dialogue_audio.gd", "res://scripts/campaign/chapter_director.gd"
-]
+const SERVICES=preload("res://scripts/campaign/startup_runtime.gd").SERVICES
 const MenuData=preload("res://scripts/prepared_interactions_data.gd")
 const INTERACTIONS="res://assets/prepared/interactions.res"
 const MEDIA=[
@@ -58,10 +42,6 @@ var progress: ProgressBar
 var closing=false
 var first_frame: Signal
 var read_job: ScriptBatch
-var media_job: ScriptBatch
-var media_refs={}
-var service_fault=""
-var service_cancelled=false
 var game: Node
 var previous_disable_3d=false
 var next_desk_submit=0
@@ -157,24 +137,23 @@ func close():
 	# not drawn, disarm the read instead of waiting for an invisible frame.
 	if not first_frame.is_null() and first_frame.is_connected(start): first_frame.disconnect(start)
 	if read_job: read_job.cancel()
-	if media_job: media_job.cancel()
 	if DisplayServer.get_name()!="headless":
 		if not game and OS.get_name()=="Windows":
 			card.set_process(false)
 			Shutdown.retire_windows_view(get_window())
 		else: get_window().mode=Window.MODE_MINIMIZED
-	# Both early read phases drain their own jobs. Once the service barrier
-	# has passed, Main owns the normal saving path.
+	# The reader joins itself before exiting. If office assembly has begun,
+	# let Main finish attaching the UI so its normal shutdown can run.
 	if not read_job and not game: get_tree().quit()
 
 func step(text: String,value: float):
 	# The existing desk builders report milestones 85..99. Leave space
 	# after assembly for first-use rendering instead of camping at 99%.
 	caption.text=text
-	progress.value=remap(value,85.,92.,READ_END,DESK_END) if value<=92. else remap(value,92.,99.,SERVICES_END,LIGHTS_START)
+	progress.value=remap(value,85.,92.,READ_END,DESK_END) if value<=92. else remap(value,92.,99.,DESK_END,LIGHTS_START)
 	# Reuse existing assembly yields. Do not add a frame per piece or make
 	# a partially built desk visible. The last batch is sent at the barrier.
-	if read_job and is_instance_valid(game) and is_instance_valid(game.preview_camera) and Time.get_ticks_msec()>=next_desk_submit and can_submit_desk():
+	if is_instance_valid(game) and is_instance_valid(game.preview_camera) and Time.get_ticks_msec()>=next_desk_submit and can_submit_desk():
 		await submit_desk()
 	else:
 		await get_tree().process_frame
@@ -215,19 +194,10 @@ func read_content(scripts: ScriptBatch) -> String:
 		if closing or not fault.is_empty():
 			if not closing: scripts.cancel()
 			if clips: clips.cancel()
-			if media_job: media_job.cancel()
 			if compiled and pending.is_empty() and not clips: break
 		elif pending.is_empty():
 			if media_done<files.size():
 				var path=files[media_done]
-				if path==ROOM:
-					# The menu cache also contains the ordered paths of the boot
-					# graph's media. No script, scene or live node on this reader.
-					var menu=resources[INTERACTIONS]
-					if menu is MenuData and not menu.boot_media.is_empty():
-						media_job=ScriptBatch.new()
-						media_job.read_ahead=true
-						if media_job.start(Array(menu.boot_media))!=OK: media_job=null
 				var resident=ResourceLoader.get_cached_ref(path)
 				if resident:
 					resources[path]=resident
@@ -247,7 +217,7 @@ func read_content(scripts: ScriptBatch) -> String:
 				# No per-clip frame barrier: one ordered reader, cancellable
 				# between streams. Audio players are still made on the main thread.
 				if not clips and not clips_ready and scripts.count()>0:
-					var paths=ResourceLoader.get_cached_ref(SOUND).startup_streams()
+					var paths=ResourceLoader.get_cached_ref(SOUND).startup_streams(true)
 					clips_at=Time.get_ticks_usec()
 					clips=ScriptBatch.new()
 					if clips.start(paths)!=OK:
@@ -273,9 +243,9 @@ func read_content(scripts: ScriptBatch) -> String:
 			continue
 		var done=scripts.count()
 		if media_done<2: caption.text="预加载值班室"
-		elif done==0: caption.text="读取声音和广播"
-		elif done<SCRIPTS.size()/2: caption.text="整理值班记录"
-		elif not compiled: caption.text="装订住户档案"
+		elif done==0: caption.text="接通值班广播"
+		elif done<SCRIPTS.size()/2: caption.text="整理值班台"
+		elif not compiled: caption.text="准备桌面操作"
 		else: caption.text="读取值班室音效"
 		var room=clampf(media_done-1+fraction,0.,1.)
 		var media=clips.progress() if clips else (1. if clips_ready else 0.)
@@ -288,34 +258,6 @@ func read_content(scripts: ScriptBatch) -> String:
 		WorkerThreadPool.wait_for_task_completion(validation)
 	return fault
 
-# The ordered manifest covers both SCRIPTS and SERVICES. Keep the same
-# media reader through desk assembly instead of cancelling it halfway.
-# At handoff, drain only the current file, never leftover hints.
-func finish_media():
-	if not media_job: return
-	media_job.cancel()
-	while not media_job.collect(media_refs): await get_tree().process_frame
-	if profiling: print("BOOT_MEDIA files=",media_job.count())
-	media_job=null
-
-func finish_services() -> bool:
-	# The first gameplay consumer is the HUD. Join before creating it, not
-	# before building the room, and never block the card on a running thread.
-	var at=Time.get_ticks_usec()
-	caption.text="装订住户档案"
-	# All desk meshes are registered. An empty view lets Forward+ queue
-	# their material pipelines now, while service scripts are still loading.
-	if can_submit_desk(): await submit_desk()
-	while not read_job.collect(resources):
-		progress.value=lerpf(DESK_END,SERVICES_END,read_job.progress())
-		await get_tree().process_frame
-	await finish_media()
-	if profiling: print("BOOT_SERVICE_WAIT_MS ",(Time.get_ticks_usec()-at)/1000.)
-	service_fault=read_job.fault
-	read_job=null
-	service_cancelled=closing
-	return not service_cancelled and service_fault.is_empty()
-
 func wait_for_card():
 	if closing: return
 	var drawing=DisplayServer.get_name()!="headless" and RenderingServer.render_loop_enabled
@@ -326,37 +268,20 @@ func start():
 	if closing: return
 	read_job=ScriptBatch.new()
 	var fault=await read_content(read_job)
-	# Keep read_job assigned across the handoff: close() must let this
-	# coroutine join the media worker even during the frame between jobs.
-	if not closing and fault.is_empty(): await step("打开值班室",86)
+	read_job=null
 	if closing or not fault.is_empty():
-		await finish_media()
-		read_job=null
 		failed(fault); return
-	read_job=ScriptBatch.new()
-	if read_job.start(SERVICES,profiling)!=OK:
-		await finish_media()
-		read_job=null
-		failed(SERVICES[0]); return
+	await step("打开值班室",86)
+	if closing: return
 	game=resources[MAIN].instantiate()
 	game.set_meta("boot_loader",self)
 	game.display_settings.defer_window=desktop_window!=null
 	# _ready still runs; partial services must not process input/ticks.
 	game.process_mode=Node.PROCESS_MODE_DISABLED
 	get_tree().root.add_child(game)
-	while not game.boot_ready:
-		if service_cancelled or not service_fault.is_empty():
-			# _ready has returned at the barrier. There is no campaign or
-			# profile to save; the loading screen hasn't been parented yet.
-			game.campaign_loading.free()
-			game.queue_free()
-			game=null
-			failed(service_fault); return
-		await get_tree().process_frame
+	while not game.boot_ready: await get_tree().process_frame
 	if closing: close_game(); return
-	if game.phase=="menu" and game.supports_background_loading():
-		game.campaign_loading.preload_common(media_refs)
-		media_refs={}
+	if can_submit_desk(): await submit_desk()
 	await step("点亮值班室",99)
 	if closing: close_game(); return
 	await warm_menu()
@@ -379,10 +304,12 @@ func start():
 	game.remove_meta("boot_loader")
 	get_tree().current_scene=game
 	get_window().close_requested.disconnect(close)
-	completed.emit(game)
 	if game.phase=="menu" and game.startup_preparation_allowed():
+		var manifest=resources[INTERACTIONS]
+		if manifest is MenuData: game.campaign_loading.media_hints=manifest.boot_media
 		game.campaign_loading.prime(game)
 		game.campaign_loading.startup.call_deferred()
+	completed.emit(game)
 	queue_free()
 
 func warm_menu():

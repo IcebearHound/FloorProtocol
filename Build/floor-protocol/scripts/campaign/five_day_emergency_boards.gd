@@ -1,6 +1,7 @@
 extends RefCounted
 ## One finite cabinet kit. The very same six planks travel in the hands and
 ## onto the original frame; inventory never grants a second copy.
+const HomeRecord=preload("res://scripts/campaign/home_record.gd")
 const KEY="five_window_boards"
 const CABINET="cabinet_housea_side"
 const SECONDS=3.0
@@ -418,12 +419,4 @@ func restore():
 	modifiers={}; last_contact={}; installed=[]; stock=[]; bundle=null; target=null; window=null; _world=null
 
 static func valid(s: Variant) -> bool:
-	if not s is Dictionary or s.get("mode","") not in ["cabinet","held","ground","installed"] or not s.get("token") is String or not s.get("settle",false) is bool: return false
-	var holder=s.get("holder"); var yaw=s.get("yaw")
-	if not (holder is int or holder is float) or not is_finite(float(holder)) or holder<0 or holder!=floor(holder): return false
-	if not (yaw is int or yaw is float) or not is_finite(float(yaw)): return false
-	var position=s.get("position")
-	if not position is Array or position.size()!=3: return false
-	for number in position:
-		if not (number is int or number is float) or not is_finite(float(number)) or absf(float(number))>10000: return false
-	return holder>0 and s.token.length()==64 if s.mode=="held" else holder==0 and s.token.is_empty()
+	return HomeRecord.emergency_boards(s)

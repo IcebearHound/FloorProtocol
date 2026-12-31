@@ -97,7 +97,7 @@ static func apply_async(map: Node3D,loading,ticket: int) -> Dictionary:
 				buffers.append(surfaces if row.lods else [])
 			instances.append([node,cached[key]])
 			if Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
-				await loading.get_tree().process_frame
+				await loading.next_work_frame(ticket)
 				if ticket!=loading.generation or not is_instance_valid(map): return {}
 				clock=Time.get_ticks_usec()
 	trace.mark("snapshot")
@@ -128,7 +128,7 @@ static func apply_async(map: Node3D,loading,ticket: int) -> Dictionary:
 				if row.surface_map[s]>=0: node.set_surface_override_material(row.surface_map[s],overrides[s])
 			removed+=row.removed; changed+=1; lod_count+=int(row.lods)
 		if Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
-			await loading.get_tree().process_frame
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation or not is_instance_valid(map): return {}
 			clock=Time.get_ticks_usec()
 	trace.mark("publish")

@@ -665,6 +665,18 @@ def entry_diagnostics(log, times):
     services = re.search(r'^BOOT_SERVICE_WAIT_MS (\d+(?:\.\d+)?)\r?$', log, re.M)
     if services:
         fields['boot_service_wait_ms'] = float(services[1])
+    # These readers begin only after the first interactive draw. Their wall
+    # time can include idle and input pauses; only the final join is a wait.
+    catalog = re.search(r'^ENTRY_CATALOG engine_ms=(\d+) target=(\w+)\r?$', log, re.M)
+    if catalog:
+        fields['catalog_engine_ms'] = int(catalog[1])
+        fields['catalog_stage'] = catalog[2]
+    span = re.search(r'^LOAD_SPAN desk_services/scripts (\d+(?:\.\d+)?) ms\r?$', log, re.M)
+    if span:
+        fields['desk_reader_span_ms'] = float(span[1])
+    story = re.search(r'^ENTRY_STORY_JOIN wait_ms=(\d+(?:\.\d+)?) scripts=(\d+)\r?$', log, re.M)
+    if story:
+        fields['story_join_ms'] = float(story[1])
     queues = re.findall(r'^MATERIAL_QUEUE count=(\d+) ms=(\d+)(?: stage=(\w+))?\r?$', log, re.M)
     if queues:
         fields['material_waits'] = [dict(stage=stage or None, peak_pending=int(count), wait_ms=int(ms))

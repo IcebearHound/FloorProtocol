@@ -1,13 +1,13 @@
 extends RefCounted
-## Shared ordered layout work; the loading screen executes one step per frame.
-static func layout_steps(map: Node3D) -> Array:
+## Shared ordered layout work. A direct load passes no slicing owner.
+static func layout_steps(map: Node3D,loading=null,ticket: int=0,retained_navigation: NavigationMesh=null) -> Array:
 	return [
 		preload("res://scripts/campaign/compound_gate_collision.gd").apply.bind(map),
 		preload("res://scripts/campaign/community_scene.gd").apply.bind(map),
 		preload("res://scripts/campaign/offline_preparation.gd").run.bind(map,"shared_home_prepare",preload("res://scripts/campaign/shared_home.gd").prepare.bind(map)),
-		preload("res://scripts/campaign/huaiyin_water_facilities.gd").apply.bind(map),
+		preload("res://scripts/campaign/huaiyin_water_facilities.gd").apply.bind(map,retained_navigation),
 		preload("res://scripts/campaign/huaiyin_parcel_scale.gd").apply.bind(map),
-		preload("res://scripts/campaign/huaiyin_hospital.gd").apply.bind(map),
+		preload("res://scripts/campaign/huaiyin_hospital.gd").apply.bind(map,loading,ticket),
 		preload("res://scripts/campaign/huaiyin_hospital.gd").prepare_navigation.bind(map),
 		preload("res://scripts/campaign/huaiyin_parcel_layout.gd").apply.bind(map),
 		preload("res://scripts/campaign/huaiyin_parcel_layout.gd").prepare_navigation.bind(map),
@@ -31,7 +31,7 @@ static func layout_steps(map: Node3D) -> Array:
 		preload("res://scripts/campaign/offline_preparation.gd").run.bind(map,"huaiyin_home_props_apply",preload("res://scripts/campaign/huaiyin_home_props.gd").apply.bind(map)),
 		preload("res://scripts/campaign/offline_preparation.gd").run.bind(map,"huaiyin_shop_finish_apply",preload("res://scripts/campaign/huaiyin_shop_finish.gd").apply.bind(map)),
 		preload("res://scripts/campaign/offline_preparation.gd").run.bind(map,"huaiyin_grass_apply",preload("res://scripts/campaign/huaiyin_grass.gd").apply.bind(map)),
-		preload("res://scripts/campaign/huaiyin_courtyard.gd").apply.bind(map),
+		preload("res://scripts/campaign/huaiyin_courtyard.gd").apply.bind(map,loading,ticket),
 		preload("res://scripts/campaign/huaiyin_courtyard.gd").prepare_navigation.bind(map),
 		preload("res://scripts/campaign/huaiyin_street_grades.gd").apply.bind(map),
 		preload("res://scripts/campaign/bathroom_refinement.gd").apply.bind(map),

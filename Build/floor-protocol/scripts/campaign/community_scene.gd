@@ -92,7 +92,7 @@ static func apply_async(map: Node3D,loading,ticket: int) -> bool:
 	if map.has_meta("community_scene_revision"): return true
 	apply_geometry(map)
 	for step in prepare_outfits(map):
-		await loading.get_tree().process_frame
+		await loading.next_work_frame(ticket)
 		if ticket!=loading.generation or not is_instance_valid(map) or map.is_queued_for_deletion(): return false
 		step.call()
 	return ticket==loading.generation

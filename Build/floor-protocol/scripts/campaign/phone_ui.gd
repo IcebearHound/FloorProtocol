@@ -191,12 +191,11 @@ func warmup(loading,ticket: int,quiet: bool=false):
 	prepare_inventory_preview()
 	# A cache hit is not a frame of work. Keep warm re-entry cheap and
 	# still yield for input between cold icon uploads on slower machines.
-	var budget_us=mini(loading.FRAME_BUDGET_US,8000) if quiet else 8000
 	var slice_start=Time.get_ticks_usec()
 	for index in Catalog.STORY_ICONS.size():
 		Catalog.icon(Catalog.STORY_ICONS[index])
-		if Time.get_ticks_usec()-slice_start>=budget_us:
-			await loading.get_tree().process_frame
+		if Time.get_ticks_usec()-slice_start>=mini(loading.FRAME_BUDGET_US,8000):
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation: return
 			slice_start=Time.get_ticks_usec()
 	# Ordinary supplies can arrive after the opening load. Prepare their same
@@ -205,23 +204,23 @@ func warmup(loading,ticket: int,quiet: bool=false):
 	var retained=Catalog.icon_cache.size()
 	for key in Catalog.DEFINITIONS:
 		Catalog.icon(key)
-		if Time.get_ticks_usec()-slice_start>=budget_us:
-			await loading.get_tree().process_frame
+		if Time.get_ticks_usec()-slice_start>=mini(loading.FRAME_BUDGET_US,8000):
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation: return
 			slice_start=Time.get_ticks_usec()
 			retained=Catalog.icon_cache.size()
 	# Even a single newly inserted icon gets a cancellation boundary
 	# before touching the handset UI. A wholly warm pass needs none.
 	if retained!=Catalog.icon_cache.size():
-		await loading.get_tree().process_frame
+		await loading.next_work_frame(ticket)
 		if ticket!=loading.generation: return
 		slice_start=Time.get_ticks_usec()
 	# Imported 2D item art is separate from the existing billboard cache.
 	# Warm the edited inventory thumbnails in the same bounded batches as story art.
 	for index in Catalog.Icons.FIELD_IDS.size():
 		Catalog.ui_icon(Catalog.Icons.FIELD_IDS[index])
-		if Time.get_ticks_usec()-slice_start>=budget_us:
-			await loading.get_tree().process_frame
+		if Time.get_ticks_usec()-slice_start>=mini(loading.FRAME_BUDGET_US,8000):
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation: return
 			slice_start=Time.get_ticks_usec()
 	# Facility inventory keeps its original alternate artwork. Retain those
@@ -230,8 +229,8 @@ func warmup(loading,ticket: int,quiet: bool=false):
 		var path="res://assets/ui/items/"+key+".png"
 		var cache_key="facility:"+key
 		if Catalog.survival_icon(key)==null and ResourceLoader.exists(path) and not Catalog.icon_cache.has(cache_key): Catalog.icon_cache[cache_key]=load(path)
-		if Time.get_ticks_usec()-slice_start>=budget_us:
-			await loading.get_tree().process_frame
+		if Time.get_ticks_usec()-slice_start>=mini(loading.FRAME_BUDGET_US,8000):
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation: return
 			slice_start=Time.get_ticks_usec()
 	# Install the shared theme before attaching the retained pack. Setting
@@ -247,8 +246,8 @@ func warmup(loading,ticket: int,quiet: bool=false):
 	if is_instance_valid(c.game.local_player):
 		for key in c.campaign_inventory.contents():
 			c.campaign_inventory.item_icon(key)
-			if Time.get_ticks_usec()-slice_start>=budget_us:
-				await loading.get_tree().process_frame
+			if Time.get_ticks_usec()-slice_start>=mini(loading.FRAME_BUDGET_US,8000):
+				await loading.next_work_frame(ticket)
 				if ticket!=loading.generation: return
 				slice_start=Time.get_ticks_usec()
 	if app_icons.is_empty():
@@ -1090,7 +1089,7 @@ func build_inventory_view(loading=null,ticket: int=0):
 		slot.pressed.connect(func():
 			if is_instance_valid(pack_lid): pack_lid.select_slot(slot))
 		if loading!=null and i%6==5:
-			await loading.get_tree().process_frame
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation:
 				inventory_view.queue_free(); inventory_view=null; return
 	inventory_rule=HSeparator.new(); left.add_child(inventory_rule)

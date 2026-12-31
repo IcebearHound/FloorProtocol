@@ -6,6 +6,7 @@ class Probe extends Node:
 	var generation=1
 	var FRAME_BUDGET_US=0
 	var result=null
+	func next_work_frame(_ticket: int): await get_tree().process_frame
 	func prepare(map):
 		result=await preload("res://scripts/campaign/static_shadow_batches.gd").apply_async(map,self,generation)
 func _initialize(): call_deferred("run")

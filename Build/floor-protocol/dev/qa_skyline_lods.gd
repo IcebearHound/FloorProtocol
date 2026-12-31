@@ -118,6 +118,7 @@ class Loader:
 	extends Node
 	var generation=1
 	var FRAME_BUDGET_US=1
+	func next_work_frame(_ticket: int): await get_tree().process_frame
 
 func check_batches(map: Node3D):
 	const Batches=preload("res://scripts/campaign/city_detail_batches.gd")

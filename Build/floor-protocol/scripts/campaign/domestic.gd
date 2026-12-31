@@ -49,11 +49,22 @@ static func panel(c,key: String):
 	elif key=="power_block_b":
 		c.paragraph("二栋独立配电箱 · 公共照明回路")
 		c.option("合闸" if c.public.flags.get("block_b_off",false) else "断开公共照明","block_power","toggle")
+# The ledger calls flags() while validating saves, before a house exists.
+# Keep room presentation on the field reader and out of per-tick file lookups.
+static var Feast: Script:
+	get:
+		if Feast==null: Feast=load("res://scripts/campaign/return_feast.gd")
+		return Feast
+static var Shelves: Script:
+	get:
+		if Shelves==null: Shelves=load("res://scripts/campaign/cold_shelves.gd")
+		return Shelves
+
 static func update(c,delta: float):
 	if c.map_kind!="home" or not is_instance_valid(c.map): return
 	if c.Layout.active(c):
 		c.Fruit.sync(c)
-		preload("res://scripts/campaign/return_feast.gd").sync(c,delta)
+		Feast.sync(c,delta)
 		for house in c.Layout.HOUSES:
 			var h=c.Layout.house_node(c,house); var g=h.get_node("Gameplay"); var f=flags(c.public,house)
 			var door=g.get_node_or_null("FridgeDoor")
@@ -64,7 +75,7 @@ static func update(c,delta: float):
 			if fan: preload("res://scripts/campaign/tea_room.gd").coast(fan,c.home_lighting.powered(c.public),delta)
 			var cooler=h.get_node_or_null("Icebox")
 			if cooler:
-				preload("res://scripts/campaign/cold_shelves.gd").update(cooler,f,c.home_lighting.powered(c.public),door.rotation.y)
+				Shelves.update(cooler,f,c.home_lighting.powered(c.public),door.rotation.y)
 			else:
 				var food=g.get_node_or_null("ChilledFood")
 				if food:

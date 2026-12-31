@@ -54,21 +54,22 @@ static func present(stage,hud):
 	stage.atmosphere.build(stage)
 	stage.atmosphere.drawer(stage.drawer_inspecting)
 	stage.navigation.attach(stage,panel)
-	if is_instance_valid(stage.game.campaign): sync_resume(stage)
+	if is_instance_valid(stage.game.campaign) or not stage.game.campaign_loading.desk_slot.is_empty(): sync_resume(stage)
 	if stage.drawer_inspecting: stage.navigation.set_exploring(true)
 	content.modulate.a=0
 	stage.entry_tween=content.create_tween()
 	stage.entry_tween.tween_property(content,"modulate:a",1.0,.42).set_trans(Tween.TRANS_SINE)
 
-static func sync_resume(stage):
+static func sync_resume(stage,files: Array=[]):
 	var start=stage.buttons.get("new")
 	if not is_instance_valid(start): return
-	var files=Archive.scan(stage.game)
-	var path=stage.game.campaign.model.save_path
+	if files.is_empty(): files=Archive.scan(stage.game)
+	var path=stage.game.campaign_loading.active_slot()
 	var latest=Archive.latest(files,path)
+	stage.game.campaign_loading.desk_target=latest.get("path","")
+	stage.game.campaign_loading.desk_stage=latest.get("stage","home")
 	var blue=files.any(func(r): return r.complete) or Wallet.won(Wallet.read(path))
 	stage.desk.recheck(blue)
-	stage.navigation.focus_key="new"
 	start.prefer(true)
 	start.text=LABELS.new
 	start.description=DESCRIPTIONS.new

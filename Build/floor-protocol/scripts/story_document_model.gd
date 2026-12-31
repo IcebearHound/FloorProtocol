@@ -21,7 +21,7 @@ static func prepare(loading,ticket: int):
 		else:
 			if textures.has(key): continue
 			art(key)
-		await loading.get_tree().process_frame
+		await loading.next_work_frame(ticket)
 static func supports(key: String) -> bool: return TYPES.has(key)
 static func label(parent: Node3D,name_tag: String,text: String,at: Vector3,pixel: float=.00023) -> Label3D:
 	var node=Label3D.new(); node.name=name_tag; parent.add_child(node)

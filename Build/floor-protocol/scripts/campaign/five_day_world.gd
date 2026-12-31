@@ -294,12 +294,14 @@ func prepare(chapter,loading,ticket: int) -> bool:
 	var instance_id=map_id
 	var steps=structure_steps()+finishing_steps()
 	for i in steps.size():
-		await c.get_tree().process_frame
+		await loading.next_work_frame(ticket)
 		if ticket!=loading.generation or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance_id: return false
 		loading.caption.text="槐荫里 · 住处与街坊"
 		var trace=preload("res://scripts/campaign/loading_trace.gd").new("startup_entities")
 		if steps[i].get_object()==underground and steps[i].get_method()==&"setup":
 			if not await underground.setup_async(self,loading,ticket): return false
+		elif steps[i].get_object()==fuel and steps[i].get_method()==&"setup":
+			if not await fuel.setup_async(self,loading,ticket): return false
 		else: steps[i].call()
 		trace.mark(str(i+1))
 		if ticket!=loading.generation: return false

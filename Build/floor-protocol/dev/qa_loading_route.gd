@@ -157,13 +157,14 @@ func verify_fittings(loader,map: Node3D):
 		check(part.get_active_material(0)!=part.mesh.surface_get_material(0),"sampler edits stay local: "+row[0])
 
 func resume_route(loader,saved: String):
-	var c=game.campaign
 	var place=saved if saved in ["home","facility"] else "intake"
 	var deadline=Time.get_ticks_msec()+(240000 if saved=="home" else 120000)
 	while not game.menu_stage.room_interactive() and Time.get_ticks_msec()<deadline: await process_frame
-	if saved!="home": check(not loader.preloading and not is_instance_valid(loader.prepared_map),"no speculative street assembly for "+saved)
+	if saved!="home": check(not is_instance_valid(loader.prepared_map) and not loader.resources.has(loader.PACKAGE),"no speculative street assembly for "+saved)
 	if not check(press(game.menu_stage.buttons.new),"open the saved investigation from Start"): return
-	while game.menu_stage.transition_busy and Time.get_ticks_msec()<deadline: await process_frame
+	while (game.menu_stage.transition_busy or loader.foreground_claimed) and Time.get_ticks_msec()<deadline: await process_frame
+	var c=game.campaign
+	if saved!="home": check(not loader.preloading and not is_instance_valid(loader.prepared_map),"no street warmup while choosing an indoor slot")
 	if not check(game.hud.modal==game.hud.CAMPAIGN_OVERWRITE,"a single save still offers a choice"): return
 	var tray=game.hud.modal_controls
 	if not check(tray.index==0 and tray.overwrite.visible and tray.take.text.begins_with("读取"),"read or replace the saved book"): return

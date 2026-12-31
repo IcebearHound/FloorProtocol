@@ -28,17 +28,17 @@ func run():
 	root.mode=Window.MODE_WINDOWED; root.size=Vector2i(1280,720)
 	await create_timer(1.25).timeout
 	await snap("menu")
-	var c=game.campaign
 	if not game.menu_stage.room_interactive(): push_error("menu was not interactive"); game.request_quit(); return
 	game.menu_stage.buttons.new.pressed.emit()
 	var probe=0
 	var deadline=Time.get_ticks_msec()+420000
-	while (not c.active or game.campaign_loading.busy) and Time.get_ticks_msec()<deadline:
+	while (not game.campaign or not game.campaign.active or game.campaign_loading.busy) and Time.get_ticks_msec()<deadline:
 		await process_frame
 		if Time.get_ticks_msec()>probe:
 			probe=Time.get_ticks_msec()+10000
 			print("STAGE ",probe," ",game.phase," preload=",game.campaign_loading.preloading," busy=",game.campaign_loading.busy," ",game.campaign_loading.caption.text," ",game.campaign_loading.progress.value," ",game.hud.modal)
-	if not c.active: push_error("new game timed out"); game.request_quit(); return
+	var c=game.campaign
+	if not c or not c.active: push_error("new game timed out"); game.request_quit(); return
 	await create_timer(1.1).timeout
 	await snap("entry")
 	print("OPEN ",c.public.five_day.event," ",c.handbook.page," ",game.phase)

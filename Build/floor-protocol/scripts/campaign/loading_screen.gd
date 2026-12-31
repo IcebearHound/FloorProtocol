@@ -20,8 +20,17 @@ const GRASS_DITHER="res://assets/BinbunGrass/src/shader/util/dither.gdshaderinc"
 const FLOOR="res://scenes/floor_07.tscn"
 const PLATFORM="res://scenes/metro_platform.tscn"
 var script_job
+# During source assembly there is still only one GDScript reader. The
+# independent media batch (in script_job) reads imported assets, not code.
+var story_job: ScriptBatch
 var common_reader: ScriptBatch
+# Number of street scripts ahead of the ordinary shared read. The queue
+# belongs to common_reader; cancellation never hands its count to a new job.
+var common_street_prefix=0
 var pattern_task=-1
+# A cancelled ticket stops writing to the scene immediately. The original
+# coroutine still owns the one join of its private mesh builders.
+var fitting_groups={}
 var fitting_patterns={}
 var panel: ColorRect
 var plate
@@ -70,7 +79,9 @@ var startup_indicator
 # Menu work leaves room for rendering/input. The opaque curtain can spend
 # more of each frame on assembly without sleeping at the old 30 FPS cap.
 var FRAME_BUDGET_US: int:
-	get: return 10000 if busy or foreground_claimed else 2500
+	get:
+		if busy or foreground_claimed: return 10000
+		return 450 if Time.get_ticks_usec()<input_until_us else desk_slice
 var incremental_scene=load("res://scripts/campaign/incremental_scene.gd").new()
 var preparation_save_attempts=0
 var player_motion_warmed=false
@@ -362,7 +373,7 @@ func stage_lobby(status: String):
 	remote_curtain(LOBBY_SCENES[status])
 	lobby_destination=status; lobby_preparing=true
 	var ticket=generation
-	if script_job!=null or not pending_requests.is_empty(): await drain_requests()
+	if story_job or script_job!=null or not pending_requests.is_empty(): await drain_requests()
 	if ticket!=generation: return
 	var path=LOBBY_SCENES[status]
 	var loaded=await prepare_resources(path,ticket)
@@ -386,14 +397,230 @@ func receive_round(path: String,assemble: bool) -> bool:
 	# Guests joining a running game have not been in its lobby.
 	remote_curtain(path)
 	var ticket=generation
-	if script_job!=null or not pending_requests.is_empty(): await drain_requests()
+	if story_job or script_job!=null or not pending_requests.is_empty(): await drain_requests()
 	if ticket!=generation: return false
 	return await prepare_resources(path,ticket,assemble)
 
+# A shared script lane owns all entry paths. The audio/media lane reads
+# resources only; scripts and live nodes never touch that worker. The hints
+# may be abandoned between files, but never before the required field audio.
+# Some later saves need additional script-backed validators. Resolve them
+# on the *same* compiler as the book model, never in a drawing callback.
+# Publish only completed values. The normal tray still reopens each path
+# and compares bytes before reusing a snapshot (including the backup).
+class DeskServices extends ScriptBatch:
+	var development=false
+	var catalogue={}
+
+	func read(paths: Array,profile: bool) -> Dictionary:
+		var prefix=Runtime.CATALOG.size()
+		var types=super.read(paths.slice(0,prefix),profile)
+		if count()!=prefix: return types
+		var at=Time.get_ticks_usec()
+		var model=types[Runtime.MODEL]
+		var reader=model.new()
+		reader.save_path=model.initial_slot(development)
+		reader.entry_reads={}
+		var records=preload("res://scripts/shift_archive.gd").read_books(reader)
+		if profile:
+			print("ENTRY_BOOKS slots=",reader.entry_reads.size()," read_ms=",(Time.get_ticks_usec()-at)/1000.)
+		lock.lock()
+		catalogue={"slot":reader.save_path,"reads":reader.entry_reads,"records":records}
+		lock.unlock()
+		types.merge(super.read(paths.slice(prefix),profile))
+		return types
+
+	func take_books() -> Dictionary:
+		lock.lock()
+		var result=catalogue
+		catalogue={}
+		lock.unlock()
+		return result
+
+class DeskMedia extends ScriptBatch:
+	var hints: Array
+	var required=0
+	var bleed: AudioStreamWAV
+	func read(paths: Array,profile: bool) -> Dictionary:
+		# Generate the original pneumatic take on this same worker, not on
+		# the first interactive frame after its audio bank arrives.
+		bleed=preload("res://scripts/campaign/safe07_fault_sound.gd").bleed()
+		var bank=super.read(paths,profile)
+		if not fault.is_empty() or hints.is_empty(): return bank
+		read_ahead=true
+		bank.merge(super.read(hints,false))
+		return bank
+
+var media_hints=PackedStringArray()
+var desk_media: DeskMedia
+var service_error=false
+var desk_slice=1400
+var last_desk_us=0
+var input_until_us=0
+var slow_until_frame=0
+
+func desk_input(event: InputEvent):
+	if not preloading or foreground_claimed or busy: return
+	if event is InputEventMouseMotion:
+		if event.relative.is_zero_approx(): return
+	elif not event.is_pressed(): return
+	input_until_us=Time.get_ticks_usec()+110000
+
+func _process(_delta):
+	if story_job: story_job.set_paused(hold_background_read())
+	if script_job is ClinicRead: script_job.set_paused(hold_background_read())
+	if not preloading or foreground_claimed or busy:
+		last_desk_us=0
+		return
+	var now=Time.get_ticks_usec()
+	if last_desk_us:
+		var gap=now-last_desk_us
+		var target=maxi(16667,1000000/Engine.max_fps) if Engine.max_fps>0 else 16667
+		if gap>target+1750:
+			desk_slice=maxi(450,desk_slice-350)
+			if gap>target+6500: slow_until_frame=Engine.get_process_frames()+2
+		elif gap<target+500: desk_slice=mini(1900,desk_slice+75)
+	last_desk_us=now
+
+# Yield between actual main-thread slices, including nested builders.
+# Never gate joins or shutdown: a retired generation must still drain.
+func next_work_frame(ticket: int):
+	await get_tree().process_frame
+	while ticket==generation and hold_background_read(): await get_tree().process_frame
+
+func quality_slice(ticket: int) -> int:
+	if ticket!=generation: return 5000
+	if hold_background_read(): return 0
+	# Shadow setup already shares these draws with the material walker.
+	return 5000 if busy or foreground_claimed else maxi(200,FRAME_BUDGET_US/3)
+
+func service_boundary(ticket: int) -> bool:
+	if not foreground_claimed:
+		await next_work_frame(ticket)
+	return ticket==generation and not game.quitting
+
+func prepare_desk(ticket: int) -> bool:
+	# Keep the first presentation frame free of compiler and scene work.
+	await RenderingServer.frame_post_draw
+	if ticket!=generation or game.quitting: return false
+	var trace=preload("res://scripts/campaign/loading_trace.gd").new("desk_services")
+	var profile="--profile-loading" in OS.get_cmdline_user_args()
+	Cache.begin_check()
+	var types=DeskServices.new()
+	types.development=game.boot_args.has("--development")
+	if types.start(Runtime.SERVICES,profile)!=OK: return false
+	script_job=types
+	var streams=game.sound.field_streams()
+	var files=DeskMedia.new()
+	files.hints=Array(media_hints)
+	files.required=streams.size()
+	if files.start(streams)!=OK:
+		types.cancel()
+		while not types.collect(resources): await get_tree().process_frame
+		if script_job==types: script_job=null
+		return false
+	desk_media=files
+	var refs={}
+	var ready=false
+	var media_ready=false
+	var street_requested=false
+	while ticket==generation and not (ready and media_ready):
+		var pause=hold_background_read()
+		if not ready:
+			types.set_paused(pause)
+			ready=types.collect(resources)
+			read_progress(4.*types.count()/Runtime.SERVICES.size())
+		if desk_slot.is_empty() and not pause and types.count()>=Runtime.CATALOG.size():
+			open_catalog(types)
+		# Stream just the selected residential shell alongside the remaining
+		# compiler work. Never race a second file reader or a shell script.
+		var residential=not desk_slot.is_empty() and not Cache.recording and desk_stage=="home" and types.count()>=Runtime.CATALOG.size()+Runtime.SHELL_TYPES.size()
+		if not media_ready:
+			files.set_paused(pause)
+			if (ready or residential) and files.count()>=files.required: files.cancel()
+			media_ready=files.collect(refs)
+		if (residential and media_ready and not street_requested and not pause
+				and (Cache.checked or Cache.task>=0 and WorkerThreadPool.is_task_completed(Cache.task))):
+			street_requested=true
+			var prepared=await Cache.check(self,ticket)
+			if ticket!=generation: return false
+			# Baked indexes keep their original page-order planner (it also
+			# needs the selected save's position). Only source has one shell.
+			if not prepared and pending_requests.is_empty():
+				var status=request_resources([PACKAGE],0)
+				if status==OK and profile: print("ENTRY_SOURCE_READ engine_ms=",Time.get_ticks_msec()," stage=desk")
+		var street=pending_requests.get(PACKAGE)
+		if street is StreetRead: street.set_paused(pause)
+		if not (ready and media_ready): await get_tree().process_frame
+	if ticket!=generation: return false # retirement owns both joins
+	if script_job==types: script_job=null
+	if desk_media==files: desk_media=null
+	if not types.fault.is_empty() or files.count()<files.required:
+		push_error("Desk service load failed: "+types.fault+" "+files.fault)
+		return false
+	media_hints.clear()
+	trace.mark("scripts")
+	if desk_slot.is_empty(): open_catalog(types)
+	if not await service_boundary(ticket): return false
+	game.sound.install_field_audio(refs,files.bleed)
+	trace.mark("audio")
+	if not await service_boundary(ticket): return false
+	game.install_world()
+	trace.mark("world")
+	if not await service_boundary(ticket): return false
+	game.install_field()
+	trace.mark("hud")
+	if not await service_boundary(ticket): return false
+	game.install_chapter()
+	trace.mark("chapter")
+	# Keep speculative media only through the common reader. Its normal
+	# drain (including shutdown) retires these references.
+	preload_common(refs)
+	return true
+
+# A click can arrive before even the save validator has compiled. Claim
+# exactly this job, show a cancellable curtain on the press, and return to
+# the existing slot chooser/entry code without spawning a second loader.
+func claim_desk(books_only: bool=false) -> bool:
+	if busy or foreground_claimed or game.quitting or game.phase!="menu": return false
+	if desk_ready(books_only): return true
+	if not preloading: startup()
+	if not preloading: return false
+	var ticket=generation
+	claim_serial+=1
+	var request=claim_serial
+	foreground_claimed=true; game.ui_block=true; game.pointer.suspend()
+	plate.present("home","值班室")
+	plate.cancel_label="返回值班室"
+	show(); pause_background()
+	while ticket==generation and foreground_claimed and request==claim_serial and preloading and not desk_ready(books_only):
+		await get_tree().process_frame
+	if ticket!=generation or not foreground_claimed or request!=claim_serial: return false
+	finish(false,true)
+	foreground_claimed=false
+	return not service_error and desk_ready(books_only) and not game.quitting
+
+var desk_slot=""
+var desk_target=""
+var desk_stage=""
+
+func desk_ready(books_only: bool) -> bool:
+	return is_instance_valid(game.campaign) or books_only and not desk_slot.is_empty()
+
+func active_slot() -> String:
+	return game.campaign.model.save_path if is_instance_valid(game.campaign) else desk_slot
+
+func open_catalog(types: DeskServices):
+	var catalog=types.take_books()
+	if catalog.is_empty(): return
+	desk_slot=catalog.slot
+	archive_reads=catalog.reads
+	preload("res://scripts/bloodlines_menu.gd").sync_resume(game.menu_stage,catalog.records)
+	if "--profile-loading" in OS.get_cmdline_user_args(): print("ENTRY_CATALOG engine_ms=",Time.get_ticks_msec()," target=",desk_stage)
+
 func preload_common(media_refs: Dictionary={}):
-	# Start after the boot script and media workers have retired. Overlap
-	# the desk's first GPU draws with the inventory check and a single
-	# ordered read of common types. Keep packed scenes on the asset lane:
+	# Join the service readers before scheduling the shared types. Keep
+	# packed scenes on the asset lane:
 	# a second scene reader could register the same geometry concurrently.
 	Cache.begin_check()
 	if background_pipelines() and not Cache.recording: room_archive.open_device()
@@ -401,7 +628,15 @@ func preload_common(media_refs: Dictionary={}):
 	job.media_refs=media_refs
 	# Never hold the menu for speculative work. The normal drain on
 	# entry/quit joins this job; any missing resource is retried on demand.
-	if job.start(Runtime.SHARED,"--profile-loading" in OS.get_cmdline_user_args())==OK:
+	var paths=Runtime.SHARED
+	common_street_prefix=0
+	# Only the confirmed source-home path already has the shell in flight.
+	# Resolve its attachments before the phone and facility controllers,
+	# so we can attach the street while those controllers compile.
+	if pending_requests.get(PACKAGE) is StreetRead and desk_stage=="home" and background_pipelines() and not Cache.recording:
+		paths=Runtime.NEIGHBORHOOD+Runtime.SHARED
+		common_street_prefix=Runtime.NEIGHBORHOOD.size()
+	if job.start(paths,"--profile-loading" in OS.get_cmdline_user_args())==OK:
 		script_job=job; common_reader=job
 
 func prime(owner):
@@ -431,7 +666,12 @@ func setup(owner):
 	startup_indicator.loading=self
 	game.hud.canvas.add_child(startup_indicator)
 	hide()
-func select_save_path(path: String):
+func select_save_path(path: String,stage: String="home"):
+	desk_target=path
+	desk_stage=stage
+	if not is_instance_valid(game.campaign):
+		desk_slot=path
+		return
 	# A menu click may land while the staged street has borrowed chapter.model.
 	# Bind the real chapter too, so finishing or cancelling the warm-up cannot
 	# put the player back into the archive they just chose to preserve.
@@ -465,9 +705,10 @@ func focus_for(saved) -> Variant:
 # Scoped to the chooser/entry, never a persistent copy of a player's save.
 var archive_reads={}
 func resume_reader():
-	var saved=game.campaign.State.new()
+	var model=game.campaign.State if is_instance_valid(game.campaign) else ResourceLoader.get_cached_ref(Runtime.MODEL)
+	var saved=model.new()
 	saved.entry_reads=archive_reads
-	saved.save_path=game.campaign.model.save_path
+	saved.save_path=active_slot()
 	return saved
 
 # A threaded scene read cannot be cancelled once submitted. Give the desk
@@ -477,44 +718,61 @@ func hold_background_read() -> bool:
 	if not preloading: return false
 	if game.quitting: return true
 	if foreground_claimed or busy or game.phase!="menu": return false
-	if game.menu_stage.pending_action in ["settings","exit"] or game.hud.modal=="settings" or game.menu_stage.page=="exit": return true
 	if game.menu_stage.pending_action in ["new","continue","chair"]: return false
-	var delay_us=750000 if integrated_pipelines else 2500000
-	return Time.get_ticks_usec()-early_started_us<delay_us
+	if game.hud.modal=="settings" or game.menu_stage.page=="exit" or game.menu_stage.transition_busy: return true
+	if game.menu_stage.pending_action!="": return true
+	var frame=Engine.get_process_frames()
+	if frame<slow_until_frame: return true
+	return Time.get_ticks_usec()<input_until_us and frame%3!=0
 
 # A click starts the camera move 300 ms before the sheet opens. Signal
 # existing jobs now; the normal polling path resumes them when it closes.
 func pause_desk_readers():
 	if not hold_background_read(): return
+	if story_job: story_job.set_paused(true)
 	if script_job: script_job.set_paused(true)
+	if desk_media: desk_media.set_paused(true)
 	for reader in pending_requests.values():
 		if reader is ScriptBatch: reader.set_paused(true)
 
 func startup(force_residential: bool=false) -> bool:
-	if busy or preloading or startup_complete or game.campaign.active or game.phase!="menu": return false
-	if not force_residential:
-		# The menu only predicts where Continue will land. The button still validates the actual save.
-		var saved=resume_reader()
-		var loaded=saved.load_game()
-		remember_entry(saved if loaded else null)
-		if loaded and (saved.data.stage in RECEPTION or saved.data.stage in ["facility","complete"]): return false
+	if busy or preloading or startup_complete or game.phase!="menu" or game.quitting: return false
+	if is_instance_valid(game.campaign) and game.campaign.active: return false
 	generation+=1
 	var ticket=generation
 	integrated_pipelines=not Cache.recording and background_pipelines() and RenderingServer.get_video_adapter_type()==RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
 	preloading=true; foreground_claimed=false; startup_complete=false; player_motion_warmed=false; static_ready=false; waiting_for_start=false
 	caption.text="槐荫里 · 准备入住"; progress.value=0
+	if not is_instance_valid(game.campaign):
+		service_error=false
+		if not await prepare_desk(ticket):
+			if ticket==generation:
+				preloading=false
+				service_error=true
+				game.hud.notify("调查资料读取失败，请重试。",8)
+			return false
+	if not force_residential:
+		# The most recent book may not be slot 01. Use its pose to order the
+		# read, never as authority to bind a player or change their active file.
+		var saved=resume_reader()
+		var loaded=saved.load_game(desk_target) if not desk_target.is_empty() else saved.load_game()
+		remember_entry(saved if loaded else null)
+		if loaded and (saved.data.stage in RECEPTION or saved.data.stage in ["facility","complete"]):
+			preloading=false
+			return false
 	await get_tree().process_frame
 	if ticket!=generation: return false
 	# Only the desk's ordered type reader can overlap the first street
 	# request. Retire all previous tickets before starting another one.
 	var common=common_reader
 	common_reader=null
-	if script_job!=common or not pending_requests.is_empty():
+	var early_shell=common!=null and pending_requests.size()==1 and pending_requests.get(PACKAGE) is StreetRead
+	if story_job or script_job!=common or not (pending_requests.is_empty() or early_shell):
 		common=null
 		await _collect_reads()
 	while ticket==generation and hold_background_read(): await get_tree().process_frame
 	if ticket!=generation: return false
-	var complete=await prepare_runtime(ticket,common)
+	var complete=await prepare_runtime(ticket,common,not Cache.recording and background_pipelines())
 	if complete: complete=await prepare_startup(ticket)
 	if ticket!=generation: return false
 	if not complete:
@@ -646,12 +904,12 @@ func queue_cast(assets: Array) -> String:
 	if not resources.has(GRASS_DITHER): resources[GRASS_DITHER]=load(GRASS_DITHER)
 	return early_torch
 
-func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
+func prepare_runtime(ticket: int,common: ScriptBatch=null,overlap_story: bool=false) -> bool:
 	if ticket!=generation: return false
 	var facility_only=not preloading and plate.destination=="facility"
 	if runtime_ready and (not facility_runtime_only or facility_only): return true
 	runtime_ready=false
-	var scripts=Runtime.FACILITY if facility_only else RUNTIME
+	var scripts=Runtime.FACILITY if facility_only else Runtime.ENTRY if overlap_story else RUNTIME
 	# Drive two independent queues. The private thread only compiles types;
 	# the engine worker reads at most one model, texture or validated page.
 	Cache.begin_check()
@@ -661,11 +919,13 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 	var desk_started=false
 	var early_torch=""
 	var job=common
-	var pending=""
+	var prefix=common_street_prefix if common!=null else 0
+	var pending=PACKAGE if common!=null and pending_requests.has(PACKAGE) else ""
 	var checked_index=false
 	var profile="--profile-loading" in OS.get_cmdline_user_args()
-	var queued_geometry=false
+	var queued_geometry=pending==PACKAGE
 	var queued_scenery=false
+	var source_nav=""
 	var queue_rooms=not game.facility_ready and (common!=null or not preloading)
 	var success=true
 	var scale_end=15.
@@ -676,9 +936,7 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 		var street=pending_requests.get(PACKAGE) if profile else null
 		var before=street.progress() if street is StreetRead else -1.
 		if job==null or job.collect(resources):
-			# Missing speculative assets may be retried. A broken script is
-			# still cached; never hand its uninitialized types to queue_cast.
-			if job!=null and (job!=common or job.script_failed): break
+			if job!=null and (job!=common or not job.fault.is_empty()): break
 			# After the common types are joined it is safe to inspect the
 			# authored asset registry and start the single story compiler.
 			# Keep the current page request and its queue across this handoff.
@@ -719,7 +977,9 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 				startup_package_path=Cache.path()
 				imports.push_front(startup_package_path)
 			if ticket!=generation: break
-		if queue_rooms and job.count()>Runtime.FACILITY_TYPES.size():
+		var compiled=job.count()
+		var before_rooms=prefix if job==common else 0
+		if queue_rooms and compiled>before_rooms+Runtime.FACILITY_TYPES.size():
 			# Keep room reads on this same worker, after their scripts. A
 			# resident must not lose the handset/floor overlap at handoff.
 			queue_rooms=false
@@ -728,17 +988,30 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 			if not preloading and plate.destination=="facility": imports.append(DISPATCH)
 		# Claim the completed shell before handing the reader another cast
 		# batch. Its pieces can then run throughout the scenery reads.
-		if queued_geometry and not queued_scenery and startup_package_path.is_empty() and resources.has(PACKAGE) and job.count()>=Runtime.SHARED.size()+Runtime.NEIGHBORHOOD.size():
-			imports=source_scenery()+layout_caches(true)+imports
+		var street_ready=compiled>=Runtime.SHARED.size()+Runtime.NEIGHBORHOOD.size()
+		if job==common: street_ready=prefix>0 and compiled>=prefix
+		if queued_geometry and not queued_scenery and startup_package_path.is_empty() and resources.has(PACKAGE) and street_ready:
+			# The final navigation mesh is needed when attaching the shell,
+			# not at the end of the courtyard pass. Read it off the draw thread.
+			var scenery=source_scenery()
+			var final_nav=load("res://scripts/campaign/huaiyin_courtyard.gd").NAVIGATION
+			if final_nav in scenery:
+				source_nav=final_nav
+				scenery.erase(final_nav)
+			imports=layout_caches(true)+scenery+imports
+			if not source_nav.is_empty(): imports.push_front(source_nav)
 			queued_scenery=true
 		# The source package owns every static piece and all attached scripts
 		# are in SHARED + NEIGHBORHOOD. Mount between requests, before the
 		# next cast import, never while a second scene is being registered.
-		if (queued_scenery and foreground_claimed and pending.is_empty() and not Cache.recording
+		if (queued_scenery and pending.is_empty() and not Cache.recording
+				and (source_nav.is_empty() or resources.has(source_nav))
+				and (foreground_claimed or preloading and background_pipelines() and not hold_background_read())
 				and not source_pass and not is_instance_valid(prepared_map)):
 			source_pass=SourcePass.new()
 			source_pass.base=progress.value
 			start_source_pieces(ticket,source_pass)
+			if profile: print("ENTRY_SHELL engine_ms=",Time.get_ticks_msec()," common=",job==common)
 		# Source only. No head start on a late hit, a direct restore
 		# without a common compiler, or a prepared/recording path.
 		if (not desk_started and job==common and checked_index and startup_package_path.is_empty()
@@ -817,10 +1090,18 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 		for tasted in [false,true]:
 			if ticket!=generation:return false
 			meals.portion(key,tasted)
-			if Time.get_ticks_usec()-slice_start>=5000:
-				await get_tree().process_frame
+			if Time.get_ticks_usec()-slice_start>=mini(FRAME_BUDGET_US,5000):
+				await next_work_frame(ticket)
 				slice_start=Time.get_ticks_usec()
 	if ticket!=generation:return false
+	# This is the compiler handoff, not a second compiler. The field and
+	# every type attached to the shell are pinned by the completed job.
+	if overlap_story and not resources.has_all(Runtime.STORY):
+		var tail=ScriptBatch.new()
+		if tail.start(Runtime.STORY,profile)!=OK:
+			finish(false); game.hud.notify("无法读取故事内容，请重新进入。",8); return false
+		story_job=tail
+		if profile: print("ENTRY_STORY_START engine_ms=",Time.get_ticks_msec())
 	facility_runtime_only=facility_only
 	runtime_ready=true
 	read_progress(scale_end)
@@ -854,6 +1135,25 @@ func prepare_patterns():
 		var source_tiles=startup_package_path.is_empty() and not Cache.recording
 		pattern_task=WorkerThreadPool.add_task(finishers.draw_patterns.bind(fitting_patterns,source_tiles),false,"Residential fittings")
 
+func join_story(ticket: int,loaded: bool) -> bool:
+	var tail=story_job
+	if not tail: return loaded and ticket==generation
+	var start=Time.get_ticks_usec()
+	if not loaded: tail.cancel()
+	while ticket==generation and not tail.collect(resources):
+		await get_tree().process_frame
+	if ticket!=generation: return false # the retiring ticket owns the join
+	story_job=null
+	if "--profile-loading" in OS.get_cmdline_user_args():
+		print("ENTRY_STORY_JOIN wait_ms=",(Time.get_ticks_usec()-start)/1000.," scripts=",tail.count())
+	if not loaded or not tail.fault.is_empty() or not resources.has_all(Runtime.STORY):
+		runtime_ready=false
+		if loaded:
+			push_error("Incomplete gameplay scripts: "+tail.fault)
+			finish(false); game.hud.notify("读取故事内容失败，请检查游戏文件。",8)
+		return false
+	return true
+
 func prepare_startup(ticket: int) -> bool:
 	# A retry can reuse runtime scripts without having selected the index.
 	if startup_package_path.is_empty() and await Cache.check(self,ticket):
@@ -864,7 +1164,8 @@ func prepare_startup(ticket: int) -> bool:
 	game.campaign.ui.hide()
 	# Stream and assemble each page once, continuing through actors, fixtures
 	# and offscreen shader warmup while the menu remains interactive.
-	if not await prepare_resources(SCENES[0],ticket): return false
+	var loaded=await prepare_resources(SCENES[0],ticket)
+	if ticket!=generation or not await join_story(ticket,loaded): return false
 	static_scene_prepared.emit(prepared_map)
 	if ticket!=generation: return false
 	static_ready=true
@@ -877,7 +1178,7 @@ func prepare_startup(ticket: int) -> bool:
 	refresh_player_motion()
 	if warm_platform and not await read_resources([PLATFORM],ticket): return false
 	caption.text="槐荫里 · 住户"
-	await get_tree().process_frame
+	await next_work_frame(ticket)
 	if ticket!=generation: return false
 	if not player_motion_warmed:
 		prepare_player_avatar().queue_free()
@@ -931,7 +1232,7 @@ func prepare_activation(ticket: int) -> bool:
 	var chapter=game.campaign
 	var staged=prepared_map
 	if not await load("res://scripts/campaign/huaiyin_render_budget.gd").prepare_city_async(staged,self,ticket): return false
-	if not await preload("res://scripts/campaign/city_detail_batches.gd").mount(staged,self,ticket): return false
+	if not await load("res://scripts/campaign/city_detail_batches.gd").mount(staged,self,ticket): return false
 	var initial=load("res://scripts/campaign/preparation_state.gd").new()
 	var seed_value=int(Time.get_unix_time_from_system())%2147483647
 	initial.begin_five_day(seed_value)
@@ -944,18 +1245,18 @@ func prepare_activation(ticket: int) -> bool:
 	chapter.wardrobe.c=chapter; chapter.wardrobe.reset()
 	chapter.collect_entry_targets(staged); chapter.compound_gates.setup(chapter)
 	queue_surfaces()
-	await get_tree().process_frame
+	await next_work_frame(ticket)
 	if ticket!=generation: return false
 	chapter.create_npc("home")
-	await get_tree().process_frame
+	await next_work_frame(ticket)
 	if ticket!=generation: return false
 	chapter.furniture.c=chapter
 	if not await chapter.furniture.setup_async(self,ticket): return false
 	queue_surfaces()
-	await get_tree().process_frame
+	await next_work_frame(ticket)
 	if ticket!=generation: return false
 	chapter.companions.setup(chapter)
-	await get_tree().process_frame
+	await next_work_frame(ticket)
 	if ticket!=generation: return false
 	chapter.spiderbot.setup(chapter)
 	var complete=await chapter.five_day.prepare(chapter,self,ticket)
@@ -1143,6 +1444,7 @@ func warm_startup_map(ticket: int) -> bool:
 			static_quality=game.render_quality_ticket
 			if static_quality==null or static_quality.done:
 				static_quality=game.DeferredQuality.scene_deferred(staged,game.graphics_quality,5000,game.graphics_detail)
+				static_quality.slice_limit=quality_slice.bind(ticket)
 				game.render_quality_ticket=static_quality
 			static_quality.material_batch.connect(queue_surfaces)
 		setup_complete=await load("res://scripts/campaign/static_shadow_batches.gd").apply_async(staged,self,ticket)
@@ -1205,7 +1507,7 @@ func warm_startup_map(ticket: int) -> bool:
 		staged.set_meta("startup_street",chapter.neighborhood_environment.fit_street(chapter))
 		if displays: displays.pins.clear()
 		trace.mark("street_fittings")
-		await get_tree().process_frame
+		await next_work_frame(ticket)
 	if complete and ticket==generation:
 		# A claimed load will submit the real camera immediately. Keep the
 		# speculative thermal preview for idle-menu preparation only.
@@ -1242,7 +1544,13 @@ func layout_caches(source: bool) -> Array:
 func source_scenery() -> Array:
 	var paths=[]
 	paths.append(load("res://scripts/campaign/huaiyin_hospital.gd").ADDITION)
-	paths.append(load("res://scripts/campaign/huaiyin_courtyard.gd").ADDITION)
+	var apartment=load("res://scripts/campaign/huaiyin_apartment.gd")
+	var garden=load("res://scripts/campaign/huaiyin_courtyard.gd")
+	# These scenes and meshes used to be read synchronously during layout.
+	# Only source maps need them; the page index has them baked in.
+	paths.append_array([apartment.FACADE,apartment.INTERIOR,garden.ADDITION])
+	for path in [apartment.NAVIGATION,garden.NAVIGATION]:
+		if ResourceLoader.exists(path): paths.append(path)
 	paths.append(load("res://scripts/campaign/park_lodges.gd").HOUSES)
 	var plot=load("res://scripts/campaign/courtyard_sedge.gd")
 	paths.append_array([plot.PARTERRE,plot.WINDROWS,plot.CEDAR])
@@ -1275,6 +1583,7 @@ func startup_asset_paths() -> Array:
 
 func begin(resume: bool=false):
 	if busy or foreground_claimed: return
+	if not is_instance_valid(game.campaign) and not await claim_desk(): return
 	prime(game)
 	var path=SCENES[0]
 	var resume_prepared=false
@@ -1357,7 +1666,7 @@ func begin(resume: bool=false):
 	progress.value=0
 	await get_tree().process_frame
 	if ticket!=generation: return
-	if script_job!=null or not pending_requests.is_empty():
+	if story_job or script_job!=null or not pending_requests.is_empty():
 		await drain_requests()
 		if ticket!=generation: return
 	if not await prepare_runtime(ticket): return
@@ -1927,8 +2236,7 @@ func start_source_pieces(ticket: int,staged: SourcePass):
 	var package=resources[PACKAGE]
 	var trace=load("res://scripts/campaign/loading_trace.gd").new("assembly")
 	mount_shell(package,trace)
-	await get_tree().process_frame
-	while staged==source_pass and ticket==generation and hold_background_read(): await get_tree().process_frame
+	await next_work_frame(ticket)
 	if ticket!=generation or staged!=source_pass: return
 	assembly_budget_start=Time.get_ticks_usec()
 	staged.complete=await assemble_pieces(package,ticket,0.,1.,null,staged)
@@ -2028,7 +2336,10 @@ func prepare_neighborhood(ticket: int):
 	var staged=source_pass
 	if not staged: mount_shell(package,trace)
 	var clinic: ClinicRead
-	if (staged and not prepared_map.get_meta("prepared_runtime_layout",false)
+	# A resident may stay at the desk until *after* script compilation.
+	# Even on that path the hospital still needs its models and enamel art.
+	var source_fit=preloading and startup_package_path.is_empty() and not Cache.recording and background_pipelines()
+	if ((staged or source_fit) and not prepared_map.get_meta("prepared_runtime_layout",false)
 			and script_job==null and pending_requests.is_empty()):
 		var reader=ClinicRead.new()
 		if reader.begin(load("res://scripts/campaign/clinic_fit.gd"))==OK:
@@ -2052,7 +2363,7 @@ func prepare_neighborhood(ticket: int):
 		submit_equipment(ticket)
 		queue_surfaces()
 		trace.mark("player_surfaces")
-	await get_tree().process_frame
+	await next_work_frame(ticket)
 	if is_instance_valid(probe): probe.queue_free()
 	if ticket!=generation: return
 	if not order.is_empty():
@@ -2125,8 +2436,7 @@ func assemble_pieces(package,ticket: int,portion: float,span: float,window: Page
 				read_progress(staged.base)
 			else: progress.value=40.+points
 			var at=Time.get_ticks_usec() if profile else 0
-			await get_tree().process_frame
-			while staged and staged==source_pass and ticket==generation and hold_background_read(): await get_tree().process_frame
+			await next_work_frame(ticket)
 			if ticket!=generation or staged!=source_pass: return false
 			assembly_budget_start=Time.get_ticks_usec()
 			if window and not await window.advance(self,ticket,true): return false
@@ -2205,15 +2515,27 @@ func finish_neighborhood(ticket: int,trace,clinic: ClinicRead=null):
 	prepared_map.show()
 	queue_surfaces()
 	var preparation=load("res://scripts/campaign/neighborhood_preparation.gd")
-	var steps=[] if prepared_map.get_meta("prepared_runtime_layout",false) else preparation.layout_steps(prepared_map)
+	var baked=prepared_map.get_meta("prepared_runtime_layout",false)
+	# mount_shell placed the final V6 mesh before the region went live.
+	# The legacy navigation steps only replace it with older whole-city
+	# bakes. Keep every layout, resident-route and door-link operation.
+	var final_mesh: NavigationMesh
+	if not baked and prepared_map.get_meta("layout_revision","")=="huaiyin-v6":
+		final_mesh=resources.get(load("res://scripts/campaign/huaiyin_courtyard.gd").NAVIGATION)
+	var region=prepared_map.get_node_or_null("Navigation") if final_mesh else null
+	var steps=[] if baked else preparation.layout_steps(prepared_map,self,ticket,final_mesh)
+	var skipped_navigation=0
 	var budget_start=0
 	for i in steps.size():
+		if region and region.navigation_mesh==final_mesh and steps[i].get_method()==&"prepare_navigation":
+			skipped_navigation+=1
+			continue
 		caption.text="槐荫里 · 房间"
 		progress.value=75.0+float(i)/steps.size()*4.0
 		# Already-baked steps may take microseconds. Yield on a time budget,
 		# not once for every cabinet, while preserving cancellation boundaries.
 		if budget_start==0 or Time.get_ticks_usec()-budget_start>=FRAME_BUDGET_US:
-			await get_tree().process_frame
+			await next_work_frame(ticket)
 			if ticket!=generation: return
 			budget_start=Time.get_ticks_usec()
 		if i==5 and clinic:
@@ -2227,16 +2549,20 @@ func finish_neighborhood(ticket: int,trace,clinic: ClinicRead=null):
 				push_error("Source fitting read failed: "+clinic.fault)
 				finish(false); game.hud.notify("读取资源失败，请检查游戏文件。",8); return
 			if trace.enabled: print("ENTRY_CLINIC files=",clinic.pins.size()," wait_ms=",(Time.get_ticks_usec()-wait_start)/1000.)
-			# Keep the wait inside layout_step_5. The original builder still
-			# owns all loads, materials, solids, lighting and floor order.
-			steps[i].call()
+			# Pin the actual assets across all three floors, including any
+			# pause for Settings. Release them on completion or retirement.
+			await steps[i].call()
 			clinic.pins.clear()
+			if ticket!=generation: return
 		elif i==1:
 			if not await load("res://scripts/campaign/community_scene.gd").apply_async(prepared_map,self,ticket): return
 		elif i==2 and not load("res://scripts/campaign/offline_preparation.gd").available():
 			if not await load("res://scripts/campaign/shared_home.gd").prepare_async(prepared_map,self,ticket): return
-		else: steps[i].call()
+		else:
+			await steps[i].call()
+			if ticket!=generation: return
 		trace.mark("layout_step_"+str(i))
+	if trace.enabled and region: print("ENTRY_NAVIGATION reused=",skipped_navigation," graded=",region.navigation_mesh.has_meta("street_grades_revision"))
 	steps=load("res://scripts/campaign/native_cabinet_layout.gd").preparation_steps(prepared_map)
 	budget_start=0
 	for i in steps.size():
@@ -2245,7 +2571,7 @@ func finish_neighborhood(ticket: int,trace,clinic: ClinicRead=null):
 		# Already-baked steps may take microseconds. Yield on a time budget,
 		# not once for every cabinet, while preserving cancellation boundaries.
 		if budget_start==0 or Time.get_ticks_usec()-budget_start>=FRAME_BUDGET_US:
-			await get_tree().process_frame
+			await next_work_frame(ticket)
 			if ticket!=generation: return
 			budget_start=Time.get_ticks_usec()
 		steps[i].call()
@@ -2261,7 +2587,7 @@ func finish_neighborhood(ticket: int,trace,clinic: ClinicRead=null):
 	budget_start=0
 	for i in cast_data.SKINS.size():
 		if budget_start==0 or Time.get_ticks_usec()-budget_start>=FRAME_BUDGET_US:
-			await get_tree().process_frame
+			await next_work_frame(ticket)
 			if ticket!=generation: return
 			budget_start=Time.get_ticks_usec()
 		var actor=resources[cast_data.scene(i)].instantiate()
@@ -2276,7 +2602,7 @@ func finish_neighborhood(ticket: int,trace,clinic: ClinicRead=null):
 		# Already-baked steps may take microseconds. Yield on a time budget,
 		# not once for every cabinet, while preserving cancellation boundaries.
 		if budget_start==0 or Time.get_ticks_usec()-budget_start>=FRAME_BUDGET_US:
-			await get_tree().process_frame
+			await next_work_frame(ticket)
 			if ticket!=generation: return
 			budget_start=Time.get_ticks_usec()
 		if i==2 and not load("res://scripts/campaign/offline_preparation.gd").available():
@@ -2293,8 +2619,20 @@ func finish_neighborhood(ticket: int,trace,clinic: ClinicRead=null):
 	prepared_map.set_meta("prepared_runtime_render",true)
 	await get_tree().physics_frame
 	if ticket!=generation: return
-	await get_tree().process_frame
+	await next_work_frame(ticket)
 func _collect_reads():
+	var tail=story_job
+	if tail:
+		tail.cancel()
+		while not tail.collect(resources): await get_tree().process_frame
+		if story_job==tail: story_job=null
+		runtime_ready=false
+	var media=desk_media
+	if media:
+		media.cancel()
+		var pins={}
+		while not media.collect(pins): await get_tree().process_frame
+		if desk_media==media: desk_media=null
 	var job=script_job
 	if job:
 		job.set_paused(false)
@@ -2323,6 +2661,7 @@ func _collect_reads():
 func drain_requests():
 	await _collect_reads()
 	await collect_patterns()
+	while not fitting_groups.is_empty(): await get_tree().process_frame
 	# Early cancellation can happen before prepare_resources awaits the
 	# inventory worker. A restart or shutdown must also collect that job.
 	var cache=load("res://scripts/campaign/startup_scene_cache.gd")
@@ -2359,7 +2698,11 @@ func retire_requests():
 	# paused reader before the renderer is stopped. No tree mutation here:
 	# the window close callback can run in the middle of a frame.
 	generation+=1
+	if story_job:
+		story_job.cancel()
+		runtime_ready=false
 	if script_job: script_job.cancel()
+	if desk_media: desk_media.cancel()
 	for reader in pending_requests.values():
 		if reader is ScriptBatch:
 			# Keep an in-flight shell for re-entry. A batch instead stops

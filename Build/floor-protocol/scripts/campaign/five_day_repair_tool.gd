@@ -1,14 +1,15 @@
 extends RefCounted
 ## Every resident starts with pliers. Only the repair itself is shared.
+const HomeRecord=preload("res://scripts/campaign/home_record.gd")
 const Physical=preload("res://scripts/campaign/physical_items.gd")
 const WORKER="five_repair_worker"
 const CABINET="cabinet_housea_side"
 const Pace=preload("res://scripts/dialogue/dialogue_pace.gd")
-const SECONDS=41.0
+const SECONDS=HomeRecord.REPAIR_SECONDS
 # The save clock runs from 0 to 41. Keep the original cue IDs so a save
 # halfway through the old conversation resumes without repeating a clue.
 const TAKE_SECONDS=15.0
-const FINISHED_CUE=9
+const FINISHED_CUE=HomeRecord.FINISHED_CUE
 const REQUEST="扣子断了，卡不住了。换个头就行。钳子递我一下。"
 const WORK_LINES={
 	2:[1.0,false,"楼下那位阿姨说，昨晚有人来抄表。她没敢开门。"],
@@ -189,14 +190,4 @@ func restore():
 	hands=null; bench=null; visual=null; shelf_light=null; work_played=false; was_repairing=false; _world=null
 
 static func valid(s) -> bool:
-	if not s is Dictionary or s.get("mode","") not in ["packed","cabinet","held","repairing","finished"]: return false
-	if not s.get("holder") is float and not s.get("holder") is int: return false
-	if int(s.holder)<0 or (s.mode=="held")!=(int(s.holder)>0): return false
-	if not s.get("elapsed") is float and not s.get("elapsed") is int: return false
-	if not is_finite(float(s.elapsed)) or float(s.elapsed)<0 or float(s.elapsed)>SECONDS: return false
-	for key in ["token","operator_token"]:
-		if not s.get(key) is String or str(s[key]).length() not in [0,64]: return false
-	if s.has("work_line"):
-		var line=s.work_line
-		if not (line is int or line is float) or not is_finite(float(line)) or line!=floor(float(line)) or line<0 or line>FINISHED_CUE: return false
-	return (s.get("operator") is int or s.get("operator") is float) and int(s.operator)>=0 and s.get("requested",false) is bool
+	return HomeRecord.repair_tool(s)

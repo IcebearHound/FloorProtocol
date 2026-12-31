@@ -9,10 +9,16 @@ static func contains(map: Node3D,position: Vector3) -> bool:
 	if not hospital or not map.has_meta("hospital_refinement"): return false
 	var local=hospital.to_local(position)
 	return absf(local.x)<12 and absf(local.z)<10 and local.y>-.35 and local.y<7.6
-static func apply(map: Node3D):
+static func apply(map: Node3D,loading=null,ticket: int=0):
 	if map.get_meta("layout_revision","")!="huaiyin-v6": return
-	if map.has_meta("hospital_refinement"):
-		Architecture.apply(map); Fit.apply(map); return
+	if not map.has_meta("hospital_refinement"): mount(map)
+	if loading and loading.preloading and not loading.foreground_claimed:
+		await loading.next_work_frame(ticket)
+		if ticket!=loading.generation: return
+	Architecture.apply(map)
+	await Fit.apply(map,loading,ticket)
+
+static func mount(map: Node3D):
 	var visual=map.get_node("Buildings/B01")
 	var removed=[]
 	for node in visual.get_children():
@@ -44,8 +50,7 @@ static func apply(map: Node3D):
 		job.position=visual.position+Basis(Vector3.UP,PI)*(job.position-visual.position)
 		job.rotate_y(PI)
 	map.set_meta("hospital_refinement",{"revision":1,"removed_ceiling_tiles":removed,"floor_count":3,"front":"north road"})
-	Architecture.apply(map)
-	Fit.apply(map)
+
 static func prepare_navigation(map: Node3D):
 	if map.get_meta("layout_revision","")!="huaiyin-v6": return
 	var region=map.get_node_or_null("Navigation")

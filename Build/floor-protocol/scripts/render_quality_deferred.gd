@@ -12,6 +12,8 @@ class Ticket extends RefCounted:
 	var done := false
 	var report: Dictionary = {}
 	var worker: WeakRef
+	# Optional pacing only for the menu's speculative preparation.
+	var slice_limit: Callable
 
 	func cancel():
 		var node = worker.get_ref() if worker != null else null
@@ -79,6 +81,10 @@ func _process(_delta: float):
 	if int(owner.get_meta(GENERATION_META, 0)) != generation:
 		finish("superseded")
 		return
+	var limit := budget_usec
+	if ticket.slice_limit.is_valid():
+		limit = mini(limit, int(ticket.slice_limit.call()))
+		if limit <= 0: return
 	var slice_start := Time.get_ticks_usec()
 	# The settings panel or a moving prop can disappear between frames.
 	# Resume at the same next sibling even when its index shifted to the
@@ -96,7 +102,7 @@ func _process(_delta: float):
 	# frames or drain a list of thousands of nodes on the next click.
 	# Leave room on the first draw for new render targets and the atlas.
 	# Still start immediately, even for a one-microsecond request.
-	var allowance := mini(budget_usec, 650) if slices.is_empty() else budget_usec
+	var allowance := mini(limit, 650) if slices.is_empty() else limit
 	var complete := walk_slice(owner, slice_start + allowance)
 	if ticket.done: return
 	for i in walk_nodes.size():

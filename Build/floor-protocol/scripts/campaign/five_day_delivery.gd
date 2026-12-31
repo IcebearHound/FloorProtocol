@@ -683,7 +683,7 @@ func visuals():
 		var contents=kind+"/"+str(visit.order)
 		if carried_id!=contents or not is_instance_valid(carried):
 			if is_instance_valid(carried): carried.queue_free()
-			carried=preload("res://scripts/campaign/five_day_assets.gd").instantiate("insulated_box") if kind=="food" else Carton.order(.5)
+			carried=load("res://scripts/campaign/five_day_assets.gd").instantiate("insulated_box") if kind=="food" else Carton.order(.5)
 			body.add_child(carried)
 			carried.position=Vector3(0,1.047,.376) if kind=="food" else Vector3(0,1.196,.376)
 			if kind=="food": carried.rotation.x=-.14
@@ -725,7 +725,7 @@ func order_actions(apps,row: Dictionary,body: Control):
 		cancel.accessibility_name="取消预约，改为自提 "+row.number
 
 func render_shop(apps):
-	apps.market_shelf=preload("res://scripts/campaign/market_shelf.gd").new()
+	apps.market_shelf=load("res://scripts/campaign/market_shelf.gd").new()
 	apps.market_shelf.mount(apps)
 
 func order_verification(apps,parent: Control,s: Dictionary):

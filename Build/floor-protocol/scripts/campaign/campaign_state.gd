@@ -34,6 +34,13 @@ signal deposit_changed
 var deposit={}
 var night_sheet=""
 const Review=preload("res://scripts/campaign/review_book.gd")
+static func initial_slot(development: bool=false) -> String:
+	if development: return "user://campaign-five-day-v2-dev.json"
+	if OS.has_feature("five-day-original-v6-preview"): return "user://campaign-five-day-v2-v6-preview.json"
+	if "--five-day-v8" in OS.get_cmdline_user_args(): return "user://campaign-five-day-v8.json"
+	if "--five-day-dev" in OS.get_cmdline_user_args(): return "user://campaign-five-day-v2-dev.json"
+	return SAVE
+
 var save_path=SAVE:
 	set(slot):
 		if save_path!=slot:

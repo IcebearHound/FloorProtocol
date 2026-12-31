@@ -17,19 +17,24 @@ static func paths(current: String) -> Array:
 	return [stem+".json",stem+"-case02.json",stem+"-case03.json"]
 
 static func scan(game) -> Array:
+	return read_books(game.campaign_loading.resume_reader())
+
+# A fresh, unbound campaign reader owns all three volumes. Do not touch a
+# Node here: the first scan runs on the script reader, before chapter setup.
+static func read_books(reader) -> Array:
 	var list=[]
-	for path in paths(game.campaign.model.save_path):
+	for path in paths(reader.save_path):
 		var main=FileAccess.file_exists(path)
 		var backup=FileAccess.file_exists(path+".bak")
 		var entry={"path":path,"slot":list.size()+1,"used":main or backup,"ready":false,"complete":false,"backup":false,"when":0,"chapter":"","beat":"","day":0}
 		list.append(entry)
 		if not entry.used: continue
-		var reader=game.campaign_loading.resume_reader()
 		if not reader.load_game(path): continue
 		entry.ready=true
 		entry.backup=reader.loaded_backup
 		entry.when=FileAccess.get_modified_time(path+".bak" if entry.backup else path)
 		var data=reader.data
+		entry.stage=data.stage
 		entry.complete=data.stage=="complete"
 		# The radio contact print spans midnight, but the book's
 		# calendar must still agree with the live watch on day six.

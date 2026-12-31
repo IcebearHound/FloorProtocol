@@ -1,11 +1,10 @@
 extends RefCounted
 const Appearance=preload("res://scripts/settings_skin.gd")
 const Bloodlines=preload("res://scripts/registry_skin.gd")
-const Speech=preload("res://scripts/speech.gd")
+const Speech=preload("res://scripts/speech_shortcuts.gd")
 const Action=preload("res://scripts/action_ui.gd")
 
 const Caps=preload("res://scripts/pad_caps.gd")
-const Break=preload("res://scripts/watch_break.gd")
 
 class ReturnKey extends Button:
 	func _ready():
@@ -423,6 +422,7 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 	root.add_theme_constant_override("separation",6 if in_game else 25)
 	root.alignment=BoxContainer.ALIGNMENT_CENTER
 	parent.add_child(root)
+	var Break=load("res://scripts/watch_break.gd") if chapter else null
 	var header=Break.Heading.new() if chapter else Appearance.Masthead.new()
 	header.title_font=Appearance.bold()
 	if not in_game: header.custom_minimum_size.y=144
@@ -655,7 +655,7 @@ static func mount_pause(c,shell: Control,body: Control,resume: Callable):
 	var footer=content(body,c.game,resume,"",c)
 	footer.get_parent().find_child("SettingsGuide",true,false).fit_panel(shell,c.active)
 
-static func campaign_actions(sheet: Break,resume: Callable,graphics: Button):
+static func campaign_actions(sheet,resume: Callable,graphics: Button):
 	var c=sheet.c
 	var actions=sheet.actions
 	sheet.resume_key=action(actions,"继续游戏",resume,true)
@@ -679,7 +679,7 @@ static func campaign_actions(sheet: Break,resume: Callable,graphics: Button):
 			var deck=c.panel_body.find_child("KeyDeck",true,false)
 			if deck: deck.refresh())
 	if not c.game.practice:
-		sheet.vote=action(actions,Break.Rest.button(c),sheet.cast_vote)
+		sheet.vote=action(actions,sheet.Rest.button(c),sheet.cast_vote)
 		sheet.vote.name="RestBallot"
 	action(actions,"保存并返回主菜单" if c.game.authority else "离开房间",sheet.leave).name="PauseLeave"
 

@@ -5,7 +5,12 @@ const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Uniform=preload("res://scripts/campaign/night_uniform.gd")
 const Shoe=preload("res://scripts/shoe_contact.gd")
 const Listener=preload("res://scripts/player_hearing.gd")
-const Motion=preload("res://scripts/actor_motion.gd")
+# The mixing desk lists cues before any actor exists. staff_avatar loads
+# the motion bank on the ordered field reader before the first footfall.
+static var Motion: Script:
+	get:
+		if Motion==null: Motion=load("res://scripts/actor_motion.gd")
+		return Motion
 const SCREEN=&"Beyond door"
 const LEVEL={"brute":-15.,"listener":-20.,"watcher":-17.,"stalker":-18.,
 	"gaze":-17.,"alley":-14.,"courier":-17.,"visitor":-18.}
@@ -148,7 +153,7 @@ func facility(fx):
 		return
 	var now=float(s.elapsed)
 	var live=[]
-	if s.has("rules") and preload("res://scripts/night_director.gd").second_bell_active(s):
+	if s.has("rules") and preload("res://scripts/night_bell.gd").active(s):
 		patrol.clear()
 		return
 	for m in s.get("monsters",[]):

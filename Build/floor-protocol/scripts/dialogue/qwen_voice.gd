@@ -112,7 +112,7 @@ func play_line(name_tag: String,value: String) -> bool:
 	# campaign transcript. The register speaks through the same box, but
 	# only the visitor's four voice variants belong to this face.
 	if positional and emitter!=null and (name_tag=="来访员工" or name_tag.begins_with("来访员工 · ")):
-		visitor_lips=preload("res://scripts/dialogue/articulation.gd").new()
+		visitor_lips=load("res://scripts/dialogue/articulation.gd").new()
 		visitor_lips.begin(entry,emitter.get_ref())
 	return true
 

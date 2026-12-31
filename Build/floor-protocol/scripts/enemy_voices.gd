@@ -5,7 +5,10 @@ const ROLES=["brute","listener","watcher","stalker","borrower","visitor","alley"
 const MOMENTS=["brute_draw","attic_lintel","attic_slit","attic_draw","attic_dart","attic_flee",
 	"wick_draw","umbrella_hold","umbrella_draw","umbrella_rush","keeper_listen","keeper_rush"]
 const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
-const Chapter=preload("res://scripts/campaign/five_day_rules.gd")
+var Chapter: Script:
+	get:
+		if Chapter==null: Chapter=load("res://scripts/campaign/five_day_rules.gd")
+		return Chapter
 const HEIGHT=Vector3(0,1.47,0)
 const Listener=preload("res://scripts/player_hearing.gd")
 var cast={}
@@ -104,7 +107,7 @@ func facility(fx,g):
 	var s=g.state
 	if s.is_empty(): return
 	var now=float(s.elapsed)
-	if s.has("rules") and preload("res://scripts/night_director.gd").second_bell_active(s): return
+	if s.has("rules") and preload("res://scripts/night_bell.gd").active(s): return
 	for m in s.get("monsters",[]):
 		# The borrowed face gets a voice only on the reveal (windup RPC).
 		if m.kind=="borrower": continue

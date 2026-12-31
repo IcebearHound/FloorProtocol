@@ -184,8 +184,7 @@ func can_pursue(p) -> bool:
 ## Shared public second bell window. The view decides where the rule applies
 ## using the same floor zoning as the current player movement guard.
 static func second_bell_active(s: Dictionary) -> bool:
-	var phase=fmod(float(s.elapsed),48.0)
-	return s.rules.has("bell") and phase>=40.0 and phase<44.0
+	return preload("res://scripts/night_bell.gd").active(s)
 
 const GRIP_TIME=1.35
 const GRIP_REACH=1.92

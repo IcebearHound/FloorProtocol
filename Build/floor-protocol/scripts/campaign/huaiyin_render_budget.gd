@@ -122,9 +122,9 @@ static func prepare_city_async(map: Node3D,loading,ticket: int) -> bool:
 					var reduced=original.duplicate(); reduced.mesh=mesh; instances[original]=reduced
 				rows.append([node,original,instances[original]])
 				if rows.size()%8==0:
-					await loading.get_tree().process_frame
+					await loading.next_work_frame(ticket)
 					if ticket!=loading.generation or not is_instance_valid(map): return false
-			await loading.get_tree().process_frame
+			await loading.next_work_frame(ticket)
 			if ticket!=loading.generation or not is_instance_valid(map): return false
 	map.set_meta("native_city_rows",rows)
 	return true
