@@ -98,11 +98,15 @@ static func pay(s,job: Dictionary,spec: Dictionary,collector: String="") -> bool
 	# belong to whoever collects it, not the last worker or the next host.
 	job.paid=true
 	data.funds+=spec.reward
-	if data.has("physical_items") and not collector.is_empty():
-		var kit=preload("res://scripts/campaign/physical_items.gd").member_bag(data,collector)
-		kit[spec.item]=int(kit.get(spec.item,0))+1
-	data.supplies[spec.item]=int(data.supplies.get(spec.item,0))+1
+	grant_item(data,spec.item,collector if data.has("physical_items") else "")
 	return true
+
+static func grant_item(data: Dictionary,item: String,collector: String):
+	if not collector.is_empty():
+		var kit=preload("res://scripts/campaign/physical_items.gd").member_bag(data,collector)
+		kit[item]=int(kit.get(item,0))+1
+	data.supplies[item]=int(data.supplies.get(item,0))+1
+
 static func visit(s,key: String) -> String:
 	if not JOBS.has(key): return "没有这项委托。"
 	var j=JOBS[key]

@@ -16,7 +16,8 @@ static func settle_report(model,id: int,at_dock: bool) -> String:
 		return "钱包暂时无法收款，报告已保留，可稍后再交。"
 	s.paid=true
 	model.data.funds+=REPORT_YUAN
-	model.data.supplies.parts+=1
+	model.Jobs.grant_item(model.data,"parts",model.wallet_actor if model.data.has("physical_items") else "")
+	model.remember_payee("spiderbot")
 	accounts.record_yuan(model.data,REPORT_YUAN,"窗外检修报告")
 	model.fact("spiderbot_report","物业检修回执","本栋窗边与室外继电器正常。已支付 ¥%d 和维修材料。"%REPORT_YUAN)
 	model.task_completed.emit("窗外检修报告已交付",id)

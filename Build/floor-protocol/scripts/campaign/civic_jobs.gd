@@ -111,6 +111,19 @@ static func act(s,action: String,value: String,who: Dictionary) -> String:
 	job.step+=1
 	job.actor=int(who.get("id",1))
 	return ("办好了，" if job.step==2 else "")+label(s.data,key)+"。"
+# A prior checkpoint can still hold a parcel that has since been
+# delivered. Retire just this commission's cargo and the old reach pose.
+static func keep_receipt(cp: Dictionary,key: String,job: Dictionary):
+	if not cp.has("civic_jobs"): cp.civic_jobs={}
+	var receipt=job.duplicate()
+	receipt.erase("actor")
+	cp.civic_jobs[key]=receipt
+	var cargo=cp.get("cargo",{})
+	if cargo.get("item","")=="civic:"+key:
+		Archive.Shift._clear_saved_hand(cp,str(cargo.get("token","")),"parcel")
+		cp.cargo={}
+	if key==Archive.NAME: Archive.retire_box(cp)
+
 static func valid(value: Variant) -> bool:
 	if not value is Dictionary: return false
 	for key in value:

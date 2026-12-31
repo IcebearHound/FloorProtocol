@@ -99,6 +99,20 @@ static func act(s,action: String,value: String,who: Dictionary,spec: Dictionary)
 	job.actor=0 if flight else actor # Only a hand delivery plays the resident's reach animation.
 	return "回头看看。里头好像又有动静。" if job.step==2 else "出门往左看。交接桌在壁灯下面。"
 
+static func retire_box(data: Dictionary):
+	var ledger=data.get("physical_items",{})
+	var bags=ledger.get("bags",{})
+	for owner in bags:
+		bags[owner].erase(FILE)
+		Shift._clear_saved_hand(data,owner,FILE)
+	for craft in ledger.get("airlift",{}).values():
+		if craft.get("load","")==FILE: craft.load=""
+	var ground=ledger.get("ground",{})
+	for id in ground.keys():
+		if ground[id].item==FILE:
+			ground.erase(id)
+			ledger.ground_serial=int(ledger.get("ground_serial",0))+1
+
 static func final_line(view: Dictionary) -> String:
 	if proven(view): return "我还没敲门，里头就有人说了声“请进”。用的是我的嗓子。"
 	return "我数过了。少了这一箱，本该一箱都不剩。"

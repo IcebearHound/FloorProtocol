@@ -183,7 +183,7 @@ static func mirror_checkpoint(model,funds_delta: int=0,goods: Dictionary={}):
 	# Money can cross wallets via gifts, shared collateral or a transfer.
 	# A paid checkpoint must not restore one half of that transaction.
 	if not model.wallet_actor.is_empty():
-		preload("res://scripts/campaign/phone_accounts.gd").mirror_payments(model.data)
+		model.mirror_payments()
 	var ledger=state(model.data).duplicate(true); ledger.visit={}
 	for row in ledger.orders:
 		if row.status in ["queued","reserved","door"]: row.status="station"

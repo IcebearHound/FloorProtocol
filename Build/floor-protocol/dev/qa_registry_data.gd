@@ -147,6 +147,23 @@ func flight_handoff():
 		ok(Archive.follow(s.data,17).is_empty() and "按 F" not in prompt and ("停稳" if phase in ["return","emergency"] else "收机") in prompt,"no manual delivery while "+phase)
 		ok("按 E" in Archive.goal(s.data,1) and "收机" not in Archive.goal(s.data,1),"teammate retrieves the load, not the drone: "+phase)
 
+func paid_retry():
+	var s=begin()
+	roster(s)
+	visit(s,7)
+	move_box(s,7,Archive.ROOM)
+	s._checkpoint()
+	move_box(s,7,Archive.DESK)
+	s.begin_wallet(g)
+	visit(s,7)
+	s.end_wallet()
+	s.mirror_payments()
+	s.mirror_payments()
+	if not s.restore_checkpoint(): ok(false,"restore paid file delivery: "+s.error); return
+	roster(s)
+	ok(count(s,7)==0 and count(s,1)==0 and Archive.state(s.data).paid and s.has_fact("civic_abandoned"),"a paid delivery cannot restore the old box from a bag")
+	ok(Shift.bag(s.data,g).get("medicine",0)==1 and s.data.personal_wallets[g].cents==State.Accounts.INITIAL_CENTS+12000,"one medicine and one payment stay with the collector")
+
 func conversion():
 	for mode in ["held","dropped","parcel"]:
 		var s=begin()
@@ -166,6 +183,7 @@ func conversion():
 func _init():
 	walk()
 	flight_handoff()
+	paid_retry()
 	conversion()
 	for suffix in ["",".tmp",".bak"]:
 		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))

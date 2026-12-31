@@ -188,6 +188,7 @@ func public_view() -> Dictionary:
 	if not local_wallet_token.is_empty(): view.erase("wallet_log")
 	view.erase("band_book")
 	view.erase("advert_seen")
+	view.erase("field_payees")
 	if view.has("story_rewards"):
 		view.story_rewards={}
 		for key in data.story_rewards:
@@ -348,9 +349,6 @@ func act(action: String,value: String="",who: Dictionary={}) -> String:
 	var job=Jobs.state(data,value) if action=="job_visit" else Civic.state(data,value) if action=="civic_visit" else {}
 	var was_paid=job.get("paid",false)
 	var response=_act(action,value,who)
-	if not was_paid and job.get("paid",false):
-		var spec=Jobs.JOBS[value] if action=="job_visit" else Civic.JOBS[value]
-		task_completed.emit(spec.title,int(who.get("id",0)))
 	if int(data.funds)!=before_funds:
 		var title="邻里委托奖励"
 		if action=="buy": title="采购 · "+preload("res://scripts/campaign/item_catalog.gd").title(value)
@@ -359,6 +357,11 @@ func act(action: String,value: String="",who: Dictionary={}) -> String:
 		elif action=="civic_buy": title="现场采购 · "+preload("res://scripts/campaign/item_catalog.gd").title(value)
 		elif action=="civic_visit" and Civic.JOBS.has(value): title=Civic.JOBS[value].title
 		Accounts.record_yuan(data,int(data.funds)-before_funds,title,true)
+		if int(data.funds)<before_funds and action in ["buy","civic_buy","pet"]: settle_wallet(true)
+	if not was_paid and job.get("paid",false):
+		if action=="civic_visit": remember_payee(value)
+		var spec=Jobs.JOBS[value] if action=="job_visit" else Civic.JOBS[value]
+		task_completed.emit(spec.title,int(who.get("id",0)))
 	if action in ["talk","help","intake","morning","job_visit","civic_visit","civic_info"] or action=="pet" and (value=="intro" or value.begins_with("buy:")):
 		var speaker="社区交谈"
 		var body=response
@@ -431,6 +434,8 @@ func _act(action: String,value: String="",who: Dictionary={}) -> String:
 		if catalog[value].has("vendor") and catalog[value].vendor!=who.get("vendor",who.get("station","")):
 			return "手电筒需要到便利店现场试灯购买。" if value=="flashlight" else "这件物品请到医院药房现场购买。"
 		var price=int(catalog[value].price)
+		if not wallet_actor.is_empty() and data.funds>=price and not Accounts.can_credit(data,wallet_actor,-100*price):
+			return "钱包暂时无法扣款，未购买物品。"
 		if value=="flashlight":
 			Household.ready(self)
 			if int(data.supplies.get(value,0))>0: return "背包里已经有手电筒，无需重复购买。"
@@ -526,8 +531,38 @@ func transition(next_stage: String):
 	if next_stage=="intake": Replacement.project(data,connected_members)
 	_checkpoint()
 
+# A retry normally rewinds both halves of a side job. Only remember
+# who collected it until the next full snapshot. If a paid order keeps
+# the money first, keep that job and its item too, not the entire bag.
+func remember_payee(key: String):
+	if wallet_actor.is_empty() or not data.has("five_day"): return
+	if not data.has("field_payees"): data.field_payees={}
+	data.field_payees[key]=wallet_actor
+
+func mirror_payments():
+	var cp=data.get("checkpoint",{})
+	if not cp.has("five_day"): return
+	Accounts.mirror_payments(data)
+	for key in data.get("field_payees",{}):
+		var owner=data.field_payees[key]
+		var item="parts"
+		var receipt="spiderbot_report"
+		if key=="spiderbot":
+			if cp.get("spiderbot",{}).get("paid",false): continue
+			if not cp.has("spiderbot"): cp.spiderbot=preload("res://scripts/campaign/spiderbot_rules.gd").initial()
+			cp.spiderbot.checked=data.spiderbot.checked.duplicate()
+			cp.spiderbot.paid=true
+		else:
+			if Civic.state(cp,key).get("paid",false): continue
+			Civic.keep_receipt(cp,key,Civic.state(data,key))
+			item=Civic.JOBS[key].item
+			receipt="civic_"+key
+		if data.evidence.has(receipt): cp.evidence[receipt]=data.evidence[receipt].duplicate(true)
+		Jobs.grant_item(cp,item,owner if data.has("physical_items") else "")
+
 func _checkpoint():
 	settle_wallet()
+	data.erase("field_payees")
 	Accounts.keep_field_purchases(data)
 	var snapshot=data.duplicate(true); snapshot.erase("checkpoint")
 	data.checkpoint=snapshot
@@ -787,6 +822,12 @@ func valid(value: Variant) -> bool:
 	if value.has("civic_jobs") and not Civic.valid(value.civic_jobs): return false
 	if value.has("companions") and not Companions.valid(value.companions): return false
 	if value.has("spiderbot") and not preload("res://scripts/campaign/spiderbot_rules.gd").valid(value.spiderbot): return false
+	var payees=value.get("field_payees",{})
+	if not payees is Dictionary: return false
+	for key in payees:
+		if not key is String or not payees[key] is String or not value.get("personal_wallets",{}).has(payees[key]): return false
+		var claim=value.get("spiderbot",{}) if key=="spiderbot" else Civic.state(value,key)
+		if not claim.get("paid",false): return false
 	if value.has("elevator"):
 		var lift=value.elevator
 		if not lift is Dictionary or lift.get("phase","") not in ["idle","closing","moving","opening"]: return false

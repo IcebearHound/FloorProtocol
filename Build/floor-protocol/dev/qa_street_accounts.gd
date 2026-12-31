@@ -107,7 +107,11 @@ func inspection_receipts():
 	var account=Cash.ensure(data,actor)
 	var s=data.spiderbot
 	s.owned=true; s.paired=true; s.packed=false; s.checked=["duct_relay"]
+	const Shift=State.Civic.Archive.Shift
+	Shift.reconcile({"game":{"authority":true},"model":model,"member_tokens":{1:"1".repeat(64),9:actor}},1)
+	model._checkpoint()
 	var stock=data.supplies.parts
+	var mine=int(Shift.owned(data,9).get("parts",0))
 	model.begin_wallet(actor)
 	expect(not robot.settle_report(model,9,true).is_empty(),"incomplete inspection cannot pay")
 	s.checked.append("landing_relay")
@@ -127,6 +131,15 @@ func inspection_receipts():
 	expect(account.cents==Cash.INITIAL_CENTS+16000 and account.ledger.size()==1 and account.ledger.front().delta==16000,"inspection pays the operator 160 yuan")
 	expect(data.wallet_log.size()==1 and data.wallet_log.back().delta==160 and data.supplies.parts==stock+1,"the communal receipt uses yuan, not cents or the former tariff")
 	expect(data.evidence.spiderbot_report.text.contains("¥160") and account.ledger.front().title==data.wallet_log.back().title,"the phone receipt agrees with the repair slip")
+
+	expect(Shift.owned(data,9).get("parts",0)==mine+1,"the operator receives the part before the next inventory pass")
+	model.mirror_payments()
+	model.mirror_payments()
+	if not model.restore_checkpoint(): expect(false,"paid report retry: "+model.error); return
+	var retry=model.data
+	expect(retry.spiderbot.paid and retry.spiderbot.checked.size()==2 and model.has_fact("spiderbot_report"),"the paid report and the two relays outlive a payment checkpoint")
+	expect(Cash.ensure(retry,actor).cents==Cash.INITIAL_CENTS+16000 and Shift.owned(retry,9).get("parts",0)==mine+1 and retry.supplies.parts==stock+1,"report credit and personal parts survive exactly once")
+	expect(not robot.settle_report(model,9,true).is_empty(),"retry cannot reopen a paid inspection")
 
 func earnings_and_training():
 	inspection_receipts()
@@ -247,6 +260,7 @@ func guest_receipt(legacy: bool):
 		work.station=jobs.target(key,step)
 		model.act("job_work" if legacy else "civic_work",work.station,work)
 	model.end_wallet()
+	if not legacy: model._checkpoint()
 	var account=Cash.ensure(d,guest)
 	var fact=("job_" if legacy else "civic_")+key
 	account.cents=Cash.MAX_CENTS-spec.reward*100+1
@@ -270,6 +284,20 @@ func guest_receipt(legacy: bool):
 	var restored=model.data
 	expect(Shift.owned(restored,1).get(spec.item,0)==theirs and Shift.owned(restored,17).get(spec.item,0)==mine+1 and restored.supplies[spec.item]==team+1,"reconnect never redirects the guest item: "+key)
 	expect(Cash.ensure(restored,guest).cents==before+100*spec.reward and Cash.ensure(restored,host).cents==Cash.INITIAL_CENTS,"no second claim by the worker: "+key)
+
+	if legacy: return
+	expect(not model.public_view().has("field_payees") and model.valid(restored),"only the save remembers the receipt owner")
+	model.mirror_payments()
+	model.mirror_payments()
+	if not model.restore_checkpoint(): expect(false,"paid commission retry: "+model.error); return
+	Shift.reconcile(room,1)
+	model.begin_wallet(host)
+	model.act(visit,key,worker)
+	model.end_wallet()
+	var retry=model.data
+	expect(jobs.state(retry,key).paid and model.has_fact(fact),"mirroring another purchase keeps the completed commission")
+	expect(Cash.ensure(retry,guest).cents==before+100*spec.reward and Cash.ensure(retry,host).cents==Cash.INITIAL_CENTS,"the worker cannot collect again after retry")
+	expect(Shift.owned(retry,17).get(spec.item,0)==mine+1 and Shift.owned(retry,1).get(spec.item,0)==theirs and retry.supplies[spec.item]==team+1,"mirroring twice keeps a single guest item across a seat change")
 
 func _initialize():
 	for changed in [1,2]:

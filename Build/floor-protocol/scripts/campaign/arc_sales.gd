@@ -131,8 +131,10 @@ static func request(c,id: int,key: String,detail: String):
 	if success:
 		d.revision=int(revision)+1
 		if previous.has("five_day"):
-			d.checkpoint=previous.duplicate()
-			Cash.mirror_payments(d)
+			# A side-job receipt can also update the checkpoint's supplies
+			# and cargo. A failed contract must restore those branches too.
+			d.checkpoint=previous.duplicate(d.has("field_payees"))
+			c.model.mirror_payments()
 		c.remember_members(false)
 		success=c.model.save_game()
 	if not success:

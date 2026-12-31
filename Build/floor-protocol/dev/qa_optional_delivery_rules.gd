@@ -106,6 +106,7 @@ func run():
 	Delivery.state(m.data).orders[0].goods.battery=-1; check(not m.valid(m.data),"negative or malformed optional inventory cannot load")
 	refund_to_absent_buyer()
 	field_purchase_retry()
+	counter_retry()
 	recipient_retry()
 	rebook()
 	var directory=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
@@ -153,6 +154,31 @@ func field_purchase_retry():
 	var basket=Delivery.state(blocked.data)
 	Delivery.checkout(blocked,str(basket.revision)); blocked.end_wallet()
 	check(basket.orders.is_empty() and basket.cart.get("battery")==1 and basket.serial==0,"a rejected debit cannot issue an undebited shipment")
+
+func counter_retry():
+	var buyer="7".repeat(64); var payer="1".repeat(64)
+	for pet in [false,true]:
+		var m=model()
+		var wallet=Delivery.Accounts.ensure(m.data,buyer)
+		var balance=wallet.cents
+		var action="pet" if pet else "civic_buy"
+		var value="buy:dog" if pet else "medicine"
+		var who={"token":buyer,"id":7,"station":"pet_keeper" if pet else "hospital_pharmacy"}
+		m._checkpoint()
+		m.begin_wallet(buyer)
+		wallet.serial=Delivery.Accounts.MAX_SERIAL
+		m.act(action,value,who)
+		check(m.data.get("companions",{}).is_empty() and m.data.supplies.get("medicine",0)==0 and m.data.funds==balance/100,"an unavailable debit cannot transfer an animal or a pharmacy item")
+		wallet.serial=0
+		m.act(action,value,who)
+		m.end_wallet()
+		check(wallet.cents==balance-(48000 if pet else 3600) and (not m.data.get("companions",{}).is_empty() if pet else m.data.supplies.get("medicine",0)==1),"one payment on a successful counter sale")
+		m.begin_wallet(payer)
+		Delivery.add(m,"battery"); Delivery.checkout(m,str(Delivery.state(m.data).revision))
+		m.end_wallet()
+		if not m.restore_checkpoint(): check(false,"counter retry: "+m.error); return
+		check(m.data.get("companions",{}).is_empty() and m.data.supplies.get("medicine",0)==0 and m.data.personal_wallets[buyer].cents==balance,"retry returns the counter fee together with the goods")
+		check(m.data.personal_wallets[payer].cents==Delivery.Accounts.INITIAL_CENTS-1000 and Delivery.state(m.data).orders.size()==1,"the other resident keeps the paid order")
 
 func recipient_retry():
 	var payer="b".repeat(64); var signer="c".repeat(64)

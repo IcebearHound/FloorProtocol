@@ -96,6 +96,8 @@ static func act(s,value: String,who: Dictionary) -> String:
 		var current=personal(s.data,token)
 		if not current.is_empty(): return "你已经接回了"+nickname(current)+"，每人只能接一只。"
 		if s.data.funds<PRICES[key]: return "照护费是 ¥%s，你带的钱还不够。先不急，再考虑一下。"%PRICES[key]
+		if not s.wallet_actor.is_empty() and (s.wallet_actor!=token or not s.Accounts.can_credit(s.data,token,-100*PRICES[key])):
+			return "钱包暂时无法扣款，接回手续尚未办理。"
 		var adopted=grant(s.data,key,token)
 		s.data.funds-=PRICES[key]
 		return "¥%s 收到了，%s 在院子里等你。慢慢带它熟悉新家，有事回来找我。\n%s"%[PRICES[key],nickname(adopted),TAKE_HOME]
