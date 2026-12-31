@@ -172,6 +172,23 @@ func check_optical_probe():
 	sensor.clear(true); cold_stage.free()
 	world.free(); destination.free()
 
+func check_baked_fittings(loading,street: Node3D,phase: String):
+	var index=loading.resources.get(loading.startup_package_path)
+	var patterns=index.fitting_patterns if index else {}
+	var linen=patterns.get("linen",{}).get("mesh")
+	if not check(linen is ArrayMesh and linen.get_surface_count()>0 and loading.pattern_task<0,
+			"street index owns baked fittings without a CPU job: "+phase): return
+	var adopted=is_same(loading.fitting_patterns,patterns)
+	if phase=="pieces":
+		# Keep the cancellation inside page replay. prepare_patterns() waits
+		# for join_story(), which can run as late as resident activation.
+		check(adopted or (loading.story_job!=null and loading.fitting_patterns.is_empty()),
+			"only an outstanding story join may defer the indexed fittings")
+		return
+	check(loading.story_job==null and adopted,"loader adopted the exact indexed fittings: "+phase)
+	var room=street.get_node_or_null("Buildings/HouseA/ReadingRoom") if is_instance_valid(street) else null
+	check(room is MeshInstance3D and room.mesh==linen,"street mounted the baked reading room mesh: "+phase)
+
 func reached(game,phase: String) -> bool:
 	var loading=game.campaign_loading
 	if phase=="imports":
@@ -285,7 +302,7 @@ func run():
 		if phase=="pieces" and is_instance_valid(partial):
 			if prepared:
 				check(not loading.startup_package_path.is_empty(),"prepared route used the paged street")
-				check(loading.pattern_task<0 and loading.fitting_patterns.has("linen") and loading.fitting_patterns.linen.has("mesh"),"street assembly already owns baked fittings")
+				check_baked_fittings(loading,partial,phase)
 				if loading.background_pipelines():
 					check(loading.player_motion_warmed and not is_instance_valid(game.local_player),"player surfaces submitted before street assembly without spawning")
 				check(loading.script_job==null and not loading.startup_media.is_empty() and loading.resources.has_all(loading.startup_media),"restart keeps or reloads every prop before attaching the street")
@@ -301,6 +318,10 @@ func run():
 					phases.append("quality")
 				elif RenderingServer.get_current_rendering_method()=="gl_compatibility" and DisplayServer.get_name()!="headless" and RenderingServer.render_loop_enabled:
 					phases.append("room_probe")
+		# Both cancellation points follow setup_async on the map about to
+		# be discarded. Check the replacement separately after handoff.
+		if prepared and phase in ["quality","room_probe"]:
+			check_baked_fittings(loading,partial,phase)
 		var work=game.render_quality_ticket if phase=="quality" else null
 		var fitting=loading.script_job if phase in ["departments","street_finish"] else null
 		if fitting:
@@ -320,7 +341,7 @@ func run():
 			media.set_paused(true)
 		game.return_menu()
 		await loading.drain_requests()
-		check(loading.script_job==null,"private script thread joined: "+phase)
+		check(loading.script_job==null and loading.story_job==null,"script and story readers joined: "+phase)
 		if fitting:
 			check(fitting.cancelled and not fitting.thread.is_started() and not loading.runtime_ready and loading.activation_model==null,"retire the paused worker before re-entry: "+phase)
 		check(loading.pattern_task<0,"residential patterns joined: "+phase)
@@ -427,6 +448,7 @@ func run():
 			var residents=game.campaign.map.get_children().filter(func(n):return n.has_meta("resident_index"))
 			check(residents.size()==6 and not game.campaign.map.has_meta("prepared_residents"),"residents activate exactly once")
 		if prepared:
+			check_baked_fittings(loading,game.campaign.map,"restart")
 			var sensor=game.campaign.handbook.phone.camera_app
 			check(is_instance_valid(sensor) and sensor.thermal_scene.prepared and sensor.source_roots[0]==game.campaign.map,"complete thermal map bound to the replacement map")
 			if is_instance_valid(sensor):
