@@ -414,8 +414,13 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool,
 	elif c.inquiry.current(c.public) and not compact:
 		words=c.inquiry.source_title(f,task,words)
 	var notes=[]
-	var bonus=Rules.BOUNTIES.get(f.event+"/"+str(task.id),[])
-	if not bonus.is_empty(): notes.append("悬赏 ¥%d"%bonus[1])
+	var path=f.event+"/"+str(task.id)
+	var bonus=Rules.BOUNTIES.get(path,[])
+	if not bonus.is_empty():
+		match c.public.get("story_rewards",{}).get(path,""):
+			"paid": notes.append("悬赏已结清")
+			"pending": notes.append("悬赏待补发")
+			_: notes.append("悬赏 ¥%d"%bonus[1])
 	var button=func(label: String,callback: Callable):
 		var tile=apps.phone.task_sheet.action(apps,parent,label,callback,"",compact)
 		if not compact: tile.name="Errand_"+str(task.id)

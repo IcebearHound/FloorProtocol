@@ -1,6 +1,7 @@
 extends SceneTree
 const State=preload("res://scripts/campaign/campaign_state.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const Delivery=preload("res://scripts/campaign/five_day_delivery.gd")
 const Focus=preload("res://scripts/campaign/task_focus.gd")
 const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
 const Daylight=preload("res://scripts/campaign/daylight_list.gd")
@@ -37,6 +38,8 @@ func check_siren_receipt():
 		var public_drill=model.public_view().five_day.world.preparation
 		check(not public_drill.has("siren_pilot") and not public_drill.has("fetch_pilot") and drill.siren_pilot==guest,"private pilot identities stay on the host")
 		drill.erase("fetch_pilot"); drill.cargo=false
+		data.five_day.order={"status":"received"}
+		model._checkpoint()
 		var witness={"id":1,"online":model.connected_members.keys(),"station":"spider_lure"}
 		model.begin_wallet(Rules.task_wallet(data,"D4-02","lure",host))
 		check(Rules.act(model,"D4-02","lure",witness).ok and not Rules.act(model,"D4-02","lure",witness).ok,"automatic completion is paid only once")
@@ -44,6 +47,50 @@ func check_siren_receipt():
 		check(guest_cash.cents==State.Accounts.INITIAL_CENTS+78000 and host_cash.ledger.is_empty(),"the guest receives the siren bounty even if the host returns the unit")
 		check(data.dialogue_log.back().actor==current and not drill.has("siren_pilot"),"report the new peer or nobody, never the reused seat")
 		check(Rules.task_wallet(data,"D4-02","lure",host)==host,"legacy rehearsal without an operator still completes")
+		# A paid order carries all accounts into the retry but not story
+		# completion. Without an order the old balance should rewind as well.
+		var purchase=current>0
+		var cost=Delivery.total({"battery":1}) if purchase else 0
+		if purchase:
+			model.begin_wallet(host)
+			Delivery.add(model,"battery")
+			Delivery.checkout(model,str(Delivery.state(data).revision))
+			model.end_wallet()
+			check(Delivery.state(data).orders.size()==1,"another resident buys supplies after the siren")
+		var restored=model.restore_checkpoint()
+		check(restored and not model.data.five_day.done.has("lure"),"retry rewinds the completed rehearsal")
+		if not restored: continue
+		data=model.data
+		data.five_day.world.preparation.siren_pilot=host
+		model.begin_wallet(host)
+		var replay=Rules.act(model,"D4-02","lure",witness)
+		model.end_wallet()
+		check(replay.ok and replay.text.contains("+¥780")!=purchase,"only a rewound balance earns a second receipt")
+		host_cash=State.Accounts.ensure(data,host); guest_cash=State.Accounts.ensure(data,guest)
+		check(guest_cash.cents==State.Accounts.INITIAL_CENTS+(78000 if purchase else 0) and host_cash.cents==State.Accounts.INITIAL_CENTS-cost*100+(0 if purchase else 78000),"one team reward across a retry, even if the new pilot bought supplies")
+
+func check_deferred_reward():
+	var model=model_for("D4-02")
+	var host="1".repeat(64); var guest="9".repeat(64)
+	var cash=State.Accounts.ensure(model.data,guest)
+	cash.cents=State.Accounts.MAX_CENTS-1
+	model.data.five_day.world.preparation={"siren_pilot":guest,"lure_tested":true,"route_index":3,"return_index":4}
+	model.data.five_day.done.power=true
+	model.begin_wallet(guest)
+	var answer=Rules.act(model,"D4-02","lure",{"id":9,"station":"spider_lure","online":[9]})
+	model.end_wallet()
+	check(answer.ok and answer.text.contains("待补发") and cash.ledger.is_empty() and model.data.get("wallet_log",[]).is_empty(),"a full wallet permits story progress without a false receipt")
+	check(model.public_view().get("story_rewards",{}).get("D4-02/lure")=="pending" and model.valid(model.data),"only claim status is public; deferred ownership survives validation")
+	State.Accounts.credit(model.data,guest,-78000,"腾出额度")
+	model.begin_wallet(host); model.end_wallet()
+	check(cash.ledger.size()==1 and State.Accounts.ensure(model.data,host).ledger.is_empty(),"the first returning teammate cannot claim another resident's award")
+	model.begin_wallet(guest)
+	model.data.funds-=2; State.Accounts.record_yuan(model.data,-2,"购买补给")
+	model.end_wallet()
+	model.begin_wallet(guest); model.end_wallet()
+	check(cash.cents==State.Accounts.MAX_CENTS-201 and cash.ledger.size()==3 and cash.ledger[1].delta==78000 and cash.ledger[0].delta==-200,"one catch-up payment preserves fen and a same-action purchase")
+	model.data.story_rewards={"unknown":"paid"}
+	check(not model.valid(model.data),"save data cannot invent a reward schedule")
 
 func check_provisions():
 	var model=model_for("D4-02")
@@ -195,6 +242,7 @@ func run():
 	DirAccess.make_dir_recursive_absolute(output)
 	check_springs()
 	check_siren_receipt()
+	check_deferred_reward()
 	check_provisions()
 	check_return_trip()
 	var model=model_for("D3-05"); var view=model.public_view(); view.five_day.done.materials=true

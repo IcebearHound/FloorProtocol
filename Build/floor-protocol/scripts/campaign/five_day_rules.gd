@@ -1071,6 +1071,9 @@ const BOUNTIES={
 	"D4-02/lure":["远程诱离测试",780]
 }
 
+static func reward_terms(key: String) -> Array:
+	return ["协助修复住宅网络",20] if key=="D1-01/network" else BOUNTIES.get(key,[])
+
 # The player who can confirm a world outcome may be the first resident
 # in the roster. The operator who ran the siren earned this bounty, even
 # if another resident parked the robot or the original peer disconnected.
@@ -1094,11 +1097,15 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 			var pilot=model.connected_members.find_key(drill.siren_pilot)
 			actor=int(pilot) if pilot!=null else 0
 			drill.erase("siren_pilot")
-	var bounty=BOUNTIES.get(event_id+"/"+task_id,[])
+	var path=event_id+"/"+task_id
+	var bounty=BOUNTIES.get(path,[])
 	if not bounty.is_empty() and not f.failed and int(who.id)>0 and not model.wallet_actor.is_empty():
-		model.data.funds+=bounty[1]
-		Accounts.record_yuan(model.data,bounty[1],"社区悬赏 · "+bounty[0])
-		message+="  ·  "+bounty[0]+" +¥"+str(bounty[1])
+		if model.issue_story_reward(path):
+			message+="  ·  "+bounty[0]+" +¥"+str(bounty[1])
+		elif model.data.story_rewards[path]=="paid":
+			message+="  ·  悬赏已结清"
+		else:
+			message+="  ·  悬赏 ¥%d 待补发，原收款人腾出钱包额度后再操作。"%bounty[1]
 	if event_id=="D4-02" and task_id in ["food","water"]:
 		message=f.counter_sale.text
 	model.record_activity(field_title(model.data),message,actor,str(who.station) if event_id=="D2-03" and task_id=="rollcall" else str(task.station))
@@ -1108,7 +1115,6 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 		effects.append("event:"+next)
 	# Commit, not the HUD snapshot, is the common edge for phone, physical
 	# and automatic tasks. An unsafe choice starts a chase, not a success.
-	var path=event_id+"/"+task_id
 	# Send the actual outcome before a new beat can replace its context.
 	# The ringing handset, moving pool of light and door are the feedback.
 	# Keep the activity log without broadcasting each half of one gesture.
@@ -1265,8 +1271,12 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 			var label="物业登记号码回拨" if site.is_empty() else site+" · 总机 07"
 			evidence(model,"repair_callback",label,"维修单尾号 "+f.codes.repair+"，周师傅今天上门查宽带。")
 		"D1-01/network":
-			f.branches.network_repaired=true; model.data.funds+=20
-			Accounts.record_yuan(model.data,20,"协助修复住宅网络")
+			f.branches.network_repaired=true
+			if model.wallet_actor.is_empty():
+				var terms=reward_terms(key)
+				model.data.funds+=terms[1]
+				Accounts.record_yuan(model.data,terms[1],terms[0])
+			else: model.issue_story_reward(key)
 		"D1-01/pliers": f.branches.network_repaired=true
 		"D1-02/sms":
 			evidence(model,"aunt_sms","通讯录：张阿姨 · 三条带时间戳短信","我在城西，今天回不去。取件码 "+f.codes.parcel+"。先放你家，别放101门口。")

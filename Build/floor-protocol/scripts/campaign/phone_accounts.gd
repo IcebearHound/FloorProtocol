@@ -83,7 +83,7 @@ static func mirror_payments(data: Dictionary):
 	# Keep the event, player positions and unrelated deliveries untouched.
 	var checkpoint=data.get("checkpoint",{})
 	if not checkpoint.has("five_day"): return
-	for key in ["personal_wallets","watch_round","gifts","gift_serial","upgrades"]:
+	for key in ["personal_wallets","story_rewards","watch_round","gifts","gift_serial","upgrades"]:
 		if data.has(key):
 			var value=data[key]
 			checkpoint[key]=value.duplicate(true) if value is Array or value is Dictionary else value

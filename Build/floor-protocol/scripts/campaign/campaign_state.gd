@@ -74,6 +74,30 @@ func begin_wallet(token: String):
 	var ledger=data.get("wallet_log",[])
 	wallet_receipt=null if ledger.is_empty() else ledger.back()
 	data.funds=int(Accounts.ensure(data,token).cents/100); wallet_baseline=int(data.funds)
+	# A full wallet must not hold the story hostage. Only its owner may
+	# receive a deferred award, even if the task has since been replayed.
+	for key in data.get("story_rewards",{}):
+		if data.story_rewards[key]==token: _post_story_reward(key)
+
+func issue_story_reward(key: String) -> bool:
+	if wallet_actor.is_empty() or data.get("story_rewards",{}).has(key) or FiveDay.reward_terms(key).is_empty(): return false
+	if not data.has("story_rewards"): data.story_rewards={}
+	data.story_rewards[key]=wallet_actor
+	return _post_story_reward(key)
+
+func _post_story_reward(key: String) -> bool:
+	var terms=FiveDay.reward_terms(key)
+	var title=("" if key=="D1-01/network" else "社区悬赏 · ")+terms[0]
+	var yuan=int(terms[1])
+	if not Accounts.credit(data,wallet_actor,yuan*100,title): return false
+	data.story_rewards[key]="paid"
+	# Already posted in cents. Advance both sides of the whole-yuan adapter
+	# so a later spend in this same interaction only charges the difference.
+	data.funds+=yuan; wallet_baseline+=yuan
+	Accounts.record_yuan(data,yuan,title)
+	wallet_receipt=data.wallet_log.back()
+	return true
+
 func settle_wallet():
 	if wallet_actor.is_empty(): return
 	var delta=(int(data.funds)-wallet_baseline)*100
@@ -163,6 +187,10 @@ func public_view() -> Dictionary:
 	if not local_wallet_token.is_empty(): view.erase("wallet_log")
 	view.erase("band_book")
 	view.erase("advert_seen")
+	if view.has("story_rewards"):
+		view.story_rewards={}
+		for key in data.story_rewards:
+			view.story_rewards[key]="paid" if data.story_rewards[key]=="paid" else "pending"
 	if view.has("safe07"):
 		view.safe07=view.safe07.duplicate(false)
 		view.safe07.erase("profiles")
@@ -709,6 +737,11 @@ func valid(value: Variant) -> bool:
 	if value.stage=="facility" and not Review.Facility.valid(value): return false
 	if not preload("res://scripts/campaign/physical_items.gd").valid(value): return false
 	if not Accounts.valid(value) or not preload("res://scripts/campaign/neighborhood_bank.gd").valid(value): return false
+	var rewards=value.get("story_rewards",{})
+	if not rewards is Dictionary: return false
+	for key in rewards:
+		if not key is String or FiveDay.reward_terms(key).is_empty() or not rewards[key] is String: return false
+		if rewards[key]!="paid" and not value.get("personal_wallets",{}).has(rewards[key]): return false
 	if not preload("res://scripts/campaign/watch_round.gd").valid(value): return false
 	if not value.has("five_day") or not FiveDay.valid(value.five_day): return false
 	if not preload("res://scripts/campaign/river_fare.gd").valid(value): return false
