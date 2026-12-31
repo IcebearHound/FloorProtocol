@@ -127,6 +127,7 @@ func _ready():
 	await wait(.95)
 	await radar_test()
 	await locker_test()
+	await locker_rescue()
 	await visual_review()
 	await objectives()
 	finish()
@@ -235,6 +236,37 @@ func locker_test():
 	var blocked=l.review("wall_test",opposite,.1)
 	check(blocked.is_empty(),"monster_cannot_inspect_through_wall")
 	game.expedition.exit_hiding(p)
+
+func locker_rescue():
+	var p=game.local_player
+	var rig=game.world.dressing.lockers.hide_supply
+	var aisle=rig.exit_position()
+	game.roster[2]=game.roster[1].duplicate()
+	game._spawn_player(2)
+	var other=game.players[2]
+	other.set_physics_process(false)
+	for move_away in [true,false]:
+		other.downed=false; other.position=game.world.layout.SPAWN
+		pose(aisle,game.world.targets.hide_supply.position)
+		game.request_action("extra","hide_supply")
+		await cabinet_motion(p,true)
+		other.position=aisle
+		await get_tree().physics_frame
+		game.request_action("extra","hide_supply")
+		check(p.hide_cabinet.get("phase")=="inside" and p.hide_cabinet.has("blocked"),"B3_standing_teammate_still_blocks_locker")
+		other.downed=true
+		game.request_action("extra","hide_supply")
+		check(p.hide_cabinet.get("phase")=="exit_open","B3_downed_player_cannot_trap_the_rescuer")
+		if move_away: other.position=game.world.layout.SPAWN
+		await cabinet_motion(p,false)
+		if move_away:
+			check(p.position.distance_to(aisle)<.02,"B3_original_exit_rechecked_after_door_swing")
+		else:
+			var gap=p.position.distance_to(aisle)
+			pose(p.position,other.position+Vector3.UP*.35)
+			check(gap>.54 and gap<1.1 and SurveyProbe.standing(game,p.position) and game.campaign.vitals.can_reach(p,other),"B3_exit_next_to_patient_with_a_clear_rescue_line",p.position)
+			check(other.position==aisle and other.downed and game.state.hide_spots.is_empty() and game.expedition.cabinets.sessions.is_empty(),"B3_only_rescuer_moves_and_occupancy_clears")
+	game.players.erase(2); game.roster.erase(2); other.free()
 
 func visual_review():
 	game.state.mimic_active=false; game.hud.notice_until=0

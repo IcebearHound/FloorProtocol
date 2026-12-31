@@ -42,6 +42,35 @@ func breathe(p,held: bool):
 func holding(p) -> bool:
 	return sessions.get(p.peer_id,{}).get("quiet",false) and (p.local or Time.get_ticks_msec()/1000.-p.last_packet<.35)
 
+func exit_landing(p,rig) -> Vector3:
+	var origin=p.hide_return
+	var space=p.get_world_3d().direct_space_state
+	var body=p.motion_guard.query(origin); body.exclude=[p.get_rid()]; body.collision_mask=11
+	var hits=space.intersect_shape(body,16)
+	if hits.is_empty(): return origin
+	# A standing teammate can move. A downed one cannot, and cannot be
+	# helped from inside the locker. Step beside them, never past a wall.
+	var excluded: Array[RID]=[p.get_rid()]
+	for hit in hits:
+		if hit.collider not in game.players.values() or not hit.collider.downed: return Vector3.INF
+		excluded.append(hit.rid)
+	var path=p.motion_guard.motion_query(origin,null,true)
+	path.collision_mask=11; path.exclude=excluded
+	var doorway=rig.global_position+rig.global_basis.z.normalized()*.32+Vector3.UP
+	for radius in [.62,1.05]:
+		for i in 12:
+			var at=origin+rig.global_basis.x.normalized().rotated(Vector3.UP,i*TAU/12)*radius
+			if rig.to_local(at).z<.3: continue
+			var floor_hit=space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.14,at-Vector3.UP*.16,9))
+			if floor_hit.is_empty() or floor_hit.normal.y<.65: continue
+			at.y=floor_hit.position.y+.006
+			body.transform.origin=at+Vector3.UP*.89
+			if not space.intersect_shape(body,1).is_empty(): continue
+			path.motion=at-origin
+			var cast=space.cast_motion(path)
+			if cast.size()==2 and cast[0]>.995 and game.clear_line(doorway,at+Vector3.UP): return at
+	return Vector3.INF
+
 func leave(p):
 	if not sessions.has(p.peer_id): return
 	var s=sessions[p.peer_id]
@@ -50,8 +79,7 @@ func leave(p):
 	if s.phase=="enter_open":
 		game.expedition.exit_hiding(p)
 		return
-	var q=p.motion_guard.query(p.hide_return); q.exclude=[p.get_rid()]; q.collision_mask=11
-	if not p.get_world_3d().direct_space_state.intersect_shape(q,1).is_empty():
+	if not exit_landing(p,game.world.dressing.lockers[s.key]).is_finite():
 		p.hide_cabinet["blocked"]=game.state.elapsed+1.25
 		return
 	s.from=p.position
@@ -80,16 +108,31 @@ func tick(delta: float):
 			"close":
 				if rig.opening<=rig.closed_gap()+.005: s.phase="inside"
 			"exit_open":
-				if rig.opening>=.98: s.phase="exit"; s.time=0.0
+				if rig.opening>=.98:
+					# The patient may have moved or got up while the leaves opened.
+					s.to=exit_landing(p,rig)
+					if s.to.is_finite(): s.phase="exit"; s.time=0.0
+					else: reclose(p,s,rig)
 			"exit":
 				var span=.38 if s.urgent else .62
 				s.time+=delta
 				var blend=smoothstep(0.,span,s.time)
-				p.position=s.from.lerp(p.hide_return,blend)
+				p.position=s.from.lerp(s.to,blend)
 				p.yaw=lerp_angle(p.hide_yaw,s.yaw,blend)
 				if s.time>=span:
+					var landing=exit_landing(p,rig)
+					if not landing.is_finite():
+						reclose(p,s,rig)
+						continue
+					p.hide_return=landing
 					if s.respite: p.safe_until=maxf(p.safe_until,game.state.elapsed+.7)
 					game.expedition.exit_hiding(p); p.yaw=s.yaw; p.pitch=s.pitch
 					p.rotation.y=p.yaw; p.target_yaw=p.yaw
 					continue
 		p.target_pos=p.position; p.rotation.y=p.yaw; p.target_yaw=p.yaw; p.hide_cabinet.phase=s.phase
+
+func reclose(p,s,rig):
+	s.phase="close"; p.hide_cabinet.phase=s.phase
+	p.hide_cabinet["blocked"]=game.state.elapsed+1.25
+	p.position=rig.inside_position(); p.target_pos=p.position
+	p.yaw=p.hide_yaw; p.rotation.y=p.yaw; p.target_yaw=p.yaw
