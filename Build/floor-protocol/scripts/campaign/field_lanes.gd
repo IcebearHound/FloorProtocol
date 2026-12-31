@@ -144,6 +144,52 @@ func pickup_bounds(surface: Control) -> Rect2:
 			if slip.has_area(): area=area.merge(slip) if area.has_area() else slip
 	return area
 
+# Only the five numbered, public service rays. Project fixed work spaces,
+# never the moving wrists. In the fitted window frame +Z faces the queue;
+# the Rx hatch is turned a quarter and its enamel extends below the till.
+func clinic_top(surface: Control,box: Rect2,blocked: Array[Rect2]) -> float:
+	var key=c.aim_key
+	if not key.begins_with("hospital_") or c.aim_frame!=Engine.get_process_frames() or pickup.has_area(): return box.position.y
+	var desks=c.civic_view.Windows
+	var number=1+[desks.FRONT,desks.FEE,desks.RX,desks.DRAW,desks.LAB].find(key)
+	# A mission or teammate may own the E action even on the same ray.
+	if number==0 or not c.targets.has(desks.FEE) or not c.prompt.text.begins_with("[ E ] %02d "%number): return box.position.y
+	var window=c.targets.get(key)
+	var p=c.game.local_player
+	if not is_instance_valid(window) or window.collision_layer==0 or not is_instance_valid(p) or not p.camera.current: return box.position.y
+	if c.game.ui_block or not c.actions.talking.is_empty(): return box.position.y
+	var room=window.get_parent()
+	var front=window.basis*window.get_meta("public_side")
+	var origin=window.position
+	origin.y=0.
+	var frame=Transform3D(Basis(Vector3.UP.cross(front),Vector3.UP,front),origin)
+	var rx=key==desks.RX
+	var lab=key in [desks.DRAW,desks.LAB]
+	# Laminate, work copies, both hands and the reader behind the glass.
+	# Keep the opening below the numbered fascia free as a second choice.
+	var bottom=.54 if rx else (.90 if lab else 1.048)
+	var depth=2.05 if rx else 1.23
+	var lip=-.04 if rx else .025
+	var half=.82 if rx else .63
+	var work=AABB(Vector3(-half,bottom,-depth),Vector3(2.*half,1.80-bottom,depth+lip))
+	var beam=AABB(Vector3(-half,2.08,-.18),Vector3(2.*half,.39,.23))
+	var local=surface.get_global_transform_with_canvas().affine_inverse()
+	var area=project_prop(surface,p.camera,local,room,frame*work)
+	if not area.has_area(): return box.position.y
+	blocked.append(area)
+	var sign=project_prop(surface,p.camera,local,room,frame*beam)
+	if sign.has_area(): blocked.append(sign)
+	var low=box
+	low.position.y=maxf(low.position.y,ceilf(area.end.y+3.))
+	var row=free_row(low,blocked,surface.size.y*.9,1)
+	if is_finite(row): return row
+	# A subtitle or a very close lens can use all of the lower panel.
+	# Try above the work before the ordinary nearest-free-row fallback.
+	var high=box
+	high.position.y=floorf(area.position.y-box.size.y-3.)
+	row=free_row(high,blocked,surface.size.y-16.,-1)
+	return row if is_finite(row) and row>=surface.size.y*.1 else box.position.y
+
 # Prefer the space beside the phone to climbing over the pickup prompt.
 # Keep a steady centre while the hand sways; wide lines move up instead.
 func beside_hand(box: Rect2,width: float) -> float:

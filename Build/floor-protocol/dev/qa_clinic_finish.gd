@@ -5,6 +5,81 @@ const Fit=preload("res://scripts/campaign/clinic_fit.gd")
 const RX_FEET=Vector3(8.38208,.04,7.15126)
 var lighting={}
 
+# Use the rendered triangles, not the opening used by the HUD. Exclude
+# the floor queue marks and the unrelated furniture in these same batches.
+func window_stock(key: String) -> PackedVector3Array:
+	var points=PackedVector3Array()
+	var x=c.targets[key].position.x
+	if key==Desk.RX:
+		var lobby=c.map.get_node(Life.LOBBY)
+		for batch in ["RxIssue","RxBench","Dispensary","outpatient_EnamelInk"]:
+			var part=lobby.get_node(batch)
+			var before=points.size()
+			for v in part.mesh.get_faces():
+				if batch=="outpatient_EnamelInk" and (absf(v.x-9.628)>.002 or v.y>.9): continue
+				if batch=="Dispensary" and (absf(v.x-9.654)>.002 or v.y<2.1): continue
+				points.append(part.to_global(v))
+			check(part.is_visible_in_tree() and points.size()>before,"03 projected "+batch)
+	else:
+		var lab=key in [Desk.DRAW,Desk.LAB]
+		var part=c.map.get_node(Life.LABS+"/Samples" if lab else Life.LOBBY+"/Reception")
+		for v in part.mesh.get_faces():
+			if absf(v.x-x)>.61: continue
+			if lab:
+				if v.z< -6.45 or v.z> -5.90 or v.y<.904: continue
+			elif v.z<5.29 or v.z>6. or v.y<1.045: continue
+			points.append(part.to_global(v))
+		check(part.is_visible_in_tree() and not points.is_empty(),"projected worktop and numbered fascia "+key)
+	return points
+
+func window_prompt(key: String):
+	const Chip=preload("res://scripts/field_prompt.gd")
+	var strip=c.icon_hints
+	var screen=strip.get_parent()
+	var lanes=c.field_calm.lanes
+	var count=2 if key==Desk.RX else 1
+	if not check(strip.is_visible_in_tree() and strip.get_child_count()==count and c.aim_key==key,"live window controls "+key): return
+	var ink=Rect2()
+	for i in count:
+		var chip=strip.get_child(i)
+		var rect=lanes.bounds(screen,chip)
+		var verb=chip is Chip and chip.binding==("E" if i==0 else "Q") and rect.has_area()
+		check(verb and (chip.text.begins_with("%02d 窗"%(WINDOWS.find(key)+1)) if i==0 else chip.text=="咨询药师"),"numbered E and original pharmacy Q "+key+" "+str(i))
+		ink=rect if i==0 else ink.merge(rect)
+	var clear=not lanes.occupied(screen,false,true).any(func(area): return ink.intersects(area))
+	check(clear and Rect2(Vector2.ZERO,screen.size).encloses(ink) and ink.end.y<=screen.size.y*.9,"reachable row off the other HUD lanes "+key)
+	var avatar=c.actions.DialogueActor.for_station(c,key,false)
+	var work=avatar.get_node_or_null("ClinicDeskWork") if is_instance_valid(avatar) else null
+	if not check(is_instance_valid(work) and work.last_clock>=0.,"working clinic staff "+key): return
+	var points=window_stock(key)
+	var reader=hand_reader(work,["left","right"])
+	for side in ["left","right"]:
+		var wrist=work.pose(work.bones[side+"_hand"]).origin
+		for offset in reader.palm_points(side,Basis.IDENTITY): points.append(wrist+offset)
+	reader.free()
+	points.append(c.actions.DialogueActor.eye(avatar)-Vector3.UP*.14)
+	if key in [Desk.FRONT,Desk.RX,Desk.LAB] and check(is_instance_valid(work.slip) and work.slip.is_visible_in_tree(),"paper in hand "+key):
+		for v in work.slip.mesh.get_faces(): points.append(work.slip.to_global(v))
+	var local=screen.get_global_transform_with_canvas().affine_inverse()
+	var edge=-INF
+	# The corners of the 03 enamel straddle the keys; its middle still counts.
+	for point in points:
+		var pixel=local*p.camera.unproject_position(point)
+		edge=maxf(edge,pixel.y)
+	print("CLINIC_ROW ",key," viewport=",screen.size," row=",ink," work_edge=",edge)
+	check(is_finite(edge) and ink.position.y>edge+6.,"row below actual hands, paperwork, stock and signage "+key)
+	var start=work.work_time
+	await create_timer(.18).timeout
+	await RenderingServer.frame_post_draw
+	check(work.work_time>start and strip.is_visible_in_tree() and strip.ink_rect().get_center().distance_to(ink.get_center())<2.,"working hands leave the key row still "+key)
+
+func capture(label: String):
+	await super.capture(label)
+	if label.begins_with("at-hospital_") or label.begins_with("near-hospital_"):
+		await window_prompt(label.get_slice("-",1))
+	elif label=="nurse-station":
+		check(c.aim_key not in WINDOWS and " 窗 · " not in c.prompt.text,"leaving the counter retires its controls")
+
 func reflectors(room: Node3D,deck: int):
 	var level=Fit.FLOORS[deck]
 	var rows: Array=Fit.SURVEY.get_meta(level+"_lights")
@@ -80,6 +155,7 @@ func drill():
 	await aim_at(lobby.to_global(RX_FEET),Desk.RX)
 	pharmacy_light(lobby,.15)
 	check(lobby.get_node("ClosedRx").visible and not lobby.get_node("RxIssue").visible,"pharmacy shutter and clear tray")
+	check(c.aim()!=Desk.RX and not c.icon_hints.is_visible_in_tree(),"no pickup or consultation on the pharmacy shutter")
 	await vista("03-closed",Life.LOBBY,Vector3(6.82,1.58,7.88),Vector3(10.,1.43,7.15),49.)
 	c.model.data=saved
 	c.public=c.model.public_view(); c.update_stage(); c.civic_view.update(c)

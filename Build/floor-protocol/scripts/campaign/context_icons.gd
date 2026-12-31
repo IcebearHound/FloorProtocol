@@ -250,6 +250,7 @@ func _process(_delta):
 		box.position.x+=dx
 		x+=dx
 		var obstacles=lanes.occupied(source.get_parent(),is_notice,false)
+		if not is_notice: box.position.y=lanes.clinic_top(source.get_parent(),box,obstacles)
 		top=lanes.nearest(box,obstacles,screen.y-16.)
 	else:
 		if is_instance_valid(caption) and caption.is_visible_in_tree() and box.intersects(caption.get_rect()):
