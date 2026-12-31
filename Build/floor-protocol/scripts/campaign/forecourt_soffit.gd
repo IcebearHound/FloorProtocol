@@ -99,12 +99,16 @@ static func fit(parent: Node3D):
 		parent.add_child(lamp)
 	var wet=MeshInstance3D.new()
 	wet.name="ApronRunoff"; wet.mesh=PlaneMesh.new()
-	wet.mesh.size=Vector2(29.2,26.4)
+	# Retain the shop-side edge at z=20.55. Carry the same pass through
+	# the street entry up to (but not onto) the bevel at z=48.934.
+	wet.mesh.size=Vector2(29.2,28.32)
+	wet.mesh.center_offset=Vector3.BACK*.96
 	wet.position=CENTRE+Vector3.UP*.003
 	var coat=ShaderMaterial.new()
 	coat.shader=preload("res://shaders/forecourt_runoff.gdshader")
 	coat.set_shader_parameter("grit",preload("res://assets/forecourt/concrete.png"))
 	coat.set_shader_parameter("oil",preload("res://assets/fieldwork/old_zinc.png"))
+	preload("res://scripts/campaign/forecourt_islands.gd").fit(parent,coat,CENTRE)
 	wet.material_override=coat
 	wet.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	wet.set_meta(&"optical_only",true)

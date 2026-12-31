@@ -52,7 +52,7 @@ func run():
 	await process_frame; await process_frame
 	game.pointer=load(get_script().resource_path.get_base_dir()+"/pointer_benchmark_input.gd").new()
 	game.pointer.setup(game)
-	c=game.campaign; c.model.save_path="user://qa-forecourt-yard.json"
+	c=game.campaign; c.model.save_path="user://"+get_script().resource_path.get_file().get_basename().replace("_","-")+".json"
 	process_frame.connect(force_loading)
 	await game.campaign_loading.begin(false)
 	process_frame.disconnect(force_loading)
@@ -68,14 +68,7 @@ func run():
 	for i in 5: await draw()
 	check(c.public.five_day.event=="D2-03" and c.five_day.fuel.cart.is_visible_in_tree(),"live day shift at the unserved trolley")
 	inspect_apron()
-	for shot in [
-		["yard-dock",Vector3(-110.,0,19.24),Vector3(-111.19,.18,16.64)],
-		["yard-incline",Vector3(-112.18,0,18.13),Vector3(-112.81,.09,16.32)],
-		["yard-crossing",Vector3(-109.24,0,19.04),Vector3(-103.41,.63,17.3)],
-		["yard-rear",Vector3(-105.52,0,19.36),Vector3(-101.54,1.29,18.56)],
-		["yard-annex",Vector3(-103.26,0,15.37),Vector3(-98.26,1.51,13.62)],
-		["yard-outlet",Vector3(-99.75,0,17.42),Vector3(-97.78,.88,16.04)]
-	]:
+	for shot in views():
 		footing(shot[1],shot[0])
 		await photograph(shot[1]+Vector3.UP*1.64,shot[2],shot[0])
 		check(FileAccess.file_exists(output.path_join(shot[0]+".webp")),"capture "+shot[0])
@@ -83,3 +76,13 @@ func run():
 	game.return_menu(); await game.campaign_loading.drain_requests()
 	await draw(); view.queue_free(); await process_frame; await process_frame
 	quit(0 if failures.is_empty() else 1)
+
+func views() -> Array:
+	return [
+		["yard-dock",Vector3(-110.,0,19.24),Vector3(-111.19,.18,16.64)],
+		["yard-incline",Vector3(-112.18,0,18.13),Vector3(-112.81,.09,16.32)],
+		["yard-crossing",Vector3(-109.24,0,19.04),Vector3(-103.41,.63,17.3)],
+		["yard-rear",Vector3(-105.52,0,19.36),Vector3(-101.54,1.29,18.56)],
+		["yard-annex",Vector3(-103.26,0,15.37),Vector3(-98.26,1.51,13.62)],
+		["yard-outlet",Vector3(-99.75,0,17.42),Vector3(-97.78,.88,16.04)]
+	]
