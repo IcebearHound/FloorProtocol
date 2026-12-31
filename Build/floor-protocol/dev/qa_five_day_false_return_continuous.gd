@@ -105,6 +105,7 @@ func finish_platform():
 	for at in [Vector3(-2.15,-10.07639,-27.93884),Vector3(-11.31201,-10.07639,-28.53885)]:
 		if not await walk_line("original dry branch to refuge ladder",c.ORIGIN+at): return
 	if not await rail(true): return
+	if not check(c.five_day.false_platform.can_close() and "关好盖板" in c.five_day.hint("five_hatch"),"the same lid now closes instead of starting another descent"): return
 	if not await physical("back"): return
 	if c.public.five_day.branches.get("extra_bar",false):
 		var brace=c.five_day.underground.brace

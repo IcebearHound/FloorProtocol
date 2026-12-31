@@ -629,21 +629,25 @@ func _interaction_hint(key: String) -> String:
 		if key=="five_hatch":
 			var f=c.public.five_day
 			if not f.world.get("false_platform",{}).get("opened",false):
-				if not f.done.has("wire"): return "先听完墙上扩音器的通知"
-				if f.branches.has("broadcast_choice") or f.done.has("correction"): return "盖板已锁好 · 去收音机旁等通知"
+				if not f.done.has("wire"): return "先听洗衣机上方的红牌喇叭"
+				if f.done.has("correction"): return "盖板已锁好 · 留意脚下"
+				if f.branches.has("broadcast_choice"): return "盖板已锁好 · 去蓝牌处听更正" if f.correction_published else "盖板已锁好 · 在蓝牌处等通知"
 				return "[ E ] 打开盖板，去看站台"
-			if Rules.available(c.public,Rules.find_task(c.public,"back")) and c.game.players.values().all(func(player):return c.Layout.in_bathroom(c,player.global_position)) and float(f.world.underground.gates.metro)<.01:
-				return "[ E ] 关好盖板 · 下楼请对准梯口"
-			return c.access.hint(underground.DESCENT,"沿梯道下行 · W / S 攀爬")
+			if false_platform.can_close(): return "[ E ] 关好盖板 · 下楼请对准梯口"
+			var ladder=c.access.hint(underground.DESCENT,"沿梯道下行 · W / S 攀爬")
+			var back=false_platform.return_step() if Rules.refuge_goal(f)=="back" else {}
+			return ladder if back.is_empty() else str(back.title)+"\n"+ladder
 		if key=="five_wired_speaker":
 			var f=c.public.five_day
 			if not f.done.has("wire") and f.correction_published: return "[ E ] 补看有线通知"
+			if c.phone_power.level()<=0: return "[ E ] 听有线广播 · 手机没电，不能对照"
 			var paired=f.done.has("wire") and refuge_radio.Film.Media.matches(f.codes)
 			return "[ E ] 听有线广播  [ 左键 ] "+("对照录音" if paired else "白天通告")
 		if key=="pipe":
 			var f=c.public.five_day
+			if not refuge_radio.powered(c.public): return refuge_radio.recovery(c.public,c.game.local_player.peer_id).title
 			if f.correction_published: return "[ E ] 收听更正通告"
-			if refuge_radio.powered(c.public) and refuge_radio.Band.can_wait(f):
+			if refuge_radio.Band.can_wait(f):
 				var tuner=not refuge_radio.Band.can_watch(f)
 				return ("[ E ] 调台听人声" if tuner else "[ E ] 听待命记录")+"  [ 左键 ] 加速等待"
 			if refuge_radio.Band.open_line(f): return "[ E ] 核对频道 · 调台听人声"

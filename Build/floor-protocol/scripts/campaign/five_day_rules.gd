@@ -257,8 +257,8 @@ const DECISIONS={
 	"courier":"核对手上的线索，决定是否收件",
 	"donation":"隔门答复：把帆布给他吗？",
 	"visitors":"三个人还在门外。要让他们进来吗？",
-	"broadcast_choice":"留在收音机旁等通知，或打开盖板下楼",
-	"power_priority":"拨动分电器：照亮床边，还是守着监控？"
+	"broadcast_choice":"在蓝牌处等通知，或打开盖板下楼",
+	"power_priority":"急救台分电：照亮台面，还是保留监控？"
 }
 # The same wrapped prop becomes reachable again after G or a downed carrier.
 # Keep the physical disposal task on the bin; only the directions change.
@@ -393,11 +393,11 @@ const ACTION_WORDS={
 	"D5-03/return":"用台下的监视器看看井口",
 	"D5-04/delay":"顶住两扇门，开外墙喇叭引开它们",
 	"D5-04/bar":"把横杆顶在旧锁座上",
-	"D5-05/wire":"听完扩音器里的通知",
-	"D5-05/archive":"在扩音器旁按左键，对照白天的通告",
+	"D5-05/wire":"听完洗衣机上方红牌喇叭的通知",
+	"D5-05/archive":"对准红牌喇叭按左键，对照白天通告",
 	"D5-05/inspect":"留在白线外，看轨道、批次屏和安检区",
 	"D5-05/back":"回到卫生间，等人到齐再扣上盖板",
-	"D5-05/correction":"到电池收音机旁核对新通告",
+	"D5-05/correction":"到蓝牌收音机旁核对新通告",
 	"D5-06/bar":"从盖板旁的杆架拔出红把横杆",
 	"D5-06/pin":"把横杆压进销座",
 	"D5-06/release":"抽回手臂",
@@ -407,7 +407,7 @@ const ACTION_WORDS={
 	"D5-07/rest":"靠墙歇到天亮",
 	"D5-07/comfort":"喝水或坐稳，缓一口气",
 	"D5-07/dress":"稳住手臂，包扎伤口",
-	"E-01/radio":"听清批次和口令，再看抄件上的段号",
+	"E-01/radio":"在蓝牌处听清批次和口令，再核对段号",
 	"E-01/observe":"在活地板旁查看两条路的铁门",
 	"E-01/open":"只开通往车站的铁门",
 	"E-01/steps":"停下，回头看闸后",
@@ -640,7 +640,7 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 		var holder=int(scene.get("cargo",{}).get("holder",0))
 		if holder==0 or (peer>0 and holder!=peer): return "先回家，关好前门"
 		return "带包裹回家，关好前门"
-	if data.five_day.event=="D5-05" and task.id=="radio": return "核对收音机的频道和报时"
+	if data.five_day.event=="D5-05" and task.id=="radio": return "核对蓝牌收音机的频道和报时"
 	if data.five_day.event=="E-01" and task.id=="steps":
 		var route=data.five_day.get("world",{}).get("evacuation",{}).get("route",{})
 		if not route.get("gate_secured",false): return "带上工具箱过闸，等铁闸落锁"
@@ -785,14 +785,14 @@ static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> Str
 			if peer>0 and int(row.get("peer",0))==peer and row.phase!="caught" and (row.phase=="chase" or row.elapsed>.12): return "趁栅栏还开着，退回白线外！"
 		match refuge_goal(f):
 			"wire":
-				if f.correction_published: return "到扩音器旁补看有线通知\n再去收音机核对新通告"
+				if f.correction_published: return "到红牌喇叭旁补看有线通知\n再到蓝牌收音机核对新通告"
 				return ACTION_WORDS["D5-05/wire"]
 			"inspect": return "在白线外核对列车与批次\n也可以沿原路返回"
 			"back":
-				if float(f.get("world",{}).get("underground",{}).get("gates",{}).get("metro",0))>.01: return "沿原路返回，最后一人过门后\n关好通往车站的铁门"
+				if float(f.get("world",{}).get("underground",{}).get("gates",{}).get("metro",0))>=.01: return "沿原路返回，最后一人过门后\n关好通往车站的铁门"
 				return "沿梯道回到卫生间\n全员到齐后关好活地板"
-			"archive": return "在扩音器旁按左键对照录音\n也可以到收音机旁等通知"
-			"radio": return "守在收音机旁，等正式通告" if f.branches.has("broadcast_choice") else "对准电池收音机，核对正式频道"
+			"archive": return "对准红牌喇叭按左键对照录音\n也可以在蓝牌处等通知"
+			"radio": return "守在蓝牌收音机旁，等正式通告" if f.branches.has("broadcast_choice") else "对准蓝牌收音机，核对正式频道"
 			"wait": return "让盖板保持锁紧" if f.done.has("correction") else DECISIONS.broadcast_choice
 			"correction": return ACTION_WORDS["D5-05/correction"]
 	if not task.is_empty():
@@ -1349,7 +1349,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D5-04/bar": f.branches.extra_bar=true
 		"D5-05/wire":
 			if float(f.wire_finished_at)<0: f.wire_finished_at=float(f.elapsed)
-			evidence(model,"wire_notice","卫生间扩音器 · 提前通知",Film.wire_time(f.codes)+"　去二号站台。\n「本批人员免检，请直接登车。」\n还要求关闭其他通信设备。")
+			evidence(model,"wire_notice","红牌有线喇叭 · 提前通知",Film.wire_time(f.codes)+"　去二号站台。\n「本批人员免检，请直接登车。」\n还要求关闭其他通信设备。")
 		"D5-05/radio": evidence(model,"radio_standby","独立电池收音机 · "+f.codes.frequency,Film.wire_time(f.codes)+"　值守记录\n撤离尚未启动，请保持联络，继续待命。")
 		"D5-05/back": f.branches.broadcast_choice="wait"
 		"D5-05/correction":

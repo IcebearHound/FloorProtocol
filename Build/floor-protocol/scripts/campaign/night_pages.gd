@@ -219,7 +219,8 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 			if d.has("correction"): return END[id]
 			if d.has("back"): return "盖板合上了。收音机里还在沙沙响。\n我头一次觉得这声音好听。"
 			if d.has("inspect"): return "白线那边一直不见动静。\n喇叭催得倒急。"
-			if d.has("radio"): return "我把收音机挪到喇叭旁边。\n两段话，我分两行记了下来。"
+			if d.has_all(["archive","radio"]): return "喇叭让我关机。我伸手去拧旋钮，\n又把手收了回来。"
+			if d.has("radio"): return "一根线进了墙，另一台只装了电池。\n两段话，我分两行记了下来。"
 			if d.has("archive"): return "我把白天那份通告翻到背面，\n记下了刚才的广播。"
 			if d.has("wire"): return "「本批人员」。我在纸上写了个「第」。\n笔尖停在那儿，等他往下念。"
 		"D5-06":

@@ -345,9 +345,8 @@ func guard(task: String,id: int) -> String:
 		if float(state().get("seen",{}).get(c.member_tokens.get(id,""),0))<3: return "别过白线。停下，看看核验区里的人。"
 	if task=="back":
 		if not state().get("danger",{}).is_empty(): return "仍有队员在危险区。请先撤回；已有队员遇难时请由全队选择统一重试。"
-		for p in c.game.players.values():
-			if p.downed or p.traversing or not c.Layout.in_bathroom(c,p.global_position): return "通路仍可返回。请让全队沿原路爬回卫生间，再关好活地板。"
-		if float(w.underground.state().gates.metro)>.01: return "最后一人关好通往车站的铁门，再沿原路回卫生间。"
+		if not all_back(): return "通路仍可返回。请让全队沿原路爬回卫生间，再关好活地板。"
+		if float(w.underground.state().gates.metro)>=.01 or float(state().gate_goal)>.5: return "最后一人关好通往车站的铁门，再沿原路回卫生间。"
 	if task=="cross": return "轨道上没有列车，核验岗也没人。沿来路还能返回。"
 	return ""
 
@@ -388,6 +387,29 @@ func request(id: int,value: String,key: String):
 func can_vote(view: Dictionary) -> bool:
 	return active(view) and view.five_day.world.get("false_platform",{}).get("danger",{}).values().any(func(row): return row.phase=="caught")
 
+# While the last traveller climbs, aiming at the lid still means
+# "descend". The hint and the actual E press must make the same decision.
+func all_back() -> bool:
+	return c.game.players.values().all(func(p): return not p.downed and not p.traversing and c.Layout.in_bathroom(c,p.global_position))
+
+func can_close() -> bool:
+	var f=c.public.five_day
+	if not w.Rules.available(c.public,w.Rules.find_task(c.public,"back")) or not all_back(): return false
+	var platform=f.world.false_platform
+	return platform.danger.is_empty() and float(platform.gate_goal)<.5 and float(f.world.underground.gates.metro)<.01
+
+func return_step() -> Dictionary:
+	var f=c.public.five_day
+	var platform=f.world.get("false_platform",{})
+	if not platform.get("opened",false) or not platform.get("danger",{}).is_empty(): return {}
+	if not c.Layout.in_bathroom(c,c.game.local_player.global_position): return {}
+	if not all_back(): return {"key":"five_hatch","title":"留在梯口接应，等同伴爬回来"}
+	if float(platform.gate_goal)>.5:
+		return {"key":"five_gate_metro_near","title":"沿梯子下去，关好通往车站的铁门"}
+	if float(f.world.underground.gates.metro)>=.01:
+		return {"key":"five_hatch","title":"等铁门落到底，再关盖板"}
+	return {"key":"five_hatch","title":"对准活地板按 E，扣好盖板"}
+
 func input(event: InputEvent) -> bool:
 	if not active(c.public) or not event is InputEventKey or not event.pressed or event.echo: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
@@ -400,7 +422,7 @@ func input(event: InputEvent) -> bool:
 		if not f.world.get("false_platform",{}).get("opened",false):
 			if w.Rules.available(c.public,w.Rules.find_task(c.public,"descend")): c.request("five_act","D5-05/descend","hatch")
 			return true
-		if w.Rules.available(c.public,w.Rules.find_task(c.public,"back")) and c.game.players.values().all(func(p): return c.Layout.in_bathroom(c,p.global_position)) and float(f.world.underground.gates.metro)<.01:
+		if can_close():
 			c.request("five_act","D5-05/back","hatch"); return true
 		var key="access_"+w.underground.SHAFT+"_down"
 		if c.game.authority: c.access.request(1,key)

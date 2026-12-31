@@ -687,7 +687,13 @@ static func hint(c) -> String:
 				elif c.public.spiderbot.battery<=0: prompt+=" · 需备用电池或有电的底座"
 			return prompt
 		if legacy[0]=="radio":
-			if legacy[1]=="pack" and c.public.get("five_day",{}).get("event","")=="E-01": return "[ 左键 ] 重听广播   [ E ] 收起收音机"
+			if c.presentation_aim()=="pipe" and c.five_day.enabled() and c.public.five_day.event in ["D5-05","D5-06","D5-07","E-01"]:
+				if legacy[1]=="place":
+					if p.inventory.equipped=="radio" and int(owned(c.public,p.peer_id).get("radio",0))>0: return "[ E ] 放回蓝牌收音机"
+					return c.five_day.refuge_radio.recovery(c.public,p.peer_id).get("title","")
+				if legacy[1]=="pack":
+					if c.public.five_day.event=="E-01": return "[ 左键 ] 重听广播   [ E ] 收起收音机"
+					return "[ E ] 收起收音机"
 			return "[ E ] 放下收音机" if legacy[1]=="place" else "[ E ] 拿起收音机"
 		return "[ E ] 领取 / 交接实体物品 · 递出前从背包选中拿出"
 	return ""
@@ -700,8 +706,7 @@ static func legacy_action(c,station: String) -> Array:
 		var location=c.Domestic.radio_location(c.public,c.Layout.house_for_key(station))
 		if location=="packed": return ["radio","place"]
 		if location=="bathroom" and c.public.stage=="home":
-			var story=c.public.get("five_day",{})
-			if c.five_day.enabled() and (story.get("event","")=="D5-05" or story.get("event","")=="E-01" and not story.get("done",{}).has("radio")): return []
+			if station=="pipe" and c.five_day.enabled() and c.five_day.refuge_radio.in_use(c.public): return []
 			return ["radio","pack"]
 	if c.five_day.enabled(): return []
 	if base.begins_with("neighbor_"):
@@ -733,6 +738,8 @@ static func legacy_guard(c,id: int,action: String,value: String,station: String)
 		if not parsed.is_empty() and parsed[1]==1 and c.State.Civic.JOBS[parsed[0]].mode=="carry": key="parcel"
 	if action=="job_work" and value=="job_laundry_1": key="dirty_laundry"
 	if action=="job_visit" and value=="laundry" and c.model.data.get("neighbor_jobs",{}).get("laundry",{}).get("completed",[]).size()==3: key="clean_laundry"
+	if action=="radio" and value=="pack" and station=="pipe" and c.five_day.enabled() and c.five_day.refuge_radio.in_use(c.model.data):
+		return "收音机正在接收信号，暂时别收起。"
 	if action=="radio" and value=="place": key="radio"
 	if key.is_empty():
 		if action in ["home_parcel","home_water","home_pickup","job_visit","job_work","civic_visit","civic_work","radio"] and not aimed(c.game.players.get(id),c.targets.get(station)): return "对准实际物品或交接人，靠近后按 E。"

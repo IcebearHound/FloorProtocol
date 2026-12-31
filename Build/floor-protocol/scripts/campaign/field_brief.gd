@@ -254,7 +254,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("cache"):
 				var stock=f.get("world",{}).get("reserve",{}).get("goods",{})
 				if int(stock.get("parts",0))<2: return ["守住避难间","剩下的材料得留给锁销。\n进卫生间，锁好内门。"]
-				return ["守住避难间","旧锁座锈了。锁门前还可以\n加一道黄环横杆。"]
+				return ["守住避难间","旧锁座锈了。关门前还可以\n加一道黄环横杆。"]
 			if d.has("delay"): return ["转移物资","排水道那边还敞着。\n盖板就在存放食水的地方。"]
 			var doors=f.get("world",{}).get("refuge_pressure",{}).get("doors",{})
 			for door in doors.values():
@@ -267,26 +267,31 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if Rules.platform_sealed(f): return ["退路被封","栅栏已经落到底。"]
 			if b.get("broadcast_choice")=="descend":
 				if d.has("inspect"): return ["撤回避难间","没有接应列车，批次屏是空的。\n可人已经排好了队。"]
-				if f.get("correction_published",false): return ["回去听新通告","楼上的收音机有新消息。\n不必走到站台才回头。"]
+				if f.get("correction_published",false): return ["回去听新通告","蓝牌收音机有新消息。\n不必走到站台才回头。"]
 				return ["核实接应列车","喇叭说车快开了。\n白线外就能看清轨道。"]
 			if not d.has("wire") and f.get("correction_published",false): return ["核对两路通知","有线通知已经播完。\n收音机也收到了新通告。"]
-			if not d.has("wire"): return ["提前响起的喇叭","白天说预计零点半。\n还没到点，墙上的喇叭就响了。"]
+			if not d.has("wire"): return ["提前响起的喇叭","白天说预计零点半。\n洗衣机上的喇叭却先响了。"]
 			if d.has("correction"): return ["六点才走","更正只改了时间，\n还没报我们的批次。"]
 			if f.get("correction_published",false): return ["核实最新通告","正式频道报时了。\n听清这次的通告编号。"]
-			if d.has("back"): return ["等候正式通知","活地板又扣好了。\n电池收音机还能用。"]
-			if d.has("radio"): return ["出发之前","电台说「待命」。\n喇叭里的原话是什么？"]
+			if d.has("back"): return ["等候正式通知","活地板又扣好了。\n蓝牌那台还在响。"]
+			if d.has_all(["archive","radio"]): return ["还没报批次","白天让保持联络，电台说待命。\n只有红牌喇叭让人关机上车。"]
+			if d.has("radio"): return ["出发之前","电台说「待命」，喇叭催人走。\n喇叭里的原话是什么？"]
 			if d.has("archive"): return ["出发之前","白天说要保持联络。\n喇叭却让我们关机。"]
 			return ["提前撤离？","这次通知是从哪儿来的？"]
 		"D5-06":
 			if d.has("release"): return ["锁紧活地板","手臂抽出来了，盖板还没锁。"]
 			if d.has("pin"): return ["挣脱拉扯","横杆压住了，手臂却被拽住。"]
+			if d.has("bar"): return ["把横杆压进去","红杆拔出来了。\n销座就在翘起的那头。"]
+			if d.has("press"): return ["压住活地板","踏片能卸力，锁不住它。\n还得把红杆插进销座。"]
 			if b.get("extra_bar",false): return ["压住活地板","黄环横杆还撑得住一会儿。\n旧锁座那边又往上顶了！"]
 			return ["压住活地板","六点才走。\n锈掉的那一角先翘起来了！"]
 		"D5-07":
 			if d.has("comfort"): return ["守到天亮","伤者安顿好了，等清晨的广播。"]
-			if b.get("power_priority")=="power_camera": return ["安顿伤者","门外还能看监控。\n床边只剩一支手电。"]
-			if b.get("power_priority")=="power_light": return ["安顿伤者","床边的灯保住了。\n门外得靠耳朵听。"]
-			if d.has("record"): return ["分配剩余电力","余电不够同时照明和维持监控。"]
+			if b.get("power_priority")=="power_camera": return ["安顿伤者","门外还能看监控。\n急救台靠手电照明。"]
+			if b.get("power_priority")=="power_light": return ["安顿伤者","急救台的灯保住了。\n门外得靠耳朵听。"]
+			if d.has("record"):
+				if float(f.get("world",{}).get("preparation",{}).get("backup_seconds",0))<=0: return ["留一盏灯","监控没电了，台灯还能用。"]
+				return ["分配剩余电力","余电不够同时照明和维持监控。"]
 			if d.has("dress"): return ["记录伤情","卡上留给时间的那一格，\n填的是被咬的时刻。"]
 			var care=f.get("world",{}).get("medical_care",{})
 			if care.has("bleed_in"):

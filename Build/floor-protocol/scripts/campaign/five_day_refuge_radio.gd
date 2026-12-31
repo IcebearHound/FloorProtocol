@@ -33,6 +33,16 @@ var ring_until=0
 func ringing(view: Dictionary) -> bool:
 	return Tape.at_receiver(view) and powered(view) and not Tape.rescued(view.five_day)
 
+# The general household "pack" action runs before the chapter handler.
+# Both the input and the authority use this same reservation of the set.
+func in_use(view: Dictionary) -> bool:
+	var f=view.get("five_day",{})
+	match f.get("event",""):
+		"D5-05": return true
+		"D5-07": return ringing(view)
+		"E-01": return not f.done.has("radio")
+	return false
+
 func incoming():
 	var event=c.public.five_day.event
 	if rang.has(event): return
@@ -50,7 +60,7 @@ func setup(world):
 	w.root.add_child(washroom)
 	washroom.fit(Vector3(shelf.get_center().x,shelf.end.y,shelf.get_center().z)-c.ORIGIN,machine.get_parent())
 	var at=Vector3(shelf.end.x-.07,shelf.end.y+.105,shelf.get_center().z)-c.ORIGIN
-	w.anchor("five_wired_speaker","卫生间扩音器",at,w.approach("pipe")-c.ORIGIN)
+	w.anchor("five_wired_speaker","红牌 · 有线喇叭",at,w.approach("pipe")-c.ORIGIN)
 	c.targets.five_wired_speaker.get_child(0).shape.size=Vector3(.14,.22,.15)
 	speaker=preload("res://scripts/campaign/line_cabinet.gd").new()
 	w.root.add_child(speaker); speaker.build(true)
@@ -64,10 +74,48 @@ func initialize():
 	if f.event!="D5-05" or not state().is_empty(): return
 	# A legacy save keeps the original deadline; a fresh entry starts one programme.
 	f.world.refuge_radio={"started":float(f.elapsed) if float(f.wire_finished_at)<0 else maxf(0,float(f.wire_finished_at)-length("wire")),"receipts":{},"announced":false}
-	c.model.record_activity("卫生间设备","墙上的扩音器又响了。旁边的收音机用电池供电，还能收到正式频道。",0)
+	c.model.record_activity("卫生间设备","洗衣机上方，红牌喇叭接着楼里的线。蓝牌那台用的是电池，两边都能听。",0)
 
 func powered(view: Dictionary) -> bool:
 	return c.Domestic.radio_location(view)=="bathroom" and view.five_day.world.get("reserve",{}).get("radio_cell",false)
+
+# Both mornings and evenings use the one physical set. The blue plate is
+# also its return point; a packed receiver cannot issue a listening receipt.
+func recovery(view: Dictionary,id: int) -> Dictionary:
+	match c.Domestic.radio_location(view):
+		"living": return {"key":"portable_radio","title":"到客厅电视柜拿收音机"}
+		"packed":
+			var items=preload("res://scripts/campaign/physical_items.gd")
+			for member in view.get("physical_items",{}).get("members",{}):
+				if int(member)!=id and int(items.owned(view,int(member)).get("radio",0))>0:
+					return {"key":"pipe","title":"收音机在队友手里，请他放回蓝牌处"}
+			var reason=items.custody_hint(view,id,"radio","收音机")
+			if not reason.is_empty(): return {"key":"pipe","title":reason}
+			if int(items.owned(view,id).get("radio",0))==0:
+				return {"key":"pipe","title":"等携带者把收音机放回蓝牌处"}
+			var p=c.game.players.get(id)
+			var ready=is_instance_valid(p) and p.inventory.equipped=="radio"
+			return {"key":"pipe","title":"对准蓝牌按 E 放回收音机" if ready else "从背包拿出收音机，放回蓝牌处"}
+	if not powered(view): return {"key":"five_lower_stock","title":"左键开储备箱，点收音机装电池"}
+	return {}
+
+func listening_goal(f: Dictionary) -> String:
+	var goal=w.Rules.refuge_goal(f)
+	# Recorded evidence needs the handset; waiting for the live programme
+	# does not. Never make a flat phone a reason to open the hatch.
+	return "radio" if goal=="archive" and c.phone_power.level()<=0 else goal
+
+func next_step() -> Dictionary:
+	var f=c.public.five_day
+	if f.event!="D5-05" or w.Rules.platform_sealed(f): return {}
+	var goal=listening_goal(f)
+	if goal=="back": return w.false_platform.return_step()
+	if goal not in ["radio","correction","wait"] or f.done.has("correction"): return {}
+	var missing=recovery(c.public,c.game.local_player.peer_id)
+	if not missing.is_empty(): return missing
+	if not f.correction_published and c.phone_power.level()<=0 and not f.done.has("archive"):
+		return {"key":"pipe","title":"手机没电，守在蓝牌收音机旁等通告"}
+	return {}
 
 func nearby(id: int,key: String) -> bool:
 	var p=c.game.players.get(id); var target=c.targets.get(key)
@@ -138,7 +186,7 @@ func guard(task: String,id: int) -> String:
 	if task not in LENGTH: return ""
 	if not permitted(id,task): return "请走到设备前，检查电量和频道，再查看广播记录。"
 	var f=c.model.data.five_day
-	if task=="wire" and float(f.wire_finished_at)<0: return "墙上的扩音器还在播报。离开后广播不会暂停。"
+	if task=="wire" and float(f.wire_finished_at)<0: return "红牌喇叭还在播报。离开后广播不会暂停。"
 	if float(receipt(id).get(task,0))<length(task)-.05: return "请听完通知，或在设备记录中补看遗漏的部分。"
 	var correction_duration=Film.Media.duration("correction") if Film.Media.matches(f.codes) else 30.0
 	if task=="correction" and Film.correction_offset(f)<correction_duration: return "正式更正仍在播出，请听完再确认。"
@@ -204,17 +252,22 @@ func input(event: InputEvent) -> bool:
 	if (code==KEY_R or (evening=="D5-07" and code==KEY_E)) and c.aim()=="pipe" and ringing(c.public):
 		open("splice"); return true
 	if evening!="D5-05" or code==KEY_R: return false
-	if c.aim()=="five_wired_speaker": open("archive" if code==MOUSE_BUTTON_LEFT else "wire"); return true
+	if c.aim()=="five_wired_speaker":
+		open("archive" if code==MOUSE_BUTTON_LEFT else "wire"); return true
 	if c.aim()=="pipe":
 		var f=c.public.five_day
-		if code==MOUSE_BUTTON_LEFT and (f.correction_published or not powered(c.public) or not Band.can_wait(f)): return true
+		if not powered(c.public): return true
+		if code==MOUSE_BUTTON_LEFT and (f.correction_published or not Band.can_wait(f)): return true
 		open("correction" if f.correction_published else "radio")
-		if code==MOUSE_BUTTON_LEFT and powered(c.public) and Band.can_wait(f) and is_instance_valid(band):
+		if code==MOUSE_BUTTON_LEFT and is_instance_valid(band):
 			band.toggle_watch()
 		return true
 	return false
 
 func open(kind: String):
+	if kind=="archive" and c.phone_power.level()<=0:
+		c.message("手机没电，白天的录音暂时打不开。可以在蓝牌收音机旁等通知。")
+		return
 	if kind=="splice":
 		if not ringing(c.public): return
 		c.request("five_refuge_radio","stop","")
@@ -226,7 +279,7 @@ func content(kind: String,view: Dictionary) -> String:
 	var codes=view.five_day.codes
 	match kind:
 		"dawn": return "清晨撤离广播\n\n"+Film.text("dawn",codes)
-		"wire": return "墙上扩音器 · "+Film.wire_time(codes)+"提前通知\n来源：楼内有线扩音线路\n\n"+Film.text("wire",codes)
+		"wire": return "红牌有线喇叭 · "+Film.wire_time(codes)+"提前通知\n来源：楼内有线扩音线路\n\n"+Film.text("wire",codes)
 		"archive": return "手机留存 · 白天通告 "+str(codes.notice)+"\n\n"+Film.card(codes)+"\n\n"+Film.format_text(str(Film.data().shots[10].narration),codes)+"\n\n"+Film.format_text(str(Film.data().shots[11].narration),codes)
 		"radio": return "独立电池收音机 · 正式频道 "+str(codes.frequency)+"\n报时 "+Film.wire_time(codes)+" · 值守记录\n\n撤离尚未启动，请保持联络，继续待命。"
 		"correction": return "独立电池收音机 · 正式频道 "+str(codes.frequency)+"\n报时 "+Film.correction_time(codes)+"。通告编号 "+str(codes.update)+"\n\n"+Film.text("correction",codes)

@@ -98,11 +98,11 @@ static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
 			if facts.has("five_correction") and not active and "D1-02" in history and facts.has("five_aunt_sms"):
 				var stamps=Minutes.stamps(f)
 				if not stamps.is_empty():
-					return pair("又是两分钟",["第一天 · 本机和最后一条短信",stamps.front()+"     /     "+stamps.back()],["今夜 · 墙上喇叭和正式更正",Film.wire_time(codes)+"     /     "+Film.correction_time(codes)],"那天，我以为是自己的表慢了。","D1-02")
+					return pair("又是两分钟",["第一天 · 本机和最后一条短信",stamps.front()+"     /     "+stamps.back()],["今夜 · 有线喇叭和正式更正",Film.wire_time(codes)+"     /     "+Film.correction_time(codes)],"那天，我以为是自己的表慢了。","D1-02")
 			if facts.has("five_radio_standby"):
-				return pair("两种声音",["墙上的喇叭","免检上车，关闭其他通信设备。"],["电池收音机 · 正式频道","原地待命。"],"要是我听话关了它呢？","D5-01")
+				return pair("两种声音",["红牌有线喇叭","免检上车，关闭其他通信设备。"],["电池收音机 · 正式频道","原地待命。"],"要是我听话关了它呢？","D5-01")
 			if (d.has("archive") or not active) and facts.has("five_tv_baseline"):
-				return pair("哪一条作准",["白天 · 电视","先核验，保持通信。"],["墙上的喇叭","免检，关闭其他通信设备。"],"总得留一个声音，听听它怎么说。","D5-01")
+				return pair("哪一条作准",["白天 · 电视","先核验，保持通信。"],["红牌有线喇叭","免检，关闭其他通信设备。"],"总得留一个声音，听听它怎么说。","D5-01")
 		"D5-06":
 			if facts.has("five_blueprint") and "D5-02" in history:
 				var held=b.get("extra_bar",false)

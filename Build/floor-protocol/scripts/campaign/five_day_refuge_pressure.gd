@@ -393,8 +393,12 @@ func next_step() -> Dictionary:
 	var assault=breach.view()
 	if not assault.is_empty():
 		if assault.has("grace"):
-			var message="装横杆或关门" if w.underground.brace.available(f) or f.world.get("hatch_brace",{}).get("mode","")=="carried" else "关上内门"
-			return {"key":"bath_door","title":message+"  ·  %d 秒后自动关门"%ceili(assault.grace)}
+			var spare=f.world.get("hatch_brace",{})
+			var timer=" · %d 秒后自动关门"%ceili(assault.grace)
+			if spare.get("mode","")=="carried" and spare.holder==c.game.local_player.peer_id and int(f.world.reserve.goods.get("parts",0))>=2:
+				return {"key":w.physical_key("hatch"),"title":"按住 E 装黄环杆"+timer}
+			var message="取黄环杆或关门" if w.underground.brace.available(f) else "等同伴装杆或关门" if spare.get("mode","")=="carried" else "关上内门"
+			return {"key":"bath_door","title":message+timer}
 		return {"key":"","title":"抵住内门或撤到活地板"}
 	if not f.done.has("delay"):
 		for key in DOORS:
@@ -424,15 +428,27 @@ func next_step() -> Dictionary:
 		if choices.is_empty(): return {"key":"pantry","title":"检查监控供电"}
 		var instruction="Tab 看门前或侧院，等人走远" if choices.size()>1 else "Tab 看%s监控，等人走远"%("侧院" if choices.front()=="yard" else "门前")
 		return {"key":"","title":instruction,"phone":"monitor","channel":choices.front()}
-	if not f.done.has("cache"): return {"key":"five_lower_stock","title":"到一楼卫生间，把东西装箱"}
+	var player=c.game.local_player
+	if not f.done.has("cache"):
+		if c.Domestic.radio_location(c.public)=="living": return w.refuge_radio.recovery(c.public,player.peer_id)
+		var gap=w.preparation.reserve.first_gap(c.public,player.peer_id)
+		return {"key":"five_lower_stock","title":"到洗衣机旁封好储备箱" if gap.is_empty() else "一楼储备箱 · "+gap}
+	var opened=c.public.flags.get("bath_door_open",false)
+	if not c.Layout.in_bathroom(c,player.global_position):
+		return {"key":"bath_door","title":"进一楼卫生间" if opened else "打开内门，进一楼卫生间"}
 	var bar=f.world.get("hatch_brace",{})
-	if bar.get("mode","")=="carried" and bar.holder==c.game.local_player.peer_id:
-		return {"key":w.physical_key("hatch"),"title":"加固活地板，或直接关门"}
-	var title="进一楼卫生间，关上内门"
-	if c.Layout.in_bathroom(c,c.game.local_player.global_position):
-		title="关上内门" if c.public.flags.get("bath_door_open",false) else "等队友进来"
-		if w.underground.brace.available(f): title+="  ·  可取备用横杆"
-	return {"key":"bath_door","title":title}
+	if opened and bar.get("mode","")=="carried" and bar.holder==player.peer_id and int(f.world.reserve.goods.get("parts",0))>=2:
+		return {"key":w.physical_key("hatch"),"title":"对准活地板按住 E 装黄环杆"}
+	for ally in c.game.players.values():
+		if ally.downed: return {"key":"bath_door","title":"先扶起倒地的同伴"}
+		if ally.hidden: return {"key":"bath","title":"等同伴离开藏身处，到卫生间集合"}
+		if ally.traversing or not c.Layout.in_bathroom(c,ally.global_position):
+			return {"key":"bath_door","title":"等同伴进屋再关门" if opened else "打开内门，让同伴进来"}
+	if not opened:
+		# The breach owns the closed leaf. Never lead a solo player back
+		# to the handle to let an imaginary teammate in.
+		return {"key":"bath","title":"留在屋里，听门外的动静"}
+	return {"key":"bath_door","title":"关上内门，或先取箱旁的黄环杆" if w.underground.brace.available(f) else "关上卫生间内门"}
 
 func restore():
 	breach.restore()

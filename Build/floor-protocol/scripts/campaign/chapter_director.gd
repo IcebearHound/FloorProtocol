@@ -972,6 +972,10 @@ func refresh_objective_hud(delta: float=0.0):
 			var hold=public.five_day.get("holds",{}).get(focus,{})
 			var working=not hold.is_empty() and not hold.get("released",false) and int(hold.get("actor",0))==game.multiplayer.get_unique_id()
 			var retrieving=is_instance_valid(phone_power) and not phone_power.needed_dock().is_empty()
+			if public.five_day.event=="D5-05" and is_instance_valid(game.local_player):
+				# If the archive is unavailable or the receiver has been moved,
+				# the usable alternative takes precedence over its puzzle clue.
+				retrieving=retrieving or not five_day.refuge_radio.next_step().is_empty()
 			var witness=0
 			if public.five_day.event=="D1-02" and public.five_day.done.has("threshold"):
 				witness=int(public.five_day.get("world",{}).get("invitation",{}).get("observer",0))
@@ -2995,6 +2999,9 @@ func direct_goal() -> String:
 			if not step.is_empty(): return step.title
 		if public.five_day.event=="D5-06" and is_instance_valid(game.local_player):
 			return five_day.hatch_struggle.goal()
+		if public.five_day.event=="D5-05" and is_instance_valid(game.local_player):
+			var step=five_day.refuge_radio.next_step()
+			if not step.is_empty(): return step.title
 		if public.five_day.event=="D5-04" and is_instance_valid(game.local_player):
 			var step=five_day.refuge.next_step()
 			if not step.is_empty(): return step.title

@@ -68,7 +68,7 @@ func destination() -> String:
 		var mount=c.five_day.preparation.surveillance.socket()
 		if not mount.is_empty(): return mount
 	if not c.Layout.active(c): return key
-	if key in ["pipe","bath","bath_door"] and c.public.get("five_day",{}).get("event","") in ["D5-04","D5-05","D5-06","D5-07","E-01"]: return key # one shared refuge in A02
+	if key in ["pipe","bath","bath_door","portable_radio"] and c.public.get("five_day",{}).get("event","") in ["D5-04","D5-05","D5-06","D5-07","E-01"]: return key # one shared refuge in A02
 	var house=c.Layout.assignment(c,c.game.multiplayer.get_unique_id()).house
 	if key=="bed":
 		var room=int(c.Layout.assignment(c,c.game.multiplayer.get_unique_id()).slot)%3
@@ -160,6 +160,9 @@ func unscoped_destination() -> String:
 			var step_now=fifth_day_step()
 			if not step_now.is_empty(): return step_now.key
 		if c.public.five_day.event=="D5-05":
+			if is_instance_valid(c.game.local_player):
+				var receiver_step=c.five_day.refuge_radio.next_step()
+				if not receiver_step.is_empty(): return receiver_step.key
 			var story=c.public.five_day
 			var job=c.State.FiveDay.find_task(c.public,c.State.FiveDay.refuge_goal(story))
 			return c.five_day.physical_key(c.State.FiveDay.guide_station(story,job))
@@ -216,6 +219,8 @@ func missing_item(key: String) -> Dictionary:
 	if not is_instance_valid(player): return {}
 	var gear=preload("res://scripts/campaign/physical_items.gd")
 	var event=c.public.get("five_day",{}).get("event","")
+	if key=="pipe" and event in ["D5-05","D5-07","E-01"] and c.Domestic.radio_location(c.public)=="packed":
+		return gear.loose(c.public,player.peer_id,"radio",player.global_position)
 	if key=="five_fixed_alarm" and c.State.FiveDay.Work.alarm_empty(c.public.get("five_day",{})):
 		return gear.loose(c.public,player.peer_id,"battery",player.global_position)
 	if event=="D4-02" and c.Layout.base_key(key) in ["bed","spider_dock"] and c.public.spiderbot.get("inventory_holder","")=="ground":

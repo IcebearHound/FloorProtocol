@@ -90,7 +90,7 @@ static func play(q) -> bool:
 	var c=q.c; var radio=c.five_day.refuge_radio
 	var f=c.model.data.five_day; var start=c.model.data.total_time; var when=f.wire_finished_at
 	if not q.check(f.done.has_all(["radio","archive","wire"]) and Band.open_line(f) and Band.parts(f)==0,"all broadcasts reviewed before trial, hatch and update still undecided"): return false
-	if not q.check(c.handbook.destination()=="pipe" and c.handbook.navigation_destination().title=="电池收音机","waiting marker leads to receiver instead of the hatch release"): return false
+	if not q.check(c.handbook.destination()=="pipe" and c.handbook.navigation_destination().title=="蓝牌 · 电池收音机","waiting marker leads to receiver instead of the hatch release"): return false
 	if not await show(q): return false
 	var band=radio.band
 	c.request("five_refuge_radio","pulse","radio:watch")

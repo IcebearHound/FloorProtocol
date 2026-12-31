@@ -111,10 +111,21 @@ func check_briefs():
 	check("待命" not in Brief.story(f)[1],"an unheard radio cannot contradict the wire")
 	f.done.radio=true
 	check("待命" in Brief.story(f)[1],"both reports explain the choice after listening")
+	f.done.archive=true
+	check("待命" in Brief.story(f)[1] and "红牌" in Brief.story(f)[1] and "？" not in Brief.story(f)[1],"both comparisons retire the already answered archive question")
 	f.branches.broadcast_choice="descend"
 	check("没有接应" not in Brief.story(f)[1],"no station verdict before observation")
 	f.done.inspect=true
 	check("没有接应" in Brief.story(f)[1],"observed empty track explains the retreat")
+	f=view("D5-06").five_day
+	f.done.press=true
+	check("踏片" in Brief.story(f)[1] and "手臂" not in Brief.story(f)[1],"stabilising a corner does not predict a bite")
+	f.done.bar=true
+	check("销座" in Brief.story(f)[1] and "手臂" not in Brief.story(f)[1],"the removed red bar leads to its seat")
+	f=view("D5-07").five_day
+	f.done.record=true
+	f.world.preparation={"backup_seconds":0}
+	check("监控没电" in Brief.story(f)[1],"a depleted monitor is not offered as a working light source")
 
 func leaving_laundry(chapter,owner: String):
 	var state=State.new(); state.begin(261025)

@@ -114,4 +114,11 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(c.panel.visible and c.modal_key=="five_medical_card","bench shows the actual signed injury record"): return false
 		await capture_endpoint("record-signed")
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
+		var receiver=c.five_day.refuge_radio
+		if receiver.ringing(c.public):
+			await aim(c.targets.pipe)
+			if not check(c.aim()=="pipe" and "接夏禾" in c.five_day.hint("pipe") and Items.legacy_action(c,"pipe").is_empty(),"incoming call owns the actual blue plate"): return false
+			key(KEY_E); key(KEY_E,false); await step(4)
+			if not check(c.modal_key=="five_refuge_radio" and receiver.page=="splice" and receiver.powered(c.public) and Items.owned(c.public,p.peer_id).get("radio",0)==0,"E answers once and leaves the physical set on its shelf"): return false
+			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
 	return true

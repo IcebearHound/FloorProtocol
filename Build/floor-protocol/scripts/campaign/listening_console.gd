@@ -309,7 +309,7 @@ func refresh(view: Dictionary):
 			indicator="有线原文 · 电台有新消息"
 			caption=script_text.text
 		else:
-			indicator="收音机有新消息"; caption="到电池收音机旁核对新通告。"
+			indicator="收音机有新消息"; caption="到蓝牌收音机旁核对新通告。"
 	if caption!=current_caption:
 		subtitle.text=caption; current_caption=caption
 	var saved=checked>=duration-.05

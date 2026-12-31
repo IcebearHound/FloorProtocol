@@ -256,7 +256,10 @@ func guard() -> String:
 		if not c.model.data.five_day.items.get(key,false) or not s.gear.get(key,false): return "请把"+str(GEAR[key])+"存入一楼卫生间储物处。"
 	var minimum=needs.parts
 	if int(s.goods.get("parts",0))<minimum: return "一楼储备还差 %d 组维修材料。按左键打开储备箱。"%(minimum-int(s.goods.get("parts",0)))
-	if c.Domestic.radio_location(c.model.data)!="bathroom" or not s.radio_cell: return "把客厅的收音机带到一楼卫生间。对准储备箱按 E 放下收音机并装电池。"
+	match c.Domestic.radio_location(c.model.data):
+		"living": return "收音机还在客厅电视柜上。把它带到一楼卫生间的储备箱旁。"
+		"packed": return "请携带者拿出收音机，对准储备箱按 E 放回。"
+	if not s.radio_cell: return "左键打开储备箱，点收音机装一节电池。"
 	if c.model.data.five_day.event=="D5-04":
 		for key in EVAC_GEAR:
 			if not c.model.data.five_day.items.get(key,false) or not s.gear.get(key,false): return "请把"+str(EVAC_GEAR[key])+"放进一楼卫生间的储物处。"
@@ -280,7 +283,7 @@ func hint() -> String:
 	var options="[ 左键 ] 打开储备箱"
 	if equipped>0:
 		if hand in GOODS: return "[ E ] 存入"+GOODS[hand]+" × %d    "%equipped+options
-		if hand=="radio": return "[ E ] 放置收音机并装电池    "+options
+		if hand=="radio": return ("[ E ] 放回收音机" if c.public.five_day.world.reserve.radio_cell else "[ E ] 放置收音机并装电池")+"    "+options
 		if gear=="portable_power" and needs_connection(c.public.five_day): return options+" · 请去厨房接入备用线路"
 		if gear in gear_names(c.public): return "[ E ] 存入"+gear_names(c.public)[gear]+"    "+options
 	var task=w.interaction.primary("five_lower_stock")

@@ -6,6 +6,8 @@ func route():
 		if strip.visible: break
 		await step()
 	if not check(strip.visible and strip.kind=="wire" and not strip.words.text.is_empty(),"actual opening syllable is accompanied by the line receiver"): return
+	var shelf=c.five_day.medical_care.fittings
+	if not check(c.handbook.destination()=="five_wired_speaker" and "红牌" in c.handbook.navigation_destination().title and shelf.line_lamp.visible and shelf.line_lamp.light_energy>shelf.radio_lamp.light_energy,"the loudspeaker, not the independent receiver, leads the first syllable"): return
 	await capture_endpoint("line-in")
 	if OS.get_environment("FLOOR_PROTOCOL_SIDEBAND")=="late":
 		await no_comparison()
@@ -21,7 +23,9 @@ func no_comparison():
 		await step()
 	var f=c.public.five_day
 	if not check(f.correction_published and not f.done.has("archive") and not f.branches.has("broadcast_choice"),"no comparison or choice was fabricated at airtime"): return
-	if not check(c.handbook.destination()=="pipe","the receiver replaces the unreviewed archive"): return
+	if not check(c.handbook.destination()=="pipe" and "蓝牌" in c.handbook.navigation_destination().title,"the receiver replaces the unreviewed archive"): return
+	var shelf=c.five_day.medical_care.fittings
+	if not check(shelf.radio_lamp.visible and shelf.radio_lamp.light_energy>shelf.line_lamp.light_energy,"the correction relights the independent set even without a comparison"): return
 	if not await refuge_device("correction"): return
 	if not check(c.public.five_day.event=="D5-06" and c.public.five_day.branches.get("broadcast_choice")=="wait","the crew stayed by the receiver without touching the hatch"): return
 	await boundary_checkpoint("D5-06")

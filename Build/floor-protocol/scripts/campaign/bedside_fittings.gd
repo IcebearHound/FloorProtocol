@@ -209,15 +209,18 @@ func sync(care,f: Dictionary,s: Dictionary):
 			for hit in plate_hits:
 				hit.global_transform=Transform3D(Basis.IDENTITY,plate_hits[hit])
 				hit.disabled=false
+		var radio=care.w.refuge_radio
+		var goal=radio.listening_goal(f) if listening else ""
+		var calling=(listening or nursing) and radio.ringing(care.c.public)
+		var wire=goal in ["wire","archive"]
 		line_lamp.visible=listening
-		var calling=(listening or nursing) and care.w.refuge_radio.ringing(care.c.public)
-		radio_lamp.visible=calling or morning and not f.done.has("radio") or listening and care.w.refuge_radio.powered(care.c.public)
+		line_lamp.light_energy=.22 if wire and not calling else .035
+		radio_lamp.visible=calling or ((listening or (morning and not f.done.has("radio"))) and radio.powered(care.c.public))
 		radio_lamp.light_color=Color("ff663c") if calling else Color("83bbff")
-		if listening: line_lamp.light_energy=.06 if f.done.has("wire") else .21
 		if calling:
 			var phase=fmod(float(f.elapsed),2.8)
 			radio_lamp.light_energy=.043+.33*exp(-pow((phase-.37)*9.,2.))+.33*exp(-pow((phase-.71)*9.,2.))
-		else: radio_lamp.light_energy=.20 if morning or f.done.has("wire") else .035
+		else: radio_lamp.light_energy=.22 if morning or goal in ["radio","wait","correction"] else .035
 		var priority=s.get("priority","") if nursing or morning else ""
 		lever.rotation.y=.72 if priority=="camera" else -.72 if priority=="light" else 0.
 		switch_light.emission=Color("80c7ff") if priority=="camera" else GOLD

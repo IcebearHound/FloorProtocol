@@ -5,6 +5,24 @@ const Tape=Rules.Tape
 var failures=[]
 var checks=0
 
+class RadioWorld extends RefCounted:
+	var refuge_radio=preload("res://scripts/campaign/five_day_refuge_radio.gd").new()
+	func enabled() -> bool: return true
+
+func receiver_priority(data: Dictionary,active: bool):
+	var items=preload("res://scripts/campaign/physical_items.gd")
+	var world=RadioWorld.new()
+	var view=data.duplicate(true)
+	view.stage="home"; view.flags.radio_location="bathroom"
+	view.five_day.world.reserve={"radio_cell":true}
+	var context={"public":view,"five_day":world,"Layout":preload("res://scripts/campaign/neighborhood_layout.gd"),"Domestic":preload("res://scripts/campaign/domestic.gd")}
+	world.refuge_radio.c={"Domestic":context.Domestic}
+	verify(world.refuge_radio.ringing(view)==active,"call status uses the live lead and the actual cell")
+	var expected=[] if active or view.five_day.event=="D5-05" else ["radio","pack"]
+	verify(items.legacy_action(context,"pipe")==expected,"household packing yields to the real call in "+view.five_day.event)
+	view.flags.radio_location="packed"
+	verify(not world.refuge_radio.ringing(view) and items.legacy_action(context,"pipe")==["radio","place"],"a moved radio can only be placed, not answered remotely")
+
 func verify(ok: bool,label: String):
 	checks+=1
 	if not ok: failures.append(label); push_error(label)
@@ -63,6 +81,7 @@ func wiring():
 			f.done.record=true
 		var old=f.get("night_line",{}).duplicate()
 		verify(Tape.at_receiver(m.data),"independent fifth-day lead "+when)
+		receiver_priority(m.data,true)
 		verify(not Tape.link(m,"canvas",Tape.channel(f,"canvas")).is_empty(),"cannot fabricate a hospital call")
 		verify(not Tape.link(m,"carrier",other).is_empty() and Tape.bridges(f).is_empty(),"a wrong circuit is reversible")
 		for lead in ["parcel","waybill"]:
@@ -70,6 +89,7 @@ func wiring():
 			verify(Tape.link(m,lead,take).is_empty() and not Tape.link(m,lead,take).is_empty(),"first patch wins "+lead)
 		verify(not Tape.rescued(f) and Tape.link(m,"carrier",source).is_empty(),"empty channel closes the circuit")
 		verify(Tape.rescued(f) and m.has_fact("line_brake") and old==f.get("night_line",{}),"sealed archive unmodified")
+		receiver_priority(m.data,false)
 		verify(Radio.valid(f.world.refuge_radio),"valid wire book")
 		var forged=f.world.refuge_radio.duplicate(true); forged.links["outside"]="A"
 		verify(not Radio.valid(forged),"invalid patch refused")
