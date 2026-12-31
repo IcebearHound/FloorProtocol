@@ -86,7 +86,7 @@ static func act(s,action: String,value: String,who: Dictionary) -> String:
 			s.data.civic_jobs[value]={"step":0,"paid":false,"accepted_day":s.data.day}; return Voice.offer(j)
 		if job.paid: return Voice.CIVIC[value].repeat
 		if job.step<2: return Voice.CIVIC[value].pending+"\n[下一步] "+label(s.data,value)
-		s.Jobs.pay(s.data,job,j,s.wallet_actor)
+		if not s.Jobs.pay(s,job,j): return s.Jobs.PAY_PENDING
 		s.fact("civic_"+value,j.speaker+" / "+j.title,"已交接，支付 ¥%s 和%s ×1。"%[j.reward,preload("res://scripts/campaign/item_catalog.gd").title(j.item)])
 		return Voice.receipt(Voice.CIVIC[value].done,j,preload("res://scripts/campaign/item_catalog.gd").title(j.item))
 	var parsed=parse_target(value)

@@ -247,6 +247,15 @@ func guest_receipt(legacy: bool):
 		work.station=jobs.target(key,step)
 		model.act("job_work" if legacy else "civic_work",work.station,work)
 	model.end_wallet()
+	var account=Cash.ensure(d,guest)
+	var fact=("job_" if legacy else "civic_")+key
+	account.cents=Cash.MAX_CENTS-spec.reward*100+1
+	model.begin_wallet(guest)
+	var refused=model.act(visit,key,collector)
+	model.end_wallet()
+	expect("钱包" in refused and not jobs.state(d,key).paid and not model.has_fact(fact),"one cent short of room keeps the receipt open: "+key)
+	expect(account.ledger.is_empty() and d.supplies[spec.item]==team and Shift.owned(d,7).get(spec.item,0)==mine,"no partial reward or personal item on refusal: "+key)
+	account.cents=before
 	model.begin_wallet(guest)
 	model.act(visit,key,collector)
 	var first=model.public_view() # First save, before any end-of-action reconciliation.

@@ -98,6 +98,14 @@ func walk():
 	ok(count(s,1)==0 and Archive.follow(s.data,1)==Archive.KEEP and Archive.state(s.data).step==2,"delivery, not a second carry")
 	var before=int(s.data.funds)
 	var meds=int(s.data.supplies.get("medicine",0))
+	var guest=State.Accounts.ensure(s.data,g)
+	guest.serial=State.Accounts.MAX_SERIAL
+	s.begin_wallet(g)
+	var pending=visit(s,7)
+	s.end_wallet()
+	ok("钱包" in pending and not Archive.state(s.data).paid and not s.has_fact("civic_abandoned") and guest.ledger.is_empty(),"unpostable keeper fee leaves the claim open")
+	ok(Archive.follow(s.data,7)==Archive.KEEP and s.data.supplies.get("medicine",0)==meds and count(s,1)+count(s,7)==0,"no early medicine or second box on a deferred receipt")
+	guest.serial=0
 	var fee=visit(s,7)
 	ok(fee.contains("¥120（含社区补贴 ¥112）") and not voice.lookup(keeper,fee).is_empty(),"fee plays the original voice")
 	ok(Archive.follow(s.data,1)==Archive.ROOM,"can collect before checking the second case")

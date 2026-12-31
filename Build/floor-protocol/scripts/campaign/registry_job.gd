@@ -64,7 +64,7 @@ static func act(s,action: String,value: String,who: Dictionary,spec: Dictionary)
 			return preload("res://scripts/campaign/narrative_voice.gd").offer(spec)
 		if job.paid: return final_line(data)
 		if job.step<2: return direction(data,actor)
-		s.Jobs.pay(data,job,spec,token)
+		if not s.Jobs.pay(s,job,spec,token): return s.Jobs.PAY_PENDING
 		s.fact("civic_"+NAME,spec.speaker+" / "+spec.title,"送回了 07 号底片箱。蜡封完好。交接款 ¥%d，恢复药一份。"%spec.reward)
 		var voice=preload("res://scripts/campaign/narrative_voice.gd")
 		return voice.receipt(voice.CIVIC[NAME].done,spec,"恢复药")
