@@ -1230,7 +1230,7 @@ func _unhandled_input(event):
 			local_player.stationary_monitor=local_player.monitor
 			if is_instance_valid(campaign) and campaign.enabled: campaign.phone_facility.enter_station()
 			sound.ui("open" if local_player.monitor else "close")
-		elif key=="exit" and state.get("campaign_mode",false) and director.lift_step(local_player)=="equip" and _near(local_player,key):
+		elif key=="exit" and director.lift_step(local_player)=="equip" and _near(local_player,key):
 			request_action("inventory_equip","case")
 		elif key=="rescue" and field_devices.available():
 			world.terminals.rescue.inquire(self)

@@ -128,17 +128,22 @@ static func aim(h,key: String):
 		if not reader.showing_receipt(s.elapsed) and reader.can_inquire(g):
 			Prompt.aim(h.canvas,"E","查验本人身份")
 		return
-	if key=="exit" and not s.get("campaign_mode",false): return
-	if key=="exit" and s.get("campaign_mode",false):
+	if key=="exit":
 		var step=g.director.lift_step(g.local_player)
-		if step in ["equip","file","call"] and not g._near(g.local_player,key):
+		if step in ["equip","file","call","depart"] and not g._near(g.local_player,key):
 			stamp(h,"靠近读卡器",DIM)
 			return
 		match step:
 			"equip": Prompt.aim(h.canvas,"E","按住交档")
 			"lost": stamp(h,"档案遗落",GOLD)
 			"escort": stamp(h,"等持档人交接",DIM)
-		# Power, clearance and countdown are on the actual reader.
+		# Only the campaign has a working display beside the slot.
+		if not s.get("campaign_mode",false):
+			match step:
+				"off": stamp(h,"先恢复主配电",DIM)
+				"orders": stamp(h,"查看值班簿，完成剩余工作",DIM)
+				"wait": stamp(h,"电梯上行中 · 还需 %d 秒"%ceili(s.elevator_ready_at-s.elapsed),DIM)
+				"gather": stamp(h,"还有 %d 人未到电梯"%g.director.outside_lift(),DIM)
 		return
 	if key=="security": Prompt.aim(h.canvas,"E","接入监控"); return
 	var title=str(g.world.targets[key].title).replace(" · 按住 E "," · ").replace(" · 长按 E "," · ").replace(" · E "," · ")

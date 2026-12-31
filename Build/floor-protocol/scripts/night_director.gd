@@ -363,16 +363,22 @@ func filing_time() -> float:
 func on_hold(p,key: String,delta: float) -> bool:
 	var s=game.state
 	if key not in ["archive","dossier","exit"]: return false
-	if (key=="archive" and s.archive_done) or (key=="exit" and s.get("campaign_mode",false) and lift_step(p) not in ["file","call"]):
+	if (key=="archive" and s.archive_done) or (key=="dossier" and not s.case_ground):
 		p.hold_progress=0
 		return true
 	# The motor needs continuous contact, not just an aim check at the
 	# last tick. A pivot or occlusion returns the binder to the carrier.
-	if key=="exit" and s.get("campaign_mode",false):
-		if p.monitor or p.inventory.bag_open or p.inventory.busy(p) or (p.local and p.turn_phase<1.) or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.exit.area):
+	var step=lift_step(p) if key=="exit" else ""
+	if key=="exit":
+		# Don't bank a departure while the car is moving or a teammate
+		# is still outside. Only the standalone shift has a final press.
+		if step not in ["file","call","depart"] or p.monitor or p.inventory.bag_open or p.inventory.busy(p) or (p.local and p.turn_phase<1.):
 			p.hold_progress=0.
 			return true
-		if preload("res://scripts/campaign/safe07_underprint.gd").hold_departure(game,p):
+		if step!="depart" and not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.exit.area):
+			p.hold_progress=0.
+			return true
+		if s.get("campaign_mode",false) and preload("res://scripts/campaign/safe07_underprint.gd").hold_departure(game,p):
 			p.hold_progress=0.
 			return true
 	p.hold_progress+=delta
@@ -401,14 +407,8 @@ func on_hold(p,key: String,delta: float) -> bool:
 		game.campaign.introduce_items(p.peer_id,[{"key":"case","flow":"take"}])
 	elif key=="exit" and p.hold_progress>=filing_time():
 		p.hold_progress=0
-		if not game.objectives_done():
-			game.notify_player(p.peer_id,"尚有交接或检修工单未完成。R 查阅值班簿。",5)
-			return true
 		if not s.case_delivered:
-			var carrier=game.players.get(s.case_carrier)
-			if carrier!=p or p.inventory.equipped!="case" or p.inventory.busy(p) or p.inventory.bag_open or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.get("exit",{}).get("area")):
-				game.notify_player(p.peer_id,"档案尚未送抵电梯："+case_status(),5)
-				return true
+			if game.players.get(s.case_carrier)!=p: return true
 			s.case_delivered=true
 			if p.inventory.equipped=="case": p.inventory.equipped="none"
 			s.case_carrier=0
@@ -421,12 +421,7 @@ func on_hold(p,key: String,delta: float) -> bool:
 			if not s.get("campaign_mode",false): game.broadcast("电梯将在 18 秒后抵达。档案已安全入柜；接回队友，准备最终核验。",7)
 			cue("电梯回应了呼叫。走廊里的员工也回应了")
 			return true
-		if s.elapsed<s.elevator_ready_at:
-			game.notify_player(p.peer_id,"电梯抵达还需 %s 秒。可离开按钮补给或救援。" % ceili(s.elevator_ready_at-s.elapsed),3)
-			return true
-		var missing=outside_lift()
-		if missing==0: game.finish(true,"档案已入柜，电梯核验通过。夜班交接完成。")
-		else: game.notify_player(p.peer_id,"仍有 %s 名行动中的队友未进入电梯。" % missing,4)
+		if step=="depart": game.finish(true,"档案已入柜，电梯核验通过。夜班交接完成。")
 	return true
 
 func case_status() -> String:

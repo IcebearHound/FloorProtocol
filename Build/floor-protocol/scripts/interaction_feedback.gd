@@ -260,8 +260,7 @@ static func facility(g,key: String) -> Dictionary:
 		if not s.get("power_done",false) or not g.facilities.ready_for(key): status="先完成供电与前置检修"
 	elif key in ["archive","dossier","exit","rescue","charge"]:
 		if key=="exit":
-			if s.get("campaign_mode",false) and not g._near(p,key): return {}
-			if g.director.lift_step(p) not in ["file","call","depart"]: return {}
+			if not g._near(p,key) or g.director.lift_step(p) not in ["file","call","depart"]: return {}
 		if key=="archive" and s.has("double_entry") and not preload("res://scripts/campaign/double_entry.gd").sealed(s): return {}
 		if key=="archive" and s.get("archive_done",false) or key=="dossier" and not s.get("case_ground",false): return {}
 		if key=="rescue" and g.expedition.detained()==0: return {}
@@ -333,7 +332,7 @@ static func facility(g,key: String) -> Dictionary:
 		data.status_text="拧动手轮" if teeth==0 else "已卡住  %d / 4"%teeth
 	elif key=="relay_pump":
 		data.title="合上旁路"; data.status_text="向上推闸"
-	if key=="exit" and s.get("campaign_mode",false):
+	if key=="exit" and not s.elevator_called:
 		data.title="呼叫电梯" if s.case_delivered else "交档并呼梯"
 		if not s.case_delivered and p.inventory.busy(p): return {}
 	if key=="medical_station" and g.guidance.campaign_facility():

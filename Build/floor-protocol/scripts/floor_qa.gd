@@ -421,10 +421,32 @@ func objectives():
 	check(game.objectives_done(),"new_floor_all_objectives_complete")
 	p.hold_progress=0
 	if approach("exit"):
-		s.elapsed+=1.; game.request_action("inventory_equip","case"); s.elapsed+=1.
+		s.elapsed+=1.
+		var ch=game.monitoring.region(game.world.targets.exit.position)
+		check(game.monitoring.tasks(ch).any(func(job):return job.key=="exit" and "交档" in job.detail),"standalone_dispatch_starts_with_the_actual_carrier")
+		s.case_ground=true; s.case_carrier=0
+		check(not game.monitoring.tasks(ch).any(func(job):return job.key=="exit"),"lost_case_withdraws_dispatch_to_reader")
+		s.case_ground=false; s.case_carrier=p.peer_id
+		game.director.on_hold(p,"exit",1.9)
+		check(game.director.lift_step(p)=="equip" and p.hold_progress==0.,"stowed_binder_cannot_precharge_the_reader")
+		var press=InputEventAction.new(); press.action="interact"; press.pressed=true
+		game._unhandled_input(press)
+		check(p.inventory.equipped=="case" and not s.case_delivered,"E_draws_the_carriers_case_at_the_standalone_reader")
+		s.elapsed+=1.
+		game.director.on_hold(p,"exit",1.1)
+		check(p.hold_progress>1. and not s.elevator_called,"partial_handoff_still_in_hand")
+		p.yaw+=PI
+		game.director.on_hold(p,"exit",1.1)
+		check(p.hold_progress==0. and s.case_carrier==p.peer_id and not s.elevator_called,"stale_target_does_not_feed_the_binder_after_turning")
+		approach("exit")
 		game.director.on_hold(p,"exit",2.1); check(s.case_delivered and s.elevator_called,"case_handed_to_real_lift_reader")
+		check(game.monitoring.tasks(ch).any(func(job):return job.key=="exit" and "核验" in job.detail),"filed_binder_changes_dispatch_to_assembly")
+		s.elapsed=s.elevator_ready_at-.1
+		game.director.on_hold(p,"exit",1.95)
 		s.elapsed=s.elevator_ready_at+.1
-		game.director.on_hold(p,"exit",2.1)
+		game.director.on_hold(p,"exit",.1)
+		check(game.phase=="playing" and is_equal_approx(p.hold_progress,.1),"arrival_requires_fresh_verification")
+		game.director.on_hold(p,"exit",2.)
 	check(game.phase=="result" and s.result=="success" and not game.subway.active(),"standalone_shift_ends_at_elevator")
 
 @rpc("any_peer","call_remote","reliable")
