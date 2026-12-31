@@ -460,7 +460,7 @@ func refresh_choices():
 		textbox.facts.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		lens.hint_callback(call)
 		var f=c.public.five_day
-		if not f.get("delivery",{}).get("visit",{}).is_empty():
+		if DoorTalk.parcel_at_eye(f):
 			lens.hint_callback(false)
 			lens.parcel(c.five_day.delivery.optical_props().get("label"))
 		elif f.event=="D1-01":
@@ -527,7 +527,7 @@ func begin(key: String):
 			character_name=str(c.civic_view.SPEAKERS[base]).get_file()
 		else:character_name=c.five_day.speaker(str(c.public.five_day.event))
 		if base=="shop" and c.attended_checkout(): character_name="便利店 · 许店长"
-		if base=="visitor" and not c.public.five_day.get("delivery",{}).get("visit",{}).is_empty(): character_name="快递员 · 预约配送"
+		if base=="visitor" and DoorTalk.parcel_at_eye(c.public.five_day): character_name="快递员 · 预约配送"
 	if not character_name.is_empty(): speaker.text=character_name
 	collect(key,true)
 	var greeting=c.State.Voice.greeting(base,c.public)

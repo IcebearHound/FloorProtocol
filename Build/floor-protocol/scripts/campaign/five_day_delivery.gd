@@ -389,6 +389,8 @@ func request(id: int,value: String,station: String):
 	elif verb in ["ask","examine","reject","admit","callback","door_claim"]:
 		if s.visit.is_empty(): c.send_message(id,"当前没有额外预约来访。"); return
 		var visit=s.visit; var row=order(d,int(visit.order)); var actor=d.five_day.world.actors.get(ACTOR,{})
+		if (verb in ["admit","ask"] or station=="visitor") and not Feedback.Door.parcel_at_eye(d.five_day):
+			c.send_message(id,"门外的来访已经换了。上一单请在手机订单里核对。"); return
 		var retained=not visit.mimic and row.status=="door" and actor.get("phase","") in ["waiting","leaving","left"]
 		if not operating(d) or (visit.event!=d.five_day.event and not retained): c.send_message(id,"剧情与配送时段已更新，请关闭旧面板重新核对订单。"); return
 		if row.status in ["claimed","refunded"] and verb!="callback": c.send_message(id,"该订单已经完成，不能再次领取或退回驿站。"); return
@@ -499,7 +501,7 @@ func panel(key: String) -> bool:
 	if key in [PICKUP,PACKAGE]:
 		if not c.actions.gathering: preload("res://scripts/campaign/waybill_face.gd").new().open(self,key)
 		return true
-	if key!="visitor" or s.visit.is_empty(): return false
+	if key!="visitor" or not Feedback.Door.parcel_at_eye(c.public.five_day): return false
 	if not c.actions.gathering:
 		c.build_peephole()
 		c.paragraph("先跟站里对一下单号。")

@@ -59,6 +59,7 @@ func route():
 			await step(35)
 		else:
 			await exit_dialogue()
+			retained_parcel()
 			await aim(c.targets.home_door)
 			key(KEY_E); key(KEY_E,false); await step(88)
 			if not check(c.model.flag("home_door_open"),"opening after genuine callback"): return
@@ -68,6 +69,23 @@ func route():
 			print("AIM ",c.aim()); await capture_endpoint("ground")
 			key(KEY_E); key(KEY_E,false); await step(10)
 			check(row.status=="claimed","aim at printed slip to take extra package")
+
+func retained_parcel():
+	# Exercise the next morning's actual option collector against a detached
+	# snapshot. Keep the physical D2 claim below as a separate acceptance.
+	var saved=c.public
+	c.public=saved.duplicate(true)
+	var f=c.public.five_day
+	c.public.day=3; f.event="D3-01"; f.done={}; f.branches.erase("donation")
+	f.world.actors[Module.ACTOR].phase="left"
+	f.world.actors.hospital_logistics={"phase":"waiting"}
+	var rows=c.actions.collect("visitor",true)
+	check(rows.any(func(row):return row.value=="D3-01/ask") and not rows.any(func(row):return row.action=="five_delivery"),"a delivered box cannot take over the hospital caller's opening question")
+	f.done.ask=true; f.done.hospital=true
+	rows=c.actions.collect("visitor",true)
+	check(rows.any(func(row):return row.value=="D3-01/decline") and not f.delivery.visit.is_empty(),"after the callback the cloth decision and prior shipment both survive")
+	c.public=saved
+	c.actions.collect("visitor",true)
 
 func at_counter(del,row: Dictionary):
 	c.five_day.commit(); await step(16)

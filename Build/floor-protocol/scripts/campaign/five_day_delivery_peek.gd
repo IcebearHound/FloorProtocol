@@ -36,7 +36,7 @@ func current_task(view: Dictionary) -> String:
 	if v.w.Rules.available(view,v.w.Rules.find_task(view,"label")) and world.get("actors",{}).get("fake_courier",{}).get("phase","")=="waiting": return "D2-01/label"
 	if v.w.Rules.available(view,v.w.Rules.find_task(view,"real_label")) and not f.done.has("real_label") and world.get("delivery_placed",false) and not world.get("delivery_received",false) and world.get("actors",{}).get("real_courier",{}).get("phase","") in ["waiting","leaving","left"]: return "D2-01/real_label"
 	var ledger=f.get("delivery",{}); var extra=ledger.get("visit",{})
-	if not extra.is_empty() and not extra.get("examined",false) and int(view.get("day",5))<5:
+	if not extra.is_empty() and not extra.get("examined",false) and int(view.get("day",5))<5 and preload("res://scripts/campaign/door_conversation.gd").parcel_at_eye(f):
 		var actor=world.get("actors",{}).get("optional_courier",{})
 		for row in ledger.get("orders",[]):
 			if int(row.id)==int(extra.order) and row.status in ["reserved","door"] and not actor.get("chasing",false) and actor.get("phase","") in ["waiting","backing","leaving","left"]: return "extra/"+str(row.id)

@@ -49,9 +49,20 @@ static func unlock(f: Dictionary,key: String,who: Dictionary):
 	elif key=="D2-01/label":
 		f.world.door_topics=TOPICS["D2-01"].duplicate()
 
+# A paid box can stay on the porch overnight. The person who knocked this
+# morning owns the conversation, its lens and the independent phone prompt.
+static func parcel_at_eye(f: Dictionary) -> bool:
+	if OTHER.has(str(f.get("event",""))+"/ask"): return false
+	var ledger=f.get("delivery",{})
+	var visit=ledger.get("visit",{})
+	if visit.is_empty(): return false
+	for row in ledger.get("orders",[]):
+		if int(row.id)==int(visit.order): return row.status in ["reserved","door"]
+	return false
+
 static func available(f: Dictionary) -> Array:
 	if f.get("failed",false) or not f.done.has("ask") or not TOPICS.has(f.event): return []
-	if not f.get("delivery",{}).get("visit",{}).is_empty(): return []
+	if parcel_at_eye(f): return []
 	if f.event=="D2-01" and (not f.done.has("label") or f.branches.has("courier")): return []
 	if f.event=="D4-01" and f.branches.has("visitors"): return []
 	var rows=[]

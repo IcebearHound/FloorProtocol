@@ -88,7 +88,7 @@ func invitation(f: Dictionary,p,eye: Camera3D) -> String:
 	return ""
 
 func through_lens(f: Dictionary,lens) -> String:
-	if not f.get("delivery",{}).get("visit",{}).is_empty() or f.done.has("open"): return ""
+	if preload("res://scripts/campaign/door_conversation.gd").parcel_at_eye(f) or f.done.has("open"): return ""
 	var actors=f.world.get("actors",{})
 	var ticket_visible=is_instance_valid(lens.ticket) and lens.ticket.is_visible_in_tree()
 	match stage:
