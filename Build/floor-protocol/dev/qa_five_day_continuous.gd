@@ -3828,6 +3828,32 @@ func tap_hatch():
 	if float(e.clock)>=float(e.target)*dial.period(e)-.008:
 		key(KEY_SPACE); key(KEY_SPACE,false)
 
+func approach_bedside_mat(label: String) -> bool:
+	if not await acknowledge_items(): return false
+	if not check(not game.ui_block,"can walk: "+label): return false
+	var watch=c.five_day.medical_care.rest
+	if not check(watch.here(p.peer_id) and c.five_day.Rules.refuge_door_locked(c.public,"bath_door"),"start inside the locked bathroom"): return false
+	if not check(is_instance_valid(watch.pad) and watch.pad.visible and is_instance_valid(c.five_day.station_target("bath")),"the blue mat and its target are present"): return false
+	var to=point("bath")
+	var query=NavigationPathQueryParameters3D.new()
+	query.map=c.map.get_node("Navigation").neighborhood_map
+	query.start_position=p.position; query.target_position=to; query.path_search_max_polygons=32768
+	var path=physical_route_path(label,query)
+	if not check(not path.is_empty() and path[-1].distance_to(to)<.65,"navigation: "+label): return false
+	# Both ends are inside the room. Follow any bends on foot, then stop at
+	# the mat's approach, not the locked door caught by walk's .5 m probe.
+	for i in range(1,path.size()-1):
+		if not await walk_line(label+" bend "+str(i),path[i]): return false
+	if not await walk_line(label,to,false,.10): return false
+	if not check(watch.here(p.peer_id) and watch.at_pad(p),"standing on the bathroom side of the blue mat"): return false
+	return check(not c.public.flags.get("bath_door_open",false) and c.five_day.Rules.refuge_door_locked(c.public,"bath_door"),"inner door stayed closed and locked")
+
+func aim_watch_mat() -> bool:
+	await aim(c.five_day.station_target("bath"))
+	var hit=c.aim()
+	if not check(hit=="bath","normal ray selects the watch mat before E: "+hit): return false
+	return check(c.five_day.hint(hit)=="[ E ] 靠墙歇到天亮","the mat offers the solo night watch")
+
 func fifth_day_refuge_route():
 	if c.public.five_day.event=="D5-04":
 		if not c.public.five_day.done.has("delay"):
@@ -3974,7 +4000,7 @@ func fifth_day_refuge_route():
 				if not care.rest.at_pad(p):
 					key(KEY_E); key(KEY_E,false); await step(3)
 					if not check(care.position_work.is_empty() and not care.rest.holding(),"no invisible seat on top of the stock case"): return
-				if not await walk("blue quilt by the inner door",point("bath")): return
+				if not await approach_bedside_mat("blue quilt by the inner door"): return
 				await aim(c.five_day.station_target("bath"))
 				if not check(care.rest.at_pad(p) and c.aim() in ["bath","five_patient"] and "靠墙坐稳" in c.five_day.hint(c.aim()),"the mat itself accepts E without carrying water"): return
 				var floor_y=p.global_position.y
@@ -4011,8 +4037,8 @@ func fifth_day_refuge_route():
 		var watch=c.five_day.medical_care.rest
 		var on_quilt=p.equipment.rest_motion if watch.holding() else null
 		if not on_quilt:
-			if not await walk("bathroom consent to rest after real medical care",point("bath")): return
-			await aim(c.five_day.station_target("bath"))
+			if not await approach_bedside_mat("bathroom consent to rest after real medical care"): return
+			if not await aim_watch_mat(): return
 		key(KEY_E); key(KEY_E,false); await step(65)
 		if on_quilt and not check(watch.holding() and p.equipment.rest_motion==on_quilt and p.camera.global_basis.is_equal_approx(watch.poses[p.peer_id].lens.basis),"E lifts the gaze to the door on the very same seat"): return
 		if not check(watch.state().active and watch.sleeping() and is_equal_approx(p.camera.position.y,1.04),"E starts a seated solo watch"): return
@@ -4044,7 +4070,8 @@ func fifth_day_refuge_route():
 		if "rest" in OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_CHECKPOINTS").split(",",false):
 			var saved_rest=await save_checkpoint("rest")
 			if not check(saved_rest,"requested checkpoint after rising from watch"): return
-		await aim(c.five_day.station_target("bath")); key(KEY_E); key(KEY_E,false); await step(240)
+		if not await aim_watch_mat(): return
+		key(KEY_E); key(KEY_E,false); await step(240)
 		if not check(watch.sleeping() and watch.overlay.visible and not c.crosshair.visible and not c.objective_hud.visible and c.prompt.text.is_empty(),"rest projection replaces the task and interaction prompts"): return
 		var grip=c.door_pivot("bath_door").get_node("ReturnSpring")
 		if not check(threshold.spring==grip and grip.material_overlay==threshold.reflection and grip.held>0. and absf(grip.held-threshold.pressure(threshold.last))<.0004,"the real inside spindle dips against its stop on the shared watch beat"): return
