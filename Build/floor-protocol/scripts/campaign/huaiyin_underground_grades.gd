@@ -17,6 +17,7 @@ const Z=Vector3.AXIS_Z
 const LAP=.0005
 var map: Node3D
 var base: Node3D
+var straight_bore: Mesh
 
 static func apply(world: Node3D):
 	var builder=new()
@@ -45,7 +46,7 @@ func bounds(node: MeshInstance3D) -> AABB:
 # Write both from the same vertices; undo the imported B10 reflection only
 # for physics. Preserve the existing body, layers, surface order, UVs and
 # cut materials. Zero-area remnants at the toes of the old cuts are omitted.
-func fit(node: MeshInstance3D,adjust: Callable):
+func fit(node: MeshInstance3D,adjust: Callable,vault: Array=[]):
 	var pose=Frame.relative(map,node)
 	var inverse=pose.affine_inverse()
 	var collider: CollisionShape3D=node.find_children("*","CollisionShape3D",true,false)[0]
@@ -54,12 +55,18 @@ func fit(node: MeshInstance3D,adjust: Callable):
 	var faces=PackedVector3Array()
 	var mesh=ArrayMesh.new()
 	for surface in node.mesh.get_surface_count():
-		var arrays=node.mesh.surface_get_arrays(surface)
+		var crossing=surface==1 and not vault.is_empty()
+		var arrays=vault if crossing else node.mesh.surface_get_arrays(surface)
 		var vertices: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 		var indices: PackedInt32Array=arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
 		if indices.is_empty(): indices=PackedInt32Array(range(vertices.size()))
 		var support=PackedVector3Array()
 		for i in vertices.size():
+			if crossing:
+				# The shared ridges are already fitted in map space.
+				support.append(local*vertices[i])
+				vertices[i]=inverse*vertices[i]
+				continue
 			var point=pose*vertices[i]
 			vertices[i]=inverse*adjust.call(point,surface,0.)
 			support.append(local*adjust.call(point,surface,LAP))
@@ -71,7 +78,7 @@ func fit(node: MeshInstance3D,adjust: Callable):
 			faces.append(support[a]); faces.append(support[c if flip else b]); faces.append(support[b if flip else c])
 		arrays[Mesh.ARRAY_INDEX]=kept; arrays[Mesh.ARRAY_VERTEX]=vertices
 		var material=node.mesh.surface_get_material(surface)
-		if material and material.resource_name in ["concrete_base","brick_modern_01"]: arrays=ring_faces(arrays)
+		if crossing or (material and material.resource_name in ["concrete_base","brick_modern_01"]): arrays=ring_faces(arrays)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 		mesh.surface_set_material(surface,material)
 	node.mesh=mesh
@@ -126,19 +133,59 @@ static func bore(p: Vector3,surface: int,lap: float,axis: int,center: float,span
 		p.y=FLOOR; p[across]=center+side*Sewer.CHANNEL
 	if axis==Z and center==0 and absf(p.y-BANK-.015)<.0002 and absf(p.z+55.5)<1.601:
 		p.y=BANK-.002
-	# Mitre the two curved walls to one another. A straight saw cut leaves
-	# the sloping spring of the main arch protruding through the flat return.
-	if axis==Z and center==0 and absf(absf(p.z-Sewer.BRANCH_Z)-1.5)<.001:
-		var radius=absf(p.x) if surface==1 else Sewer.HALF_CROSSING
-		p.z=Sewer.BRANCH_Z+signf(p.z-Sewer.BRANCH_Z)*radius
-	if center==Sewer.BRANCH_Z and surface==1 and absf(absf(p.x)-Sewer.BRANCH_CUT)<.001 and p.y<=-6.256:
-		p.x=signf(p.x)*absf(p.z-center)
+	if surface==0 and axis==Z and center==0 and absf(absf(p.z-Sewer.BRANCH_Z)-1.5)<.001:
+		p.z=Sewer.BRANCH_Z+signf(p.z-Sewer.BRANCH_Z)*Sewer.HALF_CROSSING
 	return p
+
+# The original rectangular cuts stop below the crown. Reuse the intact
+# Serwers_009 brick profile, not the clipped triangles above either lintel.
+# Equal bores meet on |x| = |z - branch| at every course, right up to the
+# apex. The through panel supplies two arms; each side panel supplies one.
+func crossing_vault(node: MeshInstance3D,axis: int,center: float,ends: Array) -> Array:
+	var pose=Frame.relative(map,node)
+	var midpoint=(pose*straight_bore.get_aabb()).get_center()[axis]
+	var across=X if axis==Z else Z
+	var junction=Sewer.BRANCH_Z if axis==Z else 0.
+	var source=straight_bore.surface_get_arrays(1)
+	var points: PackedVector3Array=pose*source[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array=source[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array=source[Mesh.ARRAY_INDEX] if source[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
+	if indices.is_empty(): indices=PackedInt32Array(range(points.size()))
+	# U runs along this kit. Keep the same brick lengths on the short
+	# haunches as at the crown, including before the campaign lime wash.
+	var rate=0.
+	for i in points.size():
+		var run_length=points[i][axis]-points[0][axis]
+		if absf(run_length)>1.:
+			rate=(uv[i].x-uv[0].x)/run_length
+			break
+	var wall=SurfaceTool.new()
+	wall.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for end in ends:
+		var direction=signf(end-junction)
+		for i in indices:
+			var p=points[i]
+			p[across]=ring(p[across],center)
+			if absf(p.y-BANK)<.0002: p.y=BANK
+			if (p[axis]-midpoint)*direction>0:
+				p[axis]=end
+			else:
+				# Lap opposing cuts by half a millimetre at the 3 km map origin.
+				p[axis]=junction+direction*(absf(p[across]-center)-LAP)
+			wall.set_uv(uv[i]+Vector2(rate*(p[axis]-points[i][axis]),0))
+			wall.add_vertex(p)
+	return wall.commit_to_arrays()
 
 func section(node: MeshInstance3D,axis: int,center: float,span: Vector2,lift=0.):
 	var old=bounds(node)
 	var side=signf(old.get_center()[Z if axis==X else X]-center)
-	fit(node,bore.bind(axis,center,span,Vector2(old.position[axis],old.end[axis]),int(side),lift))
+	var vault=[]
+	if axis==Z and center==0. and span.x<Sewer.BRANCH_Z and span.y>Sewer.BRANCH_Z:
+		vault=crossing_vault(node,axis,center,[span.x,span.y])
+	elif axis==X and center==Sewer.BRANCH_Z:
+		if is_equal_approx(span.x,Sewer.BRANCH_CUT): vault=crossing_vault(node,axis,center,[span.y])
+		elif is_equal_approx(span.y,-Sewer.BRANCH_CUT): vault=crossing_vault(node,axis,center,[span.x])
+	fit(node,bore.bind(axis,center,span,Vector2(old.position[axis],old.end[axis]),int(side),lift),vault)
 
 # Assign one seam per adjoining pair rather than laying another floor over
 # several metres of overlap. Only the end rows move; shaft cuts stay fixed.
@@ -164,6 +211,8 @@ func run(parent: String,axis: int,center: float,start: float,finish: float):
 func drainage():
 	var junction=base.get_node("Serwers_001")
 	var workshop=base.get_node("AuthoredCutPart12")
+	var bath=base.get_node("HouseBathroomBranches")
+	straight_bore=bath.get_node("AuthoredCutPart2").mesh
 	var middle=bounds(junction); var spur=bounds(workshop)
 	fit(junction,tee.bind(0.)); fit(workshop,tee.bind(-55.))
 	# Both west runs already reach the workshop tee. The four short
@@ -184,7 +233,6 @@ func drainage():
 	run("ue3",Z,0.,south,59.9)
 	for key in ["Serwers_009","AuthoredCutPart47"]:
 		section(base.get_node("MineWorkshop/"+key),Z,-55.,Vector2(spur.end.z,-.25))
-	var bath=base.get_node("HouseBathroomBranches")
 	var first=bounds(bath.get_node("AuthoredCutPart4")).position.x
 	var last=bounds(bath.get_node("AuthoredCutPart13")).end.x
 	run("HouseBathroomBranches",X,Sewer.BRANCH_Z,first,-Sewer.BRANCH_CUT)

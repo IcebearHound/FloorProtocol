@@ -36,10 +36,63 @@ func strip(label: String,a: Vector3,b: Vector3,count: int=47):
 			if detail=="": detail=" at "+str(at)+" physics="+str(actual)+" meshes="+str(names)
 	check(bad==0,label+" bad="+str(bad)+"/"+str(count)+detail)
 
+# A ray straight up the trunk missed the daylight visible from the house.
+# Sight along each arm, from standing height, at both sides of every ridge.
+# Use an intact course for the height, not a wall, gate or city slab above it.
+func inspect_crossing():
+	var brick=PackedVector3Array()
+	var solid=PackedVector3Array()
+	var region=AABB(Vector3(-6,-9.,BRANCH-6),Vector3(12,6,12))
+	for row in skins:
+		var part=row[2]
+		if not row[0].intersects(region) or part.get_parent().name not in ["ue1","HouseBathroomBranches"]: continue
+		brick.append_array(Frame.relative(map,part)*part.mesh.get_faces())
+		for body in part.find_children("*","CollisionShape3D",true,false):
+			if not body.disabled and body.shape is ConcavePolygonShape3D:
+				solid.append_array(Frame.relative(map,body)*body.shape.get_faces())
+	var visible_shell=TriangleMesh.new()
+	var physical_shell=TriangleMesh.new()
+	if not visible_shell.create_from_faces(brick) or not physical_shell.create_from_faces(solid):
+		check(false,"gate crossing missing tunnel mesh or solid")
+		return
+	var bad=[]
+	for radius in [.02,.56,1.39,1.64,2.47,2.73,3.14]:
+		var ref=Vector3(radius,-7.,BRANCH+5.1)
+		var course=visible_shell.intersect_segment(ref,ref+Vector3.UP*4.)
+		if course.is_empty():
+			check(false,"missing reference course at "+str(ref))
+			continue
+		for along in [Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:
+			var eye=Vector3(0,FLOOR+1.64,BRANCH)+along*5.8
+			for side in [-1,1]:
+				for depth in [radius+.012,maxf(radius+.06,2.79),3.47,4.33]:
+					var at=Vector3(0,course.position.y,BRANCH)+along*depth+along.cross(Vector3.UP)*side*radius
+					for shell in [visible_shell,physical_shell]:
+						var hit=shell.intersect_segment(eye,at+eye.direction_to(at)*.08)
+						if hit.is_empty() or hit.position.distance_to(at)>.006:
+							bad.append([eye,at,"brick" if shell==visible_shell else "solid"])
+	check(bad.is_empty(),"gate vault from all four approaches; misses="+str(bad.size())+" "+str(bad.slice(0,1)))
+	if not game: return
+	var evac=game.campaign.five_day.evacuation
+	var rail=evac.props.get_node_or_null("GateCameraRail")
+	var beam=TriangleMesh.new()
+	if not rail or not beam.create_from_faces(rail.mesh.get_faces()):
+		check(false,"missing gate camera rail")
+		return
+	for key in ["municipal","metro"]:
+		var rig=evac.observation.rigs[key]
+		var disk=rail.to_local(rig.model.global_position)
+		var seat=beam.intersect_segment(disk+Vector3.RIGHT*.02,disk-Vector3.RIGHT*.02)
+		check(not seat.is_empty() and seat.position.distance_to(disk)<.002,key+" camera seated on rail")
+		var lens=rail.to_local(evac.observation.Mount.lens_position(rig.model))
+		var target=rail.to_local(evac.props.to_global(rig.goal))
+		check(beam.intersect_segment(lens,target).is_empty(),key+" view clears rail")
+
 func inspect_grades():
 	report_name="UNDERGROUND_GRADES"
 	var underground=map.get_node("Underground")
 	collect(underground)
+	inspect_crossing()
 	if game:
 		collect(game.campaign.five_day.false_platform.portal)
 	var cuts=load("res://assets/huaiyin-v6-metro-geometry.res").get_meta("cuts")
@@ -57,7 +110,7 @@ func inspect_grades():
 	for dx in [-.673,.056,.752]:
 		strip("main channel",Vector3(dx,FLOOR,-60.16),Vector3(dx,FLOOR,59.71),939)
 		strip("west channel",Vector3(-137.31,FLOOR,-6.75+dx),Vector3(.07,FLOOR,-6.75+dx),1057)
-		strip("bathroom passage",Vector3(-22.3 if game else -15.6,FLOOR,BRANCH+dx),Vector3(22.95,FLOOR,BRANCH+dx),457)
+		strip("bathroom passage",Vector3(-15.6,FLOOR,BRANCH+dx),Vector3(22.95,FLOOR,BRANCH+dx),457)
 		strip("workshop threshold",Vector3(-55+dx,FLOOR,-6.78),Vector3(-55+dx,FLOOR,8.4),239)
 	for side in [-1,1]:
 		var x=side*1.95
@@ -143,12 +196,13 @@ func travel():
 		[Vector3(-1.9,BANK,-58.76),Vector3(-1.9,BANK,-32.3)],
 		[Vector3(-10.8,FLOOR,BRANCH),Vector3(18.3,FLOOR,BRANCH)],
 		[Vector3(-55,FLOOR,-6.75),Vector3(-55,FLOOR,6)],
-		[Vector3(-59,FLOOR,-6.75),Vector3(0,FLOOR,-6.75)],
-		[Vector3(-20.35,BANK,BRANCH-1.83),Vector3(-20.35,BANK,BRANCH+1.83)],
-		[Vector3(-19.1,BANK,BRANCH+1.72),Vector3(-9.87,BANK,BRANCH+1.72)]
+		[Vector3(-59,FLOOR,-6.75),Vector3(0,FLOOR,-6.75)]
 	]:
 		await both(route[0],route[1])
 	for side in [-1,1]:
+		# Both dry banks under the camera rail, from the retained bathroom
+		# branch end rather than the retired service-well extension.
+		await both(Vector3(-15.,BANK,BRANCH+side*1.83),Vector3(-3.65,BANK,BRANCH+side*1.83))
 		var x=side*1.81
 		await both(Vector3(x,BANK,-30.45),Vector3(x,BANK,-25.1))
 		for end in [-1,1]:

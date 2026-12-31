@@ -1,5 +1,7 @@
 extends RefCounted
 const Mount=preload("res://scripts/campaign/camera_mount.gd")
+const RAIL_FACE=Vector3(-2.8,-6.65,-27.94)
+const SOCKET=.26
 var _evac: WeakRef
 var e:
 	get: return _evac.get_ref() if _evac else null
@@ -11,13 +13,16 @@ var status: Label
 var channels={}
 func setup(evac):
 	_evac=weakref(evac); sessions={}; rigs={}; views=[]
+	var compact=e.Space.active(e.c)
+	if not compact:
+		preload("res://scripts/campaign/line_fittings.gd").gate_camera_rail(e.props,RAIL_FACE,SOCKET)
 	for key in ["municipal","metro"]:
 		# Pin the sight line to the closed opening. A moving leaf must
 		# not drag the lens up, and compact gates do not share V6's Zs.
 		var leaf=e.w.underground.gates[key]
 		var goal=Vector3(-1.,-8.,leaf.position.z)
-		var bracket=Vector3(-2.8,-6.65,-27.94+(.26 if key=="municipal" else -.26))
-		if e.Space.active(e.c):
+		var bracket=RAIL_FACE+Vector3.BACK*(SOCKET if key=="municipal" else -SOCKET)
+		if compact:
 			goal=Vector3(leaf.position.x,-10.+1.425,leaf.position.z)
 			bracket=goal+Vector3(-1.6,.94,-3.05 if key=="municipal" else 3.05)
 		var rig=Mount.build(e.props,bracket,e.props.to_global(goal),Vector3.RIGHT)

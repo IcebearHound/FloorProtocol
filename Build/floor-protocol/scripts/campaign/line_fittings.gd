@@ -141,6 +141,27 @@ func handholds():
 			box(Vector3(door,-.021,1.478*side),Vector3(1.716,.017,.319),STEEL,METAL)
 			for j in 4: box(Vector3(door,-.01,(1.373+.057*j)*side),Vector3(1.68,.005,.018),RUBBER)
 
+# The camera disks sit in the open mouth of the west branch. Set the
+# channel back beyond the groin and both moving leaves, into solid brick.
+static func gate_camera_rail(parent: Node3D,face: Vector3,socket: float):
+	var b=new()
+	var iron=Color("464348")
+	var web=Vector3(-.82,0,0)
+	b.box(web,Vector3(.035,.156,6.56),iron,METAL)
+	for side in [-1.,1.]:
+		b.box(web+Vector3.UP*.08*side,Vector3(.15,.018,6.56),iron,METAL)
+		var shoe=web+Vector3.BACK*3.29*side
+		b.box(shoe,Vector3(.276,.274,.048),RUBBER)
+		for x in [-.098,.098]:
+			for y in [-.094,.094]:
+				var bolt=shoe+Vector3(x,y,-.024*side)
+				b.rod(bolt,bolt-Vector3.BACK*.017*side,.014,STEEL,METAL,6)
+		var at=Vector3.BACK*socket*side
+		b.box(at+Vector3(-.41,0,0),Vector3(.79,.075,.068),iron,METAL)
+		b.rod(at+Vector3(-.8,.061,.31*side),at+Vector3(-.19,0,0),.018,iron,METAL)
+		b.box(at+Vector3.LEFT*.012,Vector3(.024,.18,.18),iron,METAL)
+	b.mount(parent,"GateCameraRail",1,0.).position=face
+
 static func crossing(body: Node3D,width: float,height: float,metro: bool):
 	var b=new()
 	var tint=ENAMEL if metro else CLAY
