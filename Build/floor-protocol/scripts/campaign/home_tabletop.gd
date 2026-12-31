@@ -38,5 +38,5 @@ static func lamp(row: Dictionary,layer: int,size: Vector3,tint: Color):
 	fabric.emission_texture=Craft.LINEN; fabric.emission_energy_multiplier=0
 	row.materials.append(fabric)
 
-static func telephone(home,visual,layer):
-	preload("res://scripts/campaign/desk_exchange.gd").install(home,visual,layer)
+static func telephone(home,visual,layer,drawings: Array=[]):
+	preload("res://scripts/campaign/desk_exchange.gd").install(home,visual,layer,drawings)

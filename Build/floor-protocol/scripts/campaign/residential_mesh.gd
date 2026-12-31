@@ -170,6 +170,21 @@ func surface(finish: int) -> StandardMaterial3D:
 		if finish==CLOTH: m.cull_mode=BaseMaterial3D.CULL_DISABLED
 	return m
 
+# Only triangle data crosses the worker boundary. Prepared packages already
+# contain the immutable mesh, with surfaces in the same finish order.
+func cut_pattern() -> Dictionary:
+	var faces={}
+	for finish in sections:
+		faces[finish]=sections[finish].commit_to_arrays()
+	return faces
+
+func pattern_mesh(faces: Dictionary) -> ArrayMesh:
+	var mesh=ArrayMesh.new()
+	for finish in faces:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,faces[finish])
+		mesh.surface_set_material(mesh.get_surface_count()-1,surface(finish))
+	return mesh
+
 func bake() -> ArrayMesh:
 	var mesh=ArrayMesh.new()
 	for finish in sections:

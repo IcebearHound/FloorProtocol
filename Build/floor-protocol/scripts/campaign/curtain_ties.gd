@@ -8,6 +8,13 @@ const BEAD=Color("eeaf60")
 const TWINE=Color("f3c599")
 const PIN=Color("965128")
 const BELT=.62
+const WINDOWS=[
+	["west",Vector3(-7.353,6.435,-1.132),PI/2,1.186,1.718,.285],
+	["west_front",Vector3(-5.309,6.50,4.821),PI,1.887,2.535,.405],
+	["south",Vector3(1.726,6.34,-6.61),0,1.702,1.763,.397],
+	["north_room",Vector3(1.737,6.50,7.137),PI,2.033,2.30,.385],
+	["north",Vector3(2.615,3.246,7.109),PI,4.728,2.610,.54],
+	["east",Vector3(5.64,3.246,.772),-PI/2,4.737,2.610,.508]]
 
 static func eyelets(m,width: float,panel: float,side: float):
 	# Leave a finger-width free by the wooden stop.
@@ -50,13 +57,53 @@ static func knot(m,at: Vector3,side: float):
 			var curl=Vector3(sin(j*TAU/7.),0,cos(j*TAU/7.))
 			m.rod(tail+Vector3.DOWN*.04+curl*.009,tail+Vector3.DOWN*(.087+.013*sin(4.*j))+curl*.021,.0036,WORN if j%3==0 else ROPE,Form.CLOTH,5)
 
-static func install(rod: Node3D,width: float,height: float,panel: float,layer: int):
+static func draw_set() -> Dictionary:
+	var windows={}
+	for row in WINDOWS:
+		var drawing={"ties":draw_ties(row[3],row[4],row[5])}
+		for direction in [-1,1]:
+			drawing[direction]=draw_panel(row[3],row[4],row[5],direction)
+		windows[row[0]]=drawing
+	return windows
+
+static func draw_panel(width: float,height: float,panel: float,direction: int) -> Array:
+	var surface=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const NX=40
+	const NY=22
+	for row in NY+1:
+		var t=float(row)/NY
+		var gather=smoothstep(0.0,.62,t)*(1.-smoothstep(.62,1.,t))
+		var spread=panel*(1.-.69*gather)
+		for col in NX+1:
+			var u=float(col)/NX
+			var phase=u*TAU*4.+.96*sin(t*6.+2.*u)
+			var fold=cos(phase)
+			var x=direction*(width*.5-(u-.19)*spread+.021*sin(t*4.))
+			var y=-height*t-.013+.012*cos(phase*.53)*t
+			var z=.018+.028*fold*(1.-.41*gather)+.042*sin(t*PI)+t*.026*u
+			surface.set_uv(Vector2(u,t))
+			surface.set_color(Color(.57+.43*fold,1. if direction>0 else 0.,1.))
+			surface.set_normal(Vector3(-direction*.76*sin(phase),.08,1).normalized())
+			surface.add_vertex(Vector3(x,y,z))
+			if col==0 or row==0: continue
+			var k=row*(NX+1)+col
+			for index in [k-NX-2,k-NX-1,k,k-NX-2,k,k-1]:
+				surface.add_index(index)
+	return surface.commit_to_arrays()
+
+static func draw_ties(width: float,height: float,panel: float) -> Dictionary:
 	var m=Form.new()
 	for side in [-1.,1.]:
 		eyelets(m,width,panel,side)
 		var middle=Vector3(side*(width*.5-.31*panel*.31+.021*sin(BELT*4.)),-height*BELT-.013,.018+.042*sin(BELT*PI)+BELT*.013)
 		braid(m,middle,panel*.155+.014)
 		knot(m,middle+Vector3(-side*panel*.055,0,.041),side)
-	var parts=m.mount(rod,"WovenTies",layer,8.5)
+	return m.cut_pattern()
+
+static func install(rod: Node3D,width: float,height: float,panel: float,layer: int,faces: Dictionary={}):
+	if faces.is_empty(): faces=draw_ties(width,height,panel)
+	var m=Form.new()
+	var parts=m.mount_mesh(rod,"WovenTies",m.pattern_mesh(faces),layer,8.5)
 	parts.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return parts

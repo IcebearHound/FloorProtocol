@@ -124,8 +124,9 @@ func setup(chapter):
 	# Direct co-op entry may bind the paged street without setup_async.
 	var loading=c.game.campaign_loading
 	var patterns=loading.fitting_patterns if loading.pattern_task<0 else {}
-	for job in Finish.steps(c.map,LAYER,patterns): job.call()
-	for job in fixture_steps(): job.call()
+	var drawings=Finish.take_drawings(patterns)
+	for job in Finish.steps(c.map,LAYER,patterns,drawings): job.call()
+	for job in fixture_steps(drawings): job.call()
 
 func setup_async(chapter,loading,ticket: int,patterns: Dictionary={}) -> bool:
 	if not begin_setup(chapter): return c==chapter and is_instance_valid(c) and map_id==c.map.get_instance_id()
@@ -142,11 +143,12 @@ func setup_async(chapter,loading,ticket: int,patterns: Dictionary={}) -> bool:
 	trace.mark("receivers")
 	# Keep authored fittings in their original order. The last lighting
 	# operations used to run in a single callback outside the frame budget.
+	var drawings=Finish.take_drawings(patterns)
 	for phase in ["fittings","fixtures"]:
 		loading.queue_surfaces()
 		var submitted=Time.get_ticks_usec()
 		var fitting=phase=="fittings"
-		var jobs=Finish.steps(c.map,LAYER,patterns) if fitting else fixture_steps()
+		var jobs=Finish.steps(c.map,LAYER,patterns,drawings) if fitting else fixture_steps(drawings)
 		var label="槐荫里 · 布置街区" if fitting else "槐荫里 · 住户灯光"
 		# The source-layout fitting pass spans many frames. A slow present
 		# (including our own empty SurfacePass) builds no new materials.
@@ -184,11 +186,11 @@ func setup_async(chapter,loading,ticket: int,patterns: Dictionary={}) -> bool:
 				" by_work=",by_work," intermediate_requests=",intermediate)
 	return ticket==loading.generation
 
-func fixture_steps() -> Array:
+func fixture_steps(drawings: Dictionary={}) -> Array:
 	var home=c.map.get_node("Buildings/HouseA"); var visual=c.map.get_node("Buildings/A02")
 	var holder=home.get_node("HomeLighting")
 	return [fit_ceilings.bind(holder,visual),bind_authored_bulbs.bind(holder,home,visual),
-		fit_controls.bind(holder,home,visual),fit_receivers.bind(holder,home,visual)]
+		fit_controls.bind(holder,home,visual),fit_receivers.bind(holder,home,visual,drawings.get("windows",{}))]
 
 func fit_ceilings(holder: Node3D,visual: Node3D):
 	circuit_signature=[]
@@ -211,7 +213,7 @@ func fit_controls(holder: Node3D,home: Node3D,visual: Node3D):
 			var box: AABB=home.global_transform.affine_inverse()*mesh.global_transform*mesh.get_aabb()
 			window_light(holder,box,WINDOW_SCREENS[name])
 
-func fit_receivers(holder: Node3D,home: Node3D,visual: Node3D):
+func fit_receivers(holder: Node3D,home: Node3D,visual: Node3D,windows_drawn: Dictionary={}):
 	memory=preload("res://scripts/campaign/home_memory.gd").new()
 	memory.name="HomeMemory"; holder.add_child(memory)
 	# The garage is a step below the house. Limit the continuous driveway
@@ -222,7 +224,7 @@ func fit_receivers(holder: Node3D,home: Node3D,visual: Node3D):
 	var front=home.get_node("Door_garage_front")
 	garage.position.z=home.get_node("Door_garage_rear").position.z
 	garage.end=Vector3(garage.end.x,bounds.position.y,front.position.z)
-	memory.install(LAYER,visual,front,garage)
+	memory.install(LAYER,visual,front,garage,windows_drawn)
 	receivers=Moving.new()
 	receivers.install(c,home,LAYER,garage)
 	for lamp in c.map.find_children("*","Light3D",true,false): Held.register(lamp,c.map)

@@ -26,9 +26,22 @@ static func draw_patterns(result: Dictionary,source_tiles: bool=false):
 		var at=Time.get_ticks_usec()
 		result.entry_tiles=preload("res://scripts/campaign/apartment_tiling.gd").draw_storeys()
 		result.tiles_us=Time.get_ticks_usec()-at
+		# Only for unbaked homes. Reuse the reader's existing join; neither
+		# the prepared index nor the live scene owns these CPU buffers.
+		result.source_drawings={
+			"desk":Street.Mailroom.draw_desk(),
+			"phones":preload("res://scripts/campaign/desk_exchange.gd").draw_parts(),
+			"windows":preload("res://scripts/campaign/curtain_ties.gd").draw_set()
+		}
 	result.elapsed_us=Time.get_ticks_usec()-started
 
-static func steps(map: Node3D,layer: int,patterns: Dictionary={}) -> Array:
+static func take_drawings(patterns: Dictionary) -> Dictionary:
+	if not patterns.has("source_drawings"): return {}
+	var drawings=patterns.source_drawings
+	patterns.erase("source_drawings")
+	return drawings
+
+static func steps(map: Node3D,layer: int,patterns: Dictionary={},drawings: Dictionary={}) -> Array:
 	var jobs=[]
 	var home=map.get_node("Buildings/HouseA")
 	var visual=map.get_node("Buildings/A02")
@@ -76,7 +89,7 @@ static func steps(map: Node3D,layer: int,patterns: Dictionary={}) -> Array:
 		jobs.append(utility.bind(home,visual,layer))
 		jobs.append(preload("res://scripts/campaign/willow_linen.gd").install.bind(home,visual,layer))
 		jobs.append(preload("res://scripts/campaign/home_range.gd").install.bind(home,visual,layer))
-		jobs.append(preload("res://scripts/campaign/home_tabletop.gd").telephone.bind(home,visual,layer))
+		jobs.append(preload("res://scripts/campaign/home_tabletop.gd").telephone.bind(home,visual,layer,drawings.get("phones",[])))
 		jobs.append(porch.bind(home))
 		jobs.append(preload("res://scripts/campaign/patrol_lens.gd").mounted.bind(home,layer))
 		jobs.append(network_shelf.bind(map,layer))
@@ -102,7 +115,7 @@ static func steps(map: Node3D,layer: int,patterns: Dictionary={}) -> Array:
 		jobs.append(preload("res://scripts/campaign/courtyard_joinery.gd").finish_paving.bind(path))
 	if not visual.has_node("KitchenJoinery"):
 		jobs.append(preload("res://scripts/campaign/kitchen_joinery.gd").fit.bind(map,visual,layer))
-	jobs.append_array(Street.steps(map,patterns.get("counters",{})))
+	jobs.append_array(Street.steps(map,patterns.get("counters",{}),drawings.get("desk",{})))
 	if not home.has_node("CalendarPocket"):
 		jobs.append(preload("res://scripts/campaign/neighborhood_life.gd").install.bind(map,layer))
 	if map.has_node("Buildings/B01/Clinic2013"):

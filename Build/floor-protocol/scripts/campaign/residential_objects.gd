@@ -5,21 +5,6 @@ const CLAY=Color("b95d40")
 const JADE=Color("69948a")
 const NAVY=Color("354957")
 
-# Only triangle data crosses the worker boundary. Prepared packages already
-# contain the immutable mesh, with surfaces in the same finish order.
-func cut_pattern() -> Dictionary:
-	var faces={}
-	for finish in sections:
-		faces[finish]=sections[finish].commit_to_arrays()
-	return faces
-
-func pattern_mesh(faces: Dictionary) -> ArrayMesh:
-	var mesh=ArrayMesh.new()
-	for finish in faces:
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,faces[finish])
-		mesh.surface_set_material(mesh.get_surface_count()-1,surface(finish))
-	return mesh
-
 func mount_pattern(parent: Node3D,key: String,faces: Dictionary,layer=1) -> MeshInstance3D:
 	if not faces.has("mesh"):
 		return mount_mesh(parent,key,pattern_mesh(faces),layer)

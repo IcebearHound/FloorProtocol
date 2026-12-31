@@ -100,7 +100,7 @@ func letters(parent: Node3D,at: Vector3,text: String,height: float,color: Color,
 	parent.add_child(n)
 	return n
 
-func install(mask: int,visual: Node3D,roller: Node3D,slab: AABB):
+func install(mask: int,visual: Node3D,roller: Node3D,slab: AABB,drawings: Dictionary={}):
 	layer=mask
 	lodgings=visual.get_node_or_null("../A03/Shuttered")
 	ferry.shader=PRINT
@@ -115,12 +115,8 @@ func install(mask: int,visual: Node3D,roller: Node3D,slab: AABB):
 		if key.begins_with("Alarm_clock"): clock_display(mesh,key=="Alarm_clock_01_001")
 	# Each rod clears the original lintel. Leave the bathroom sash, the two
 	# emergency-board jambs, and the sightline to the yard unobstructed.
-	curtains("west",Vector3(-7.353,6.435,-1.132),PI/2,1.186,1.718,.285)
-	curtains("west_front",Vector3(-5.309,6.50,4.821),PI,1.887,2.535,.405)
-	curtains("south",Vector3(1.726,6.34,-6.61),0,1.702,1.763,.397)
-	curtains("north_room",Vector3(1.737,6.50,7.137),PI,2.033,2.30,.385)
-	curtains("north",Vector3(2.615,3.246,7.109),PI,4.728,2.610,.54)
-	curtains("east",Vector3(5.64,3.246,.772),-PI/2,4.737,2.610,.508)
+	for row in Ties.WINDOWS:
+		curtains(row[0],row[1],row[2],row[3],row[4],row[5],drawings.get(row[0],{}))
 	shutter=roller
 	garage_finish(slab)
 	morning_light()
@@ -268,7 +264,7 @@ func stair_edges():
 		run.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; run.visibility_range_end=15
 		add_child(run)
 
-func curtains(screen: String,at: Vector3,yaw: float,width: float,height: float,panel: float):
+func curtains(screen: String,at: Vector3,yaw: float,width: float,height: float,panel: float,drawing: Dictionary={}):
 	var cloth=ShaderMaterial.new(); cloth.shader=LINEN
 	cloth.set_shader_parameter("sprigs",SPRIGS)
 	cloth.set_shader_parameter("lengths",height/.81)
@@ -281,36 +277,16 @@ func curtains(screen: String,at: Vector3,yaw: float,width: float,height: float,p
 	var pole=CylinderMesh.new()
 	pole.top_radius=.021; pole.bottom_radius=.021; pole.height=length; pole.radial_segments=12; pole.rings=0
 	part(rod,pole,Vector3.ZERO,wood).rotation.z=PI/2
-	Ties.install(rod,width,height,panel,layer)
+	Ties.install(rod,width,height,panel,layer,drawing.get("ties",{}))
 	for direction in [-1,1]:
 		var edge=direction*length*.5
 		var finial=SphereMesh.new(); finial.radius=.033; finial.height=.066; finial.radial_segments=12; finial.rings=6
 		part(rod,finial,Vector3(edge,0,0),brass)
 		box(rod,Vector3(edge-direction*.028,.003,-.092),Vector3(.021,.024,.189),brass)
-		var surface=SurfaceTool.new()
-		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		const NX=40
-		const NY=22
-		for row in NY+1:
-			var t=float(row)/NY
-			var gather=smoothstep(0.0,.62,t)*(1.-smoothstep(.62,1.,t))
-			var spread=panel*(1.-.69*gather)
-			for col in NX+1:
-				var u=float(col)/NX
-				var phase=u*TAU*4.+.96*sin(t*6.+2.*u)
-				var fold=cos(phase)
-				var x=direction*(width*.5-(u-.19)*spread+.021*sin(t*4.))
-				var y=-height*t-.013+.012*cos(phase*.53)*t
-				var z=.018+.028*fold*(1.-.41*gather)+.042*sin(t*PI)+t*.026*u
-				surface.set_uv(Vector2(u,t))
-				surface.set_color(Color(.57+.43*fold,1. if direction>0 else 0.,1.))
-				surface.set_normal(Vector3(-direction*.76*sin(phase),.08,1).normalized())
-				surface.add_vertex(Vector3(x,y,z))
-				if col==0 or row==0: continue
-				var k=row*(NX+1)+col
-				for index in [k-NX-2,k-NX-1,k,k-NX-2,k,k-1]:
-					surface.add_index(index)
-		var panel_mesh=part(rod,surface.commit(),Vector3.ZERO,cloth)
+		var sheet=ArrayMesh.new()
+		var faces=drawing[direction] if drawing.has(direction) else Ties.draw_panel(width,height,panel,direction)
+		sheet.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,faces)
+		var panel_mesh=part(rod,sheet,Vector3.ZERO,cloth)
 		panel_mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 
 func pool(screen: String,at: Vector3,size: Vector2,rotation_radians: Vector3,slope: float,amount: float):

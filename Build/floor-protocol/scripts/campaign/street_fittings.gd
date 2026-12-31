@@ -25,7 +25,7 @@ static func draw_counter(zone: String,with_depot: bool=true) -> Dictionary:
 	if zone=="B07" and with_depot: result.depot=Depot.patterns()
 	return result
 
-static func steps(map: Node3D,counters: Dictionary={}) -> Array:
+static func steps(map: Node3D,counters: Dictionary={},desk: Dictionary={}) -> Array:
 	var jobs=[]
 	for row in [
 		["B01","TriageBench"],["B02","CashWindow"],["B03","BreakfastService"],
@@ -33,7 +33,12 @@ static func steps(map: Node3D,counters: Dictionary={}) -> Array:
 		["B07","Dispatch"],["A01","WaterPoint"],["A09","WatchRoom"],
 		["water-pump","PumpHead"]
 	]:
-		if not map.has_node(row[1]): jobs.append(build.bind(map,row[0],row[1],counters.get(row[0],{})))
+		if map.has_node(row[1]): continue
+		var pattern=counters.get(row[0],{})
+		if row[0]=="B07" and not desk.is_empty():
+			pattern=pattern.duplicate()
+			pattern.desk=desk
+		jobs.append(build.bind(map,row[0],row[1],pattern))
 	var booth=map.get_node_or_null("Buildings/SecurityBooth")
 	if booth and booth.has_node("ServiceDoor/SideLeaf") and not booth.has_node("SentryTrim"):
 		jobs.append(preload("res://scripts/campaign/sentry_house.gd").install.bind(booth))
@@ -88,7 +93,7 @@ static func build(map: Node3D,zone: String,key: String,counter_pattern: Dictiona
 		"B06": b.task_light(host,Vector3(58.86,2.77,-68.2),3.65,3.3)
 		"B07":
 			b.task_light(host,Vector3(-38.8,2.59,68.38),3.25,3.3)
-			b.dispatch_face(map,host)
+			b.dispatch_face(map,host,counter_pattern.get("desk",{}))
 	# Only the convenience store has a generator during the evening outage.
 	if zone in ["B03","B04","B06","B07"]:
 		host.get_node("Downlight").set_meta("circuit","shop")
@@ -256,7 +261,7 @@ static func refit_dispatch(host: MeshInstance3D):
 	host.get_node("Counter/Magpie").position=PICKUP_BOARD+Vector3.BACK*.015
 	Mailroom.install(host.get_node("Counter"))
 
-func dispatch_face(map: Node3D,host: Node3D):
+func dispatch_face(map: Node3D,host: Node3D,desk: Dictionary={}):
 	# Keep the staff actor and spatial audio anchor, but replace its
 	# floating white title with the actual attendant's name on the desk.
 	for child in map.get_node("Buildings/ParcelStation/驿站小方").get_children():
@@ -264,7 +269,7 @@ func dispatch_face(map: Node3D,host: Node3D):
 	var counter=preload("res://scripts/campaign/field_hardware.gd").new()
 	counter.name="Counter"
 	host.add_child(counter); counter.transform=pose
-	Mailroom.install(counter)
+	Mailroom.install(counter,desk)
 	var sign=MeshInstance3D.new(); var print_face=QuadMesh.new()
 	print_face.size=Vector2(1.616,.539)
 	sign.name="Magpie"; sign.mesh=print_face

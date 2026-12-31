@@ -61,12 +61,19 @@ static func mount(parent: Node3D,key: String,mesh: Mesh,layer: int,range_end=16.
 	parent.add_child(n)
 	return n
 
-static func install(home: Node3D,visual: Node3D,layer: int):
+static func draw_parts() -> Array:
 	var body=Cast.new(); body.casing()
 	var cradle=Cast.new(); cradle.plungers()
 	var wheel=Cast.new(); wheel.finger_plate()
 	var handle=Cast.new(); handle.receiver()
-	var parts=[body.bake(),cradle.bake(),wheel.bake(),handle.bake(),numerals(),curl()]
+	return [body.cut_pattern(),cradle.cut_pattern(),wheel.cut_pattern(),handle.cut_pattern()]
+
+static func install(home: Node3D,visual: Node3D,layer: int,drawings: Array=[]):
+	if drawings.is_empty(): drawings=draw_parts()
+	var builder=Cast.new()
+	var parts=[]
+	for faces in drawings: parts.append(builder.pattern_mesh(faces))
+	parts.append(numerals()); parts.append(curl())
 	for key in SETS:
 		var up=key==BED
 		visual.get_node("Phone_01" if up else "Phone").hide()

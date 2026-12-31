@@ -11,23 +11,30 @@ const WAX=Color("ab3623")
 const BLACK=Color("202325")
 const TOP=Basis(Vector3.RIGHT,-PI*.5)
 enum { SLIP=11, MANILA, PAN }
-var lettering=SurfaceTool.new()
+var captions=[]
 
-static func install(counter: Node3D):
+static func draw_desk() -> Dictionary:
 	var desk=new()
-	desk.lettering.begin(Mesh.PRIMITIVE_TRIANGLES)
 	desk.cupboard()
 	desk.reader()
 	desk.pigeonholes()
 	desk.docket()
 	desk.balance()
-	var fitted=desk.mount(counter,"ParcelService",1,17.)
+	return {"faces":desk.cut_pattern(),"captions":desk.captions}
+
+static func install(counter: Node3D,drawing: Dictionary={}):
+	if drawing.is_empty(): drawing=draw_desk()
+	var desk=new()
+	var lettering=SurfaceTool.new()
+	lettering.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for entry in drawing.captions: append_text(lettering,entry)
+	var fitted=desk.mount_mesh(counter,"ParcelService",desk.pattern_mesh(drawing.faces),1,17.)
 	# Keep all the ink (spines, index, dial) on a single opaque surface.
 	var letter=StandardMaterial3D.new()
 	letter.roughness=.89
 	letter.albedo_color=Color("222429")
-	desk.lettering.set_material(letter)
-	desk.lettering.commit(fitted.mesh)
+	lettering.set_material(letter)
+	lettering.commit(fitted.mesh)
 	var tray=new()
 	tray.soft(Vector3(0,.224,0),Vector3(.567,.032,.473),.021,Color.WHITE,PAN,Basis.IDENTITY,.007)
 	tray.soft(Vector3(0,.213,0),Vector3(.569,.006,.475),.021,LIGHT,ZINC)
@@ -64,14 +71,19 @@ func surface(finish: int) -> StandardMaterial3D:
 	return m
 
 func printed(at: Vector3,words: String,height: float,cjk=false,rot=Basis.IDENTITY):
+	# Only the placement travels with the drawing. Fonts, TextMesh and the
+	# lettering surface stay on the main thread, in their original order.
+	captions.append({"pose":pose,"at":at,"words":words,"height":height,"cjk":cjk,"rot":rot})
+
+static func append_text(lettering: SurfaceTool,entry: Dictionary):
 	var type=TextMesh.new()
-	type.font=LABEL if cjk else STAMP
+	type.font=LABEL if entry.cjk else STAMP
 	type.font_size=56
-	type.pixel_size=height/56.
+	type.pixel_size=entry.height/56.
 	type.depth=0.
-	type.text=words
+	type.text=entry.words
 	var center=type.get_aabb().get_center()
-	lettering.append_from(type,0,pose*Transform3D(rot,at-rot*center))
+	lettering.append_from(type,0,entry.pose*Transform3D(entry.rot,entry.at-entry.rot*center))
 
 func label(at: Vector3,w: float,h: float,rot=Basis.IDENTITY,c=Color.WHITE,crop=Rect2(0,0,1,1)):
 	use(SLIP)
