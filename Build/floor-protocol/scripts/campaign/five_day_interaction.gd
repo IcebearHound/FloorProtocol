@@ -25,7 +25,7 @@ const OUTCOMES=["D1-01/close","D1-02/escape","D1-05/refuse","D1-05/map","D1-05/s
 	"E-01/observe","E-01/bridge","E-02/board"]
 const DOOR_ACTIONS=["D1-01/admit","D1-03/open","D2-01/open","D4-01/open"]
 const PASSIVE=["D3-03/window","D1-03/isolate","D2-01/escape","D4-01/escape","E-01/sign","D3-04/arrive","D2-02/admin","D2-02/voice","D2-02/leave","D2-03/empty","D3-06/breach","D3-06/chicken","D3-06/shutter","D4-04/clear",
-	"D2-04/escape","D2-04/seventh","D3-06/seventh","D4-04/seventh",
+	"D2-04/escape","D2-04/seventh","D3-06/seventh","D4-03/wake","D4-04/seventh",
 	"D4-04/sweep_lower","D4-04/sweep_0","D4-04/sweep_1","D4-04/sweep_2"] # Their adapters own sight and sound evidence.
 var _world: WeakRef
 var w:

@@ -96,7 +96,13 @@ func owner_route():
 			if mission=="D2-03": check(not copy.has_fact("five_crew_return"),"rewinding to the forecourt clears roll call")
 			if mission=="D3-02": check(not f.has("visit_line") and not copy.has_fact("five_visit_line") and Plot.Visit.result(f).is_empty(),"hospital starts before the call")
 			if mission=="D4-03":
-				if not await wait_for(func():return c.public.five_day.world.intrusion.wake_ready and not c.life_view.sleeping,"wake from the actual nightmare",50.): return
+				if not check(not f.done.has("wake") and c.five_day.interaction.automatic(mission,Plot.find_task(c.public,"wake")),"the nightmare has no manual wake action"): return
+				if not await wait_for(func():return c.public.five_day.done.has("wake") and not c.life_view.sleeping,"wake from the actual nightmare without pressing E",50.): return
+				check(c.public.five_day.world.intrusion.wake_ready and not c.public.five_day.done.has("record"),"wake stops at the live camera assignment")
+				# A save after the old fade can lack the bed receipt.
+				c.model.data.five_day.done.erase("wake")
+				await step(2)
+				check(c.public.five_day.done.has("wake") and not c.life_view.sleeping,"an old awake save needs neither another shot nor a bed press")
 			if mission=="D2-04": check(Stock.owned(c.public,1).get("alley_module",0)==1,"alley module")
 			if mission=="D4-04":
 				check(c.five_day.lure.bedroom(1) and c.five_day.lure.fixed_audible() and not c.five_day.intrusion.members().is_empty(),"intruders at occupied rooms")

@@ -214,6 +214,8 @@ func hints(key: String) -> String:
 	if station in c.door_keys():
 		if c.State.FiveDay.refuge_door_locked(c.public,station): return ""
 		if c.five_day.enabled():
+			var hold=c.five_day.intrusion.bedroom_hold(c.public,c.game.multiplayer.get_unique_id(),station)
+			if not hold.is_empty(): return hold
 			if c.five_day.refuge.stopped(station) or c.five_day.night.crossing(c.public,station): return ""
 			if c.five_day.reinforcement.stowed(c.public.five_day,station): return ""
 		if station==c.five_day.laundry.BACK and c.five_day.enabled() and c.public.five_day.world.get("laundry",{}).get("latched",false):

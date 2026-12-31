@@ -44,8 +44,7 @@ func play_scene():
 		c.five_day.initialize_event()
 		c.five_day.commit()
 	if not await wait_for(func():return c.public.five_day.event=="D4-03" and c.public.five_day.world.intrusion.wake_ready,"bedside ready",32.): return
-	if host and not c.public.five_day.done.has("wake"):
-		if not await physical("wake"): return
+	if not await wait_for(func():return c.public.five_day.done.has("wake") and not c.life_view.sleeping,"automatic wake on both peers",30.): return
 	if not await wait_for(func():return not current_palm().is_empty(),"the same roll",30.): return
 	var spot=Palm.spot(c,int(current_palm().place))
 	var old=int(game.ground.ledger().get("ground_serial",0))

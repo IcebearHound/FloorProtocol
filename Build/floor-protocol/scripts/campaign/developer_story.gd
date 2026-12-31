@@ -87,6 +87,7 @@ static func build(c,target: String) -> Dictionary:
 	# Close only the doors controlled by this story. A fridge or an unrelated
 	# resident's apartment also uses the _open / _angle convention.
 	var doors=Rules.OTHER_EXITS+["home_door","hall_door","bath_door","bath_window"]+c.five_day.intrusion.DOORS
+	if target=="D4-03": doors.append("bedroom_door")
 	for door in doors:
 		result.flags.erase(door+"_open")
 		result.flags.erase(door+"_angle")

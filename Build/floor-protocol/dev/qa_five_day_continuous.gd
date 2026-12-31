@@ -3071,7 +3071,7 @@ func solo_garage_monitor() -> bool:
 func fourth_day_intrusion_route():
 	if not check(DisplayServer.get_name()!="headless","intrusion replay requires actual rendered capture"): return
 	await step(8*60)
-	if not c.public.five_day.done.has("wake") and not await physical("wake"): return
+	if not check(c.public.five_day.done.has("wake") and not c.life_view.sleeping,"nightmare ends without a second bed interaction"): return
 	for meal in 4:
 		if float(c.Nutrition.state(c.model.data,1).hydration)>=65: break
 		if not await preparation_meal(): return

@@ -294,9 +294,11 @@ func refresh_signal():
 			var seconds=ceili(float(world.intrusion.watch_until)-float(c.public.total_time))
 			hint.text="它们正盯着镜头。还有 %d 秒，看看别的门口。"%seconds if seconds>0 else "又开始砸门了。别开门。"
 		elif f.event=="D4-03" and f.done.has("record"):
+			var sound=Shift.approach_sound(f)
 			if not c.channel.begins_with("room"): hint.text="有人进了车库。切到卧室门外。"
 			elif replay: hint.text="单击框内人影识别，或返回实时查看门外。"
 			elif c.channel in world.intrusion.viewed: hint.text="已识别门外的人影。别开门。"
+			elif not sound.is_empty(): hint.text=sound+"。别开门，等人影进入画面。"
 			else: hint.text="人影出现时自动识别，也可以单击框内。"
 		elif Shift.needs_record(f):
 			var s=world.intrusion

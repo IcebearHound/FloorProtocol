@@ -25,8 +25,8 @@ func plate(id:String):
 func route():
 	if not check(current_endpoint()=="D4-03","the occupied fourth night"): return
 	await step(30)
-	if not c.public.five_day.done.has("wake"):
-		if not await physical("wake"): return
+	if not await wait_story_fact("D4-03","wake"): return
+	if not check(c.public.five_day.event=="D4-03" and not c.life_view.sleeping,"the hand appears after a natural wake"): return
 	for i in 140:
 		if not wrist().is_empty(): break
 		await step()

@@ -83,12 +83,13 @@ func initialize(event: String):
 		var token=str(c.member_tokens.get(id,""))
 		if not token.is_empty(): night_housing[token]=c.Layout.assignment(c,int(id)).duplicate(true)
 	f.world.intrusion["night_housing"]=night_housing
-	f.world.intrusion["nightmare_until"]=float(c.model.data.total_time)+7.2
 	Plan.settle(f)
 	var priority=f.world.get("preparation",{}).get("priority","")
 	f.world.intrusion["viewed"]=[]; f.world.intrusion["activated"]=[]; f.world.intrusion["tense"]=false
 	w.night.sleep_scene(int(c.game.players.keys()[0]))
 	c.model.data.sleep_scene.nightmare=true; c.model.data.sleep_scene["still_nightmare"]=true
+	var shot=c.model.data.sleep_scene
+	f.world.intrusion["nightmare_until"]=float(shot.started)+float(shot.duration)
 	for room in f.world.intrusion.rooms:
 		var key="intruder_"+str(room)
 		# With the rear keeper double-bolted they come around the side
@@ -193,8 +194,44 @@ func break_door(key: String):
 	w.set_door(w.reinforcement.DOORS[key],true)
 	c.game.sound.spatial("door_pound",c.door_pivot(w.reinforcement.DOORS[key]).global_position,-14)
 
+# Only the bedroom side is held. A resident returning from the landing in
+# an older save can still get in, and an open leaf can always be closed.
+func bedroom_hold(view: Dictionary,id: int,key: String) -> String:
+	var f=view.five_day
+	if f.event!="D4-03" or view.flags.get(key+"_open",false): return ""
+	var room=0 if key=="bedroom_door" else DOORS.find(key)
+	if room<0 or room not in f.world.get("intrusion",{}).get("rooms",[]): return ""
+	var p=c.game.players.get(id)
+	var bed=c.targets.get(w.preparation.sleep.BEDS[room])
+	var hinge=c.door_pivot(key)
+	if not is_instance_valid(p) or not is_instance_valid(bed) or not is_instance_valid(hinge): return ""
+	var swing=preload("res://scripts/campaign/door_swing.gd")
+	var leaf=c.targets[key]
+	var inside=swing.opening_angle(hinge,leaf,bed.global_position)
+	if swing.opening_angle(hinge,leaf,p.global_position)!=inside: return ""
+	# Don't strand the player away from a flat backup or a missing phone.
+	if not Household.cameras_online(view): return ""
+	if c.phone_power.docked(id):
+		if c.phone_power.state(id).get("source","")!="charger_"+str(room): return ""
+		return "先拿起床头的手机，再按 Tab 看监控。"
+	if c.phone_power.dropped(id):
+		for item in view.get("physical_items",{}).get("ground",{}).values():
+			if item.item!="phone" or item.region!="home" or not c.game.ground.owns(p,item): continue
+			var at=c.game.ground.position(item)
+			if at.distance_to(bed.global_position)<4.5 and swing.opening_angle(hinge,leaf,at)==inside:
+				return "先捡起手机，再按 Tab 看监控。"
+		return ""
+	if c.phone_power.level_for(id)<=0: return "手机没电了，先放到床头充电。"
+	if Shift.needs_record(f):
+		return "别开门 · [ Tab ] 回看车库录像" if f.world.intrusion.inner_broken else "别开门 · [ Tab ] 看车库入口"
+	return "别开门 · [ Tab ] 查看监控"
+
 func door_intercept(id: int,key: String) -> bool:
 	if c.model.data.five_day.event!="D4-03": return false
+	var hold=bedroom_hold(c.model.data,id,key)
+	if not hold.is_empty():
+		c.send_message(id,hold)
+		return true
 	var s=c.model.data.five_day.world.intrusion
 	if (key=="garage_front" and s.shutter_broken) or (key=="hall_door" and s.inner_broken):
 		c.send_message(id,"门框坏了，门关不严。先回卧室，用手机开警报把人引出去，再回来修门。"); return true
@@ -204,13 +241,19 @@ func tick(delta: float):
 	crossing=false
 	var f=c.model.data.five_day
 	if f.event!="D4-03": return
+	var s=f.world.intrusion
+	# The nightmare releases the camera and the story at the same cut.
+	# A pre-fix save can already be awake but still lack the task receipt.
+	if not s.get("wake_ready",false) and float(c.model.data.total_time)>=float(s.nightmare_until):
+		s.wake_ready=true
+		Plan.wake_notice(w)
+	if s.wake_ready and not f.done.has("wake") and not c.game.players.is_empty():
+		var online=c.game.players.keys()
+		var id=int(online[0])
+		w.finish_task("D4-03","wake",{"id":id,"online":online,"station":"bed","token":c.member_tokens.get(id,"")})
 	# A closed leaf may prevent a withdrawing guard from returning to its
 	# mark. Resume the door sequence as soon as the actual pursuit is over.
 	if members().any(func(key): return f.world.actors[key].has("door_hunt")): return
-	var s=f.world.intrusion
-	var was_awake=s.get("wake_ready",false)
-	s.wake_ready=float(c.model.data.total_time)>=float(s.nightmare_until)
-	if s.wake_ready and not was_awake: Plan.wake_notice(w)
 	if s.wake_ready: Sleeper.tick(w,s,delta)
 	var phase=str(s.phase)
 	if phase=="shutter" and float(s.damage_seconds)<2: phase=""

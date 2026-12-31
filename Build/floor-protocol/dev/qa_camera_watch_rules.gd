@@ -95,6 +95,11 @@ func _initialize():
 	check(Flow.destination(home)=="garage","a second player without street lenses can still see the recording")
 	f.done.record=true
 	check(Flow.destination(home)=="room0" and not Shift.needs_record(f),"unwatched door follows the recording without a relay award")
+	for phase in ["garage","inner","stairs","bedrooms"]:
+		s.phase=phase
+		var sound=Shift.approach_sound(f)
+		var brief=preload("res://scripts/campaign/field_brief.gd").story(f,"live")
+		check((sound.is_empty() if phase=="bedrooms" else not sound.is_empty() and brief[0]==sound) and Flow.destination(home)=="room0" and s.viewed.is_empty(),"sound tracks "+phase+" without awarding a sighting or changing the Tab camera")
 	f.world.preparation.watch={"D4-02":2}
 	check(Shift.pending(f,2) and Shift.unchecked(home).is_empty(),"new night still needs the team relay before the door sweep")
 	check(is_equal_approx(Optics.monitor_load(f.world.preparation,9),.84) and is_equal_approx(Optics.monitor_load({},9),1.02),"per-device 25 percent power saving")

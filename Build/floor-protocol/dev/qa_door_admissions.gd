@@ -184,19 +184,54 @@ func guarded_handle(door: String,key_name: String,phase: String,post: Vector3):
 	check(w.Hunt.returning(w,body,row,.016) and not row.has("hunt_post"),"the guard can resume its original route")
 	row.phase="left"
 
+# The same real handles must reject an exit without preventing a resident
+# loaded on the landing from returning. Do this before placing any guards.
+func bedroom_watch():
+	var f=c.model.data.five_day
+	f.world.intrusion={"rooms":[0,1,2],"shutter_broken":true,"inner_broken":false}
+	f.world.preparation={"backup_connected":true,"backup_seconds":300.}
+	f.done={"wake":true}
+	for door in w.intrusion.DOORS+["bedroom_door"]:
+		var room=0 if door=="bedroom_door" else w.intrusion.DOORS.find(door)
+		var bed=c.targets[w.preparation.sleep.BEDS[room]]
+		w.set_door(door,false)
+		c.public=c.model.public_view()
+		c.update_doors(2.)
+		var handle=c.targets[door].global_position
+		var inward=(handle-c.door_pivot(door).global_position).cross(Vector3.UP).normalized()
+		if inward.dot(bed.global_position-handle)<0: inward=-inward
+		handle.y=bed.get_parent().to_global(bed.get_meta("approach",bed.position)).y
+		stand(handle+inward*.62,0.)
+		var hint=c.actions.hints(door)
+		if not check("Tab" in hint and "开关门" not in hint and "[ E ]" not in hint,door+" points directly to the monitor"): return
+		c.door_action(p.peer_id,door)
+		if not check(not c.model.flag(door+"_open"),door+" stays shut during the camera assignment"): return
+		stand(handle-inward*.62,0.)
+		c.door_action(p.peer_id,door)
+		if not check(c.model.flag(door+"_open"),door+" can still be opened to return"): return
+		stand(handle+inward*.62,0.)
+		c.door_action(p.peer_id,door)
+		if not check(not c.model.flag(door+"_open"),door+" can be shut from inside"): return
+		f.done.record=true
+		f.world.intrusion.inner_broken=true
+
 func late_doors():
 	var d=c.model.data; var f=d.five_day
 	f.history.append("D4-01"); f.event="D4-03"; d.day=4
+	bedroom_watch()
+	if not failed.is_empty(): return
 	f.world.intrusion={"shutter_broken":false,"inner_broken":false}
+	guarded_handle("hall_door","intruder_0","inner",w.Space.point(c,"A02",Vector3(-13.6,.57,-25.6)))
+	if not failed.is_empty(): return
+	guarded_handle("garage_front","intruder_0","shutter",w.Space.point(c,"A02",Vector3(-17.2,.15,-18.25)))
+	if not failed.is_empty(): return
+	# Opening a bedroom after identification still risks an actual attack.
+	f.event="D4-04"; f.world.lure={"source":"none"}; f.world.intrusion.rooms=[0]
 	guarded_handle(w.intrusion.DOORS[0],"intruder_0","pounding",w.intrusion.POSTS[0])
 	if not failed.is_empty(): return
 	guarded_handle("bedroom_door","intruder_0","waiting",w.intrusion.POSTS[0])
 	if not failed.is_empty(): return
 	guarded_handle(w.intrusion.DOORS[0],"intruder_0","upstairs",w.intrusion.POSTS[0])
-	if not failed.is_empty(): return
-	guarded_handle("hall_door","intruder_0","inner",w.Space.point(c,"A02",Vector3(-13.6,.57,-25.6)))
-	if not failed.is_empty(): return
-	guarded_handle("garage_front","intruder_0","shutter",w.Space.point(c,"A02",Vector3(-17.2,.15,-18.25)))
 	if not failed.is_empty(): return
 	f.event="D5-04"; d.day=5
 	w.refuge.initialize()

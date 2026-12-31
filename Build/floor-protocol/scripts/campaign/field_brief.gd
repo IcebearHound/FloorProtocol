@@ -204,9 +204,12 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			return preparation(d,focus)
 		"D4-03":
 			if d.has("record") and facts.has("five_watch_shadow"): return ["门外还有谁","红伞一停，门上的手也停了。\n还有哪扇门没看过？"]
-			if d.has("record"): return ["确认卧室外情况","切到卧室门外的实时画面。\n看清人影，别开门。"]
+			if d.has("record"):
+				var sound=preload("res://scripts/campaign/camera_watch_shift.gd").approach_sound(f)
+				if not sound.is_empty(): return [sound,"留在卧室，看门外的实时监控。\n等人影出现，别开门。"]
+				return ["确认卧室外情况","切到卧室门外的实时画面。\n看清人影，别开门。"]
 			if d.has("wake") and f.world.get("intrusion",{}).get("inner_broken",false): return ["车库断线了","手机存下了断线前的画面。\n找到人影跨进车库的那一刻。"]
-			if d.has("wake"): return ["追查敲击声","醒来后敲击声还在，\n车库监控也许拍到了什么。"]
+			if d.has("wake"): return ["楼下有敲击声","留在卧室看监控，别开门。\n看清是谁进了车库。"]
 			return ["床边的响声","北窗的木帘没响过。\n那声音是从哪里来的？"]
 		"D4-04":
 			if d.has("repair"): return ["准备继续过夜","脚印断了，去清点物资。" if not d.has("cache") else "破口堵好了，储备也清点过了。"]

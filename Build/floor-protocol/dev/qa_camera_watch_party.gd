@@ -127,9 +127,7 @@ func break_in() -> bool:
 	if not await wait_for(func():return c.life_view.sleeping or c.public.five_day.event=="D4-03","both settled and sleep accepted",45.): return false
 	if not await wait_for(func():return c.public.five_day.event=="D4-03" and c.public.five_day.world.intrusion.wake_ready,"real nightmare ends",120.): return false
 	if not check("D4-02" in c.public.five_day.history and awarded("D4-02"),"night follows completed preparation"): return false
-	if host and not c.public.five_day.done.has("wake"):
-		if not await physical("wake"): return false
-	if not await wait_for(func():return c.public.five_day.done.has("wake") and not c.life_view.sleeping,"awake in own bedroom",30.): return false
+	if not await wait_for(func():return c.public.five_day.done.has("wake") and not c.life_view.sleeping,"both wake without a second bed press",30.): return false
 	await action(KEY_TAB)
 	if not await wait_for(func():return c.panel.visible and c.handbook.page=="monitor" and c.channel=="yard","one Tab to the yard",15.): return false
 	night_bank=c.switchboard.get_instance_id(); night_feed=c.camera_feed.get_instance_id()

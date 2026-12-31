@@ -14,6 +14,15 @@ static func pending(f: Dictionary,count: int) -> bool:
 static func needs_record(f: Dictionary) -> bool:
 	return f.event=="D4-03" and f.done.has("wake") and not f.done.has("record")
 
+# The entry can be confirmed long before the upstairs lens has a subject.
+# Give the same audible cue with the phone raised or lowered.
+static func approach_sound(f: Dictionary) -> String:
+	match f.world.get("intrusion",{}).get("phase",""):
+		"garage": return "脚步声还在车库"
+		"inner": return "有人在撞车库内门"
+		"stairs": return "脚步声上楼了"
+	return ""
+
 static func ready(f: Dictionary) -> bool:
 	match f.event:
 		"D4-02": return f.done.has("cameras") and f.done.has("power") and f.world.preparation.get("backup_connected",false)
