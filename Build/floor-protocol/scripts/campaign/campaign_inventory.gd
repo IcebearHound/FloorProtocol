@@ -23,6 +23,7 @@ var initialized=false
 var quiet_hud: RefCounted
 var quiet_layout=false
 var belt: Control
+const Priority=preload("res://scripts/campaign/house_priority.gd")
 const Sections=preload("res://scripts/campaign/pack_dividers.gd")
 var prior:Dictionary={}
 var unsaved=false
@@ -50,6 +51,7 @@ func contents() -> Dictionary:
 			if count>0: stock.powerbank=count
 			else: stock.erase("powerbank")
 		if not c.phone_power.dropped(): stock.phone=1
+		if Priority.issued(c.public.get("five_day",{})): stock.brass_seal=1
 		return stock
 	var out={}; var p=c.game.local_player
 	if is_instance_valid(p):
@@ -108,6 +110,7 @@ func use_places_in_hand(key: String) -> bool:
 	return key in ["flashlight","powerbank","rattle"] or not c.active and key=="fuse"
 func notes_caption(key: String) -> String:
 	if c.active:
+		if key=="brass_seal": return "全队共用一枚"
 		var spec=Catalog.DEFINITIONS.get(key,{})
 		if spec.has("heal"): return "每份    生命 +%d"%spec.heal
 		if Catalog.Food.DEFINITIONS.has(key):
@@ -127,6 +130,7 @@ func inventory_notes(key: String) -> String:
 		if key=="terminal": return "打开值守台查看监控与雷达。安保室的固定终端不耗随身电量。"
 		if key=="aid": return "H  快速包扎 · 恢复 40 生命，降低 40 身份暴露。没有急救包时，按 H 追踪急救站。"
 		return preload("res://scripts/inventory.gd").DESCRIPTIONS.get(key,"")
+	if key=="brass_seal": return Priority.seal_notes(c.public.five_day)
 	if key=="phone": return cached_phone_task.trim_prefix("手机任务 · ") if not cached_phone_task.is_empty() else "按 Tab 查看消息、任务和地图。"
 	if key=="powerbank":
 		var left=item_title(key).trim_prefix("充电宝 · ")
@@ -264,7 +268,9 @@ func reconcile(refresh: bool=true):
 	order.resize(mini(order.size(),60))
 	# Both arrays partition the same owned stacks. Migrate old shortcut copies
 	# by preserving the quick slot and clearing its former backpack duplicate.
-	var seen=[]
+	# The shared socket key has a fixed pocket, outside the 60 personal
+	# spaces. Never write a second, movable copy into the saved layout.
+	var seen=["brass_seal"]
 	for list in [quick,order]:
 		for i in range(list.size()):
 			if not list[i] is String or list[i] not in held or list[i] in seen: list[i]=""
@@ -410,6 +416,7 @@ func drop_selection(event: InputEvent) -> bool:
 	return drop_selected()
 
 func can_drop(item: String) -> bool:
+	if item=="brass_seal": return false
 	if item not in ["phone","powerbank"]: return true
 	var linked=c.phone_power.state().get("source","")=="bank"
 	if item=="phone": return c.phone_power.carried() and not linked

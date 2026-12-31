@@ -9,13 +9,14 @@ static var textures={}
 const FIELD_ART = "res://assets/ui/items/field/"
 const FIELD_SCANS = {
 	"aid": "res://assets/fieldwork/aid.png",
+	"brass_seal": "res://assets/fieldwork/brass_seal.png",
 	"battery": "res://assets/fieldwork/battery.png",
 	"flashlight": "res://assets/fieldwork/torch.png",
 	"repair_stock": "res://assets/fieldwork/bracket.png",
 	"portable_power": "res://assets/fieldwork/power_station.png",
 }
 const FIELD_IDS = [
-	"aid", "alley_module", "badge", "bandage", "battery", "blueprint", "bread",
+	"aid", "alley_module", "badge", "bandage", "battery", "blueprint", "brass_seal", "bread",
 	"camera", "care_dressing", "case", "clean_laundry", "clinic_crate", "cloth", "contaminated_parcel",
 	"curry", "defibrillator", "detector", "dirty_canvas", "dirty_laundry", "dirty_sheet", "dumplings",
 	"fixed_alarm", "flashlight", "food", "fuse", "hatch_bar", "hatch_brace", "laundry_ticket",

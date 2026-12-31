@@ -66,7 +66,8 @@ func reflect():
 	var undo=inv.can_undo()
 	var no_room=strapped and not inv.can_receive()
 	target.text="背包已满" if no_room else "收回背包" if strapped else "快捷栏已满" if full else "放入快捷栏"
-	transfer.disabled=full or no_room or selected.is_empty() or not inv.cached_contents.has(selected)
+	transfer.visible=selected!="brass_seal"
+	transfer.disabled=not transfer.visible or full or no_room or selected.is_empty() or not inv.cached_contents.has(selected)
 	fold.disabled=not undo and inv.organized()==inv.order
 	stamp.text="撤销整理" if undo else "已整理" if fold.disabled else "分类整理"
 	for b in [transfer,fold]:
@@ -134,6 +135,9 @@ func activate(hold_only:bool):
 	var inv=phone.c.campaign_inventory
 	var item=phone.selected_item
 	if item.is_empty() or item not in inv.contents(): return
+	if item=="brass_seal":
+		if not hold_only: phone.toggle_inventory_notes()
+		return
 	# Refresh against live health, power and handling time, not the previous
 	# frame's caption. A cooling-down Use is never an implicit equip.
 	phone.refresh_inventory_detail()

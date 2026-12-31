@@ -75,9 +75,11 @@ func choose(index: int):
 func reveal(inv):
 	var item=phone.selected_item
 	var index=inv.order.find(item)
-	if item.is_empty() or index<0 or index>=phone.inventory_bag_slots.size(): return
+	var cell=phone.inventory_seal
+	if item!="brass_seal":
+		if item.is_empty() or index<0 or index>=phone.inventory_bag_slots.size(): return
+		cell=phone.inventory_bag_slots[index]
 	if current!=ALL and section(item)!=current: current=ALL
-	var cell=phone.inventory_bag_slots[index]
 	var filter=current
 	await get_tree().process_frame
 	if not is_inside_tree(): return
@@ -89,6 +91,12 @@ func apply(inv,select_first=false):
 	if not is_instance_valid(phone.inventory_view) or not phone.inventory_view.visible: return
 	refresh_device()
 	var counts=[0,0,0,0,0]
+	var seal=phone.inventory_seal
+	var issued=inv.cached_contents.has("brass_seal")
+	inv.set_slot(seal,"brass_seal" if issued else "",1 if issued else 0,-1,"shared")
+	if issued:
+		counts[ALL]+=1
+		counts[section(seal.item)]+=1
 	for key in inv.order:
 		if key.is_empty(): continue
 		counts[ALL]+=1; counts[section(key)]+=1
@@ -102,10 +110,14 @@ func apply(inv,select_first=false):
 		b.add_theme_stylebox_override("hover",selected if active else over)
 		b.add_theme_color_override("font_color",Ink.BASE if active else Ink.INK)
 		b.add_theme_color_override("font_hover_color",Ink.BASE if active else Color.WHITE)
-	var first=""
-	var pages=maxi(18,ceili(inv.order.size()/6.)*6)
+	seal.visible=issued and (current==ALL or current==section(seal.item))
+	var first=seal.item if seal.visible else ""
+	var pinned=1 if seal.visible else 0
+	var pages=maxi(18,ceili((inv.order.size()+pinned)/6.)*6)-pinned
 	for cell in phone.inventory_bag_slots:
 		cell.visible=cell.slot_index<pages if current==ALL else section(cell.item)==current
 		if first.is_empty() and cell.visible and not cell.item.is_empty(): first=cell.item
-	if select_first and (phone.selected_item not in inv.order or (current!=ALL and section(phone.selected_item)!=current)):
+	if phone.selected_item=="brass_seal":
+		if not seal.visible: phone.selected_item=first
+	elif select_first and (phone.selected_item not in inv.order or (current!=ALL and section(phone.selected_item)!=current)):
 		phone.selected_item=first

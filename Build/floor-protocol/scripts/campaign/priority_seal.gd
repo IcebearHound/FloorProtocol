@@ -62,24 +62,11 @@ func install(location: String,parent: Node3D,at: Vector3,angle: float,scale_by: 
 	site.add_child(tile)
 	plates[location]=site
 
-func make_key(layer: int):
-	key=Node3D.new()
-	key.name="NightKey"
-	var brass=Cast.new()
-	brass.rod(Vector3.ZERO,Vector3(0,0,.022),.009,Color.WHITE,Cast.COPPER,18)
-	brass.turn(Vector3(0,0,.006),[Vector2(.016,0),Vector2(.017,.004),Vector2(.016,.012),Vector2(.011,.015),Vector2(0,.015)],Color.WHITE,Cast.COPPER,22,Cast.FACE)
-	brass.casting(Vector3(0,.019,.023),Vector3(.016,.063,.015),.006,Cast.COPPER)
-	brass.casting(Vector3(0,.046,.024),Vector3(.032,.018,.019),.005,Cast.ORANGE)
-	for dx in [-.008,0.,.008]:
-		brass.rod(Vector3(dx,.043,.033),Vector3(dx,.049,.033),.0014,Color.WHITE,Cast.ZINC,8)
-	brass.stud(Vector3(0,0,.031),.49)
-	brass.mount(key,"Thumbturn",layer)
-
 func sync(prep):
 	var c=prep.c
 	var f=c.public.five_day
 	var s=f.world.get("preparation",{})
-	if f.event not in ["D4-02","D4-03","D4-04"] or not s.get("stock_received",false):
+	if not Plan.issued(f):
 		for plate in plates.values():
 			if is_instance_valid(plate): plate.hide()
 		return
@@ -105,7 +92,7 @@ func sync(prep):
 		return
 	var here=plates[current]
 	if not is_instance_valid(key):
-		make_key(layer)
+		key=preload("res://scripts/campaign/brass_seal.gd").make(layer)
 		here.add_child(key)
 		turned=0. if changed else 1.
 	elif key.get_parent()!=here:

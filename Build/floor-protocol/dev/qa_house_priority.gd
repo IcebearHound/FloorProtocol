@@ -112,6 +112,7 @@ func key_case() -> Dictionary:
 func priority_copy():
 	var f=key_case()
 	var view={"five_day":f}
+	check(Plan.issued(f) and "未使用" in Plan.seal_title(f) and "备用电源" in Plan.seal_notes(f),"one unused service key after pickup")
 	var labels={"garden_door_left":"加强后门","pantry":"加强监控","five_lower_stock":"加强储备箱","five_fixed_alarm":"加强警报器"}
 	var details={"rear":["后门","车库"],"lens":["6 秒","90 秒"],"store":["2 份","4 秒"],"siren":["35%","北巷"]}
 	var previous=""
@@ -120,11 +121,19 @@ func priority_copy():
 		check(offer.hint=="[ R ] "+labels[station],"action only, including when switching: "+station)
 		check(Plan.turn_key(f,station,offer.turn),"apply displayed offer: "+station)
 		var choice=f.world.preparation.priority
+		check(labels[station] in Plan.seal_title(f) and Plan.SEAL_LOCATIONS[choice] in Plan.seal_notes(f),"bag follows the chosen socket: "+station)
 		var feedback=Plan.notice(choice,previous)
 		check(labels[station] in feedback and details[choice][0] in feedback and details[choice][1] in feedback,"benefit and cost in confirmation: "+station)
 		check(Plan.offer(null,view,station).hint=="[ R ] 取消加强","active fixture offers cancellation: "+station)
 		previous=choice
 	check("取消" in Plan.notice(previous,previous),"cancellation does not advertise a new benefit")
+	var restored=f.duplicate(true)
+	restored.done={}
+	for event in ["D4-03","D4-04"]:
+		restored.event=event
+		check(Plan.issued(restored) and "已加强警报器" in Plan.seal_title(restored) and "按 R" not in Plan.seal_notes(restored),"restored night key has no change prompt: "+event)
+	restored.event="D5-01"
+	check(not Plan.issued(restored),"key retires with the sockets")
 	check(Rules.guide_station(f,{"id":"cache","station":"bath_storage"})=="bath_storage","the reserve never requires looking at a camera")
 
 func priority():

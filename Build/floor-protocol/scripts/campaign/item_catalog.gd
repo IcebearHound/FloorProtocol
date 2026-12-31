@@ -9,6 +9,7 @@ static func survival_icon(key: String) -> Texture2D:
 const SHOP_ITEMS=["flashlight","food","water","bread","sandwich","muffin","battery","bandage","powerbank"]+Food.PACKAGED
 const DEFINITIONS={
 	"phone":{"name":"手机","icon":"phone"},
+	"brass_seal":{"name":"铜签","icon":"brass_seal"},
 	"powerbank":{"name":"充电宝 · 两次满充","icon":"powerbank","price":99},
 	"flashlight":{"name":"手电筒","icon":"flashlight","price":39,"vendor":"shop"},
 	"medicine":{"name":"生命恢复药","icon":"aid","price":36,"heal":55,"vendor":"pharmacy"},
@@ -109,7 +110,7 @@ static func icon(key: String) -> Texture2D:
 	if key=="drone": return preload("res://scripts/campaign/airlift_icon.gd").texture()
 	if key=="drone_cell": return preload("res://scripts/campaign/airlift_icon.gd").cell()
 	if key=="sealed_file": return preload("res://scripts/campaign/sealed_file.gd").icon()
-	if key in Food.PACKAGED: return Icons.field_texture(key)
+	if key=="brass_seal" or key in Food.PACKAGED: return Icons.field_texture(key)
 	if key=="rattle": return preload("res://scripts/campaign/rattle_bottle.gd").stamp_icon()
 	if key in STORY_ICONS:
 		var story="story_prop:"+key

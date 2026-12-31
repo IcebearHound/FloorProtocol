@@ -132,6 +132,7 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 		"flashlight","strap": yaw=1.15
 		"parts","pizza": pitch=.95
 		"parcel": yaw=.19; pitch=1.11
+		"brass_seal": yaw=.40; pitch=.19
 		"sealed_file": yaw=.40; pitch=.48
 		"repair_stock": yaw=.38; pitch=.33
 		"portable_power": yaw=PI-.36; pitch=.26

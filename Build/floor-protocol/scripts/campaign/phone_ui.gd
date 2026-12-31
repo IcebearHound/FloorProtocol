@@ -73,6 +73,8 @@ var dividers: HBoxContainer
 var inventory_count: Label
 var pack_lid
 var inventory_bag_slots=[]
+var inventory_seal
+var inventory_shortcuts: HBoxContainer
 var inventory_quick_slots=[]
 var inventory_preview_viewport: SubViewport
 var response_profile={}
@@ -970,7 +972,7 @@ func inventory():
 	trace_response("inventory_attach")
 	if selected_item.is_empty() or selected_item not in held:
 		var first=inv.order.filter(func(item): return item in held)
-		selected_item=str(first[0]) if not first.is_empty() else ""
+		selected_item=str(first[0]) if not first.is_empty() else ("brass_seal" if held.has("brass_seal") else "")
 	inv.bag_buttons=inventory_bag_slots; inv.quick_buttons=inventory_quick_slots
 	notes_for=""
 	errand.reset()
@@ -1044,6 +1046,17 @@ func build_inventory_view(loading=null,ticket: int=0):
 	var storage_scroll=ScrollContainer.new(); storage_scroll.custom_minimum_size=Vector2(0,262); storage_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL; storage_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(storage_scroll)
 	dividers.scroll=storage_scroll
 	var grid=GridContainer.new(); grid.columns=6; grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL; grid.add_theme_constant_override("h_separation",6); grid.add_theme_constant_override("v_separation",6); storage_scroll.add_child(grid)
+	# A shared key is inspectable even after installation. Its pocket
+	# never takes a drag, a shortcut number or a personal slot index.
+	inventory_seal=inv.make_slot("",0,-1,"shared",Vector2(74,82),true)
+	inventory_seal.name="SharedBrassSeal"
+	inventory_seal.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	grid.add_child(inventory_seal)
+	inventory_seal.hide()
+	inventory_seal.pressed.connect(func():
+		if c.handbook.page!="inventory" or inventory_seal.item.is_empty(): return
+		selected_item=inventory_seal.item
+		refresh_inventory_detail())
 	for i in range(60):
 		var slot=inv.make_slot("",0,i,"bag",Vector2(74,82),true); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL; grid.add_child(slot)
 		inventory_bag_slots.append(slot)
@@ -1098,6 +1111,7 @@ func build_inventory_view(loading=null,ticket: int=0):
 				if not c.active: dividers.reveal(inv)
 			refresh_inventory_detail())
 	var legend=HBoxContainer.new(); legend.name="InventoryShortcutIcons"
+	inventory_shortcuts=legend
 	legend.mouse_filter=Control.MOUSE_FILTER_PASS
 	legend.add_theme_constant_override("separation",16)
 	right.add_child(legend)
@@ -1166,6 +1180,9 @@ func refresh_inventory_detail():
 	if not is_instance_valid(inventory_detail): return
 	var inv=c.campaign_inventory; var held=inv.contents()
 	var available=selected_item in held and c.handbook.page!="fridge"
+	var shared=available and selected_item=="brass_seal"
+	inventory_seal.mark(shared)
+	inventory_shortcuts.visible=not shared
 	var inspect: bool=c.handbook.page=="inventory"
 	set_inventory_inspector_layout(inspect)
 	if inspect:
@@ -1177,11 +1194,14 @@ func refresh_inventory_detail():
 	for slots in [inventory_bag_slots,inventory_quick_slots]:
 		for slot in slots: slot.mark(available and slot.item==selected_item)
 	for slot in inventory_quick_slots:
-		slot.offer(selected_item if inspect and available and slot.item.is_empty() else "")
+		slot.offer(selected_item if inspect and available and not shared and slot.item.is_empty() else "")
 	quick_legend.visible=available or inv.quick.any(func(item):return not item.is_empty())
-	pocket_hint.stock(available,inv.quick.find(selected_item) if available else -1)
-	inventory_detail.text=inv.receipt_title(selected_item)+"  ×"+str(held[selected_item]) if available else "选择物品"
-	if available and selected_item=="powerbank": inventory_detail.text="充电宝  ×"+str(held[selected_item])
+	pocket_hint.stock(available and not shared,inv.quick.find(selected_item) if available else -1)
+	if shared:
+		inventory_detail.text=inv.Priority.seal_title(c.public.five_day)
+		if inventory_inspection.enlarged: inventory_inspection.item_name.text=inventory_detail.text
+	elif available and selected_item=="powerbank": inventory_detail.text="充电宝  ×"+str(held[selected_item])
+	else: inventory_detail.text=inv.receipt_title(selected_item)+"  ×"+str(held[selected_item]) if available else "选择物品"
 	inventory_use.visible=available and inv.has_inventory_use(selected_item,true)
 	# Opening the bag can cancel the prop early, but not the host's
 	# short handling interval after filling a bottle or eating.
@@ -1232,7 +1252,7 @@ func refresh_inventory_detail():
 	# name. When Use itself draws the prop there is only one action to label.
 	var equip_label=Action.name_for(&"equip")
 	var shared_draw=inventory_use.visible and inv.use_places_in_hand(selected_item) and equipped!=selected_item
-	inventory_equip.visible=available and not shared_draw
+	inventory_equip.visible=available and not shared and not shared_draw
 	if inspect and available and not Action.Pad.active and not inventory_use.disabled:
 		if shared_draw:
 			use_label="E/T  "+equip_label
@@ -1249,7 +1269,11 @@ func refresh_inventory_detail():
 	inventory_notes_button.visible=not notes.is_empty()
 	if notes_for!=selected_item or notes.is_empty(): notes_for=""
 	var opened=not notes_for.is_empty()
-	Action.bind(inventory_notes_button,&"hide_details" if opened else &"details")
+	var notes_label=""
+	if shared:
+		notes_label="查看模型" if opened else "查看说明"
+		if not Action.Pad.active: notes_label="E  "+notes_label
+	Action.bind(inventory_notes_button,&"hide_details" if opened else &"details",notes_label)
 	# The inspection column has space for verbs. Do not make eating,
 	# equipping and inspecting a guessing game with icon-only buttons.
 	if inspect:

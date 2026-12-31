@@ -1337,7 +1337,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D4-02/pickup":
 			Run.collect_case(model.data,who.get("online",[1]).size())
 			items.spiderbot=true; items.fixed_alarm=true
-			publish_story_sms(model,"D4-02/night_shift","周师傅 · 通讯录","西卧北窗的木帘得单独拉。\n再拉一组，客厅或卧室都行。\n\n今晚还能多护一处，自己挑：\n后门、监控、储备箱或警报器。\n对准按 R，再按取消，睡前能改。\n想加强监控，去厨房找备用电源。")
+			publish_story_sms(model,"D4-02/night_shift","周师傅 · 通讯录","西卧北窗的木帘得单独拉。\n再拉一组，客厅或卧室都行。\n\n背包「工具」里有一枚铜签。\n今晚能用它加强一处：\n后门、监控、储备箱或警报器。\n对准按 R，再按取消，睡前能改。\n想加强监控，去厨房找备用电源。")
 			if who.get("online",[]).size()>1:
 				publish_story_sms(model,"D4-02/split_line","周师傅 · 通讯录","还在驿站吧？先装雨棚下的镜头。\n回家接上电，你们各看一路。\n一起看雨往哪儿落，还能省点电。")
 		"D4-02/cache","D4-04/cache","D5-04/cache": items.bathroom_stock=true

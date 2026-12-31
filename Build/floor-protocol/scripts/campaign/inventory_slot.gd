@@ -130,7 +130,7 @@ func show_task_reminder(hint: String):
 		task_marker.add_theme_stylebox_override("normal",badge)
 	task_marker.show()
 func _get_drag_data(_at: Vector2):
-	if item.is_empty() or kind=="storage": return null
+	if item.is_empty() or kind in ["storage","shared"]: return null
 	was_dragged=true
 	inventory.c.game.sound.ui("move")
 	var preview=TextureRect.new(); preview.texture=inventory.item_icon(item); preview.custom_minimum_size=Vector2(60,60); preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; preview.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; set_drag_preview(preview)

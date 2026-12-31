@@ -5,6 +5,7 @@ extends RefCounted
 const ACTION="five_priority"
 const SITES={"garden_door_left":"rear","pantry":"lens","five_lower_stock":"store","five_fixed_alarm":"siren"}
 const NAME={"rear":"后门","lens":"监控","store":"储备箱","siren":"警报器"}
+const SEAL_LOCATIONS={"rear":"后门","lens":"厨房的备用电源","store":"一楼卫生间的储备箱","siren":"楼下的警报器"}
 const EXTRA_SECONDS=6.
 const RECORD_COST=90.
 const RATIONS=2
@@ -12,6 +13,25 @@ const SHUTTER_COST=4.
 const ALARM_LOAD=1.35
 const MIN_ROBOT=60.
 const STAMP="parcel_desk"
+
+# Project the same issued key in every pack, including after a reconnect.
+# It is not a personal supply that can be dropped, traded or granted twice.
+static func issued(f: Dictionary) -> bool:
+	return f.get("event","") in ["D4-02","D4-03","D4-04"] and f.get("world",{}).get("preparation",{}).get("stock_received",false)
+
+static func seal_title(f: Dictionary) -> String:
+	var seat=str(f.get("world",{}).get("preparation",{}).get("priority",""))
+	return "共用铜签 · 已加强"+NAME[seat] if seat in NAME else "共用铜签 · 未使用"
+
+static func seal_notes(f: Dictionary) -> String:
+	var s=f.get("world",{}).get("preparation",{})
+	var seat=str(s.get("priority",""))
+	var fitted="已装在"+SEAL_LOCATIONS[seat]+"上。" if seat in SEAL_LOCATIONS else ""
+	if f.get("event","")!="D4-02" or s.get("priority_settled",false) or not s.get("sleep",{}).is_empty():
+		return (fitted if not fitted.is_empty() else "今晚没有使用铜签。")+"现在不能再改了。"
+	if not fitted.is_empty():
+		return fitted+"\n睡前对准原处按 R 取消，或对准别处按 R 改选。一次只能加强一处。"
+	return "不用拿在手里。睡前对准一处按 R 加强，今晚只能选一处。\n后门：先关门，扣好锁片。\n监控：对准接好的厨房备用电源。\n储备箱：在一楼卫生间。\n警报器：先到楼下试响。"
 
 static func valid(prep: Dictionary) -> bool:
 	if prep.get("priority","") not in ["","rear","lens","store","siren"]: return false

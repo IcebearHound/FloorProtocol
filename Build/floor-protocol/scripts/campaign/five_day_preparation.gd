@@ -270,7 +270,7 @@ func effect(event: String,task: String,who: Dictionary):
 		f.local_order["equipment_credit"]={"spiderbot":bool(c.model.data.spiderbot.get("owned",false)),"cameras":mini(s.ordered_cameras,owned_cameras())}
 	if task=="order":
 		f.local_order["number"]="LOCAL-"+str(f.codes.order)
-		f.local_order["description"]="巡查　机器狗一台、摄像头\n警报　自带电池的警报器、外墙喇叭\n检修　一楼储备处的检修工具箱\n门挡　前门插销、卷帘门横杆各一件\n免费补足　电池 4 节、维修材料 6 组"
+		f.local_order["description"]="巡查　机器狗一台、摄像头\n警报　自带电池的警报器、外墙喇叭\n防护　铜签一枚，全队共用\n检修　一楼储备处的检修工具箱\n门挡　前门插销、卷帘门横杆各一件\n免费补足　电池 4 节、维修材料 6 组"
 	if task=="pickup":
 		boarding.grant()
 		Rules.Run.issue_cells(c.model.data)
@@ -386,7 +386,7 @@ func dialogue(task: String) -> String:
 		"food","water": return str(c.model.data.five_day.counter_sale.text)
 		"order": return "驿站取件码　"+str(c.model.data.five_day.local_order.number)
 		"pickup":
-			if c.game.players.size()>1: return "驿站员：先在门口雨棚下装好摄像头。打开手机「家庭」，点空位就能找到其他安装点。工具箱在车库西侧。"
-			return "驿站员：回家把木帘拉好。今晚只能加强一处，睡前按 R 就能改选。工具箱在车库西侧。"
+			if c.game.players.size()>1: return "驿站员：共用的铜签在背包「工具」里。先在门口雨棚下装好摄像头。打开手机「家庭」，点空位就能找到其他安装点。工具箱在车库西侧。"
+			return "驿站员：回家把木帘拉好。铜签在背包「工具」里，今晚能加强一处。工具箱在车库西侧。"
 		"alarm": return "楼下的警报器测试通过。它自带电池，停电也能用。"
 	return ""

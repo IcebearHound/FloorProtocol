@@ -65,6 +65,7 @@ static func create(key: String,library,number:=0,board_length:=1.58) -> Node3D:
 	if key=="bandage": return preload("res://scripts/campaign/field_clinic.gd").bandage()
 	if key=="medicine": return preload("res://scripts/campaign/field_clinic.gd").medicine()
 	if key=="water_cargo": return preload("res://scripts/campaign/spring_trio.gd").new().fill()
+	if key=="brass_seal": return preload("res://scripts/campaign/brass_seal.gd").make(1,true)
 	if key=="sealed_file": return preload("res://scripts/campaign/sealed_file.gd").make()
 	if key=="rattle": return preload("res://scripts/campaign/rattle_bottle.gd").make()
 	if key in Catalog.Food.CANS: return Can.make(key)
