@@ -109,9 +109,20 @@ func inspection_receipts():
 	s.owned=true; s.paired=true; s.packed=false; s.checked=["duct_relay"]
 	var stock=data.supplies.parts
 	model.begin_wallet(actor)
-	expect(not robot.settle_report(model,9),"incomplete inspection cannot pay")
+	expect(not robot.settle_report(model,9,true).is_empty(),"incomplete inspection cannot pay")
 	s.checked.append("landing_relay")
-	expect(robot.settle_report(model,9) and not robot.settle_report(model,9),"only the first complete report pays")
+	expect(not robot.settle_report(model,9,false).is_empty(),"a distant report is not payable")
+	model.end_wallet()
+	account.cents=Cash.MAX_CENTS-15999
+	model.begin_wallet(actor)
+	expect(not robot.settle_report(model,9,true).is_empty() and not s.paid and data.supplies.parts==stock,"one cent over capacity leaves the report claimable")
+	model.end_wallet()
+	account.cents=Cash.INITIAL_CENTS
+	model.begin_wallet(actor)
+	account.serial=Cash.MAX_SERIAL
+	expect(not robot.settle_report(model,9,true).is_empty() and not s.paid and account.ledger.is_empty(),"no serial available cannot consume the report")
+	account.serial=0
+	expect(robot.settle_report(model,9,true).is_empty() and not robot.settle_report(model,9,true).is_empty(),"only the first complete report pays")
 	model.end_wallet()
 	expect(account.cents==Cash.INITIAL_CENTS+16000 and account.ledger.size()==1 and account.ledger.front().delta==16000,"inspection pays the operator 160 yuan")
 	expect(data.wallet_log.size()==1 and data.wallet_log.back().delta==160 and data.supplies.parts==stock+1,"the communal receipt uses yuan, not cents or the former tariff")

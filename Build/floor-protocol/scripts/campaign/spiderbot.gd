@@ -301,9 +301,8 @@ func transact(id: int,value: String,station: String):
 			if not c.model.spend_from("battery",1,str(c.member_tokens.get(id,""))): c.send_message(id,"背包里没有备用电池。"); return
 			s.battery=minf(100,s.battery+60); commit(id,"已更换备用电池。"); return
 		"report":
-			if s.paid: c.send_message(id,"检修报告已结算，不会重复领奖。"); return
-			if actor.position.distance_to(dock())>.85 or not Rules.settle_report(c.model,id):
-				c.send_message(id,"先检修两处继电器，再把机器狗驶回充电座。"); return
+			var refusal=Rules.settle_report(c.model,id,actor.position.distance_to(dock())<=.85)
+			if not refusal.is_empty(): c.send_message(id,refusal); return
 			commit(id,"报告已上传，到账 ¥%d 与维修材料一份。"%Rules.REPORT_YUAN); return
 		"jump":
 			if controls(id):

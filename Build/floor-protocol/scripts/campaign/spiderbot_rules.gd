@@ -6,16 +6,21 @@ const REPORT_YUAN=160
 
 # The dock checks reach. Complete the receipt before observers of the
 # task signal can publish the new balance to the resident's phone.
-static func settle_report(model,id: int) -> bool:
+static func settle_report(model,id: int,at_dock: bool) -> String:
 	var s=model.data.spiderbot
-	if s.paid or s.packed or not RELAYS.all(func(key): return key in s.checked): return false
+	if s.paid: return "检修报告已结算，不会重复领奖。"
+	if not at_dock or s.packed or not RELAYS.all(func(key): return key in s.checked):
+		return "先检修两处继电器，再把机器狗驶回充电座。"
+	var accounts=preload("res://scripts/campaign/phone_accounts.gd")
+	if not model.wallet_actor.is_empty() and not accounts.can_credit(model.data,model.wallet_actor,REPORT_YUAN*100):
+		return "钱包暂时无法收款，报告已保留，可稍后再交。"
 	s.paid=true
 	model.data.funds+=REPORT_YUAN
 	model.data.supplies.parts+=1
-	preload("res://scripts/campaign/phone_accounts.gd").record_yuan(model.data,REPORT_YUAN,"窗外检修报告")
+	accounts.record_yuan(model.data,REPORT_YUAN,"窗外检修报告")
 	model.fact("spiderbot_report","物业检修回执","本栋窗边与室外继电器正常。已支付 ¥%d 和维修材料。"%REPORT_YUAN)
 	model.task_completed.emit("窗外检修报告已交付",id)
-	return true
+	return ""
 
 static func initial() -> Dictionary:
 	return {"owned":false,"paired":false,"packed":true,"destroyed":false,"position":[DOCK.x,DOCK.y,DOCK.z],"yaw":-PI/2,"battery":100.0,"operator":0,"token":"","lamp":true,"checked":[],"paid":false,"speed":0.0}

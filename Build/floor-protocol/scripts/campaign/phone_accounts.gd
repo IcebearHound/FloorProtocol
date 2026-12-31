@@ -1,6 +1,7 @@
 extends RefCounted
 ## Integer cents, keyed by the existing reconnect identity. Only the host writes.
 const INITIAL_CENTS=380000
+const MAX_CENTS=100000000
 const MAX_SERIAL=9223372036854775807
 # The campaign keeps whole-yuan receipts oldest first. This is distinct
 # from each resident's newest-first ledger in cents. The save reader
@@ -43,24 +44,36 @@ static func legacy_balance_cents(data: Dictionary) -> int:
 	if not history is Array or not done is Dictionary or (history.is_empty() and done.is_empty()): return -1
 	if not integer(funds) or funds<0 or funds>1000000: return -1
 	return int(funds)*100
-static func credit(data: Dictionary,token: String,cents: int,title: String) -> bool:
-	if token.is_empty() or cents==0: return false
-	var account=ensure(data,token)
-	if int(account.cents)+cents<0 or int(account.cents)+cents>100000000: return false
+# Preview and posting share the same balance/serial checks. A rejected
+# reward must not create an account, consume an item or mark a job paid.
+static func _next_serial(data: Dictionary,token: String,cents: int) -> int:
+	if token.is_empty() or cents==0: return 0
+	var account=data.get("personal_wallets",{}).get(token,{})
+	var balance=int(account.get("cents",INITIAL_CENTS))
+	if cents< -balance or cents>MAX_CENTS-balance: return 0
 	# Optional legacy counters may lag behind the still-valid retained ledger.
 	var serial=0; var counters=[account.get("serial",0)]
-	for row in account.ledger:
+	for row in account.get("ledger",[]):
 		if row is Dictionary: counters.append(row.get("id",0))
 	for value in counters:
 		if value is int:
 			if value<=0: continue
 		elif not integer(value) or value<=0: continue
 		# A float at 2^63 cannot be converted to a positive signed integer.
-		if value is float and value>=9223372036854775808.0: return false
+		if value is float and value>=9223372036854775808.0: return 0
 		var prior=int(value)
-		if prior==MAX_SERIAL: return false # No larger representable transaction ID.
+		if prior==MAX_SERIAL: return 0 # No larger representable transaction ID.
 		serial=maxi(serial,prior)
-	account.cents=int(account.cents)+cents; account.serial=serial+1
+	return serial+1
+
+static func can_credit(data: Dictionary,token: String,cents: int) -> bool:
+	return _next_serial(data,token,cents)>0
+
+static func credit(data: Dictionary,token: String,cents: int,title: String) -> bool:
+	var serial=_next_serial(data,token,cents)
+	if serial==0: return false
+	var account=ensure(data,token)
+	account.cents=int(account.cents)+cents; account.serial=serial
 	account.ledger.push_front({"id":account.serial,"day":int(data.get("day",1)),"delta":cents,"balance":account.cents,"title":title})
 	if account.ledger.size()>100: account.ledger.pop_back()
 	return true
@@ -81,7 +94,7 @@ static func valid(data: Dictionary) -> bool:
 	for token in wallets:
 		var a=wallets[token]
 		if not token is String or token.length()!=64 or not a is Dictionary: return false
-		if not integer(a.get("cents")) or a.cents<0 or a.cents>100000000: return false
+		if not integer(a.get("cents")) or a.cents<0 or a.cents>MAX_CENTS: return false
 		if not a.get("ledger") is Array or a.ledger.size()>100 or not a.get("friends") is Array or a.friends.size()>128: return false
 		for row in a.ledger:
 			if not row is Dictionary or not row.get("title") is String or not integer(row.get("delta")) or not integer(row.get("balance")) or row.balance<0: return false
