@@ -300,9 +300,12 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("sign"): return ["全员过桥","桥面有水，先扶稳。\n人和工具箱都得过到对岸。"]
 			if d.has("steps"): return ["找对岔路","看从闸门带回的铭牌拓印，\n找到相同的路段编号。"]
 			if d.has("open"):
-				if f.get("world",{}).get("evacuation",{}).get("route",{}).get("gate_secured",false):
+				var gate=f.get("world",{}).get("evacuation",{}).get("route",{})
+				if gate.get("gate_manual_open",false):
+					return ["铁门已重新打开","可以原路返回。\n不回去就对准铁门按 E 关门。"]
+				if gate.get("gate_secured",false):
 					return ["停步，回头看","铁闸落锁了。\n站着不动，听听还有几步。"]
-				return ["穿过铁门","等人都过了，铁门才会锁上。\n别把工具箱留在这头。"]
+				return ["穿过铁门","带上工具箱，直接过闸。\n最后一人通过后，铁门自动落锁。"]
 			var cargo=f.get("world",{}).get("evacuation",{}).get("route",{}).get("cargo",{})
 			if d.has("radio") and cargo.get("mode","")=="ground":
 				return ["带上 07 号工具箱","储备箱旁边那只，盖上有块黄牌。\n过桥时还要把它带到对岸。"]

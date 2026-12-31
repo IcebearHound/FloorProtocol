@@ -580,6 +580,10 @@ func visuals(delta: float=0):
 		# The declined train moves too, before the seated clock starts.
 		if is_instance_valid(windows): windows.glass.set_shader_parameter("metres",offset)
 	for key in BINDINGS.values(): layers[c.targets[key]]=4 if visible else 0
+	# Both fixed handles sit in empty air when the shutter is raised.
+	# Restore their ordinary layers outside evacuation (the day-five return).
+	var controls=not visible or not route.gate_action(c.public.five_day).is_empty()
+	for key in route.METRO_CONTROLS: layers[c.targets[key]]=4 if controls else 0
 	if visible:
 		var f=c.public.five_day
 		if f.event!="E-01" or not s.route.gate_secured or f.done.has("steps"): layers[c.targets.five_evac_steps]=0

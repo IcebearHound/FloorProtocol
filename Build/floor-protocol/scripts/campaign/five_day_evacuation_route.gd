@@ -3,6 +3,7 @@ extends RefCounted
 ## landing; crossing cannot be certified by gathering or a confirmation alone.
 const Library=preload("res://scripts/asset_library.gd")
 const Hands=preload("res://scripts/campaign/five_day_evacuation_hands.gd")
+const METRO_CONTROLS=["five_gate_metro_near","five_gate_metro_far"]
 var _evac: WeakRef
 var e:
 	get: return _evac.get_ref() if _evac else null
@@ -320,10 +321,25 @@ func speed(id: int) -> float:
 	var point=p.global_position-e.c.ORIGIN
 	if absf(point.x-at.x)>3.4 or absf(point.z-at.z)>1.2 or absf(point.y-at.y)>.5: return INF
 	return 1.1 if carrying(e.c.public,id) or e.identity(e.c.public,id)==f.injury.get("token","") or s.get("support","")==e.identity(e.c.public,id) else 1.6
+
+# Until everyone clears the shutter, the safety interlock owns it. Only a
+# locked gate can be reopened; only a manual hold can be released with E.
+func gate_action(f: Dictionary) -> String:
+	if f.get("event","") not in ["E-01","E-02"] or not f.done.has("open"): return ""
+	var trip=f.world.get("evacuation",{})
+	if trip.get("boarded",false) or not f.world.get("underground",{}).get("metro_power",false): return ""
+	var route=trip.get("route",{})
+	if route.get("gate_manual_open",false): return "auto"
+	return "reopen" if route.get("gate_secured",false) else ""
+
 func input(code: int) -> bool:
-	if code==KEY_E and e.c.aim() in ["five_gate_metro_near","five_gate_metro_far"] and e.c.public.five_day.event in ["E-01","E-02"] and e.c.public.five_day.done.has("open") and not e.c.public.five_day.world.evacuation.get("boarded",false):
-		e.c.request("five_evac_route",e.c.aim(),""); return true
-	if code==KEY_E and e.c.aim()=="five_evac_cargo": e.c.request("five_evac_route","take",""); return true
+	if code==KEY_E:
+		var key=e.c.aim()
+		if key in METRO_CONTROLS:
+			var intent=gate_action(e.c.public.five_day)
+			if intent.is_empty(): return false
+			e.c.request("five_evac_route",key,intent); return true
+		if key=="five_evac_cargo": e.c.request("five_evac_route","take",""); return true
 	if code in [MOUSE_BUTTON_LEFT,KEY_ESCAPE] and e.c.public.five_day.event=="E-01":
 		var token=e.identity(e.c.public,e.c.game.local_player.peer_id)
 		var s=e.c.public.five_day.world.evacuation.route
@@ -335,7 +351,11 @@ func input(code: int) -> bool:
 func hint(key: String) -> String:
 	if e==null: return ""
 	var f=e.c.public.get("five_day",{})
-	if key in ["five_gate_metro_near","five_gate_metro_far"] and f.get("event","") in ["E-01","E-02"] and f.done.has("open") and not f.world.evacuation.get("boarded",false): return "[ E ] 开关通往车站的铁门"
+	if key in METRO_CONTROLS:
+		match gate_action(f):
+			"reopen": return "[ E ] 重新打开铁门"
+			"auto": return "[ E ] 恢复自动关门"
+		return ""
 	if f.get("event","") not in ["E-01","E-02"] or f.world.evacuation.get("boarded",false): return ""
 	if key=="five_evac_cargo": return "[ E ] 提起 07 号工具箱" if f.world.evacuation.route.cargo.mode=="ground" else "同伴提着工具箱"
 	if key=="five_evac_support" and f.event=="E-01":
@@ -343,17 +363,22 @@ func hint(key: String) -> String:
 		if e.c.game.players.size()>1: return "[ 左键 ] 扶住伤者" if pair.available(e.c.game.local_player,f) else ""
 		return "[ 左键 ] 扶住栏杆" if e.c.game.local_player.crouching else "[ Ctrl ] 蹲下，靠近黄标"
 	return ""
-func request(id: int,action: String):
+func request(id: int,action: String,gate_intent: String=""):
 	var c=e.c; var s=state(); var p=c.game.players.get(id)
 	if action.begins_with("plate:"):
 		e.lane.request(id,action); return
-	if action in ["five_gate_metro_near","five_gate_metro_far"]:
-		if c.model.data.five_day.event not in ["E-01","E-02"] or s.is_empty() or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return
-		if (id!=1 and not c.ready_peers.has(id)) or not c.model.data.five_day.done.has("open") or e.state().get("boarded",false) or not e.w.underground.state().metro_power or e.w.request_context(id,action).is_empty(): return
-		ensure_gate_roster(s)
-		s.gate_manual_open=float(e.state().metro_goal)<.5
+	if action in METRO_CONTROLS:
+		if (id!=1 and not c.ready_peers.has(id)) or e.w.request_context(id,action).is_empty(): return
+		var intent=gate_action(c.model.data.five_day)
+		# Two peers asking to reopen must not toggle the gate shut again.
+		if intent.is_empty() or (not gate_intent.is_empty() and gate_intent!=intent): return
+		s.gate_manual_open=intent=="reopen"
 		update_gate(s)
-		e.w.commit(); return
+		e.w.commit()
+		if s.gate_manual_open: c.send_message(id,"铁门正在打开。可以原路返回，再按 E 恢复自动关门。")
+		elif e.state().metro_goal<.5: c.send_message(id,"铁门正在落下。")
+		else: c.send_message(id,"等所有人走出闸下，铁门会自动关上。")
+		return
 	if c.model.data.five_day.event not in ["E-01","E-02"] or e.state().get("boarded",false) or s.is_empty() or not live_player(p): return
 	var token=c.member_tokens.get(id,""); var cargo=s.cargo; var point=p.global_position-c.ORIGIN
 	if token.is_empty(): return

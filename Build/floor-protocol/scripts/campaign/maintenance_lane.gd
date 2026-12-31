@@ -57,6 +57,14 @@ func build(owner,steps: Vector3,sign: Vector3):
 	# Leave room for the gate to close behind the entire capsule, but
 	# keep the face of the grille inside the shared interaction range.
 	grille.set_meta("approach",gate+Vector3(0,0,-2.15))
+	# Guide the walk to the clear side, then around the brick corner. These
+	# stops must never catch E or follow the injured player's moving shoulder.
+	var bend=Vector3(sign.x,e.bridge.y,e.bridge.z)
+	for stop in [["five_evac_clear","铁门另一侧",grille.get_meta("approach")],
+			["five_evac_turn","通往浅水桥的岔口",bend],
+			["five_evac_bank","黄标桥头",e.route.start]]:
+		e.w.anchor(stop[0],stop[1],stop[2]+Vector3.UP*.45,stop[2])
+		c.targets[stop[0]].collision_layer=0
 	gate_lamp=light(self,gate+Vector3(.12,2.26,-.52),Color("f9a362"),.11,2.55)
 	back_lamp=light(self,gate+Vector3(0,1.37,1.26),Color("ffa151"),0.,2.75)
 	brake=sound(gate+Vector3(0,1.,0),THUD)
@@ -297,22 +305,31 @@ func next_step() -> Dictionary:
 	if not f.done.has("open"): return {"key":"five_hatch","title":"只开通往车站的铁门"}
 	if point.y> -6: return {"key":"five_hatch","title":"等同伴下完梯子" if not p.traversing and c.access.shafts.has(e.w.underground.SHAFT) else "沿检修梯下去"}
 	if not f.done.has("steps"):
-		var at_gate=point.z<gate.z
-		var title="穿过铁网闸门" if not at_gate else "等身后的铁闸落锁" if not s.gate_secured else "停下，回头看闸后"
-		if at_gate and s.gate_secured:
-			var eye=p.global_position+c.Reach.EYE_OFFSET
-			if eye.distance_to(c.Reach.nearest_surface(c.targets.five_evac_steps,eye))>c.Reach.RANGE: title="回到闸前，听脚步"
-		return {"key":"five_evac_steps","title":title}
+		if s.get("gate_manual_open",false):
+			return {"key":"five_gate_metro_far","title":"要继续撤离，按 E 恢复自动关门"}
+		if not s.gate_secured:
+			var crossing="直接穿过铁门"
+			if f.world.evacuation.metro_goal<.5: crossing="等身后的铁门落锁"
+			elif point.z<gate.z:
+				if point.z>gate.z-.65: crossing="再往前走，离开闸下"
+				elif s.get("gate_cohort",{}).size()>1: crossing="等同伴过闸"
+				else: crossing="在铁门另一侧站稳"
+			return {"key":"five_evac_clear","title":crossing}
+		var eye=p.global_position+c.Reach.EYE_OFFSET
+		var close=eye.distance_to(c.Reach.nearest_surface(c.targets.five_evac_steps,eye))<=c.Reach.RANGE
+		return {"key":"five_evac_steps","title":"停下，回头看闸后" if close else "回到闸前，听脚步"}
 	if not f.done.has("sign"):
 		return {"key":"five_evac_sign","title":"对照拓印，按同号键" if absf(point.z-junction.z)<2. else "沿左墙找分流器"}
 	var token=e.identity(c.public,p.peer_id)
 	if s.crossings.get(token,0)==3:
-		if not s.cargo.crossed and s.cargo.holder==token: return {"key":"five_evac_support","title":"回到桥头，手提工具箱过桥"}
+		if not s.cargo.crossed and s.cargo.holder==token: return {"key":"five_evac_bank","title":"回到桥头，手提工具箱过桥"}
 		return {"key":"five_evac_bridge","title":"等同伴和工具箱到对岸"}
-	if s.cargo.holder==token and p.inventory.equipped!="evac_toolbox": return {"key":"five_evac_support","title":"从背包拿出工具箱"}
+	if point.z>e.bridge.z+1.1 and point.x>junction.x-2.:
+		return {"key":"five_evac_turn","title":"沿走道到岔口，再左转"}
+	if s.cargo.holder==token and p.inventory.equipped!="evac_toolbox": return {"key":"five_evac_bank","title":"从背包拿出工具箱"}
 	if s.support==token: return {"key":"five_evac_bridge","title":"扶栏过桥" if c.game.players.size()==1 else "扶稳，和同伴一起走"}
-	if point.x<e.bridge.x and s.crossings.get(token,0)!=2: return {"key":"five_evac_support","title":"退回桥头，再扶稳过桥"}
-	if point.distance_to(e.bridge)>5.: return {"key":"five_evac_support","title":"前方左转，去黄标桥头" if point.x>junction.x-2 else "沿地灯去桥头"}
+	if point.x<e.bridge.x and s.crossings.get(token,0)!=2: return {"key":"five_evac_bank","title":"退回桥头，再扶稳过桥"}
+	if not e.route.pair.near(p): return {"key":"five_evac_bank","title":"沿地灯去黄标桥头"}
 	if c.game.players.size()==1: return {"key":"five_evac_support","title":"蹲下，靠近左边黄扶手" if not p.crouching else "对准左侧黄标按左键扶栏"}
 	return {"key":"five_evac_support","title":e.route.pair.instruction(p,s,token)}
 
@@ -329,7 +346,7 @@ func hint(key: String) -> String:
 	if key=="five_evac_view": return "[ 左键 ] 查看双闸" if not f.done.has("observe") else "[ 左键 ] 再看双闸 · 通路净空"
 	if key=="five_hatch" and not f.done.has("open"): return before_open(f)
 	if key=="five_evac_sign":
-		if f.done.has("sign"): return "已接通  "+str(f.codes.section)
+		if f.done.has("sign"): return "%s 已接通 · 往右走，到岔口左转"%f.codes.section
 		if not f.done.has("steps"): return "身后还有脚步声"
 		var pick=slot(c.game.local_player)
 		if pick<0: return "对准和拓印同号的按键"

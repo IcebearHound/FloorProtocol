@@ -1106,7 +1106,7 @@ func transact(id: int,action: String,value: String,station: String):
 	if action=="five_hatch_escape": hatch_struggle.escape.request(id,value); return
 	if action=="five_medical": medical_care.request(id,value); return
 	if action=="five_evac_gate": evacuation.request(id,value); return
-	if action=="five_evac_route": evacuation.route.request(id,value); return
+	if action=="five_evac_route": evacuation.route.request(id,value,station); return
 	if action=="five_evac_observe": evacuation.observation.request(id,value); return
 	if action=="five_evac_register": evacuation.Call.request(evacuation,id,"register"); return
 	if action=="five_evac_line" and station=="station_phone": evacuation.Call.request(evacuation,id,value); return

@@ -32,6 +32,21 @@ func recover_case(label: String) -> bool:
 	if not check(trip.route.carrying(c.public,p.peer_id) and p.inventory.equipped=="evac_toolbox" and not c.panel.visible,"E picks the same case straight back up without paperwork"): return false
 	return await take_out_evac_case()
 
+func cycle_gate() -> bool:
+	var ev=c.five_day.evacuation
+	var handle="five_gate_metro_far"
+	await aim(c.targets[handle])
+	if not check(c.aim()==handle and "重新打开" in c.five_day.hint(handle),"the locked grille offers a real return trip"): return false
+	key(KEY_E); key(KEY_E,false); await step(8)
+	if not check(ev.route.state().gate_manual_open and not ev.route.state().gate_secured and ev.lane.next_step().key==handle,"E reopens instead of leaving the listener waiting for a lock"): return false
+	c.request("five_evac_route",handle,"reopen")
+	await step(190)
+	var gates=c.five_day.underground.state().gates
+	if not check(gates.metro>.99 and gates.municipal<.01 and "自动关门" in c.five_day.hint(handle),"duplicate open leaves only the station gate raised"): return false
+	await aim(c.targets[handle])
+	key(KEY_E); key(KEY_E,false); p.pitch=-1.4; await step(195)
+	return check(ev.route.state().gate_secured and not ev.route.state().gate_manual_open and ev.lane.next_step().key=="five_evac_steps","second E releases the hold and returns to listening after the leaf settles")
+
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	var ev=c.five_day.evacuation
 	var lane=ev.lane
@@ -41,6 +56,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if task_id=="steps":
 		p.pitch=-1.4; await step(210)
 		if not check(ev.route.state().gate_secured and not c.public.five_day.done.has("steps"),"standing over the former floor hotspot cannot verify the gate"): return false
+		if not await cycle_gate(): return false
 		await aim(c.targets.five_evac_steps)
 		if not check(c.aim()=="five_evac_steps" and ev.route.phantom.visible,"turning back reveals the stranger behind the actual locked grille"): return false
 		await step(52)
@@ -78,12 +94,26 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if ok and task_id=="sign":
 		await step(6)
 		check(c.public.five_day.items.plate_rubbing and c.public.five_day.items.blueprint and lane.done,"pressing the correct number keeps both original documents")
+		var tip=c.five_day.hint("five_evac_sign")
+		var nav=c.handbook.navigation_destination()
+		if not check(c.public.five_day.codes.section in tip and "往右" in tip and "左转" in tip and "[ E ]" not in tip,"lit selector identifies the chosen segment and both turns, not another press"): return false
+		if not check(nav.get("key")=="five_evac_turn" and nav.goal.distance_to(c.ORIGIN+Vector3(-2.15,-9.305532,-55.5))<.01,"first flag stays in the tunnel instead of pointing through the panel"): return false
 		await capture_endpoint("lit-number")
 	return ok
 
 func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18) -> bool:
 	var ok=await super.walk_line(label,to,sprint,precision)
-	if ok and label=="original bank to shallow bridge head" and to.distance_to(c.ORIGIN+c.five_day.evacuation.route.start)<.1:
+	var ev=c.five_day.evacuation
+	if ok and label=="original dry branch and raised bank" and is_equal_approx(to.z-c.ORIGIN.z,-30.5):
+		await aim(c.targets.five_gate_metro_near)
+		for handle in ev.route.METRO_CONTROLS:
+			if not check(c.targets[handle].collision_layer==0 and c.aim()!=handle and c.five_day.hint(handle).is_empty(),"no E target in the raised passage: "+handle): return false
+		c.request("five_evac_route","five_gate_metro_near","auto"); await step(4)
+		if not check(c.handbook.destination()=="five_evac_clear" and ev.state().metro_goal>.5 and not ev.route.state().gate_manual_open,"the passage stays open until the last body clears"): return false
+	if ok and label=="original bank to shallow bridge head" and to.distance_to(c.ORIGIN+ev.route.start)>.1:
+		var nav=c.handbook.navigation_destination()
+		if not check(nav.get("key")=="five_evac_bank" and nav.goal.distance_to(c.ORIGIN+ev.route.start)<.01,"the bend hands guidance to the yellow bridge head"): return false
+	if ok and label=="original bank to shallow bridge head" and to.distance_to(c.ORIGIN+ev.route.start)<.1:
 		p.yaw=PI*.5; p.pitch=-.21; await step(6)
 		await capture_endpoint("bridge")
 	return ok
