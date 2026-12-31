@@ -12,6 +12,16 @@ static func on_pan(w) -> bool:
 	var p=w.c.game.local_player
 	return is_instance_valid(p) and w.dispatch.pending==p.peer_id and p.inventory.equipped!="parcel" and w.carrying(w.c.public,p.peer_id)
 
+# Equipment is authoritative before the hands take the load. The receipt
+# and footer can refresh before sync() converts this offer to a live lift.
+# A restored slot, a floor pickup or a spectator has no such transition.
+static func lifting(w) -> bool:
+	if w.c==null or not settled(w.c): return false
+	var p=w.c.game.local_player
+	if not is_instance_valid(p) or p.inventory.equipped!="parcel" or not w.carrying(w.c.public,p.peer_id): return false
+	var slide=w.dispatch
+	return slide.pending==p.peer_id or (slide.receiving and slide.receiver==p.peer_id)
+
 static func goal(w) -> String:
 	var c=w.c
 	if c==null or not settled(c): return ""
@@ -20,9 +30,9 @@ static func goal(w) -> String:
 	var holder=int(f.world.get("cargo",{}).get("holder",0))
 	if holder<=0 or f.done.has("store"): return ""
 	var carrier=c.game.players.get(holder)
+	if lifting(w) or on_pan(w): return "接过秤上的包裹"
 	if is_instance_valid(carrier) and carrier.inventory.equipped=="parcel": return ""
 	if not is_instance_valid(carrier) or carrier!=c.game.local_player: return "等同伴抱起 101 的包裹"
-	if on_pan(w): return "接过秤上的包裹"
 	var cue=c.item_intro.grip
 	if is_instance_valid(cue) and cue.visible and cue.item=="parcel" and not cue.raised: return "抱起 101 的包裹"
 	return "按 B，从背包拿出 101 的包裹"

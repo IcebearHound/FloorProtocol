@@ -99,6 +99,10 @@ func refresh(c,now: int):
 		if not raised: raised=true; elapsed=0
 	elif raised:
 		clear(); return
+	# Keep T spent, but give the check its full visible time after the
+	# physical handover. Unequipping above still retires it immediately.
+	if raised and item=="parcel" and c.five_day.counter_pickup.lifting(c.five_day):
+		hide(); return
 	if not allowed(c):
 		hide(); return
 	if visible: elapsed+=delta

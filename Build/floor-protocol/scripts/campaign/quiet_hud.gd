@@ -248,7 +248,8 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 	var walk=inv.c.public.get("five_day",{}).get("world",{}).get("rain",{}) if inv.c.active and not expanded and free_hint else {}
 	var warning=Rain.hint(walk,diner)
 	if held=="parcel" and inv.c.active and not consuming and inv.c.five_day.can_set_down_parcel():
-		context=Action.cue(&"drop","G","G 放下包裹","放下包裹")
+		var world=inv.c.five_day
+		context=Action.cue(&"") if world.counter_pickup.lifting(world) else Action.cue(&"drop","G","G 放下包裹","放下包裹")
 	elif consuming or pushing: context=Action.cue(&"")
 	elif not warning.is_empty():
 		if walk.mode in ["listen","call"]:

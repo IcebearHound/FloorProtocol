@@ -10,6 +10,11 @@ var passed=false
 var copy_visible=false
 var unloaded=false
 var expired="--counter-expired" in OS.get_cmdline_user_args()
+var load_frames=0
+var early_carry=false
+var shown_held=false
+var line_clear=true
+var desk_line=Rect2()
 
 class Other extends RefCounted:
 	var peer_id=37
@@ -31,8 +36,14 @@ func remote_view():
 	companion.inventory.equipped="parcel"
 	check(act.goal(w).is_empty() and w.hint("parcel_desk").is_empty(),"teammate's confirmed equip returns to ordinary rendezvous guidance")
 	w.c.game.local_player=companion
-	companion.inventory.equipped="phone"
+	check(act.lifting(w) and "秤上" in act.goal(w),"local equipment can arrive just before the visible lift")
 	w.dispatch.pending=0
+	w.dispatch.receiver=37
+	check(not act.lifting(w) and act.goal(w).is_empty(),"skipping the first-person lift does not delay the equipped route")
+	w.dispatch.receiving=true
+	companion.inventory.equipped="phone"
+	check(not act.lifting(w),"stowing mid-lift immediately withdraws the local handover")
+	w.dispatch.reset()
 	check(not act.on_pan(w) and "背包" in act.goal(w) and w.hint("parcel_desk").is_empty(),"walking away with the phone, or reconnecting, points to the bag without another offer")
 	data.event="D4-02"
 	check(not act.settled(w.c) and act.goal(w).is_empty(),"later equipment pickups do not share this story receipt")
@@ -83,6 +94,42 @@ func transfer():
 	measure("clear of pan")
 	call_deferred("capture_endpoint","counter-lift")
 
+# Read the controls after layout, including the frames between the pan
+# unloading and the carried pose. Never advance the arms or the receipt.
+func watch_counter_hud():
+	if p.inventory.equipped!="parcel": return
+	var w=c.five_day
+	var cue=c.item_intro.grip
+	var checkmark=cue.is_visible_in_tree() and cue.item=="parcel" and cue.raised and not cue.docked
+	var footer=c.handbook.quickbar
+	var drop=footer.get_meta("action_footer_cues",[]).any(func(row): return row.id==&"drop" and row.key=="G")
+	var leaving="路口" in c.objective.text
+	if not w.dispatch.receiving:
+		if load_frames>0 and box.position.distance_to(Grip.carry_pose(p).origin)<.01:
+			if drop and footer.is_visible_in_tree() and leaving and checkmark!=expired: shown_held=true
+		return
+	load_frames+=1
+	if drop or checkmark or leaving or "秤上" not in c.objective.text: early_carry=true
+	var line=c.actions.textbox
+	if expired and not line.is_visible_in_tree(): return
+	var screen=line.get_parent()
+	var lanes=c.field_calm.lanes
+	var band=lanes.caption_bounds(screen)
+	if not desk_line.has_area(): desk_line=band
+	if not band.has_area() or band!=desk_line or not Rect2(Vector2.ZERO,screen.size).encloses(band): line_clear=false
+	var spoken=preload("res://scripts/campaign/five_day_story_feedback.gd").SPOKEN["D1-02/parcel"][0]
+	if not line.walking or line.source_text!=spoken[1] or line.body.get_theme_font_size("normal_font_size")!=25+5*game.subtitle_size: line_clear=false
+	if not line.hints.is_visible_in_tree() or line.body.get_content_height()>line.body.size.y+2: line_clear=false
+	if band.intersects(lanes.bounds(screen,c.objective_hud)) or band.intersects(lanes.held): line_clear=false
+	var guest=w.air.other.stage
+	if not is_instance_valid(guest) or guest.get_parent()!=box: return
+	var scale=screen.size/p.camera.get_viewport().get_visible_rect().size
+	for hand in guest.fingers:
+		if not hand.is_visible_in_tree(): continue
+		var wrist=p.camera.unproject_position(hand.global_position)*scale
+		var tip=p.camera.unproject_position(hand.to_global(Vector3.UP*hand.get_aabb().end.y))*scale
+		if band.intersects(Rect2(wrist,tip-wrist).abs().grow(6.)): line_clear=false
+
 func look_at_counter(at: Vector3,tag: String):
 	for pass_index in 3:
 		var delta=counter.to_global(at)-p.camera.global_position
@@ -118,9 +165,17 @@ func draw_pickup(key_name: String) -> bool:
 	both_touch()
 	if not await verify_pair(): return false
 	physics_frame.connect(transfer)
+	var rendered=qa_timing=="realtime" and DisplayServer.get_name()!="headless"
+	if rendered: RenderingServer.frame_post_draw.connect(watch_counter_hud)
 	var raised=await draw_after_timeout() if expired else await super.draw_pickup(key_name)
+	if rendered: RenderingServer.frame_post_draw.disconnect(watch_counter_hud)
 	physics_frame.disconnect(transfer)
 	if not raised: return false
+	if rendered:
+		print("COUNTER_HUD frames=",load_frames," band=",desk_line," early=",early_carry," held=",shown_held)
+		check(load_frames>0 and not early_carry,"no checkmark, G or junction until the local catch ends")
+		check(shown_held,"drop and route return with the held carton; only a live receipt confirms it")
+		check(line_clear and (expired or desk_line.has_area()),"steady readable courier line clears the task, carton and passenger throughout the lift")
 	measure("held")
 	check(passed and not copy_visible,"the same carton clears the lip before the real hands close")
 	await capture_endpoint("counter-held")
@@ -186,7 +241,13 @@ func route():
 	await aim(box)
 	if not check(c.aim()=="parcel_desk" and c.five_day.counter_box.get_parent()==c.targets.parcel_desk,"original carton still aims at the physical counter"): return
 	await capture_endpoint("counter-101")
-	if not await physical("parcel",false): return
+	var original=game.subtitle_size
+	var dark=game.dark_subtitles
+	if "--large-captions" in OS.get_cmdline_user_args():
+		game.subtitle_size=2; game.dark_subtitles=true
+	var taken=await physical("parcel",false)
+	game.subtitle_size=original; game.dark_subtitles=dark
+	if not taken: return
 	# J now belongs to the notebook. A blocked G inside it isn't a drop.
 	key(KEY_J); key(KEY_J,false); await step(3)
 	if not check(c.five_day.carrying(c.public,p.peer_id) and p.inventory.equipped=="parcel","the former drop key cannot release the parcel"): return

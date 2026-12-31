@@ -139,10 +139,29 @@ func fit_walking(surface: Control):
 	line.place_walk(true,placed.position.x-origin)
 	line.position.y=placed.position.y
 
+# The carton sweeps through the centre and its passenger reaches above
+# the lid. Give the same courier line one reading position from the
+# offer through the catch; don't chase the moving mesh with the text.
+func at_counter() -> bool:
+	var world=c.five_day
+	if world.counter_pickup.lifting(world): return true
+	var entry=c.dialogue_audio.current
+	if entry.get("source_key","")!="parcel_courier" or str(entry.id)!=c.actions.textbox.identity: return false
+	var p=c.game.local_player
+	if not is_instance_valid(p) or int(entry.actor)!=p.peer_id or not world.counter_pickup.settled(c): return false
+	return world.counter_pickup.on_pan(world) or (p.inventory.equipped=="parcel" and world.carrying(c.public,p.peer_id))
+
 func walking_band(surface: Control,box: Rect2) -> Rect2:
 	box.position.x=roundf((surface.size.x-box.size.x)*.5)
 	box.position.y=minf(box.position.y,surface.size.y-16.-box.size.y)
-	box.position.x+=beside_hand(box,surface.size.x)
+	if at_counter():
+		box.position.y=18.
+		var goal=bounds(surface,c.objective_hud).grow(GAP)
+		if box.intersects(goal):
+			if goal.end.x+box.size.x<=surface.size.x-18.: box.position.x=ceilf(goal.end.x)
+			else: box.position.y=ceilf(goal.end.y)
+	else:
+		box.position.x+=beside_hand(box,surface.size.x)
 	if held.has_area() and box.intersects(held):
 		var blocked: Array[Rect2]=[held]
 		var task=bounds(surface,c.objective_hud)
