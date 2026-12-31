@@ -125,7 +125,9 @@ func refused(reason: String):
 
 func finish_removal(epoch: int):
 	if epoch!=generation or game.authority or game.phase in ["menu","closing"]: return
-	var reason=pending_reason
+	leave_with_reason(pending_reason)
+
+func leave_with_reason(reason: String):
 	# Follow the ordinary cancel path, including a graceful departure. The
 	# host can release the old connection before a same-room redial.
 	game.return_menu(); game.network_entry_mode="join"; game.network_error=reason

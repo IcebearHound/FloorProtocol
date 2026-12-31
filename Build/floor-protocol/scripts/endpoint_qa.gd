@@ -52,4 +52,25 @@ func _ready():
 	game._server_disconnected()
 	await get_tree().process_frame
 	check(game.phase=="menu" and game.network_error=="请使用独立客户端身份。" and game.hud.ip_field.text==address and not game.world.visible,"server_close_does_not_replace_denial_or_reveal_floor")
+	game.join_game(address)
+	game.wait_for_join(game.JoinStep.REGISTER)
+	game.connection_deadline=Time.get_ticks_msec()-1
+	game._physics_process(0.)
+	check(game.phase=="menu" and "确认加入超时" in game.network_error and game.hud.ip_field.text==address,"registration_timeout_is_not_a_bad_endpoint")
+	game.join_game(address)
+	game.wait_for_join(game.JoinStep.REGISTER)
+	var employee=game.multiplayer.get_unique_id()
+	var admitted={employee:{"name":game.display_name,"role":game.selected_role}}
+	game.connection_deadline=Time.get_ticks_msec()+1
+	game._lobby_update(admitted,"playing")
+	check(game.join_step==game.JoinStep.ROUND and game.connection_deadline-Time.get_ticks_msec()>game.DIAL_MS,"accepted_guest_waits_for_round_not_dial")
+	game.connection_deadline=Time.get_ticks_msec()+game.DIAL_MS
+	var deadline=game.connection_deadline
+	game._lobby_update(admitted,"playing")
+	game._message("应急供电。",2.)
+	await get_tree().process_frame
+	check(game.phase=="connecting" and game.connection_deadline==deadline and game.network_session.pending_reason.is_empty(),"live_notices_do_not_reject_and_roster_refresh_does_not_extend_round_wait")
+	game.connection_deadline=Time.get_ticks_msec()-1
+	game._physics_process(0.)
+	check(game.phase=="menu" and "同步进度超时" in game.network_error and game.roster.is_empty() and game.connection_deadline==0,"round_timeout_is_retryable")
 	finish("endpoint-report")

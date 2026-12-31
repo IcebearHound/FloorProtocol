@@ -1,6 +1,9 @@
 extends Node3D
 
 const PORT = 24572
+const DIAL_MS=20000
+const ADMISSION_MS=120000
+enum JoinStep { DIAL, REGISTER, ROUND }
 var listen_port=PORT
 const VERSION = "0.24.0"
 # Passenger branches use epoch-bound input and acknowledge the reception film.
@@ -150,6 +153,7 @@ var network_error=""
 var network_entry_mode=""
 var network_session: Node
 var connection_deadline=0
+var join_step=JoinStep.DIAL
 var net_test_stage=0
 var net_test_log: Array=[]
 var snapshot_max_bytes=0
@@ -606,11 +610,21 @@ func join_game(address: String):
 	authority=false
 	practice=false
 	phase="connecting"
-	connection_deadline=Time.get_ticks_msec()+20000
+	wait_for_join(JoinStep.DIAL)
 	hud.show_menu()
+
+func connection_window() -> int:
+	return DIAL_MS if join_step==JoinStep.DIAL else ADMISSION_MS
+
+# A transport handshake isn't a seat. The host can still be building the
+# room, then sending a late arrival the first reliable round snapshot.
+func wait_for_join(step: JoinStep):
+	join_step=step
+	connection_deadline=Time.get_ticks_msec()+connection_window()
 
 func _reset_network():
 	if is_instance_valid(network_session): network_session.reset()
+	join_step=JoinStep.DIAL
 	connection_deadline=0
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
@@ -626,10 +640,12 @@ func _reset_network():
 	preview_camera.current=true
 
 func _connected():
+	if authority or phase!="connecting" or join_step!=JoinStep.DIAL or connection_deadline<=0: return
+	wait_for_join(JoinStep.REGISTER)
 	# A client does not necessarily receive peer_connected(1) when relay is
 	# disabled. Configure the server endpoint explicitly before its cold boot.
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
-		multiplayer.multiplayer_peer.get_peer(1).set_timeout(32,120000,120000)
+		multiplayer.multiplayer_peer.get_peer(1).set_timeout(32,ADMISSION_MS,ADMISSION_MS)
 	if boot_args.has("--join-test"):
 		selected_skin=cast.pool("staff")[OS.get_process_id()%81].key
 		reconnect_token=Crypto.new().generate_random_bytes(24).hex_encode()
@@ -670,7 +686,7 @@ func _peer_connected(id):
 	# Imported campaign scenes can take several seconds on a cold cache.
 	# Keep the transport alive during that bounded loading pause.
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
-		multiplayer.multiplayer_peer.get_peer(id).set_timeout(32,120000,120000)
+		multiplayer.multiplayer_peer.get_peer(id).set_timeout(32,ADMISSION_MS,ADMISSION_MS)
 
 func _peer_disconnected(id):
 	# The host's final save already includes the whole party.
@@ -804,6 +820,8 @@ func _register_employee(employee_name: String,role: int,protocol_version: int=1,
 
 @rpc("authority","call_remote","reliable")
 func _lobby_update(data: Dictionary,server_phase: String):
+	if phase=="connecting" and server_phase=="playing" and join_step==JoinStep.REGISTER and connection_deadline>0 and data.has(multiplayer.get_unique_id()):
+		wait_for_join(JoinStep.ROUND)
 	roster=data
 	if server_phase=="lobby" or server_phase in campaign_loading.LOBBY_SCENES:
 		phase="lobby"
@@ -1255,7 +1273,13 @@ func solo_clock_held() -> bool:
 
 func _physics_process(delta):
 	if phase=="connecting" and connection_deadline>0 and Time.get_ticks_msec()>=connection_deadline:
-		_network_failed("呼叫超时。请核对房主地址和 UDP 端口。")
+		if join_step==JoinStep.DIAL:
+			_network_failed("呼叫超时。请核对房主地址和 UDP 端口。")
+		else:
+			# Registration may have succeeded on the host. Release the
+			# connection just like Esc before offering a same-room retry.
+			var reason="等待房主同步进度超时。请重新加入。" if join_step==JoinStep.ROUND else "等待房主确认加入超时。请稍后重试。"
+			network_session.leave_with_reason(reason)
 		return
 	if phase!="playing": return
 	if is_instance_valid(campaign_loading) and campaign_loading.busy: return
@@ -2039,7 +2063,7 @@ func return_menu():
 	# Send the departure before unloading the map, which can stall on cold
 	# resources. Keep the roster and peer identity until cleanup is complete.
 	var transport=multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if transport:
+	if transport and transport.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED:
 		for id in multiplayer.get_peers(): transport.disconnect_peer(id)
 		transport.host.flush()
 	if is_instance_valid(campaign): campaign.stop()

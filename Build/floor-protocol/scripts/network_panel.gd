@@ -228,7 +228,7 @@ func build_call():
 	endpoint=tag("NetworkAddresses",game.connecting_endpoint,Rect2(462,283,586,55),24,LIME)
 	endpoint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; endpoint.tooltip_text=endpoint.text; endpoint.mouse_filter=MOUSE_FILTER_STOP
 	meter=ProgressBar.new(); meter.position=Vector2(463,372); meter.size=Vector2(585,9)
-	meter.show_percentage=false; meter.max_value=20000
+	meter.show_percentage=false; meter.max_value=game.connection_window()
 	meter.add_theme_stylebox_override("background",plate(WELL))
 	meter.add_theme_stylebox_override("fill",plate(BRASS))
 	add_child(meter)
@@ -378,8 +378,12 @@ func _process(delta):
 	tick_ring(delta)
 	if connecting:
 		var remaining=maxi(0,game.connection_deadline-Time.get_ticks_msec())
+		meter.max_value=game.connection_window()
 		meter.value=remaining
-		status.text="等待房主应答    /    %d 秒"%ceili(remaining*.001)
+		var step="等待房主应答"
+		if game.join_step==game.JoinStep.REGISTER: step="已接通，等待房主确认加入"
+		elif game.join_step==game.JoinStep.ROUND: step="已加入，等待房主同步进度"
+		status.text="%s    /    %d 秒"%[step,ceili(remaining*.001)]
 		queue_redraw()
 	elif not sockets.is_empty():
 		if game.authority: sync_mapping()

@@ -10,7 +10,11 @@ func open_room() -> bool:
 
 func owner_route():
 	if not open_room(): return
+	if preload("res://scripts/campaign/road_models.gd").installed_mask()!=0: write("fleet-installed")
 	write("open")
+	if not await wait_for(func():return marked("denials") and game.multiplayer.get_peers().is_empty(),"all rejected connections released",25.): return
+	check(game.roster.size()==1 and game.connection_tokens.is_empty(),"no denied version, fleet or identity reserves a seat")
+	write("denials-cleared")
 	for event in ["roster","notice","start"]:
 		if not await wait_for(func():return marked(event) and game.multiplayer.get_peers().size()==1,"pending: "+event,25.): return
 		check(game.roster.size()==1,"transport does not reserve a seat")
@@ -55,6 +59,19 @@ func guest_route():
 	if not await wait_for(func():return marked("open"),"listening",45.): return
 	var address="127.0.0.1:"+str(port)
 	game.multiplayer.connected_to_server.disconnect(game._connected)
+	# Send the same registration RPC as an incompatible build. Redial from
+	# the returned form immediately, without waiting for a host-side timeout.
+	var fleet=preload("res://scripts/campaign/road_models.gd").installed_mask()
+	var denials=[[game.NETWORK_PROTOCOL-1,game.reconnect_token,fleet,"协议"],[game.NETWORK_PROTOCOL,"",fleet,"身份"]]
+	if marked("fleet-installed"): denials.append([game.NETWORK_PROTOCOL,game.reconnect_token,0,"车型"])
+	for attempt in denials:
+		game.join_game(address)
+		if not await wait_for(func():return 1 in game.multiplayer.get_peers(),"transport ready for "+attempt[3],8.): return
+		game._register_employee.rpc_id(1,game.display_name,game.selected_role,attempt[0],game.selected_skin,attempt[1],attempt[2])
+		if not await wait_for(func():return game.phase=="menu" and attempt[3] in game.network_error,"immediate refusal: "+attempt[3],5.): return
+		check(game.connection_deadline==0 and game.roster.is_empty() and game.hud.ip_field.text==address and game.menu_stage.page=="network_join","same room remains retryable: "+attempt[3])
+	write("denials")
+	if not await wait_for(func():return marked("denials-cleared"),"host still available",10.): return
 	for event in ["roster","notice","start"]:
 		game.join_game(address)
 		if not await wait_for(func():return 1 in game.multiplayer.get_peers(),"ENet connected: "+event,8.): return
@@ -68,7 +85,9 @@ func guest_route():
 			game.return_menu()
 			if not await wait_for(func():return marked(event+"-left"),"can redial",10.): return
 	game.multiplayer.connected_to_server.connect(game._connected)
+	game.connection_deadline=Time.get_ticks_msec()+1
 	game._connected()
+	check(game.join_step==game.JoinStep.REGISTER and game.connection_deadline-Time.get_ticks_msec()>game.DIAL_MS,"transport response starts a fresh registration window")
 	if not await wait_for(func():return game.phase=="playing" and is_instance_valid(game.local_player) and game.players.size()==2,"admitted mid-round",15.): return
 	check(game.connection_deadline==0,"mid-round admission ends the connection timer")
 	write("playing")
