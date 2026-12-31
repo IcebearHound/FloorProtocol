@@ -7,16 +7,16 @@ uniform vec4 crop; // xy: position on press sheet, zw: panel size
 uniform int print_id = -1;
 uniform float backlight = 0.55;
 uniform float cue = -1.0; // negative: unattended; otherwise time on the print's shutter
-uniform vec3 contact_crop = vec3(0.0,0.0,1.0);
 #include "res://shaders/advert_fault.gdshaderinc"
 
-// The type stays registered while the face pushes through the glass.
+// The unattended print can bulge. The sighting keeps the full-size
+// photograph in its frame, including when the shop has lost power.
 vec2 moving_print(vec2 uv, float t) {
 	vec2 center = vec2(0.50, 0.46);
 	if (print_id == 0) center = vec2(0.51, 0.40); // raincoat
 	if (print_id == 3) center = vec2(0.65, 0.30); // lock
 	if (print_id == 7) center = vec2(0.54, 0.36); // parcel
-	float lunge = 1.0 - 0.65 * smoothstep(1.29, 1.78, t);
+	float lunge = 0.0;
 	if (cue < 0.0) {
 		lunge = smoothstep(0.32, 0.93, t) - 0.65 * smoothstep(1.13, 1.78, t);
 		lunge += 0.72 * smoothstep(1.77, 1.96, t);
@@ -61,7 +61,7 @@ void fragment() {
 	vec3 color;
 	if (blackout && print_id >= 0) {
 		float t = cue < 0.0 ? fault_time(clock) : cue;
-		vec2 q = moving_print(contact_crop.xy + uv * contact_crop.z, t);
+		vec2 q = moving_print(uv, t);
 		color = texture(afterprint, crop.xy + clamp(q, vec2(0.009), vec2(0.991)) * crop.zw).rgb;
 	} else {
 		color = texture(paper, crop.xy + uv * crop.zw).rgb;
@@ -108,14 +108,14 @@ void fragment() {
 		color = mix(color, second.rgb, opacity * second.a);
 	}
 	if (!blackout && print_id >= 0 && backlight > 0.0) {
-		// Stagger unattended shutters. A close-up cuts straight to the hit.
+		// Stagger unattended shutters. A sighting starts with the hit.
 		float id = float(print_id);
 		float t = cue < 0.0 ? mod(clock, 10.8 + mod(id, 3.0)) : cue;
 		if (t > 0.0 && t < 2.22) {
 			float shutter = smoothstep(0.0, 0.25, t) - smoothstep(2.02, 2.22, t);
 			float line = shutter * 1.16 - 0.08 - uv.y;
 			float seam = 1.0 - smoothstep(0.0, 0.075, abs(line));
-			vec2 q = moving_print(contact_crop.xy + uv * contact_crop.z, t);
+			vec2 q = moving_print(uv, t);
 			q.x += seam * 0.06 * sin(floor(uv.y * 94.0) * 18.0);
 			vec3 other = texture(afterprint, crop.xy + clamp(q, vec2(0.009), vec2(0.991)) * crop.zw).rgb;
 			color = mix(color, other, smoothstep(-0.03, 0.03, line)) * (1.0 - 0.83 * seam);

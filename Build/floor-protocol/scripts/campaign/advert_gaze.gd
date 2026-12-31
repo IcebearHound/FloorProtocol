@@ -6,27 +6,25 @@ const Experience=preload("res://scripts/campaign/five_day_experience.gd")
 const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
 const REACH=3.
 const DWELL=.8
-# Enter both shaders on the exposed print, at the first palm strike.
-# The remaining shutter travel runs under the recoil, never before the hit.
+# The print and sound strike together as the player starts turning.
 const CONTACT_CUE=1.17
 const SECOND_PALM=.47
+const TURN=.20
 const RELEASE=.70
 const END=1.05
-# Centre and width of the crop on the second print.
 const CUTS={
-	"GardenSmile":{"crop":Vector3(.456,.504,.52),"sound":"lung_teeth","pitch":1.04},
-	"Landing1":{"crop":Vector3(.416,.51,.51),"sound":"strike_silk","pitch":1.08},
-	"NorthRoad":{"crop":Vector3(.592,.448,.35),"sound":"strike_hush","pitch":1.2},
-	"GardenWest":{"crop":Vector3(.426,.428,.49),"sound":"lung_shutter","pitch":1.14},
-	"Promenade":{"crop":Vector3(.469,.319,.35),"sound":"strike_hush","pitch":.86},
-	"Orange":{"crop":Vector3(.501,.621,.74),"sound":"lung_teeth","pitch":.86},
-	"Parcel":{"crop":Vector3(.54,.333,.51),"sound":"strike_carbon","pitch":1.12},
-	"Laundry":{"crop":Vector3(.515,.432,.58),"sound":"strike_guywire","pitch":1.35},
-	"Keys":{"crop":Vector3(.641,.257,.43),"sound":"strike_pinhole","pitch":1.05},
-	"Umbrella":{"crop":Vector3(.52,.442,.48),"sound":"strike_silk","pitch":.96},
-	"Optician":{"crop":Vector3(.266,.444,.43),"sound":"strike_motor","pitch":1.14}
+	"GardenSmile":{"sound":"lung_teeth","pitch":1.04},
+	"Landing1":{"sound":"strike_silk","pitch":1.08},
+	"NorthRoad":{"sound":"strike_hush","pitch":1.2},
+	"GardenWest":{"sound":"lung_shutter","pitch":1.14},
+	"Promenade":{"sound":"strike_hush","pitch":.86},
+	"Orange":{"sound":"lung_teeth","pitch":.86},
+	"Parcel":{"sound":"strike_carbon","pitch":1.12},
+	"Laundry":{"sound":"strike_guywire","pitch":1.35},
+	"Keys":{"sound":"strike_pinhole","pitch":1.05},
+	"Umbrella":{"sound":"strike_silk","pitch":.96},
+	"Optician":{"sound":"strike_motor","pitch":1.14}
 }
-const FULL=Vector3(0,0,1)
 var sign_key=""
 var seen={}
 var wait=0.
@@ -38,8 +36,7 @@ var face: MeshInstance3D
 var elapsed=0.
 var base=Basis.IDENTITY
 var framed=Basis.IDENTITY
-var plain=0.
-var projected=0.
+var applied=false
 
 # Remember only the private first sighting, never the timer or camera pose.
 # Only the host maps a connection to its durable resident identity.
@@ -157,9 +154,9 @@ func watch(p,dt: float):
 func release():
 	if is_instance_valid(face):
 		face.material_override.set_shader_parameter("cue",-1.)
-		face.material_override.set_shader_parameter("contact_crop",FULL)
 	ended.emit()
 	active=false
+	applied=false
 	face=null
 	sign_key=""
 	wait=18.
@@ -178,7 +175,7 @@ func strike(p,panel: MeshInstance3D,key: String):
 	if p.game.authority: remember(p.game.campaign,p.peer_id,key)
 	else: p.game.campaign.request("advert_seen",key)
 
-func contact(p,previous: float) -> float:
+func contact(p,previous: float):
 	var cue=CONTACT_CUE+elapsed
 	if sign_key=="Promenade": cue=maxf(cue,1.41) # expose the last row of bathers
 	face.material_override.set_shader_parameter("cue",cue)
@@ -187,31 +184,17 @@ func contact(p,previous: float) -> float:
 	if elapsed<.46: sound.hold_breath(.78)
 	if previous<.26 and elapsed>=.26 and elapsed<.44:
 		sound.effect("attack_breath",-16.,.87 if sign_key!="Laundry" else 1.18,ended)
-	var crop: Vector3=CUTS[sign_key].crop
-	var age=elapsed
-	if sign_key=="Landing1" and elapsed>=SECOND_PALM:
-		age-=SECOND_PALM
-		crop.x=.696
-		if previous<SECOND_PALM and age<.11:
-			sound.effect("attack_hit",-10.,.81,ended)
-	# Hold the peak across several render frames; only the recoil eases.
-	var weight=1.-smoothstep(.12,.46,age) if p.game.horror_fx else 0.
-	var window=Vector3(crop.x-crop.z*.5,crop.y-crop.z*.5,crop.z)
-	face.material_override.set_shader_parameter("contact_crop",FULL.lerp(window,weight))
-	return weight if p.game.head_bob else 0.
+	if sign_key=="Landing1" and previous<SECOND_PALM and elapsed>=SECOND_PALM and elapsed<SECOND_PALM+.11:
+		sound.effect("attack_hit",-10.,.81,ended)
 
-# Undo only our own projection before a chair, lift or other scripted
-# pose can take the next tick. Never write back over a replacement lens.
+# Remove only our turn. A chair, lift or other pose may have taken over.
 func unwind(p):
 	var eye=p.camera
-	if projected==0.:
-		release(); return # last tick ended in a scripted pose
-	var same_angle=eye.basis.is_equal_approx(framed)
-	var same_lens=is_equal_approx(eye.fov,projected)
-	if same_angle: eye.basis=base
-	if same_lens: eye.fov=plain
-	projected=0.
-	if not same_angle or not same_lens or not quiet(p): release()
+	if not applied or not eye.basis.is_equal_approx(framed):
+		release(); return
+	eye.basis=base
+	applied=false
+	if not quiet(p): release()
 
 func step(p,dt: float):
 	if not p.free_look_presented:
@@ -233,16 +216,10 @@ func step(p,dt: float):
 	p.free_look_presented=false
 	var weather=p.game.campaign.five_day.rain.weather
 	weather.wait=maxf(weather.wait,2.)
-	var pressure=contact(p,previous)
+	contact(p,previous)
 	base=eye.basis
-	plain=eye.fov
-	framed=Basis.looking_at(p.global_basis.inverse()*ray,Vector3.UP)
-	if elapsed>RELEASE: framed=framed.slerp(base,smoothstep(RELEASE,END,elapsed))
-	var span=eye.get_viewport().get_visible_rect().size
-	var height=maxf(face.mesh.size.y,face.mesh.size.x*span.y/span.x)
-	var close=rad_to_deg(2.*atan(.62*height/ray.length()))
-	projected=clampf(close,8.,plain)*(1.-.48*pressure)
-	if elapsed>RELEASE: projected=lerpf(projected,plain,smoothstep(RELEASE,END-.12,elapsed))
+	var target=Basis.looking_at(p.global_basis.inverse()*ray,Vector3.UP)
+	var turn=smoothstep(0.,TURN,elapsed)*(1.-smoothstep(RELEASE,END,elapsed))
+	framed=base.slerp(target,turn)
 	eye.basis=framed
-	eye.fov=projected
-	if elapsed==0.: eye.reset_physics_interpolation()
+	applied=true

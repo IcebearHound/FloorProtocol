@@ -71,13 +71,16 @@ func route():
 	p.advert.wait=0.
 	await step(ceili(p.advert.DWELL/DT)-1)
 	check(not p.advert.active and not p.advert.seen.has("GardenSmile") and p.advert.ended.get_connections().is_empty(),"nearby smile waits silently for a full look")
+	var field=p.camera.fov
+	var origin=p.camera.global_position
 	for i in 24:
 		await step()
 		if p.advert.active: break
 	if not check(p.advert.active and p.advert.face==smile,"sustained close look meets the garden smile"): return
-	check(smile.material_override.get_shader_parameter("cue")>=.87,"smile fully stretched on the first tick")
-	var width=p.advert.CUTS.GardenSmile.crop.z if game.horror_fx else 1.
-	check(is_equal_approx(smile.material_override.get_shader_parameter("contact_crop").z,width),"first frame already at contact scale")
+	check(is_equal_approx(smile.material_override.get_shader_parameter("cue"),p.advert.CONTACT_CUE),"smile appears on the first tick")
+	check(is_equal_approx(p.camera.fov,field),"first frame retains walking FOV")
+	await step(ceili(p.advert.TURN/DT))
+	check(is_equal_approx(p.camera.fov,field) and p.camera.global_position.distance_to(origin)<.005,"looking straight at the smile never brings it closer")
 	await capture_endpoint("first")
 	await step(ceili(p.advert.END/DT)+2)
-	check(not p.advert.active,"garden close-up hands back control")
+	check(not p.advert.active and is_equal_approx(p.camera.fov,field),"garden sighting hands back control at walking FOV")

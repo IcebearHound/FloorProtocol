@@ -6,7 +6,6 @@ uniform sampler2D afterprint : source_color, filter_linear_mipmap_anisotropic, r
 uniform int spot = 0;
 uniform float offset = 0.0;
 uniform float cue = -1.0;
-uniform vec3 contact_crop = vec3(0.0,0.0,1.0);
 uniform float backlight = 0.62;
 #include "res://shaders/advert_fault.gdshaderinc"
 
@@ -33,8 +32,10 @@ void fragment() {
 		float lips = patch(d, vec2(0.342, 0.169));
 		float stretch = smoothstep(0.0, 0.87, t) * fade;
 		amount = mix(smoothstep(0.1, 0.22, t), smoothstep(0.32, 0.68, t), lips) * fade;
-		a.x -= lips * d.x * stretch * 0.52;
-		b += d * lips * (0.42 - 0.48 * stretch + 0.04 * sin(t * 9.0));
+		if (cue < 0.0) {
+			a.x -= lips * d.x * stretch * 0.52;
+			b += d * lips * (0.42 - 0.48 * stretch + 0.04 * sin(t * 9.0));
+		}
 		float glint = 1.0 - smoothstep(0.0, 0.054, abs(p.x + d.y * 0.55 - fract(clock * 0.53)));
 		glow = vec3(0.55, 0.74, 0.83) * glint * patch(d, vec2(0.18, 0.039));
 	} else if (spot == 1) {
@@ -77,8 +78,10 @@ void fragment() {
 		float surge = smoothstep(0.0,0.28,t) - smoothstep(0.29,0.64,t);
 		glow = vec3(0.61,0.82,1.0) * beam * (surge * 2.7 + 0.35 + 0.19*sin(clock*5.0));
 		amount = smoothstep(0.22,0.34,t)*fade;
-		a += (p-vec2(0.52,0.34)) * 0.025 * (sin(clock*1.8)-1.0);
-		b -= (p-vec2(0.56,0.465)) * 0.125 * smoothstep(0.32,1.93,t) * smoothstep(0.15,0.46,p.y);
+		if (cue < 0.0) {
+			a += (p-vec2(0.52,0.34)) * 0.025 * (sin(clock*1.8)-1.0);
+			b -= (p-vec2(0.56,0.465)) * 0.125 * smoothstep(0.32,1.93,t) * smoothstep(0.15,0.46,p.y);
+		}
 	} else if (spot == 5) {
 		// Bedding: rise from the pillows, then alternating hand strikes.
 		float rise = smoothstep(0.07,0.99,t);
@@ -88,7 +91,9 @@ void fragment() {
 		float hand = p.x<0.55 ? 0.41 : 0.698;
 		vec2 d = p-vec2(hand,0.55);
 		float slap = 1.0-smoothstep(0.0,0.19,abs(t-(p.x<0.55 ? 1.17 : 1.64)));
-		b -= d * patch(d,vec2(0.185,0.26)) * 0.48 * slap;
+		// On contact the cloth jolts under each palm without enlarging it.
+		vec2 impact = cue < 0.0 ? d * 0.48 : vec2(0.0,0.018);
+		b -= impact * patch(d,vec2(0.185,0.26)) * slap;
 		amount = mix(smoothstep(0.0,0.33,t),smoothstep(0.21,0.48,t),cloth)*fade;
 	} else if (spot == 6) {
 		// ECG: the last moving pulse reaches the bezel, then the readout dies.
@@ -111,14 +116,13 @@ void fragment() {
 		b.y -= ripple * ((1.0-smoothstep(0.39,1.29,t))*0.205 + 0.027*sin(23.0*p.x+9.0*t));
 	}
 	vec2 origin = vec2(float(spot % 2),float((spot / 2) % 2)) * 0.5;
-	// All eight spots keep moving, but none can fade back to the daytime
-	// print, even on the last frame of a close-up.
+	// During a blackout none of the eight spots can fade back to the
+	// daytime print, even on the last frame of a sighting.
 	vec3 color = vec3(0.0);
 	if (!blackout) {
 		color = texture(paper,origin+0.5*clamp(a,vec2(0.005),vec2(0.995))).rgb;
 	}
 	if (blackout || amount > 0.0) {
-		b = contact_crop.xy + b * contact_crop.z;
 		vec3 next = texture(afterprint,origin+0.5*clamp(b,vec2(0.005),vec2(0.995))).rgb;
 		color = blackout ? next : mix(color,next,amount);
 	}

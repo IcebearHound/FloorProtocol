@@ -48,7 +48,7 @@ func route():
 	c.map.add_child(barrier)
 	barrier.global_position=eye.global_position.lerp(glass.global_position,.5)
 	await physics_frame; await physics_frame
-	check(not gaze.visible(p,glass),"no close-up through solid cover")
+	check(not gaze.visible(p,glass),"no turn through solid cover")
 	barrier.queue_free()
 	p.yaw=pose.x+PI
 	gaze.wait=0.
@@ -64,7 +64,7 @@ func route():
 	var glance=ceili(gaze.DWELL*.65/DT)
 	await step(glance)
 	check(gaze.watching==glass and not gaze.active and not gaze.seen.has("Orange") and p.free_look_presented and eye.basis.is_equal_approx(start) and is_equal_approx(eye.fov,field),"a short look leaves the walking lens alone")
-	check(gaze.ended.get_connections().is_empty() and art.get_shader_parameter("cue")==-1. and art.get_shader_parameter("contact_crop")==gaze.FULL,"no contact sound or crop during the look")
+	check(gaze.ended.get_connections().is_empty() and art.get_shader_parameter("cue")==-1.,"no contact sound or shutter during the look")
 	# Just outside the narrow print, still well inside the screen.
 	p.apply_mouse_look(Vector2(-deg_to_rad(15.)/game.sensitivity,0.))
 	await step(2)
@@ -76,25 +76,32 @@ func route():
 	await step(2)
 	check(gaze.watching==null,"leaving close range cancels the look")
 	p.global_position-=glass.global_basis.z*1.
+	# Aim inside the frame but away from its centre: a centred start would
+	# also pass if the turn were missing or snapped straight to the print.
+	p.yaw+=deg_to_rad(7.)
+	pose=Vector2(p.yaw,p.pitch)
 	await step(ceili(gaze.DWELL/DT)-1)
 	check(not gaze.active and not gaze.seen.has("Orange") and gaze.ended.get_connections().is_empty(),"stepping away requires a fresh uninterrupted look")
+	var origin=eye.global_position
+	var facing=-eye.global_basis.z
+	var towards=origin.direction_to(glass.global_position)
+	var offset=facing.angle_to(towards)
+	check(offset>deg_to_rad(5.) and gaze.watching==glass,"off-centre gaze still lands on the print")
 	var record=OS.get_environment("FLOOR_PROTOCOL_AD_PROOFS")=="1"
 	if record: RenderingServer.frame_post_draw.connect(snapshot)
 	await reach_contact(gaze)
 	if not check(gaze.active and gaze.face==glass,"soda sign takes the lens"): return
-	var aim=eye.global_position.direction_to(glass.global_position)
-	var impact_fov=eye.fov
 	check(gaze.elapsed==0. and gaze.seen.has("Orange"),"first tick counts as contact")
-	var max_zoom_fov=field*(.4 if game.head_bob and game.horror_fx else .8)
-	check(-eye.global_basis.z.dot(aim)>.999 and impact_fov<max_zoom_fov,"first tick centered and zoomed on actual panel")
-	check(is_equal_approx(art.get_shader_parameter("cue"),gaze.CONTACT_CUE),"shutter open and lunge at peak on entry")
-	var width=gaze.CUTS.Orange.crop.z if game.horror_fx else 1.
-	check(is_equal_approx(art.get_shader_parameter("contact_crop").z,width),"first tick uses full contact crop unless effects are off")
+	check((-eye.global_basis.z).is_equal_approx(facing) and is_equal_approx(eye.fov,field),"no snap or zoom on entry")
+	check(is_equal_approx(art.get_shader_parameter("cue"),gaze.CONTACT_CUE),"shutter opens on entry")
 	check(gaze.ended.get_connections().size()==3,"prop, thump and glass all start on the cut")
 	p.apply_mouse_look(Vector2(720,400))
 	check(Vector2(p.yaw,p.pitch)==pose,"no accumulated look input")
 	var feet=p.position
 	Input.action_press("forward")
+	await step(roundi(gaze.TURN*.5/DT))
+	var remaining=(-eye.global_basis.z).angle_to(towards)
+	check(remaining>offset*.25 and remaining<offset*.75 and is_equal_approx(eye.fov,field),"turn eases in at walking FOV")
 	if not record: await capture_endpoint("soda")
 	# Capturing a real frame can advance the player by several ticks.
 	await step(maxi(0,18-roundi(gaze.elapsed/DT)))
@@ -102,13 +109,15 @@ func route():
 	check(p.position.distance_to(feet)<.04,"walking input cannot carry the player into the sign")
 	check(gaze.ended.get_connections().size()==4,"one close breath follows the hit without retriggering it")
 	await step(12)
-	check(gaze.active and art.get_shader_parameter("contact_crop")==gaze.FULL,"print recedes instead of winding up a second time")
-	check((impact_fov<eye.fov*.8)==(game.head_bob and game.horror_fx),"first-tick lens kick respects motion and effects options")
-	await step(ceili(gaze.END/DT))
+	check(gaze.active and (-eye.global_basis.z).angle_to(towards)<.002,"the turn settles on the sign")
+	check(eye.global_position.distance_to(origin)<.005 and is_equal_approx(eye.fov,field),"no push-in or FOV change while centred")
+	await step(maxi(0,roundi(((gaze.RELEASE+gaze.END)*.5-gaze.elapsed)/DT)))
+	remaining=(-eye.global_basis.z).angle_to(towards)
+	check(remaining>offset*.25 and remaining<offset*.75 and is_equal_approx(eye.fov,field),"turn eases back without zoom")
+	await step(ceili((gaze.END-gaze.elapsed)/DT)+2)
 	if record: RenderingServer.frame_post_draw.disconnect(snapshot)
-	check(not gaze.active and eye.basis.is_equal_approx(start) and is_equal_approx(eye.fov,field),"lens and heading returned")
-	check(art.get_shader_parameter("cue")==-1. and gaze.wait>0.,"ambient animation resumed with a cooldown")
-	check(art.get_shader_parameter("contact_crop")==gaze.FULL and gaze.ended.get_connections().is_empty(),"print and sound ownership released")
+	check(not gaze.active and (-eye.global_basis.z).is_equal_approx(facing) and is_equal_approx(eye.fov,field),"original view returned")
+	check(art.get_shader_parameter("cue")==-1. and gaze.wait>0. and gaze.ended.get_connections().is_empty(),"ambient animation resumes with a cooldown and no lingering audio")
 	gaze.wait=0.
 	await step(long_look)
 	check(not gaze.active,"same passer-by is never seized twice")
@@ -124,14 +133,14 @@ func route():
 	check(not gaze.active and gaze.ended.get_connections().is_empty() and gaze.watching==null,"no second lens or sound after restoring the same identity")
 	await approach_print(host.get_node("Laundry/Enamel"))
 	await reach_contact(gaze)
-	check(gaze.active and gaze.face==host.get_node("Laundry/Enamel"),"independent second close-up at laundry")
+	check(gaze.active and gaze.face==host.get_node("Laundry/Enamel"),"independent second sighting at laundry")
 	var hit=game.sound.effect_pool.filter(func(v): return v.playing and v.get_meta("sfx_key","")=="strike_guywire")
 	check(hit.size()==1,"drum glass strikes on the first frame")
 	if not record: await capture_endpoint("drum")
 	c.paused=true
 	await physics_frame; await physics_frame
-	check(not gaze.active and is_equal_approx(eye.fov,field),"pause interrupts a close-up without leaving zoom behind")
-	check(host.get_node("Laundry/Enamel").material_override.get_shader_parameter("contact_crop")==gaze.FULL and gaze.ended.get_connections().is_empty(),"pause clears the contact crop and cancels the remaining breath")
+	check(not gaze.active and is_equal_approx(eye.fov,field),"pause interrupts the turn at walking FOV")
+	check(host.get_node("Laundry/Enamel").material_override.get_shader_parameter("cue")==-1. and gaze.ended.get_connections().is_empty(),"pause releases the print and cancels the remaining breath")
 	check(hit.all(func(v):return not v.playing or v.get_meta("sfx_key","")!="strike_guywire"),"pause cuts the drum transient")
 	c.paused=false
 	for key in ["Keys","Umbrella","Parcel","Optician"]:
