@@ -39,6 +39,13 @@ func click(at: Vector2,key: int=MOUSE_BUTTON_LEFT):
 	get_viewport().push_input(event,true)
 	await get_tree().process_frame
 
+func tap(code: int):
+	for down in [true,false]:
+		var key=InputEventKey.new()
+		key.keycode=code; key.physical_keycode=code; key.pressed=down
+		Input.parse_input_event(key)
+		await get_tree().process_frame
+
 func _ready():
 	if OS.has_environment("FLOOR_PROTOCOL_QA_DIR"): output_dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	DirAccess.make_dir_recursive_absolute(output_dir)
@@ -189,17 +196,20 @@ func _ready():
 	var oldcharge=p.battery
 	game.request_action("verify","6")
 	check(p.battery==oldcharge,"nearby_fixed_probe_is_free")
-	for code in [KEY_8,KEY_V,KEY_Q]:
-		var key=InputEventKey.new()
-		key.keycode=code; key.physical_keycode=code; key.pressed=true
-		Input.parse_input_event(key)
-		await get_tree().process_frame
-		key=key.duplicate(); key.pressed=false
-		Input.parse_input_event(key)
-		await get_tree().process_frame
+	for code in [KEY_8,KEY_V,KEY_Q]: await tap(code)
 	check(p.channel==7,"keyboard_switches_channel")
 	check(s.monitor_probes.get(7,{}).get("result","")=="pending","V_key_starts_real_probe")
 	check(s.monitor_marks.get(p.peer_id,{}).get("ch",-1)==7,"Q_key_marks_selected_channel")
+	var panel=game.hud.monitor_panel
+	if DisplayServer.get_name()=="headless": panel.radar_mode=true
+	else: await click(panel.position+Vector2(1160,590))
+	check(panel.radar_mode and panel.KEYS.monitor_scan=="V" and panel.KEYS.monitor_reveal=="C","radar_keys_match_the_two_visible_commands")
+	var verified=s.verified
+	await tap(KEY_V)
+	check(s.radar_scans.get(7,{}).get("pending",false) and s.verified==verified,"radar_V_samples_instead_of_repeating_video_verification")
+	await advance(2.6)
+	await tap(KEY_C)
+	check(s.radar_reveal_next>s.elapsed and m.available(7) and p.battery==oldcharge,"radar_C_pulses_instead_of_rebooting_the_fixed_line")
 	if DisplayServer.get_name()!="headless":
 		await click(Vector2(48+1190,132+31))
 		check(not p.monitor,"close_button_returns_to_world")

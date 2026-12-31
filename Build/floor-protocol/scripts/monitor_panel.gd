@@ -15,7 +15,7 @@ const WELL=Color("091619")
 const GLASS=Color("102426")
 const TICKET=Color("d9d2b7")
 const PENCIL=Color("253131")
-const KEYS={"verify":"V","monitor_purge":"C","monitor_alert":"Q","monitor_lure":"空格"}
+const KEYS={"verify":"V","monitor_scan":"V","monitor_purge":"C","monitor_reveal":"C","monitor_alert":"Q","monitor_lure":"空格"}
 
 var game: Node
 var feed: Control

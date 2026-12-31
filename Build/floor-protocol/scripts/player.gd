@@ -465,15 +465,16 @@ func _unhandled_input(event):
 		if event.is_action_pressed("camera_1"): game.hud.journal_page=0
 		if event.is_action_pressed("camera_2"): game.hud.journal_page=1
 	if monitor and not game.ui_block:
+		var radar=game.hud.monitor_panel.radar_mode
 		if event is InputEventKey and event.pressed and not event.echo:
-			var monitor_action={KEY_C:"monitor_purge",KEY_Q:"monitor_alert",KEY_T:"monitor_task",KEY_SPACE:"monitor_lure"}.get(event.physical_keycode if event.physical_keycode!=0 else event.keycode,"")
-			if monitor_action!="": game.request_action(monitor_action,str(channel)+(":radar" if monitor_action=="monitor_alert" and game.hud.monitor_panel.radar_mode else ""))
+			var monitor_action={KEY_C:"monitor_reveal" if radar else "monitor_purge",KEY_Q:"monitor_alert",KEY_T:"monitor_task",KEY_SPACE:"monitor_lure"}.get(event.physical_keycode if event.physical_keycode!=0 else event.keycode,"")
+			if monitor_action!="": game.request_action(monitor_action,str(channel)+(":radar" if monitor_action=="monitor_alert" and radar else ""))
 		for i in range(8):
 			if event.is_action_pressed("camera_%s" % (i+1)):
 				channel=i
 				game.sound.ui("tab")
 		if event.is_action_pressed("verify"):
-			game.request_action("verify",str(channel))
+			game.request_action("monitor_scan" if radar else "verify",str(channel))
 
 func try_sidestep(direction: int):
 	if not local or not can_pivot() or death_until>game.state.get("elapsed",0): return
