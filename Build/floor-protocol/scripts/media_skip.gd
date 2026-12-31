@@ -8,10 +8,6 @@ const FONT=preload("res://scripts/registry_skin.gd").BODY
 const SHADOW=Color("080b13ed")
 const GOLD=Color("ffcf83")
 var started=-1
-# An in-engine shot can supply its own elapsed seconds. Other media and
-# the physical key-down timestamp keep their original wall clock.
-var playback_seconds: Callable
-var playback_start=0.
 var hint_until=0
 var pointer
 var on_skip: Callable
@@ -40,7 +36,6 @@ func reset_if_hidden():
 
 func reset():
 	started=-1
-	playback_start=0.
 	hint_until=0
 	set_process(false)
 	queue_redraw()
@@ -55,10 +50,6 @@ func _notification(what: int):
 
 func focused() -> bool:
 	return is_visible_in_tree() and (not pointer or pointer.owns_focus())
-
-func held_ms(now: int) -> float:
-	if not playback_seconds.is_valid(): return float(now-started)
-	return maxf(0.,float(playback_seconds.call())-playback_start)*1000.
 
 func handle(event: InputEvent) -> bool:
 	if not event is InputEventKey: return false
@@ -77,11 +68,10 @@ func handle(event: InputEvent) -> bool:
 	if event.pressed:
 		if started<0 and not event.alt_pressed and not event.is_command_or_control_pressed():
 			started=now
-			if playback_seconds.is_valid(): playback_start=float(playback_seconds.call())
 			hint()
 	elif started>=0:
 		# A key-up can arrive between the deadline and the next draw.
-		var held=held_ms(now)
+		var held=now-started
 		reset()
 		if held>=HOLD_MS: on_skip.call()
 		elif held<=TAP_MS and on_tap.is_valid(): on_tap.call()
@@ -91,7 +81,7 @@ func _process(_delta: float):
 	var now=Time.get_ticks_msec()
 	if not focused() or (started<0 and now>=hint_until):
 		reset()
-	elif started>=0 and held_ms(now)>=HOLD_MS:
+	elif started>=0 and now-started>=HOLD_MS:
 		reset()
 		on_skip.call()
 	elif started>=0:
@@ -106,5 +96,5 @@ func _draw():
 	draw_arc(center,10.,0.,TAU,42,SHADOW,6.,true)
 	draw_arc(center,10.,0.,TAU,42,Color("fff4dfaa"),2.,true)
 	if started>=0:
-		var fraction=clampf(held_ms(Time.get_ticks_msec())/HOLD_MS,0.,1.)
+		var fraction=clampf(float(Time.get_ticks_msec()-started)/HOLD_MS,0.,1.)
 		draw_arc(center,10.,-PI*.5,TAU*fraction-PI*.5,42,GOLD,4.,true)
