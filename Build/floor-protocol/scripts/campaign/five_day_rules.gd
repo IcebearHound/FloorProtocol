@@ -553,7 +553,8 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 	if (data.five_day.event=="D4-02" and task.id=="lure") or (data.five_day.event=="D4-04" and task.id in ["bot","handoff","outside","distance","signal"]):
 		var device=data.get("spiderbot",{})
 		if device.get("packed",false): return "到车库充电座放下机器狗"
-		if not device.get("destroyed",false) and float(device.get("battery",100))<=0: return "带电池靠近机器狗，按左键更换"
+		if not device.get("destroyed",false) and float(device.get("battery",100))<=0:
+			return Work.robot_empty(data.five_day) if data.five_day.event=="D4-04" else "带电池靠近机器狗，按左键更换"
 		var restart=Work.relay_recovery(data.five_day)
 		if not restart.is_empty(): return restart
 	if data.five_day.event=="D4-02":

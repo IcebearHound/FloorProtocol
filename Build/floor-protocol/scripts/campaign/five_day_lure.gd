@@ -358,7 +358,9 @@ func tick(delta: float):
 	if robot.packed: s.route_index=0; prep.bot_alarm=false
 	if prep.get("bot_alarm",false):
 		robot.battery=maxf(0,float(robot.battery)-delta*w.preparation.robot.ALARM_DRAIN)
-		if robot.battery<=0: prep.bot_alarm=false
+		if robot.battery<=0:
+			prep.bot_alarm=false
+			c.send_message(0,w.Rules.Work.robot_empty(f)); w.commit()
 	if prep.get("bot_alarm",false) and is_instance_valid(bot) and w.preparation.robot.in_yard(bot.position) and downstairs(): s["bot_sound_seconds"]=float(s.get("bot_sound_seconds",0))+delta
 	elif not f.done.has("bot"): s["bot_sound_seconds"]=0.0
 	if prep.get("alarm_on",false):
@@ -482,6 +484,7 @@ func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 	if f.done.has("signal"): return "四道门已关严。" if f.done.has("close") else "还没关严："+w.Rules.Work.door_list(f)
 	var fault=Shift.night_fault(c.public)
 	if fault in ["backup","unplugged"]: return w.preparation.night_service(fault).title
+	if fault=="robot": return w.Rules.Work.robot_empty(f)
 	if f.done.has("handoff") and Time.get_ticks_msec()<recall_deadline: return "再按一次，屋里的声音会把它们引回来。"
 	var restart=w.Rules.Work.relay_recovery(f)
 	if not restart.is_empty():
@@ -492,7 +495,10 @@ func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 		if f.done.has("outside"):
 			if c.public.spiderbot.get("destroyed",false): return "机器狗的画面断了，准备关门。"
 			if w.preparation.robot.lost_tail(f): return "队尾听不见了。接管机器狗，沿原路开回一点。"
-			if f.done.has("distance"): return "机器狗留在巷尾，保持鸣笛。"
+			if f.done.has("distance"):
+				if is_instance_valid(c.spiderbot.actor) and not w.preparation.robot.at_lane_end(c.spiderbot.actor.position):
+					return "把机器狗开回巷尾，等它们跟上。"
+				return "机器狗留在巷尾，保持鸣笛。"
 			return "都出来了。把机器狗开进北巷。"
 		if c.channel!="yard": return "切回侧院，盯着车库出口。"
 		if is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0: return "单击走出车库的人影，别漏掉最后一个。"

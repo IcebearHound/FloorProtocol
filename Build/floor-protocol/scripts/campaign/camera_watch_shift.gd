@@ -105,7 +105,8 @@ static func night_fault(view: Dictionary) -> String:
 		var prep=world.get("preparation",{})
 		if prep.get("backup_connected")==false and f.get("items",{}).get("portable_power",false): return "unplugged"
 		if prep.get("backup_connected",false) and float(prep.get("backup_seconds",0))<=0. and not Household.cameras_online(view): return "backup"
-	if f.event=="D4-04" and done.has("clear") and not done.has("distance"):
+	# Distance can be earned before the last pursuer has reached the robot.
+	if f.event=="D4-04" and done.has("clear"):
 		var bot=view.get("spiderbot",{})
 		if not bot.get("packed",true) and not bot.get("destroyed",false) and float(bot.get("battery",100))<=0.: return "robot"
 	return ""
@@ -137,6 +138,7 @@ static func objective(c) -> String:
 	if c.public.five_day.event=="D4-02": return ""
 	var fault=night_fault(c.public)
 	if fault in ["alarm","backup","unplugged"]: return c.five_day.preparation.night_service(fault).title
+	if fault=="robot": return Work.robot_empty(c.public.five_day)
 	if fault=="clip": return "车库录像不全，查手机「视频」里的自录画面\n没有拍到入口时，按 Esc 查看重试"
 	var post=assigned(c)
 	if not post.is_empty(): return "Tab 看"+Posts.LABELS[post]+"\n"+Relay.TITLES[c.public.five_day.event]

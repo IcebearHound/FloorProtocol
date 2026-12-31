@@ -452,6 +452,16 @@ static func passed_bends(at: Vector3,points: Array,index: int) -> int:
 			return i+1
 	return index
 
+# A pilot can leave the camera's view before the last visitor is out.
+# Trace the lane back through its bends rather than pointing through walls.
+static func back_to_yard(at: Vector3,points: Array) -> Array:
+	var leg=passed_bends(at,points,0)
+	if leg==0: return []
+	var back=points.slice(0,leg)
+	if back.size()>1 and at.distance_to(back[-1])<=1.6: back.pop_back()
+	back.reverse()
+	return back
+
 func at_lane_end(at: Vector3) -> bool:
 	var offset=at-w.lure.AWAY[-1]
 	return absf(offset.y)<.8 and absf(offset.x)<=2.5 and absf(offset.z)<=2.5
@@ -499,6 +509,10 @@ func navigation() -> Dictionary:
 		var key=w.reinforcement.DOORS.shutter
 		if not c.public.flags.get(key+"_open",false): return {"mode":"shutter","title":"靠近卷帘，按 E 升起","alarm":sounding}
 		if w.reinforcement.opening("shutter")<.98: return {"mode":"wait","title":"卷帘上升中","alarm":sounding}
+	if night and f.done.has("bot") and index<ROUTE.size():
+		var back=back_to_yard(bot.position,[ROUTE[-1]]+w.lure.AWAY)
+		if not back.is_empty(): return waypoint(guide,"开回侧院",back,0)
+		return waypoint(guide,"开回侧院",ROUTE,index)
 	if night and f.done.has("handoff"): return {"mode":"stay","title":"观察侧院监控","alarm":sounding}
 	if index>=ROUTE.size():
 		if night and f.done.has("bot") and sounding:

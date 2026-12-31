@@ -164,6 +164,11 @@ func test_night_faults():
 	check(Shift.night_fault(view)=="robot","a second resident can seal the doors before the drive ends")
 	entry.five_day.event=f.event; entry.spiderbot={"packed":false,"battery":72.}
 	check(Shift.usable_entry(view,"robot"),"working robot in same scene")
+	f.done.distance=true
+	check(Shift.night_fault(view)=="robot" and "Esc" in Shift.objective(chapter),"a flat battery at the last bend still matters until the actual loss")
+	view.spiderbot.destroyed=true
+	check(Shift.night_fault(view).is_empty(),"no recovery prompt appears during the scripted signal cut")
+	view.spiderbot.destroyed=false
 	entry.spiderbot.battery=0.
 	check(not Shift.usable_entry(view,"robot"),"do not send a player back to the same dead battery")
 	f.done.signal=true
@@ -222,6 +227,8 @@ func test_lure_recovery():
 	var turns=[Vector3(-20,0,-17),Vector3(-28,0,-17),Vector3(-28,0,-5),Vector3(-44,0,-5)]
 	check(course.rejoin_leg(Vector3(-28,0,-12),turns,3)==1 and course.rejoin_leg(Vector3(-24,0,-17),turns,3)==0,"manual retreat points to the next bend, not through buildings")
 	check(course.rejoin_leg(turns[2],turns,0)==0,"the dial cannot invent recorded turns")
+	check(course.back_to_yard(Vector3(-34,0,-5),turns)==[turns[2],turns[1],turns[0]],"an early drive keeps the bends on the way back")
+	check(course.back_to_yard(turns[1],turns)==[turns[0]],"do not tell the driver to stop on the turn they have already reached")
 	var s={"source":"fixed","epoch":7,"clear_views":["room0"],"heard_lower":true,"bot_sound_seconds":1.6,"pilot":9}
 	var prep={"alarm_on":true,"bot_alarm":true,"alarm_energy":0.,"watch":{"D4-04":2}}
 	var f={"event":"D4-04","failed":false,"world":{"lure":s,"preparation":prep},"done":{"fixed":true,"watch":true,"clear":true,"bot":true}}
@@ -289,11 +296,14 @@ func test_phone_entry():
 	f.world.lure.route_index=3; f.world.lure.source="bot"; f.world.preparation.alarm_on=false
 	f.done.handoff=true; chapter.channel="garage"
 	check(story.entry_page(phone)=="monitor" and chapter.channel=="yard","reopening follows the exit")
+	f.world.lure.route_index=2
+	check(story.entry_page(phone)=="spiderbot" and "回侧院" in Rules.action_words(data,Rules.find_task(data,"outside")),"leaving before a sighting requires driving back, not reopening an empty camera")
+	f.world.lure.route_index=3
 	f.world.preparation.bot_alarm=false
 	check(story.entry_page(phone)=="spiderbot" and data.spiderbot.inputs.is_empty(),"missing outdoor sound takes priority without granting a pilot")
 	f.world.preparation.bot_alarm=true
-	f.done.outside=true
-	check(story.entry_page(phone)=="spiderbot","pilot returns to the north lane")
+	f.done.outside=true; f.world.lure.route_index=2
+	check(story.entry_page(phone)=="spiderbot" and Rules.Work.relay_recovery(f).is_empty(),"after the last sighting the pilot is free to leave for the north lane")
 	f.world.lure.pilot=9; chapter.task_focus.reset()
 	check(story.entry_page(phone)=="home","the free partner has doors to close")
 	f.done.distance=true; f.done.close=true
