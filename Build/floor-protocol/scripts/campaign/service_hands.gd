@@ -65,6 +65,7 @@ func attach(avatar,router):
 				if next.is_empty(): break
 				index=next[0]
 			break
+	preload("res://scripts/campaign/palm_relief.gd").fit_worker(actor.detailed_face)
 	rig.skeleton_updated.connect(follow_hands)
 	ready_to_work=true
 

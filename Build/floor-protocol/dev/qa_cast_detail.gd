@@ -118,6 +118,14 @@ func run():
 			for p in data[Mesh.ARRAY_TEX_UV2]:
 				if p.y<0.: hand_vertices+=1
 			check(hand_vertices>1000,"fitted hands "+entry.key)
+			if entry.key.get_file() in ["Character_07","Character_08","Character_09"]:
+				var worker=MeshInstance3D.new()
+				worker.mesh=mesh
+				preload("res://scripts/campaign/palm_relief.gd").fit_worker(worker)
+				var fit=worker.get_instance_shader_parameter(&"counter_cut")
+				var span=preload("res://scripts/torch_palm.gd").right_palm(data)
+				check(fit is Vector4 and span.x>0 and int(fit.w)==span.x,"worker wrist chart "+entry.key)
+				worker.free()
 			var arm=data.duplicate()
 			preload("res://scripts/campaign/palm_relief.gd").mark(mesh,0,arm)
 			var painted=arm[Mesh.ARRAY_COLOR]

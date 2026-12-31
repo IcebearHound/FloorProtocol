@@ -17,6 +17,9 @@ uniform vec4 skin_bands = vec4(0.);
 uniform float eye_height;
 uniform float yoke_length = 67.0;
 uniform vec4 cloth_color : source_color = vec4(0.0);
+// The portrait on this same mesh owns instance slots 0..10. Only the
+// workers at their posts supply a cheek correction and right-hand offset.
+instance uniform vec4 counter_cut : instance_index(11) = vec4(0.);
 varying float palm_side;
 
 float stripe(float x, float width) {
@@ -100,6 +103,83 @@ vec3 weathered(vec3 flesh, float back, float distal, float nail, vec2 metric, ve
 	return mix(flesh,flesh*(1.+.19*shine),nail);
 }
 
+// Chart in mm. Height is independent of albedo: a dark crease or a
+// shadow between two touching fingers must not become a spike in NORMAL.
+vec3 working_hand(vec3 flesh, vec2 p, vec2 digit, float back, float dorsal,
+		out float nail, out vec2 gradient) {
+	float x = p.x;
+	float y = p.y;
+	float fan = smoothstep(8.,122.,y);
+	float span = mix(10.5,20.5,fan);
+	float lane = (x-mix(-1.,4.,fan)+2.3*sin(y*.026))/span;
+	float axis = (fract(lane)-.5)*span;
+	float joint = y-119.+.012*x*x;
+	float fingers = 1.-smoothstep(35.,46.,x);
+	float cap = fillet(joint,12.)*fillet(axis,6.8)*fingers;
+	float run = smoothstep(6.,42.,y)*(1.-smoothstep(109.,145.,y))*fingers;
+	float bridge = fillet(axis,4.6);
+	float hollow = fillet(abs(axis)-span*.5,5.);
+	// The thumb sweeps obliquely outside the four digit UV strips.
+	float thumb = fillet(x-26.-.58*(y-56.),14.)*fillet(y-83.,45.);
+	float pinch = thumb*crease(.49*x+.87*y-123.,1.8);
+	float fold = crease(y-82.+.21*x+.009*x*x,2.1)*fillet(x-2.,30.)
+		+ crease(y-101.-.29*x,1.9)*fillet(x+8.,24.);
+	float wrist = crease(y-19.+.006*x*x,1.8)+.52*crease(y-26.+.11*x,1.4);
+	float palm = smoothstep(3.,35.,y);
+	float planes = run*(bridge-.62*hollow);
+	float base = mix(palm*(.14+.15*thumb-.83*fold),.158*planes+.245*cap+.084*thumb,back);
+	base -= wrist*(.77-.46*back)+.83*pinch;
+	vec2 height = vec2(palm*(1.6*thumb-2.1*fold),1.56*planes+2.2*cap+.94*thumb);
+	height -= vec2(.78*wrist+1.36*pinch);
+
+	// UV is per digit, measured back from its own tip. Suppress the
+	// interpolated valleys at the webs and resolve folds before pores.
+	float u = digit.x;
+	float v = digit.y+.019*u*u;
+	float finger = smoothstep(121.,150.,y)*fingers;
+	float bent = fillet(v-23.,6.)+.96*fillet(v-45.,8.);
+	float fine = (1.-smoothstep(1.5,5.5,fwidth(v)))*(1.-smoothstep(9.,19.,fwidth(u)));
+	float line = crease(v-23.,1.32)+crease(v-45.,1.52);
+	float pad = fillet(u,6.6);
+	float top = finger*pad;
+	float rim = length((digit-vec2(0.,9.))/vec2(5.54,7.45));
+	nail = dorsal*(1.-smoothstep(.71,1.15,rim));
+	float cuticle = dorsal*fillet(rim-1.1,.22)*fine;
+	base += finger*(.13*pad-.077-.88*line*fine)+.12*top*bent-.14*cuticle;
+	height += vec2(top*(.84+.77*bent)-1.22*finger*line+.42*nail);
+	// Differentiate the two surfaces before selecting by projected area:
+	// the side test itself already contains screen derivatives.
+	vec2 dx = dFdx(height);
+	vec2 dy = dFdy(height);
+	gradient = mix(vec2(dx.x,dy.x),vec2(dx.y,dy.y),back);
+	float pressure = back*cap+top*bent+.72*thumb+.72*top*fillet(v-9.,10.);
+	vec3 tint = vec3(1.)+vec3(.035,-.096,-.12)*pressure;
+	tint += vec3(-.05,.018,.045)*back*run*hollow;
+	vec3 skin = flesh*tint*(1.+base+.056*pores(p*.083)*palm);
+	vec3 bed = mix(vec3(1.16,1.24,1.29),vec3(1.34,1.54,1.63),1.-smoothstep(2.,5.,v));
+	return mix(skin,flesh*bed*(.94+.12*pad),nail);
+}
+
+// The short sleeves are cut on lowered arms. G is signed distance to
+// the cuff, but saturates 142 mm below it; follow the rest chart from
+// there to the wrist. Fade both the planes and their slope at the seam.
+float working_sleeve(inout vec3 base, vec2 chart, float d, float bare, float amount) {
+	float y = chart.y;
+	float u = abs(chart.x)-258.-.10*(y-360.);
+	float elbow = fillet(y-474.,45.);
+	float fore = smoothstep(397.,534.,y)*(1.-smoothstep(640.,714.,y));
+	float flex = u+.109*(y-588.)+5.*sin(.031*y);
+	float plane = fillet(flex-12.,14.)-.77*fillet(flex+5.,11.)+.48*fillet(flex+23.,9.);
+	float tendon = fore*plane;
+	float lip = .14*fillet(d+3.,2.8)-.27*fillet(d,2.1)-.19*fillet(d-5.,8.);
+	float fold = crease(y-476.+u*.22,2.3)*fillet(u+4.,31.)*elbow;
+	float value = .135*tendon-.64*fold-.094*elbow+.054*pores(chart*.068)*fore;
+	vec3 tone = counter_cut.rgb*(1.+value);
+	tone += vec3(.025,-.057,-.067)*elbow + vec3(-.057,.013,.044)*tendon;
+	base *= mix(vec3(1.),tone,bare*amount)*(1.+lip*amount);
+	return amount*(bare*(1.73*tendon-1.35*fold)+2.35*lip);
+}
+
 // Recut the cardigan from its own lace panel instead of stretching the
 // flat pink FBX texels over the shoulder. UV2 is the rest pose in mm.
 // Reflect only within the unbroken knit, clear of buttons and neckline.
@@ -130,6 +210,10 @@ float tension(vec2 p, float cut_height) {
 void vertex() {
 	if (fitted_gloves && UV2.y < 0.) VERTEX = vec3(0.);
 	palm_side=clamp(VERTEX.x*8.,-1.,1.);
+	// Reaching across the counter changes posed X, never the hand's side.
+	if (counter_cut.w>0. && UV2.y<0. && COLOR.r<=.05) {
+		palm_side = VERTEX_ID < int(counter_cut.w) ? 1. : -1.;
+	}
 	if (style==0 && UV2.y>0. && COLOR.b>.5 && COLOR.g>0.) {
 		// The pushed-up cuff stands proud of the bare arm. Never move
 		// the wrist join or the contact skin at the tips of the fingers.
@@ -151,6 +235,7 @@ void fragment() {
 	float skin = 0.;
 	float plate = 0.;
 	float close_layer = 1.-smoothstep(2.9,7.8,length(VERTEX));
+	float working = counter_cut.w>0. ? 1.-smoothstep(2.15,3.55,-VERTEX.z) : 0.;
 	vec3 flesh = skin_tone.rgb * vec3(.87,.86,.86);
 	if (UV2.y < 0.) {
 		// Close-up prop copies use the red channel as a different hand mask.
@@ -172,7 +257,7 @@ void fragment() {
 			dye = 0.;
 		}
 		if (COLOR.r<=.05 && style==0) base *= mix(vec3(1.),vec3(.905,.879,.875),close_layer);
-		if (COLOR.r<=.05 && -VERTEX.z<2.6) {
+		if (COLOR.r<=.05 && (-VERTEX.z<2.6 || working>0.)) {
 			// The palm projection reverses on the back of each hand. Compare
 			// its signed area to the surface in mm, independent of API Y flip.
 			vec2 du = dFdx(UV2);
@@ -183,23 +268,31 @@ void fragment() {
 			float projected = (du.x*dv.y - du.y*dv.x)*dot(area,NORMAL);
 			float facing = -palm_side*projected/max(.0001,dot(area,area));
 			float back = max(COLOR.a,smoothstep(-.42,.47,facing));
-			vec3 relief = weathered(base,back,COLOR.a,nail,UV2,UV);
-			float portrait = 1.-smoothstep(1.25,2.6,-VERTEX.z);
-			float life = (style==0 ? 1. : .52)*portrait;
-			base = mix(base,relief,.77*smoothstep(1.,36.,-UV2.y)*life);
-			plate = nail*life;
+			vec2 gradient;
+			float amount;
+			if (working>0.) {
+				vec2 p = vec2(UV2.x,-1.-UV2.y);
+				vec3 relief = working_hand(flesh*counter_cut.rgb*COLOR.g,p,UV,back,COLOR.a,nail,gradient);
+				base = mix(base,relief,working);
+				plate = nail*working;
+				amount = working*smoothstep(3.,22.,p.y)*(1.-.64*nail);
+			} else {
+				vec3 relief = weathered(base,back,COLOR.a,nail,UV2,UV);
+				float portrait = 1.-smoothstep(1.25,2.6,-VERTEX.z);
+				float life = (style==0 ? 1. : .52)*portrait;
+				base = mix(base,relief,.77*smoothstep(1.,36.,-UV2.y)*life);
+				plate = nail*life;
+				float height = dot(relief,vec3(.30,.58,.12))+.049*nail;
+				gradient = vec2(dFdx(height),dFdy(height))*2.8;
+				amount = portrait*smoothstep(7.,32.,-UV2.y)*(1.-.66*nail);
+				float bed = 1.-smoothstep(1.9,5.,abs(UV.x+.56));
+				base *= 1.+(.18*bed-.11)*nail*amount;
+				base *= mix(vec3(1.),vec3(.949,1.047,1.081),back*amount);
+			}
 			// Fold the light around the same joints as the creases.
-			// The unwrapped islands meet at the wrist: fade before
-			// that join and leave the separate prop-hand mask alone.
-			float height = dot(relief,vec3(.30,.58,.12))+.049*nail;
-			vec3 slope = dx*dFdx(height)/max(dot(dx,dx),.001)+dy*dFdy(height)/max(dot(dy,dy),.001);
+			vec3 slope = dx*gradient.x/max(dot(dx,dx),.001)+dy*gradient.y/max(dot(dy,dy),.001);
 			slope -= NORMAL*dot(slope,NORMAL);
-			float amount = portrait*smoothstep(7.,32.,-UV2.y)*(1.-.66*nail);
-			NORMAL = normalize(NORMAL-clamp(slope*2.8,vec3(-.14),vec3(.14))*amount);
-			// Pale cuticles, a darker outer nail bed and cool knuckles.
-			float bed = 1.-smoothstep(1.9,5.,abs(UV.x+.56));
-			base *= 1.+(.18*bed-.11)*nail*amount;
-			base *= mix(vec3(1.),vec3(.949,1.047,1.081),back*amount);
+			NORMAL = normalize(NORMAL-clamp(slope,vec3(-.14),vec3(.14))*amount);
 		}
 	} else if (COLOR.b < .5) {
 		float seam = stripe(UV.y-2.4,.56) * (.62+.38*thread(UV.x*2.8));
@@ -339,12 +432,15 @@ void fragment() {
 		base *= 1.+fibre;
 		// Contact at the cuff, colour at the elbow and a broad tendon
 		// plane prevent the cut from reading as two different people.
-		float arm = smoothstep(219.,315.,abs(UV2.x))*(1.-smoothstep(496.,657.,UV2.y));
+		float arm = smoothstep(219.,315.,abs(UV2.x))*(1.-smoothstep(496.,657.,UV2.y))*(1.-working);
 		float elbow = fillet(abs(UV2.x)-439.,57.);
 		float compression = fillet((COLOR.g-.5)*284.-2.,6.);
 		float runner = thread(UV2.y*.077+abs(UV2.x)*.019);
 		base *= mix(vec3(1.),vec3(1.03,.965,.94)*(1.-.13*compression+.036*runner)*mix(vec3(1.),vec3(.94,.87,.86),elbow),arm*skin*close_layer);
-		if (arm*skin>0. && -VERTEX.z<2.6) {
+		float planes = 0.;
+		if (working>0. && COLOR.g>.32) {
+			planes = working_sleeve(base,UV2,(COLOR.g-.5)*284.,skin,working);
+		} else if (arm*skin>0. && -VERTEX.z<2.6) {
 			// Preserve the cuff field. Subtle change of hue and paired
 			// flexor planes travel with the arm, never with screen space.
 			float side = abs(UV2.x);
@@ -359,11 +455,12 @@ void fragment() {
 		// Differentiate height in view metres, then project the slope
 		// back into the tangent plane (no tangents in the skinned atlas).
 		float h = (.013*folded+.00041*weave)*cloth_mask + .00125*runner*arm*skin;
+		h = .19*h + .001*planes;
 		vec3 dx = dFdx(VERTEX);
 		vec3 dy = dFdy(VERTEX);
 		vec3 slope = dx*dFdx(h)/max(1.e-8,dot(dx,dx)) + dy*dFdy(h)/max(1.e-8,dot(dy,dy));
 		slope -= NORMAL*dot(slope,NORMAL);
-		NORMAL = normalize(NORMAL-clamp(slope*.19,vec3(-.17),vec3(.17))*close_layer);
+		NORMAL = normalize(NORMAL-clamp(slope,vec3(-.17),vec3(.17))*close_layer);
 	}
 	float cloth_roughness = style==0 ? .89 : (style==1 ? .71 : .81);
 	if (UV2.y < 0. && COLOR.r > .05) {
@@ -373,7 +470,11 @@ void fragment() {
 	} else {
 		ROUGHNESS = mix(cloth_roughness-fibre*.26,.62,skin)-.24*plate;
 		SPECULAR = mix(.19,.29,skin)+.09*plate;
-		if (skin>0. && -VERTEX.z<2.6) {
+		if (skin>0. && working>0.) {
+			// A satin nail catches a broader highlight than polished plastic.
+			ROUGHNESS += .028*working*skin+.085*plate;
+			SPECULAR -= .026*working*skin+.055*plate;
+		} else if (skin>0. && -VERTEX.z<2.6) {
 			// Keep hand and forearm on one palette across the duplicated
 			// wrist ring. The cardigan's cuff shadow already darkens both.
 			float matte = skin*(1.-plate)*(1.-smoothstep(1.25,2.6,-VERTEX.z));

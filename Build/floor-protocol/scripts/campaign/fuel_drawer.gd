@@ -231,6 +231,7 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 			if skin.skin and skin.mesh and skin.get_node_or_null(skin.skeleton)==rig and skin.mesh.resource_path==DETAIL:
 				fitted=true
 				portrait=skin
+				preload("res://scripts/campaign/palm_relief.gd").fit_worker(portrait)
 				socket=skin.mesh.get_meta(&"lip_socket")
 				break
 		for side in chains:

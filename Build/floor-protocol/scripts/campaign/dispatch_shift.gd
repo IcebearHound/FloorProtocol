@@ -70,6 +70,7 @@ func attach(wrapper,avatar,station):
 	cut.sew()
 	vest=cut.mount(self,"PostVest",1,24.)
 	Tailor.new().underlayer(self)
+	preload("res://scripts/campaign/palm_relief.gd").fit_worker(actor.detailed_face)
 	rig.skeleton_updated.connect(stitch)
 	stitch()
 

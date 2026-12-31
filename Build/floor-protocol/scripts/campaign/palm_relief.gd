@@ -3,6 +3,23 @@ extends RefCounted
 ## Original colour, normals, weights and UVs stay on the resident. The cast
 ## tailor measures in millimetres; UV2.y is negative only on its fitted palm.
 
+# The three service rigs use the same open collar and short sleeve.
+# The portrait cheek averages below are relative to each wardrobe swatch
+# in linear space. Never alter a shared material or a player's view copy.
+static func fit_worker(body: MeshInstance3D):
+	if not is_instance_valid(body) or not body.mesh is ArrayMesh: return
+	var mesh=body.mesh as ArrayMesh
+	var cut: Vector4
+	match mesh.resource_path:
+		"res://assets/cast_detail/07.res": cut=Vector4(1.01,1.076,1.27,0.)
+		"res://assets/cast_detail/08.res": cut=Vector4(.968,1.005,1.19,0.)
+		"res://assets/cast_detail/09.res": cut=Vector4(.974,1.026,1.28,0.)
+		_: return
+	# tailor.sew appends the neck band and two lapels after hand.attach's
+	# second palm and six seam vertices. qa_cast_detail checks the real UV run.
+	cut.w=mesh.surface_get_array_len(0)-(73*9+2*47*16)-(761+6)
+	body.set_instance_shader_parameter(&"counter_cut",cut)
+
 static func mark(mesh: Mesh,surface: int,arrays: Array):
 	if surface!=0 or not mesh is ArrayMesh or mesh.surface_get_name(surface)!="garment": return
 	var uv: PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV2]
