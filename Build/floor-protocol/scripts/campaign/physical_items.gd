@@ -28,6 +28,23 @@ static func _clear_saved_hand(data: Dictionary,owner: String,item: String):
 	var hand=data.get("members",{}).get(owner,{}).get("personal_inventory",{})
 	if hand.get("equipped","")==item: hand.equipped="none"
 
+# The first parcel and separately bought cameras share a stack. Only
+# reclaim the shortfall for the two unfinished mounts, never a spare.
+static func _parcel_shortfall(data: Dictionary,online: Array) -> int:
+	var day=data.five_day
+	var done=day.get("done",{})
+	if day.event!="D2-01" or not done.has("receive"): return 0
+	var ledger=data.physical_items
+	var needed=2-int(done.has("entry_camera"))-int(done.has("side_camera"))
+	for token in online:
+		needed-=int(ledger.bags[token].get("camera",0))
+	# Loose units and shared vehicle holds are still accessible. A camera
+	# on a drone (unlike mission freight) needs its pilot to unload it.
+	needed-=preload("res://scripts/campaign/fleet_load.gd").stock(data,"camera")
+	for owner in ledger.get("airlift",{}):
+		if owner not in online and ledger.airlift[owner].get("load","")=="camera": needed+=1
+	return maxi(0,needed)
+
 # Call only with the full host roster, never while binding individual peers.
 # A numeric slot in an old checkpoint can now belong to someone else.
 static func reclaim_story_items(c,returned=null) -> bool:
@@ -49,7 +66,8 @@ static func reclaim_story_items(c,returned=null) -> bool:
 	# During the D4 loan a departing installer must not strand the team's
 	# remaining cameras in an offline bag. Never issue replacements for them.
 	var loan=day.event=="D4-02" and day.get("done",{}).has("order")
-	var custody=STORY_CUSTODY+["camera"] if loan else STORY_CUSTODY
+	var shortfall=_parcel_shortfall(data,online)
+	var custody=STORY_CUSTODY+["camera"] if loan or shortfall>0 else STORY_CUSTODY
 	for owner in bags:
 		if owner in online: continue
 		var source=bags[owner]
@@ -57,16 +75,22 @@ static func reclaim_story_items(c,returned=null) -> bool:
 		# Move it into the same return path as the contents of their bag.
 		var craft=data.physical_items.get("airlift",{}).get(owner,{})
 		var payload=craft.get("load","")
-		if payload in custody:
+		if payload in custody and (payload!="camera" or loan or shortfall>int(source.get("camera",0))):
 			source[payload]=int(source.get(payload,0))+1
 			if data.supplies.has(payload): data.supplies[payload]+=1
 			craft.load=""
 		for item in custody:
 			var count=int(source.get(item,0))
+			if item=="camera" and not loan:
+				count=mini(count,shortfall)
+				shortfall-=count
 			if count<=0: continue
 			destination[item]=int(destination.get(item,0))+count
-			source.erase(item)
-			_clear_saved_hand(data,owner,item)
+			if count<int(source[item]):
+				source[item]=int(source[item])-count
+			else:
+				source.erase(item)
+				_clear_saved_hand(data,owner,item)
 			if returned!=null: returned.append({"key":item,"count":count,"flow":"return"})
 			moved=true
 	# The garage drill requires the one packed robot. A deployed robot or
@@ -155,6 +179,23 @@ static func loose(view: Dictionary,peer: int,item: String,from=Vector3.ZERO) -> 
 			d=distance
 			best={"id":id,"at":point,"item":item}
 	return best
+
+# Shared by the field prompt and a refused press. The public roster, not
+# an offline bag or a former peer id, identifies a possible handoff.
+static func custody_hint(view: Dictionary,peer: int,item: String,title: String) -> String:
+	if int(owned(view,peer).get(item,0))>0: return ""
+	var ledger=view.get("physical_items",{})
+	if not loose(view,peer,item).is_empty(): return title+"在地上 · 按 E 捡回"
+	for id in ledger.get("members",{}):
+		if int(id)!=peer and int(owned(view,int(id)).get(item,0))>0:
+			return title+"在队友那儿 · 请他拿出后对准你按 E"
+	if Freight.aboard(ledger,item):
+		if item in Freight.STORY: return title+"在无人机上 · 对准机身按 E 取回"
+		return title+"在无人机上 · 请操控者卸货后再捡起"
+	for key in ledger.get("freight",{}):
+		for row in ledger.freight[key]:
+			if row.item==item: return title+("在机器狗上" if key=="spiderbot" else "在车上")+" · 到设备旁用手机卸货"
+	return ""
 
 static func sources(w):
 	# The scene owns each grant. Do not build a second instance at the
@@ -285,6 +326,12 @@ static func reconcile(c,actor: int=0):
 		if five.get("event","")=="D2-02" and five.get("done",{}).has("ticket") and not five.done.has("load"):
 			_restore_flag_item(ledger,inventory,"laundry_ticket")
 			_restore_flag_item(ledger,inventory,"dirty_sheet")
+		# In flag-only saves the fuel pack had no separate module flag.
+		# Its receipt proves the spare only until the panel consumes it.
+		var after_pickup=five.get("event","")=="D2-03" and five.get("done",{}).has("power")
+		var before_swap=five.get("event","")=="D2-04" and not five.get("done",{}).has("module")
+		if (after_pickup or before_swap) and five.get("items",{}).get("tester",false):
+			_restore_flag_item(ledger,inventory,"alley_module")
 		if world.get("clinic",{}).get("collected",false) and not world.clinic.get("delivered",false) and not world.clinic.get("crate_loaded",false): _restore_flag_item(ledger,inventory,"clinic_crate")
 		for key in data.get("flags",{}):
 			if key.ends_with("_key") and data.flags[key]: inventory[key]=1

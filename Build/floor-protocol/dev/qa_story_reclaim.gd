@@ -24,12 +24,14 @@ func check(ok: bool,label: String):
 func sample():
 	var c=Team.new()
 	c.member_tokens={1:host,7:guest,8:other}
-	c.model.data={"stage":"home","revision":20,"members":{},"supplies":{},"phone_profiles":{},
+	c.model.data={"stage":"home","day":3,"revision":20,"members":{},"supplies":{},"phone_profiles":{},
 		"five_day":{"event":"D3-05","items":{},"world":{}}}
 	Physical.reconcile(c,1)
 	return c
 
 func _initialize():
+	parcel_cameras()
+	fuel_pack()
 	var c=sample()
 	var data=c.model.data
 	var ledger=data.physical_items
@@ -46,8 +48,9 @@ func _initialize():
 	data.members[guest]={"personal_inventory":{"equipped":"repair_stock"}}
 	data.members[host]={"personal_inventory":{"equipped":"phone"}}
 	data.phone_profiles[guest]={"bank_uses":1}
-	data.supplies={"water":2,"powerbank":1}
-	ledger.bags[guest].merge(data.supplies)
+	var personal={"water":2,"powerbank":1}
+	data.supplies.merge(personal)
+	ledger.bags[guest].merge(personal)
 	ledger.bags[other]["medical_card"]=1
 	var interrupted=JSON.parse_string(JSON.stringify(data))
 	c.member_tokens.erase(7)
@@ -56,7 +59,7 @@ func _initialize():
 	check(returned==[{"key":"repair_stock","count":1,"flow":"return"}],"the custody receipt excludes the offline peer's personal stock")
 	check(ledger.bags[host].repair_stock==4 and not ledger.bags[guest].has("repair_stock"),"host can finish all four doors")
 	check(data.members[guest].personal_inventory.equipped=="none" and data.members[host].personal_inventory.equipped=="phone","only the departed hand is cleared")
-	check(ledger.bags[guest]=={"water":2,"powerbank":1,"repair_pliers":1} and data.phone_profiles[guest].bank_uses==1,"ordinary and personal property retained")
+	check(ledger.bags[guest]=={"water":2,"powerbank":1,"repair_pliers":1,"flashlight":1} and data.phone_profiles[guest].bank_uses==1,"ordinary and personal property retained")
 	check(Physical.owned(data,8).medical_card==1 and not Physical.owned(data,1).has("medical_card"),"online teammate keeps custody")
 	check(not Physical.reclaim_story_items(c) and data.revision==21,"repeat is a no-op")
 	c.model.data=JSON.parse_string(JSON.stringify(data))
@@ -85,6 +88,7 @@ func _initialize():
 	store.airlift={guest:{"at":[1,3,2],"phase":"manual","unit":Physical.AirPower.issue(store),"load":"fixed_alarm","pitch":0.,"yaw":0.}}
 	air.member_tokens={1:host,77:guest}
 	check(Physical.valid(JSON.parse_string(JSON.stringify(world))) and not Physical.reclaim_story_items(air),"returning pilot retains a valid loaded craft")
+	check(Physical.custody_hint(world,1,"fixed_alarm","警报器").contains("无人机"),"a flying payload is not in a teammate's hands")
 	check(Physical.grants(world,"D4-02/pickup").is_empty(),"camera supplement must not duplicate a flying alarm")
 	air.member_tokens.erase(77)
 	check(Physical.reclaim_story_items(air) and store.airlift[guest].load=="" and store.bags[host].fixed_alarm==1,"offline pilot returns only the payload")
@@ -117,3 +121,74 @@ func _initialize():
 	check(not Physical.reclaim_story_items(c) and c.model.data.physical_items.bags[guest].medical_record==1,"incomplete bindings never take an item")
 	print("QA_STORY_RECLAIM ",checks," checks; ",failed," failures")
 	quit(0 if failed==0 else 1)
+
+func parcel_cameras():
+	var c=sample()
+	var data=c.model.data
+	data.five_day.event="D2-01"
+	data.five_day.done={"receive":true}
+	data.supplies.camera=2
+	Physical.effect({"c":c},"D2-01","receive",7)
+	data.members[guest]={"personal_inventory":{"equipped":"camera"}}
+	check(not Physical.reclaim_story_items(c) and Physical.owned(data,7).camera==2,"online recipient keeps both cameras")
+	check(Physical.custody_hint(data,1,"camera","摄像头").contains("队友") and Physical.custody_hint(data,7,"camera","摄像头").is_empty(),"each side sees its own next step at the mount")
+	var checkpoint=JSON.stringify(data)
+	c.member_tokens={1:host}
+	var returned=[]
+	check(Physical.reclaim_story_items(c,returned) and returned==[{"key":"camera","count":2,"flow":"return"}],"host can install both cameras when recipient leaves")
+	check(data.supplies.camera==2 and data.members[guest].personal_inventory.equipped=="none","no second parcel or stale offline hand")
+	c.member_tokens[77]=guest
+	check(not Physical.reclaim_story_items(c) and Physical.owned(data,77).get("camera",0)==0,"returning under a new peer id does not duplicate cameras")
+	for fitted in ["entry_camera","side_camera"]:
+		c.model.data=JSON.parse_string(checkpoint)
+		data=c.model.data
+		data.five_day.done[fitted]=true
+		data.supplies.camera=1
+		Physical.reconcile(c,77)
+		c.member_tokens.erase(77)
+		check(Physical.reclaim_story_items(c) and Physical.owned(data,1).camera==1 and data.supplies.camera==1,"solo resume after fitting "+fitted+" reclaims only the remaining lens")
+		c.member_tokens[77]=guest
+
+	c.model.data=JSON.parse_string(checkpoint)
+	data=c.model.data
+	data.five_day.done.entry_camera=true
+	c.member_tokens={1:host}
+	check(Physical.reclaim_story_items(c) and Physical.owned(data,1).camera==1 and data.physical_items.bags[guest].camera==1,"personal spare remains with the offline owner")
+	check(not Physical.reclaim_story_items(c) and data.members[guest].personal_inventory.equipped=="camera","spare remains equipped, repeated reclaim is a no-op")
+	data.five_day.done.erase("entry_camera")
+	data.physical_items.ground={"1":{"item":"camera","region":"home","at":[1,0,1]}}
+	check(not Physical.reclaim_story_items(c),"a dropped unit is recoverable, not an excuse to take a spare")
+	data.physical_items.bags[host].camera=0
+	check(Physical.custody_hint(data,1,"camera","摄像头").contains("捡回"),"grounded camera takes priority over an absent owner")
+	data.physical_items.bags[host].camera=1
+	data.physical_items.erase("ground")
+	data.five_day.done={"entry_camera":true,"side_camera":true}
+	check(not Physical.reclaim_story_items(c),"glass work alone never claims a camera")
+	data.five_day.done={}
+	check(not Physical.reclaim_story_items(c),"before receiving the grey box, no private camera is taken")
+
+	var air=sample()
+	data=air.model.data
+	data.five_day.event="D2-01"
+	data.five_day.done={"receive":true,"side_camera":true}
+	data.supplies.camera=0
+	var ledger=data.physical_items
+	ledger.hangars={}
+	ledger.airlift={guest:{"at":[1,3,2],"phase":"manual","unit":Physical.AirPower.issue(ledger),"load":"camera","pitch":0.,"yaw":0.}}
+	check(not Physical.reclaim_story_items(air) and Physical.custody_hint(data,1,"camera","摄像头").contains("卸货"),"online pilot unloads a regular camera, not mission freight")
+	air.member_tokens.erase(7)
+	check(Physical.reclaim_story_items(air) and ledger.airlift[guest].load=="" and data.supplies.camera==1 and ledger.bags[host].camera==1,"absent pilot returns one needed lens without the airframe")
+	check(not Physical.reclaim_story_items(air) and Physical.valid(data),"camera return is stable and serializable")
+
+func fuel_pack():
+	for step in ["power","isolate","module","ground"]:
+		var c=sample()
+		var data=c.model.data
+		data.five_day.event="D2-03" if step=="power" else "D2-04"
+		data.five_day.done={step:true} if step!="ground" else {}
+		data.five_day.items={"tester":true,"portable_power":true,"strap":true}
+		data.physical_items.erase("migrated")
+		if step=="ground": data.physical_items.ground={"1":{"item":"alley_module","region":"home","at":[1,0,1]}}
+		Physical.reconcile(c,1)
+		Physical.reconcile(c,1)
+		check(Physical.owned(data,1).get("alley_module",0)==int(step in ["power","isolate"]),"legacy fuel pack restores exactly one unused spare, never a spent or loose part: "+step)

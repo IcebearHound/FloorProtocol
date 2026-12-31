@@ -8,7 +8,12 @@ var fitting: Node3D
 func calibrated_entry() -> bool: return c.five_day.enabled() and (key=="camera_entry" or key.trim_prefix("camera_") in c.five_day.preparation.surveillance.SITES)
 func offer() -> String:
 	var p=c.game.local_player
-	if not is_instance_valid(p) or not p.inventory.available("camera",p): return "需要备用摄像头"
+	if not is_instance_valid(p): return "需要备用摄像头"
+	if not p.inventory.available("camera",p):
+		if c.public.get("five_day",{}).get("event","")=="D2-01":
+			var reason=preload("res://scripts/campaign/physical_items.gd").custody_hint(c.public,p.peer_id,"camera","摄像头")
+			if not reason.is_empty(): return reason
+		return "需要备用摄像头"
 	return "[ E ] 拿出摄像头" if p.inventory.equipped!="camera" else "[ E ] 取景"
 
 func begin(station: String):
@@ -17,7 +22,7 @@ func begin(station: String):
 	# Local preview uses the replicated bag, not a guest's empty host ledger.
 	# perform() still checks the actual owner, aim, station and final stock.
 	if not p.inventory.available("camera",p):
-		c.message("需要备用摄像头"); return
+		c.message(offer()); return
 	if p.inventory.equipped!="camera":
 		c.campaign_inventory.equip("camera"); return
 	if p.inventory.busy(p) or p.monitor or p.inventory.bag_open: return
