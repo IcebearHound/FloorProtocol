@@ -112,6 +112,16 @@ func route():
 	gaze.wait=0.
 	await step(long_look)
 	check(not gaze.active,"same passer-by is never seized twice")
+	c.model.finish_hand()
+	var saved=c.State.new()
+	if not check(saved.load_game(c.model.save_path),"read the actual contact save"): return
+	var token=c.member_tokens[p.peer_id]
+	if not check(saved.data.get("advert_seen",{}).get(token,{})=={"Orange":true} and not saved.public_view().has("advert_seen"),"only the owner's completed sighting persists"): return
+	if not check(saved.restore_checkpoint(),"rewind the actual pre-contact checkpoint"): return
+	if not check(saved.data.get("advert_seen",{}).get(token,{})=={"Orange":true},"retry remembers a sighting made after the checkpoint"): return
+	gaze.reset(p,saved.data.advert_seen[token])
+	await step(long_look)
+	check(not gaze.active and gaze.ended.get_connections().is_empty() and gaze.watching==null,"no second lens or sound after restoring the same identity")
 	await approach_print(host.get_node("Laundry/Enamel"))
 	await reach_contact(gaze)
 	check(gaze.active and gaze.face==host.get_node("Laundry/Enamel"),"independent second close-up at laundry")

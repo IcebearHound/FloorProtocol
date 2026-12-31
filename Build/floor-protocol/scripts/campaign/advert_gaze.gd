@@ -41,20 +41,70 @@ var framed=Basis.IDENTITY
 var plain=0.
 var projected=0.
 
+# Remember only the private first sighting, never the timer or camera pose.
+# Only the host maps a connection to its durable resident identity.
+const MAX_RESIDENTS=128
+
+static func valid(history: Variant) -> bool:
+	if not history is Dictionary or history.size()>MAX_RESIDENTS: return false
+	for token in history:
+		if not token is String or token.length()!=64: return false
+		var prints=history[token]
+		if not prints is Dictionary or prints.size()>CUTS.size(): return false
+		for key in prints:
+			if not CUTS.has(key) or not prints[key] is bool or not prints[key]: return false
+	return true
+
+static func receipts(c,id: int) -> Dictionary:
+	return c.model.data.get("advert_seen",{}).get(c.member_tokens.get(id,""),{})
+
+static func remember(c,id: int,key: String):
+	if not c.game.authority or not c.active or c.model.data.get("stage")!="home" or not CUTS.has(key): return
+	var token=c.member_tokens.get(id,"")
+	if token.length()!=64 or not c.game.players.has(id): return
+	var actor=c.game.players[id]
+	# A guest may acknowledge only a real board at their validated body.
+	# Never trust a supplied position, owner, view direction or off-map id.
+	if not actor.local:
+		if c.paused or c.failure or actor.downed or actor.hidden or actor.captured or actor.traversing or actor.crouching: return
+		if not is_instance_valid(c.map) or not actor.advert.visible(actor,panel_for(c.map,key)): return
+	var history=c.model.data.get("advert_seen",{})
+	if not history.has(token):
+		if history.size()>=MAX_RESIDENTS: return
+		history[token]={}
+	if history[token].has(key): return
+	history[token][key]=true
+	c.model.data["advert_seen"]=history
+	# No public objective, actor pose or wallet changed. Use the existing
+	# serial writer, not a whole-room update on the first frame of a cut.
+	c.model.save_hand()
+
+func reset(p,prints: Dictionary):
+	if active:
+		unwind(p)
+		if active: release()
+	watching=null; dwell=0.; last_look=-1; wait=0.
+	seen=prints.duplicate()
+
 func quiet(p) -> bool:
 	if not p.shoulder.allowed(p) or p.shoulder.applied or p.study.held or p.study.phase>0.: return false
 	if p.view_running or not p.grounded or p.crouching or p.badge or p.hold_progress>0.: return false
 	if p.turn_phase<1. or p.inventory.busy(p) or p.carrying_cargo() or p.game.hud.rules_visible: return false
 	var c=p.game.campaign
+	if not p.game.authority and (c.receiving_boot or c.arrival_epoch!=c.session_clock_epoch): return false
 	if is_instance_valid(c.slap.palm) and c.slap.palm.visible: return false
 	var weather=c.five_day.rain.weather
 	if not is_instance_valid(weather) or not weather.stable(p) or is_instance_valid(weather.active): return false
 	if Voice.active_players>0 or (weather.clock and weather.clock.stop_at>=0): return false
 	return c.five_day.exchange.line().is_empty() and Experience.undisturbed(c.public)
 
+static func panel_for(map,key: String) -> MeshInstance3D:
+	var district=map.get_node_or_null("DistrictScreens/"+key+"/Enamel")
+	return district if district else map.get_node_or_null("StreetAds/"+key+"/Enamel")
+
 func visible(p,panel: MeshInstance3D) -> bool:
 	if not is_instance_valid(panel) or not panel.is_visible_in_tree(): return false
-	var eye=p.camera.global_position
+	var eye=p.camera.global_position if p.local else p.global_position+Vector3.UP*1.64
 	var ray=panel.global_position-eye
 	var dist=ray.length()
 	var normal=panel.global_basis.z
@@ -66,7 +116,7 @@ func visible(p,panel: MeshInstance3D) -> bool:
 	if not active:
 		# Bound the camera turn even at arm's length. On narrow posters
 		# the centre of the view must still land on the actual print.
-		var forward=-p.camera.global_basis.z
+		var forward=-p.camera.global_basis.z if p.local else preload("res://scripts/campaign/rain_ground.gd").forward(p)
 		if forward.dot(ray)<.96*dist: return false
 		var hit=Plane(normal,panel.global_position).intersects_ray(eye,forward)
 		if hit==null: return false
@@ -97,8 +147,7 @@ func watch(p,dt: float):
 	var map=p.game.campaign.map
 	for key in CUTS:
 		if seen.has(key): continue
-		var panel=map.get_node_or_null("DistrictScreens/"+key+"/Enamel")
-		if not panel: panel=map.get_node_or_null("StreetAds/"+key+"/Enamel")
+		var panel=panel_for(map,key)
 		if not visible(p,panel) or not quiet(p): continue
 		watching=panel
 		dwell=0.
@@ -126,6 +175,8 @@ func strike(p,panel: MeshInstance3D,key: String):
 	sound.effect(cut.sound,-13.,cut.pitch,ended)
 	sound.effect("lung_chest",-10.5,1.08,ended)
 	sound.effect("lung_filament",-16.,.84,ended)
+	if p.game.authority: remember(p.game.campaign,p.peer_id,key)
+	else: p.game.campaign.request("advert_seen",key)
 
 func contact(p,previous: float) -> float:
 	var cue=CONTACT_CUE+elapsed

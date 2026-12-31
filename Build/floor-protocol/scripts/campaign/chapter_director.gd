@@ -4,6 +4,7 @@ const EastSignal=preload("res://scripts/campaign/east_signal.gd")
 const ExitGate=preload("res://scripts/campaign/house_exit_gate.gd")
 const SupplyGain=preload("res://scripts/campaign/supply_gain.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
+const Adverts=preload("res://scripts/campaign/advert_gaze.gd")
 const Focus=preload("res://scripts/interaction_focus.gd")
 const Walk=preload("res://scripts/remote_walk.gd")
 const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
@@ -324,6 +325,7 @@ func _boot(view: Dictionary):
 	game.hud.tasks.clear()
 	task_focus.reset()
 	for p in game.players.values():
+		if p.local: p.advert.reset(p,Adverts.receipts(self,p.peer_id) if game.authority else {})
 		p.trail_revision=0; p.trail_accepted_at=-1.; p.trail_rejected_at=-1.
 		p.motion_guard.travel_credit=0.
 		p.remote_walk.reset()
@@ -1454,6 +1456,10 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	if not game.authority: return
 	var id=multiplayer.get_remote_sender_id()
 	if not game.players.has(id): return
+	if action=="advert_seen":
+		# Private contact does not submit a new pose or open a transaction.
+		if epoch==session_clock_epoch and ready_peers.has(id): Adverts.remember(self,id,value)
+		return
 	if active and EastSignal.blocks(model.data.get("five_day",{}),action,value): return
 	if action=="five_return":
 		if active and epoch==session_clock_epoch and ready_peers.has(id): five_day.air.choose(five_day,id,value)
@@ -3555,7 +3561,12 @@ func sync_state(reliable: bool=true):
 		for id in map_pins.keys():
 			if not game.players.has(int(id)): map_pins.erase(id)
 		for id in recipients:
-			_update.rpc_id(id,snapshot_view,positions,paused,failure)
+			var personal=snapshot_view
+			var prints=Adverts.receipts(self,id)
+			if not prints.is_empty():
+				personal=snapshot_view.duplicate()
+				personal["advert_seen"]=prints
+			_update.rpc_id(id,personal,positions,paused,failure)
 			_map_pin_view.rpc_id(id,map_pins)
 	else:
 		# Written evidence changes through reliable actions. Frequent packets only
@@ -3635,6 +3646,10 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 	var old_stage=str(public.get("stage","")); var old_day=int(public.get("day",0)); var changed=int(view.get("revision",0))!=public_revision or paused!=is_paused
 	public_revision=int(view.get("revision",0))
 	var previous_furniture=public.get("furniture_sessions",{})
+	if view.has("advert_seen") and is_instance_valid(game.local_player):
+		# An older reliable baseline must not erase a just-seen print.
+		game.local_player.advert.seen.merge(view.advert_seen)
+		view.erase("advert_seen")
 	public=view; paused=is_paused; failure=failed
 	developer_tools.receive_access(view.get("debug_shared",false))
 	if view.has("bottle_cast"):

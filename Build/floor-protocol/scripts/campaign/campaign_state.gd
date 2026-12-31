@@ -149,6 +149,7 @@ func public_view() -> Dictionary:
 	var view=data.duplicate(false)
 	if not local_wallet_token.is_empty(): view.erase("wallet_log")
 	view.erase("band_book")
+	view.erase("advert_seen")
 	if view.has("safe07"):
 		view.safe07=view.safe07.duplicate(false)
 		view.safe07.erase("profiles")
@@ -519,10 +520,12 @@ func restore_checkpoint() -> bool:
 	# Keep the checkpoint's own outcome if it was taken after the encounter.
 	var day=data.get("five_day",{})
 	var passed=day.get("event","")=="D4-02" and preload("res://scripts/campaign/walking_wake.gd").spent(day)
+	var seen=data.get("advert_seen",{})
 	data=snapshot.duplicate(true)
 	tv_lamps=[]
 	watch_link={}
 	if data.stage=="home": _restore_legacy_torch()
+	if not seen.is_empty(): data["advert_seen"]=seen
 	if passed and data.five_day.event=="D4-02" and data.five_day.has("world") and data.five_day.world.get("procession",{}).is_empty():
 		data.five_day.world.procession={"seen":1,"claimed":false}
 	data.outcome=""
@@ -764,6 +767,8 @@ func valid(value: Variant) -> bool:
 			if not (value.cargo.get("holder") is float or value.cargo.get("holder") is int) or value.cargo.holder<0: return false
 	for key in ["supplies","evidence","flags","cameras","custody","checkpoint"]:
 		if not value.get(key) is Dictionary: return false
+	var adverts=preload("res://scripts/campaign/advert_gaze.gd")
+	if not adverts.valid(value.get("advert_seen",{})) or not adverts.valid(value.checkpoint.get("advert_seen",{})): return false
 	# A bridge needs its original source and the verified circuit. Sealed
 	# takes, unlike bridges, are allowed to contain the wrong choice.
 	var bridged=FiveDay.Tape.bridges(value.five_day)
