@@ -62,6 +62,12 @@ func prepare_profile() -> bool:
 
 func observe():
 	var now=Time.get_ticks_usec()
+	# Time the first fully uncovered game draw, not the progress bar, the
+	# first hidden render, or the physics step consumed by the input probe.
+	if span=="entry" and not data.has("confirm_to_scene_ms") and game.phase=="playing":
+		var loader=game.campaign_loading
+		if not loader.visible and not root.disable_3d and is_instance_valid(game.local_player) and game.local_player.camera.current:
+			data.confirm_to_scene_ms=elapsed()-chosen
 	# The hidden objective HUD once constructed the whole story while its
 	# worker was still compiling it. Observe the backing field, not the getter.
 	if game.campaign_loading.story_job and is_instance_valid(game.campaign) and game.campaign._five_day!=null and not data.has("premature_story_ms"):
@@ -294,6 +300,8 @@ func run():
 	data.engine_play_ms=Time.get_ticks_msec()
 	data.start_to_play_ms=data.play_ms-data.click_ms
 	data.confirm_to_play_ms=data.play_ms-chosen
+	check(data.has("confirm_to_scene_ms") and data.confirm_to_scene_ms<=data.confirm_to_play_ms,"uncovered player camera drawn before the movement check")
+	check(loader.resources.has_all(loader.Runtime.STREET_FINISH) and loader.script_job==null and loader.story_job==null,"no pending street compiler on the first playable frame")
 	data.cache=loader.startup_package_path
 	await verify_play()
 	if "--clinic-checkpoint" in args and failures.is_empty(): await clinic_checkpoint()

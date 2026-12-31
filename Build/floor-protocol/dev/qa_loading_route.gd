@@ -4,6 +4,7 @@ extends "res://dev/qa_registry_entry.gd"
 ## five-day playthrough. Do not read back any frames during a timing run.
 var phase="boot"
 var last_us=0
+var scene_us=-1
 var samples=[]
 var closing=false
 var stock: WeakRef
@@ -20,6 +21,9 @@ func sample():
 	var now=Time.get_ticks_usec()
 	if last_us>0:
 		var owner=current_scene if phase=="boot" else game.campaign_loading
+		if (scene_us==0 and game.phase=="playing" and not owner.visible and not root.disable_3d
+				and is_instance_valid(game.local_player) and game.local_player.camera.current):
+			scene_us=now
 		var label=owner.caption.text if is_instance_valid(owner) and owner.get("caption") else ""
 		var percent=owner.progress.value if is_instance_valid(owner) and owner.get("progress") else 0.
 		samples.append([phase,now-last_us,label,percent])
@@ -181,6 +185,8 @@ func resume_route(loader,saved: String):
 	if not check(game.hud.modal==game.hud.CAMPAIGN_OVERWRITE,"a single save still offers a choice"): return
 	var tray=game.hud.modal_controls
 	if not check(tray.index==0 and tray.overwrite.visible and tray.take.text.begins_with("读取"),"read or replace the saved book"): return
+	# Arm the draw observer only for this confirmation, including repeat entries.
+	scene_us=0
 	var clicked=Time.get_ticks_usec()
 	if not check(press(tray.take),"read the selected book"): return
 	var seen=false
@@ -197,6 +203,9 @@ func resume_route(loader,saved: String):
 	var c=game.campaign
 	if not check(is_instance_valid(c),"chapter installed before handoff"): return
 	print("LOAD_METRICS ",place,"_click_to_control ms=",(Time.get_ticks_usec()-clicked)/1000.)
+	if scene_us==0: await RenderingServer.frame_post_draw
+	if check(scene_us>=clicked,"fully revealed player view"):
+		print("LOAD_METRICS ",place,"_confirm_to_scene ms=",(scene_us-clicked)/1000.)
 	check(c.model.data.stage==saved and c.model.data.seed==SEED,"same saved stage and seed")
 	if saved=="home":
 		if not check(c.active and c.map_kind=="home" and is_instance_valid(c.map),"resume the residential map"): return
@@ -217,7 +226,10 @@ func resume_route(loader,saved: String):
 		verify_residential_boundary(loader)
 		return
 	check(indoor_only and no_street(loader) and not loader.resources.keys().any(func(path): return "/page_" in path),"no residential pages requested")
+	check(loader.resources.has(loader.Runtime.GALLERY) and not ResourceLoader.has_cached(loader.Runtime.SHOWROOM),"indoor handset keeps the gallery without the physical showroom")
 	if place=="intake":
+		check(loader.resources.has_all(loader.Runtime.HANDSET_PAGES)
+			and not loader.Runtime.STREET_ONLY.any(func(path): return loader.resources.has(path)),"reception skips residential fittings")
 		check(c.map_kind=="intake" and c.active and c.ui.visible and c.safe07.enabled(),"continue at reception")
 		verify_reception_light(c)
 		if prepared: check(c.handbook.phone.camera_app.thermal_scene.prepared,"reception sensor ready")

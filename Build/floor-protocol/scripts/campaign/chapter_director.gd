@@ -2880,7 +2880,7 @@ func update_stage(force: bool=false):
 		handbook.phone.camera_app.prime_direct_map(map,path)
 		if activation.is_empty(): collect_targets(map)
 		if kind=="home":
-			var motors=preload("res://scripts/campaign/arc_showroom.gd").install(map)
+			var motors=load("res://scripts/campaign/arc_showroom.gd").install(map)
 			if motors: motors.activate(self)
 		if kind=="home": preload("res://scripts/campaign/huaiyin_home_props.gd").fit_sights(self)
 		nutrition_view.bind_water(self)

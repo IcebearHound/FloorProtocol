@@ -317,6 +317,12 @@ func run():
 		for file in paths:
 			count+=1
 			for dependency in ResourceLoader.get_dependencies(file):
+				# Only the shell scripts have joined when the desk starts the
+				# index and its shared resources. Pages still use their own plan.
+				if file==path or file.get_file().begins_with("shared_"):
+					var target=str(dependency).split("::")[-1]
+					if target.ends_with(".gd") and target not in preload("res://scripts/campaign/startup_runtime.gd").SHELL_TYPES:
+						failures.append([file,"Unexpected desk index script",target])
 				if "/diagnostics/" in dependency or ("_pages_" in dependency and not directory+"/" in dependency): failures.append([file,dependency])
 	print("STARTUP_PAGE_DEPENDENCIES ",JSON.stringify({"files":count,"failures":failures}))
 	quit(0 if failures.is_empty() else 1)

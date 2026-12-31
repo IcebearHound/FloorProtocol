@@ -468,7 +468,7 @@ func desk_input(event: InputEvent):
 
 func _process(_delta):
 	if story_job: story_job.set_paused(hold_background_read())
-	if script_job is ClinicRead or script_job is DepartmentRead: script_job.set_paused(hold_background_read())
+	if script_job is ClinicRead or script_job is FittingRead: script_job.set_paused(hold_background_read())
 	if not preloading or foreground_claimed or busy:
 		last_desk_us=0
 		return
@@ -523,7 +523,7 @@ func prepare_desk(ticket: int) -> bool:
 	var refs={}
 	var ready=false
 	var media_ready=false
-	var street_requested=false
+	var desk_shell=""
 	while ticket==generation and not (ready and media_ready):
 		var pause=hold_background_read()
 		if not ready:
@@ -542,17 +542,19 @@ func prepare_desk(ticket: int) -> bool:
 			# collect() has joined the worker. Release its slot before the
 			# street reader can claim it; refs still holds the audio bank.
 			if media_ready and desk_media==files: desk_media=null
-		if (residential and media_ready and not street_requested and not pause
+		if (residential and media_ready and desk_shell.is_empty() and not pause
 				and (Cache.checked or Cache.task>=0 and WorkerThreadPool.is_task_completed(Cache.task))):
-			street_requested=true
 			var prepared=await Cache.check(self,ticket)
 			if ticket!=generation: return false
-			# Baked indexes keep their original page-order planner (it also
-			# needs the selected save's position). Only source has one shell.
-			if not prepared and pending_requests.is_empty():
-				var status=request_resources([PACKAGE],0)
-				if status==OK and profile: print("ENTRY_SOURCE_READ engine_ms=",Time.get_ticks_msec()," stage=desk")
-		var street=pending_requests.get(PACKAGE)
+			# The validated index owns the same shell for every home save.
+			# Read it during service compilation, but order its pages only
+			# after the accepted volume supplies the player's position.
+			desk_shell=Cache.path() if prepared else PACKAGE
+			if pending_requests.is_empty():
+				var status=request_resources([desk_shell],0)
+				if status==OK and profile:
+					print("ENTRY_INDEX_READ" if prepared else "ENTRY_SOURCE_READ"," engine_ms=",Time.get_ticks_msec()," stage=desk")
+		var street=pending_requests.get(desk_shell)
 		if street is StreetRead: street.set_paused(pause)
 		if not (ready and media_ready): await get_tree().process_frame
 	if ticket!=generation: return false # retirement owns both joins
@@ -771,11 +773,11 @@ func startup(force_residential: bool=false) -> bool:
 			return false
 	await get_tree().process_frame
 	if ticket!=generation: return false
-	# Only the desk's ordered type reader can overlap the first street
-	# request. Retire all previous tickets before starting another one.
+	# The desk may pass one validated index or one source shell, never
+	# an in-flight page from a previous ticket.
 	var common=common_reader
 	common_reader=null
-	var early_shell=common!=null and pending_requests.size()==1 and pending_requests.get(PACKAGE) is StreetRead
+	var early_shell=common!=null and pending_requests.size()==1 and pending_requests.get(desk_street()) is StreetRead
 	if story_job or script_job!=common or not (pending_requests.is_empty() or early_shell):
 		common=null
 		await _collect_reads()
@@ -788,7 +790,7 @@ func startup(force_residential: bool=false) -> bool:
 	if ticket==generation and not complete and story_job: await join_story(ticket,false)
 	if ticket!=generation: return false
 	if not complete:
-		if not resources.has_all(Runtime.DEPARTMENTS): runtime_ready=false
+		if not fitting_scripts_ready(): runtime_ready=false
 		preloading=false; startup_complete=false
 		discard_map(); hide()
 		if foreground_claimed: finish(false)
@@ -917,12 +919,21 @@ func queue_cast(assets: Array) -> String:
 	if not resources.has(GRASS_DITHER): resources[GRASS_DITHER]=load(GRASS_DITHER)
 	return early_torch
 
+# Only a completed, successful cache check admits a prepared index.
+# Keep this hint separate from startup_package_path until home is chosen.
+func desk_street() -> String:
+	return Cache.path() if Cache.checked and Cache.valid and not Cache.recording else PACKAGE
+
 func prepare_runtime(ticket: int,common: ScriptBatch=null,overlap_story: bool=false) -> bool:
 	if ticket!=generation: return false
 	var facility_only=not preloading and plate.destination=="facility"
-	if runtime_ready and (not facility_runtime_only or facility_only): return true
+	var scripts=Runtime.ENTRY if overlap_story else RUNTIME
+	if facility_only: scripts=Runtime.FACILITY
+	elif not preloading and plate.destination=="intake": scripts=Runtime.INTAKE
+	# Every completed runtime can enter a shift. A previous reception
+	# restore, however, must not count as a fully fitted home.
+	if runtime_ready and (facility_only or (not facility_runtime_only and resources.has_all(scripts))): return true
 	runtime_ready=false
-	var scripts=Runtime.FACILITY if facility_only else Runtime.ENTRY if overlap_story else RUNTIME
 	# Drive two independent queues. The private thread only compiles types;
 	# the engine worker reads at most one model, texture or validated page.
 	Cache.begin_check()
@@ -933,8 +944,10 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null,overlap_story: bool=fa
 	var early_torch=""
 	var job=common
 	var prefix=common_street_prefix if common!=null else 0
-	var pending=PACKAGE if common!=null and pending_requests.has(PACKAGE) else ""
-	var checked_index=false
+	var shell=desk_street()
+	var pending=shell if common!=null and pending_requests.has(shell) else ""
+	var checked_index=not pending.is_empty()
+	if checked_index and pending!=PACKAGE: startup_package_path=pending
 	var profile="--profile-loading" in OS.get_cmdline_user_args()
 	var queued_geometry=pending==PACKAGE
 	var queued_scenery=false
@@ -1246,34 +1259,38 @@ func refresh_player_motion():
 			cache[key]=entry
 			break
 
-# These types are not scene attachments. Wait for the single story
-# compiler before launching them, and return the slot before showroom I/O.
-class DepartmentRead extends ScriptBatch:
-	pass
+# One compiler, two independent windows: facility types during cast setup,
+# then street fixtures during home lighting. Neither group is an attachment
+# of the scenes being fitted. Only the main thread invokes the fitters.
+class FittingRead extends ScriptBatch:
+	var group: String
 
-func prepare_entities(chapter,ticket: int) -> bool:
-	if resources.has_all(Runtime.DEPARTMENTS):
-		return await chapter.five_day.prepare(chapter,self,ticket)
-	var rooms=DepartmentRead.new()
+func fit_with_scripts(ticket: int,paths: Array,group: String,fit: Callable) -> bool:
+	if resources.has_all(paths): return await fit.call()
+	var job=FittingRead.new()
+	job.group=group
 	var profile="--profile-loading" in OS.get_cmdline_user_args()
-	if script_job or story_job or rooms.start(Runtime.DEPARTMENTS,profile)!=OK:
-		game.hud.notify("无法读取设施资料，请重新进入。",8)
+	if script_job or story_job or job.start(paths,profile)!=OK:
+		game.hud.notify("无法读取场景资料，请重新进入。",8)
 		return false
-	script_job=rooms
-	var complete=await chapter.five_day.prepare(chapter,self,ticket)
+	script_job=job
+	var complete=await fit.call()
 	if ticket!=generation: return false # retirement owns the join
 	var at=Time.get_ticks_usec()
-	if not complete: rooms.cancel()
-	while ticket==generation and not rooms.collect(resources): await get_tree().process_frame
+	if not complete: job.cancel()
+	while ticket==generation and not job.collect(resources): await get_tree().process_frame
 	if ticket!=generation: return false
 	script_job=null
-	if profile: print("ENTRY_DEPARTMENTS wait_ms=",(Time.get_ticks_usec()-at)/1000.," types=",rooms.count())
+	if profile: print("ENTRY_",group," wait_ms=",(Time.get_ticks_usec()-at)/1000.," types=",job.count())
 	if not complete: return false
-	if not rooms.fault.is_empty() or not resources.has_all(Runtime.DEPARTMENTS):
-		push_error("Incomplete facility scripts: "+rooms.fault)
-		game.hud.notify("设施资料读取失败，请检查游戏文件。",8)
+	if not job.fault.is_empty() or not resources.has_all(paths):
+		push_error("Incomplete "+group+" scripts: "+job.fault)
+		game.hud.notify("场景资料读取失败，请检查游戏文件。",8)
 		return false
 	return true
+
+func fitting_scripts_ready() -> bool:
+	return resources.has_all(Runtime.DEPARTMENTS) and (facility_runtime_only or resources.has_all(Runtime.STREET_FINISH))
 
 func prepare_activation(ticket: int) -> bool:
 	var chapter=game.campaign
@@ -1313,7 +1330,7 @@ func prepare_activation(ticket: int) -> bool:
 			return false
 		prepare_patterns()
 	chapter.spiderbot.setup(chapter)
-	var complete=await prepare_entities(chapter,ticket)
+	var complete=await fit_with_scripts(ticket,Runtime.DEPARTMENTS,"DEPARTMENTS",chapter.five_day.prepare.bind(chapter,self,ticket))
 	if complete and ticket==generation:
 		queue_surfaces()
 		preparation_save_attempts=initial.save_attempts
@@ -1449,7 +1466,7 @@ class DisplayRead extends ScriptBatch:
 func read_displays(staged: Node3D) -> DisplayRead:
 	if Cache.recording or not is_instance_valid(staging_view) or staged.get_meta("layout_revision","")!="huaiyin-v6": return null
 	if script_job!=null or not pending_requests.is_empty() or staged.has_node("Buildings/ArcMotors"): return null
-	var paths=load("res://scripts/campaign/arc_showroom.gd").display_paths()
+	var paths=load(Runtime.SHOWROOM).display_paths()
 	if paths.is_empty(): return null
 	var job=DisplayRead.new()
 	job.is_media_batch=true; job.read_ahead=true
@@ -1475,7 +1492,8 @@ func warm_startup_map(ticket: int) -> bool:
 	chapter.public={"stage":"home","day":1,"flags":{},"power":100.0}
 	caption.text="槐荫里 · 室内材质"
 	queue_surfaces(true)
-	var setup_complete=await chapter.home_lighting.setup_async(chapter,self,ticket,fitting_patterns)
+	var fit=chapter.home_lighting.setup_async.bind(chapter,self,ticket,fitting_patterns)
+	var setup_complete=await fit_with_scripts(ticket,Runtime.STREET_FINISH,"STREET_FINISH",fit)
 	if ticket==generation and fitting_patterns.has("entry_tiles"):
 		# The live mesh now owns each surface. A retry without patterns can
 		# always use the same main-thread drawing path as direct co-op.
@@ -1977,7 +1995,10 @@ func install_motors(props: Dictionary):
 
 func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true) -> bool:
 	# Remote campaign boot and direct loader callers also enter here.
-	if (not runtime_ready or facility_runtime_only) and not await prepare_runtime(ticket): return false
+	# A staged home has already started its story reader. Direct calls
+	# instead need to check the destination against any retained subset.
+	if not preloading or not runtime_ready or facility_runtime_only:
+		if not await prepare_runtime(ticket): return false
 	# Hosts and remote boots use the same assets and incremental assembly.
 	# Cancellation must never finish or activate a newer loading generation.
 	if ticket!=generation: return false
@@ -2103,7 +2124,7 @@ func request_resources(paths: Array,start: int) -> Error:
 			if cached:
 				resources[asset]=cached
 				continue
-			if preloading and (asset==PACKAGE or asset==startup_package_path):
+			if preloading and (asset==PACKAGE or asset==startup_package_path or startup_package_path.is_empty() and asset==desk_street()):
 				var reader=StreetRead.new()
 				if asset==PACKAGE and not Cache.recording: reader.source_shell=asset
 				if reader.start([asset])==OK:
@@ -2767,7 +2788,7 @@ func retire_requests():
 		story_job.cancel()
 		runtime_ready=false
 	if script_job: script_job.cancel()
-	if not resources.has_all(Runtime.DEPARTMENTS): runtime_ready=false
+	if not fitting_scripts_ready(): runtime_ready=false
 	if desk_media: desk_media.cancel()
 	for reader in pending_requests.values():
 		if reader is ScriptBatch:

@@ -663,7 +663,7 @@ func open(page: String,sound: bool=true):
 		"setup","lock": lock.page()
 		"juxin": juxin.page()
 		"stocks": exchange.show(apps)
-		"arcline": preload("res://scripts/campaign/arc_gallery.gd").new().handset(c)
+		"arcline": load("res://scripts/campaign/arc_gallery.gd").new().handset(c)
 		"drone": apps.text(c.panel_body,"载具与设备仅在住宅街区可用。",18)
 		"records": apps.records()
 		"call":

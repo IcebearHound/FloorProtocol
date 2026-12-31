@@ -200,16 +200,22 @@ const HANDSET=[
 	"res://scripts/campaign/phone_camera.gd",
 	"res://scripts/campaign/handbook.gd",
 ]
-const FIELD=HANDSET+[
-	"res://scripts/campaign/neighborhood_environment.gd",
-	# Former catalogue dependencies. The shared home pass already pins
-	# street_fittings, cold_shelves and five_day_assets.
-	"res://scripts/campaign/market_shelf.gd", "res://scripts/campaign/return_feast.gd",
+const FIELD=HANDSET+["res://scripts/campaign/neighborhood_environment.gd"]
+# The phone warmup draws icons, not the gallery or marketplace. Likewise
+# the lift mirrors and the dinner table are first used by the live chapter.
+# Compile these during the home fit and join before reading display cars.
+const GALLERY="res://scripts/campaign/arc_gallery.gd"
+const SHOWROOM="res://scripts/campaign/arc_showroom.gd"
+const HANDSET_PAGES=[GALLERY,"res://scripts/campaign/market_shelf.gd"]
+const STREET_ONLY=[
+	SHOWROOM,"res://scripts/campaign/return_feast.gd",
 	"res://scripts/campaign/lift_silver.gd", "res://scripts/campaign/seventh_landing.gd",
 ]
+const STREET_FINISH=HANDSET_PAGES+STREET_ONLY
 # Restoring equipment and clearing abandoned holds do not require the
 # neighborhood, its light rigs or its five-day scene controllers.
 const FACILITY=SHARED+DEPARTMENTS+HANDSET+[
+	GALLERY,
 	"res://scripts/campaign/five_day_repair_tool.gd",
 	"res://scripts/campaign/five_day_emergency_boards.gd",
 	"res://scripts/campaign/spiderbot.gd",
@@ -225,4 +231,7 @@ const MEDIA_TYPES=[
 	"res://scripts/campaign/five_day_chicken_motion.gd",
 ]
 const ENTRY=SHARED+NEIGHBORHOOD+FIELD+["res://scripts/actor_weapon.gd"]+MEDIA_TYPES
-const DEPENDENCIES=ENTRY+STORY+DEPARTMENTS
+# Reception still binds the chapter and the handset, but never installs
+# the residential lift, dining table or physical dealership.
+const INTAKE=ENTRY+STORY+DEPARTMENTS+HANDSET_PAGES
+const DEPENDENCIES=INTAKE+STREET_ONLY

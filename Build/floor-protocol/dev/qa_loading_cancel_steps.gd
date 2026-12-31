@@ -197,7 +197,8 @@ func reached(game,phase: String) -> bool:
 			if not world or loading.activation_model==null or not is_instance_valid(world.root): return false
 			var platform=world.false_platform
 			return platform.crowd.size()>0 and platform.crowd.size()<platform.CROWD and world.root.get_parent()==loading.prepared_map
-		"departments": return loading.script_job is Loading.DepartmentRead
+		"departments","street_finish":
+			return loading.script_job is Loading.FittingRead and loading.script_job.group==phase.to_upper()
 		"displays": return loading.script_job is Loading.DisplayRead
 		"platform": return loading.static_ready and loading.pending_requests.has(PLATFORM)
 		"room_probe":
@@ -251,6 +252,7 @@ func run():
 	# unrelated interruptions.
 	var occlusion_only="--cancel-occlusion" in OS.get_cmdline_user_args()
 	var displays_only="--cancel-displays" in OS.get_cmdline_user_args()
+	var finish_only="--cancel-street-finish" in OS.get_cmdline_user_args()
 	var community_only="--cancel-community" in OS.get_cmdline_user_args()
 	# Prepared maps already contain the cabinets and render batches. Interrupt
 	# their real replacement: scene pages and a partially bound thermal world.
@@ -258,6 +260,7 @@ func run():
 	var source_shell
 	if occlusion_only: phases=["occlusion"]
 	elif displays_only: phases=["displays"]
+	elif finish_only: phases=["street_finish"]
 	elif community_only: phases=["community"]
 	elif "--cancel-fuel" in OS.get_cmdline_user_args(): phases=["fuel"]
 	elif "--cancel-departments" in OS.get_cmdline_user_args(): phases=["departments"]
@@ -299,10 +302,13 @@ func run():
 				elif RenderingServer.get_current_rendering_method()=="gl_compatibility" and DisplayServer.get_name()!="headless" and RenderingServer.render_loop_enabled:
 					phases.append("room_probe")
 		var work=game.render_quality_ticket if phase=="quality" else null
-		var rooms=loading.script_job if phase=="departments" else null
-		if rooms:
-			rooms.set_paused(true)
-			check(loading.story_job==null and not loading.resources.has_all(Loading.Runtime.DEPARTMENTS),"only the post-story worker holds the unfinished departments")
+		var fitting=loading.script_job if phase in ["departments","street_finish"] else null
+		if fitting:
+			fitting.set_paused(true)
+			var paths=Loading.Runtime.STREET_FINISH if finish_only else Loading.Runtime.DEPARTMENTS
+			check(loading.story_job==null and not loading.resources.has_all(paths),"only the post-story worker holds the unfinished "+phase)
+			if finish_only:
+				check(loading.resources.has_all(Loading.Runtime.DEPARTMENTS) and not partial.has_node("Buildings/ArcMotors"),"street scripts overlap lighting, after departments and before display cars")
 		var media=loading.script_job if phase=="media" else null
 		var display=loading.script_job if phase=="displays" else null
 		var reader_ref=weakref(display) if display else null
@@ -315,8 +321,8 @@ func run():
 		game.return_menu()
 		await loading.drain_requests()
 		check(loading.script_job==null,"private script thread joined: "+phase)
-		if rooms:
-			check(rooms.cancelled and not rooms.thread.is_started() and not loading.runtime_ready and loading.activation_model==null,"retire the paused departments before re-entry")
+		if fitting:
+			check(fitting.cancelled and not fitting.thread.is_started() and not loading.runtime_ready and loading.activation_model==null,"retire the paused worker before re-entry: "+phase)
 		check(loading.pattern_task<0,"residential patterns joined: "+phase)
 		check(loading.fitting_groups.is_empty(),"all fitting workers reaped: "+phase)
 		if media:
@@ -387,8 +393,9 @@ func run():
 			check(platform.crowd.size()==platform.CROWD and world.root.find_children("FalseQueue_*","",false,false).size()==platform.CROWD,"restart fits just one waiting line")
 			check(world.evacuation.staff.size()==2 and world.evacuation.counter.get_parent()==world.evacuation.props,"both attendants work at the live counter")
 			check(world.evacuation.platform_link.is_inside_tree() and world.root.has_node("FalsePlatformInnerGate"),"the original passage and transfer links are bound")
-		if "--cancel-departments" in OS.get_cmdline_user_args():
-			check(loading.resources.has_all(Loading.Runtime.DEPARTMENTS) and loading.runtime_ready and loading.script_job==null,"restart completes facility types before entry")
+		if finish_only or "--cancel-departments" in OS.get_cmdline_user_args():
+			check(loading.resources.has_all(Loading.Runtime.DEPARTMENTS) and loading.resources.has_all(Loading.Runtime.STREET_FINISH)
+				and loading.runtime_ready and loading.script_job==null,"restart completes both script groups before entry")
 		if is_instance_valid(paused_floor):
 			check(game.facility_ready and game.world.staged_floor==null and paused_floor.binding==paused_floor.Binding.DONE,"restart finishes the interrupted binding")
 			check(game.nav.graph==circulation and game.nav.phase==3 and circulation.get_point_count()>0 and first_sheet==paused_floor.get_node("Areas/B1"),"same survey, completed structural links")
@@ -409,7 +416,7 @@ func run():
 				var cells=game.campaign.map.get_node_or_null("CurrentBuildingOcclusion")
 				check(cells!=null and cells.get_child_count()>0 and cells.get_meta("triangles",0)>0,"restart publishes complete occluders")
 				if cells: print("CANCEL_OCCLUSION cells=",cells.get_child_count()," triangles=",cells.get_meta("triangles",0))
-			if displays_only:
+			if displays_only or finish_only:
 				var hall=game.campaign.map.get_node_or_null("Buildings/ArcMotors")
 				if check(is_instance_valid(hall),"restart mounts a fresh showroom"):
 					var cars=hall.find_children("Show_*","StaticBody3D",true,false)
