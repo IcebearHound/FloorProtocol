@@ -3715,7 +3715,10 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 		var p=game.players[id]; var pose=positions[id]
 		furniture.receive(p,previous_furniture.get(str(id),{}),pose[0])
 		if pose.size()>17:
-			if p.downed!=bool(pose[15]): p.position=pose[0]; p.velocity=Vector3.ZERO
+			if p.downed!=bool(pose[15]):
+				p.position=pose[0]; p.velocity=Vector3.ZERO
+				if map_kind=="home" and not pose[12] and not pose[8] and not p.traversing:
+					preload("res://scripts/campaign/walking_recovery.gd").patient_transition(p,bool(pose[15]),bool(pose[6]))
 			p.health=pose[14]; p.downed=pose[15]; p.revive_target=int(pose[16]); p.revive_progress=pose[17]
 			p.revive_echo=int(pose[21]) if pose.size()>21 else -1
 			vitals.Life.apply(p,pose[24] if pose.size()>24 else [])

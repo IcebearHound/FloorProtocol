@@ -168,6 +168,7 @@ func down(p,hit: Dictionary={}):
 	if c.active:
 		c.furniture.release(p.peer_id)
 		if c.five_day.enabled(): c.five_day.underground.recover_operator(p)
+		load("res://scripts/campaign/walking_recovery.gd").settle_patient(c,p,true)
 	if p.hidden:
 		if c.active: p.position=p.hide_return
 		else: c.game.expedition.exit_hiding(p)
@@ -368,6 +369,7 @@ func recover(id: int,patient):
 	patient.rescue_left=Life.WINDOW; patient.release_progress=0.
 	if c.enabled: c.Nutrition.revive(c.Nutrition.state(c.model.data,patient.peer_id))
 	patient.downed=false; patient.hurt_until=c.survival.clock()+3; patient.safe_until=c.game.state.elapsed+3
+	if c.active: load("res://scripts/campaign/walking_recovery.gd").settle_patient(c,patient,false)
 	if patient.rail_phase=="escape":
 		var journey=c.five_day.evacuation.journey
 		var row=journey.current().people.get(journey.identity(patient.peer_id),{})

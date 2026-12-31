@@ -60,6 +60,49 @@ static func beside_party(c,p,at: Vector3) -> Vector3:
 			if c.residential_space.can_walk_away(c,body,next): return next
 	return at
 
+# A hit can freeze a jump for the entire rescue. Stop at the first support
+# below this capsule, not a ray-selected floor under a table or down a shaft.
+static func patient_landing(c,p) -> Vector3:
+	var at=p.global_position
+	var space=p.get_world_3d().direct_space_state
+	var body=c.residential_space.standing_probe(p)
+	body.transform.origin=at+Vector3.UP*.88
+	body.collision_mask=9
+	if not space.intersect_shape(body,1).is_empty(): return Vector3.INF
+	body.motion=Vector3.DOWN*(p.motion_guard.MAX_JUMP_RISE+.10)
+	var sweep=space.cast_motion(body)
+	if sweep.size()!=2 or sweep[0]>=1.: return Vector3.INF
+	var feet=at+body.motion*sweep[0]+Vector3.UP*.003
+	if feet.y>at.y or not c.residential_space.contains(c,feet) or not p.motion_guard.supported(p,feet): return Vector3.INF
+	body.motion=Vector3.ZERO; body.transform.origin=feet+Vector3.UP*.88
+	body.collision_mask=11
+	return feet if space.intersect_shape(body,1).is_empty() else Vector3.INF
+
+static func patient_transition(p,down: bool,grounded: bool):
+	p.target_pos=p.position; p.velocity=Vector3.ZERO; p.grounded=grounded
+	p.jump_buffer=0.; p.ground_grace=0.; p.step_supported=false
+	p.campaign_pose_history.clear(); p.remote_walk.reset()
+	p.trail_accepted_at=-1.; p.trail_rejected_at=-1.
+	var guard=p.motion_guard
+	guard.travel_credit=0.; guard.air_since=-1.
+	if grounded: p.last_safe=p.position
+	elif not down:
+		# A blocked landing must not grant another jump. Resume the descent
+		# without counting the rescue against the flight timeout.
+		guard.air_since=Time.get_ticks_msec()/1000.
+		guard.peak_y=p.position.y; guard.takeoff_y=p.position.y-guard.MAX_JUMP_RISE
+
+static func settle_patient(c,p,down: bool):
+	if not c.active or c.map_kind!="home" or p.collision_mask!=9 or not p.free_remote_walk(): return
+	if p.dev_flying or p.dev_noclip or blocked(c,p): return
+	if c.five_day.enabled() and c.five_day.false_platform.caught(p.peer_id): return
+	if not p.grounded or p.motion_guard.air_since>=0.:
+		var feet=patient_landing(c,p)
+		if feet.is_finite():
+			p.global_position=feet
+			p.grounded=true
+	patient_transition(p,down,p.grounded)
+
 static func landing(c,p) -> Vector3:
 	var start=p.global_position
 	var back=Basis(Vector3.UP,p.yaw).z

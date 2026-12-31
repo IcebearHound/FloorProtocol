@@ -15,6 +15,9 @@ const DT=1./60.
 var room: Room
 var mate
 
+class QuietShift:
+	func enabled(): return false
+
 func pair():
 	await setup()
 	room=Room.new(); fixtures.add_child(room)
@@ -66,8 +69,41 @@ func shared_landing():
 	preload("res://scripts/campaign/door_separation.gd").advance({"game":room},pivot,0.,.2)
 	check(p.position.z>2.30 and p.position.x<-.53 and mate.position==partner and p.get_collision_exceptions().is_empty(),"a closing door chooses the free shoulder, not the teammate, jamb or opposite room")
 
+func airborne_rescue():
+	await pair()
+	var recovery=preload("res://scripts/campaign/walking_recovery.gd")
+	var c={"game":room,"map_kind":"home","ORIGIN":Vector3.ZERO,"map":fixtures,
+		"residential_space":preload("res://scripts/campaign/residential_space.gd").new(),
+		"active":true,"paused":false,"failure":false,"five_day":QuietShift.new(),
+		"life_view":{"sleeping":false},"rides":{"riders":{}},"fence_vault":{"sessions":{}}}
+	box("Tread",Vector3(1.5,.3,1.5),Vector3(0,.15,2))
+	box("Table",Vector3(1.5,.06,1.5),Vector3(2,.69,2))
+	mate.position=Vector3(-1.5,.01,2)
+	var jump=Vector3(0,1.37,2)
+	p.position=jump; p.grounded=false; p.jump_buffer=.06
+	p.motion_guard.air_since=.1; p.campaign_pose_history.append(jump)
+	await physics_frame
+	recovery.settle_patient(c,p,true)
+	var feet=p.position
+	check(feet.x==jump.x and feet.z==jump.z and absf(feet.y-.3)<.04 and p.grounded,"a jump interrupted by a hit ends on the actual stair tread")
+	check(p.jump_buffer==0 and p.campaign_pose_history.is_empty() and p.motion_guard.air_since<0,"downing clears the buffered jump and old flight")
+	recovery.settle_patient(c,p,false)
+	check(p.motion_guard.accept(p,feet,feet+Vector3.RIGHT*.04,DT,5.6,6.) and p.motion_guard.accept(p,feet+Vector3.RIGHT*.04,feet+Vector3(.04,.2,0),.05,5.6,6.05),"first stride and new jump remain host-valid after a long rescue")
+	p.position=Vector3(2,1.6,2)
+	var table=recovery.patient_landing(c,p)
+	check(table.is_finite() and absf(table.y-.72)<.04,"do not fall through a tabletop to the floor")
+	p.position=Vector3(4,1.8,2)
+	check(not recovery.patient_landing(c,p).is_finite(),"do not relocate to a distant lower storey")
+	mate.position=feet; p.position=jump; p.grounded=false
+	await physics_frame
+	recovery.settle_patient(c,p,true); recovery.settle_patient(c,p,false)
+	var now=Time.get_ticks_msec()/1000.
+	check(p.position==jump and mate.position==feet and not p.grounded,"never force the patient onto the rescuer")
+	check(not p.motion_guard.accept(p,jump,jump+Vector3.UP*.12,.05,5.6,now) and p.motion_guard.accept(p,jump,jump-Vector3.UP*.12,.05,5.6,now),"an occupied landing resumes descent without granting a second jump")
+
 func run():
 	await shared_landing()
+	await airborne_rescue()
 	await pair()
 	var idle=Vector2.ZERO
 	var approach=Vector2.UP*2.85
