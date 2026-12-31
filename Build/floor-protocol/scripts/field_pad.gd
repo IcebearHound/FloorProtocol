@@ -27,6 +27,13 @@ const FIELD={
 	JOY_BUTTON_DPAD_UP:KEY_R,JOY_BUTTON_DPAD_DOWN:KEY_N,JOY_BUTTON_DPAD_LEFT:KEY_C,JOY_BUTTON_DPAD_RIGHT:KEY_G,
 	JOY_BUTTON_START:KEY_ESCAPE,LT:STUDY,RT:KEY_E,
 }
+# Never let the field's D-pad Up (R) reset a display or graphics page.
+# X is a secondary field action, not the watch's keyboard page shortcut.
+const SETTINGS_KEYS={
+	JOY_BUTTON_LEFT_SHOULDER:KEY_PAGEUP,JOY_BUTTON_RIGHT_SHOULDER:KEY_PAGEDOWN,
+	JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,
+	JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,JOY_BUTTON_X:0,
+}
 const ARROWS={
 	JOY_BUTTON_DPAD_UP:Vector2i.UP,JOY_BUTTON_DPAD_DOWN:Vector2i.DOWN,
 	JOY_BUTTON_DPAD_LEFT:Vector2i.LEFT,JOY_BUTTON_DPAD_RIGHT:Vector2i.RIGHT
@@ -298,8 +305,9 @@ func binding(k: int) -> int:
 	if mode=="sleep": return SHUT if k==LT else KEY_ESCAPE if k in [JOY_BUTTON_START,JOY_BUTTON_B] else 0
 	if mode=="wait": return KEY_ESCAPE if k in [JOY_BUTTON_START,JOY_BUTTON_B] else 0
 	if mode=="desk":
-		if k in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER] and on_route() and game.campaign.active and game.campaign.modal_key=="pause":
-			return KEY_PAGEUP if k==JOY_BUTTON_LEFT_SHOULDER else KEY_PAGEDOWN
+		if k in SETTINGS_KEYS:
+			var settings=game.campaign.modal_key=="pause" if on_route() and game.campaign.active else game.hud.modal=="settings"
+			if settings: return SETTINGS_KEYS[k]
 		if game.phase=="playing" and game.state.get("metro",{}).has("escort") and game.hud.rules_visible:
 			if k in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]: return KEY_LEFT if k==JOY_BUTTON_LEFT_SHOULDER else KEY_RIGHT
 			if k==RT: return KEY_E

@@ -267,7 +267,7 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor,bar: HBo
 	var resolution={}
 	var quality=[]
 	var shadows=[]
-	var snapshot=func(): return [g.graphics_quality,g.neighborhood_shadows,g.graphics_detail,g.fsr2.mode,g.fsr2.sharpness]
+	var snapshot=func(): return [g.graphics_quality,g.neighborhood_shadows,g.graphics_detail,g.fsr2.mode,g.fsr2.sharpness,g.horror_fx]
 	var initial=snapshot.call().duplicate(true)
 	var revert=action(bar,"撤销调整",Callable())
 	revert.name="RevertDetail"
@@ -286,14 +286,6 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor,bar: HBo
 	var commit=func():
 		refresh.call()
 		g.save_settings()
-	revert.pressed.connect(func():
-		g.graphics_quality=initial[0]
-		g.neighborhood_shadows=initial[1]
-		g.graphics_detail=initial[2].duplicate()
-		g.fsr2.mode=initial[3]
-		g.fsr2.sharpness=initial[4]
-		g.apply_render_quality(true)
-		commit.call())
 	var show_revert=func(): revert.visible=image.is_visible_in_tree() or light.is_visible_in_tree()
 	image.visibility_changed.connect(show_revert)
 	light.visibility_changed.connect(show_revert)
@@ -347,7 +339,20 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor,bar: HBo
 			commit.call(),scope,spec[3],spec[4])
 	if not forward: label(light,"兼容模式仅支持阴影调整。",23,true)
 	var film=toggle_row(image,"恐怖画面滤镜",g,"horror_fx")
-	film.toggled.connect(func(_on): scope.sync_quality())
+	film.toggled.connect(func(_on): refresh.call())
+	revert.pressed.connect(func():
+		g.horror_fx=initial[5]
+		film.set_pressed_no_signal(g.horror_fx)
+		film.text="开启" if g.horror_fx else "关闭"
+		# A filter-only undo does not need to rebuild the scene's materials.
+		if initial!=snapshot.call():
+			g.graphics_quality=initial[0]
+			g.neighborhood_shadows=initial[1]
+			g.graphics_detail=initial[2].duplicate()
+			g.fsr2.mode=initial[3]
+			g.fsr2.sharpness=initial[4]
+			g.apply_render_quality(true)
+		commit.call())
 	scope.guide(film,"恐怖画面滤镜","关闭后停用红灯闪动和监控干扰。")
 	refresh.call()
 
@@ -497,9 +502,8 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 				tab_pages[j].visible=i==j
 				tab_buttons[j].set_pressed_no_signal(i==j)
 			scope.page(i,INTRO[i],pages)
-			if sheet:
-				sheet.show_page(i)
-				if i!=landing: tab_buttons[i].grab_focus()
+			if sheet: sheet.show_page(i)
+			if not sheet or i!=landing: tab_buttons[i].grab_focus()
 			for child in tab_pages[i].get_child(0).get_children():
 				if child is Appearance.SettingLine:
 					child.mark()

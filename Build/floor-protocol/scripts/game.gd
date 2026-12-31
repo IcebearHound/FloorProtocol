@@ -1084,6 +1084,12 @@ func _input(event):
 		return
 	if is_instance_valid(campaign) and campaign.active and is_instance_valid(local_player) and campaign.rides.riders.has(local_player.peer_id) and campaign.rides.input(event):
 		get_viewport().set_input_as_handled(); return
+	# The desk and standalone pause use the same page keys as the watch.
+	# Keep letter keys available for their live keyboard tester.
+	if hud.modal=="settings" and event is InputEventKey and event.pressed:
+		var page_key=event.physical_keycode if event.physical_keycode else event.keycode
+		if page_key in [KEY_PAGEUP,KEY_PAGEDOWN] and load("res://scripts/watch_break.gd").shortcut(hud.modal_controls,event):
+			get_viewport().set_input_as_handled(); return
 	if hud.modal==hud.CAMPAIGN_OVERWRITE:
 		if hud.input_campaign_overwrite(event): get_viewport().set_input_as_handled()
 		return # Leave native buttons/focus navigation to the modal's Controls only.

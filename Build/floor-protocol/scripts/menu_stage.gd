@@ -499,7 +499,15 @@ func input(event: InputEvent) -> bool:
 		if event is InputEventMouseMotion:
 			pointer_mode=true; navigation.pending_focus=""
 	if game.hud.modal!="" and event.is_action_pressed("pause"):
-		game.hud.close_modal(); return true
+		var return_to_settings=game.hud.modal=="settings" and not event.has_meta(&"field_pad")
+		game.hud.close_modal()
+		# Esc switches back to keyboard navigation. Enter must not activate
+		# whatever happened to be under the pointer behind the settings panel.
+		if return_to_settings and navigation_enabled():
+			pointer_mode=false
+			if navigation.exploring: navigation.pending_focus="settings"
+			else: buttons.settings.grab_focus()
+		return true
 	if game.hud.modal=="tape": return game.hud.modal_controls.get_node("ListeningRoom").shortcut(event)
 	if tv_gallery.active: return tv_gallery.input(event)
 	if page=="" and game.hud.modal=="" and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:

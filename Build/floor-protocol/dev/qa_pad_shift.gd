@@ -81,6 +81,10 @@ func shift() -> bool:
 	game._load_settings()
 	if not check(is_equal_approx(game.pad_rumble,volume.value),"read controller preference back in the isolated profile"): return false
 	await shot("controller")
+	await tap(JOY_BUTTON_RIGHT_SHOULDER)
+	if not await until(func():return board.find_child("SettingsTab3",true,false).has_focus() and board.find_child("SubtitlesPage",true,false).is_visible_in_tree(),"RB turns a desk tab instead of sending B"): return false
+	await tap(JOY_BUTTON_LEFT_SHOULDER)
+	if not await until(func():return board.find_child("SettingsTab6",true,false).has_focus() and station.is_visible_in_tree(),"LB returns to the same controller station"): return false
 	await tap(JOY_BUTTON_B)
 	if not await until(func():return game.hud.modal=="" and desk.room_interactive(),"exit just the settings panel"): return false
 	if not await travel(desk.buttons.new,"fresh campaign"): return false
@@ -122,6 +126,17 @@ func shift() -> bool:
 	await tap(JOY_BUTTON_START)
 	if not await until(func():return chapter.paused and pad.desk.active,"menu key pauses simulation"): return false
 	await shot("pause")
+	await tap(JOY_BUTTON_RIGHT_SHOULDER)
+	if not await until(func():return chapter.panel_body.find_child("SettingsTab4",true,false).has_focus(),"watch graphics tab"): return false
+	await tap(JOY_BUTTON_RIGHT_SHOULDER)
+	if not await until(func():return chapter.panel_body.find_child("SettingsTab1",true,false).has_focus(),"watch display tab"): return false
+	var exposure=chapter.panel_body.find_child("Slider_游戏亮度",true,false)
+	if not await travel(exposure,"adjust display brightness on the watch"): return false
+	var edited=game.game_brightness
+	if not check(not is_equal_approx(edited,1.),"non-neutral display before D-pad navigation"): return false
+	await tap(JOY_BUTTON_DPAD_UP)
+	await tap(JOY_BUTTON_X)
+	if not check(exposure.is_visible_in_tree() and is_equal_approx(game.game_brightness,edited),"D-pad Up does not reset the grade; X does not turn a page"): return false
 	return check(not game.pointer.engaged and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED,"no capture of desktop")
 
 func run():

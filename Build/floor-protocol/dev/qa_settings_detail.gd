@@ -6,6 +6,15 @@ var area: Control
 func find_item(key: String) -> Control:
 	return area.find_child(key,true,false)
 
+func stroke(code: int):
+	for down in [true,false]:
+		var event=InputEventKey.new()
+		event.keycode=code
+		event.physical_keycode=code
+		event.pressed=down
+		root.push_input(event,true)
+	await frames()
+
 func choose(key: String,i: int):
 	var picker=find_item("Select_"+key)
 	check(picker.is_visible_in_tree() and not picker.disabled,"available: "+key)
@@ -70,6 +79,43 @@ func exercise_fsr2():
 	await choose("fsr2",0)
 	await click(find_item("Quality2"))
 
+func filter_undo(surface):
+	var film=find_item("Toggle_horror_fx")
+	var revert=find_item("RevertDetail")
+	var writes=game.writes
+	check(film.button_pressed and revert.disabled,"fresh graphics have nothing to undo")
+	await click(film)
+	check(not game.horror_fx and film.text=="关闭" and not surface.get_shader_parameter("interference") and not revert.disabled,"changing only the filter enables undo")
+	await stroke(KEY_R)
+	check(game.writes==writes+2 and game.horror_fx and film.button_pressed and film.text=="开启" and surface.get_shader_parameter("interference") and revert.disabled,"R restores preview and switch with one additional write")
+	game.horror_fx=false
+	game._load_settings()
+	check(game.horror_fx,"undo persisted the original filter")
+
+func reopen_from_keyboard() -> bool:
+	var stage=game.menu_stage
+	var motion=InputEventMouseMotion.new()
+	var exit_button=stage.buttons.exit
+	motion.position=exit_button.get_global_transform_with_canvas()*(exit_button.size*.5)
+	motion.global_position=motion.position
+	root.push_input(motion,true)
+	await stroke(KEY_ESCAPE)
+	check(game.hud.modal.is_empty() and stage.buttons.settings.has_focus() and stage.hover=="settings","Esc restores Settings, not the exit underneath the pointer")
+	await stroke(KEY_ENTER)
+	await create_timer(.45).timeout
+	if game.hud.modal!="settings":
+		check(false,"Enter reopens Settings")
+		return false
+	area=game.hud.modal_controls
+	check(find_item("SettingsTab0").has_focus() and find_item("Toggle_horror_fx").button_pressed,"reopened sheet restores focus and saved filter")
+	await stroke(KEY_PAGEUP)
+	check(find_item("SettingsTab5").has_focus() and find_item("LightingPage").is_visible_in_tree(),"Page Up selects and focuses the previous tab")
+	await stroke(KEY_PAGEDOWN)
+	check(find_item("SettingsTab0").has_focus() and find_item("AudioPage").is_visible_in_tree(),"Page Down returns focus to sound")
+	await click(find_item("SettingsBack"))
+	await frames()
+	return true
+
 func exercise():
 	area=game.hud.modal_controls
 	var forward=RenderingServer.get_current_rendering_method()=="forward_plus"
@@ -106,6 +152,7 @@ func exercise():
 	check(grade.visible and copy.is_visible_in_tree(),"saturation alone restores the post-film grade")
 	await click(find_item("SettingsTab4"))
 	await frames()
+	await filter_undo(surface)
 	await click(find_item("Quality2"))
 	check(game.graphics_quality==2 and not game.custom_quality() and game.neighborhood_shadows==0,"preset")
 	if forward:
@@ -149,6 +196,7 @@ func exercise():
 	check(lod.selected==1 and root.mesh_lod_threshold==1.,"keyboard steps the focused value")
 	check(find_item("DetailPage").get_global_rect().encloses(find_item("Toggle_horror_fx").get_global_rect()),"all graphics options visible")
 	await shot("detail")
+	await click(find_item("Toggle_horror_fx"))
 	await click(find_item("SettingsTab5"))
 	await frames()
 	await click(find_item("Shadows2"))
@@ -171,6 +219,7 @@ func exercise():
 	var edits=game.graphics_detail.duplicate()
 	await click(find_item("RevertDetail"))
 	check(not game.custom_quality() and game.graphics_quality==tier and is_equal_approx(root.scaling_3d_scale,original),"undo to entry values")
+	check(game.horror_fx and find_item("Toggle_horror_fx").button_pressed and surface.get_shader_parameter("interference"),"lighting undo also restores the graphics filter")
 	check(is_equal_approx(game.display_settings.saturation,.73),"undo preserves display")
 	if forward: game.set_fsr2_mode(0)
 	game.set_graphics_quality(2)
@@ -182,8 +231,7 @@ func exercise():
 	if forward: check(game.fsr2.mode==0,"saved opt-out wins over quality default")
 	check(game.graphics_detail==edits and game.graphics_quality==2 and is_equal_approx(root.scaling_3d_scale,.85) and not env.ssao_enabled,"preferences restored")
 	check(Engine.max_fps==60 and is_equal_approx(mat.get_shader_parameter("saturation"),.73),"display saved")
-	await click(find_item("SettingsBack"))
-	await frames()
+	if not await reopen_from_keyboard(): return
 	root.size=Vector2i(1280,720)
 	var c=game.campaign
 	if not is_instance_valid(c.panel): c.build_ui()
