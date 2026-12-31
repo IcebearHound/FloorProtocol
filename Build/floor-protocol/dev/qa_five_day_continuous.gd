@@ -1951,6 +1951,9 @@ func capture_medical_processing(original_token: String) -> bool:
 			ok=check(not indicator.current.get("wrap",{}).get("handoff",true) and not c.objective_hud.visible,"no solo handoff or duplicate objective while wrapping") and ok
 		ok=check(indicator.current.get("status","")=="active","a held E shows active cloth, not the paused cue") and ok
 		if game.players.size()==1:
+			var viewport=p.camera.get_viewport().get_visible_rect()
+			ok=check(visuals.inspection>=1. and projected.distance_to(viewport.get_center())<viewport.size.y*.11 and not visuals.dressing.get_node("SealedPad").visible,"fit the bite and the six laps at the reticle, without a white box on the sleeve") and ok
+			ok=check(c.prompt.text.is_empty(),"no second command over the pressing hand") and ok
 			var aide=visuals.press_arm
 			if not check(is_instance_valid(aide) and aide.visible and aide.cuff[0].is_visible_in_tree(),"both clothed arms in view during self care"): return false
 			var palm=aide.solver.world_pose(aide.solver.chains.left.hand).origin

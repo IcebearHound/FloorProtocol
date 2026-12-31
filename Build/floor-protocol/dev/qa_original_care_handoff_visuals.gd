@@ -59,7 +59,7 @@ func run():
 	check(w.wound_visuals.dressing.visible and sample.get("error",INF)<.02,"partial dressing follows actual remote patient's forearm bone")
 	await capture_view("original-care-two-body-bandage")
 	helper.camera.look_at(c.targets.five_patient.global_position)
-	check(c.aim()=="five_patient" and w.hint("five_patient").contains("[ R ]"),"actual patient ray and readable R hint expose the care panel")
+	check(c.aim()=="five_patient" and w.hint("five_patient")=="[ 按住 E ] 继续包扎","actual patient ray prioritises the unfinished dressing; R stays on the side cue")
 	var key_event=InputEventKey.new(); key_event.physical_keycode=KEY_R; key_event.pressed=true
 	check(c.input(key_event) and c.panel.visible and c.modal_key=="five_patient","normal R input opens actual care panel instead of collecting hidden options")
 	await frames()

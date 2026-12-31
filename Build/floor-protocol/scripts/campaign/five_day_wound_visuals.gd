@@ -32,11 +32,10 @@ var pad_profiles := {}
 # geometry are specific to this arm and must not follow the next patient.
 static var gauze_program: Shader
 var local_cloth: MeshInstance3D
-var local_pad: MeshInstance3D
+var inspection:=0.
 var local_layers := false
 var skin_mark: StandardMaterial3D
-var original_mark: Mesh
-var original_mark_material: Material
+var peer_mark: ArrayMesh
 var thumb_joints := []
 const HAND_ROLL=.17
 const Layers=preload("res://scripts/render_layers.gd")
@@ -63,8 +62,8 @@ func setup_arm(root: Node3D):
 	const Assets=preload("res://scripts/campaign/five_day_assets.gd")
 	forearm=Assets.instantiate("injury_forearm"); root.add_child(forearm)
 	dressing=Assets.instantiate("forearm_dressing"); root.add_child(dressing)
-	original_mark=forearm.get_node("Wound").mesh
-	original_mark_material=forearm.get_node("Wound").material_override
+	# The sealed pack stays on the table. Only unwound gauze belongs on an arm.
+	dressing.get_node("SealedPad").hide()
 	# The close-up injury shares the first-person layer, but remains in this
 	# world rather than the equipment viewport's separately lit world.
 	view_light=OmniLight3D.new(); root.add_child(view_light)
@@ -187,7 +186,7 @@ func build_patient_arm(p) -> bool:
 		thumb_joints.append(bone); bend_bones.append(bone)
 	for source in p.avatar.model.find_children("*","MeshInstance3D",true,false):
 		if not source.mesh or not source.skin or source.get_node_or_null(source.skeleton)!=source_rig: continue
-		var extracted=equipment.build_well_arm_mesh(source)
+		var extracted=equipment.build_well_arm_mesh(source,"right",false,true)
 		if extracted.mesh.get_surface_count()==0: continue
 		var copy=MeshInstance3D.new(); patient_arm.add_child(copy)
 		copy.mesh=extracted.mesh; copy.skin=source.skin; copy.skeleton=copy.get_path_to(view_rig)
@@ -195,7 +194,7 @@ func build_patient_arm(p) -> bool:
 		meshes.append({"copy":copy,"source":weakref(source)})
 	return not meshes.is_empty()
 
-func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node3D=null,reach: Vector3=Vector3.ZERO,supporting: bool=false,lens: Node3D=null,tuck: float=0.) -> Transform3D:
+func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node3D=null,reach: Vector3=Vector3.ZERO,supporting: bool=false,lens: Node3D=null,tuck: float=0.,show_bite: float=0.) -> Transform3D:
 	var palm_up:=supporting or bottle!=null
 	var eye: Transform3D=lens.global_transform if lens else p.camera.global_transform
 	view_solver.actor=lens if lens else p.camera
@@ -214,13 +213,26 @@ func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node
 	if reach!=Vector3.ZERO:
 		# Keep the cut at the shoulder outside the lens, even at full reach.
 		shoulder_at=Vector3(.401,-.244,-.121)+reach*.19
-	var anchor: Vector3=eye*shoulder_at
-	view_rig.global_position+=anchor-shoulder
-	# Bring the injured wrist down and in towards the body before the
-	# working left hand lands. Keep the skin, sleeve and wrap on this IK.
 	var protect=Vector3(.082,-.31,.19)*tuck
-	var wrist: Vector3=eye*(Vector3(.215,-.160+raised-low-(.045 if bottle else 0.0),-.52)+reach+protect)
-	view_solver.solve("right",wrist)
+	var wrist_target=Vector3(.215,-.160+raised-low-(.045 if bottle else 0.0),-.52)+reach+protect
+	var pole:=Vector3(.65,-1.,-.18)
+	if show_bite>0.:
+		# The point the dressing actually wraps, not the wrist joint, is
+		# brought under the reticle. Use this actor's two real bone lengths.
+		var joint: Vector3=view_solver.world_pose(elbow).origin
+		var length_upper:=joint.distance_to(shoulder)
+		var length_lower:=joint.distance_to(view_solver.world_pose(hand).origin)
+		var across:=Vector3(-.89,.38,-.205).normalized()*length_lower
+		var bend_at:=Vector3(.025,-.028,-.385)-across*.52
+		var back:=Vector3(.56,-.26,.87).normalized()
+		shoulder_at=shoulder_at.lerp(bend_at+back*length_upper,show_bite)
+		wrist_target=wrist_target.lerp(bend_at+across,show_bite)
+		pole=pole.lerp(-back,show_bite)
+	view_rig.global_position+=eye*shoulder_at-shoulder
+	if show_bite>0.:
+		view_solver.bend(arm,elbow,hand,eye*wrist_target,eye.basis*pole)
+	else:
+		view_solver.solve("right",eye*wrist_target)
 	var elbow_at: Vector3=view_solver.world_pose(elbow).origin
 	var wrist_at: Vector3=view_solver.world_pose(hand).origin
 	var axis: Vector3=(wrist_at-elbow_at).normalized()
@@ -252,6 +264,7 @@ func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node
 	for finger in anatomy.fingers:
 		var bone: int=finger[0]
 		var angle: float=([0.0,.12,.29,.19] if palm_up else [0.0,.13,.27,.20])[mini(int(finger[1]),3)]
+		angle+=show_bite*[0.,.11,.14,.055][mini(int(finger[1]),3)]
 		view_solver.orient(bone,Basis(-hand_frame.z,angle)*view_solver.world_pose(bone).basis.orthonormalized())
 	for row in meshes:
 		var source: MeshInstance3D=row.source.get_ref()
@@ -301,7 +314,7 @@ func bind_bottle(bottle: Node3D):
 
 func sample_skin(pose: Transform3D) -> Dictionary:
 	# Intersect the actual visible Skin with cross planes at the wrap edges.
-	# Cache only the three bedside poses per source rig, never scan per frame.
+	# Cache fixed poses per source rig, never scan per transition frame.
 	var levels=[-.047,0.0,.047]
 	var cuts: Array=[[],[],[]]
 	var foreground := PackedVector3Array()
@@ -330,7 +343,7 @@ func sample_skin(pose: Transform3D) -> Dictionary:
 				seen[v]=point
 			for t in range(0,ids.size(),3):
 				var a0: Vector3=seen[ids[t]]; var b0: Vector3=seen[ids[t+1]]; var c0: Vector3=seen[ids[t+2]]
-				if minf(a0.y,minf(b0.y,c0.y))<.055 and maxf(a0.y,maxf(b0.y,c0.y))>-.031:
+				if minf(a0.y,minf(b0.y,c0.y))<.054 and maxf(a0.y,maxf(b0.y,c0.y))>-.051:
 					foreground.append_array(PackedVector3Array([a0,b0,c0]))
 				for edge in 3:
 					var a: Vector3=seen[ids[t+edge]]
@@ -358,10 +371,10 @@ func create_wound_patch(triangles: PackedVector3Array,center: Vector3) -> ArrayM
 		var a:=triangles[i]; var b:=triangles[i+1]; var c:=triangles[i+2]
 		var normal: Vector3=(c-a).cross(b-a).normalized()
 		if normal.z<.1: continue
-		if minf(a.x,minf(b.x,c.x))>center.x+.029 or maxf(a.x,maxf(b.x,c.x))<center.x-.029: continue
+		if minf(a.x,minf(b.x,c.x))>center.x+.037 or maxf(a.x,maxf(b.x,c.x))<center.x-.037: continue
 		for hit in [a,b,c]:
 			var p: Vector3=hit-center
-			st.set_uv(Vector2(p.x/.055+.5,.5-p.y/.063))
+			st.set_uv(Vector2(p.x/.072+.5,.5-p.y/.086))
 			st.set_normal(normal)
 			st.add_vertex(p+Vector3(0,0,.0007))
 			count+=1
@@ -395,25 +408,40 @@ func create_cloth(section: Array) -> ArrayMesh:
 	return st.commit()
 
 func wound_texture() -> Texture2D:
-	# Uneven low-resolution pressure bruising and broken scab lines in the
-	# original rust-red range, projected into the surface rather than a disk.
-	var pixels:=Image.create_empty(48,48,false,Image.FORMAT_RGBA8)
-	var grazes: Array[Vector2]=[Vector2(-.50,-.27),Vector2(-.17,-.46),Vector2(.18,-.44),Vector2(.49,-.20),Vector2(-.43,.38),Vector2(-.06,.50),Vector2(.36,.41)]
-	for y in 48:
-		for x in 48:
-			var at:=Vector2(x-23.5,y-23.5)/23.5
-			var r:=Vector2(at.x,at.y*1.08).length()
-			var noise:=sin(at.x*31.0+at.y*11.0)*sin(at.y*27.0-at.x*9.0)
-			var haze: float=.42*(1.0-smoothstep(.23,.97,r+noise*.11))
-			var scab:=0.0
-			for point in grazes:
-				var delta:=at-point; delta.x+=delta.y*.35
-				var shape:=Vector2(delta.x*1.9,delta.y).length()+noise*.018
-				scab=maxf(scab,1.0-smoothstep(.045,.134,shape))
-			var color:=Color("775044").lerp(Color("502822"),scab)
-			color.a=maxf(haze,.80*scab)
-			pixels.set_pixel(x,y,color)
+	# Two broken arcs of pressure marks, bruising and short dragging grazes.
+	# Leave a transparent margin on every side for the clamped projection.
+	var pixels:=Image.create_empty(96,96,true,Image.FORMAT_RGBA8)
+	const PRINTS=[Vector2(-.57,-.14),Vector2(-.37,-.38),Vector2(-.09,-.48),Vector2(.20,-.44),Vector2(.49,-.24),Vector2(-.51,.28),Vector2(-.23,.43),Vector2(.08,.46),Vector2(.37,.32),Vector2(.55,.11)]
+	for y in 96:
+		for x in 96:
+			var at:=Vector2(x-47.5,y-47.5)/47.5
+			var noise:=sin(at.x*37.+at.y*11.)*sin(at.y*34.-at.x*9.)
+			var p:=Vector2(at.x+.12*at.y,at.y*1.17)
+			var rim:=p.length()+noise*.032
+			var bruise:=1.-smoothstep(.06,.41,absf(rim-.54))
+			var pressure:=0.
+			var graze:=0.
+			for i in PRINTS.size():
+				var delta: Vector2=at-PRINTS[i]
+				delta.x+=delta.y*.32
+				var cut:=Vector2(delta.x,delta.y*1.4).length()+noise*.023
+				pressure=maxf(pressure,1.-smoothstep(.066,.164 if i%3 else .20,cut))
+				if i in [0,3,6,8]:
+					delta.y-=clampf(delta.y,0.,.13 if i!=6 else .29)
+					graze=maxf(graze,1.-smoothstep(.014,.065,delta.length()+noise*.012))
+			var mark:=maxf(graze*.80,pressure)
+			var pigment:=Color("723342").lerp(Color("a23523"),bruise).lerp(Color("531613"),mark)
+			pigment.a=maxf(.61*bruise,.97*mark)*(1.-smoothstep(.86,.99,maxf(absf(at.x),absf(at.y))))
+			pixels.set_pixel(x,y,pigment)
+	pixels.generate_mipmaps()
 	return ImageTexture.create_from_image(pixels)
+
+func mark_material() -> StandardMaterial3D:
+	if not is_instance_valid(skin_mark):
+		skin_mark=StandardMaterial3D.new(); skin_mark.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		skin_mark.albedo_texture=wound_texture(); skin_mark.texture_repeat=false; skin_mark.roughness=.94
+		skin_mark.cull_mode=BaseMaterial3D.CULL_DISABLED
+	return skin_mark
 
 func local_dressing(pose: Transform3D,mode: String,progress: float,treated: bool):
 	var wound:=forearm.get_node("Wound") as MeshInstance3D
@@ -422,8 +450,7 @@ func local_dressing(pose: Transform3D,mode: String,progress: float,treated: bool
 		if profile.is_empty(): return
 		var sections: Array=profile.sections
 		var box: AABB=sections[1]
-		var back: AABB=sections[0]; var front: AABB=sections[2]
-		var center:=Vector3(box.get_center().x,.009,box.end.z)
+		var center:=Vector3(box.get_center().x,.002,box.end.z)
 		var gauze=create_cloth(sections)
 		# Vertex zero of the first quad in each row sits on the outer
 		# generator (a=0). Save that seam once, not a readback per frame.
@@ -431,7 +458,7 @@ func local_dressing(pose: Transform3D,mode: String,progress: float,treated: bool
 		var outside=PackedVector3Array()
 		for i in range(0,xyz.size(),24*6): outside.append(xyz[i])
 		outside.append(xyz[xyz.size()-24*6+5])
-		pad_profiles[mode]={"cloth":gauze,"seam":outside,"bite":create_wound_patch(profile.foreground,center),"center":box.get_center(),"edge":box.end.z,"width":box.size.x,"tilt":atan2(front.end.z-back.end.z,.094)}
+		pad_profiles[mode]={"cloth":gauze,"seam":outside,"bite":create_wound_patch(profile.foreground,center),"center":center}
 	if not is_instance_valid(local_cloth):
 		local_cloth=MeshInstance3D.new(); local_cloth.name="FittedCloth"; dressing.add_child(local_cloth)
 		if not gauze_program:
@@ -462,23 +489,13 @@ void fragment() {
 		cloth.shader=gauze_program
 		cloth.set_shader_parameter("weave",preload("res://assets/fieldwork/clinic_linen.png"))
 		local_cloth.material_override=cloth
-		local_pad=dressing.get_node("SealedPad").duplicate() as MeshInstance3D
-		local_pad.name="FittedPad"; dressing.add_child(local_pad)
 		first_person_layers(true)
 	var fit=pad_profiles[mode]
 	local_cloth.mesh=fit.cloth
-	local_pad.position=Vector3(fit.center.x,0,fit.edge+.007)
-	local_pad.rotation.x=fit.tilt
-	local_pad.scale=Vector3(clampf(fit.width/.065,.48,1.0),.92,.45)
 	for i in 6: dressing.get_node("Wrap"+str(i)).hide()
-	dressing.get_node("SealedPad").hide()
-	local_cloth.show(); local_pad.visible=treated
-	if not is_instance_valid(skin_mark):
-		skin_mark=StandardMaterial3D.new(); skin_mark.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		skin_mark.albedo_texture=wound_texture(); skin_mark.texture_repeat=false; skin_mark.roughness=.94
-		skin_mark.cull_mode=BaseMaterial3D.CULL_DISABLED
-	wound.mesh=fit.bite; wound.material_override=skin_mark
-	wound.position=Vector3(fit.center.x,.009,fit.edge); wound.scale=Vector3.ONE
+	local_cloth.show()
+	wound.mesh=fit.bite; wound.material_override=mark_material()
+	wound.position=fit.center; wound.scale=Vector3.ONE
 	if treated or progress>0:
 		dressing.show(); dressing.global_transform=pose
 		var coverage:=1.0 if treated else clampf(progress,.08,1)
@@ -490,10 +507,24 @@ void fragment() {
 
 func original_dressing():
 	for i in 6: dressing.get_node("Wrap"+str(i)).show()
-	dressing.get_node("SealedPad").show()
-	if is_instance_valid(local_cloth): local_cloth.hide(); local_pad.hide()
+	if is_instance_valid(local_cloth): local_cloth.hide()
+	# Match the outer face of the original peer sleeve instead of pinning a
+	# round marker or the unused square packaging to the victim's wrist.
+	if not peer_mark:
+		var st:=SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 12:
+			for offset in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.ZERO,Vector2.ONE,Vector2.DOWN]:
+				var u: float=(i+offset.x)/12.
+				var angle: float=(u-.5)*1.79
+				var normal:=Vector3(sin(angle),0.,cos(angle))
+				st.set_uv(Vector2(u,1.-offset.y))
+				st.set_normal(normal)
+				st.add_vertex(normal*.045+Vector3(0,(offset.y-.5)*.083,-.045))
+		peer_mark=st.commit()
 	var wound:=forearm.get_node("Wound") as MeshInstance3D
-	wound.mesh=original_mark; wound.material_override=original_mark_material; wound.position=Vector3(0,.05,.044); wound.scale=Vector3(.9,.35,.1)
+	wound.mesh=peer_mark; wound.material_override=mark_material()
+	wound.position=Vector3(0,0,.045); wound.scale=Vector3.ONE
 
 func visuals():
 	if not is_instance_valid(grip): return
@@ -527,6 +558,7 @@ func visuals():
 		detach_contact(); release_bottle(); return
 	var local_view: bool=p.local and (not bedside or (p.get_viewport().get_camera_3d()==p.camera and not p.dev_third_person))
 	if not local_view:
+		inspection=0.
 		peer_view(p,s,insertion,trapped,treated,progress)
 		return
 	detach_contact()
@@ -564,10 +596,13 @@ func visuals():
 		if left_busy and not bottle:
 			var withdraw=smoothstep(0.,.09,action.age)*(1.-smoothstep(.27,action.LIFE,action.age))
 			tuck=lerpf(tuck,1.,withdraw)
-		pose=patient_arm_pose(p,progress,treated,resting,bottle,Vector3.ZERO,false,null,tuck)
+		var focus=not treated and not left_busy and not resting and f.done.has("kit") and w.c.presentation_aim()=="five_patient"
+		inspection=move_toward(inspection,1. if focus else 0.,w.root.get_process_delta_time()*3.8)
+		var lift=smoothstep(0.,1.,inspection)
+		pose=patient_arm_pose(p,progress,treated,resting,bottle,Vector3.ZERO,false,null,tuck,lift)
 		var pressing=clampf(press_amount,0.,1.) if not treated else 0.
-		view_light.light_energy=.17 if bottle else lerpf(.33,.47,pressing)
-		view_light.global_position=p.camera.to_global(Vector3(.04,-.18,-.29).lerp(Vector3(.04,.05,-.20),pressing))
+		view_light.light_energy=.17 if bottle else lerpf(.33,.42,pressing)*(1.-.34*lift)
+		view_light.global_position=p.camera.to_global(Vector3(.04,-.18,-.29).lerp(Vector3(-.07,.095,-.16),maxf(pressing,lift)))
 	else:
 		var e=f.world.hatch_struggle.get("escape",{})
 		var reach=Contact.strain(e,w.c.public.total_time)+Vector3(-.055,.034,0)
@@ -591,6 +626,10 @@ func visuals():
 		return
 	if bedside:
 		var mode="water" if bottle else "rest" if resting else "treat" if progress>0 and not treated else "guard"
+		# Never cache an in-between pose as the fitted contour at full lift.
+		if inspection>=1.: mode="inspect"
+		elif inspection>0. and pad_profiles.has("inspect"): mode="inspect"
+		elif inspection>0.: mode="guard"
 		local_dressing(pose,mode,progress,treated)
 		if not left_busy and not treated and p.inventory.equipped=="none" and pad_profiles.has(mode):
 			press_cloth(p,pose,progress,f.get("holds",{}).get("dress",{}),pad_profiles[mode].seam)
@@ -602,5 +641,5 @@ func restore():
 	release_bottle()
 	surface_root=null; grip=null; guard=null; fingers=null; forearm=null; dressing=null; view_light=null
 	press_arm=null; press_amount=0.
-	patient_arm=null; view_rig=null; view_solver=null; source_rig=null; meshes.clear(); bend_bones.clear(); thumb_joints.clear(); pad_profiles.clear(); local_cloth=null; local_pad=null; local_layers=false; skin_mark=null; original_mark=null; original_mark_material=null
+	patient_arm=null; view_rig=null; view_solver=null; source_rig=null; meshes.clear(); bend_bones.clear(); thumb_joints.clear(); pad_profiles.clear(); local_cloth=null; inspection=0.; local_layers=false; skin_mark=null; peer_mark=null
 	last_progress=-1.0; dress_stamp=-1000.0

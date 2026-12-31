@@ -2368,6 +2368,8 @@ func query_aim() -> String:
 		var grip=five_day.clinic.grip_target(p)
 		if not grip.is_empty(): return grip
 	var q=PhysicsRayQueryParameters3D.create(camera.global_position,camera.global_position-camera.global_basis.z*Reach.RANGE,13); q.collide_with_areas=true; q.exclude=[p.get_rid()]
+	var self_wrap=five_day.enabled() and public.five_day.event=="D5-07" and five_day.medical_care.looking_down(p)
+	if self_wrap: q.exclude=[p.get_rid(),five_day.medical_care.patient.get_rid()]
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(q)
 	hit=preload("res://scripts/campaign/physical_items.gd").at_front_door(p,q,hit)
 	if five_day.enabled() and not hit.is_empty() and hit.collider is Area3D and hit.collider.get_meta("campaign_target","")==five_day.repair_tool.CABINET:
@@ -2402,7 +2404,7 @@ func query_aim() -> String:
 	# Prefer a directly aimed, physically reachable prop behind those areas;
 	# preserve both original interactions and every solid collision.
 	if five_day.enabled():
-		var broad=hit; var exclusions=[p.get_rid()]
+		var broad=hit; var exclusions=q.exclude.duplicate()
 		var stock_props=preload("res://scripts/campaign/physical_items.gd").RESERVE_PROPS.get(public.five_day.event,[])
 		var inspect_stock=not stock_props.is_empty()
 		var through_stock=false
@@ -2436,6 +2438,7 @@ func query_aim() -> String:
 	# behind the camera while turning towards the taxi.
 	if five_day.enabled() and public.five_day.event=="D2-03" and public.five_day.done.has("cart") and not public.five_day.done.has("empty"):
 		if five_day.fuel.passage.inside(p.position) or five_day.fuel.passage.sees_bay(self,p): return ""
+	if self_wrap: return "five_patient"
 	return assisted_aim(p,q.from,-camera.global_basis.z,hit,Reach.RANGE)
 
 func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,physical_only:=false) -> String:
@@ -3424,6 +3427,11 @@ func update_interaction_indicator(key: String,receipt: Dictionary={}):
 		return
 	present_interaction(data,receipt,feedback.outcome(game,interaction_indicator.current))
 	if data.is_empty(): return
+	if data.has("wrap"):
+		# Only one primary verb before pressing. During the hold the six
+		# laps and the left palm show the work; leave the wound unobscured.
+		if data.status not in ["idle","paused"]: prompt.text=""
+		return
 	if data.source in ["revive","escape","assist","pressure","lift","ladder","packing","crossing"]: prompt.text=""
 	elif prompt.text.begins_with("[ 按住 E ] "):
 		var lines=prompt.text.split("\n"); lines.remove_at(0); prompt.text="\n".join(lines)

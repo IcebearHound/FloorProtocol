@@ -2,6 +2,7 @@ extends "res://dev/qa_five_day_continuous.gd"
 ## Begin at the real post-hatch save. The same route also exercises the
 ## split-kit, drawer and staged-bottle path with FLOOR_PROTOCOL_CARE_*.
 const Items=preload("res://scripts/campaign/physical_items.gd")
+var inspected_arm=false
 var watched=false
 var returned=false
 
@@ -79,6 +80,23 @@ func aim(target: Node3D):
 			elif p.inventory.equipped=="care_kit": await capture_endpoint("place-case")
 			elif c.five_day.medical_care.state().lamp_fixed: await capture_endpoint("lit-surface")
 		"five_patient":
+			var f=c.public.five_day
+			if not inspected_arm and game.players.size()==1 and f.done.has("kit") and not f.done.has("dress"):
+				inspected_arm=true
+				var visuals=c.five_day.wound_visuals
+				for i in 48:
+					await step()
+					if visuals.inspection>=1.: break
+				await step(2)
+				var marker=visuals.forearm.get_node("Wound")
+				var point=p.camera.unproject_position(marker.global_position)
+				var screen=p.camera.get_viewport().get_visible_rect()
+				var cue=c.interaction_indicator.current.get("wrap",{})
+				check(visuals.inspection>=1. and marker.is_visible_in_tree() and marker.mesh is ArrayMesh,"looking down presents the actual wounded arm")
+				check(point.distance_to(screen.get_center())<screen.size.y*.11 and point.distance_to(cue.get("focus",Vector2.INF))<6.,"wound and targeting brackets agree near the reticle")
+				check(c.prompt.text=="[ 按住 E ] 包扎右前臂" and c.five_day.medical_care.next_step().key.is_empty(),"one self-wrap command, not R or a route to the floor")
+				check(not visuals.dressing.get_node("SealedPad").visible,"packaging never appears on skin")
+				await capture_endpoint("inspect-right-forearm")
 			if p.inventory.equipped=="care_water":
 				await capture_endpoint("offer-drink")
 				var arm=c.five_day.wound_visuals

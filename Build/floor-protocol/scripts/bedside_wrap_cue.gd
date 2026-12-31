@@ -30,6 +30,17 @@ func tape(at: float,fraction: float,ink: Color):
 	if fraction>.3:
 		draw_dashed_line(Vector2(at+5,44.5),Vector2(end-.5,44.5),Color("14202065"),1.,2.)
 
+func point_to_wound(turn: Dictionary):
+	if not turn.has("focus"): return
+	var local=get_global_transform_with_canvas().affine_inverse()
+	var center: Vector2=local*turn.focus
+	var radius:=clampf(local.basis_xform(Vector2(turn.radius,0)).length(),21.,110.)
+	# Four small curved ticks around the measured skin, not a cross over it.
+	for i in 4:
+		var angle=PI*(.25+.5*i)
+		draw_arc(center,radius,angle-.21,angle+.21,9,DARK,4.,true)
+		draw_arc(center,radius,angle-.21,angle+.21,9,ACCENT,1.8,true)
+
 func _draw():
 	if data.is_empty(): return
 	var turn=data.wrap; var status=data.status
@@ -41,8 +52,10 @@ func _draw():
 	draw_circle(Vector2(25,21),10,CLOTH,true,-1,true)
 	draw_circle(Vector2(25,21),5,DARK,true,-1,true)
 	draw_rect(Rect2(25,26,17,5),CLOTH)
-	var title="包扎前臂"
-	if status=="complete": title="包扎完成"
+	if status in ["idle","paused"]: point_to_wound(turn)
+	var title="自己的右前臂" if turn.patient else "队友的右前臂"
+	if active: title="包扎右前臂"
+	elif status=="complete": title="包扎完成"
 	elif turn.waiting: title=turn.who+"在包扎"
 	elif turn.offered: title="绷带已递出" if turn.mine else "同伴递来绷带"
 	elif status=="paused": title="包扎暂停"
@@ -57,10 +70,12 @@ func _draw():
 	elif turn.waiting: words(16,81,"保持手臂不动" if turn.patient else "等同伴递出绷带",MINT)
 	elif status=="pending": words(16,81,"稳住手臂…",ACCENT)
 	else:
-		keycap(16,"E",active)
-		var verb="继续" if progress>0 else "包扎"
-		if turn.offered: verb="收回" if turn.mine else "接手"
-		words(54,81,"松开暂停" if active else "按住"+verb,CLOTH)
+		if active:
+			keycap(16,"E",true)
+			words(54,81,"松开暂停",CLOTH)
+		else:
+			keycap(16,"R",false)
+			words(54,81,"看伤情卡",CLOTH)
 		if turn.handoff:
 			keycap(174,"左键",false)
 			words(212,81,"交给同伴",CLOTH)

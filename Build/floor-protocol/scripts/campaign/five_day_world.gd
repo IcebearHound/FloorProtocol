@@ -733,7 +733,7 @@ func _interaction_hint(key: String) -> String:
 	if conversation(key):
 		return "[ 左键 ] 猫眼 / 隔门询问" if key=="visitor" else "[ E ] 交谈"
 	if key=="five_patient" and c.public.five_day.event=="D5-07" and c.public.five_day.done.has("kit") and not c.public.five_day.done.has("dress"):
-		return "[ R ] 看伤情卡"
+		return medical_care.dress_hint()
 	if medical_care.supports_panel(key):
 		lines.append(("[ R ] " if key=="five_patient" else "[ 左键 ] ")+str({"five_patient":"照看伤者","five_medical_lamp":"检查手电","five_medical_card":"看伤情卡","five_medical_surface":"检查台面"}.get(key,"查看")))
 	var medical_hint=medical_care.hint(key)

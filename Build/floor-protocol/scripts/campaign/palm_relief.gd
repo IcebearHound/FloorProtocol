@@ -20,7 +20,7 @@ static func fit_worker(body: MeshInstance3D):
 	cut.w=mesh.surface_get_array_len(0)-(73*9+2*47*16)-(761+6)
 	body.set_instance_shader_parameter(&"counter_cut",cut)
 
-static func mark(mesh: Mesh,surface: int,arrays: Array):
+static func mark(mesh: Mesh,surface: int,arrays: Array,rolled: bool=false):
 	if surface!=0 or not mesh is ArrayMesh or mesh.surface_get_name(surface)!="garment": return
 	var uv: PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV2]
 	var xyz: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
@@ -33,7 +33,15 @@ static func mark(mesh: Mesh,surface: int,arrays: Array):
 	var outward=[Vector3.ZERO,Vector3.ZERO]
 	var palm:=PackedInt32Array()
 	for i in uv.size():
-		if uv[i].y>=0.: continue
+		if uv[i].y>=0.:
+			# Only the isolated arm copy can be rolled. Its jacket already
+			# covers the upper arm. Reuse the tailor's signed cuff distance
+			# (dev/cast/hand.py) so the exposed skin matches this hand, even
+			# under a dyed shirt. Never recolour the sewn wrist or fingers.
+			if rolled and colors[i].b>.5:
+				colors[i].g=.75
+				colors[i].r=0.
+			continue
 		palm.append(i)
 		if colors[i].a>.85 and uv[i].y< -144.:
 			outward[int(xyz[i].y>center)]+=normals[i]

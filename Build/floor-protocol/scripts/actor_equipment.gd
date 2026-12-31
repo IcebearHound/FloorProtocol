@@ -64,7 +64,7 @@ func arm_surface_count(mesh: Mesh) -> int:
 		return 1
 	return mesh.get_surface_count()
 
-func build_well_arm_mesh(source: MeshInstance3D,side: String="right",insulated: bool=false) -> Dictionary:
+func build_well_arm_mesh(source: MeshInstance3D,side: String="right",insulated: bool=false,rolled: bool=false) -> Dictionary:
 	var allowed=PackedByteArray()
 	var root=-1
 	if chains.has(side): root=chains[side].forearm if insulated else chains[side].arm
@@ -72,11 +72,11 @@ func build_well_arm_mesh(source: MeshInstance3D,side: String="right",insulated: 
 		var bone=source.skin.get_bind_bone(bind)
 		if bone<0: bone=rig.find_bone(source.skin.get_bind_name(bind))
 		allowed.append(int(bone>=0 and bone<rig.get_bone_count() and belongs_to(bone,root)))
-	return select_skin(source,allowed,insulated)
+	return select_skin(source,allowed,insulated,rolled)
 
 # Shared by the work gloves and the rider's eye view. The mask is indexed
 # by Skin bind (not Skeleton bone); retain the original vertex attributes.
-func select_skin(source: MeshInstance3D,allowed: PackedByteArray,insulated: bool=false) -> Dictionary:
+func select_skin(source: MeshInstance3D,allowed: PackedByteArray,insulated: bool=false,rolled: bool=false) -> Dictionary:
 	var result=ArrayMesh.new(); var surfaces=[]
 	for surface in arm_surface_count(source.mesh):
 		if source.mesh.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES: continue
@@ -103,7 +103,7 @@ func select_skin(source: MeshInstance3D,allowed: PackedByteArray,insulated: bool
 		# Keep source vertices, weights, bind indices, UVs and outfit colors.
 		# Only the triangle index list changes; no replacement hand geometry.
 		arrays=arrays.duplicate(); arrays[Mesh.ARRAY_INDEX]=selected
-		preload("res://scripts/campaign/palm_relief.gd").mark(source.mesh,surface,arrays)
+		preload("res://scripts/campaign/palm_relief.gd").mark(source.mesh,surface,arrays,rolled)
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},source.mesh.surface_get_format(surface)&Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		result.surface_set_material(result.get_surface_count()-1,source.get_active_material(surface))
 		surfaces.append(surface)

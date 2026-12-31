@@ -516,10 +516,8 @@ func bench_action() -> Dictionary:
 
 func bench_hint() -> String:
 	var action=bench_action()
-	if action.value=="wait": return action.title+"   [ 左键 ] 急救台"
-	if action.value=="record": return "[ 按住 E ] "+action.title+"   [ 左键 ] 急救台"
-	var hint="[ E ] "+str(action.title)
-	return hint if action.value=="guide" else hint+"   [ 左键 ] 急救台"
+	if action.value=="wait": return action.title
+	return ("[ 按住 E ] " if action.value=="record" else "[ E ] ")+str(action.title)
 
 func use_bench(value: String):
 	match value:
@@ -630,15 +628,39 @@ func dressing_turn() -> Dictionary:
 	var who=str(owner.name_tag).left(7) if waiting else ""
 	return {"waiting":waiting,"offered":released,"mine":id==me.peer_id,"handoff":pass_to,"who":who,"near":near,"patient":hurt==me,"needs_helper":needs_helper}
 
+func dress_hint() -> String:
+	var turn=dressing_turn()
+	if turn.waiting or turn.needs_helper or not turn.near: return ""
+	if turn.offered: return "[ 按住 E ] "+("收回绷带" if turn.mine else "接手包扎")
+	if float(c.public.five_day.holds.get("dress",{}).get("progress",0))>0.: return "[ 按住 E ] 继续包扎"
+	return "[ 按住 E ] "+("包扎右前臂" if turn.patient else "替队友包扎右前臂")
+
 func dress_feedback(data: Dictionary):
 	var turn=dressing_turn()
 	data.wrap=turn
+	var arm=w.wound_visuals.forearm
+	if turn.near and not turn.needs_helper and is_instance_valid(arm) and arm.is_visible_in_tree() and not turn.waiting:
+		var mark=arm.get_node("Wound")
+		var lens=c.game.local_player.camera
+		if mark.is_visible_in_tree() and lens.is_position_in_frustum(mark.global_position):
+			var at=lens.unproject_position(mark.global_position)
+			turn.focus=at
+			turn.radius=at.distance_to(lens.unproject_position(mark.global_position+lens.global_basis.x*.057))
 	if turn.needs_helper and not turn.waiting:
 		data.status="blocked"; data.tip="稳住手臂，等队友包扎"; return
 	if turn.waiting: data.status="waiting"
 	elif data.status=="waiting": data.status="paused" # disconnected operator
 	if not turn.near and not turn.waiting:
 		data.status="blocked"; data.tip="再靠近一点" if c.game.players.has(int(c.public.five_day.injury.get("actor",0))) else "等伤者回来"
+
+# A glance down is independent of compass direction. Direct room props
+# still win until a self-wrap has actually begun. Never acquire a teammate
+# through this fallback or bypass the host's assignment and supply gates.
+func looking_down(p) -> bool:
+	var f=c.public.five_day
+	if not f.done.has("kit") or f.done.has("dress") or int(f.injury.get("actor",0))!=p.peer_id: return false
+	if p.dev_third_person or p.inventory.equipped!="none" or not Physical.live(p): return false
+	return p.camera.global_basis.z.y>.69 and not has_helper(p.peer_id) and is_instance_valid(patient) and c.Reach.accessible(p,patient)
 
 func at_wrist(p) -> bool:
 	# The old waist-level station is still valid, including for self care.
@@ -647,7 +669,8 @@ func at_wrist(p) -> bool:
 	if not f.get("done",{}).has("kit") or f.done.has("comfort"): return false
 	if f.done.has("dress") and not comfort_ready(c.public): return false
 	var hurt=c.game.players.get(int(f.injury.get("actor",0)))
-	if hurt==p or not Physical.live(hurt) or not is_instance_valid(patient): return false
+	if hurt==p: return w.local_hold=="dress" and w.holding_task() and looking_down(p)
+	if not Physical.live(hurt) or not is_instance_valid(patient): return false
 	var arm=w.wound_visuals.forearm
 	if not is_instance_valid(arm) or not arm.is_visible_in_tree() or not c.Reach.accessible(p,patient): return false
 	var eye=p.camera.global_position; var facing=-p.camera.global_basis.z
@@ -679,8 +702,9 @@ func next_step() -> Dictionary:
 		var turn=dressing_turn()
 		if turn.needs_helper: return {"key":"","title":"稳住手臂，等队友包扎" if not turn.waiting else turn.who+"正在帮你包扎"}
 		if turn.waiting: return {"key":"","title":"保持手臂不动" if turn.patient else turn.who+"在照看伤者"}
+		if turn.patient: return {"key":"","title":"低头看自己的右前臂，按住 E "+("继续包扎" if turn.offered else "包扎")}
 		if turn.offered: return {"key":"five_patient","title":"等同伴接手，或继续包扎" if turn.mine else "接过绷带，继续包扎"}
-		return {"key":"five_patient","title":"低头，按住 E 包扎手臂" if turn.patient else "靠近伤员，按住 E 包扎前臂"}
+		return {"key":"five_patient","title":"靠近队友，对准右前臂按住 E 包扎"}
 	if not f.done.has("record"):
 		var job=record_turn()
 		if job.value=="wait": return {"key":"","title":job.title}
@@ -776,7 +800,12 @@ func visuals():
 	fittings.sync(self,f,s)
 	for id in c.game.players:
 		if int(id)!=int(f.injury.get("actor",0)): continue
-		var p=c.game.players[id]; patient.global_position=p.global_position+Vector3(.18,.85,0)
+		var p=c.game.players[id]
+		var offset:=Vector3(.18,.85,0)
+		if p.local and f.done.has("kit") and not f.done.has("dress"):
+			var forward: Vector3=-p.camera.global_basis.z
+			offset=Vector3.UP*.85+forward.slide(Vector3.UP).normalized()*.16
+		patient.global_position=p.global_position+offset
 		patient.set_meta("approach",w.root.to_local(p.global_position if p.local else p.global_position+Vector3(.65,0,0)))
 func restore():
 	position_work={}
