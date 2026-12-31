@@ -42,7 +42,11 @@ func run():
 	check(indicator.visible and indicator.amount_label.text.contains("1.8 秒") and is_equal_approx(indicator.bar.value,.4),"hold ring uses real remaining work and percentage")
 	f.holds.dispose.actor=2; c.public=c.model.public_view(); data=Feedback.campaign(c,target)
 	check(data.get("status","")=="waiting","another player's hold is identified as teammate work")
-	key_event(KEY_E,false); w.local_hold=""; f.holds.dispose.actor=1; f.done.dispose=true; c.public=c.model.public_view()
+	key_event(KEY_E,false)
+	var release=InputEventKey.new(); release.physical_keycode=KEY_E
+	c.input(release) # Input dispatch is disabled above; do not wait for a physics tick.
+	check(w.local_hold.is_empty() and w.hold_attempt.is_empty(),"release immediately retires the local attempt")
+	f.holds.dispose.actor=1; f.done.dispose=true; c.public=c.model.public_view()
 	check(Feedback.outcome(game,indicator.current)=="complete","task completion is confirmed by the authoritative done flag")
 	indicator.present({},"complete"); check(indicator.status_label.text=="✓ 已完成" and indicator.bar.value==1,"successful work leaves a short completion receipt")
 	indicator.reset(); c.paused=true; c.update_interaction_indicator(target); check(not indicator.visible,"pause hides and clears the indicator"); c.paused=false

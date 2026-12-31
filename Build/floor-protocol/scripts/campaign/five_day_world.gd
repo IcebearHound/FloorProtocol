@@ -132,6 +132,7 @@ var hold_attempt={}
 var hold_attempt_nonce=""
 var hold_attempt_serial=0
 var hold_feedback_sent={}
+var last_hold_ticket=""
 var last_event=""
 var last_message=""
 var parcel: Node3D
@@ -307,7 +308,7 @@ func prepare(chapter,loading,ticket: int) -> bool:
 	return ticket==loading.generation
 
 func reset():
-	clear_hold_attempt(); hold_feedback_sent={}
+	clear_hold_attempt(); hold_feedback_sent={}; last_hold_ticket=""
 	physical_sources.clear()
 	foot_clocks.clear()
 	chase_lanes.clear()
@@ -984,6 +985,42 @@ func tracked_hold(event: String,task: Dictionary) -> bool:
 
 func clear_hold_attempt(): hold_attempt={}
 
+# Only the latest attempt from this peer can renew its pulse. Old clients
+# send just event/task and still rely on the ordered, reliable channel.
+func current_hold_pulse(id: int,event: String,task: String,attempt: String) -> bool:
+	var last=hold_feedback_sent.get(id,[])
+	if last.is_empty() or attempt.is_empty(): return true
+	var previous=str(last[2])
+	if previous==attempt: return last[0]==event and last[1]==task and last[3]!="stopped"
+	return previous.get_slice("-",0)!=attempt.get_slice("-",0) or previous.get_slice("-",1).to_int()<attempt.get_slice("-",1).to_int()
+
+func stop_hold(id: int,path: String,ticket: String=""):
+	var last=hold_feedback_sent.get(id,[])
+	if not last.is_empty() and path==last[0]+"/"+last[1]:
+		if not ticket.is_empty() and last[2]!=ticket: return
+		last[3]="stopped"
+	var pending=inputs.get(id,{})
+	if pending.is_empty() or path!=pending.event+"/"+pending.task: return
+	inputs.erase(id)
+	var f=c.model.data.five_day
+	if pending.event!=f.event or not Rules.shared_work(f.event,pending.task): return
+	var hold=f.holds.get(pending.task,{})
+	if int(hold.get("actor",0))==id: hold.released=true
+
+func cancel_local_hold(keep_intent: bool=false):
+	if not local_hold.is_empty() and (not keep_intent or not last_hold_ticket.is_empty()):
+		var path=hold_event+"/"+local_hold
+		if c.game.authority: stop_hold(c.game.multiplayer.get_unique_id(),path,last_hold_ticket)
+		else: c.request("five_hold_stop",path,last_hold_ticket)
+	if not keep_intent: local_hold=""; hold_event=""
+	last_hold_ticket=""; pulse=0.; clear_hold_attempt()
+
+func suspend_holds():
+	cancel_local_hold()
+	if not c.game.authority: return
+	for id in inputs.keys():
+		stop_hold(id,inputs[id].event+"/"+inputs[id].task)
+
 func invalidate_hold_attempt() -> String:
 	# Retain only the wire id if an existing heartbeat outlives local control.
 	if not hold_attempt.is_empty(): hold_attempt.live=false; hold_attempt.state=""; hold_attempt.reason=""
@@ -1022,10 +1059,12 @@ func refresh_hold_attempt(key: String) -> String:
 
 func hold_request_value(key: String) -> String:
 	var value=hold_event+"/"+local_hold; var task=Rules.find_task(c.public,local_hold)
+	last_hold_ticket=""
 	if not tracked_hold(hold_event,task): return value
 	refresh_hold_attempt(key)
 	if hold_attempt.is_empty(): hold_attempt={"id":next_hold_attempt(),"live":false}
-	return value+"/"+str(hold_attempt.id)
+	last_hold_ticket=str(hold_attempt.id)
+	return value+"/"+last_hold_ticket
 
 # One bottom notice per live attempt, not on aim or every progress tick.
 func explain_hold(data: Dictionary):
@@ -1065,7 +1104,11 @@ func task_refusal(id: int,action: String,event: String,task: String,attempt: Str
 	else: c.send_message(id,text,kind)
 
 func transact(id: int,action: String,value: String,station: String):
-	if not enabled() or not c.game.authority or c.failure or c.paused: return
+	if not enabled() or not c.game.authority: return
+	if action=="five_hold_stop":
+		stop_hold(id,value,station)
+		return
+	if c.failure or c.paused: return
 	if action==preparation.Plan.ACTION:
 		preparation.Plan.request(self,id,value,station)
 		return
@@ -1080,12 +1123,6 @@ func transact(id: int,action: String,value: String,station: String):
 		return
 	if action==exchange.ACTION:
 		exchange.request(id,value,station)
-		return
-	if action=="five_hold_stop":
-		# Releasing E ends this actor's pulse immediately. The timeout still covers disconnects.
-		var pending=inputs.get(id,{})
-		if not pending.is_empty() and value==str(pending.event)+"/"+str(pending.task):
-			inputs.erase(id)
 		return
 	if action=="five_line":
 		var actor=c.game.players.get(id)
@@ -1178,6 +1215,9 @@ func transact(id: int,action: String,value: String,station: String):
 	# Handheld tasks cannot be completed through a world interaction request.
 	if action in ["five_act","five_hold"] and station in phone.STATIONS: return
 	var attempt=hold_feedback_attempt(action,value)
+	if action=="five_hold":
+		if attempt.is_empty() and value.count("/")!=1: return
+		if not current_hold_pulse(id,event,task,attempt): return
 	if event=="D1-01" and task in phone_intro.STEPS: return
 	if event=="D1-01" and task=="network" and action!="five_network_view": return
 	if event=="D1-01" and task=="network" and not c.phone_power.wifi_online(id): return
@@ -1637,7 +1677,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 	exchange.tick(delta)
 	if trace: trace.mark("world/setup_peek")
 	if c.paused or c.failure:
-		clear_hold_attempt()
+		suspend_holds()
 		tv.cinema.finish(); siege.close_peek(); return
 	clinks.tick(self,delta)
 	air.lost.local_tick(c,delta)
@@ -1655,8 +1695,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 			clear_hold_attempt(); pulse=0
 	var held_task=Rules.find_task(c.public,local_hold)
 	if not pressing:
-		if not local_hold.is_empty(): c.request("five_hold_stop",hold_event+"/"+local_hold)
-		local_hold=""; hold_event=""; clear_hold_attempt()
+		cancel_local_hold()
 	elif hold_event=="D4-04" and lure.recovery.work.owns(local_hold) and (c.game.local_player.inventory.equipped!="parts" or c.game.local_player.inventory.busy(c.game.local_player)):
 		pulse=0 # Wait for this operator's draw to reach the host.
 	elif hold_event=="D3-05" and local_hold.ends_with("_fit") and is_instance_valid(c.game.local_player) and c.game.local_player.inventory.busy(c.game.local_player):
@@ -1666,6 +1705,10 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 		if pulse<=0:
 			pulse=.1
 			c.request("five_hold",hold_request_value(c.presentation_aim()),held_task.station)
+	elif not last_hold_ticket.is_empty():
+		# Aim moved off the fixture. Let the server stop now instead of
+		# granting another 0.3 s; a held key can still resume on re-aim.
+		cancel_local_hold(true)
 	if trace: trace.mark("world/local_hold")
 	if c.game.authority:
 		for id in hold_feedback_sent.keys():
@@ -1684,6 +1727,10 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 			if not c.game.players.has(id) or float(c.model.data.total_time)-float(input.at)>.3: inputs.erase(id); continue
 			var who=request_context(id,input.station)
 			if who.is_empty() or input.event!=c.model.data.five_day.event: continue
+			if Rules.shared_work(input.event,input.task):
+				var work=c.model.data.five_day.holds.get(input.task,{})
+				if int(work.get("actor",0))!=int(id) or work.get("released",false) or c.game.players[id].get("focus_blocked")==true: continue
+				if not preload("res://scripts/campaign/physical_items.gd").task_guard(self,input.event,input.task,id).is_empty(): continue
 			if input.event=="D3-04" and input.task=="close" and int(c.model.data.five_day.holds.get("close",{}).get("actor",0))!=int(id) and not camp.assist_eligible(input.event,input.task,who): continue
 			if input.event=="D1-03" and input.task=="board" and not window.emergency.guard(int(id)).is_empty(): continue
 			if input.event=="D2-02" and input.task=="latch" and not laundry.can_slide(who): continue

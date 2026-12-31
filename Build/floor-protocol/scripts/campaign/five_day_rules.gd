@@ -889,12 +889,20 @@ static func guard(model,event_id: String,task_id: String,who: Dictionary) -> Dic
 		if online.size()>1 and self_care: return result(false,"稳住手臂，伤情卡由队友填写。")
 	return result(true,"")
 
+# These jobs preserve work at the fixture, not a permanent claim by a peer.
+# Moving props, helper teams and patient work have their own handoff rules.
+static func shared_work(event_id: String,task_id: String) -> bool:
+	return event_id+"/"+task_id in ["D1-03/board","D2-01/glass","D2-02/latch","D2-03/charge","D3-06/wrap","D3-06/glass","D3-06/bolt"]
+
 static func start_hold(model,event_id: String,task_id: String,who: Dictionary) -> Dictionary:
 	var checked=guard(model,event_id,task_id,who)
 	if not checked.ok: return checked
 	var task=find_task(model.data,task_id)
 	if task.get("mode","interact")=="interact": return result(false,"此处不需要持续操作。")
 	var holds=model.data.five_day.holds
+	if shared_work(event_id,task_id) and holds.get(task_id,{}).get("released",false):
+		holds[task_id].actor=int(who.id)
+		holds[task_id].released=false
 	# Bandage work stays on the patient and ink on the card. A caregiver can resume
 	# with their new peer, or another online caregiver can take over safely.
 	if event_id=="D5-07" and task_id in ["dress","record"] and holds.has(task_id):
@@ -924,9 +932,9 @@ static func hold_tick(model,delta: float,validated_inputs: Dictionary):
 		# Taking a hand off a rod keeps the work, not a suspended rod
 		# or a frozen operator. Observers use the same validated signal.
 		if f.event=="D5-06" and key in ["bar","pin"]: hold.engaged=engaged
-		if f.event=="D5-07" and key=="record" and not engaged: hold.released=true
 		if not engaged:
-			continue # Medical care preserves progress on a safe interruption.
+			if shared_work(f.event,key) or (f.event=="D5-07" and key=="record"): hold.released=true
+			continue
 		var task=find_task(model.data,key)
 		if not available(model.data,task): f.holds.erase(key); continue
 		var seconds=float(task.get("seconds",1)); var dt=clampf(delta,0,.25)
@@ -1446,7 +1454,9 @@ static func tick(model,delta: float,online: Array,pressure_held: int=0):
 	f.elapsed+=dt; f.event_seconds+=dt
 	for key in f.holds.keys():
 		if f.event=="D5-07" and key in ["dress","record"]: continue
-		if int(f.holds[key].actor) not in online: f.holds.erase(key); f.grace=maxf(float(f.grace),5.0)
+		if int(f.holds[key].actor) not in online:
+			if shared_work(f.event,key): f.holds[key].released=true
+			else: f.holds.erase(key); f.grace=maxf(float(f.grace),5.0)
 	if float(f.wire_finished_at)>=0 and not f.correction_published and Film.correction_offset(f)>=0.0:
 		f.correction_published=true
 		# In current programmes the radio airs before the team's public report

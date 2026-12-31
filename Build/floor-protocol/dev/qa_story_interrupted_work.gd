@@ -4,11 +4,20 @@ extends SceneTree
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 class FixtureGame extends RefCounted:
 	var players={}
+	var authority=true
+	var multiplayer
 class FixtureCampaign extends RefCounted:
 	const ORIGIN=Vector3.ZERO
 	var model=preload("res://scripts/campaign/campaign_state.gd").new()
 	var game=FixtureGame.new()
 	var map: Node3D
+	var paused=false
+	var failure=false
+	func send_message(_id,_text,_kind=""): pass
+class WorkSession extends "res://scripts/campaign/five_day_world.gd":
+	func enabled() -> bool: return true
+	func request_context(id: int,station: String) -> Dictionary:
+		return {"id":id,"station":station,"online":c.game.players.keys()}
 class FixtureWorld extends RefCounted:
 	const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 	var c
@@ -53,6 +62,50 @@ func prepare(event: String,task: String):
 	return job
 func claimant(job: Dictionary,id: int) -> Dictionary:
 	return {"id":id,"station":str(job.station),"online":campaign.game.players.keys()}
+func shared_handoff():
+	var job=prepare("D3-06","wrap")
+	var live=WorkSession.new(); live.c=campaign
+	var path="D3-06/wrap"
+	var ticket="1234567890abcdef-1"
+	var next="1234567890abcdef-2"
+	live.transact(1,"five_hold",path+"/"+ticket,job.station)
+	check(campaign.model.data.five_day.holds.has("wrap"),"first hold accepted")
+	if not campaign.model.data.five_day.holds.has("wrap"): return
+	var hold=campaign.model.data.five_day.holds.wrap
+	Rules.hold_tick(campaign.model,.2,live.inputs)
+	live.transact(2,"five_hold",path+"/"+ticket,job.station)
+	check(hold.actor==1 and not live.inputs.has(2),"simultaneous claim cannot replace a working hand")
+	live.local_hold="wrap"; live.hold_event="D3-06"; live.last_hold_ticket=ticket
+	live.cancel_local_hold(true)
+	check(live.local_hold=="wrap" and live.last_hold_ticket.is_empty(),"looking away retires the pulse but allows a new attempt on re-aim")
+	live.transact(1,"five_hold",path+"/"+ticket,job.station)
+	Rules.hold_tick(campaign.model,.2,live.inputs)
+	check(live.inputs.is_empty() and hold.released and hold.progress==.2,"a repeated pulse cannot resume a released task")
+	live.transact(2,"five_hold",path+"/"+ticket,job.station)
+	Rules.hold_tick(campaign.model,.2,live.inputs)
+	check(hold.actor==2 and not hold.released and hold.progress==.4,"a waiting teammate resumes the same work")
+	campaign.paused=true; live.suspend_holds(); campaign.paused=false
+	live.transact(2,"five_hold",path+"/"+ticket,job.station)
+	check(hold.released and live.inputs.is_empty(),"unpausing does not reuse a pre-pause pulse")
+	live.transact(2,"five_hold",path+"/"+next,job.station)
+	live.transact(2,"five_hold_stop",path,ticket)
+	check(not hold.released and live.inputs.has(2),"a delayed stop cannot cancel a fresh press")
+	live.inputs.clear()
+	hold=JSON.parse_string(JSON.stringify(hold))
+	campaign.model.data.five_day.holds.wrap=hold
+	Rules.hold_tick(campaign.model,.2,{})
+	check(hold.released and Rules.start_hold(campaign.model,"D3-06","wrap",claimant(job,2)).ok and hold.progress==.4,"same player reclaims saved progress with a new press")
+	Rules.tick(campaign.model,.1,[1])
+	check(hold.released and Rules.start_hold(campaign.model,"D3-06","wrap",claimant(job,1)).ok and campaign.model.data.five_day.holds.wrap.progress==.4,"a disconnect releases only the operator")
+	live.c=null
+	for path_id in ["D1-03/board","D2-01/glass","D2-02/latch","D2-03/charge","D3-06/glass","D3-06/bolt"]:
+		var event=path_id.get_slice("/",0); var task=path_id.get_slice("/",1)
+		job=prepare(event,task)
+		campaign.model.data.five_day.branches.merge(job.get("when",{}),true)
+		check(Rules.start_hold(campaign.model,event,task,claimant(job,1)).ok,path_id+" first actor")
+		Rules.hold_tick(campaign.model,.1,{})
+		check(Rules.start_hold(campaign.model,event,task,claimant(job,2)).ok,path_id+" second actor can resume released work")
+
 func handoff(module,event: String,task: String,method: String):
 	var job=prepare(event,task); var f=campaign.model.data.five_day
 	check(Rules.start_hold(campaign.model,event,task,claimant(job,1)).ok,event+"/"+task+" initial actor claims fixture work")
@@ -115,6 +168,9 @@ func run():
 	var primary=Node3D.new(); scene.add_child(primary)
 	var partner=body(Vector3(.64,1.8,.64),2)
 	campaign.game.players={1:primary,2:partner}
+	campaign.game.multiplayer=root.multiplayer
+	shared_handoff()
+	campaign.model.begin_five_day(26141007)
 	var clinic=preload("res://scripts/campaign/five_day_clinic.gd").new(); clinic.w=world; clinic.c=campaign
 	var group=preload("res://scripts/campaign/five_day_group.gd").new(); group.w=world; group.c=campaign
 	var preparation=preload("res://scripts/campaign/five_day_preparation.gd").new(); preparation.w=world; preparation.c=campaign

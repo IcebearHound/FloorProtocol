@@ -739,7 +739,11 @@ static func transfer(c,id: int,to: int,key: String) -> bool:
 		var f=c.model.data.five_day
 		for task in f.holds.keys():
 			if int(f.holds[task].get("actor",0))!=id: continue
-			if f.event=="D5-07" and task=="record":
+			if load("res://scripts/campaign/five_day_rules.gd").shared_work(f.event,task):
+				# A handoff can remove the required part, not the work already
+				# done. Passing an unrelated item does not change the job.
+				if REQUIRED.get(f.event+"/"+task,"")==key: f.holds[task].released=true
+			elif f.event=="D5-07" and task=="record":
 				f.holds.record.released=true # The ink belongs to the sheet, not the old hand.
 			elif task!="dress": f.holds.erase(task)
 	c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.model.save_game(); c.sync_state()

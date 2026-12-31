@@ -2121,7 +2121,8 @@ func input(event: InputEvent) -> bool:
 	if active and is_instance_valid(campaign_inventory.belt) and campaign_inventory.belt.input_during_turn(campaign_inventory,event): return true
 	if (event is InputEventKey or event is InputEventMouseButton) and not event.is_echo():
 		var hold_code=FieldInput.code(event)
-		if _five_day!=null and hold_code==five_day.hold_key(five_day.hold_event,five_day.local_hold): five_day.clear_hold_attempt()
+		if _five_day!=null and not five_day.local_hold.is_empty() and hold_code==five_day.hold_key(five_day.hold_event,five_day.local_hold):
+			if event.pressed or not five_day.holding_task(): five_day.cancel_local_hold()
 		if hold_code==KEY_F2 and event.pressed and active and game.auto_watch and not game.ui_block and game.pointer.gameplay() and not event.is_command_or_control_pressed() and not event.alt_pressed:
 			field_calm.glance()
 			return true
@@ -2130,6 +2131,7 @@ func input(event: InputEvent) -> bool:
 	var previous=handling_input; var previous_cache=input_aim_cache
 	handling_input=true; input_aim_cache={}
 	var consumed=dispatch_input(event)
+	if game.ui_block and _five_day!=null and not five_day.local_hold.is_empty(): five_day.cancel_local_hold()
 	if consumed and event.is_action_pressed("jump") and is_instance_valid(game.local_player):
 		game.local_player.consume_jump()
 	handling_input=previous; input_aim_cache=previous_cache
@@ -3179,6 +3181,7 @@ func _process(delta: float):
 		return
 	if game.solo_clock_held():
 		if _five_day!=null:
+			if not _five_day.local_hold.is_empty() or not _five_day.inputs.is_empty(): _five_day.suspend_holds()
 			silence_street()
 			five_day.pizza.cinema.finish(self)
 			five_day.refuge.breach.film.suspend()
@@ -3508,6 +3511,7 @@ func tick(delta: float):
 	if paused or failure:
 		rides.suspend()
 		if five_day.enabled():
+			five_day.suspend_holds()
 			five_day.tv.cinema.finish(); five_day.siege.close_peek()
 			five_day.exchange.suspend(); five_day.clinic.close_extension()
 		access.c=self; access.tick(0); return
