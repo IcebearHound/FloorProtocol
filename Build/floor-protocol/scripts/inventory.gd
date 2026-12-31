@@ -83,7 +83,15 @@ func handle(p,request: String,key: String) -> bool:
 	if request not in ["inventory_equip","inventory_bag","inventory_give"]: return false
 	if p.hidden: return true
 	if request=="inventory_give":
-		preload("res://scripts/campaign/physical_items.gd").facility_give(p,key); return true
+		# Older clients send a bare item. A targeted request must never
+		# degrade to that form if its recipient is missing or malformed.
+		var recipient=0
+		if ":" in key:
+			var item=key.get_slice(":",0)
+			recipient=key.get_slice(":",1).to_int()
+			if recipient<=0 or key!=item+":"+str(recipient): return true
+			key=item
+		preload("res://scripts/campaign/physical_items.gd").facility_give(p,key,recipient); return true
 	if request=="inventory_bag":
 		bag_open=key=="open"
 		if bag_open and not busy(p): begin(p,"bag")

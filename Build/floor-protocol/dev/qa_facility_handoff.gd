@@ -10,6 +10,8 @@ class Shift extends Node:
 	var enabled=true
 	var active=false
 	var players={}
+	var public={}
+	var notices=[]
 	var state={"elapsed":1.0,"team_fuses":2,"case_carrier":0,"tapes":["tape_3","tape_1"]}
 	var rescue=null
 	var receipts=[]
@@ -24,6 +26,7 @@ class Shift extends Node:
 		get: return self
 	var facility_story:
 		get: return self
+	func notify_player(id,text,_duration): notices.append([id,text])
 	func frozen(): return false
 	func target(_p): return rescue
 	func checkpoint():
@@ -39,6 +42,7 @@ class Employee extends CharacterBody3D:
 	var camera=Node3D.new()
 	var local=false
 	var downed=false
+	var lost=false
 	var hidden=false
 	var captured=false
 	var traversing=false
@@ -103,10 +107,24 @@ func run():
 	check(Physical.facility_give_target(p,"fuse")==2 and Layout.handoff_verb(p,q)=="把保险丝递给周岚","client prompt names the aimed colleague and actual item")
 	check(not Physical.facility_give(p,"fuse") and shift.receipts.is_empty(),"client cannot commit a transfer")
 	shift.authority=true; p.local=false
-	p.inventory.handle(p,"inventory_give","fuse")
+	# The client saw employee 2. Before the host handles E, employee 3
+	# steps in front. Neither a stale target nor bad syntax can retarget.
+	closer.position.x=0
+	await physics_frame
+	check(Physical.facility_give_target(p,"fuse")==3,"the bystander is now directly in the host ray")
+	for stale in ["fuse:2","fuse:0","fuse:","fuse:3:2","fuse:3x"]:
+		p.inventory.handle(p,"inventory_give",stale)
+	check(p.inventory.counts.fuse==2 and q.inventory.amount("fuse",q)==0 and closer.inventory.amount("fuse",closer)==0 and shift.saved.is_empty() and shift.receipts.is_empty() and shift.notices.size()==1,"moving across the reticle never redirects the selected item")
+	closer.position.x=.72
+	await physics_frame
+	q.inventory.counts.fuse=2
+	p.inventory.handle(p,"inventory_give","fuse:2")
+	check(p.inventory.counts.fuse==2 and q.inventory.counts.fuse==2 and shift.receipts.is_empty() and shift.notices.size()==2,"a targeted handoff still checks receiver capacity on the host")
+	q.inventory.counts.fuse=0
+	p.inventory.handle(p,"inventory_give","fuse:2")
 	check(p.inventory.counts.fuse==1 and q.inventory.counts.fuse==1 and shift.state.team_fuses==2,"remote ray conserves fuse count")
 	check(shift.receipts==[[1,"give","fuse"],[2,"receive","fuse"]] and shift.saved.size()==1,"one bidirectional receipt and one checkpoint")
-	p.inventory.handle(p,"inventory_give","fuse")
+	p.inventory.handle(p,"inventory_give","fuse:2")
 	check(shift.receipts.size()==2 and shift.saved.size()==1,"repeated E cannot issue a stale receipt")
 
 	shift.state.elapsed+=1.

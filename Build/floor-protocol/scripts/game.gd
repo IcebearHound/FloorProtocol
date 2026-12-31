@@ -1171,8 +1171,9 @@ func _unhandled_input(event):
 			pointer.resume_from_ui()
 		else: hud.toggle_pause()
 	if event.is_action_pressed("interact") and phase=="playing" and not ui_block and is_instance_valid(local_player) and not local_player.captured:
-		if preload("res://scripts/campaign/physical_items.gd").facility_give_target(local_player,local_player.inventory.equipped)>0:
-			request_action("inventory_give",local_player.inventory.equipped); return
+		var recipient=preload("res://scripts/campaign/physical_items.gd").facility_give_target(local_player,local_player.inventory.equipped)
+		if recipient>0:
+			request_action("inventory_give",local_player.inventory.equipped+":"+str(recipient)); return
 		if local_player.monitor:
 			if local_player.stationary_monitor: toggle_monitor()
 			return

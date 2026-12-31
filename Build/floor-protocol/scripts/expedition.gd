@@ -166,6 +166,7 @@ func action(p,action_name: String,key: String) -> bool:
 			noise(p,destination)
 		p.inventory.begin(p,key)
 		p.supplies[key]-=1
+		if p.supplies[key]==0 and p.inventory.equipped==key: p.inventory.equipped="none"
 		s.supplies_used+=1
 		var flow={"battery":"charge","aid":"treat","lure":"arm"}[key]
 		game.campaign.introduce_items(p.peer_id,[{"key":key,"flow":flow,"n":roundi(p.battery) if key=="battery" else ceili(p.exposure),"deadline":s.noise_at}])

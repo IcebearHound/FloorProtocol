@@ -9,6 +9,7 @@ const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Storage=preload("res://scripts/storage.gd")
 const Native=preload("res://scripts/campaign/cargo_release.gd")
 const REACH=Physical.Reach.RANGE
+const PICKUP_OFFSET=Vector3.UP*.09
 const LIMIT=512
 var game
 var visuals={}
@@ -161,10 +162,13 @@ func line(p,from: Vector3,to: Vector3) -> Dictionary:
 	var ray=PhysicsRayQueryParameters3D.create(from,to,Passage.sight(p),[p.get_rid()])
 	return p.get_world_3d().direct_space_state.intersect_ray(ray)
 
-func landing(p,rows: Dictionary,item: String) -> Array:
-	return landing_at(p,rows,item,p.global_position+Vector3.UP*.65,p.yaw)
+static func pickup_eye(p) -> Vector3:
+	return p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
 
-func landing_at(p,rows: Dictionary,item: String,start: Vector3,yaw: float) -> Array:
+func landing(p,rows: Dictionary,item: String) -> Array:
+	return landing_at(p,rows,item,p.global_position+Vector3.UP*.65,p.yaw,pickup_eye(p))
+
+func landing_at(p,rows: Dictionary,item: String,start: Vector3,yaw: float,eye: Vector3=Vector3.INF) -> Array:
 	# Stay on this floor and on this side of a wall. Try the next free
 	# spot, or keep it in hand. Stacked props can hide a quest item.
 	# The centre ray alone can land a key halfway through a skirting board.
@@ -187,6 +191,9 @@ func landing_at(p,rows: Dictionary,item: String,start: Vector3,yaw: float) -> Ar
 			var at=hit.position+Vector3.UP*(.003 if not story() and hit.normal.y>.999 else .014)
 			if fixed_floor and Passage.lane(game.state,p)<0 and Levels.in_freight(at,width*.5+.083): continue
 			if not line(p,start,at+Vector3.UP*.07).is_empty(): continue
+			# A hand can slide under a shelf that blocks the E pickup ray.
+			# The robot has its own low pickup ray, not the pilot's eyes.
+			if eye.is_finite() and not line(p,eye,at+PICKUP_OFFSET).is_empty(): continue
 			test.transform=Transform3D(facing,at+Vector3.UP*(width*.5+.012))
 			if not space.intersect_shape(test,1).is_empty(): continue
 			var point=[at.x,at.y,at.z]
@@ -210,29 +217,47 @@ func owns(p,row: Dictionary) -> bool:
 		token=c.public.get("physical_items",{}).get("members",{}).get(str(p.peer_id),token)
 	return token==row.owner
 
+func pickup_refusal(p,row: Dictionary) -> String:
+	if row.has("charge"):
+		var power=game.campaign.phone_power
+		var phone=power.state(p.peer_id)
+		if not power.carried(p.peer_id): return "先拿回手机，再捡这块充电宝。"
+		if int(phone.get("bank_uses",0))>0 or not phone.get("source","").is_empty(): return "先用完手边的充电宝，再接入这一块。"
+	elif not story() and row.item not in ["phone","powerbank","tapes"]:
+		var capacity=Storage.limit(row.item) if row.item in Storage.ITEMS else 1
+		if p.inventory.counts.get(row.item,0)>=capacity: return "背包里这类物品已满。"
+	return ""
+
 func target(p) -> String:
 	var rows=ledger(game.authority).get("ground",{})
 	if rows.is_empty() or not Physical.live(p) or p.monitor or p.lift_riding: return ""
 	if story() and game.campaign.vitals.target(p)!=null: return ""
-	var eye=p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
+	var eye=pickup_eye(p)
 	var aim=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
 	var best=""; var d=INF
+	var blocked=""; var blocked_off=INF
 	var nearby=""; var miss=INF
 	for id in rows:
 		var row=rows[id]
 		# Old saves can have a teammate's private prop on top of shared loot.
 		if row.region!=region() or not owns(p,row): continue
 		if not story() and int(row.get("walk",-1))!=Passage.lane(game.state,p): continue
-		var point=position(row)+Vector3.UP*.09
+		var point=position(row)+PICKUP_OFFSET
 		var to=point-eye
 		if to.dot(aim)<=0 or to.length_squared()>REACH*REACH: continue
 		var off=to.cross(aim).length()
 		var radius=maxf(.22,span(row.item)*.60)
 		if off<d and off<=radius and line(p,eye,point).is_empty():
-			best=id; d=off
-		elif best.is_empty() and off>radius and off-radius<minf(.18,miss) and line(p,eye,point).is_empty():
+			# In overlapping direct hits give the reachable original priority
+			# over a full stack. Never substitute an assisted near miss.
+			if pickup_refusal(p,row).is_empty():
+				best=id; d=off
+			elif off<blocked_off:
+				blocked=id; blocked_off=off
+		elif best.is_empty() and blocked.is_empty() and off>radius and off-radius<minf(.18,miss) and line(p,eye,point).is_empty():
 			nearby=id; miss=off-radius
-	if not best.is_empty() or nearby.is_empty(): return best
+	if not best.is_empty(): return best
+	if not blocked.is_empty() or nearby.is_empty(): return blocked
 	# A loose item's expanded margin never takes the click from a station,
 	# door or teammate under the reticle. Only a near miss needs this ray.
 	var ray=PhysicsRayQueryParameters3D.create(eye,eye+aim*REACH,15,[p.get_rid()])
@@ -263,7 +288,8 @@ func hint(p) -> String:
 		hint_visual=visuals.get(id)
 	var item=pickup_title(id)
 	if item.is_empty(): return game.campaign.aircraft.hint(p) if story() else ""
-	return "[ E ] 捡起"+item
+	var refusal=pickup_refusal(p,ledger(game.authority).ground[id])
+	return refusal if not refusal.is_empty() else "[ E ] 捡起"+item
 
 func input(event: InputEvent) -> bool:
 	if not event is InputEventKey or not event.pressed or event.echo or event.is_command_or_control_pressed() or event.alt_pressed: return false
@@ -345,7 +371,10 @@ func transact(p,action: String,value: String):
 			notify(id,"这里放不下，换个空位。"); return
 		var row={"at":at,"region":region(),"item":item,"yaw":wrapf(p.yaw,-PI,PI)}
 		if lane>=0: row["walk"]=lane
-		if not remove(p,row): return
+		if not remove(p,row):
+			if item in ["phone","powerbank"] and c.phone_power.state(id).get("source","")=="bank":
+				notify(id,"手机正在用充电宝充电，暂时不能放下。")
+			return
 		contact=position(row)
 		# Use the server's actual clear landing point, not the player's
 		# proximity. A captured device never also exists as loose loot.
@@ -415,6 +444,11 @@ func remove(p,row: Dictionary) -> bool:
 
 func restore(p,row: Dictionary) -> bool:
 	var item=row.item; var c=game.campaign; var id=p.peer_id
+	var phone=c.phone_power.ensure(id) if row.has("charge") else {}
+	var refusal=pickup_refusal(p,row)
+	if not refusal.is_empty():
+		notify(id,refusal)
+		return false
 	if item=="phone":
 		c.phone_power.ensure(id).erase("on_ground"); c.phone_power.publish()
 		return true
@@ -422,8 +456,6 @@ func restore(p,row: Dictionary) -> bool:
 		if item=="tapes": p.inventory.tape_ids.append(row.tape)
 		else:
 			var count=p.inventory.counts.get(item,0)
-			if count>=(Storage.limit(item) if item in Storage.ITEMS else 1):
-				notify(id,"背包里这类物品已满。"); return false
 			p.inventory.counts[item]=count+1
 			if item=="fuse": game.storage.transfer_fuses(p,1)
 		return true
@@ -433,9 +465,6 @@ func restore(p,row: Dictionary) -> bool:
 		data.spiderbot.inventory_holder=token
 		return true
 	if row.has("charge"):
-		var phone=c.phone_power.ensure(id)
-		if phone.bank_uses>0 or not phone.source.is_empty() or not c.phone_power.carried(id):
-			notify(id,"先用完手边的充电宝，再接入这一块。"); return false
 		phone.bank_uses=int(row.charge)
 		if row.charge==0: phone.source="bank"
 		c.phone_power.publish()

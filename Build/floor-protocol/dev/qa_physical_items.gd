@@ -214,10 +214,26 @@ func adapter_checks(p):
 	var source=c.phone_power.ensure(p.peer_id); var receiver=c.phone_power.ensure(2); source.bank_uses=1; source.source=""; receiver.bank_uses=0; receiver.source=""
 	Physical.bag(c.model.data,token).powerbank=0; c.model.data.supplies.powerbank=0; Physical.reconcile(c,p.peer_id); c.public=c.model.public_view(); p.inventory.equipped="powerbank"; p.inventory.action_until=0
 	check(c.campaign_inventory.contents().get("powerbank",0)==1,"backpack displays one partially used bank without double counting")
+	source.level=37.
+	var give_key=InputEventKey.new(); give_key.physical_keycode=KEY_E; give_key.pressed=true
+	var bank_yaw=p.yaw
+	p.yaw+=PI
+	check(c.phone_power.ready_bank(p),"looking away still offers E to connect a usable bank")
+	p.yaw=bank_yaw
+	check(not c.phone_power.ready_bank(p) and "递给队友" in Physical.hint(c),"direct teammate aim replaces the charging prompt")
+	check(not c.phone_power.input(give_key) and source.bank_uses==1 and source.source=="","early E leaves the last use for the handoff")
 	check(Physical.transfer(c,p.peer_id,2,"powerbank") and source.bank_uses==0 and receiver.bank_uses==1,"charged powerbank transfers its remaining use without a new battery")
 	check(Catalog.contents(c.public,2).get("powerbank",0)==1 and Catalog.contents(c.public,p.peer_id).get("powerbank",0)==0,"charged bank ownership survives public inventory snapshots")
 	source.bank_uses=1; source.source="bank"; Physical.reconcile(c,p.peer_id); c.public=c.model.public_view(); p.inventory.equipped="powerbank"; p.inventory.action_until=0
-	check(not Physical.transfer(c,p.peer_id,2,"powerbank"),"connected powerbank refuses transfer")
+	check("正在给手机充电" in Physical.hint(c) and not Physical.transfer(c,p.peer_id,2,"powerbank"),"connected powerbank refuses transfer")
+	source.source=""
+	check("队友手里的充电宝" in Physical.hint(c) and not Physical.transfer(c,p.peer_id,2,"powerbank") and receiver.bank_uses==1 and source.bank_uses==1,"an occupied partial bank cannot be overwritten or spend the sender's charge")
+	source.source="bank"
+	Physical.bag(c.model.data,token).powerbank=1; c.model.data.supplies.powerbank=1; c.sync_state()
+	check("递给队友" in Physical.hint(c) and Physical.transfer(c,p.peer_id,2,"powerbank"),"a sealed spare still passes while both opened banks are occupied")
+	var received=Physical.bag(c.model.data,c.member_tokens[2])
+	check(received.powerbank==1 and c.model.data.supplies.powerbank==1 and source.source=="bank" and source.bank_uses==1 and receiver.bank_uses==1 and p.inventory.equipped=="none","only the sealed spare changes owner")
+	received.powerbank=0; c.model.data.supplies.powerbank=0
 	f.event="D5-07"; f.injury={"actor":p.peer_id,"token":token,"time":600,"part":"前臂","treated":true}; c.model.data.supplies.water=0
 	c.five_day.preparation.reserve.state().goods.water=1; c.five_day.medical_care.initialize(); Physical.reconcile(c,p.peer_id); c.public=c.model.public_view(); c.five_day.medical_care.visuals()
 	var care=c.five_day.medical_care; p.inventory.equipped="none"; p.inventory.action_until=0

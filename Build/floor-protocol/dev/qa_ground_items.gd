@@ -177,6 +177,15 @@ func drill():
 			var lamp=game.ground.visuals.values()[0].get_node("Aluminium")
 			check(lamp.get_meta("bars",2)==1,"floor lights show actual charge")
 		await look(game.ground.position(rows.values()[0])+Vector3.UP*.08)
+		if key=="powerbank":
+			var bank=rows.values()[0]
+			var handset={"item":"phone","region":bank.region,"at":bank.at}
+			if not check(game.ground.remove(p,handset),"place phone while a partially used bank is on the floor"): return
+			check("先拿回手机" in game.ground.hint(p) and not game.ground.restore(p,bank) and bank.charge==1,"a missing phone is not mistaken for a second bank")
+			rows["1"]=handset
+			check(game.ground.target(p)=="1","the blocked bank cannot hide a phone directly underneath")
+			rows.erase("1")
+			if not check(game.ground.restore(p,handset),"retrieve the original phone before the bank"): return
 		if inspect:
 			var placed=game.ground.visuals.values()[0]
 			check(placed.get_child(0).mesh==p.arm_motion.item_models[key].get_child(0).mesh,"matching floor mesh "+key)

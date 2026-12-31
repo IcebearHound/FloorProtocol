@@ -73,7 +73,7 @@ func drill():
 	await click(phone.inventory_quick_slots[2],Vector2.INF,MOUSE_BUTTON_RIGHT)
 	await create_timer(.45).timeout
 	check(not c.panel.visible and not game.ui_block and c.nutrition_view.effects.has(p.peer_id),"confirmed right-click returns to the drinking action")
-	check(inv.contents().water==stack-1 and c.public.nutrition[str(p.peer_id)].hydration>99,"one drink, one bottle")
+	check(inv.contents().water==stack-1 and p.inventory.equipped=="water" and c.public.nutrition[str(p.peer_id)].hydration>99,"one drink, one bottle; surviving stack stays in hand")
 	var receipt=c.survival.supply_gain
 	check(receipt.visible and receipt.title=="饮水" and "水分" in receipt.gain and "饱食" not in receipt.gain and not inv.has_inventory_use("water"),"only the affected gauge is credited during the action")
 	await floor_test.shot("drink")
@@ -130,6 +130,19 @@ func drill():
 	await tap(KEY_B); await click(slot_for("battery"))
 	await click(slot_for("battery"),Vector2.INF,MOUSE_BUTTON_RIGHT)
 	check(not phone.inventory_use.visible and c.panel.visible and inv.contents().battery==before.battery-1,"full backup never offers or spends a second cell")
+	await tap(KEY_B)
+	var kit=c.model.data.physical_items.bags[c.member_tokens[p.peer_id]]
+	kit.water=1; c.model.data.supplies.water=1
+	c.model.data.nutrition[str(p.peer_id)].hydration=20.
+	c.sync_state()
+	await tap(KEY_3)
+	await create_timer(.55).timeout
+	if not check(p.inventory.equipped=="water" and inv.contents().water==1,"last bottle in the bound pocket"): return
+	await tap(KEY_T)
+	await create_timer(.45).timeout
+	check(not inv.contents().has("water") and p.inventory.equipped=="none" and p.held_item.desired(p)=="nutrition","T spends only the last bottle, not the drinking action")
+	await create_timer(1.95).timeout
+	check(inv.quick[2].is_empty() and p.free_for_torch(),"after the last sip the empty hand can draw a light")
 
 func drag(start: Vector2,end: Vector2):
 	var down=InputEventMouseButton.new()

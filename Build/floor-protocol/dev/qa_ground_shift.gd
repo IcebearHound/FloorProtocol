@@ -11,7 +11,8 @@ class Shift extends Node:
 	var subway=self
 	func task_complete(_label,_id): pass
 	func frozen(): return false
-	func notify_player(_id,_text,_seconds): pass
+	var notices=[]
+	func notify_player(_id,text,_seconds): notices.append(text)
 
 const Ground=preload("res://scripts/ground_items.gd")
 const Player=preload("res://scripts/player.gd")
@@ -80,6 +81,41 @@ func run():
 		check(ground.visuals.is_empty(),"pickup removes floor model: "+item)
 		check(rows.is_empty() and b.inventory.amount(item,b)==1 and a.inventory.amount(item,a)==0,"exactly one receiver: "+item)
 	check(g.state.team_fuses==1 and b.inventory.tape_ids==["tape_7"],"fuse count and recording ID")
+	# A full stack in an older overlapping save must not cover a
+	# different, usable item. A near miss still cannot steal a direct hit.
+	var full={"region":"facility","at":[0.,.003,-.83],"item":"battery"}
+	var pouch={"region":"facility","at":[.08,.003,-.83],"item":"aid"}
+	g.state.ground={"1":full,"2":pouch}
+	a.inventory.counts.battery=3
+	a.pitch=atan2(.093-1.64,.83)
+	check(ground.target(a)=="2","a full battery stack cannot hide the pack underneath")
+	ground.transact(a,"ground_take","2")
+	check(g.state.ground.keys()==["1"] and a.inventory.counts.aid==1 and a.inventory.counts.battery==3,"only the reachable pack moves")
+	g.state.elapsed+=1.
+	pouch.at[0]=.27
+	g.state.ground["2"]=pouch
+	check(ground.target(a)=="1","a full direct hit still wins over an assisted miss")
+	ground.transact(a,"ground_take","1")
+	check(g.state.ground.size()==2 and a.inventory.counts.battery==3 and not g.notices.is_empty() and g.notices.back().contains("已满"),"blocked pickup keeps both items and explains why")
+	g.state.ground.clear()
+	# The lip clears the low placement ray to 83 cm, but blocks the
+	# standing player's return ray. The inner landing is fully visible.
+	var shelf=StaticBody3D.new()
+	var lip=CollisionShape3D.new(); lip.shape=BoxShape3D.new(); lip.shape.size=Vector3(.44,.16,.06)
+	shelf.add_child(lip); g.add_child(shelf); shelf.position=Vector3(0,1.06,-.31)
+	await physics_frame; await physics_frame
+	var low=ground.landing_at(a,{},"battery",Vector3.UP*.28,0.)
+	check(not low.is_empty() and is_equal_approx(float(low[2]),-.83),"a low robot deposit does not borrow the pilot's pickup ray")
+	a.inventory.equipped="battery"
+	ground.transact(a,"ground_drop","battery")
+	a.pitch=atan2(.093-1.64,.52)
+	var near_id=ground.target(a)
+	check(not near_id.is_empty() and is_equal_approx(float(g.state.ground[near_id].at[2]),-.52),"G picks a visible landing under the shelf")
+	g.state.elapsed+=1.
+	ground.transact(a,"ground_take",near_id)
+	check(g.state.ground.is_empty() and a.inventory.counts.battery==3,"E recovers the original cell without moving")
+	shelf.free()
+	await physics_frame
 	var filled={}
 	# 24 cm batteries fit eight on the outer ring and four in between.
 	for i in 12:

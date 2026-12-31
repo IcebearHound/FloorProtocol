@@ -3,6 +3,9 @@ extends SceneTree
 ## snapshot, including transfers that occur before the next rendered frame.
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Inventory=preload("res://scripts/inventory.gd")
+class Resident extends RefCounted:
+	var inventory=Inventory.new()
+
 class Chapter:
 	extends RefCounted
 	var active=true
@@ -57,6 +60,28 @@ func starter_rations():
 	model.data.five_day.erase("starter_rations")
 	Catalog.Physical.reconcile(c)
 	check(model.data.supplies.water==6 and model.data.supplies.food==5,"legacy campaign keeps its original stock")
+
+	# A cell replacement can finish on a different actor's tick. Neither
+	# shared stock nor the initiating peer identifies the empty hand.
+	var a=Resident.new(); var b=Resident.new()
+	c.active=true; c.game.players={1:a,3:b}
+	var bags=model.data.physical_items.bags
+	bags[host].battery=1; bags[guest].battery=2; model.data.supplies.battery=3
+	a.inventory.equipped="battery"; b.inventory.equipped="battery"
+	model.data.members={guest:{"personal_inventory":b.inventory.snapshot()}}
+	for remaining in [1,0]:
+		check(model.spend_from("battery",1,guest),"device spends the operator's battery")
+		Catalog.Physical.reconcile(c,1)
+		var expected="battery" if remaining else "none"
+		check(b.inventory.equipped==expected and model.data.members[guest].personal_inventory.equipped==expected,"live and saved hands follow only the personal stack: "+str(remaining))
+		check(a.inventory.equipped=="battery" and model.data.supplies.battery==remaining+1,"teammate and aggregate survive a guest debit")
+	model.data.supplies.battery+=1; Catalog.Physical.reconcile(c,3)
+	check(bags[guest].battery==1 and b.inventory.equipped=="none","replacement stock never equips itself")
+	b.inventory.equipped="well_bypass"; Catalog.Physical.reconcile(c)
+	check(b.inventory.equipped=="well_bypass","a story module outside the bag retains its hand")
+	c.active=false; b.inventory.equipped="aid"; bags[guest].aid=0
+	Catalog.Physical.reconcile(c,1)
+	check(b.inventory.equipped=="aid","inactive chapter cannot clear facility supplies")
 
 func _initialize():
 	starter_rations()

@@ -226,7 +226,13 @@ func supplies():
 	s.elapsed+=.4; p.arm_motion.update(.1); await shot("use-battery")
 	s.elapsed+=2; p.battery=100
 	game.request_action("use_supply","battery")
-	check(p.supplies.battery==1,"full_battery_does_not_waste_item")
+	check(p.supplies.battery==1 and bag.equipped=="flashlight","full_battery_does_not_waste_item")
+	game.request_action("inventory_equip","battery"); settle()
+	p.battery=55.
+	game.request_action("use_supply","battery")
+	check(p.supplies.battery==0 and bag.equipped=="none" and p.held_item.desired(p)=="battery","last_cell_releases_hand_but_keeps_use_animation")
+	settle()
+	check(p.held_item.desired(p)=="none","spent_cell_leaves_no_equipped_slot")
 	p.supplies.aid=2; p.exposure=75
 	game.request_action("use_supply","aid")
 	check(p.exposure==35 and p.supplies.aid==1 and bag.action=="aid","aid_effect_and_action")

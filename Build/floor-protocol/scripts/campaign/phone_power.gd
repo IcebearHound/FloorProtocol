@@ -123,7 +123,10 @@ func holding_bank(p) -> bool:
  return p.inventory.equipped=="powerbank" and p.inventory.amount("powerbank",p)>0 and not (p.hidden or p.downed or p.captured or p.traversing or p.carrying_cargo())
 
 func ready_bank(p) -> bool:
- return carried(p.peer_id) and holding_bank(p) and str(state(p.peer_id).get("source","")).is_empty() and level_for(p.peer_id)<99.9 and remaining_uses(p)>0
+ if not carried(p.peer_id) or not holding_bank(p) or not str(state(p.peer_id).get("source","")).is_empty() or level_for(p.peer_id)>=99.9 or remaining_uses(p)<=0: return false
+ # The dial and the early E handler must both yield to a handoff.
+ # Otherwise the sender spends a charge simply by aiming at a teammate.
+ return not c.active or c.game.players.size()<2 or preload("res://scripts/campaign/physical_items.gd").give_target(c,p)==0
 
 func drain_rate(id: int) -> float:
  var rate=float(RATES.get(modes.get(id,"standby"),.006))

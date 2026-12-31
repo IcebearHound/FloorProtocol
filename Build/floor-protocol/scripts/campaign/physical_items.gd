@@ -265,6 +265,25 @@ static func issue_flashlights(data: Dictionary,ledger: Dictionary):
 		kit["flashlight"]=1
 		data.supplies["flashlight"]=int(data.supplies.get("flashlight",0))+1
 
+# Only ordinary consumables are represented entirely by these bag counts.
+# Cargo, a connected power bank and quest tools have their own custodians.
+const CONSUMABLES=preload("res://scripts/campaign/food_catalog.gd").ITEMS+["battery","parts","camera","drone_cell","aid","medicine","bandage","defibrillator"]
+static func release_spent(c,ledger: Dictionary):
+	# The facility keeps a different inventory even while phone updates
+	# reconcile residential stock. Model-only migrations have no live hands.
+	if not c.get("active"): return
+	var records=c.model.data.get("members",{})
+	for id in c.member_tokens:
+		var owner=c.member_tokens[id]
+		var kit=ledger.bags[owner]
+		var p=c.game.players.get(id)
+		if is_instance_valid(p):
+			var item=p.inventory.equipped
+			if item in CONSUMABLES and int(kit.get(item,0))==0: p.inventory.equipped="none"
+		var saved=records.get(owner,{}).get("personal_inventory",{})
+		var previous=saved.get("equipped","")
+		if previous in CONSUMABLES and int(kit.get(previous,0))==0: saved.equipped="none"
+
 static func reconcile(c,actor: int=0):
 	if not c.game.authority or c.member_tokens.is_empty(): return
 	var token=str(c.member_tokens.get(actor,c.member_tokens.values()[0])); var data=c.model.data
@@ -311,6 +330,7 @@ static func reconcile(c,actor: int=0):
 				var items=ledger.bags[owner]; var take=mini(remaining,int(items.get(key,0))); items[key]=int(items.get(key,0))-take; remaining-=take
 	if data.supplies.has("drone") or ledger.has("airlift") or ledger.has("hangars"): AirPower.reconcile(ledger)
 	issue_flashlights(data,ledger)
+	release_spent(c,ledger)
 	# Migrate already acquired flag-only objects once, without duplicating them.
 	if not ledger.has("migrated"):
 		ledger.migrated=true
@@ -503,6 +523,14 @@ static func peer_target(c,p) -> int:
 		var other=c.game.players[id]
 		if other!=p and live(other) and not other.lost and (hit.collider==other or other.is_ancestor_of(hit.collider)): return int(id)
 	return 0
+# An opened bank is a single remaining-use slot, not another sealed
+# stack. Use the same constraint on the local prompt and host commit.
+static func bank_refusal(source: Dictionary,receiver: Dictionary) -> String:
+	if source.get("source","")=="bank": return "充电宝正在给手机充电，暂时不能递出。"
+	if int(source.get("bank_uses",0))<=0: return "这块充电宝已经用完。"
+	if int(receiver.get("bank_uses",0))>0 or receiver.get("source","")=="bank": return "队友手里的充电宝还没用完，暂时不能接这块。"
+	return ""
+
 static func transfer(c,id: int,to: int,key: String) -> bool:
 	if not c.game.authority or id==to or key in ["none","phone","repair_pliers"] or not c.member_tokens.has(id) or not c.member_tokens.has(to): return false
 	var p=c.game.players.get(id); var other=c.game.players.get(to)
@@ -542,7 +570,10 @@ static func transfer(c,id: int,to: int,key: String) -> bool:
 		if int(from.get(key,0))<1:
 			if key=="powerbank":
 				var source=c.phone_power.ensure(id); var receiver=c.phone_power.ensure(to)
-				if source.get("source","")=="bank" or int(source.get("bank_uses",0))<=0 or int(receiver.get("bank_uses",0))>0 or receiver.get("source","")=="bank": return false
+				var refusal=bank_refusal(source,receiver)
+				if not refusal.is_empty():
+					c.send_message(id,refusal,"activity")
+					return false
 				receiver.bank_uses=source.bank_uses; source.bank_uses=0; moved_bank=true
 				c.phone_power.publish()
 			elif key in ["blueprint","plate_rubbing","medical_card"] and owned(c.model.data,id).get("evac_toolbox",0)>0 and world.get("reserve",{}).get("gear",{}).get(key,false): world.reserve.gear.erase(key)
@@ -633,7 +664,15 @@ static func hint(c) -> String:
 	if not is_instance_valid(p): return ""
 	var to=give_target(c,p)
 	if to>0 and treating(c,to,c.presentation_aim()): return ""
-	if to>0: return "[ E ] 递给队友："+load(CatalogPath).title(p.inventory.equipped)
+	if to>0:
+		if p.inventory.busy(p): return "等手稳住再递给队友。"
+		if p.inventory.equipped=="powerbank":
+			var ledger=c.public.physical_items
+			var owner=ledger.members.get(str(p.peer_id),"")
+			if int(ledger.bags.get(owner,{}).get("powerbank",0))<=0:
+				var refusal=bank_refusal(c.phone_power.state(p.peer_id),c.phone_power.state(to))
+				if not refusal.is_empty(): return refusal
+		return "[ E ] 递给队友："+load(CatalogPath).title(p.inventory.equipped)
 	# This is read-only HUD work. Reuse the same camera-pose query as the
 	# prompt, rather than scanning every district target a second time.
 	var legacy=legacy_action(c,c.presentation_aim())
@@ -729,9 +768,14 @@ static func facility_give_target(p,key: String) -> int:
 	if c.enabled and c.vitals.target(p)!=null: return 0
 	return to
 
-static func facility_give(p,key: String) -> bool:
+static func facility_give(p,key: String,recipient: int=0) -> bool:
 	if not live(p) or not p.game.authority: return false
 	var to=facility_give_target(p,key)
+	# The name shown on E is a constraint, never permission to bypass
+	# the host's line of sight, inventory, capacity or rescue checks.
+	if recipient!=0 and recipient!=to:
+		if p.inventory.equipped==key: p.game.notify_player(p.peer_id,"没递出去。请对准能接收的队友再按 E。",3.)
+		return false
 	if to<=0: return false
 	var c=p.game.campaign
 	var other=p.game.players[to]
