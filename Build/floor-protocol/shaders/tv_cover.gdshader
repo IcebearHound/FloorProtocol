@@ -35,18 +35,18 @@ vec3 sash(vec3 ray, vec4 frame, vec4 weave) {
 	vec2 p=vec2(dot(hit,edge),hit.y);
 	vec2 half_span=vec2(frame.w,weave.x);
 	vec2 margin=half_span-abs(p);
-	float local_blur=.025+.011*length(d);
+	float local_blur=.04+.019*length(d);
 	float halo=1.-smoothstep(0.,.52,length(min(margin,vec2(0.))));
 	float mask=smoothstep(-local_blur,local_blur,min(margin.x,margin.y));
 	float drop=clamp(.5-p.y/(weave.x*2.),0.,1.);
 	float knot=smoothstep(0.,.62,drop)*(1.-smoothstep(.62,1.,drop));
 	float silk=weave.y*(1.-.69*knot);
-	float open=smoothstep(-.045,.032,margin.x-.78*silk);
-	float fold=.55+.22*cos(72.*(margin.x-silk));
-	float stile=smoothstep(.013,.056,abs(p.x));
-	float rail=smoothstep(.017,.068,abs(p.y-weave.x*.62));
+	float open=smoothstep(-local_blur,local_blur,margin.x-.78*silk);
+	float fold=.55+.10*cos(72.*(margin.x-silk));
+	float stile=smoothstep(0.,local_blur,abs(p.x));
+	float rail=smoothstep(0.,local_blur,abs(p.y-weave.x*.62));
 	float outside=mix(.67,1.,smoothstep(-.34,.42,p.y));
-	vec3 window=mix(vec3(.97,.74,.54)*fold,vec3(outside*(.38+.62*stile*rail)),open);
+	vec3 window=mix(vec3(.97,.74,.54)*fold,vec3(outside*(.76+.24*stile*rail)),open);
 	return .092*vec3(halo)+.91*mask*window;
 }
 
@@ -63,17 +63,17 @@ void fragment() {
 		float dust=texture(wear,screen_uv).r;
 		vec3 bounce=sash(ray,frame_a,weave_a)*apertures.x;
 		if (apertures.y>0.) { bounce+=sash(ray,frame_b,weave_b)*apertures.y; }
-		// Dark dielectric with a desaturated blue edge. Room light has to
-		// graze a print before the whorl can be read.
 		float veil=.075+.081*smoothstep(-.49,.54,ray.y)+.25*graze*graze;
 		float exposure=max(apertures.x,apertures.y);
-		vec3 glass=vec3(.021,.026,.032)+sky*(bounce+vec3(exposure*veil));
+		vec3 reflected=sky*(bounce+vec3(exposure*veil));
 		if (lamplit) {
 			float alignment=dot(ray,normalize(shade-pane));
 			float bulb=smoothstep(.9981,.9996,alignment);
-			glass+=vec3(1.,.787,.561)*(.047+.152*max(0.,ray.y)+.13*smoothstep(.94,1.,alignment)+.46*bulb);
+			reflected+=vec3(1.,.787,.561)*(.047+.152*max(0.,ray.y)+.13*smoothstep(.94,1.,alignment)+.46*bulb);
 		}
-		glass+=vec3(.88,.959,1.)*min(.38,dust*1.57)*(.12+1.28*glass.g+.28*graze);
+		// The anti-glare coating keeps the panel dark head-on, with a little more sheen at grazing angles.
+		vec3 glass=vec3(.021,.026,.032)+reflected*(.26+.12*graze*graze);
+		glass+=vec3(.88,.959,1.)*min(.2,dust*.86)*(.08+.94*glass.g+.16*graze);
 		ALBEDO=OUTPUT_IS_SRGB?glass:glass*glass;
 	}
 }
