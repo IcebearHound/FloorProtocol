@@ -16,7 +16,7 @@ const ROOM="res://scenes/night_registry_menu.tscn"
 # construction pass. The same script lane continues during room assembly.
 const SOUND="res://scripts/sound.gd"
 const SCRIPTS=[
-	SOUND, "res://scripts/campaign/loading_screen.gd", MAIN,
+	SOUND, "res://scripts/campaign/loading_screen.gd", "res://scripts/game.gd", MAIN,
 	"res://scripts/world.gd",
 	"res://scripts/menu_anomalies.gd",
 	"res://scripts/menu_stage.gd", "res://scripts/settings_ui.gd"

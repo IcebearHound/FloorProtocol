@@ -3,6 +3,7 @@ extends RefCounted
 ## reusable pool thread can retain script handles until engine teardown. A
 ## short-lived Thread releases its thread-local state before we claim the
 ## results. Never instantiate a scene or access a live Node on this thread.
+const Caches=preload("res://scripts/resource_cache_lifecycle.gd")
 var thread=Thread.new()
 var lock=Mutex.new()
 var resume_read=Semaphore.new()
@@ -11,6 +12,8 @@ var cancelled=false
 var completed=0
 var total=0
 var fault=""
+var has_scripts=false
+var script_failed=false
 var is_media_batch=false
 var read_ahead=false
 # Main-thread ownership only. The launcher card can retire before the
@@ -75,6 +78,12 @@ func read(paths: Array,profile: bool) -> Dictionary:
 		if not resource:
 			fault=path
 			break
+		# A parse failure can still return a non-null, cached GDScript.
+		if resource is GDScript:
+			has_scripts=true
+			if not resource.can_instantiate() and not resource.is_abstract():
+				fault=path; script_failed=true
+				break
 		loaded[path]=resource
 		if profile:
 			var elapsed=(Time.get_ticks_usec()-at)/1000.0
@@ -89,6 +98,12 @@ func read(paths: Array,profile: bool) -> Dictionary:
 func collect(resources: Dictionary) -> bool:
 	if thread.is_alive(): return false
 	if thread.is_started():
-		resources.merge(thread.wait_to_finish())
+		var result=thread.wait_to_finish()
+		# A compiled parent can survive a failed preload without running its
+		# static initializers. Check those only after the script worker joins.
+		if has_scripts and not cancelled and fault.is_empty():
+			fault=Caches.unready_path()
+			script_failed=not fault.is_empty()
+		if not script_failed: resources.merge(result)
 		if not media_refs.is_empty(): media_refs={}
 	return true

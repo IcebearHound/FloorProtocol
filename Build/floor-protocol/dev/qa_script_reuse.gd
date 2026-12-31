@@ -9,6 +9,11 @@ const BASE="res://scripts/campaign/neighborhood_package.gd"
 const PAGE="res://scripts/campaign/startup_scene_data.gd"
 const CACHE="res://scripts/campaign/startup_scene_cache.gd"
 
+class InvalidBatch extends Batch:
+	func load_uncached(_path: String) -> Resource:
+		# A failed parse yields a resource, but it isn't executable.
+		return GDScript.new()
+
 func _initialize():
 	run.call_deferred()
 
@@ -61,6 +66,14 @@ func make_page() -> Package:
 		var data=consumer.new().make_page()
 		if data.get_script()!=page or data.source_nodes!=7 or data.pages!=PackedStringArray(["piece"]):
 			push_error("Wrong typed page after preload"); quit(1); return
+	var broken=InvalidBatch.new()
+	var unusable="user://uncompiled-%s.gd"%OS.get_process_id()
+	if broken.start([ICON,unusable,FILM])!=OK:
+		push_error("Could not start type failure fixture"); quit(1); return
+	var rejected={}
+	while not broken.collect(rejected): await process_frame
+	if not broken.script_failed or broken.fault!=unusable or broken.count()!=1 or not rejected.is_empty():
+		push_error("Uncompiled type advanced the loader or released a partial batch"); quit(1); return
 	var interrupted=Batch.new()
 	interrupted.media_refs[ICON]=scripts[ICON]
 	interrupted.set_paused(true)

@@ -1,6 +1,10 @@
 extends SceneTree
-const Docs=preload("res://scripts/story_document_model.gd")
-const Factory=preload("res://scripts/held_prop_factory.gd")
+const Batch=preload("res://scripts/loading_scripts.gd")
+const SOUND="res://scripts/sound.gd"
+const DOCUMENTS="res://scripts/story_document_model.gd"
+const HELD="res://scripts/held_prop_factory.gd"
+var docs
+var factory
 const SAVE="E:/GameDevelop/Tools/game/diagnostics/continuous-20261025/dawn-station-r1/report-save.json"
 class Preparation extends Node:
 	var generation=1
@@ -12,18 +16,36 @@ func check(ok: bool,text: String):
 	if not ok: failures.append(text); push_error(text)
 func warm_papers():
 	var preparation=Preparation.new(); root.add_child(preparation)
-	await Docs.prepare(preparation,1)
-	check(Docs.textures is Dictionary and Docs.textures.size()==4 and Docs.textures.values().all(func(page): return page is Texture2D) and Docs.Medical.diagram_texture!=null,"production loading preparation resolves all printed textures before input")
+	await docs.prepare(preparation,1)
+	check(docs.textures is Dictionary and docs.textures.size()==4 and docs.textures.values().all(func(page): return page is Texture2D) and docs.Medical.diagram_texture!=null,"production loading preparation resolves all printed textures before input")
 	preparation.free()
 
 # The first launch must work before the player has any story save.
 # Exercise both call sites, including the actual held card's lazy rig.
 func warmup_only():
-	var sound=load("res://scripts/sound.gd")
-	check(sound is Script and sound.can_instantiate(),"sound and the held-prop graph compile together")
+	# Nothing in this script preloads the graph before sound opens it.
+	var batch=Batch.new()
+	var types={}
+	if batch.start([SOUND,HELD,DOCUMENTS])!=OK:
+		check(false,"start the production reader"); quit(1); return
+	while not batch.collect(types): await process_frame
+	check(batch.fault.is_empty() and types.has_all([SOUND,HELD,DOCUMENTS]),"sound and the held-prop graph compile together: "+batch.fault)
+	if not failures.is_empty(): quit(1); return
+	docs=types[DOCUMENTS]; factory=types[HELD]
+	# Reproduce the observed skipped initializer without deliberately
+	# compiling a broken file or leaving a poisoned resource in the cache.
+	var original=docs.textures
+	var broken=Batch.new()
+	var blocked={}
+	if broken.start([SOUND])!=OK:
+		check(false,"start the cached graph reader"); quit(1); return
+	docs.textures=null
+	while not broken.collect(blocked): await process_frame
+	docs.textures=original
+	check(broken.script_failed and broken.fault==DOCUMENTS and blocked.is_empty(),"an uninitialized paper cache blocks readiness before the phone warmup")
 	await warm_papers()
 	var library=preload("res://scripts/asset_library.gd").new()
-	var card=Factory.carried("medical_card",library)
+	var card=factory.carried("medical_card",library)
 	root.add_child(card)
 	var writing=card.get_node_or_null("BedsideWriting")
 	check(is_instance_valid(writing),"the held medical card includes its writer")
@@ -49,6 +71,7 @@ func run():
 	var source=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_FILE")
 	if source.is_empty(): source=SAVE
 	if not FileAccess.file_exists(source): push_error("Provide a solo E-02 save in FLOOR_PROTOCOL_CONTINUOUS_FILE"); quit(2); return
+	docs=load(DOCUMENTS); factory=load(HELD)
 	var view=JSON.parse_string(FileAccess.get_file_as_string(source)); var original=JSON.stringify(view)
 	var library=preload("res://scripts/asset_library.gd").new()
 	await warm_papers()
@@ -57,10 +80,10 @@ func run():
 	var environment=Environment.new(); environment.background_mode=Environment.BG_COLOR; environment.background_color=Color("35413b"); environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; environment.ambient_light_color=Color.WHITE; environment.ambient_light_energy=.7; camera.environment=environment
 	var light=DirectionalLight3D.new(); root.add_child(light); light.rotation_degrees=Vector3(-35,-25,0); light.light_energy=1.2
 	var warm_creation=[]
-	for key in Docs.TYPES:
-		var started=Time.get_ticks_usec(); var model=Factory.create(key,library); root.add_child(model); Docs.update(model,view)
+	for key in docs.TYPES:
+		var started=Time.get_ticks_usec(); var model=factory.create(key,library); root.add_child(model); docs.update(model,view)
 		warm_creation.append({"item":key,"cpu_creation_ms":(Time.get_ticks_usec()-started)/1000.0})
-		model.transform=Docs.first_person_pose()
+		model.transform=docs.first_person_pose()
 		check(str(model.get_meta("asset_source",""))=="res://assets/library/office/paper_single_sheet.glb","indexed existing paper source retained: "+key)
 		var original_meshes=0
 		for mesh in model.find_children("*","MeshInstance3D",true,false):

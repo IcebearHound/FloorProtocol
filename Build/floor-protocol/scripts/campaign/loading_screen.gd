@@ -676,7 +676,9 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 		var street=pending_requests.get(PACKAGE) if profile else null
 		var before=street.progress() if street is StreetRead else -1.
 		if job==null or job.collect(resources):
-			if job!=null and job!=common: break
+			# Missing speculative assets may be retried. A broken script is
+			# still cached; never hand its uninitialized types to queue_cast.
+			if job!=null and (job!=common or job.script_failed): break
 			# After the common types are joined it is safe to inspect the
 			# authored asset registry and start the single story compiler.
 			# Keep the current page request and its queue across this handoff.
