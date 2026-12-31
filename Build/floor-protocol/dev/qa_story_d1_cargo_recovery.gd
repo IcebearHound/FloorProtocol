@@ -15,6 +15,9 @@ class PlayerFixture extends "res://scripts/player.gd":
 class SurroundingServices extends Node:
 	func drop_case(_p): pass
 	func exit_hiding(_p): pass
+class InvitationWorld extends RefCounted:
+	var commits=0
+	func commit(): commits+=1
 var checks=[]
 var failures=[]
 var game
@@ -33,6 +36,28 @@ func pickup(id: int):
 	var row=c.model.data.five_day.world.cargo
 	target.position=c.ORIGIN+Vector3(row.position[0],row.position[1],row.position[2])
 	c.five_day.pickup_cargo(id)
+
+func reused_grip():
+	var invite=preload("res://scripts/campaign/five_day_invitation.gd").new()
+	var world=InvitationWorld.new()
+	invite._world=weakref(world); invite.unit=c.map; invite.contact.setup(invite)
+	var saved=c.model.data.duplicate(true)
+	var slot=7; var token=c.member_tokens[slot]
+	invite.c={"game":game,"model":{"data":saved},"member_tokens":c.member_tokens.duplicate(),"public":c.model.public_view()}
+	invite.initialize()
+	var s=invite.state(); var aunt=saved.five_day.world.actors.aunt
+	s.grabbed=slot; s.grab_token=token; s.contact_phase="holding"; aunt.phase="invitation_grab"
+	invite.c.public.five_day.world.invitation=s.duplicate(true)
+	check(invite.speed(slot)==.65 and is_inf(invite.speed(1)),"a saved grip only slows the actual holder")
+	invite.c.member_tokens[slot]="f".repeat(64)
+	check(is_inf(invite.speed(slot)),"a replacement is free even before the next invitation tick")
+	invite.tick(.1); invite.tick(.1)
+	check(world.commits==1 and s.contact_phase=="released" and int(s.grabbed)==0 and aunt.chasing,"losing the original hand commits the release once and resumes pursuit")
+	invite.c.game={"authority":false,"players":game.players,"roster":game.roster}
+	invite.c.public.five_day.world.invitation={"grabbed":slot,"grab_token":token,"contact_phase":"holding"}
+	invite.c.public.physical_items={"members":{str(slot):"f".repeat(64)}}
+	check(is_inf(invite.speed(slot)),"a remote snapshot never poses a replacement as the former receiver")
+
 func run():
 	game=GameFixture.new(); root.add_child(game)
 	game.network_session=preload("res://scripts/network_session.gd").new()
@@ -112,6 +137,7 @@ func run():
 	check(c.model.valid(c.model.data),"restored collection checkpoint passes full save validation")
 	c.five_day.update_cargo(0)
 	check(c.model.data.five_day.world.cargo.holder==0 and c.model.data.five_day.world.cargo.token=="","offline checkpoint carrier becomes recoverable ground cargo")
+	reused_grip()
 	var payload={"scope":"Lightweight physics fixture; real production disconnect callback, identity attachment, pickup/Reach, world collection effect, member snapshot and disk save/load. No authored scene, actual ENet transport, continuous D1 route or exported package certification.","checks":checks,"failures":failures}
 	var fixture_result=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT")
 	if fixture_result.is_empty(): fixture_result="user://qa-story-d1-cargo-recovery-result.json"

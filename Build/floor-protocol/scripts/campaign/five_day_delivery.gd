@@ -21,6 +21,7 @@ const REFUSAL="这件我不收。"
 const Feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
 const PICKUP="five_extra_pickup"
 const PACKAGE="five_extra_package"
+const HAND_REACH=2.2
 const WAIT_SECONDS=18.0
 const OBSERVE_SECONDS=1.2
 const WINDOWS=["D2-02","D2-03","D3-02","D3-03","D4-02"]
@@ -321,8 +322,19 @@ func phone_allowed(id: int) -> bool:
 	return c.phone_power.can_operate(id) and c.phone_power.online(id)
 func reachable(id: int,key: String) -> bool:
 	var p=c.game.players.get(id); var target=c.targets.get(key)
-	var reach=2.2 if key in [PICKUP,PACKAGE,RUSH] else c.Reach.RANGE
-	return is_instance_valid(p) and not p.downed and not p.hidden and not p.traversing and is_instance_valid(target) and c.Reach.accessible(p,target,reach)
+	var reach=HAND_REACH if key in [PICKUP,PACKAGE,RUSH] else c.Reach.RANGE
+	return Physical.live(p) and not p.lift_riding and is_instance_valid(target) and c.Reach.accessible(p,target,reach)
+
+# The host receives five_delivery before the director's revive guard.
+# A callback or a readable slip is not a hand on this particular carton.
+func can_collect(id: int,key: String) -> bool:
+	var token=str(c.member_tokens.get(id,""))
+	if id<=0 or token.length()!=64 or token!=c.model.wallet_actor or not c.game.roster.has(id): return false
+	if not reachable(id,key): return false
+	var p=c.game.players[id]
+	if int(p.peer_id)!=id or p.revive_target!=0 or p.death_until>c.game.state.get("elapsed",0): return false
+	if p.monitor or p.inventory.bag_open or p.inventory.busy(p) or p.carrying_cargo(): return false
+	return Physical.aimed(p,c.targets[key],HAND_REACH)
 func optical_props() -> Dictionary:
 	var s=c.public.five_day.get("delivery",initial()); var visit=s.visit
 	if visit.is_empty(): return {}
@@ -332,7 +344,7 @@ func optical_props() -> Dictionary:
 func seeing_label(id: int,key: String,face: Label3D) -> bool:
 	var p=c.game.players.get(id)
 	if not is_instance_valid(p) or not is_instance_valid(face) or not face.is_visible_in_tree() or not reachable(id,key): return false
-	if p.local and c.game.ui_block: return false
+	if p.focus_blocked or (p.local and c.game.ui_block): return false
 	var eye=p.global_position+Vector3.UP*1.5; var direction=face.global_position-eye
 	if direction.length_squared()<.01: return true
 	var forward=Vector3(0,0,-1).rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
@@ -350,8 +362,9 @@ func observe(delta: float) -> bool:
 	observed={}
 	for id in c.game.players:
 		var token=str(c.member_tokens.get(id,""))
-		if token.is_empty(): continue
-		var source="station/"+str(first.get("id",0))+"/"+token
+		if token.length()!=64 or not is_instance_valid(c.game.players[id]): continue
+		var witness=token+"/"+str(c.game.players[id].get_instance_id())
+		var source="station/"+str(first.get("id",0))+"/"+witness
 		if not first.is_empty() and not first.get("station_examined",false) and seeing_label(int(id),PICKUP,station_label):
 			observed[source]=float(previous.get(source,0))+clampf(delta,0,.25)
 			if float(observed[source])>=OBSERVE_SECONDS: first["station_examined"]=true; changed=true
@@ -360,7 +373,7 @@ func observe(delta: float) -> bool:
 		if row.is_empty() or row.status not in ["reserved","door"] or actor.get("chasing",false) or actor.get("phase","") not in ["waiting","backing","leaving","left"]: continue
 		var optical=w.visitors.peek.observing(int(id),w.visitors.peek.extra_task(row))
 		var physical=row.status=="door" and seeing_label(int(id),PACKAGE,label)
-		source=visit_id(row,"door")+"/"+token
+		source=visit_id(row,"door")+"/"+witness
 		if optical or physical:
 			observed[source]=float(previous.get(source,0))+clampf(delta,0,.25)
 			if float(observed[source])>=OBSERVE_SECONDS:
@@ -384,7 +397,7 @@ func request(id: int,value: String,station: String):
 	if verb in ["add","remove","checkout","express"]:
 		response=add(c.model,argument) if verb=="add" else remove(c.model,argument) if verb=="remove" else checkout(c.model,argument,verb=="express")
 	elif verb=="rush":
-		if station!=RUSH or not reachable(id,RUSH): c.send_message(id,"请到自家门外，靠近无人机急送纸箱。"); return
+		if station!=RUSH or not can_collect(id,RUSH): c.send_message(id,"请到自家门外，靠近并对准无人机急送纸箱。"); return
 		var row=first_express(s)
 		if row.is_empty() or str(int(row.id))!=argument: return
 		if not c.signatures.authorize(c,id,"five_delivery",value,station,str(row.number)): return
@@ -397,7 +410,7 @@ func request(id: int,value: String,station: String):
 		if row.is_empty() or row.status!="queued": response="当前没有等待中的预约。到门口的来访请现场拒收。"
 		else: row.status="station"; response="已取消等待中的预约，原货可到驿站自提。"; mirror_checkpoint(c.model)
 	elif verb=="pickup":
-		if not operating(d) or station!=PICKUP or not reachable(id,PICKUP): c.send_message(id,"请在开放的驿站柜台前领取订单。"); return
+		if not operating(d) or station!=PICKUP or not can_collect(id,PICKUP): c.send_message(id,"请在开放的驿站柜台前对准纸箱取件。"); return
 		var row=order(d,int(argument))
 		if row.is_empty() or row.status!="station": c.send_message(id,"本单不在柜台待取。请先正常取消或拒收预约来访，原货随后回站。"); return
 		var waiting=s.orders.filter(func(entry): return entry.status=="station")
@@ -415,7 +428,7 @@ func request(id: int,value: String,station: String):
 		var retained=not visit.mimic and row.status=="door" and actor.get("phase","") in ["waiting","leaving","left"]
 		if not operating(d) or (visit.event!=d.five_day.event and not retained): c.send_message(id,"剧情与配送时段已更新，请关闭旧面板重新核对订单。"); return
 		if actor.get("chasing",false) and verb!="callback": c.send_message(id,"来人还在追。避开它的视线，躲好十秒。"); return
-		if verb!="callback" and (station not in ["visitor","home_door",PACKAGE] or not reachable(id,station)): c.send_message(id,"请到原家门内侧或实际门边包裹前操作。"); return
+		if verb not in ["callback","door_claim"] and (station not in ["visitor","home_door",PACKAGE] or not reachable(id,station)): c.send_message(id,"请到原家门内侧或实际门边包裹前操作。"); return
 		if actor.get("phase","") not in ["waiting","backing","leaving","left"]: c.send_message(id,"来人还在路上或危险尚未隔断，请先保持距离。"); return
 		match verb:
 			"examine": return # Only real sight or the native optical session records the waybill.
@@ -446,7 +459,7 @@ func request(id: int,value: String,station: String):
 					w.set_door("home_door",true,id)
 					response="快递员：箱子放这儿了，我往后退，你自己核对。"
 			"door_claim":
-				if station!=PACKAGE or not reachable(id,PACKAGE): c.send_message(id,"请到门边实际灰纸箱前取件。"); return
+				if station!=PACKAGE or not can_collect(id,PACKAGE): c.send_message(id,"请靠近并对准门边的灰纸箱取件。"); return
 				if visit.mimic or row.status!="door": c.send_message(id,"包装与订单不符，无法签收。本单真实货物仍在驿站。"); return
 				if not visit.examined or not visit.checked: c.send_message(id,"请先查看面单并用原站点号码核对本次配送。"); return
 				if actor.get("phase","") not in ["waiting","leaving","left"]: c.send_message(id,"先等快递员放下箱子并实际后退。"); return

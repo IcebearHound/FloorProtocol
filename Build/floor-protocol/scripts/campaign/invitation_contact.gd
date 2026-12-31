@@ -39,14 +39,14 @@ func presentation_identity_matches(id: int,token: String) -> bool:
 	var invite=owner()
 	if not invite or not invite.c: return false
 	var c=invite.c
-	if c.game.authority: return token==c.member_tokens.get(id,"!")
 	var p=c.game.players.get(id)
-	if token.length()!=64 or not c.game.roster.has(id) or not is_instance_valid(p) or int(p.peer_id)!=id: return false
+	if id<=0 or token.length()!=64 or not c.game.roster.has(id) or not is_instance_valid(p) or int(p.peer_id)!=id: return false
+	if c.game.authority: return token==c.member_tokens.get(id,"!")
 	if p.local: return token==str(c.game.reconnect_token).sha256_text()
-	# Other peers' reconnect secrets are private. Render their original online
-	# id/token pair from the authority-only snapshot, without claiming a local
-	# authentication or granting any story/inventory/physics success.
-	return true
+	# Older views may lack the bag roster. When it is present, don't pose a
+	# replacement resident as the previous occupant of this numeric slot.
+	var members=c.public.get("physical_items",{}).get("members",{})
+	return members.is_empty() or members.get(str(id),"")==token
 func binding_valid() -> bool:
 	if grip_binding.is_empty(): return false
 	var invite=owner(); var p=receiving_player.get_ref() if receiving_player else null

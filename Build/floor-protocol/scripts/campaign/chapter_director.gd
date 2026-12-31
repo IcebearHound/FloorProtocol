@@ -1851,6 +1851,10 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		if action.begins_with("five_"):
 			five_day.transact(id,action,value,station); return
 		if action=="home_drop": five_day.drop_cargo(id); five_day.commit(); return
+		# The five-day shop and collection points use five_delivery. Never
+		# charge a stale team cart whose courier cannot run in this campaign.
+		if action in ["phone_buy","cart_remove","cart_checkout"]:
+			send_message(id,"请重新打开手机商城，核对当前购物车。"); return
 		if action in ["judge","rest","home_parcel","home_delivery","home_manifest","observe","job_visit","job_work","delivery_send","delivery_claim"]:
 			send_message(id,"请先完成当前目标。"); return
 	if action=="compound_gate" and enabled and active: compound_gates.request(id,station); return

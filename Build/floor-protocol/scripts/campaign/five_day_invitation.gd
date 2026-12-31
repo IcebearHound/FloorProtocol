@@ -153,7 +153,7 @@ func at_threshold(p) -> bool:
 func witness_present(s: Dictionary) -> bool:
 	var id=int(s.observer)
 	var p=c.game.players.get(id)
-	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or s.token!=c.member_tokens.get(id,"!"): return false
+	if not contact.presentation_identity_matches(id,s.token) or p.downed or p.hidden or p.traversing: return false
 	var at=local_at(p)
 	# Include the exit step, not a reconnect spawn or the floor above 101.
 	return absf(at.y)<=.6 and absf(at.z)<=1.7 and at.x>=-2.0 and at.x<=RETREAT_AT+1.
@@ -197,7 +197,7 @@ func door_open() -> bool:
 func guard(task: String,id: int) -> String:
 	if task not in TASKS: return ""
 	var p=c.game.players.get(id)
-	if not is_instance_valid(unit) or not is_instance_valid(p) or p.downed: return "先到101实际门口。"
+	if not is_instance_valid(unit) or not contact.presentation_identity_matches(id,c.member_tokens.get(id,"")) or p.downed: return "先到101实际门口。"
 	var at=local_at(p)
 	if task=="threshold":
 		if not door_open() or not at_threshold(p): return "从101开着的真实门口看向茶杯。"
@@ -261,8 +261,10 @@ func move(key: String,body,state_row: Dictionary,delta: float) -> bool:
 			else: state_row.phase="invitation_wait"
 	elif state_row.phase in ["invitation_contact","invitation_grab"]:
 		var s=state(); var id=int(s.get("grabbed",0)) if int(s.get("grabbed",0))>0 else int(s.get("pending",0))
+		# Actor motion runs before tick can release a departed resident.
+		var token=str(s.grab_token) if int(s.grabbed)>0 else str(s.get("pending_token",""))
 		var p=c.game.players.get(id)
-		if not is_instance_valid(p): body.moving=false; return true
+		if not contact.presentation_identity_matches(id,token) or p.downed: body.moving=false; return true
 		var lane=contact.approach_lane(body,p)
 		if not lane.is_empty():
 			body.travel_speed=1.1; body.move_direct(lane[0],delta)
@@ -276,8 +278,8 @@ func move(key: String,body,state_row: Dictionary,delta: float) -> bool:
 		var goal=inside_wait_point()
 		if door_open() and contact.clear_segment(body,body.global_position,goal): body.move_direct(goal,delta)
 		else: body.moving=false
-		var p=c.game.players.get(int(state().observer))
-		if is_instance_valid(p) and body.near(goal,.08):
+		var s=state(); var p=c.game.players.get(int(s.observer))
+		if witness_present(s) and body.near(goal,.08):
 			var toward=p.global_position-body.global_position; toward.y=0
 			if toward.length_squared()>.001: body.rotation.y=atan2(toward.x,toward.z)
 	else: body.moving=false
@@ -288,7 +290,7 @@ func tick(delta: float):
 	initialize(); var s=state(); var f=c.model.data.five_day
 	if int(s.get("pending",0))>0 and str(s.get("contact_phase",""))=="approach":
 		var p=c.game.players.get(int(s.pending)); var aunt=f.world.actors.aunt
-		if not is_instance_valid(p) or p.downed or s.pending_token!=c.member_tokens.get(int(s.pending),"!"):
+		if not contact.presentation_identity_matches(int(s.pending),s.pending_token) or p.downed:
 			end_contact(s,aunt); w.commit(); return
 		if local_at(p).x>1.4:
 			# Commitment remains enter: an actual return across the opening starts
@@ -321,8 +323,8 @@ func tick(delta: float):
 		return
 	if int(s.grabbed)>0:
 		var p=c.game.players.get(int(s.grabbed)); var aunt=f.world.actors.aunt
-		if not is_instance_valid(p) or p.downed or s.grab_token!=c.member_tokens.get(int(s.grabbed),"!"):
-			end_contact(s,aunt); return
+		if not contact.presentation_identity_matches(int(s.grabbed),s.grab_token) or p.downed:
+			end_contact(s,aunt); w.commit(); return
 		var body=w.actors.get("aunt")
 		if not is_instance_valid(body): end_contact(s,aunt); w.commit(); return
 		if not contact.last_error.is_empty() or (is_instance_valid(contact.arm_mesh) and not contact.arm_mesh.error.is_empty()):
@@ -371,8 +373,10 @@ func end_contact(s: Dictionary,aunt: Dictionary):
 	aunt.chasing=true; aunt.phase="inviting"
 	aunt.until=float(c.model.data.total_time)+.7
 func speed(id: int) -> float:
-	var s=c.public.get("five_day",{}).get("world",{}).get("invitation",{}) if c else {}
-	return .65 if int(s.get("grabbed",0))==id else INF
+	if not c or c.public.get("five_day",{}).get("event","")!="D1-02": return INF
+	var s=contact.presentation_state()
+	if int(s.get("grabbed",0))!=id or s.get("contact_phase","holding")!="holding": return INF
+	return .65 if contact.presentation_identity_matches(id,str(s.get("grab_token",""))) else INF
 func visuals():
 	update_delivery_selection()
 	contact.update_visuals()

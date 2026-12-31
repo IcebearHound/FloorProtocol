@@ -90,6 +90,12 @@ func route():
 	await press_named("Add_drone_cell")
 	c.request("five_delivery","add:sandwich","phone_shop")
 	c.request("five_delivery","add:drone","phone_shop")
+	var active_cart=f.delivery.cart.duplicate(); old=cash.cents
+	d.team_cart={"bread":1}; d.cart_revision=1
+	c.request("phone_buy","battery"); c.request("cart_remove","bread")
+	c.request("cart_checkout",str(d.cart_revision))
+	check(d.team_cart=={"bread":1} and d.cart_revision==1 and d.get("phone_orders",[]).is_empty() and f.delivery.cart==active_cart and cash.cents==old,"old team cart actions cannot charge an unreachable order or alter either cart")
+	d.erase("team_cart"); d.erase("cart_revision")
 	handset.open("shop",false)
 	await photo("checkout")
 	old=cash.cents
@@ -122,12 +128,19 @@ func route():
 	check(not box.first_express(f.delivery).is_empty(),"remote pickup denied")
 	var at=c.targets[box.RUSH].global_position+Vector3(0,-.13,.85)
 	p.global_position=at; p.last_safe=at; p.target_pos=at
+	p.yaw=PI; p.pitch=0.; p.face_yaw(PI)
+	c.request("five_delivery","rush:1",box.RUSH)
+	check(parcel.status=="express","standing with one's back to the carton cannot sign for it")
 	p.yaw=0.; p.pitch=-1.01; p.face_yaw(0.)
 	await step(6)
 	await step(20)
 	await photo("porch")
 	print("PORCH aim=",c.aim()," reach=",box.reachable(1,box.RUSH)," at=",p.global_position," box=",c.targets[box.RUSH].global_position)
 	check(c.aim()==box.RUSH,"porch carton in reach and under crosshair")
+	p.revive_target=7
+	c.request("five_delivery","rush:1",box.RUSH)
+	p.revive_target=0
+	check(parcel.status=="express","a rescuer's hands cannot simultaneously take the parcel")
 	game.pointer.engaged=true
 	key(KEY_E,true,true)
 	await step(40)

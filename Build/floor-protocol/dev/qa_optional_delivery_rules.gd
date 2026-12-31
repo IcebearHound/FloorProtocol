@@ -5,6 +5,7 @@ var checks=0
 var failures=[]
 class LocalDelivery extends "res://scripts/campaign/five_day_delivery.gd":
 	func reachable(_id: int,_key: String) -> bool: return true
+	func can_collect(_id: int,_key: String) -> bool: return true
 	func phone_allowed(_id: int) -> bool: return true
 	func seeing_label(_id: int,key: String,_face: Label3D) -> bool: return key==PICKUP
 class CounterPen extends "res://scripts/campaign/signature_work.gd":
@@ -13,7 +14,7 @@ class CounterPen extends "res://scripts/campaign/signature_work.gd":
 class Host extends RefCounted:
 	var active=false
 	var model
-	var game={"players":{1:{}}}
+	var game={"players":{1:RefCounted.new()},"authority":true}
 	var panel={"visible":false}
 	var public={}
 	var notices=[]
@@ -256,8 +257,11 @@ func rebook():
 	var s=Delivery.state(m.data); var row=s.orders[0]; var funds=m.data.funds
 	host.member_tokens[1]="a".repeat(64)
 	for i in 4: module.observe(.25)
+	host.game.players[1]=RefCounted.new(); module.observe(.25)
+	check(not row.get("station_examined",false),"a replacement body cannot inherit sight time between ticks, even for the same resident")
+	for i in 3: module.observe(.25)
 	host.game.players.erase(1); module.observe(.1)
-	host.game.players[1]={}; module.observe(.25)
+	host.game.players[1]=RefCounted.new(); module.observe(.25)
 	check(not row.get("station_examined",false),"a rejoin cannot finish an interrupted glimpse of the counter label")
 	for i in 4: module.observe(.25)
 	check(row.get("station_examined",false),"a continuous look after rejoining still examines the counter label")
