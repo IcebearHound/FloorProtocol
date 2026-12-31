@@ -5,6 +5,7 @@ extends Control
 const Ink=preload("res://scripts/registry_skin.gd")
 const Fare=preload("res://scripts/campaign/river_fare.gd")
 const Cutter=preload("res://scripts/campaign/cutters_turn.gd")
+const Seat=preload("res://scripts/campaign/train_seat_pose.gd")
 const FIRST=11.6
 const LAST=29.5
 const HOLD=1.65
@@ -57,8 +58,8 @@ static func gaze(p) -> Vector3:
 	return Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
 
 static func direction(p,target: Vector3,row: Dictionary={}) -> Vector3:
-	var height:=lerpf(1.04,1.64,smoothstep(0.,1.,row.get("rise",0.)))
-	return (target-p.global_position-Vector3.UP*height).normalized()
+	var eye:=Seat.eye(p.yaw-p.rotation.y,p.pitch,smoothstep(0.,1.,row.get("rise",0.)))
+	return (target-p.to_global(eye)).normalized()
 
 static func tick(e,s: Dictionary,dt: float):
 	var t=float(s.ride_seconds)

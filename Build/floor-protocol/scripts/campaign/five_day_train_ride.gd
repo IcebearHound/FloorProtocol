@@ -2,6 +2,7 @@ extends RefCounted
 ## Passenger identity owns a saved seat; presentation uses the original train
 ## cushions and the one Day3 card, without adding first-person generic arms.
 const Handoff=preload("res://scripts/campaign/train_card_handoff.gd")
+const Seat=preload("res://scripts/campaign/train_seat_pose.gd")
 const Aisle=preload("res://scripts/campaign/train_aisle.gd")
 const Departure=preload("res://scripts/campaign/five_day_train_departure.gd")
 var aisle=Aisle.new()
@@ -26,16 +27,8 @@ func setup(evac):
 	_evac=weakref(evac); seats=[]; poses={}; offered=false
 	for mesh in e.train_frame.find_children("*","MeshInstance3D",true,false):
 		if not str(mesh.get_meta("source_node",mesh.name)).begins_with("seats"): continue
-		var cushion=cushion_surface(mesh,e.entry.y,e.c.ORIGIN)
-		if cushion.is_empty(): continue
-		# The long bench has a vertical handrail at its exact centre.
-		# Sit one place inwards on the same measured cushion. The short
-		# two-seat benches have end rails only.
-		var at: Vector3=cushion.point
-		if (mesh.global_transform*mesh.get_aabb()).size.x>3.:
-			at.x=move_toward(at.x,e.interior.get_center().x,.46)
-		var toward=e.interior.get_center()-at; toward.y=0
-		seats.append({"point":Vector3(at.x,e.entry.y,at.z),"yaw":atan2(-toward.x,-toward.z),"cushion":at,"source":str(mesh.get_meta("source_node",mesh.name))})
+		var seat=seat_for(mesh,e.entry.y,e.c.ORIGIN,e.interior.get_center())
+		if not seat.is_empty(): seats.append(seat)
 	seats.sort_custom(func(a,b): return a.source.naturalnocasecmp_to(b.source)<0)
 	aisle=Aisle.new()
 	aisle.fit(e)
@@ -43,6 +36,19 @@ func setup(evac):
 	medical_card=e.w.clinic.medical_card
 	card_label=medical_card.record_label
 	if is_instance_valid(card): card_home={"parent":card.get_parent(),"transform":card.transform}
+static func seat_for(mesh: MeshInstance3D,floor_y: float,origin: Vector3,center: Vector3) -> Dictionary:
+	var cushion:=cushion_surface(mesh,floor_y,origin)
+	if cushion.is_empty(): return {}
+	# Both rows run along X. Aim across the aisle at this berth, not
+	# diagonally down the entire carriage from each end of the train.
+	var at: Vector3=cushion.point
+	var yaw:=0. if at.z>center.z else PI
+	# Leave space beside the elbow for the handoff, clear of the long
+	# bench's central upright. Short benches have only end rails.
+	if (mesh.global_transform*mesh.get_aabb()).size.x>3.:
+		at.x=move_toward(at.x,center.x,.78)
+	return {"point":Vector3(at.x,floor_y,at.z),"yaw":yaw,"cushion":at,"source":str(mesh.get_meta("source_node",mesh.name))}
+
 static func cushion_surface(mesh: MeshInstance3D,floor_y: float,origin: Vector3) -> Dictionary:
 	# Measure real horizontal seat faces rather than inventing positions in
 	# the carriage aisle. Mesh winding may reverse under imported negative scale.
@@ -63,10 +69,14 @@ static func cushion_surface(mesh: MeshInstance3D,floor_y: float,origin: Vector3)
 			var plane=roundi(center.y*50)
 			if not planes.has(plane): planes[plane]={"area":0.0,"weighted":Vector3.ZERO}
 			planes[plane].area+=area; planes[plane].weighted+=center*area
+	# The folded underside has more area than the sitting surface.
+	# Take the upper broad panel, not the underside or narrow backrest lip.
+	var widest:=0.
+	for row in planes.values(): widest=maxf(widest,row.area)
 	var selected={}
 	for plane in planes:
 		var row=planes[plane]
-		if selected.is_empty() or row.area>selected.area+.005 or absf(row.area-selected.area)<=.005 and plane>selected.plane:
+		if row.area>=widest*.5 and (selected.is_empty() or plane>selected.plane):
 			selected={"area":row.area,"plane":plane,"point":row.weighted/row.area}
 	return selected
 static func allocate(saved: Dictionary,tokens: Array,capacity: int=8) -> Dictionary:
@@ -118,8 +128,10 @@ func pose(p) -> bool:
 	var rise:=smoothstep(0.,1.,row.get("rise",0.))
 	var yaw:=float(seats[index].yaw)
 	if not poses.has(p.peer_id):
-		poses[p.peer_id]={"avatar":p.avatar.transform,"camera":p.camera.transform if p.local else Transform3D.IDENTITY,"mask":p.collision_mask if p.collision_mask>0 else 9}
-		if p.local: p.yaw=row.get("yaw",yaw); p.pitch=-.12
+		poses[p.peer_id]={"avatar":p.avatar.transform,"camera":p.camera.transform if p.local else Transform3D.IDENTITY,"mask":p.collision_mask if p.collision_mask>0 else 9,"bench":null}
+		p.avatar.position=Vector3.ZERO
+		p.avatar.rotation=Vector3(0,PI,0)
+		if p.local: p.yaw=row.get("yaw",yaw); p.pitch=Seat.PITCH if rise<.5 else -.12
 		# The cut to the low eye is instantaneous. Do not blend a standing
 		# torso through that eye or measure the dressing on the walking arm.
 		if rise<.5 and is_instance_valid(p.equipment) and p.avatar.animation.has_animation("motion/seated"):
@@ -128,7 +140,18 @@ func pose(p) -> bool:
 	p.position=location(s,token,index); p.target_pos=p.position; p.last_safe=p.position
 	p.velocity=Vector3.ZERO; p.grounded=true; p.crouching=false; p.traversing=true; p.collision_mask=0
 	var facing: float=p.yaw if p.local else row.get("yaw",yaw)
-	p.rotation.y=lerp_angle(yaw,facing,rise)
+	p.rotation.y=lerp_angle(yaw,facing,smoothstep(.48,1.,rise))
+	var rec: Dictionary=poses[p.peer_id]
+	if is_instance_valid(p.equipment) and is_instance_valid(p.equipment.rig):
+		if not is_instance_valid(rec.bench) or rec.bench.eq!=p.equipment:
+			if is_instance_valid(rec.bench): rec.bench.detach()
+			rec.bench=Seat.new()
+			rec.bench.bind(p.equipment,seats[index].cushion.y-seats[index].point.y)
+		rec.bench.rise=rise
+		rec.bench.influence=1.-smoothstep(.68,1.,rise)
+		rec.bench.active=rise<1.
+		var ret: Dictionary=s.get("card_return",{})
+		rec.bench.receiving=ret.get("token","")==token and not ret.get("stowed",false)
 	p.avatar.moving=rise>=1. and row.get("pace",0.)>.12 and s.ride_seconds<Departure.DURATION and s.get("waiting",[]).is_empty()
 	var upright:=rise>(.76 if row.get("down",false) else .24)
 	p.avatar.locomotion="walk" if p.avatar.moving else "idle" if upright else "seated"
@@ -140,8 +163,7 @@ func pose(p) -> bool:
 		var turn:=wrapf(p.yaw-p.rotation.y,-PI,PI)
 		# Lean over the knees on a steep downward look instead of rotating
 		# the eye straight into the open collar. Neither wrist follows it.
-		var lean:=.14*smoothstep(.43,1.36,-p.pitch)
-		p.camera.position=Vector3.UP*lerpf(1.04,1.64,rise)+Basis(Vector3.UP,turn)*Vector3.FORWARD*lean
+		p.camera.position=Seat.eye(turn,p.pitch,rise)
 		p.camera.rotation=Vector3(p.pitch,turn,0)
 		p.arm_motion.conceal(); p.lamp.visible=false
 	return true
@@ -149,6 +171,7 @@ func release(p):
 	if not poses.has(p.peer_id): return
 	if is_instance_valid(handoff) and handoff.eq==p.equipment: end_handoff()
 	var old=poses[p.peer_id]; p.avatar.transform=old.avatar; p.avatar.locomotion="idle"
+	if is_instance_valid(old.bench): old.bench.detach()
 	p.traversing=false; p.collision_mask=old.mask; p.velocity=Vector3.ZERO; p.rotation.y=p.yaw
 	if p.local:
 		if is_instance_valid(seated_skin):
@@ -173,7 +196,7 @@ func receive(hurt,donor,seconds: float) -> void:
 	if is_instance_valid(handoff) and handoff.eq!=eq: end_handoff()
 	if not is_instance_valid(handoff):
 		# Rejoining can restore the journey before the character skin.
-		var lap: Transform3D=hurt.global_transform.translated_local(Vector3(.08,.63,-.31))
+		var lap: Transform3D=hurt.global_transform.translated_local(Handoff.REST+Handoff.CORNER)
 		card.global_transform=(hurt.global_transform*Handoff.offer(seconds)).interpolate_with(lap,smoothstep(3.12,5.,seconds))
 		if not is_instance_valid(eq) or not is_instance_valid(eq.rig) or not eq.palms.has("right"): return
 		handoff=Handoff.new()
@@ -206,13 +229,17 @@ func visuals():
 	if s.get("walkers",{}).has(ret.get("from","")): donor=null
 	if ret.get("from","")=="medic" and e.staff.size()>1:
 		donor=e.staff[1]
-		if medic_home.is_empty(): medic_home={"parent":donor.get_parent(),"transform":donor.transform}
+		if medic_home.is_empty(): medic_home={"parent":donor.get_parent(),"transform":donor.transform,"locomotion":donor.locomotion}
 		if donor.get_parent()!=e.train_frame: donor.reparent(e.train_frame,true)
 		# Stay by the original cushion, even on a walking player's reload.
 		var index:=slot(view,hurt.peer_id)
 		if index<0 or index>=seats.size(): return
 		var seat:=Transform3D(Basis(Vector3.UP,seats[index].yaw),point(index,s.ride_seconds))
-		donor.global_position=seat*Vector3(.65,0,-.48)
+		# Once the hand is withdrawn, step back along the aisle. Don't
+		# stand over the patient's shoes or block the later sight line.
+		var step:=smoothstep(5.15,6.35,s.ride_seconds)
+		donor.global_position=seat*Seat.MEDIC.lerp(Seat.STAND_CLEAR,step)
+		donor.locomotion="walk_back" if step>0. and step<1. else "idle"
 		var toward: Vector3=seat*Handoff.CATCH-donor.global_position
 		donor.global_rotation.y=atan2(toward.x,toward.z)
 	if ret.get("stowed",false):
@@ -235,6 +262,7 @@ func restore():
 		card.reparent(card_home.parent); card.transform=card_home.transform
 	if e and e.staff.size()>1 and is_instance_valid(e.staff[1]) and is_instance_valid(medic_home.get("parent")):
 		e.staff[1].reparent(medic_home.parent); e.staff[1].transform=medic_home.transform
+		e.staff[1].locomotion=medic_home.locomotion
 	seats=[]; poses={}; card=null; medical_card=null; card_label=null; card_home={}; medic_home={}; offered=false
 static func valid(s: Dictionary) -> bool:
 	if s.has("seats"):

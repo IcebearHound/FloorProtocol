@@ -67,6 +67,9 @@ func run():
 	var distant="distant".sha256_text()
 	check(Ride.nearest_donor({token:0,distant:1,other:2},token,[token,distant,other],[{"point":Vector3.ZERO},{"point":Vector3(4,0,0)},{"point":Vector3(.8,0,0)}])==other,"actual closest seated passenger returns patient card regardless of manifest order")
 	check(Ride.nearest_donor({token:0},token,[token],[{"point":Vector3.ZERO}])=="medic","solo patient receives original card from existing medic")
+	var palm={"palms":{"right":{"page_edges":[Vector2i(0,1)]}}}
+	var slope=PackedVector3Array([Vector3(-.04,.04,0),Vector3(-.04,.02,-.106)])
+	check(is_equal_approx(Ride.Handoff.Page.support(palm,slope,Ride.Handoff.CORNER),.03),"paper meets the edge halfway between cuff and finger, not the lower endpoint")
 	var packed=load("res://huaiyin_v6/map/prefabs/metro_connected.tscn") as PackedScene
 	var scene=packed.get_state(); var measured=[]
 	var source=Transform3D(Basis(Vector3.UP,-PI/2),Vector3(17.873428,-11.47328,79.89))
@@ -74,30 +77,45 @@ func run():
 	var relocation=Transform3D(rotation,Vector3(-11,-.16,-60.9)-rotation*Vector3(77.78607,-.15999985,63.71))
 	# Match the existing metro connection and v8 native train relocation.
 	var frame=Node3D.new(); root.add_child(frame)
+	var center:=Vector3.ZERO
+	var benches=[]
 	for i in scene.get_node_count():
 		var name=str(scene.get_node_name(i))
-		if not name.begins_with("seats"): continue
+		if not name.begins_with("seats") and name!="subway_car": continue
 		var mesh=MeshInstance3D.new(); frame.add_child(mesh)
+		mesh.name=name
 		var transform=Transform3D.IDENTITY
 		for j in scene.get_node_property_count(i):
 			var key=str(scene.get_node_property_name(i,j)); var value=scene.get_node_property_value(i,j)
 			if key=="mesh": mesh.mesh=value
 			if key=="transform": transform=value
 		mesh.transform=relocation*source*transform; mesh.position+=Vector3(-5.7977-17,0,4.0958)
-		var cushion=Ride.cushion_surface(mesh,-10.00145,Vector3.ZERO)
-		print("SOURCE_CUSHION ",name," ",cushion)
-		check(not cushion.is_empty(),"actual native cushion measured: "+name)
-		if not cushion.is_empty(): measured.append(cushion.point)
+		if name=="subway_car": center=(mesh.transform*mesh.get_aabb()).get_center()
+		else: benches.append(mesh)
+	for mesh in benches:
+		var seat=Ride.seat_for(mesh,-10.00145,Vector3.ZERO,center)
+		print("SOURCE_CUSHION ",mesh.name," ",seat)
+		check(not seat.is_empty(),"actual native cushion measured: "+str(mesh.name))
+		if seat.is_empty(): continue
+		var front:=Vector3.FORWARD.rotated(Vector3.UP,seat.yaw)
+		check(absf(front.x)<.001 and (center.z-seat.point.z)*front.z>1.,"hips point directly across the aisle: "+seat.source)
+		check(absf(seat.cushion.y-seat.point.y-.443)<.008,"upper upholstery, not the lower shell: "+seat.source)
+		if (mesh.transform*mesh.get_aabb()).size.x>3.:
+			check(absf(seat.point.x-(mesh.transform*mesh.get_aabb()).get_center().x)>.7,"elbow and card clear the divider: "+seat.source)
+		measured.append(seat)
 	check(measured.size()==8,"all eight actual native seats have usable horizontal cushions")
 	for i in measured.size():
-		check(measured.all(func(point):return point==measured[i] or point.distance_to(measured[i])>.65),"actual seat spacing clears passenger body: "+str(i))
+		check(measured.all(func(seat):return seat==measured[i] or seat.point.distance_to(measured[i].point)>.65),"actual seat spacing clears passenger body: "+str(i))
 	var evacuation=Evacuation.new(); root.add_child(evacuation.train_frame)
 	var ride=Ride.new(); ride._evac=weakref(evacuation)
-	for point in measured: ride.seats.append({"point":Vector3(point.x,-10.00145,point.z),"yaw":0.0})
+	ride.seats=measured
 	var original=Passenger.new(); root.add_child(original); evacuation.c.game.players[1]=original; evacuation.c.member_tokens[1]=token
 	var s={"boarded":true,"arrived":false,"ride_seconds":2.5,"seats":{token:0},"medical":{"token":token,"time":60,"part":"前臂","used":["密封敷料"]},"card_return":{"token":token,"from":"medic","returned":false}}
 	evacuation.c.public={"stage":"home","five_day":{"event":"E-02","injury":{"token":token},"world":{"evacuation":s}}}
-	check(ride.pose(original) and original.avatar.locomotion=="seated" and original.position==ride.point(0,2.5) and is_equal_approx(original.camera.position.y,1.04),"normal boarded pose sits on measured cushion with original low camera")
+	check(ride.pose(original) and original.avatar.locomotion=="seated" and original.position==ride.point(0,2.5) and is_equal_approx(original.camera.position.y,Ride.Seat.EYE),"normal boarded pose sits on measured cushion at seated eye height")
+	var facing=original.basis
+	original.yaw+=1.32; original.pitch=-1.4; ride.pose(original)
+	check(original.basis.is_equal_approx(facing) and original.camera.position.y>1.18 and original.camera.position.z<-.05,"looking down and aside cannot rotate the hips or sink the lens into the shirt")
 	s.ride_seconds=10.0; ride.pose(original)
 	check(original.position==ride.point(0,10) and original.collision_mask==0,"seated original moves with current carriage instead of standing at entry")
 	var replacement=Passenger.new(); replacement.peer_id=42; root.add_child(replacement)

@@ -4,9 +4,13 @@ extends SkeletonModifier3D
 ## independently. Time comes from the saved journey, including after rejoin.
 const Form=preload("res://scripts/campaign/five_day_medical_card.gd")
 const Wound=preload("res://scripts/campaign/five_day_wound_visuals.gd")
-const REST=Vector3(.174,.592,-.253)
-const CATCH=Vector3(.286,.798,-.397)
-const READ=Vector3(.158,.771,-.357)
+const Seat=preload("res://scripts/campaign/train_seat_pose.gd")
+const REST=Vector3(.213,.718,-.192)
+const CATCH=Vector3(.274,.89,-.351)
+const READ=Vector3(.198,.891,-.323)
+# Keep the near edge 53 mm beyond the wrist, over the palm rather than
+# across the sleeve. The right corner stays inside the finger fan.
+const CORNER=Vector3(-.134,.03,-.148)
 const CONTACT=3.92
 const RELEASE=4.28
 var eq
@@ -16,6 +20,7 @@ var wrap=Wound.new()
 var seconds:=0.
 var giver: Giver
 var thumb:=PackedInt32Array()
+var seam:=Vector3.ZERO
 
 # The riding skin normally stops below the collarbones. Include the whole
 # shirt and both shoulder binds; only the head/neck stay out of the lens.
@@ -30,12 +35,35 @@ class SeatedBody extends "res://scripts/campaign/ride_body.gd":
 # Place the underside against the highest real pad in the paper footprint,
 # not the wrist origin or a fingertip outside the page.
 class Page:
-	static func on_palm(solver,heel: Vector3,axes: Basis,center: Vector3) -> Transform3D:
+	const Palm=preload("res://scripts/campaign/ward_push.gd")
+
+	static func support(solver,points: PackedVector3Array,center: Vector3) -> float:
 		var half:=Form.SIZE*.5
 		var top: float=-INF
-		for point: Vector3 in solver.palm_points("right",axes):
+		for point in points:
 			if absf(point.x-center.x)<=half.x and absf(point.z-center.z)<=half.y:
 				top=maxf(top,point.y)
+		# The trim can cross a long facet between the wrist and a knuckle.
+		# Cache topology, not the position of an animated hand.
+		var skin: Dictionary=solver.palms.right
+		if not skin.has("page_edges"): skin.page_edges=Palm.edges(skin)
+		for pair: Vector2i in skin.page_edges:
+			var a:=points[pair.x]-center
+			var b:=points[pair.y]-center
+			if maxf(a.y,b.y)+center.y<=top: continue
+			for edge in [-1.,1.]:
+				var x: float=edge*half.x
+				var z: float=edge*half.y
+				if (a.x<x)!=(b.x<x):
+					var cut:=a.lerp(b,(x-a.x)/(b.x-a.x))
+					if absf(cut.z)<=half.y: top=maxf(top,cut.y+center.y)
+				if (a.z<z)!=(b.z<z):
+					var cut:=a.lerp(b,(z-a.z)/(b.z-a.z))
+					if absf(cut.x)<=half.x: top=maxf(top,cut.y+center.y)
+		return top
+
+	static func on_palm(solver,heel: Vector3,axes: Basis,center: Vector3) -> Transform3D:
+		var top:=support(solver,solver.palm_points("right",axes),center)
 		if is_finite(top): center.y=top+.002
 		return Transform3D(axes,heel+axes*center)
 
@@ -60,8 +88,8 @@ class Giver extends "res://scripts/campaign/clinic_hands.gd":
 		var at:=page*corner
 		if seated:
 			# Across a wide aisle, extend only as far as the real arm allows.
-			at=actor.to_global(Vector3(-.15,.695,.242)).lerp(at,reaching)
-		var back:=actor.to_global(Vector3(-.19,.602,.214) if seated else Vector3(-.25,.91,.095))
+			at=actor.to_global(Vector3(-.17,.749,.242)).lerp(at,reaching)
+		var back:=actor.to_global(Vector3(-.19,.715,.214) if seated else Vector3(-.25,.91,.095))
 		at=at.lerp(back,letting_go)+page.basis*Vector3(.063,-.052,-.043)*sin(PI*letting_go)
 		var fingers: Vector3=page.basis*Vector3(-.76,0.,.65).normalized()
 		cradle("right",at,fingers,page.basis.y)
@@ -112,7 +140,7 @@ func release_giver() -> void:
 func sync(t: float,donor) -> void:
 	seconds=t
 	var p=eq.player
-	mount.global_transform=p.global_transform.translated_local(Vector3.UP*1.04)
+	mount.global_transform=p.global_transform.translated_local(Vector3.UP*Seat.EYE)
 	if is_instance_valid(wrap.patient_arm):
 		wrap.view_light.light_energy=.08+.17*raised(t)
 	var peer:=donor is CharacterBody3D
@@ -134,7 +162,7 @@ func sync(t: float,donor) -> void:
 
 static func offer(t: float) -> Transform3D:
 	var reach:=smoothstep(1.52,3.52,t)
-	var at:=Vector3(.441,1.031,-.608).lerp(Vector3(.181,.838,-.455),reach)
+	var at:=Vector3(.441,1.075,-.608).lerp(CATCH+Basis(Vector3.RIGHT,.19)*CORNER,reach)
 	at.y+=.044*sin(PI*reach)
 	return Transform3D(Basis(Vector3.RIGHT,lerpf(.07,.19,reach)),at)
 
@@ -167,8 +195,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var study:=smoothstep(RELEASE,5.84,seconds)*(1.-smoothstep(9.42,11.18,seconds))
 	var pitch:=.065+.125*raised(seconds)+.43*study
 	var page:=seat.basis*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.FORWARD,.044*study)
-	var palm:=seat.basis*Basis(Vector3.RIGHT,pitch*.63)
-	var fingers: Vector3=palm*Vector3(-.67,0.,-.74).normalized()
+	var palm:=page*Basis(Vector3.RIGHT,-.045)
+	var fingers: Vector3=palm*Vector3(-.5,0.,-.866).normalized()
 	var anatomy: Dictionary=eq.palms.right
 	var current: Vector3=eq.world_pose(chain.hand).basis.orthonormalized()*anatomy.frame.x
 	var roll:=current.slide(axis).signed_angle_to(palm.y.slide(axis),axis)
@@ -182,7 +210,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var curl: float=[0.,.087,.18,.105][finger[1]]*(1.-.65*raised(seconds))
 		eq.orient(finger[0],Basis(-palm.y.cross(fingers),curl)*eq.world_pose(finger[0]).basis.orthonormalized())
 	dress(elbow,heel)
-	var supported:=Page.on_palm(eq,heel,page,Vector3(-.105,.03,-.055))
+	var supported:=Page.on_palm(eq,heel,page,CORNER)
 	var across:=is_instance_valid(giver) and giver.seated
 	var pass_amount:=smoothstep(2.26 if across else 3.12,CONTACT,seconds)
 	if pass_amount>=1.:
@@ -191,12 +219,22 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var source: Transform3D=seat*(giver.presented if is_instance_valid(giver) else offer(seconds))
 		var sheet:=source.interpolate_with(supported,pass_amount)
 		sheet.origin.y+=(.048 if across else .008)*sin(PI*pass_amount)
+		# While both hands are under the paper its interpolated plane can
+		# still dip through an approaching fingertip before full contact.
+		if seconds>=1.84:
+			var offset:=sheet.basis.inverse()*(sheet.origin-heel)
+			var top:=Page.support(eq,eq.palm_points("right",sheet.basis),offset)
+			if top+.002>offset.y: sheet.origin+=sheet.basis.y*(top+.002-offset.y)
 		paper.global_transform=sheet
 
 func dress(elbow: Vector3,heel: Vector3) -> void:
 	var axis:=elbow.direction_to(heel)
 	var center:=elbow.lerp(heel,.52)
-	var out: Vector3=(mount.global_position-center).slide(axis).normalized()
+	# The original fitted cloth turns with the forearm, not the lens.
+	var joint: Basis=eq.world_pose(eq.chains.right.forearm).basis
+	if seam.is_zero_approx():
+		seam=joint.inverse()*(mount.global_position-center).slide(axis).normalized()
+	var out: Vector3=(joint*seam).slide(axis).normalized()
 	var pose:=Transform3D(Basis(axis.cross(out),axis,out),center)
 	# Sample at the same root height as this frame's seated animation.
 	var fitting: bool=not wrap.meshes.is_empty()

@@ -60,12 +60,12 @@ class Probe extends RefCounted:
 			cushion.mesh=part.mesh
 			cushion.transform=pose
 			support.add_child(cushion)
-			var p=ride.cushion_surface(cushion,0.,Vector3.ZERO).point
-			if (pose*part.mesh.get_aabb()).size.x>3.: p.x=move_toward(p.x,0.,.46)
-			p.y=0.
-			var toward=Basis(Vector3.UP,atan2(p.x,p.z))
-			riders.append({"source":key,"eye":p+Vector3.UP*1.04,"look":toward*Basis(Vector3.RIGHT,-.12)})
-			for offset in [Vector3.ZERO,Vector3(.85,0,-.35)]:
+			var seat=ride.seat_for(cushion,0.,Vector3.ZERO,Vector3.ZERO)
+			var p: Vector3=seat.point
+			var toward=Basis(Vector3.UP,seat.yaw)
+			var pitch: float=ride.Seat.PITCH
+			riders.append({"source":key,"eye":p+toward*ride.Seat.eye(0.,pitch,0.),"look":toward*Basis(Vector3.RIGHT,pitch)})
+			for offset in [Vector3.ZERO,ride.Seat.MEDIC,ride.Seat.STAND_CLEAR]:
 				reserved.append(AABB(p+toward*offset-Vector3(.34,0,.34),Vector3(.68,1.85,.68)))
 			reserved.append(AABB(p+toward*Vector3(.13,.77,-.37)-Vector3(.23,.18,.23),Vector3(.46,.36,.46)))
 		riders.sort_custom(func(a,b): return a.source.naturalnocasecmp_to(b.source)<0)
