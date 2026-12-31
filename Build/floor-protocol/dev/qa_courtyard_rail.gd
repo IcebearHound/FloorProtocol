@@ -10,6 +10,25 @@ func stand(at: Vector3,direction: Vector3):
 	p.yaw=atan2(-direction.x,-direction.z); p.face_yaw(p.yaw); p.pitch=-.16
 	await step(9)
 
+func check_gate_joints(bodies: Array):
+	check(c.compound_gates.gates.size()==4,"four moving entrances")
+	for gate in c.compound_gates.gates.values():
+		check(absf(gate.middle)<.001,str(gate.node.name)+" closes on the centreline")
+		for leaf in gate.leaves:
+			var post=gate.node.get_node("GateSwitchLeft" if leaf.sign>0 else "GateSwitchRight")
+			# Check the shaft, not the wider button covers or trigger volume.
+			var edge=-leaf.sign*preload("res://scripts/campaign/street_fittings.gd").GATE_POST_WIDTH*.5
+			var seam=post.to_global(Vector3(edge,0,0))
+			var gap=INF
+			for body in bodies:
+				var shape=body.get_child(0)
+				var at=shape.to_local(seam)
+				if absf(at.z)<.001: gap=minf(gap,absf(absf(at.x)-shape.shape.size.x*.5))
+			var label=str(gate.node.name)+"/"+str(post.name)
+			check(gap<.001 and absf(post.position.x-leaf.anchor)<.001,label+" shaft meets the terminal wall box")
+			var outer=leaf.body.position.x-leaf.sign*leaf.collider.shape.size.x*.5
+			check(leaf.sign*(post.position.x+edge-outer)>=0.,label+" barrier reaches the wall")
+
 func route():
 	game.set_process(true); game.pointer.engaged=true
 	c.close_panel(); c.actions.finish(true); game.ui_block=false; c.paused=false
@@ -18,6 +37,10 @@ func route():
 	check(bodies.size()==127 and ring.get_meta("rail_bays",0)==bodies.size(),"all 127 original bays replaced")
 	check(bodies.all(func(b): return b.get_meta("vault_fence",false) and b.get_child(0).shape is BoxShape3D and b.global_basis.is_conformal()),"upright, simple colliders on every bay")
 	check(ring.find_children("*","MultiMeshInstance3D",true,false).size()==16,"four batched finishes per wall")
+	check_gate_joints(bodies)
+	if "--photos" in OS.get_cmdline_user_args():
+		await stand(Vector3(-5.25,.17,48.6),Vector3(-.18,0,1).normalized())
+		await photo("south-west-joint")
 	await stand(Vector3(6,.17,54),Vector3(.8,0,-.6))
 	await photo("promenade")
 	for sample in [[Vector3(9.95,.17,50.35),Vector3.BACK],[Vector3(34.17,.17,15.),Vector3.RIGHT],[Vector3(-54.18,.17,15),Vector3.LEFT],[Vector3(1,.17,-46.58),Vector3.FORWARD]]:

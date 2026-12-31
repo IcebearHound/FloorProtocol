@@ -1,8 +1,10 @@
 extends "res://scripts/campaign/residential_mesh.gd"
-## The original surveyed bays already stop at the four moving gates. Render
-## one batch of each casting per wall; keep one cheap, continuous box per bay.
+## The two lantern piers on each wall define the opening for the moving gate.
+## Render one batch of each casting per wall; keep one continuous box per bay.
 const PITCH=2.695675
 const CREST=1.85
+const PIER_CORE=.285
+const ENTRANCES={"WALL_1":"G-N","WALL_2":"G-E","WALL_3":"G-S","WALL_4":"G-W"}
 const STONE=5
 const LAMP=6
 const SLATE=Color("646960")
@@ -61,11 +63,23 @@ static func install(map: Node3D):
 			body.transform=Transform3D.IDENTITY
 			var shape=body.get_child(0)
 			var block=BoxShape3D.new()
-			block.size=Vector3(length,CREST,.26)
+			# At the opening the stone continues past the last iron panel.
+			var start_cap=PIER_CORE*.5 if run_start else 0.
+			var end_cap=PIER_CORE*.5 if run_end else 0.
+			block.size=Vector3(length+start_cap+end_cap,CREST,.26)
 			shape.shape=block
-			shape.transform=Transform3D(Basis.IDENTITY,Vector3.UP*CREST*.5)
+			shape.transform=Transform3D(Basis.IDENTITY,Vector3((end_cap-start_cap)*.5,CREST*.5,0))
 			body.set_meta("vault_fence",true)
 			n+=1
+		# Wall runs wind clockwise; the gate's local X can run either way.
+		# Use the same transforms as the castings, even without a renderer.
+		if lights.size()==2 and str(wall.name) in ENTRANCES:
+			var gate=map.get_node_or_null("CompoundGates/"+ENTRANCES[str(wall.name)]) as Node3D
+			if gate:
+				var local=gate.global_transform.affine_inverse()*wall.global_transform
+				var a=(local*lights[0].origin).x
+				var b=(local*lights[1].origin).x
+				gate.set_meta("rail_faces",Vector2(minf(a,b)+PIER_CORE*.5,maxf(a,b)-PIER_CORE*.5))
 		batch(wall,"Ironwork",railing,panels)
 		batch(wall,"DressedPiers",post,piers)
 		batch(wall,"Sophora",seal,badges,42.)
@@ -144,7 +158,7 @@ func panel():
 func pier():
 	box(Vector3(0,.345,0),Vector3(.342,.69,.343),SLATE,STONE)
 	box(Vector3(0,.671,0),Vector3(.371,.072,.371),LIME,STONE)
-	box(Vector3(0,1.292,0),Vector3(.285,1.21,.285),SLATE,STONE)
+	box(Vector3(0,1.292,0),Vector3(PIER_CORE,1.21,PIER_CORE),SLATE,STONE)
 	for i in 6:
 		box(Vector3(0,.805+i*.19,0),Vector3(.31,.181,.306),Color("c6b59e") if i%2 else Color("d6c9b1"),STONE)
 	box(Vector3(0,1.844,0),Vector3(.325,.06,.326),SLATE,STONE)

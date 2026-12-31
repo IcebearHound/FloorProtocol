@@ -3,6 +3,7 @@ extends RefCounted
 const TRAVEL_SECONDS=6.0
 const HOLD_SECONDS=8.0
 const CELLS=12
+const Fittings=preload("res://scripts/campaign/street_fittings.gd")
 var c
 var map_id=0
 var gates={}
@@ -15,6 +16,8 @@ func setup(chapter):
 	gates.clear(); pressed.clear(); map_id=c.map.get_instance_id()
 	var root=c.map.get_node_or_null("CompoundGates")
 	if not root: return
+	# Staged activation builds the gates before the street render pass.
+	preload("res://scripts/campaign/courtyard_rail.gd").install(c.map)
 	for gate in root.get_children():
 		if str(gate.name) in ["G-N","G-S","G-E","G-W"]: build(gate)
 
@@ -31,13 +34,22 @@ func build(gate: Node3D):
 		gate.rotation.y=PI/2
 		for child in poses: child.global_transform=poses[child]
 	var key="compound_"+str(gate.name)
-	var bounds=AABB(); var first=true
-	for mesh in gate.find_children("*","MeshInstance3D",true,false):
-		var box=(gate.global_transform.affine_inverse()*mesh.global_transform)*mesh.get_aabb()
-		bounds=box if first else bounds.merge(box); first=false
-		mesh.hide()
+	# Fit the post shafts against the masonry, not the old folded models.
+	# The packaged south gate still has an editor offset on its left mesh.
+	var faces: Vector2=gate.get_meta("rail_faces",Vector2.ZERO)
+	var left=faces.x+Fittings.GATE_POST_WIDTH*.5
+	var right=faces.y-Fittings.GATE_POST_WIDTH*.5
+	var meshes=gate.find_children("*","MeshInstance3D",true,false)
+	if faces==Vector2.ZERO:
+		# Compact layouts without stone piers still use their source posts.
+		var bounds=AABB(); var first=true
+		for mesh in meshes:
+			var box=(gate.global_transform.affine_inverse()*mesh.global_transform)*mesh.get_aabb()
+			bounds=box if first else bounds.merge(box); first=false
+		left=bounds.position.x; right=bounds.end.x
+	for mesh in meshes: mesh.hide()
 	for shape in gate.find_children("*","CollisionShape3D",true,false): shape.disabled=true
-	var left=bounds.position.x; var right=bounds.end.x; var middle=(left+right)*.5
+	var middle=(left+right)*.5
 	var row={"node":gate,"leaves":[],"left":left,"right":right,"middle":middle}
 	for side in [-1,1]:
 		var anchor=left if side<0 else right
@@ -56,7 +68,7 @@ func build(gate: Node3D):
 		var area=Area3D.new(); area.name="GateSwitchLeft" if side<0 else "GateSwitchRight"; area.collision_layer=4; area.collision_mask=0; area.position=Vector3(anchor,1,0)
 		area.set_meta("campaign_target",key); area.set_meta("title","小区折叠门 · 缓慢开关"); gate.add_child(area)
 		var trigger=CollisionShape3D.new(); trigger.shape=BoxShape3D.new(); trigger.shape.size=Vector3(.65,1.7,1.3); area.add_child(trigger)
-		preload("res://scripts/campaign/street_fittings.gd").gate(area,head)
+		Fittings.gate(area,head)
 		preload("res://scripts/campaign/scene_wayfinding.gd").gate(area,str(gate.name),side)
 		# A broad interaction area covers both faces; keep the nearer switch selectable.
 		if side<0: c.targets[key]=area

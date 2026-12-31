@@ -215,7 +215,6 @@ func perimeter(parent: Node3D) -> void:
 		g.rotation.y = PI/2 if id in ["W","E"] else 0.0
 		b.place("gate_left",g,"LeftRetractableGate",Vector3(-4.04,0,0))
 		b.place("gate_right",g,"RightRetractableGate",Vector3(4.04,0,0))
-		if id=="S": preserve(g.get_node("LeftRetractableGate"),"CompoundGates/G-S/LeftRetractableGate")
 		g.set_meta("clear_opening_m",4.28)
 
 func house_branches() -> void:

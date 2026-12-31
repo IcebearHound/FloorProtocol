@@ -5,6 +5,7 @@ const Mailroom=preload("res://scripts/campaign/dispatch_fittings.gd")
 const Depot=preload("res://scripts/campaign/parcel_depot.gd")
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 const PICKUP_BOARD=Vector3(0,1.247,-.916)
+const GATE_POST_WIDTH=.173
 
 # These locations use authored coordinates. The laundry, fuel kiosk and
 # dispatch offset still need the live building or its moving parts.
@@ -385,7 +386,7 @@ static func bus(stop: Node3D):
 
 static func gate(gate_switch: Node3D,head: Node3D):
 	var post=new()
-	post.box(Vector3(0,-.211,0),Vector3(.173,1.55,.405),NAVY)
+	post.box(Vector3(0,-.211,0),Vector3(GATE_POST_WIDTH,1.55,.405),NAVY)
 	for side in [-1,1]:
 		post.box(Vector3(0,.14,.216*side),Vector3(.22,.391,.091),ENAMEL)
 		post.box(Vector3(0,.141,.269*side),Vector3(.176,.324,.029),IVORY)
@@ -393,7 +394,7 @@ static func gate(gate_switch: Node3D,head: Node3D):
 			var at=Vector3(0,.217-.151*j,.286*side)
 			post.rod(at,at+Vector3.BACK*.016*side,.062,RUBBER,PAINT,14)
 			post.rod(at+Vector3.BACK*.016*side,at+Vector3.BACK*.034*side,.046,CLAY if j else JADE,GLAZE,14)
-	post.mount(gate_switch,"GateButtons")
+	Street.mount(post,gate_switch,"GateButtons")
 	var drive=MeshInstance3D.new()
 	drive.name="GateDrive"
 	drive.mesh=preload("res://assets/after_hours/winch/carriage.res")
