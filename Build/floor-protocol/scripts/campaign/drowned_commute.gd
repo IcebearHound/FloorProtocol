@@ -1,17 +1,14 @@
 extends "res://scripts/campaign/guest_stage.gd"
-## Both sides of the real canal turn into platforms. The next stop is
-## wherever the people on the boards put their feet together.
+## The tiled passage itself remembers the train. Only the reaching hands
+## ever come out of the wall. Nothing here certifies a crossing.
 const Passing=preload("res://shaders/drowned_commute.gdshader")
 const Press=preload("res://shaders/pressing_in.gdshader")
 const Mist=preload("res://assets/fieldwork/carriage_condensation.png")
 const Cast=preload("res://scripts/campaign/visitor_cast.gd")
-const Sash=preload("res://scripts/campaign/submerged_sash.gd")
-const RIM=1.134
 const RUN=3.64
 const BRAKE=1.62
 var faces=[]
-var bars=[]
-var leaves=[]
+var walls=[]
 var water: ShaderMaterial
 var wrists=[]
 var spots=[]
@@ -75,11 +72,11 @@ func tick(w,_dt: float):
 	# No movement, treatment or grip input is intercepted by this event.
 	for p in board:
 		for side in [-1,1]:
-			var mark=at+Vector3(shared.center,1.33,side*RIM)
+			var mark=at+Vector3(shared.center,1.33,side*(w.evacuation.route.half_width-.025))
 			if not sees(c,p,mark,3.46,.83): continue
 			shared.side=side
 			shared.tap=now
-			remember(w,"tram","浅水桥 · 临时停靠","脚下一共十块木板。我们停住的地方变成了车站，门开在"+("扶手左边" if side>0 else "扶手右边")+"。车里的人没有下来，伸出手摸着同一根栏杆。")
+			remember(w,"tram","浅水桥 · 临时停靠","脚下一共十块木板。脚步一停，"+("左墙" if side>0 else "右墙")+"的砖缝里就开了一扇车门。车里的人没有下来，伸出手摸着同一根栏杆。")
 			return
 
 func guide(c,s: Dictionary) -> Array:
@@ -88,18 +85,27 @@ func guide(c,s: Dictionary) -> Array:
 	if s.stop<0.: return []
 	var t=c.public.five_day.event_seconds-s.stop
 	if t<.47 or t>6.31: return []
-	return ["临时停靠","两边的水都停了。","看一侧的车门，或直接过桥"]
+	return ["临时停靠","砖缝后面有人。","想看车门就往侧面看，桥心的灯变白再走"]
 
 # The route owns the puddle. Give its existing material a reflection for
 # exactly as long as the stage is visible, even if the party walks away.
 func release_water():
 	if water: water.set_shader_parameter("passing",Vector4.ZERO)
 
-func conceal():
-	if not is_visible_in_tree(): release_water()
+func sync_walls():
+	var showing=is_visible_in_tree()
+	if not showing: release_water()
+	for row in walls:
+		if not is_instance_valid(row.mesh): continue
+		if showing:
+			row.mesh.material_overlay=row.paint
+		elif row.mesh.material_overlay==row.paint:
+			row.mesh.material_overlay=row.previous
 
 func retire():
-	release_water()
+	hide()
+	sync_walls()
+	walls.clear()
 	water=null
 
 # A single car repeats every seven metres. Seven copies per bust alternate
@@ -133,46 +139,35 @@ func front_row(wall: Node3D,parts: Dictionary,side: int) -> ShaderMaterial:
 func mount(w):
 	position=w.evacuation.bridge
 	water=w.evacuation.route.water_surface
-	visibility_changed.connect(conceal)
 	var lamp=Fit.new()
-	var beam=Sash.framework()
-	var sign_box=Sash.lantern()
-	var moulding=Sash.blade()
-	var glazing=QuadMesh.new()
-	glazing.size=Vector2(6.02,2.31)
+	var width=w.evacuation.route.half_width
+	var gallery=w.c.map.get_node("Underground/CompactV8Passages/metro-service_1" if w.evacuation.Space.active(w.c) else "Underground/MetroLayoutStudy/ServiceGallery")
 	var parts=Cast.reflections()
 	for j in 2:
 		var side=2*j-1
-		var wall=branch(self,Vector3(0.,0.,side*RIM))
+		var wall=branch(self,Vector3(0.,0.,side*width))
 		if side>0: wall.rotation.y=PI
-		var quad=MeshInstance3D.new()
-		quad.mesh=glazing
-		quad.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		quad.material_override=ShaderMaterial.new()
-		quad.material_override.shader=Passing
-		quad.material_override.set_shader_parameter("moisture",Mist)
-		quad.material_override.set_shader_parameter("oxidation",preload("res://assets/fieldwork/old_zinc.png"))
-		quad.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
-		quad.set_meta("optical_only",true)
-		wall.add_child(quad)
-		quad.position.y=1.155
-		faces.append([quad.material_override,front_row(wall,parts,side)])
-		var sill=branch(wall,Vector3.ZERO)
-		bars.append(sill)
-		Sash.fit(sill,beam,"Soffit")
-		for direction in [-1,1]:
-			var strip=Sash.fit(wall,moulding,"LeadingEdge")
-			strip.scale.x=direction
-			leaves.append(strip)
-		var fixture=branch(wall,Vector3.ZERO)
-		Sash.fit(fixture,sign_box,"RunningBoard")
-		var ink=lamp.print_on(fixture,Vector3(0.,0.,.051),"101    仅供下车",.087,Color("ffbd72"))
-		ink.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ink.shaded=false
-		var lamp_base=lamp.light(wall,Vector3(0.,1.28,.42),Color("ff8e43") if j else Color("5ca497"),.0,2.04)
+		var paint=ShaderMaterial.new()
+		paint.shader=Passing
+		paint.set_shader_parameter("moisture",Mist)
+		paint.set_shader_parameter("oxidation",preload("res://assets/fieldwork/old_zinc.png"))
+		paint.set_shader_parameter("wall_origin",wall.global_position)
+		# Include authored cuts and renamed/prepared walls. Pick by the actual
+		# face, not the generated name, and never draw a second wall or frame.
+		for part in gallery.get_children():
+			if not part is MeshInstance3D or not part.mesh: continue
+			var bounds=wall.global_transform.affine_inverse()*part.global_transform*part.get_aabb()
+			if bounds.size.z>.23 or bounds.size.y<2. or absf(bounds.end.z)>.025: continue
+			if bounds.end.x< -4.4 or bounds.position.x>4.4: continue
+			walls.append({"mesh":part,"paint":paint,"previous":part.material_overlay})
+		faces.append([paint,front_row(wall,parts,side)])
+		for material in faces[j]:
+			material.set_shader_parameter("inward",float(-side))
+			material.set_shader_parameter("tile_origin",Vector2(position.x-11.485,position.y+10.07639))
+		var lamp_base=lamp.light(wall,Vector3(0.,1.28,.42),Color("ff9c52") if j else Color("749ed6"),.0,2.04)
 		lamp_base.shadow_enabled=false
 		lamp_base.light_cull_mask=1
-		spots.append([fixture,lamp_base])
+		spots.append(lamp_base)
 		for i in 4:
 			var arm=Hand.new()
 			wall.add_child(arm)
@@ -187,9 +182,11 @@ func mount(w):
 			Cast.pose(cloth,0.,0.,.233,.64)
 			wrists.append(arm)
 	lamp.free()
+	visibility_changed.connect(sync_walls)
+	sync_walls()
 
 # Cubic brake spends its velocity before the alignment point. At the stop
-# a numbered seam, not a window, stands opposite the resident.
+# a door seam, not a window, stands opposite the resident.
 static func scroll(s,elapsed: float,base: float,center: float) -> float:
 	if s.stop<0.: return fposmod(base,7.)
 	var roll=RUN*(s.stop-s.at)
@@ -219,20 +216,7 @@ func sample(w,s: Dictionary,_dt: float):
 		for material in faces[j]:
 			material.set_shader_parameter("carriage",Vector4(t,across,open,still_here))
 			material.set_shader_parameter("aperture",Vector3(ramp,offset,flash))
-		bars[j].scale.y=maxf(.002,ramp)
-		var reveal=smoothstep(.67,.987,still_here)
-		for k in 2:
-			var strip=leaves[j*2+k]
-			strip.visible=reveal>.014
-			if strip.visible:
-				var sign_x=k*2-1
-				strip.position=Vector3(offset+sign_x*open*.476,1.166,.003)
-				strip.scale=Vector3(sign_x*reveal,1.,reveal)
-		var plate=spots[j][0]
-		plate.visible=still_here>.25
-		plate.position=Vector3(offset,1.993+.137*still_here,.125)
-		plate.scale.y=maxf(.001,still_here)
-		var lamp=spots[j][1]
+		var lamp=spots[j]
 		lamp.position.x=clampf(across,-2.86,2.86)
 		lamp.light_energy=ramp*(.44+.079*flash+.32*open)
 		for i in 4:
@@ -243,7 +227,7 @@ func sample(w,s: Dictionary,_dt: float):
 			var position_x=offset+(i-1.5)*.19
 			var y=[1.52,1.076,.964,1.254][i]
 			var reach=1.-smoothstep(6.29,6.94,stop)
-			arm.position=Vector3(position_x,y+.026*sin(time*5.+i),-.39+rise*(.58+.12*reach))
+			arm.position=Vector3(position_x,y+.026*sin(time*5.+i),-.39+rise*(w.evacuation.route.half_width-.55+.12*reach))
 			arm.rotation=Vector3(1.71+.28*rise+.095*sin(i+time*2.13),.12*(i-1.5),.47*sin(i*11.1))
 			arm.reach(time+.57*i,.09+.61*rise+.08*sin(time*3.+i),.91,.25 if i!=0 else 1.)
 	if water: water.set_shader_parameter("passing",passing)

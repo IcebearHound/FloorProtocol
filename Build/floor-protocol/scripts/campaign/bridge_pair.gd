@@ -1,5 +1,6 @@
 extends RefCounted
 const PadMotion=preload("res://scripts/pad_motion.gd")
+const Passage=preload("res://scripts/campaign/bridge_passage.gd")
 ## Shoulder crossing. The token is the shared intent, not proof of contact:
 ## the original two skinned hands still have to land and stay on the patient.
 var owner: WeakRef
@@ -73,18 +74,29 @@ func instruction(p,s: Dictionary,token: String) -> String:
 	if r.carrying(r.e.c.public,patient.peer_id) and patient.inventory.equipped!="evac_toolbox": return "等同伴拿出工具箱"
 	return "站到伤者身侧，扶住手臂"
 
+func balance(s: Dictionary,token: String,x: float) -> String:
+	if s.crossings.get(token,0)!=2: return ""
+	if s.get("steady",{}).has(token): return "灯白了，往前走"
+	if x>Passage.CENTRE: return "到桥心停步"
+	if x< -Passage.CENTRE: return "退到桥心停步"
+	return "别动，等灯变白"
+
 func guide(p) -> Dictionary:
 	var r=owner.get_ref(); var c=r.e.c; var f=c.public.five_day
 	if not f.done.has("sign") or not near(p): return {}
 	var s=f.world.evacuation.route; var token=r.e.identity(c.public,p.peer_id)
+	var x=p.global_position.x-c.ORIGIN.x
+	var beat=balance(s,token,x-r.at.x)
+	var along=clampf(inverse_lerp(r.start.x,r.end.x,x),0.,1.)
 	if c.game.players.size()==1:
 		if not r.solo_rail(p): return {}
-		var along=clampf(inverse_lerp(r.start.x,r.end.x,p.global_position.x-c.ORIGIN.x),0.,1.)
-		var grip={"solo":true,"linked":r.gripping_rail(p),"axis":-PadMotion.forward()}
+		var grip={"solo":true,"linked":r.gripping_rail(p),"axis":-PadMotion.forward(),"beat":beat}
 		return {"id":"rail","source":"crossing","status":"active","event":"E-01","title":"扶栏过桥","progress":along,"crossing":grip}
 	var mate=partner(p)
 	var helper=token!=f.injury.token
 	if mate==null:
+		if helper and not beat.is_empty():
+			return {"id":"walk","source":"crossing","status":"active","event":"E-01","title":beat,"progress":along,"crossing":{"solo":true,"free":true,"linked":true,"beat":beat}}
 		if not available(p,f): return {}
 		mate=r.support_patient()
 	var linked=not s.support.is_empty()
@@ -93,5 +105,9 @@ func guide(p) -> Dictionary:
 	var axis=-PadMotion.forward()
 	var ahead=(mine.x-theirs.x)*signf(axis)>.16
 	var title="扶住伤者" if not linked else "等同伴跟上" if ahead else "并肩过桥"
+	if linked and not beat.is_empty():
+		title=beat
+		if s.get("steady",{}).has(token) and not s.steady.has(r.e.identity(c.public,mate.peer_id)) and absf(mine.x-r.at.x)<.8:
+			title="等同伴站稳"
 	var hand={"helper":helper,"linked":linked,"mate":clampf(inverse_lerp(r.start.x,r.end.x,theirs.x),0.,1.),"axis":axis}
-	return {"id":"cross","source":"crossing","status":"active","event":"E-01","title":title,"progress":clampf(inverse_lerp(r.start.x,r.end.x,mine.x),0.,1.),"crossing":hand}
+	return {"id":"cross","source":"crossing","status":"active","event":"E-01","title":title,"progress":along,"crossing":hand}

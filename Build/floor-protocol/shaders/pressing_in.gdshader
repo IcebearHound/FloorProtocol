@@ -56,13 +56,15 @@ void vertex() {
 	crossing=intercept(form,eye);
 	glance=eye-form;
 	// The projecting rim of a hat is still behind the physical door seal.
-	float relief=.0027+.016*clamp(1.+form.z*1.61,.0,1.);
+	float relief=.0018+.004*clamp(1.+form.z*1.61,.0,1.);
 	VERTEX=through_pane(crossing,eye,relief);
 }
 
 void fragment() {
 	vec2 p=crossing;
-	if (pane_observer.z<.02 || abs(p.x)>3.01 || p.y<.0 || p.y>min(2.31,tide_line(p))) { discard; }
+	if (pane_observer.z<.02 || abs(p.x)>3.01 || p.y<.0 || p.y>min(2.31,tide_line(p)-.17)) { discard; }
+	float joint_mask=grout(p);
+	if (joint_mask>.57) { discard; }
 	vec2 q,glass,pane_size;
 	float hole,seam;
 	parting(p,q,glass,pane_size,hole,seam);
@@ -83,6 +85,6 @@ void fragment() {
 	car=condensation(car,p,glass,pane_size,slant,hole,dew,flow);
 	car*=smoothstep(.0,.42,p.y)*(.86+aperture.z*.137);
 	car*=.94+.06*sin(t*5.1+floor(p.x*2.));
-	car+=vec3(.223,.323,.31)*stroke(tide_line(p)-.01*aperture.x-p.y,.012);
+	car*=1.-.64*joint_mask;
 	ALBEDO=OUTPUT_IS_SRGB?pow(max(car,vec3(0.)),vec3(.52)):car;
 }

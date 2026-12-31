@@ -2,6 +2,7 @@ extends RefCounted
 ## Physical route history is host-owned. A dropped case keeps its contents and
 ## landing; crossing cannot be certified by gathering or a confirmation alone.
 const Library=preload("res://scripts/asset_library.gd")
+const Passage=preload("res://scripts/campaign/bridge_passage.gd")
 const Hands=preload("res://scripts/campaign/five_day_evacuation_hands.gd")
 const METRO_CONTROLS=["five_gate_metro_near","five_gate_metro_far"]
 var _evac: WeakRef
@@ -23,13 +24,14 @@ var case_body: StaticBody3D
 var solids=[]
 var rail_surfaces=[]
 var poses={}
-var step_track={}
+var passage=Passage.new()
 var previous_movement=false
 var extra_delay=-1.0
 var extra_clock=0.0
 var arrival_sound=false
 var water_sound: AudioStreamPlayer3D
 var water_surface: ShaderMaterial
+var half_width=1.4
 var last_wake=Vector3(0,0,-10)
 var water_echo: AudioStreamPlayer3D
 var quiet_since=-1.
@@ -101,7 +103,9 @@ func adopt_toolbox():
 func setup(evac):
 	clear_hands()
 	cargo_audio={}
-	_evac=weakref(evac); at=e.bridge; start=at+Vector3(3,0,0); end=at-Vector3(3,0,0); poses={}; step_track={}; solids=[]; rail_surfaces=[]; previous_movement=false; extra_delay=-1; extra_clock=0
+	_evac=weakref(evac); at=e.bridge; start=at+Vector3(3,0,0); end=at-Vector3(3,0,0); poses={}; solids=[]; rail_surfaces=[]; previous_movement=false; extra_delay=-1; extra_clock=0
+	passage.setup(self)
+	half_width=1.3 if e.Space.active(e.c) else 1.4
 	props=Node3D.new(); props.name="OriginalEvacuationRoute"; e.props.add_child(props)
 	# Local indexed pallet planks create a short, walkable bridge above the
 	# existing shallow floor. No void, instant kill or injured-player teleport.
@@ -125,8 +129,15 @@ func setup(evac):
 			post.scale=Vector3(.045,.85,.045)/b.size; post.position=at+Vector3(x-.0225,.02,side*.63)-b.position*post.scale
 	# The original floor remains the bottom of the shallow puddle.
 	var water=e.w.Assets.instantiate("evac_shallow_water"); props.add_child(water); water.position=at+Vector3(0,.008,0)
+	water.mesh=water.mesh.duplicate()
+	water.mesh.size=Vector2(6.2,half_width*2.)
 	water_surface=ShaderMaterial.new()
 	water_surface.shader=preload("res://shaders/drain_swell.gdshader")
+	water_surface.set_shader_parameter("stone",preload("res://assets/fieldwork/huaiyin_aggregate.png"))
+	water_surface.set_shader_parameter("silt",preload("res://assets/fieldwork/rain_limewash.png"))
+	water_surface.set_shader_parameter("paving",Vector2(at.x-11.485,at.z+77.7661))
+	water_surface.set_shader_parameter("bank",half_width)
+	water_surface.render_priority=1
 	water.material_override=water_surface
 	last_wake=Vector3(0,0,-10)
 	case=e.w.Assets.instantiate("well_toolbox"); props.add_child(case)
@@ -540,6 +551,7 @@ func tick(delta: float):
 		var packed_in_bag=is_instance_valid(carrier) and not carrier.downed and not carrier.hidden and carrier.inventory.equipped!="evac_toolbox"
 		if not packed_in_bag and (not found or (not bound and cargo_acquire<=0 and not original_ladder)): land_case(s.cargo,carrier)
 	else: cargo_token=""; cargo_acquire=0.0
+	var contact=false
 	if not s.support.is_empty():
 		if support_token!=s.support: support_token=s.support; support_acquire=.95
 		var valid_helper=false
@@ -553,7 +565,9 @@ func tick(delta: float):
 		# A locomotion frame can briefly move the palm off the rail. Keep the
 		# chosen support for a short regrip, while crossing below still requires
 		# actual fresh contact; invalid helpers continue to release immediately.
-		elif supported(): support_acquire=.25
+		elif supported():
+			contact=true
+			support_acquire=.25
 		else:
 			var acquiring=support_acquire>0
 			support_acquire=maxf(0,support_acquire-delta)
@@ -563,23 +577,22 @@ func tick(delta: float):
 	else: support_token=""; support_acquire=0.0
 	update_gate(s)
 	if c.model.data.five_day.event!="E-01": return
+	if not s.has("steady"): s["steady"]={}
+	if not s.has("turns"): s["turns"]={}
+	var crossing=Passage.active(c.model.data.five_day)
 	var moving=false
 	for id in c.game.players:
 		var p=c.game.players[id]; var token=c.member_tokens.get(id,""); var point=p.global_position-c.ORIGIN
-		var distance=point.distance_to(poses.get(token,point)); poses[token]=point
+		if token.is_empty() or (id!=1 and not c.ready_peers.has(id)): continue
+		var previous=poses.get(token,point)
+		var distance=point.distance_to(previous); poses[token]=point
 		moving=moving or (distance>.003 and distance<.4 and point.z< -33 and point.z> -39)
-		if not s.crossings.has(token): s.crossings[token]=0
-		if point.distance_to(start)<1.0 and not p.traversing and not p.downed: s.crossings[token]=1
-		if s.crossings[token]==3: continue
-		var on_bridge=absf(point.z-at.z)<.43 and point.y>at.y+.04 and point.y<at.y+.3 and not p.downed and not p.traversing
-		if distance>.4: s.crossings[token]=0; continue
-		if s.crossings[token]>=1 and point.x<start.x-.45 and point.x>end.x and on_bridge:
-			if token!=c.model.data.five_day.injury.get("token","") or supported(): s.crossings[token]=2
-			else: s.crossings[token]=1
-		if s.crossings[token]==2 and point.x<=end.x+.15 and absf(point.z-at.z)<.43:
-			if token!=c.model.data.five_day.injury.get("token","") or supported():
-				s.crossings[token]=3
-				if s.cargo.mode=="held" and s.cargo.holder==token and not case_contact.is_empty() and case_contact.peer==id and Time.get_ticks_msec()-int(case_contact.ticks)<250: s.cargo.crossed=true
+		if crossing:
+			passage.walk(self,p,token,point,previous,delta,contact)
+			passage.fold(self,p,token,point)
+	if not s.support.is_empty():
+		var patient_token=c.model.data.five_day.injury.get("token","")
+		if not pair.near(injured_player()) or (s.crossings.get(patient_token,0)==3 and s.crossings.get(s.support,0)==3): s.support=""
 	if c.model.data.five_day.done.has("steps") or not s.gate_secured:
 		previous_movement=false; extra_delay=-1
 		return
@@ -593,8 +606,8 @@ func tick(delta: float):
 func guard() -> String:
 	var s=state(); var c=e.c
 	if s.is_empty(): return "桥头尚未准备。"
-	for id in c.game.players:
-		if s.crossings.get(c.member_tokens.get(id,""),0)!=3: return "全员从桥头实际走过窄桥；伤者由队友扶助，单人选择扶栏慢行。可放下重物或退回重新接手。"
+	var reason=Passage.missing(s,c)
+	if not reason.is_empty(): return reason
 	var cargo=s.cargo
 	# A case safely held by its actual carrier on the far bank already
 	# travelled with the team. Putting it down is optional; a forced drop
@@ -724,6 +737,7 @@ func release(id: int) -> bool:
 	land_case(state().cargo,e.c.game.players.get(id)); return true
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or not s.get("crossings") is Dictionary or s.crossings.size()>128 or not s.get("support") is String or s.support.length()>64 or not s.get("gate_secured") is bool: return false
+	if not Passage.valid(s): return false
 	if s.has("source") and s.source!="well_tools": return false
 	if s.has("gate_cohort")!=s.has("gate_passed") or s.has("gate_cohort")!=s.has("gate_manual_open"): return false
 	if s.has("gate_cohort"):

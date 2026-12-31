@@ -16,6 +16,7 @@ var panel: Node3D
 var pads=[]
 var transfer: Label3D
 var path_lights=[]
+var centre_lights=[]
 var gate_lamp: OmniLight3D
 var back_lamp: OmniLight3D
 var brake: AudioStreamPlayer3D
@@ -161,7 +162,7 @@ func build_bridge():
 			tube(deck,Vector3(x,.8725,z),.031,.075,CAST).rotation.z=PI*.5
 			tube(deck,Vector3(x,.819,z),.031,.036,TRIM)
 			tube(deck,Vector3(x,.03,z),.065,.053,CAST)
-		var wall=mount(deck,Vector3(0,0,side*1.395),PI if side>0 else 0.)
+		var wall=mount(deck,Vector3(0,0,side*(e.route.half_width-.005)),PI if side>0 else 0.)
 		# The short low light run and feed line follow the actual recess.
 		plate(wall,Vector3(0,.139,.017),Vector3(6.37,.278,.038),Color("243334"))
 		plate(wall,Vector3(0,.277,.039),Vector3(6.37,.035,.041),Color("673924"))
@@ -173,10 +174,12 @@ func build_bridge():
 			var shade=Color("7ed9d3") if x==0. else Color("ffab54")
 			var bulb=tube(face,Vector3(0,0,.063),.039,.633,PAPER)
 			bulb.rotation.z=PI*.5
-			lit(bulb,shade).emission_energy_multiplier=1.55
+			var lens=lit(bulb,shade)
+			lens.emission_energy_multiplier=1.55
 			for clip in [-.236,0.,.236]:
 				plate(face,Vector3(clip,0,.102),Vector3(.019,.175,.018),CAST)
-			light(face,Vector3(0,.014,.214),shade,.26,1.92)
+			var pool=light(face,Vector3(0,.014,.214),shade,.26,1.92)
+			if x==0.: centre_lights.append([lens,pool])
 	var placard=mount(deck,Vector3(2.78,.713,.65),PI/2-.41)
 	plate(placard,Vector3.ZERO,Vector3(.42,.156,.019),INK)
 	print_on(placard,Vector3(0,0,.011),"扶 栏",.086,GOLD)
@@ -272,6 +275,8 @@ func next_step() -> Dictionary:
 	if not f.done.has("sign"):
 		return {"key":"five_evac_sign","title":"对照拓印，按同号键" if absf(point.z-junction.z)<2. else "沿左墙找分流器"}
 	var token=e.identity(c.public,p.peer_id)
+	var beat=e.route.pair.balance(s,token,point.x-e.bridge.x)
+	if not beat.is_empty(): return {"key":"five_evac_bridge","title":beat}
 	if s.crossings.get(token,0)==3:
 		if not s.cargo.crossed and s.cargo.holder==token: return {"key":"five_evac_bank","title":"回到桥头，手提工具箱过桥"}
 		return {"key":"five_evac_bridge","title":"等同伴和工具箱到对岸"}
@@ -340,6 +345,15 @@ func sync(f: Dictionary,s: Dictionary):
 	var grip=c.targets.five_evac_support
 	var contact=grip.position.x-e.bridge.x
 	var steady=held and e.route.gripping_rail(p)
+	var stamped=s.route.get("steady",{}).has(token) or s.route.crossings.get(token,0)==3
+	e.route.water_surface.set_shader_parameter("clear_lamp",1. if stamped else 0.)
+	var shade=Color("f2f8ff") if stamped else Color("ffa344")
+	var pulse=1. if stamped else .71+.29*sin(now*6.)
+	for row in centre_lights:
+		row[0].emission=shade
+		row[0].emission_energy_multiplier=2.2*pulse
+		row[1].light_color=shade
+		row[1].light_energy=.36*pulse
 	for row in path_lights:
 		var near_hand=passed and grip.collision_layer!=0 and absf(contact-row[1])<.445
 		var band=row[0]

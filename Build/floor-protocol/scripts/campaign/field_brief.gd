@@ -299,7 +299,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if care.get("guidance","")=="card": return ["处理前臂咬伤","医疗包里那张图示卡，\n现在用得上了。"]
 			return ["处理前臂咬伤","医疗包和密封敷料在\n洗衣机右侧的储备箱盖上。"]
 		"E-01":
-			if d.has("sign"): return ["全员过桥","桥面有水，先扶稳。\n人和工具箱都得过到对岸。"]
+			if d.has("sign"): return ["全员过桥","扶稳伤者，带上工具箱。\n每个人都在桥心停到灯变白，再到对岸集合。"]
 			if d.has("steps"): return ["找对岔路","看从闸门带回的铭牌拓印，\n找到相同的路段编号。"]
 			if d.has("open"):
 				var gate=f.get("world",{}).get("evacuation",{}).get("route",{})

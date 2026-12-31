@@ -22,12 +22,12 @@ func bridge():
 	await sync()
 	row=guest.public.inbreath.guest.view
 	check(row.stop>0. and row.side==0,"the train stops but nobody looked yet")
-	Places.aim(walker,mark+Vector3(row.center,1.33,1.134)-w.air.other.stage.eye(walker))
+	Places.aim(walker,mark+Vector3(row.center,1.33,e.route.half_width-.025)-w.air.other.stage.eye(walker))
 	advance(3)
 	await sync()
 	row=guest.public.inbreath.guest.view
 	check(row.side==1 and row.tap>row.stop and host.model.has_fact("five_tram"),"the client chose which side to open")
-	Places.aim(local_body,mark+Vector3(row.center,1.33,-1.134)-w.air.other.stage.eye(local_body))
+	Places.aim(local_body,mark+Vector3(row.center,1.33,.025-e.route.half_width)-w.air.other.stage.eye(local_body))
 	advance(18)
 	await sync()
 	check(guest.public.inbreath.guest.view.side==1,"another resident cannot overwrite a stop")

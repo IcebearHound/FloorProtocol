@@ -203,6 +203,8 @@ static func place_party(c,target: String):
 	if target!="E-02": return
 	var route=w.evacuation.route.state()
 	route.gate_secured=true
+	route.erase("steady")
+	route.erase("turns")
 	var start=w.approach("station_receiver")+Vector3(-2.85,0,-1.37)
 	var i=0
 	for id in c.game.players:

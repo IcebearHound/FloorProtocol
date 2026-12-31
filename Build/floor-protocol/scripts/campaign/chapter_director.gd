@@ -676,6 +676,14 @@ func rehouse_player(id: int,pos: Vector3):
 	if id!=1 and not game.practice: _housing_pose.rpc_id(id,pos)
 
 @rpc("authority","call_remote","reliable")
+func _bridge_turn(epoch: int,revision: int,at: Vector3,words: String):
+	if not active or epoch!=session_clock_epoch or not is_instance_valid(game.local_player): return
+	var p=game.local_player
+	if revision<=p.trail_revision: return
+	preload("res://scripts/campaign/bridge_passage.gd").place(self,p,revision,at,words)
+	send_pose(p)
+
+@rpc("authority","call_remote","reliable")
 func _forecourt_step(epoch: int,revision: int,at: Vector3):
 	if not active or epoch!=session_clock_epoch or not is_instance_valid(game.local_player): return
 	var p=game.local_player
@@ -1075,6 +1083,8 @@ func refresh_story_notice(receipt: Dictionary):
 		notice.visible=not panel.visible and actions.talking.is_empty()
 		return
 	if notice_kind=="door_view":
+		notice_kind=""; notice.text=""; notice_time=0
+	if notice_kind=="bridge_turn" and public.get("five_day",{}).get("event","")!="E-01":
 		notice_kind=""; notice.text=""; notice_time=0
 	notice.visible=objective_hud.visible and not vitals.view.busy()
 
@@ -3794,7 +3804,8 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 		if pose.size()>23 and (not p.local or rides.riders.has(id)) and p.trail_revision<pose[23]:
 			p.trail_revision=pose[23]
 			p.remote_walk.reset()
-			if not p.local and five_day.enabled() and (five_day.seventh.inside(p.position)!=five_day.seventh.inside(pose[0]) or five_day.fuel.passage.inside(p.position)!=five_day.fuel.passage.inside(pose[0])):
+			var turned=public.get("five_day",{}).get("event","")=="E-01" and p.position.distance_squared_to(pose[0])>16.
+			if not p.local and five_day.enabled() and (turned or five_day.seventh.inside(p.position)!=five_day.seventh.inside(pose[0]) or five_day.fuel.passage.inside(p.position)!=five_day.fuel.passage.inside(pose[0])):
 				p.position=pose[0]; p.reset_physics_interpolation()
 		# The independent walk channel may already be ahead of this reliable
 		# baseline. Keep the inventory and interactions, not its older stride.

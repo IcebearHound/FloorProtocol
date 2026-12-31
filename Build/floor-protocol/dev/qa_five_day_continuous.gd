@@ -3933,6 +3933,9 @@ func dawn_evacuation_route():
 				Input.action_press("back"); await step(24); Input.action_release("back")
 				await step(5)
 				if not check(p.position.x>at.x+.22 and evacuation.route.supported(),"S backs up while retaining contact"): return
+			if not await walk_line("stop on centre planks",c.ORIGIN+evacuation.bridge+Vector3(0,0,.25),false,.08): return
+			await step(72)
+			if not check(evacuation.route.state().steady.has(c.member_tokens[1]) and evacuation.route.supported(),"white centre lamp requires a stop on the original rail"): return
 			if not await walk_line("actual injured crossing with tool case",c.ORIGIN+evacuation.route.end+Vector3(-.3,0,.25),false,.05): return
 			key(KEY_CTRL,false,true); Input.action_release("crouch"); await step(3)
 			if not check(evacuation.route.state().cargo.crossed,"actual held tool case crosses onto far landing before release"): return

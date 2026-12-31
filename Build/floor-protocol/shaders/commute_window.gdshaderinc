@@ -3,6 +3,19 @@
 #include "res://shaders/condensed_glass.gdshaderinc"
 uniform vec4 carriage; // time since emergence, sideways translation, opening, facing
 uniform vec3 aperture; // attitude, local centre of door, rail temperature
+uniform vec2 tile_origin; // wall X/Y at the centre of the crossing
+uniform float inward=1.;
+
+// Station_enamel uses a staggered 399.05 mm bond. The wall stands still
+// while the passengers and their windows slide behind these same joints.
+float grout(vec2 p) {
+	vec2 size=vec2(.39905,4.19002/21.);
+	vec2 grid=(p*vec2(inward,1.)+tile_origin)/size;
+	float aa=clamp(.37*length(fwidth(p)),.00045,.025);
+	grid.x+=.5*mod(floor(grid.y),2.);
+	vec2 edge=(.5-abs(fract(grid)-.5))*size;
+	return (1.-smoothstep(.00165-aa,.00165+aa,min(edge.x,edge.y)))*min(1.,.005/aa);
+}
 
 float enamel(vec2 p,vec2 h,float r) {
 	vec2 d=abs(p)-h+r;
@@ -30,8 +43,7 @@ void parting(vec2 p,out vec2 q,out vec2 glass,out vec2 pane_size,out float hole,
 	float watching=carriage.w;
 	q=p-vec2(carriage.y,vibration());
 	// The two .69 m sliding leaves have their own narrower windows.
-	// Fixed panels stay put when they slide. The four physical seals use
-	// this same travel distance, so they never shear across a passenger.
+	// Fixed panels stay put when they slide. The water reflects this travel.
 	float gap=abs(p.x-aperture.y);
 	seam=gap-open*.476;
 	float still=smoothstep(.61,.97,watching);

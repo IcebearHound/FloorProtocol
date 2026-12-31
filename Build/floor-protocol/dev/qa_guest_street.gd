@@ -574,7 +574,8 @@ func bridge():
 	if not check(stage.shared.get("stop",-1.)<0. and stage.on_boards(p,at),"footfalls keep both trains moving"): return
 	await step(69)
 	if not check(stage.shared.stop>=0. and stage.shared.side==0,"the center comes to rest at the stopped person"): return
-	var hit=at+Vector3(stage.shared.center,1.34,1.134)
+	var rim=e.route.half_width-.025
+	var hit=at+Vector3(stage.shared.center,1.34,rim)
 	await face(hit)
 	await step(47)
 	await take("halt")
@@ -588,13 +589,20 @@ func bridge():
 		for pair in stage.faces:
 			check(pair[0].get_shader_parameter("carriage")==pair[1].get_shader_parameter("carriage"),"passengers remain behind the moving leaves")
 		var gleam=e.route.water_surface.get_shader_parameter("passing")
-		check(gleam is Vector4 and gleam.w>.9 and stage.leaves[2].position.distance_to(stage.leaves[3].position)>.9,"open leaves agree with the reflection on the chosen side")
-	await face(hit-Vector3.BACK*2.268)
+		check(stage.walls.size()>=2 and stage.walls.all(func(row): return row.mesh.material_overlay==row.paint and c.map.is_ancestor_of(row.mesh)),"only the original gallery walls carry the apparition")
+		check(stage.faces.all(func(pair): return stage.walls.any(func(row): return row.paint==pair[0])),"each side has a real wall, no freestanding carriage")
+		check(gleam is Vector4 and gleam.w>.9 and is_equal_approx(gleam.w,stage.faces[1][0].get_shader_parameter("carriage").z),"opening agrees with the reflection on the chosen side")
+		check(is_equal_approx(e.route.water_surface.get_shader_parameter("bank"),e.route.half_width),"water reaches the wall")
+		await face(at+Vector3(-1.7,.02,.96))
+		await take("reflected-door")
+	await face(hit-Vector3.BACK*(2.*rim))
 	await take("parallel")
 	check(stage.shared.side==1 and not route.cargo.crossed and not e.route.guard().is_empty(),"a false platform never assists a crossing")
 	await step(381)
 	check(stage.shared.is_empty() and e.route.case==shell and e.route.rail_surfaces.size()==rails,"original support, toolbox and step sensors remain")
-	if visual: check(e.route.water_surface.get_shader_parameter("passing")==Vector4.ZERO,"the moving reflection leaves the real canal")
+	if visual:
+		check(e.route.water_surface.get_shader_parameter("passing")==Vector4.ZERO,"the moving reflection leaves the real canal")
+		check(stage.walls.all(func(row): return row.mesh.material_overlay==row.previous),"both liners regain their original finish")
 
 func freight():
 	var stage=w.air.other.stage
