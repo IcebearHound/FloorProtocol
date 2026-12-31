@@ -361,7 +361,7 @@ func refresh_relay():
 	reading=[wall,bot]
 	var names=[]
 	if fixed: names.append("楼下警报 %d%%"%wall)
-	if moving: names.append("机载警报 %d%%"%bot)
+	if moving: names.append("机器狗警报 %d%%"%bot)
 	receiver.accessibility_name="，".join(names)
 	receiver.queue_redraw()
 
@@ -377,8 +377,8 @@ func draw_receiver():
 		for angle in [0.,PI]:
 			for radius in [7,12] if both else [11,18]:
 				receiver.draw_arc(center,radius,angle-.78,angle+.78,14,color,1.8,true)
-		var label="楼下警报" if i==0 else "机载警报"
-		receiver.draw_string(Registry.BODY,center+Vector2(29,6),label,HORIZONTAL_ALIGNMENT_LEFT,-1,16 if both else 19,color)
+		var label="楼下警报" if i==0 else "机器狗警报"
+		receiver.draw_string(Registry.BODY,center+Vector2(29,6),label,HORIZONTAL_ALIGNMENT_LEFT,-1,16 if both else 17 if i==1 else 19,color)
 		receiver.draw_string(Registry.INDEX,center+Vector2(122,6),"%d%%"%reading[i],HORIZONTAL_ALIGNMENT_RIGHT,51,18 if both else 20,color)
 	receiver.draw_line(Vector2(211,mid-19),Vector2(211,mid+19),Color(ONLINE,.35),1)
 

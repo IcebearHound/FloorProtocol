@@ -179,7 +179,7 @@ func steer(bot,s: Dictionary,online: bool,joined: bool,on_dock:=false,supplied:=
 	alerts.clear()
 	if sounding:
 		var idle=joined and c.public.five_day.event=="D4-02" and nav.get("mode","")!="test"
-		alerts.append(["alarm","鸣笛中 · 不计时" if idle else "机载警报响起",AMBER])
+		alerts.append(["alarm","鸣笛中 · 不计时" if idle else "机器狗正在鸣笛",AMBER])
 	if near_limit(): alerts.append(["sensor","接近 %d m 直连上限"%int(Rules.RANGE),AMBER])
 	if live and docked and not dock_powered: alerts.append(["power","底座断电 · 需备用电源",AMBER])
 	elif live and charge<25 and not docked:
@@ -203,7 +203,7 @@ func steer(bot,s: Dictionary,online: bool,joined: bool,on_dock:=false,supplied:=
 	var mode="协同操控" if s.get("inputs",{}).size()>1 else "手动操控"
 	if not joined: mode="旁观模式"
 	elif nav.get("auto",false):
-		mode="自动循迹" if nav.get("night",false) else "自动回充"
+		mode="沿线行驶" if nav.get("night",false) else "自动回充"
 		mode_color=Desk.COLD
 	if not live:
 		mode="机器狗已收起" if s.packed else "机身电量耗尽" if charge<=0 else "图传中断"
@@ -226,7 +226,7 @@ func steer(bot,s: Dictionary,online: bool,joined: bool,on_dock:=false,supplied:=
 		if cargo_label!="": description+="，运送"+cargo_label
 	else: description+="，"+offline_hint
 	if nav.has("recorded"):
-		description+="，夜间循迹已录 %d 段，共 %d 段"%[nav.recorded,nav.points.size()]
+		description+="，夜间路线已录 %d 段，共 %d 段"%[nav.recorded,nav.points.size()]
 	for alert in alerts: description+="，"+alert[1]
 	if description!=horizon.accessibility_name: horizon.accessibility_name=description
 	horizon.queue_redraw()
@@ -407,7 +407,7 @@ func track_memory(area: Vector2):
 	var count=nav.points.size()
 	horizon.draw_style_box(notice_box,Rect2(origin,Vector2(210,42)))
 	var following=nav.get("auto",false)
-	var label="循迹结束" if night and nav.index>=known and not following else "夜间循迹" if night else "路线录制"
+	var label="路线结束" if night and nav.index>=known and not following else "已录路线" if night else "路线录制"
 	var hue=ICE if night else AMBER
 	caption(origin+Vector2(10,28),label,hue,17)
 	for i in count:
@@ -446,7 +446,7 @@ func guidance(area: Vector2):
 				horizon.draw_rect(Rect2(origin+Vector2(92+width*i,76),Vector2(width-4,3)),tint if i<=nav.index else Color(ICE,.25))
 		sub="%.1f m"%dist
 		if nav.has("checked"): sub+="    检修 %d / %d"%[nav.checked,Rules.RELAYS.size()]
-		elif nav.get("auto",false): sub+="    移动接管"
+		elif nav.get("auto",false): sub+="    移动即可接管"
 		elif nav.get("cargo",false): sub+="    已装载"
 		elif nav.points.size()>1: sub+="    %02d / %02d"%[nav.index+1,nav.points.size()]
 	elif nav.mode=="test":

@@ -14,7 +14,7 @@ var sound: AudioStreamPlayer3D
 var alarm_model: Node3D
 func setup(world):
 	_world=weakref(world); c=w.c
-	w.anchor("five_service_alarm","服务侧外放 · 固定警报共用电池",SPEAKER,ROUTE[0])
+	w.anchor("five_service_alarm","外墙喇叭 · 与楼下警报器共用电池",SPEAKER,ROUTE[0])
 	alarm_model=w.Assets.instantiate("fixed_alarm"); w.root.add_child(alarm_model); alarm_model.name="ServiceAlarmBeacon"; alarm_model.position=SPEAKER-Vector3.UP*.105
 	alarm_model.fit_floor_stand(SPEAKER.y-.105-ROUTE[0].y)
 	c.targets.five_service_alarm.collision_layer=0
@@ -45,7 +45,7 @@ func request(id: int,action: String):
 		if not f.items.get("fixed_alarm",false) or float(prep.get("alarm_energy",0))<=0: c.send_message(id,"固定警报无可用电量。到屋内警报器旁用一节备用电池更换。"); return
 		prep.alarm_on=false
 	state().alarm_on=action=="on"; w.commit()
-	if f.event=="D5-04": c.send_message(id,"外放响了。" if state().alarm_on else "外放停了。")
+	if f.event=="D5-04": c.send_message(id,"外墙喇叭响了。" if state().alarm_on else "外墙喇叭关了。")
 func panel(key: String) -> bool:
 	if key!="five_fixed_alarm": return false
 	if not c.actions.gathering: preload("res://scripts/campaign/alarm_face.gd").new().open(c)

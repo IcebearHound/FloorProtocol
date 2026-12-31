@@ -292,7 +292,7 @@ func refresh(view: Dictionary):
 		elif is_instance_valid(radio.band) and radio.band.watching:
 			var total=radio.c.game.players.size()
 			var ready=radio.votes()
-			indicator="加速守听" if ready>=total else "等待同伴    %d / %d"%[ready,total]
+			indicator="加速等待" if ready>=total else "等待同伴    %d / %d"%[ready,total]
 			caption="把收音机留在这个频道。"
 		else: indicator="待命记录"
 	elif page=="archive":

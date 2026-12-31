@@ -113,7 +113,7 @@ func restore(): seals.reset(); robot.restore(); surveillance.restore(); boarding
 func initialize(event: String):
 	if event!="D4-02": return
 	c.model.data.five_day.world["preparation"]={"stock_received":false,"ordered_cameras":0,"installed":[],"alarm_tested":false,"alarm_energy":100.0,"alarm_seconds":0.0,"alarm_on":false,"fetch_returned":false,"lure_tested":false}
-	c.model.record_activity("社区现货通知","驿站借设备，电池补到四节，维修件补到六组。面包和水能顺便代买，缺钱先赊。",0)
+	c.model.record_activity("社区现货通知","去驿站免费领设备，备用电池补到四节，维修材料补到六组。还可以买面包和水，钱不够能赊账。",0)
 
 func rooms() -> Array:
 	var result=[]
@@ -153,12 +153,12 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	var protection=boarding.guard(task)
 	if not protection.is_empty(): return protection
 	if task=="pickup" and c.model.data.five_day.local_order.get("fulfillment","")!="community_stock": return "这是社区当天现货领取点，请先在手机中预约本地应急设备。"
-	if task=="alarm" and float(c.model.data.five_day.world.preparation.get("alarm_seconds",0))<2.95: return "按住测试键，听完警报声。"
+	if task=="alarm" and float(c.model.data.five_day.world.preparation.get("alarm_seconds",0))<2.95: return "按住 E，让警报响满 3 秒。"
 	if task in ["cache","rest"]:
 		var preparation=c.model.data.five_day.world.preparation
 		if not preparation.get("fetch_returned",false): return "把机器狗和电池一起送回充电座。"
 		if preparation.get("bot_alarm",false): return "先关掉机器狗的警报。"
-		if task=="rest" and preparation.get("priority","")=="store" and reserve.amount()>reserve.CAPACITY-2*Plan.RATIONS: return "储备箱留四格，才放得下备用口粮。"
+		if task=="rest" and preparation.get("priority","")=="store" and reserve.amount()>reserve.CAPACITY-2*Plan.RATIONS: return "请给储备箱腾出四格放面包和水，或对准箱子按 R 取消加强。"
 		for key in ["bread","water"]:
 			var gap=c.game.players.size()*2-reserve.total(c.model.data,key)
 			if gap>0: return "每人要留两份%s，全队还差 %d 份。"%[reserve.GOODS[key],gap]
@@ -184,7 +184,7 @@ func effect(event: String,task: String,_who: Dictionary):
 		f.local_order["equipment_credit"]={"spiderbot":bool(c.model.data.spiderbot.get("owned",false)),"cameras":mini(s.ordered_cameras,owned_cameras())}
 	if task=="order":
 		f.local_order["number"]="LOCAL-"+str(f.codes.order)
-		f.local_order["description"]="一台 SpiderBot、联防摄像头、独立电池警报器（含服务侧外放端）、侧院导索工具箱及前门/车库可复位止挡；备用电池补至四节，维修材料免费补至六组"
+		f.local_order["description"]="机器狗一台、摄像头、带独立电池的警报器和外墙喇叭、侧院工具箱和运送用的绳索、前门和车库的门挡。免费把备用电池补到四节，维修材料补到六组。"
 	if task=="pickup":
 		boarding.grant()
 		Rules.Run.issue_cells(c.model.data)
@@ -292,11 +292,11 @@ func visuals():
 
 func dialogue(task: String) -> String:
 	match task:
-		"route": return "社区值班员：早上的三名来人已经离开。饭店、便利店和驿站这条有限路线可通行，办好就回家。主折叠门保持关闭，巡查已开放南侧人行门，夜间收回。现货当天自取，外地订单明早才到。"
+		"route": return "社区值班员：早上的三名来人已经离开。正门还关着，走南边的人行门。只去饭店、便利店和驿站，天黑关门前回来。驿站现货今天能拿，外地的货明早才到。"
 		"food","water": return str(c.model.data.five_day.counter_sale.text)
 		"order": return "驿站取件码　"+str(c.model.data.five_day.local_order.number)
 		"pickup":
-			if c.game.players.size()>1: return "驿站员：先把门口雨棚那台装上。其余机位看手机「家庭」，点空位就能认路。工具箱在车库西侧。"
-			return "驿站员：木帘到家拉一下就成。铜签只有一枚，挑个地方扣上。检修箱在车库西侧。"
-		"alarm": return "固定警报独立电池测试完成。停电后仍能发声，松开测试键后恢复待机。"
+			if c.game.players.size()>1: return "驿站员：先在门口雨棚下装好摄像头。打开手机「家庭」，点空位就能找到其他安装点。工具箱在车库西侧。"
+			return "驿站员：回家把木帘拉好。今晚只能加强一处，睡前按 R 就能改选。工具箱在车库西侧。"
+		"alarm": return "楼下的警报器测试通过。它自带电池，停电也能用。"
 	return ""

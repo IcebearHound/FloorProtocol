@@ -108,6 +108,26 @@ func key_case() -> Dictionary:
 		"night":{"broken":true,"glass_fixed":true},"intrusion":{},
 		"reserve":{"goods":{"bread":2,"water":2},"gear":{},"radio_cell":false}}}
 
+func priority_copy():
+	var f=key_case()
+	var view={"five_day":f}
+	var labels={"garden_door_left":"加强后门","pantry":"加强监控","five_lower_stock":"加强储备箱","five_fixed_alarm":"加强警报器"}
+	var details={"rear":["后门","车库"],"lens":["6 秒","90 秒"],"store":["2 份","4 秒"],"siren":["35%","北巷"]}
+	var previous=""
+	for station in labels:
+		var offer=Plan.offer(null,view,station)
+		check(offer.hint=="[ R ] "+labels[station],"action only, including when switching: "+station)
+		check(Plan.turn_key(f,station,offer.turn),"apply displayed offer: "+station)
+		var choice=f.world.preparation.priority
+		var feedback=Plan.notice(choice,previous)
+		check(labels[station] in feedback and details[choice][0] in feedback and details[choice][1] in feedback,"benefit and cost in confirmation: "+station)
+		check(Plan.offer(null,view,station).hint=="[ R ] 取消加强","active fixture offers cancellation: "+station)
+		previous=choice
+	check("取消" in Plan.notice(previous,previous),"cancellation does not advertise a new benefit")
+	check("1.5 秒" in Rules.action_words(view,{"id":"cache"}),"garage check appears when stocking supplies")
+	f.world.preparation.viewed=["garage"]
+	check(Rules.guide_station(f,{"id":"cache","station":"bath_storage"})=="bath_storage","completed garage check returns to the box")
+
 func priority():
 	check(Plan.valid({}) and not Plan.valid({"priority":"bogus"}) and not Plan.valid({"priority_rev":1.5}),"legacy accepted; malformed seat rejected")
 	var f=key_case()
@@ -159,6 +179,7 @@ func run():
 	door_jig()
 	screens()
 	dispatch()
+	priority_copy()
 	priority()
 	recovery()
 	print("HOUSE_PRIORITY checks=",count," failed=",bad)

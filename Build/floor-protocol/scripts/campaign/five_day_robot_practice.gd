@@ -176,7 +176,7 @@ func assist(delta: float,entry: Dictionary,_id: int,bot: Node3D) -> Vector3:
 		pilot.stall+=delta
 	if pilot.stall>1.25:
 		entry.erase("pilot")
-		c.send_message(0,"路上有东西，循迹中断。" if north else "回充路线受阻，已停车。接管后可再按 E。")
+		c.send_message(0,"前方有障碍，机器狗已停止沿路线行驶。" if north else "回充路线受阻，已停车。接管后可再按 E。")
 		return Vector3.ZERO
 	return Vector3(0,-1.0 if absf(angle)<.12 else 0.0,clampf(angle*5.0,-1,1))
 
@@ -285,16 +285,16 @@ func robot_action(id: int,action: String) -> bool:
 	if not w.enabled() or c.model.data.five_day.event!="D4-02": return false
 	var f=c.model.data.five_day; var s=f.world.preparation; var bot=c.spiderbot.actor
 	if not c.spiderbot.controls(id): return true
-	if not f.done.has("power"): c.send_message(id,"先接好备用供电，再按顺序完成取物与诱导演练。"); return true
+	if not f.done.has("power"): c.send_message(id,"先到厨房接好备用电源，再遥控机器狗取电池。"); return true
 	if action=="inspect":
 		if s.get("cargo",false) or s.get("lure_tested",false): toggle_return(id,s); return true
-		if s.get("fetch_returned",false): c.send_message(id,"电池拿到了。现在能收工，也可以升起卷帘，去侧院试警报。"); return true
+		if s.get("fetch_returned",false): c.send_message(id,"电池已送回。可以结束了，也可以升起卷帘门，去侧院测试机器狗的警报。"); return true
 		if not can_lift(s,bot): return true
 		s["cargo"]=true; c.spiderbot.mark_action(id,"取回电池"); w.commit(); return true
 	if action=="alarm":
 		if not alarm_available(s,bot): return true
 		s["bot_alarm"]=not s.get("bot_alarm",false)
-		c.spiderbot.mark_action(id,"切换机载警报"); w.commit(); return true
+		c.spiderbot.mark_action(id,"切换机器狗警报"); w.commit(); return true
 	return false
 
 func tick(delta: float):
@@ -350,10 +350,10 @@ func packed():
 
 func guard(task: String) -> String:
 	var s=c.model.data.five_day.world.preparation
-	if task=="fetch" and not s.get("fetch_returned",false): return "把机器狗放上充电座，接入镜头取回电池。"
+	if task=="fetch" and not s.get("fetch_returned",false): return "把机器狗放上车库充电座，按 R 遥控它取电池。"
 	if task=="lure":
 		if not s.get("lure_tested",false): return "打开车库卷帘，把机器狗驶到侧院标记点，按 R 测试警报。"
-		if not going_home(s): return "按 E 直接回充，或往北巷开。走过的路，夜里可以循迹。"
+		if not going_home(s): return "按 E 返回充电座，或开进北巷录下路线。夜里机器狗能沿这条路自动行驶。"
 		if int(s.get("return_index",0))<return_route(s).size(): return "带机器狗沿原路回到车库。"
 		if c.model.data.spiderbot.packed or c.spiderbot.actor.position.distance_to(DOCK)>.85: return "把机器狗驶回充电座。"
 	return ""
@@ -391,7 +391,7 @@ func navigation() -> Dictionary:
 		var i=int(state.get("away_index" if night else "escape_index",0))
 		if night and i>=w.lure.AWAY.size(): return {"mode":"stay","title":"留在巷尾","alarm":sounding}
 		guide.recorded=recorded(s)
-		var title="循迹中" if auto else "北巷" if night else "录制夜间路线"
+		var title="沿路线行驶" if auto else "北巷" if night else "录制夜间路线"
 		return waypoint(guide,title,w.lure.AWAY,i)
 	var index=int(state.get("route_index",0))
 	if not night and index<2:
@@ -402,10 +402,10 @@ func navigation() -> Dictionary:
 	var near=bot.position.distance_to(ROUTE[-1])<=1.5 if night else in_alarm_test_area(s,bot)
 	if index>=ROUTE.size() and near:
 		if night and f.done.has("bot") and sounding:
-			return {"mode":"stay","title":"切换声源","alarm":true}
+			return {"mode":"stay","title":"关闭楼下警报","alarm":true}
 		var seconds=float(state.get("bot_sound_seconds" if night else "bot_alarm_seconds",0))
-		return {"mode":"test","title":("保持位置" if sounding else "侧院交接" if night else "测试警报"),"alarm":sounding,"elapsed":seconds,"duration":1.5 if night else 3.0}
-	return waypoint(guide,"驶出车库" if index<2 else ("侧院交接" if night else "侧院试音"),ROUTE,index)
+		return {"mode":"test","title":("保持位置" if sounding else "侧院鸣笛" if night else "测试警报"),"alarm":sounding,"elapsed":seconds,"duration":1.5 if night else 3.0}
+	return waypoint(guide,"驶出车库" if index<2 else ("侧院鸣笛" if night else "侧院试鸣"),ROUTE,index)
 
 func waypoint(guide: Dictionary,title: String,points: Array,progress: int) -> Dictionary:
 	guide.title=title

@@ -116,8 +116,8 @@ static func work_progress(data: Dictionary) -> Dictionary:
 		var single=int(done.has("board_west_front"))
 		var linked=maxi(done_in(done,FRONT),done_in(done,ROOMS))
 		if linked==3 and single==1: return {}
-		return {"text":"西卧北窗 %d / 1 · 任一组联动帘 %d / 3"%[single,linked],"fraction":(single+linked)/4.0,"bars":[[single,1],[linked,3]],
-			"jobs":[["window","北窗",single,1],["window","联动",linked,3]]}
+		return {"text":"西卧北窗 %d / 1 · 同组木帘 %d / 3"%[single,linked],"fraction":(single+linked)/4.0,"bars":[[single,1],[linked,3]],
+			"jobs":[["window","北窗",single,1],["window","木帘",linked,3]]}
 	if f.get("event")=="D4-04" and done.has("signal"):
 		var repairs=done_in(done,["repair_shutter","repair_inner"])
 		var hinges=2

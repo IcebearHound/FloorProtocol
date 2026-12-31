@@ -55,8 +55,8 @@ static func standby(q) -> bool:
 	var c=q.c; var radio=c.five_day.refuge_radio
 	var f=c.model.data.five_day; var start=c.model.data.total_time
 	await q.step(12)
-	if not q.check(c.aim()=="pipe" and c.five_day.hint("pipe").contains("[ Q ] 加速守听") and radio.signal_strip.kind=="wait" and radio.signal_strip.visible,"countdown and deliberate shortcut at the real receiver"): return false
-	if not q.check(c.icon_hints.is_visible_in_tree() and c.icon_hints.signature.contains("加速守听") and c.icon_hints.get_child_count()==2,"both real shortcut chips survive after the radio task disappears"):return false
+	if not q.check(c.aim()=="pipe" and c.five_day.hint("pipe").contains("[ Q ] 加速等待") and radio.signal_strip.kind=="wait" and radio.signal_strip.visible,"countdown and deliberate shortcut at the real receiver"): return false
+	if not q.check(c.icon_hints.is_visible_in_tree() and c.icon_hints.signature.contains("加速等待") and c.icon_hints.get_child_count()==2,"both real shortcut chips survive after the radio task disappears"):return false
 	if not q.check(c.notice.text!=c.State.FiveDay.find_task(c.public,"radio").title,"no duplicate receipt under the existing task readback"):return false
 	await q.capture_endpoint("wait-hud")
 	q.key(KEY_Q); q.key(KEY_Q,false); await q.step(18)

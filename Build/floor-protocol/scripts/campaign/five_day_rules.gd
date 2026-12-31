@@ -113,7 +113,7 @@ static func resolve_task(data: Dictionary,task: Dictionary) -> Dictionary:
 	if event=="D4-02" and task_id=="lure":
 		# The historical heading is still needed for old activity logs.
 		var drill=task.duplicate()
-		drill.title="选做 · 试响侧院警报，给机器狗录路"
+		drill.title="选做 · 去侧院测试机器狗的警报"
 		return drill
 	# Keep the first installation tactile. Once a resident has done
 	# one pane, repeat fittings take a single short deliberate hold.
@@ -122,7 +122,7 @@ static func resolve_task(data: Dictionary,task: Dictionary) -> Dictionary:
 		board.seconds=boarding_seconds(data.five_day)
 		var count=Work.count_left(data.five_day,task_id)
 		if count>1:
-			board.title=("客厅" if task_id in Work.FRONT else "卧室")+"联动帘 · 拉下 %d 扇"%count
+			board.title=("客厅" if task_id in Work.FRONT else "卧室")+"木帘 · 一起拉下 %d 扇"%count
 			if board.required: board.title+="（任选一组）"
 		elif task_id=="board_west_front": board.title="手动拉下西卧室北窗的木帘"
 		return board
@@ -134,7 +134,7 @@ static func resolve_task(data: Dictionary,task: Dictionary) -> Dictionary:
 	if event=="D4-04" and task_id in ["patch_back","patch_side"] and not Work.patch_needed(data,task_id.trim_prefix("patch_")):
 		var inspection=task.duplicate(true)
 		inspection.mode="interact"
-		inspection.title="确认后门原封板完整" if task_id=="patch_back" else "确认侧窗原封板完整"
+		inspection.title="检查后门的木板有没有破损" if task_id=="patch_back" else "检查侧窗的木板有没有破损"
 		return inspection
 	if event=="D1-03" and task_id=="board":
 		var physical=task.duplicate(true)
@@ -250,7 +250,7 @@ const DECISIONS={
 	"courier":"核对手上的线索，决定是否收件",
 	"donation":"隔门答复：把帆布给他吗？",
 	"visitors":"对照工单和录像，决定是否让来人进屋",
-	"broadcast_choice":"在收音机旁守听，或打开活地板",
+	"broadcast_choice":"留在收音机旁等通知，或打开盖板下楼",
 	"power_priority":"拨动分电器：照亮床边，还是守着监控？"
 }
 # The same wrapped prop becomes reachable again after G or a downed carrier.
@@ -284,7 +284,7 @@ const ACTION_WORDS={
 	"D1-04/callback":"挂断，用通讯录里的社区号码回拨",
 	"D1-05/map":"标出便利店和回家的路",
 	"D1-05/rest":"回自己的卧室上床休息",
-	"D2-01/station":"自己拨快递站，问包装和单号",
+	"D2-01/station":"打给驿站，问清包装和单号",
 	"D2-01/escape":"甩开假快递员，躲好十秒",
 	"D2-01/real_label":"从猫眼核对台阶上纸箱的单号",
 	"D2-01/glass":"拆下木板，换上新玻璃",
@@ -297,12 +297,12 @@ const ACTION_WORDS={
 	"D2-02/latch":"在外面扣上门闩",
 	"D2-02/leave":"从正门走出洗衣房",
 	"D2-03/register":"去加油站窗口报社区预约",
-	"D2-03/cart":"从黄把手这头推到窗口白框",
+	"D2-03/cart":"握住黄把手，把电源车推到窗口的白框里",
 	"D2-03/empty":"回头看看三号位的黄出租",
 	"D2-03/manager":"到窗口问店长，刚才是谁在喊",
 	"D2-03/isolate":"在 03 闸外拉下橙色手柄",
 	"D2-03/power":"回窗口取电源和修灯工具",
-	"D2-03/charge":"在家里的备餐台给电源充电",
+	"D2-03/charge":"回家到厨房备餐台给电源充电",
 	"D2-04/isolate":"去后巷，检查配电箱",
 	"D2-04/module":"换上备用模块",
 	"D2-04/cover":"扣紧盖板",
@@ -331,8 +331,8 @@ const ACTION_WORDS={
 	"D3-04/survivor":"扶起警车灯下的女人","D3-04/arrive":"跟着人群跑回东门",
 	"D3-04/track":"从黄把手这头推开小车",
 	"D3-04/close":"转动门内的绞盘","D3-04/lock":"关紧绞盘旁的小门",
-	"D3-06/wrap":"用车库的包装布裹紧污染物",
-	"D3-06/dispose":"把包裹放进家门口任一垃圾桶",
+	"D3-06/wrap":"用车库的包装布裹好死鸡",
+	"D3-06/dispose":"把包好的死鸡扔进家门口的垃圾桶",
 	"D3-06/seventh":"去楼梯转角，推开白门",
 	"D3-06/face":"窗外有呼吸声，用手电照一照",
 	"D4-01/callback":"回拨社区，问今天有没有人上门",
@@ -341,25 +341,26 @@ const ACTION_WORDS={
 	"D4-01/slit":"拉下侧窗帘",
 	"D4-02/route":"对照巡查消息和监控，确认出门的路",
 	"D4-02/food":"去饭店买今晚的面包",
-	"D4-02/order":"订购社区现货 · 手机首页免费预约",
-	"D4-02/cameras":"打开「家庭」标出空位，装好联防监控",
+	"D4-02/order":"在手机首页免费预约应急设备",
+	"D4-02/cameras":"打开手机「家庭」，点空位找摄像头安装点",
 	"D4-02/power":"去厨房接上备用电源",
-	"D4-02/watch":"看玻璃上的水往哪儿流",
-	"D4-02/alarm":"让楼下的警报响满三秒",
-	"D4-02/fetch":"开机器狗去取电池，带回充电座",
-	"D4-02/lure":"让机器狗在侧院试响三秒",
+	"D4-02/windows":"确认西卧室北窗和另一组木帘都拉好了",
+	"D4-02/watch":"看监控，判断水是往上还是往下流",
+	"D4-02/alarm":"测试楼下警报器 3 秒",
+	"D4-02/fetch":"遥控机器狗取电池，送回充电座",
+	"D4-02/lure":"让机器狗在侧院鸣笛三秒",
 	"D4-03/wake":"睁开眼睛",
 	"D4-03/record":"看清谁进了车库",
-	"D4-03/watch":"看清方向，报给同伴",
+	"D4-03/watch":"看清画面中的方向，告诉同伴",
 	"D4-03/live":"看看每间住人的卧室门外",
 	"D4-04/fixed":"留在卧室，用手机打开楼下警报",
-	"D4-04/watch":"等白环缩进金圈，合上这一路",
+	"D4-04/watch":"白环缩进金圈时按 E 接通警报",
 	"D4-04/clear":"看清门外，听脚步有没有下楼",
 	"D4-04/bot":"留在卧室，遥控机器狗去侧院",
-	"D4-04/handoff":"关掉屋里的警报，盯住侧院",
+	"D4-04/handoff":"关掉楼下警报，切到侧院监控",
 	"D4-04/outside":"盯着车库出口，等最后一个出来",
-	"D4-04/distance":"让机器狗响着，往北巷走",
-	"D4-04/signal":"别移开视线",
+	"D4-04/distance":"让机器狗保持鸣笛，沿路标开进北巷",
+	"D4-04/signal":"继续看机器狗传回的画面",
 	"D4-04/close":"趁它们还没回来，关紧四道门",
 	"D4-04/repair_shutter":"扣紧卷帘轨道 · 维修材料 ×1",
 	"D4-04/repair_inner":"修好车库内门锁座 · 维修材料 ×1",
@@ -367,21 +368,21 @@ const ACTION_WORDS={
 	"D4-04/sweep_0":"查看西卧室的电视",
 	"D4-04/sweep_1":"查看南卧室床脚",
 	"D4-04/sweep_2":"看看北卧室的枕头",
-	"D4-04/repair":"看看破口都堵好了没",
+	"D4-04/repair":"检查门窗是否都已修好",
 	"D4-04/seventh":"去楼梯转角，推开戏门",
 	"D4-04/rest":"上床休息，睡到天亮",
 	"D5-01/broadcast":"用客厅或卧室电视收看，也可按 Tab 打开手机直播；漏听可回放",
 	"D5-01/siege":"贴近客厅北窗，看看街上",
 	"D5-02/folder":"去车库，拉开红柜的下层抽屉",
 	"D5-02/indicator":"看看一楼卫生间的指示窗",
-	"D5-02/route":"到活地板旁对照蓝图",
+	"D5-02/route":"在卫生间地板入口对照图纸找地铁闸",
 	"D5-02/lock":"试试地板上的三处锁扣",
 	"D5-03/cage":"沿车库外的窄路去检修井",
 	"D5-03/plate":"看清检修台的铭牌",
-	"D5-03/module":"按铭牌选一块旁路模块",
+	"D5-03/module":"按铭牌上的 BP 编号选模块",
 	"D5-03/mark":"盯住黄柄旁的红针",
 	"D5-03/crank":"转动红轮，锁紧地铁闸",
-	"D5-03/rubbing":"取走红轮旁的拓印",
+	"D5-03/rubbing":"取走红轮旁的铭牌拓印",
 	"D5-03/return":"用台下的监视器看看井口",
 	"D5-04/delay":"用警报和门挡拖住它们",
 	"D5-04/bar":"把横杆顶在旧锁座上",
@@ -400,10 +401,10 @@ const ACTION_WORDS={
 	"D5-07/comfort":"喝水或坐稳，缓一口气",
 	"D5-07/dress":"稳住手臂，包扎伤口",
 	"E-01/radio":"听清批次和口令，再看抄件上的段号",
-	"E-01/observe":"在活地板旁检查双闸",
+	"E-01/observe":"在地板入口检查两道闸门",
 	"E-01/open":"打开地铁闸",
 	"E-01/steps":"停下，回头看闸后",
-	"E-01/sign":"按下拓印上的段号",
+	"E-01/sign":"对照铭牌拓印，按下编号相同的键",
 	"E-01/bridge":"传过重物，扶伤者过桥",
 	"E-02/batch":"在黄线后向接应员报到",
 	"E-02/answer":"去左桌听来电，用通讯录回拨社区",
@@ -481,12 +482,12 @@ const RESULTS={
 	"D4-02/board_south":"南卧室外窗已封","D4-02/board_west":"西卧室西窗已封","D4-02/board_east":"客厅东窗已封",
 	"D4-02/board_north":"客厅北窗已封","D4-02/board_entry_side":"玄关侧窗已封","D4-02/board_north_room":"北卧室外窗已封",
 	"D4-02/board_bath":"二楼卫生间外窗已封","D4-02/board_latch":"后门锁片扣紧了","D4-02/board_release":"外面的锁罩换好了",
-	"D4-02/windows":"西卧北窗和一组联动帘都落下了","D4-02/cameras":"镜头已装齐","D4-02/power":"监控已接上备用电源",
+	"D4-02/windows":"西卧室北窗和另一组木帘都拉好了","D4-02/cameras":"镜头已装齐","D4-02/power":"监控已接上备用电源",
 	"D4-02/watch":"雨停了，监控电流稳了下来",
-	"D4-02/alarm":"楼下警报试响正常","D4-02/fetch":"电池已送回充电座","D4-02/lure":"试响完毕，机器狗已归位",
+	"D4-02/alarm":"楼下警报器测试通过","D4-02/fetch":"电池已送回充电座","D4-02/lure":"警报测试完成，机器狗已回到充电座",
 	"D4-02/cache":"储备箱封好了","D4-02/rest":"睡下了",
 	"D4-03/wake":"醒了，敲击声还在","D4-03/record":"有人进了车库","D4-03/watch":"门外的人同时抬起了头","D4-03/live":"门外有人",
-	"D4-04/fixed":"楼下的警报响了","D4-04/watch":"分流接通，警报声稳住了","D4-04/clear":"脚步声下楼了","D4-04/bot":"侧院响了",
+	"D4-04/fixed":"楼下的警报响了","D4-04/watch":"楼下警报已恢复正常","D4-04/clear":"脚步声下楼了","D4-04/bot":"侧院响了",
 	"D4-04/handoff":"楼下的警报停了","D4-04/outside":"最后一个也出去了","D4-04/distance":"它们到了北巷",
 	"D4-04/signal":"机器狗失联","D4-04/close":"四道门都关上了","D4-04/repair_shutter":"卷帘已修好 · 维修材料 −1",
 	"D4-04/repair_inner":"内门已修好 · 维修材料 −1","D4-04/patch_back":"后门封板没问题了","D4-04/patch_side":"侧窗没问题了",
@@ -509,7 +510,7 @@ const RESULTS={
 	"D5-07/surface":"台面腾出来了","D5-07/light":"台面亮了","D5-07/kit":"封条拆开了",
 	"D5-07/dress":"血没再渗出来","D5-07/record":"伤情卡已填好","D5-07/power_light":"灯亮了。门外监控已断电",
 	"D5-07/power_camera":"监控有电了。床边只剩手电","D5-07/comfort":"好些了","D5-07/rest":"天亮了",
-	"E-01/radio":"记下了通行信息","E-01/observe":"双闸落锁","E-01/open":"地铁侧已放行",
+	"E-01/radio":"记下了通行信息","E-01/observe":"两道闸门都锁好了","E-01/open":"地铁侧已放行",
 	"E-01/steps":"脚步声停在闸后","E-01/sign":"段号对上了","E-01/bridge":"人和工具箱都过桥了",
 	"E-02/batch":"接应牌和清晨批次一致","E-02/route":"段号对上了，左桌的电话响了","E-02/answer":"回拨社区，口令和人数都对上了",
 	"E-02/terminal":"07 号门已通电","E-02/medical":"护士收下了伤情卡","E-02/train":"开门键已解锁",
@@ -547,11 +548,11 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 		if task.id=="pickup" and Run.waiting(data.five_day) and not data.five_day.done.has("food"):
 			return "到驿站领设备包和面包"
 		if task.id=="pickup" and (not data.five_day.done.has("food") or not data.five_day.done.has("water")): return "到驿站领设备 · 可一起买口粮"
-		if task.id=="cache" and guide_station(data.five_day,task)=="phone": return "先看一眼车库监控，再去一楼备货"
+		if task.id=="cache" and guide_station(data.five_day,task)=="phone": return "Tab 看车库出口监控，保持 1.5 秒"
 		if task.id=="lure":
 			var s=data.five_day.get("world",{}).get("preparation",{})
 			if s.get("escape_practiced",false) or s.has("turn_back"): return "把机器狗开回充电座"
-			if s.get("lure_tested",false): return "回充，或沿北巷录制夜间路线"
+			if s.get("lure_tested",false): return "返回充电座，或沿北巷录制路线"
 			if s.get("fetch_returned",false) and not data.get("flags",{}).get("garage_front_open",false) and int(s.get("route_index",0))<2: return "升起车库卷帘，给机器狗让路"
 		if task.id=="board_bath" and data.get("flags",{}).get("bath_window_open",false): return "合上二楼卫生间外窗"
 		if task.id=="board_latch" and data.get("flags",{}).get("garden_door_left_open",false): return "合上后门"
@@ -567,7 +568,7 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 			"back": return "装好后门锁座护片" if flags.get("garden_door_left_open",false) else "打开后门，露出锁座"
 			"shutter":
 				if not flags.get("garage_front_open",false): return "升起卷帘门，露出两侧轨道"
-				return "扣住左轨夹具" if second else "扣住右轨夹具"
+				return "扣紧左侧轨道上的夹子" if second else "扣紧右侧轨道上的夹子"
 			"front":
 				if flags.get("home_door_open",false): return "关上前门，对齐固定件"
 				return "拧紧前门左边的固定件" if second else "拧紧前门右边的固定件"
@@ -588,7 +589,7 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 			return "先合上后门，再封住玻璃缺口" if task.id=="glass" else "先合上车库内门，再换插销"
 	if data.five_day.event=="D1-02" and task.id=="parcel": return "去驿站取 101 的包裹"
 	if data.five_day.event=="D4-01" and task.id=="slit":
-		return "留在屋里，等他们走远" if data.five_day.get("world",{}).get("group_visit",{}).get("slit",false) else "合上侧窗的观察缝"
+		return "留在屋里，等他们走远" if data.five_day.get("world",{}).get("group_visit",{}).get("slit",false) else "把侧窗帘拉严"
 	if data.five_day.event=="D5-07":
 		var care=data.five_day.world.get("medical_care",{})
 		if task.id=="comfort":
@@ -598,8 +599,8 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 			if not care.get("lamp_fixed",false): return "睡前把手电架好"
 			if float(care.get("light_seconds",0))<=0: return "给手电换电池"
 			if care.get("rotation",{}).get("active",false): return "守到天亮"
-	if task.id=="dispose" and bundle_lost(data.five_day): return "捡回地上的污染包裹"
-	if task.id=="store" and parcel_lost(data): return "包裹掉了。循标记找回，按 E 捡起"
+	if task.id=="dispose" and bundle_lost(data.five_day): return "捡回地上包好的死鸡"
+	if task.id=="store" and parcel_lost(data): return "包裹掉了。跟着标记走，按 E 捡起"
 	if data.five_day.event=="D1-02" and task.id=="escape":
 		var scene=data.five_day.get("world",{})
 		var contact=scene.get("invitation",{})
@@ -613,7 +614,7 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 		var holder=int(scene.get("cargo",{}).get("holder",0))
 		if holder==0 or (peer>0 and holder!=peer): return "先回家，关好前门"
 		return "带包裹回家，关好前门"
-	if data.five_day.event=="D5-05" and task.id=="radio": return "核对独立电池收音机的频道与报时"
+	if data.five_day.event=="D5-05" and task.id=="radio": return "核对收音机的频道和报时"
 	if data.five_day.event=="E-01" and task.id=="steps":
 		var route=data.five_day.get("world",{}).get("evacuation",{}).get("route",{})
 		if not route.get("gate_secured",false): return "带上工具箱过闸，等铁闸落锁"
@@ -753,9 +754,9 @@ static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> Str
 			"back":
 				if float(f.get("world",{}).get("underground",{}).get("gates",{}).get("metro",0))>.01: return "沿原路返回，最后一人过闸后\n关好地铁分隔闸"
 				return "沿梯道回到卫生间\n全员到齐后关好活地板"
-			"archive": return "在扩音器旁按 Q 对照录音\n也可以去收音机旁守听"
+			"archive": return "在扩音器旁按 Q 对照录音\n也可以到收音机旁等通知"
 			"radio": return "守在收音机旁，等正式通告" if f.branches.has("broadcast_choice") else "对准电池收音机，核对正式频道"
-			"wait": return "保持盖板闭锁" if f.done.has("correction") else DECISIONS.broadcast_choice
+			"wait": return "让盖板保持锁紧" if f.done.has("correction") else DECISIONS.broadcast_choice
 			"correction": return ACTION_WORDS["D5-05/correction"]
 	if not task.is_empty():
 		if task.required: return field_action(data,task,peer)
@@ -774,8 +775,8 @@ static func field_title(data: Dictionary) -> String:
 		"D1-01":"断线","D1-02":"101 的委托","D1-03":"门外的人","D1-04":"第二通电话","D1-05":"最后一支手电",
 		"D2-01":"另一张面单","D2-02":"洗衣房","D2-03":"备用电源","D2-04":"后巷的三盏灯",
 		"D3-01":"蓝布边","D3-02":"多敲一下","D3-03":"趁热吃","D3-04":"最后过门的人","D3-05":"四道门","D3-06":"车库异响",
-		"D4-01":"三份证词","D4-02":"最后的补给","D4-03":"枕边","D4-04":"楼下的铃声",
-		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"失电区段","D5-04":"最后一间房",
+		"D4-01":"三份证词","D4-02":"最后的补给","D4-03":"枕边","D4-04":"楼下的警报",
+		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"修复地铁闸","D5-04":"最后一间房",
 		"D5-05":"浴室里的广播","D5-06":"脚下的敲门声","D5-07":"等天亮",
 		"E-01":"清晨六点","E-02":"黄线那边"
 	}
@@ -1277,16 +1278,16 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D4-02/pickup":
 			Run.collect_case(model.data,who.get("online",[1]).size())
 			items.spiderbot=true; items.fixed_alarm=true
-			publish_story_sms(model,"D4-02/night_shift","周师傅","西卧北窗自己拉，联动帘选一组。那枚铜签，后门、厨房电源、储备箱、警报器都能扣。按 R 换地方，睡前定。")
+			publish_story_sms(model,"D4-02/night_shift","周师傅","西卧室北窗的木帘要单独拉，再选客厅或卧室拉下一组。今晚只能加强一处：后门、监控、储备箱或警报器。对准目标按 R，再按取消。要加强监控，找厨房的备用电源。睡前都能改。")
 			if who.get("online",[]).size()>1:
 				publish_story_sms(model,"D4-02/split_line","周师傅 · 通讯录","趁还在驿站，先把雨棚底下那台装上。回家接好电，你们一人看一路。奇怪，我在屋里，怎么听见雨打在卧室门上？")
 		"D4-02/cache","D4-04/cache","D5-04/cache": items.bathroom_stock=true
 		"D4-04/signal": f.branches.bot_destroyed=true; items.spiderbot=false
 		"D4-04/repair": f.branches.safe_repair_complete=true
 		"D5-01/broadcast": evidence(model,"tv_baseline","国家应急广播 · "+f.codes.notice,"预计次日 00:30 在槐荫站接应。出发前另报批次和集合地点。先核验，再确认列车开往 SAFE-07。保持联络，继续收听。正式频道："+f.codes.frequency)
-		"D5-02/folder": items.blueprint=true; evidence(model,"blueprint","车库里的检修图","卫生间活地板—干式支路—排水井旁步道—地铁维护通道。地铁分隔闸与市政隔离栅是两个部件。维护段 "+f.codes.section)
+		"D5-02/folder": items.blueprint=true; evidence(model,"blueprint","车库里的检修图","从卫生间地板下走干燥的岔路，经过排水井旁的步道，就能到地铁检修通道。地铁闸和市政隔离栅各有一套开关。路段编号："+f.codes.section)
 		"D5-02/indicator":
-			evidence(model,"bypass_indicator","屋内机械指示窗","地铁方向闸门失电，旁路位置与原图相符。")
+			evidence(model,"bypass_indicator","屋内机械指示窗","地铁闸断电了。备用供电线路的位置和图纸上一样。")
 			var echo="灯丝亮了两下。地板也在跳。"
 			if f.world.get("backwash","")=="wet": echo="负一层门里的那个人，又在敲了。这回隔的是脚下这层木板。"
 			elif f.world.get("procession",{}).get("claimed",false): echo="我停下，屋里的脚步没停。这回它们都走进了墙里。"
@@ -1295,12 +1296,12 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 			evidence(model,"filament","图纸上没有的线",echo+" 拿手电照住灯泡，它就缩回去，露出一条通向活地板的蓝线。")
 		"D5-03/cage": f.cage_claim=int(who.id)
 		"D5-03/crank": f.branches.bypass_restored=true
-		"D5-03/rubbing": items.plate_rubbing=true; evidence(model,"plate","现场实体铭牌拓印","维护段 "+f.codes.section)
+		"D5-03/rubbing": items.plate_rubbing=true; evidence(model,"plate","检修井铭牌拓印","路段编号："+f.codes.section)
 		"D5-03/return": f.cage_claim=0
 		"D5-04/bar": f.branches.extra_bar=true
 		"D5-05/wire":
 			if float(f.wire_finished_at)<0: f.wire_finished_at=float(f.elapsed)
-			evidence(model,"wire_notice","卫生间有线扩音端 · 提前通知",Film.wire_time(f.codes)+"，催人去二号站台。「本批人员免检，请直接登车。」还要求关闭其他通信设备。")
+			evidence(model,"wire_notice","卫生间扩音器 · 提前通知",Film.wire_time(f.codes)+"，催人去二号站台。「本批人员免检，请直接登车。」还要求关闭其他通信设备。")
 		"D5-05/radio": evidence(model,"radio_standby","独立电池收音机 · "+f.codes.frequency,Film.wire_time(f.codes)+" 的值守记录：撤离尚未启动，请保持联络，继续待命。")
 		"D5-05/back": f.branches.broadcast_choice="wait"
 		"D5-05/correction":

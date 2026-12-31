@@ -49,7 +49,7 @@ func setup(world):
 	w.root.add_child(washroom)
 	washroom.fit(Vector3(shelf.get_center().x,shelf.end.y,shelf.get_center().z)-c.ORIGIN,machine.get_parent())
 	var at=Vector3(shelf.end.x-.07,shelf.end.y+.105,shelf.get_center().z)-c.ORIGIN
-	w.anchor("five_wired_speaker","卫生间有线扩音端",at,w.approach("pipe")-c.ORIGIN)
+	w.anchor("five_wired_speaker","卫生间扩音器",at,w.approach("pipe")-c.ORIGIN)
 	c.targets.five_wired_speaker.get_child(0).shape.size=Vector3(.14,.22,.15)
 	speaker=preload("res://scripts/campaign/line_cabinet.gd").new()
 	w.root.add_child(speaker); speaker.build(true)
@@ -63,7 +63,7 @@ func initialize():
 	if f.event!="D5-05" or not state().is_empty(): return
 	# A legacy save keeps the original deadline; a fresh entry starts one programme.
 	f.world.refuge_radio={"started":float(f.elapsed) if float(f.wire_finished_at)<0 else maxf(0,float(f.wire_finished_at)-length("wire")),"receipts":{},"announced":false}
-	c.model.record_activity("卫生间设备","有线扩音端恢复。电池收音机仍在原正式频率上独立工作。",0)
+	c.model.record_activity("卫生间设备","墙上的扩音器又响了。旁边的收音机用电池供电，还能收到正式频道。",0)
 
 func powered(view: Dictionary) -> bool:
 	return c.Domestic.radio_location(view)=="bathroom" and view.five_day.world.get("reserve",{}).get("radio_cell",false)
@@ -135,9 +135,9 @@ func request(id: int,action: String,kind: String):
 
 func guard(task: String,id: int) -> String:
 	if task not in LENGTH: return ""
-	if not permitted(id,task): return "请到实际设备前检查电源、频道和可用记录。"
+	if not permitted(id,task): return "请走到设备前，检查电量和频道，再查看广播记录。"
 	var f=c.model.data.five_day
-	if task=="wire" and float(f.wire_finished_at)<0: return "有线通知尚未播完。可以随时离开，节目按全队时间继续。"
+	if task=="wire" and float(f.wire_finished_at)<0: return "墙上的扩音器还在播报。离开后广播不会暂停。"
 	if float(receipt(id).get(task,0))<length(task)-.05: return "请听完通知，或在设备记录中补看遗漏的部分。"
 	var correction_duration=Film.Media.duration("correction") if Film.Media.matches(f.codes) else 30.0
 	if task=="correction" and Film.correction_offset(f)<correction_duration: return "正式更正仍在播出，请听完再确认。"
@@ -225,7 +225,7 @@ func content(kind: String,view: Dictionary) -> String:
 	var codes=view.five_day.codes
 	match kind:
 		"dawn": return "清晨撤离广播\n\n"+Film.text("dawn",codes)
-		"wire": return "有线端 · "+Film.wire_time(codes)+"提前通知\n来源：楼内有线扩音线路\n\n"+Film.text("wire",codes)
+		"wire": return "墙上扩音器 · "+Film.wire_time(codes)+"提前通知\n来源：楼内有线扩音线路\n\n"+Film.text("wire",codes)
 		"archive": return "手机留存 · 白天通告 "+str(codes.notice)+"\n\n"+Film.card(codes)+"\n\n"+Film.format_text(str(Film.data().shots[10].narration),codes)+"\n\n"+Film.format_text(str(Film.data().shots[11].narration),codes)
 		"radio": return "独立电池收音机 · 正式频道 "+str(codes.frequency)+"\n报时 "+Film.wire_time(codes)+" · 值守记录\n\n撤离尚未启动，请保持联络，继续待命。"
 		"correction": return "独立电池收音机 · 正式频道 "+str(codes.frequency)+"\n报时 "+Film.correction_time(codes)+"。通告编号 "+str(codes.update)+"\n\n"+Film.text("correction",codes)

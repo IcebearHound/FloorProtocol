@@ -197,7 +197,7 @@ func door_intercept(id: int,key: String) -> bool:
 	if c.model.data.five_day.event!="D4-03": return false
 	var s=c.model.data.five_day.world.intrusion
 	if (key=="garage_front" and s.shutter_broken) or (key=="hall_door" and s.inner_broken):
-		c.send_message(id,"门框已被撬坏，门体无法合实。先从卧室远程诱导入侵者离屋，再修复。"); return true
+		c.send_message(id,"门框坏了，门关不严。先回卧室，用手机开警报把人引出去，再回来修门。"); return true
 	return false
 
 func tick(delta: float):
@@ -256,7 +256,7 @@ func guard(event: String,task: String,who: Dictionary={}) -> String:
 		var relay=Shift.guard(c)
 		if not relay.is_empty(): return relay
 		for room in c.model.data.five_day.world.intrusion.rooms:
-			if "room"+str(int(room)) not in c.model.data.five_day.world.intrusion.viewed: return "请先逐一查看已入住卧室的真实门外画面。"
+			if "room"+str(int(room)) not in c.model.data.five_day.world.intrusion.viewed: return "切到实时监控，逐一查看有人住的卧室门外。"
 	return ""
 
 # The same optical test drives the handset box and the host's decision.

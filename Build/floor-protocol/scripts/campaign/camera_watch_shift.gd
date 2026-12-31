@@ -91,9 +91,9 @@ static func objective(c) -> String:
 		return "Tab 回看车库断线前的录像" if f.world.intrusion.inner_broken else "Tab 看车库入口"
 	if alarm_shortcut(f):
 		return "留在自己的卧室\nTab 打开监控，E 开启固定警报"
-	if f.event=="D4-02":
-		if not f.done.has("power") or "garage" in f.world.get("preparation",{}).get("viewed",[]): return ""
-		if not pending(f,c.game.players.size()): return "Tab 看车库出口"
+	# A solo camera check belongs to the supply-box task. Don't replace
+	# the current alarm or robot instruction with the unrelated Tab shortcut.
+	if f.event=="D4-02": return ""
 	var remaining=unchecked(c)
 	if not remaining.is_empty(): return "Tab 看"+Posts.LABELS[remaining[0]]
 	return ""
@@ -199,6 +199,6 @@ func seal(w,now: float):
 		if f.items.get("paper_map",false): line_one+="第一晚纸地图背后写着：我一回头，红伞就停。"
 		w.Rules.evidence(c.model,"watch_shadow","车库断线后 · 驿站与卧室",line_one)
 	else:
-		w.Rules.evidence(c.model,"watch_alarm","楼下警报 · 分流回执","警报每响一下，玻璃上的手就往中间挪一点。最后一路接通，手印都不见了。")
+		w.Rules.evidence(c.model,"watch_alarm","楼下警报 · 监控记录","警报每响一下，玻璃上的手就往中间挪一点。最后一路接通，手印都不见了。")
 	reset(c)
 	w.commit()

@@ -125,7 +125,7 @@ func decision_test():
 			var tasks=Rules.tasks(chapter.public).filter(func(t):return t.has("group"))
 			var titles=card.find_children("*","Label",true,false).map(func(l):return l.text)
 			var preview=" ".join(titles)
-			var captions={"excuse":"借口离开","accuse":"当面质问","speaker":"电话外放","enter":"进屋","retreat":"退开","donate":"交出帆布","decline":"留下帆布自用","open":"开门","refuse":"留着门锁"}
+			var captions={"excuse":"借口离开","accuse":"当面质问","speaker":"电话外放","enter":"进屋","retreat":"退开","donate":"交出帆布","decline":"留下帆布自用","open":"开门","refuse":"不开门"}
 			check(not tasks.is_empty() and tasks.all(func(t):return preview.contains(captions[t.id])),"all currently available responses shown: "+e)
 			check(buttons.size()==(2 if e=="D1-02" else 1),"one navigation link per location: "+e)
 			if e=="D1-02":

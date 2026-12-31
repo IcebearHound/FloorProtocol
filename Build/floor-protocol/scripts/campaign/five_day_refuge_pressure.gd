@@ -86,8 +86,8 @@ func guard(task: String) -> String:
 	if s.is_empty(): return "先核对入口情况。"
 	for key in DOORS:
 		if not s.doors[key].breached and s.doors[key].uses==0: return "放下前门插销。" if key=="front" else "放下车库落杆。"
-	if s.alarm_seconds<3 or s.repelled.is_empty(): return "从固定警报处启动服务侧外放，等实际靠近入口的人被引开。"
-	if s.viewed.is_empty(): return "用手机监控查看前门或侧院，持续观察当前通路。"
+	if s.alarm_seconds<3 or s.repelled.is_empty(): return "去楼下警报器旁打开外墙喇叭，响满 3 秒，等门外的人走远。"
+	if s.viewed.is_empty(): return "打开手机监控，盯住前门或侧院，看人有没有走远。"
 	if not s.viewed.any(func(key): return route_clear(str(key))): return "刚看过的入口又有人靠近。重新引开后再查看。"
 	return ""
 func route_clear(key: String) -> bool:

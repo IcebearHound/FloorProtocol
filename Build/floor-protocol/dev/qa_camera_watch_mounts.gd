@@ -46,7 +46,7 @@ func run():
 	s.mark_site("post")
 	c.refresh_loaded_hud()
 	for i in 3: await process_frame
-	check(s.guided_key()=="camera_post" and c.field_heading.text=="联防机位 · 0/9" and c.task_progress_bar.size.y>=68,"street pin and full roster fit in two rows on the field HUD")
+	check(s.guided_key()=="camera_post" and c.field_heading.text=="安装摄像头 · 0/9" and c.task_progress_bar.size.y>=68,"street pin and full roster fit in two rows on the field HUD")
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(dir.path_join("fitting.png"))
@@ -91,7 +91,7 @@ func run():
 	s.shift.tick(c.five_day)
 	c.public=c.model.public_view(); c.update_cameras()
 	c.refresh_loaded_hud()
-	check(c.task_progress.text=="已接岗 0 / 8" and c.objective.text.contains("Tab 看西卧室门外"),"field guidance identifies the assigned post, not a window count")
+	check(c.task_progress.text=="已打开监控 0 / 8" and c.objective.text.contains("Tab 看西卧室门外"),"field guidance identifies the assigned post, not a window count")
 	c.handbook.open("terminal")
 	for i in 12: await process_frame
 	c.refresh_loaded_hud()

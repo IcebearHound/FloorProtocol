@@ -103,7 +103,7 @@ func records(apps,f: Dictionary):
 
 	var has_calls=contact(apps.phone,false,entries.is_empty() and not has_medical)
 	if entries.is_empty() and not has_medical:
-		if not has_calls: apps.text(root,"还没有可回看的原件。",17,apps.MUTED)
+		if not has_calls: apps.text(root,"还没有可查看的记录。",17,apps.MUTED)
 		return
 	if not has_calls:
 		for i in entries.size():
@@ -354,7 +354,7 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 	elif f.event=="D4-04" and task.station in ["spider_lure","fixed_alarm","outdoor_monitor"]:
 		var yard=task.station=="outdoor_monitor"
 		var monitor=yard or task.station=="fixed_alarm"
-		button.call("打开侧院监控" if yard else "打开固定警报控制" if monitor else "打开机器狗实景遥控",func():
+		button.call("打开侧院监控" if yard else "打开固定警报控制" if monitor else "遥控机器狗",func():
 			if yard: c.channel="yard"
 			apps.phone.open("monitor" if monitor else "spiderbot"))
 	elif task.station in STATIONS:
@@ -371,7 +371,7 @@ func work_plan(apps,f: Dictionary,options: Array,root: Control):
 		work_session=session; work_zone=""
 	var head=apps.row(root)
 	var count=Workflow.done_in(f.done,Workflow.DOOR_KEYS) if doors else int(f.done.has("board_west_front"))+int(Workflow.bank_done(f.done))
-	apps.text(head,"守住四道门" if doors else "选装 · 其余门窗" if count==2 else "西卧北窗 ＋ 一组联动帘",22,apps.INK)
+	apps.text(head,"守住四道门" if doors else "选装 · 其余门窗" if count==2 else "西卧北窗 ＋ 一组木帘",22,apps.INK)
 	var progress="余 %d 处"%options.size() if not doors and count==2 else "%02d / %02d"%[count,4 if doors else 2]
 	var total=apps.text(head,progress,21,apps.ACCENT)
 	total.size_flags_horizontal=Control.SIZE_SHRINK_END; total.autowrap_mode=TextServer.AUTOWRAP_OFF
@@ -395,7 +395,7 @@ func work_plan(apps,f: Dictionary,options: Array,root: Control):
 			b.set_pressed_no_signal(zone==work_zone)
 	var footer=apps.row(root)
 	footer.add_child(message); message.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var note=apps.text(footer,"点选带路",16,apps.ACCENT)
+	var note=apps.text(footer,"点选地点开始导航",16,apps.ACCENT)
 	note.autowrap_mode=TextServer.AUTOWRAP_OFF; note.size_flags_horizontal=Control.SIZE_SHRINK_END
 	select_zone(work_zone,plans)
 
@@ -408,7 +408,7 @@ func select_zone(zone: String,plans: Dictionary):
 # real approach so one front door never becomes two competing errands.
 const ROUTE_LABELS={
 	"invitation":{"excuse":"借口离开","accuse":"当面质问","speaker":"电话外放","enter":"进屋","retreat":"退开"},
-	"door":{"refuse":"留着门锁","open":"开门"},
+	"door":{"refuse":"不开门","open":"开门"},
 	"courier":{"reject":"拒收","open":"让他进来"},
 	"donation":{"donate":"交出帆布","decline":"留下帆布自用"},
 	"visitors":{"reject":"隔门拒绝","open":"让三人进屋"},
@@ -437,8 +437,8 @@ func decision_card(apps,group: String,options: Array):
 		# Until the two comparisons are in, their own tiles already lead
 		# to the speaker and receiver. Keep the receiver after they retire.
 		if f.done.has_all(["archive","radio"]):
-			route_pin(apps,body,"电池收音机","pipe","按 Q 加速守听，或按 E 查看频道")
-		route_pin(apps,body,"活地板","five_hatch","下去看看，白线外还能原路返回")
+			route_pin(apps,body,"电池收音机","pipe","按 Q 加速等待，或按 E 查看频道")
+		route_pin(apps,body,"活地板","five_hatch","下去看看。留在白线外就能原路返回")
 		return
 	var pins={}
 	for task in options:

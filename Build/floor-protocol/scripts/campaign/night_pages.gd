@@ -377,7 +377,7 @@ static func pages(data: Dictionary,signal_note: String="",reader: String="") -> 
 		if not connection.is_empty(): entry["thread"]=connection
 		if id=="D4-03":
 			var choice=f.get("world",{}).get("preparation",{}).get("priority","")
-			entry.choice={"rear":"铜签扣在后门","lens":"监控提前六秒叫醒了我","store":"柜底多了两份口粮","siren":"警报接到了外墙"}.get(choice,"")
+			entry.choice={"rear":"我加固了后门","lens":"监控提前六秒提醒了我","store":"储备箱里多了面包和水","siren":"楼下的警报器接上了外墙喇叭"}.get(choice,"")
 			var palm=f.get("world",{}).get("intrusion",{}).get("palm",{})
 			if palm.get("released",-1.)>=0:
 				entry.body="照着它，它才松手。那节电池\n滚出来的时候，还是热的。"

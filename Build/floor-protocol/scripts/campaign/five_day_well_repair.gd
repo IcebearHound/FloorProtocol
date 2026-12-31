@@ -88,7 +88,7 @@ func setup(world):
 	for station in BINDINGS:
 		# Front edge -.325 + capsule radius .27 + .025 clearance = -.62.
 		# The right shoulder is offset toward -X when facing this workbench.
-		var key=BINDINGS[station]; w.anchor(key,"低压旁路 · "+{"well_plate":"区段铭牌","well_module":"模块插座","well_mark":"机械回位标记","well_crank":"末段手摇轮","well_rubbing":"实体拓印"}[station],BENCH+at[station],BENCH+Vector3(at[station].x+.18,.04,BENCH_APPROACH_Z))
+		var key=BINDINGS[station]; w.anchor(key,"低压旁路 · "+{"well_plate":"区段铭牌","well_module":"模块插座","well_mark":"红针位置","well_crank":"红色手轮","well_rubbing":"铭牌拓印"}[station],BENCH+at[station],BENCH+Vector3(at[station].x+.18,.04,BENCH_APPROACH_Z))
 		c.targets[key].get_child(0).shape.size=Vector3(.20,.20,.10)
 	for i in 3:
 		var pos=BENCH+tray_offset(i); var key="five_bypass_module_"+str(i+1)
@@ -311,9 +311,9 @@ func next_step(f,p) -> Dictionary:
 	var top=absf(car.height-u.well.CENTER.y)<.015
 	var returning=f.done.has("rubbing")
 	if int(car.owner) not in [0,p.peer_id]:
-		return {"title":"在指示窗旁留意井口","key":"five_bypass_indicator"}
+		return {"title":"在指示窗旁查看井口监控","key":"five_bypass_indicator"}
 	if car.riding:
-		var title="带着拓印上行" if returning else "下到检修台"
+		var title="带上拓印，升回地面" if returning else "下到检修台"
 		if bottom and not returning: title="打开舱门，去检修台"
 		if top and returning: title="打开舱门，带拓印回屋"
 		return {"title":title,"key":lift.CONTROL}
@@ -326,7 +326,7 @@ func next_step(f,p) -> Dictionary:
 	if not f.done.has("cage"):
 		var line=f.world.get("well_tools",{})
 		var mode=line.get("mode","")
-		if line.get("blocked",false): return {"title":"导索卡住了，去取工具箱","key":u.tools_line.KEY}
+		if line.get("blocked",false): return {"title":"绳索卡住了，去取工具箱","key":u.tools_line.KEY}
 		if mode in ["ready","returning"] and c.residential_space.inside_home(c,p.global_position):
 			return {"title":"在指示窗送出工具箱","key":"five_bypass_indicator"}
 		if mode in ["ready","returning","outbound","at_well"]:
@@ -342,7 +342,7 @@ func next_step(f,p) -> Dictionary:
 	if returning: return {"title":"在台下监视器查看井口","key":u.watch.TARGET}
 	if top: return {"title":"回到维护舱，下井检修","key":lift.DOOR}
 	if f.done.has("plate") and not s.inserted:
-		if s.selected==0: return {"title":"按铭牌选一块旁路模块","key":BINDINGS.well_plate}
+		if s.selected==0: return {"title":"按铭牌上的 BP 编号选模块","key":BINDINGS.well_plate}
 		if s.selected!=expected(c.public): return {"title":"拿错了，再看一眼铭牌","key":BINDINGS.well_plate}
 		var index=int(s.selected)
 		# A reach can still be pending if the operator backed away, ducked
@@ -359,17 +359,17 @@ func guard(task: String,id: int) -> String:
 	if task=="return":
 		var p=c.game.players.get(id); var lift=w.underground.lift.state(); var f=c.model.data.five_day
 		if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or lift.get("owner",0)!=id or lift.get("token","")!=c.member_tokens.get(id,"!"): return "请由本次下井的操作者带回拓印。"
-		if not state().get("latched",false) or not w.underground.state().metro_latched or not f.items.get("plate_rubbing",false): return "先完成末段闭锁并取回实际区段拓印。"
-		if not state().get("surfaced",false) or absf(lift.height-w.underground.well.CENTER.y)>.015: return "从维护舱手动上行到地面，再沿服务侧窄路返回。"
+		if not state().get("latched",false) or not w.underground.state().metro_latched or not f.items.get("plate_rubbing",false): return "先转动红轮锁紧地铁闸，再拿走旁边的铭牌拓印。"
+		if not state().get("surfaced",false) or absf(lift.height-w.underground.well.CENTER.y)>.015: return "在维护舱里按住 W 升到地面，再沿车库外的窄路回家。"
 		var entrance=c.Layout.home_point(c,"EntryInside"); var hinge=c.door_pivot("home_door").global_position
 		var inward=entrance-hinge; inward.y=0
 		# The broad home bounds include the entrance porch. Require the operator
 		# to cross the original threshold toward the authored interior anchor.
 		if not c.residential_space.inside_home(c,p.global_position) or (p.global_position-hinge).dot(inward.normalized())<.45: return "带着拓印进屋。"
 		return ""
-	if not operator(id): return "请由本次实际下井的操作者到操作台处理。"
+	if not operator(id): return "让下井的队员来操作检修台。"
 	var s=state()
-	if task=="plate" and s.plate_seen<2: return "看清铭牌上的维护区段与模块编号。"
+	if task=="plate" and s.plate_seen<2: return "看清铭牌上的路段编号和 BP 编号。"
 	if task=="module" and s.selected!=expected(c.model.data): return "插不上。铭牌上刻的是 BP-"+str(expected(c.model.data))+"。"
 	if task=="module":
 		var p=c.game.players.get(id)
@@ -381,10 +381,10 @@ func guard(task: String,id: int) -> String:
 		var seconds=float(w.Rules.find_task(c.model.data,"module").get("seconds",3))
 		if progress>=seconds*.96:
 			var actual=module_palm_pose(p); var seat=module_socket.global_transform
-			if actual.origin.distance_to(seat.origin)>SEAT_DISTANCE or pose_angle(actual,seat)>CONTACT_ANGLE: return "靠近操作台，将模块实际推进插座。"
-	if task=="mark" and (not s.inserted or s.return_age<3 or s.mark_seen<1.5): return "观察拨杆完成实际回位；末段还没有机械闭锁。"
-	if task=="crank" and (not s.inserted or s.return_age<3 or s.mark_seen<1.5): return "先装入正确模块，再观察机械回位标记。"
-	if task=="rubbing" and (not s.latched or not w.underground.state().metro_latched): return "末段尚未闭锁，请先完成实际手摇。"
+			if actual.origin.distance_to(seat.origin)>SEAT_DISTANCE or pose_angle(actual,seat)>CONTACT_ANGLE: return "再靠近检修台一点，把模块推入插座。"
+	if task=="mark" and (not s.inserted or s.return_age<3 or s.mark_seen<1.5): return "盯住黄柄旁的红针，等它回到原位。"
+	if task=="crank" and (not s.inserted or s.return_age<3 or s.mark_seen<1.5): return "先装好对应的模块，再看红针是否回到原位。"
+	if task=="rubbing" and (not s.latched or not w.underground.state().metro_latched): return "先转动红轮，把地铁闸锁紧。"
 	return ""
 
 func effect(task: String,id: int):

@@ -162,7 +162,7 @@ func hint(key: String) -> String:
 	var event=str(w.c.public.five_day.event)
 	for task in w.tasks_for(key):
 		var name=task_key(event,task)
-		if Workflow.inspection_seconds(w.c.public,str(task.id))>0: return "靠近并看清门框" if event=="D3-05" else "靠近并看清原封板 · 完整时无需维修"
+		if Workflow.inspection_seconds(w.c.public,str(task.id))>0: return "靠近并看清门框" if event=="D3-05" else "靠近检查木板 · 没破就不用修"
 		if event=="D4-04" and str(task.id).begins_with("sweep_"): return examine("按住细看")
 		if name=="D5-03/plate": return examine("按住看铭牌")
 		if name=="D5-03/mark": return "红针回到绿线了吗？"

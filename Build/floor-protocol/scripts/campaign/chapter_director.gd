@@ -884,7 +884,7 @@ func refresh_objective_hud(delta: float=0.0):
 	if home_story and public.five_day.get("world",{}).has("watch_link"):
 		var link=public.five_day.world.watch_link
 		var present=link.live.size(); var total=link.posts.size()
-		work={"text":"已接岗 %d / %d"%[present,total],"fraction":float(present)/total,"bars":[[present,total]]}
+		work={"text":"已打开监控 %d / %d"%[present,total],"fraction":float(present)/total,"bars":[[present,total]]}
 	var side_goal=""
 	var brief=[]
 	if home_story and not retreat and State.Civic.Archive.pinned(self) and is_instance_valid(game.local_player):
@@ -904,7 +904,7 @@ func refresh_objective_hud(delta: float=0.0):
 		if not coverage.is_empty():
 			work=coverage
 			brief=FieldBrief.story(public.five_day,"cameras",public.get("evidence",{}))
-			brief[0]="联防机位 · %d/%d"%coverage.bars[0]
+			brief[0]="安装摄像头 · %d/%d"%coverage.bars[0]
 			# At the tester the socket diagram is already beside the keys.
 			# Keep the heading and bearing; take the strip along when leaving.
 			on_tester=is_instance_valid(icon_hints) and icon_hints.is_visible_in_tree() and not icon_hints.drawn_sites.is_empty()

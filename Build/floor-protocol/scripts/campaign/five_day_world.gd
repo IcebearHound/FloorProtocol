@@ -626,11 +626,11 @@ func _interaction_hint(key: String) -> String:
 		if key=="five_hatch":
 			var f=c.public.five_day
 			if not f.world.get("false_platform",{}).get("opened",false):
-				if not f.done.has("wire"): return "先听清有线端的通知"
-				if f.branches.has("broadcast_choice") or f.done.has("correction"): return "活地板已锁好 · 去收音机旁守听"
-				return "[ E ] 打开活地板，查看站台"
+				if not f.done.has("wire"): return "先听完墙上扩音器的通知"
+				if f.branches.has("broadcast_choice") or f.done.has("correction"): return "盖板已锁好 · 去收音机旁等通知"
+				return "[ E ] 打开盖板，去看站台"
 			if Rules.available(c.public,Rules.find_task(c.public,"back")) and c.game.players.values().all(func(player):return c.Layout.in_bathroom(c,player.global_position)) and float(f.world.underground.gates.metro)<.01:
-				return "[ E ] 关好活地板 · 要下去请对准梯口"
+				return "[ E ] 关好盖板 · 下楼请对准梯口"
 			return c.access.hint(underground.DESCENT,"沿梯道下行 · W / S 攀爬")
 		if key=="five_wired_speaker":
 			var f=c.public.five_day
@@ -642,9 +642,9 @@ func _interaction_hint(key: String) -> String:
 			if f.correction_published: return "[ E ] 收听更正通告"
 			if refuge_radio.powered(c.public) and refuge_radio.Band.can_wait(f):
 				var tuner=not refuge_radio.Band.can_watch(f)
-				return ("[ E ] 调谐串音" if tuner else "[ E ] 听待命记录")+"  [ Q ] 加速守听"
-			if refuge_radio.Band.open_line(f): return "[ E ] 核对频道 · 调谐串音"
-			return "[ E ] 核对独立电池收音机 · 正式频道"
+				return ("[ E ] 调台听人声" if tuner else "[ E ] 听待命记录")+"  [ Q ] 加速等待"
+			if refuge_radio.Band.open_line(f): return "[ E ] 核对频道 · 调台听人声"
+			return "[ E ] 核对收音机频道"
 	if key=="computer" and interaction.primary(key).get("id","")=="camera":
 		return c.actions.hints(key)+"  [ Q ] 回看门前来路录像"
 	var camera_hint=preparation.surveillance.hint(key)
@@ -684,9 +684,10 @@ func _interaction_hint(key: String) -> String:
 		if path=="D3-02/visit_line": return "[ E ] 接病房电话"
 		if path in ["D3-02/surface","D3-02/supplies","D3-02/record"]: return "[ 按住 Q ] 看林护士示范"
 		if path.begins_with("D4-02/board_"):
-			if path.ends_with("_release"): return "[ 按住 E ] 换锁罩"
+			if path.ends_with("_release"): return "[ 按住 E ] 更换锁罩"
+			if path.ends_with("_latch"): return "[ 按住 E ] 扣紧后门锁片"
 			var count=Rules.Work.count_left(c.public.five_day,path.get_slice("/",1))
-			return "[ 按住 E ] 联动落帘 × %d"%count if count>1 else "[ 按住 E ] 拉下木帘"
+			return "[ 按住 E ] 一起拉下 %d 扇木帘"%count if count>1 else "[ 按住 E ] 拉下木帘"
 		if path=="D4-02/pickup":
 			return "[ E ] "+Rules.Run.pickup_text(c.public,c.game.players.size())
 		if path=="D4-02/food":
@@ -716,7 +717,7 @@ func _interaction_hint(key: String) -> String:
 				return "[ E ] 拉绳关门 · 用一枚门楔"
 			return "[ 按住 E ] 换上备用模块"
 		if path=="D3-06/dispose" and not night.carrying(c.game.local_player.peer_id):
-			return "先捡回污染包裹" if Rules.bundle_lost(c.public.five_day) else "让抱着包裹的同伴来"
+			return "先捡回包好的死鸡" if Rules.bundle_lost(c.public.five_day) else "让抱着包裹的同伴来"
 		if path in physical.READY_HERE:
 			var part=physical.REQUIRED[path]
 			var p=c.game.local_player
@@ -744,9 +745,9 @@ func _interaction_hint(key: String) -> String:
 		var n=underground.repair.slots.find(key)+1
 		if underground.repair.pickup_attached and n==underground.repair.shown_module: return ""
 		return "[ E ] 取出 BP-"+str(n)
-	if key==underground.tools_line.KEY: return "[ E ] 收起工具箱 · 导索卡住了" if c.public.five_day.world.get("well_tools",{}).get("blocked",false) else "[ E ] 收起工具箱"
+	if key==underground.tools_line.KEY: return "[ E ] 收起工具箱 · 绳索卡住了" if c.public.five_day.world.get("well_tools",{}).get("blocked",false) else "[ E ] 收起工具箱"
 	if key==underground.brace.KEY and underground.brace.available(c.public.five_day): lines.append("[ E ] 取横杆  ·  安装耗 1 组材料")
-	if key in [underground.watch.TARGET,"five_bypass_indicator"] and c.public.five_day.event=="D5-03": return "[ Q ] 井口监视台" if underground.watch.online() else "[ Q ] 外放和工具箱"
+	if key in [underground.watch.TARGET,"five_bypass_indicator"] and c.public.five_day.event=="D5-03": return "[ Q ] 井口监视台" if underground.watch.online() else "[ Q ] 外墙喇叭和工具箱"
 	if key=="five_router" and interaction.primary(key).is_empty():
 		var repairing_connector=c.public.five_day.event=="D1-01" and c.public.five_day.world.get("repair_tool",{}).get("mode","")=="repairing"
 		if repairing_connector:
@@ -759,11 +760,11 @@ func _interaction_hint(key: String) -> String:
 	if key=="five_fixed_alarm" and c.public.five_day.event=="D5-04":
 		var outer=c.public.five_day.world.well_aid.alarm_on
 		var charge=ceili(c.public.five_day.world.preparation.alarm_energy)
-		var power="[ E ] "+("关闭外放" if outer else "打开外放") if charge>0 else ""
+		var power="[ E ] "+("关闭外墙喇叭" if outer else "打开外墙喇叭") if charge>0 else ""
 		return (refuge.monitor_hint(key)+"  "+power+"  [ Q ] 电池  %d%%"%charge).strip_edges()
 	if key in refuge.targets.values(): return refuge.hint(refuge.targets.find_key(key))
 	if key=="five_fixed_alarm" and c.public.five_day.event=="D4-02" and c.public.five_day.done.has("alarm"):
-		lines.append("[ Q ] 停止外放" if c.public.five_day.world.get("well_aid",{}).get("alarm_on",false) else "[ Q ] 试响外墙喇叭 3 秒")
+		lines.append("[ Q ] 关闭外墙喇叭" if c.public.five_day.world.get("well_aid",{}).get("alarm_on",false) else "[ Q ] 测试外墙喇叭 3 秒")
 	return "\n".join(lines)
 
 func operable_door(key: String) -> String:

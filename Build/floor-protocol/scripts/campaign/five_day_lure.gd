@@ -30,7 +30,7 @@ func setup(world):
 	w=world; c=w.c; sessions={}; hearing={}; sound_marks={}; view_pulse=0; view_channel=""; safety.setup(world)
 	loss.setup(world)
 	recovery.setup(world)
-	w.anchor("five_lure_far","北侧诱导终点",AWAY[-1]+Vector3.UP,AWAY[-1])
+	w.anchor("five_lure_far","北巷尽头",AWAY[-1]+Vector3.UP,AWAY[-1])
 	c.targets.five_lure_far.collision_layer=0 # Navigation marker, not an invisible prop.
 func restore(): sessions={}; hearing={}; sound_marks={}; view_pulse=0; view_channel=""; fixed_alarm_switch=null; monitor_hint=null; loss.restore()
 func initialize(event: String):
@@ -74,7 +74,7 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 	if not repair_reason.is_empty(): return repair_reason
 	if task=="signal" and not loss.ended(): return "机器狗仍在线，继续观察它的画面。"
 	if task=="distance":
-		if int(s.get("away_index",0))<AWAY.size() or not is_instance_valid(c.spiderbot.actor) or c.spiderbot.actor.position.distance_to(AWAY[-1])>1.5: return "沿北巷走到最后一个路标。"
+		if int(s.get("away_index",0))<AWAY.size() or not is_instance_valid(c.spiderbot.actor) or c.spiderbot.actor.position.distance_to(AWAY[-1])>1.5: return "遥控机器狗沿北巷开到最后一个路标。"
 		if not outside() or w.intrusion.members().any(func(key): return w.actors[key].position.distance_to(w.preparation.ALARM)<=w.preparation.ALARM_RADIUS): return "保持机器狗发声，等它们全部跟上、远离住宅。"
 	if task=="close":
 		if not outside(): return "还有威胁在住宅内，先通过车库出口全部引出。"
@@ -83,7 +83,7 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 	if task=="cache": return w.preparation.reserve.guard()
 	if task=="fixed":
 		if not bedroom(int(who.id)): return "请留在自己分配的卧室内，从手机远程启动警报。"
-		if not fixed_audible(): return "有来客已超出固定警报覆盖范围。接回机器狗继续引导，不要切断唯一可听见的声源。"
+		if not fixed_audible(): return "有人走远了，听不见楼下的警报。继续遥控机器狗，别关掉它的警报。"
 		if not f.items.get("fixed_alarm",false) or float(prep.get("alarm_energy",0))<=0: return "固定警报没有可用电量，需要到警报器旁更换一节电池；也可从本夜检查点重试。"
 	if task=="clear":
 		var relay=Shift.guard(c)
@@ -92,11 +92,11 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 			if "room"+str(room) not in s.clear_views or not clear_room(int(room)): return "逐个查看门前的实时画面，确认没人留下。"
 		if not downstairs() or not s.heard_lower: return "留在卧室，听清楼下警报旁的脚步与拍击。"
 	if task in ["bot","handoff"]:
-		if task=="handoff" and (not c.spiderbot.usable(int(who.id)) or not prep.get("alarm_on",false) or float(prep.get("alarm_energy",0))<=0 or not f.items.get("fixed_alarm",false)): return "固定警报仍需正常发声，机器狗接替前请保留这个声源。"
+		if task=="handoff" and (not c.spiderbot.usable(int(who.id)) or not prep.get("alarm_on",false) or float(prep.get("alarm_energy",0))<=0 or not f.items.get("fixed_alarm",false)): return "先让楼下的警报响着，等机器狗在侧院响起来再关。"
 		if not is_instance_valid(c.spiderbot.actor) or c.model.data.spiderbot.packed or c.model.data.spiderbot.battery<=0 or int(s.route_index)<w.preparation.robot.ROUTE.size() or not prep.get("bot_alarm",false): return "沿路标把机器狗开到侧院，按 R 开启警报。"
-		if c.spiderbot.actor.position.distance_to(w.preparation.robot.ROUTE[-1])>1.5: return "先让机器狗在侧院交接点持续发声，确认全部威胁下楼后再接替固定警报。"
-		if not downstairs(): return "仍有威胁未到楼下固定警报旁，请先完成诱导。"
-		if task=="bot" and float(s.get("bot_sound_seconds",0))<1.5: return "保持机器狗在侧院交接点发声，等警报稳定。"
+		if c.spiderbot.actor.position.distance_to(w.preparation.robot.ROUTE[-1])>1.5: return "把机器狗开回侧院标记处，保持警报开启。"
+		if not downstairs(): return "还有人没到楼下警报器旁，先别关警报。"
+		if task=="bot" and float(s.get("bot_sound_seconds",0))<1.5: return "让机器狗停在侧院标记处，警报要响满 1.5 秒。"
 	if task=="outside":
 		if not outside(): return "还有入侵者尚未穿过车库出口。机器狗保持在出口附近发声。"
 		for key in w.intrusion.members():
@@ -172,7 +172,7 @@ func request(id: int,value: String):
 		w.finish_task("D4-04","handoff",who)
 		return
 	if value=="restart":
-		if c.model.data.spiderbot.get("destroyed",false) or f.done.has("signal") or f.done.has("close"): c.send_message(id,"入口已经收拢或机器狗已失联，继续检查修复，不再把威胁引回住宅。"); return
+		if c.model.data.spiderbot.get("destroyed",false) or f.done.has("signal") or f.done.has("close"): c.send_message(id,"不用再开警报了。检查门窗，修好破损的地方。"); return
 		var why=guard("D4-04","fixed",{"id":id})
 		if not why.is_empty(): c.send_message(id,why); return
 		if not f.done.has("fixed"): return
@@ -198,9 +198,9 @@ func robot_action(id: int,action: String) -> bool:
 		w.preparation.robot.toggle_follow(id,f)
 		return true
 	if action=="alarm":
-		if not f.done.has("clear"): c.send_message(id,"先通过卧室画面与楼下声音确认安全窗口。"); return true
+		if not f.done.has("clear"): c.send_message(id,"先看卧室门外的监控，确认没人留下，再听脚步声有没有下楼。"); return true
 		f.world.preparation.bot_alarm=not f.world.preparation.get("bot_alarm",false)
-		c.spiderbot.mark_action(id,"切换诱导警报"); w.commit()
+		c.spiderbot.mark_action(id,"切换机器狗警报"); w.commit()
 	return true
 
 func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float) -> bool:
@@ -293,7 +293,7 @@ func tick(delta: float):
 	elif not f.done.has("bot"): s["bot_sound_seconds"]=0.0
 	if prep.get("alarm_on",false):
 		var load=.5 if prep.get("watch",{}).has("D4-04") else 1.
-		if prep.get("priority","")=="siren": load*=1.35
+		if prep.get("priority","")=="siren": load*=w.preparation.Plan.ALARM_LOAD
 		prep.alarm_energy=maxf(0,float(prep.alarm_energy)-delta*w.preparation.ALARM_DRAIN*load)
 		if prep.alarm_energy<=0:
 			prep.alarm_on=false; s.source="none"; s.heard_lower=false
@@ -377,7 +377,7 @@ func viewed(id: int,action: String,key: String):
 		if not f.done.has("fixed") or not valid_listener(id) or key not in f.world.intrusion.rooms.map(func(room): return "room"+str(room)): sessions.erase(id); return
 		if not clear_room(int(key.trim_prefix("room"))):
 			sessions.erase(id)
-			if action=="start": c.send_message(id,"门前还未净空，继续观察。")
+			if action=="start": c.send_message(id,"门外还有人，继续看监控。")
 			return
 		if key in s.clear_views: return
 
@@ -407,17 +407,17 @@ func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 	if f.done.has("signal"): return "机器狗已失联。下楼封门。"
 	if f.done.has("handoff"):
 		if Time.get_ticks_msec()<recall_deadline: return "再按一次，屋里的声音会把它们引回来。"
-		if f.done.has("outside"): return "都出来了。往北巷走。"
+		if f.done.has("outside"): return "都出来了。把机器狗开进北巷。"
 		if c.channel!="yard": return "切回侧院，盯着车库出口。"
 		if is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0: return "单击走出车库的人影，别漏掉最后一个。"
 		return "盯着出口，也可以逐个单击走出来的人影。"
 	if prep.get("alarm_on",false):
 		var level=ceili(float(prep.alarm_energy))
-		if f.world.has("watch_link"): return "保持楼下警报响着，先在各自机位合闸。"
+		if f.world.has("watch_link"): return "别关楼下警报。各自看监控，等白环缩进金圈再按 E。"
 		var action="看卧室门外，听楼梯上的脚步。"
-		if f.done.has("clear"): action="门外空了。去侧院接替警报。"
+		if f.done.has("clear"): action="门外没人了。遥控机器狗去侧院开警报。"
 		elif f.world.lure.get("heard_lower",false): action="脚步声在楼下。再看一眼卧室门外。"
-		if f.done.has("bot"): action="侧院响了。关掉屋里的警报。"
+		if f.done.has("bot"): action="机器狗的警报响了。关掉楼下的警报。"
 		return action if has_receiver else "固定警报 %d%%    /    "%level+action
 	if float(prep.get("alarm_energy",100))<=0: return "固定警报没电了。需要到设备旁更换电池。"
 	var blocked=alarm_start_blocker(f)

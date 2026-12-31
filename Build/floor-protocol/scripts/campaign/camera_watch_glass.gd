@@ -128,7 +128,7 @@ func update(replay: bool,loss: String):
 		else:
 			route=duty
 			actions=[[KEY_R,0,"R    回到"+Posts.LABELS[duty]]]
-			caption="回放不能值守" if replay else "每个人都要守住自己的镜头"
+			caption="请切回实时画面" if replay else "请切回分给你的摄像头"
 	else:
 		describe(b,duty,now)
 	show()
@@ -170,7 +170,7 @@ func describe(b: Dictionary,duty: String,now: float):
 		elif not missing.is_empty():
 			caption="等"+"、".join(missing.slice(0,3))+("等机位接入" if missing.size()>3 else "接入")
 		elif b.get("approaching",false): caption="听，脚步声越来越近了。别开门。"
-		else: caption="全员到岗"
+		else: caption="全员已打开监控"
 		return
 	var elapsed=maxf(0.,now-b.start)
 	var fraction=clampf(elapsed/maxf(.01,b.end-b.start),0.,1.)
@@ -194,10 +194,10 @@ func describe(b: Dictionary,duty: String,now: float):
 	mat.set_shader_parameter("held",answered)
 	ratio=1.-fraction
 	if failed:
-		hue=BLOOD; count="重新接线"; caption=b.reason; return
+		hue=BLOOD; count="重新连接"; caption=b.reason; return
 	count="确认  %d / %d      %04.1f s"%[b.answers.size(),total,maxf(0.,b.end-now)]
 	if answered:
-		caption="已锁定 · 留在本路，等同伴确认"
+		caption="已确认 · 别切换画面，等同伴确认"
 		return
 	hue=BRASS
 	if timing:
@@ -206,18 +206,18 @@ func describe(b: Dictionary,duty: String,now: float):
 		if hit and not hand: c.game.sound.effect("skill_check_warning",-15.,.95)
 		hand=hit
 		if hit: hue=MINT
-		caption="现在！" if hit else "等白环缩进金圈" if dial<0 else "错过了这一拍"
-		actions=[[KEY_E,1,"E    合闸"]]
+		caption="现在！" if hit else "等白环缩进金圈" if dial<0 else "按晚了"
+		actions=[[KEY_E,1,"E    接通"]]
 	elif passing:
 		var report=b.incoming[peer]
-		caption=Posts.NAMES[report.from]+(" 报左" if report.side==0 else " 报右")+("    /    镜像，封对侧" if peer in b.mirror else "    /    正像，封同侧")
-		actions=[[KEY_Q,0,"Q    封左"],[KEY_E,1,"E    封右"]]
+		caption=Posts.NAMES[report.from]+(" 报左" if report.side==0 else " 报右")+("    /    左右颠倒，选反方向" if peer in b.mirror else "    /    画面正常，选同方向")
+		actions=[[KEY_Q,0,"Q    封住左边"],[KEY_E,1,"E    封住右边"]]
 	elif b.event=="D4-03":
 		caption="红伞从哪边来？报给同伴" if duty in Posts.STREET or duty=="yard" else "手印在哪边？报给同伴"
 		actions=[[KEY_Q,0,"Q    报左"],[KEY_E,1,"E    报右"]]
 	else:
 		caption="玻璃上的水往哪儿流？"
-		actions=[[KEY_Q,0,"Q    往下"],[KEY_E,1,"E    倒流"]]
+		actions=[[KEY_Q,0,"Q    往下"],[KEY_E,1,"E    往上"]]
 
 func _draw():
 	if not title.is_empty():

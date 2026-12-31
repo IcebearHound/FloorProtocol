@@ -252,9 +252,9 @@ func update_view():
 		elif leak.playing: leak.stop()
 	if watch_button.visible:
 		watch_button.position=Vector2(size.x-236,194)
-		var title="停止加速" if watching else "加速守听"
+		var title="停止加速" if watching else "加速等待"
 		if c.game.players.size()>1 and not watching:
-			title="一起守听  %d/%d"%[receiver.votes(),c.game.players.size()]
+			title="一起等待  %d/%d"%[receiver.votes(),c.game.players.size()]
 		watch_button.text=title+"    ↵"
 		watch_button.accessibility_name=title
 
@@ -266,7 +266,7 @@ func _draw():
 	var complete=seen>=COUNT
 	var right=size.x-24; var span=right-24; var goal=peak(f,seen) if not complete else dial
 	draw_texture_rect(GLASS,Rect2(Vector2.ZERO,size),false)
-	line("串音   /   07 回线",33,41,18,GOLD)
+	line("杂音里的电话   /   07 回线",33,41,18,GOLD)
 	for i in COUNT:
 		var at=Vector2(right-117+i*19,34)
 		if i<seen: draw_circle(at,8,Color(MINT,.2),true,-1,true)
@@ -299,12 +299,12 @@ func _draw():
 	if cursor>=0: words=script_lines(f)[cursor]
 	if watching and not complete: words="旋钮不动了。电流声慢慢退下去。"
 	line(words,32,181,19,Registry.INK)
-	var hint="拖动旋钮、点波峰或按 ← → 调谐。"
+	var hint="拖动旋钮、点波峰或按 ← → 调台。"
 	if watching:
 		hint="报时加快中，离开即停止。"
-		if not complete: hint="继续守听，可能会错过串音。"
+		if not complete: hint="加速等待可能会错过杂音里的说话声。"
 		if receiver.votes()<receiver.c.game.players.size():
-			hint="等同伴也在收音机前选择守听。"
+			hint="等同伴也在收音机前选择「加速等待」。"
 	elif complete:
 		if receiver.ringing(receiver.c.public): hint="夏禾：“五号带在转。接得上吗？”"
 		elif receiver.Tape.rescued(f): hint="下层接通。她在制动杆旁。"

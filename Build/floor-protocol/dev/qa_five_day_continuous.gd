@@ -3184,7 +3184,7 @@ func fourth_day_lure_route():
 		# The receiver shows separate wall and robot batteries. Only the robot should still sound.
 		var alarm_reading=yard_board.reading
 		if not check(alarm_reading.size()==2 and alarm_reading[0]==-1 and alarm_reading[1]>0 and alarm_reading[1]<=100 and c.public.five_day.world.lure.source=="bot","handoff silences the wall speaker and keeps the charged robot live"): return
-		if not check(yard_board.receiver.accessibility_name=="机载警报 %d%%"%alarm_reading[1],"yard monitor names the active alarm and reports its battery"): return
+		if not check(yard_board.receiver.accessibility_name=="机器狗警报 %d%%"%alarm_reading[1],"yard monitor names the active alarm and reports its battery"): return
 		await capture_endpoint("lure-robot-handoff")
 		var recall=c.five_day.lure.fixed_alarm_switch
 		recall.pressed.emit(); recall.pressed.emit()
@@ -3463,12 +3463,12 @@ func lift_drive(label: String,code: int,height: float) -> bool:
 	return check(absf(c.five_day.underground.lift.state().height-height)<.01 and absf(p.position.y-height-c.ORIGIN.y)<.05,"actual held manual lift drive: "+label)
 
 func operate_yard(u) -> bool:
-	if not u.aid.state().alarm_on and not await actual_button("启动服务侧外放"): return false
-	if u.tools_line.state().mode in ["ready","returning"] and not await actual_button("放行侧院预置工具箱"): return false
+	if not u.aid.state().alarm_on and not await actual_button("打开外墙喇叭"): return false
+	if u.tools_line.state().mode in ["ready","returning"] and not await actual_button("把工具箱送到井口"): return false
 	return check(u.aid.state().alarm_on and u.tools_line.state().mode in ["outbound","at_well","taken","stored"],"yard alarm is sounding and tools have been dispatched")
 
 func check_well_mouth(u) -> bool:
-	if not u.aid.state().alarm_on and not await actual_button("启动服务侧外放"): return false
+	if not u.aid.state().alarm_on and not await actual_button("打开外墙喇叭"): return false
 	await step(5*60)
 	return true
 

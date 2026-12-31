@@ -323,7 +323,7 @@ func test():
 		check(height==handoff_heights[w],"same feed after relay "+str(w))
 	check(not screen.buttons.handoff.visible and screen.buttons.inspect.caption=="沿线行驶","follow after handoff")
 	course.assist=true; refresh()
-	check(screen.status.text=="自动循迹" and screen.buttons.inspect.caption=="手动接管","cancel follow")
+	check(screen.status.text=="沿线行驶" and screen.buttons.inspect.caption=="手动接管","cancel follow")
 	press(KEY_Q,"release")
 	s.destroyed=true
 	open(); refresh()

@@ -13,7 +13,7 @@ const RED=Color("ff875f")
 const GLASS=Rect2(56,95,672,378)
 const CAPS=["放响","静音","送出","收回"]
 const ACTIONS=["on","off","send","recall"]
-const VERBS=["启动服务侧外放","停止服务侧外放","放行侧院预置工具箱","回收工具箱"]
+const VERBS=["打开外墙喇叭","关闭外墙喇叭","把工具箱送到井口","回收工具箱"]
 const GUIDE={"ready":"待发","outbound":"送往井口","returning":"收回中","at_well":"已到井口","taken":"已带走","stored":"已入库","evacuated":"已转运"}
 var buttons=[]
 var feed: TextureRect
@@ -151,7 +151,7 @@ func monitor():
 			for i in 16: box(265+i*16,306,12,9,MINT if i<warmup*16 else HULL)
 	box(57,507,211,50,DARK)
 	light(84,532,MINT if latched else RED)
-	ink(109,540,"末段已闭锁" if latched else "末段未闭锁",24,MINT if latched else RED)
+	ink(109,540,"闸门已锁紧" if latched else "闸门未锁紧",24,MINT if latched else RED)
 	draw_set_transform(Vector2(319,516),-.028)
 	box(0,0,213,43,Color("d2c69e"))
 	for x in [7,192]: box(x,4,13,35,Color("ab9b72"))
@@ -161,7 +161,7 @@ func monitor():
 		box(614+i*14,511,7,42,DARK); box(614+i*14,553,7,2,EDGE)
 
 func speaker():
-	ink(801,79,"侧院外放",25)
+	ink(801,79,"外墙喇叭",25)
 	light(976,68,ORANGE if ringing else Color("506764"))
 	ink(999,77,"响铃" if ringing else "静音",21,ORANGE if ringing else CREAM)
 	var tint=MINT if charge>35 else RED

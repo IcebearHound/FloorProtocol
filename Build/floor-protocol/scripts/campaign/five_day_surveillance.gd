@@ -96,7 +96,7 @@ func views() -> Dictionary:
 func install(id: int,key: String) -> bool:
 	if key not in SITES: return false
 	var f=c.model.data.five_day; var p=c.game.players.get(id)
-	if f.event!="D4-02" or not f.done.has("pickup") or key not in required(): c.send_message(id,"先到驿站领设备。手机「家庭」里有本队要装的机位。"); return true
+	if f.event!="D4-02" or not f.done.has("pickup") or key not in required(): c.send_message(id,"先去驿站领设备。打开手机「家庭」，点空位就能找到安装点。"); return true
 	if not is_instance_valid(p) or not c.Reach.accessible(p,c.targets["camera_"+key]): return true
 	if c.model.data.cameras.has(key): return true
 	if not c.model.spend("camera"): c.send_message(id,"摄像头库存不足，回驿站补领本次队伍所需设备。"); return true
@@ -136,7 +136,7 @@ func viewed(id: int,action: String,key: String):
 	# A short inspection may finish while teammates are still looking.
 	# Don't ask the resident to switch away and break a live vote.
 	if not Shift.pending(f,c.game.players.size()):
-		c.send_message(id,"车库看清了，其他机位会自检。" if key=="garage" else "已看清"+str(SITES[key][3])+"。")
+		c.send_message(id,"车库已检查，其他摄像头会自动检测。" if key=="garage" else "已看清"+str(SITES[key][3])+"。")
 	w.commit()
 
 # A click names one person in one exposure. It is never a relay pulse,
@@ -345,7 +345,7 @@ func monitor_controls(toolbar: Container=null):
 			else: c.paragraph("接入时机身状态灯会亮。看看每间住人的卧室门外。")
 		return
 	if c.channel not in SITES or c.public.five_day.event!="D4-02": return
-	if toolbar!=null: c.switchboard.hint.text="车库看清了，其他机位会自检。" if "garage" in state.get("viewed",[]) else "切到车库出口，停稳 1.5 秒。"
+	if toolbar!=null: c.switchboard.hint.text="车库已检查，其他摄像头会自动检测。" if "garage" in state.get("viewed",[]) else "看车库出口的画面，保持 1.5 秒。"
 	else: c.paragraph("检查门前与通道。镜头看不到墙后。")
 	c.request("five_view","start",c.channel)
 
@@ -361,8 +361,11 @@ func guard(task: String) -> String:
 		# pre-existing blackout would deadlock cameras -> power prerequisites.
 	if task in ["cache","rest"]:
 		if not s.get("backup_connected",false): return "请先将便携电源接回监控备用线路。"
-		var recording=preload("res://scripts/campaign/house_priority.gd").RECORD_COST if s.get("priority","")=="lens" else 0.
-		if float(s.get("backup_seconds",0))<180*monitor_load(s,c.model.data.cameras.size())+recording: return "监控撑不到三分钟。带电池到厨房按 Q 补电，或取下监控铜签。"
+		var needed=180*monitor_load(s,c.model.data.cameras.size())
+		var remaining=float(s.get("backup_seconds",0))
+		if remaining<needed: return "监控电量不足三分钟。带一节电池到厨房，对准备用电源按 Q 补电。"
+		if s.get("priority","")=="lens" and remaining<needed+preload("res://scripts/campaign/house_priority.gd").RECORD_COST:
+			return "加强监控后电量不足三分钟。对准厨房备用电源，用电池按 Q 补电或按 R 取消加强。"
 		var relay=Shift.guard(c)
 		if not relay.is_empty(): return relay
 		for key in required():
@@ -370,7 +373,7 @@ func guard(task: String) -> String:
 			var why=installation_guard(key)
 			if not why.is_empty(): return why
 			if not preload("res://scripts/campaign/household_tasks.gd").camera_online(c.model.data,key): return str(SITES[key][3])+"摄像头已离线。请检查机位和备用供电。"
-		if "garage" not in s.get("viewed",[]): return "打开监控，看清车库出口。其他机位会自检。"
+		if "garage" not in s.get("viewed",[]): return "打开车库出口的监控，看满 1.5 秒。其他摄像头会自动检测。"
 		if not preload("res://scripts/campaign/household_tasks.gd").cameras_online(c.model.data): return "监控供电已经耗尽。到厨房物资台按 Q，用备用电池恢复监控专用电源。"
 	return ""
 
@@ -380,10 +383,10 @@ func installation_guard(key: String) -> String:
 	var target=c.targets.get("camera_"+key)
 	var housing=c.cameras.get(key)
 	var viewport=c.optical_views.get(key)
-	if not is_instance_valid(target) or not is_instance_valid(housing) or not is_instance_valid(viewport): return str(SITES[key][3])+"摄像头尚未接入现场安装位。"
+	if not is_instance_valid(target) or not is_instance_valid(housing) or not is_instance_valid(viewport): return str(SITES[key][3])+"摄像头还没装好，请检查安装座。"
 	if housing.global_position.distance_to(target.global_position)>.15: return str(SITES[key][3])+"摄像头没有固定在安装位。"
 	var lens=viewport.get_node_or_null("OpticalCamera") as Camera3D
-	if not is_instance_valid(lens): return str(SITES[key][3])+"摄像头尚未接入真实镜头。"
+	if not is_instance_valid(lens): return str(SITES[key][3])+"摄像头没有画面，请检查镜头。"
 	var at=preload("res://scripts/campaign/camera_mount.gd").lens_position(housing)
 	var direction=(c.ORIGIN+SITES[key][1]-lens.global_position).normalized()
 	if lens.global_position.distance_to(at)>.06 or (-lens.global_basis.z).dot(direction)<.98: return str(SITES[key][3])+"摄像头朝向未覆盖门前与通道。"

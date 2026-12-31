@@ -101,7 +101,7 @@ func setup(handset):
 		var action="打开实时画面" if view.live>0 else "查看监控" if view.connected else "检查连接"
 		var connect_feed=phone.open.bind("monitor")
 		if not view.duty.is_empty() and view.connected:
-			action="接岗 · "+short_name(view.duty)
+			action="查看 · "+short_name(view.duty)
 			connect_feed=choose.bind(view.duty,true)
 		var bar=device("camera","联防监控" if view.sockets.any(func(s):return s[0] in Posts.STREET) else "住宅监控",feeds,-1,action if enabled else "",connect_feed)
 		bar.add_child(lens_grid(view.sockets))

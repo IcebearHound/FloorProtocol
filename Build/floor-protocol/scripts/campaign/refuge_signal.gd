@@ -51,7 +51,7 @@ func listen(channel: String,codes: Dictionary,line: String,amount: float):
 
 func standby(f: Dictionary,votes: int,total: int):
 	var title="收音机    /    下次报时"
-	if votes>0 and total>1: title="同伴守听    %d / %d"%[votes,total]
+	if votes>0 and total>1: title="已选加速    %d / %d"%[votes,total]
 	var time=Band.remaining(f)
 	if kind!="wait" or clock!=time or source.text!=title:
 		kind="wait"; clock=time; sound=""; tint=FM

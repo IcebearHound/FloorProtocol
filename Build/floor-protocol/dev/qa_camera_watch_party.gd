@@ -169,7 +169,7 @@ func in_phase(phase: String) -> bool:
 
 func button() -> Button:
 	for b in c.panel_body.find_children("*","Button",true,false):
-		if b.text.begins_with("接岗") or b.accessibility_name.begins_with("接岗"): return b
+		if b.text.begins_with("查看 · ") or b.accessibility_name.begins_with("查看 · "): return b
 	return null
 
 func on_glass() -> bool:

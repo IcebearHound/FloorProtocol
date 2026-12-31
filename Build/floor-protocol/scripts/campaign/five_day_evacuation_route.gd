@@ -347,7 +347,7 @@ func request(id: int,action: String):
 	if token.is_empty(): return
 	if action=="take" and cargo.mode=="ground" and c.Reach.accessible(p,c.targets.five_evac_cargo,2):
 		if not preload("res://scripts/campaign/physical_items.gd").aimed(p,c.targets.five_evac_cargo,2.5): return
-		if not c.model.data.five_day.items.get("well_tools",false): c.send_message(id,"先取回并保管原封板工具箱。"); return
+		if not c.model.data.five_day.items.get("well_tools",false): c.send_message(id,"先取回从检修井带回来的工具箱。"); return
 		cargo.mode="held"; cargo.holder=token
 		if c.game.players.size()>1 and s.support==token: s.support=""
 	elif action=="drop" and cargo.mode=="held" and cargo.holder==token:

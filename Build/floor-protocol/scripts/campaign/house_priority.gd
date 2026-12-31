@@ -4,11 +4,12 @@ extends RefCounted
 ## two simultaneous operators cannot both select, or both pay an old quote.
 const ACTION="five_priority"
 const SITES={"garden_door_left":"rear","pantry":"lens","five_lower_stock":"store","five_fixed_alarm":"siren"}
-const NAME={"rear":"后门","lens":"监控","store":"口粮","siren":"警报"}
-const HINT={"rear":"顶死后门 · 脚步绕去车库","lens":"早醒 6 秒 · 多耗电","store":"口粮各加两份 · 卷帘少撑 4 秒","siren":"催它们下楼 · 巷口也听得见"}
+const NAME={"rear":"后门","lens":"监控","store":"储备箱","siren":"警报器"}
 const EXTRA_SECONDS=6.
 const RECORD_COST=90.
 const RATIONS=2
+const SHUTTER_COST=4.
+const ALARM_LOAD=1.35
 const MIN_ROBOT=60.
 const STAMP="parcel_desk"
 
@@ -21,7 +22,19 @@ static func valid(prep: Dictionary) -> bool:
 
 static func bedtime(f: Dictionary) -> String:
 	var seat=str(f.get("world",{}).get("preparation",{}).get("priority",""))
-	return "回卧室睡觉 · 今晚守"+NAME[seat] if seat in NAME else "回卧室休息 · 铜签可选"
+	return "回卧室睡觉 · 已加强"+NAME[seat] if seat in NAME else "回卧室休息 · 加强防护可选"
+
+# Only the confirmed choice gets an explanation, never the R prompt.
+static func notice(choice: String,previous: String) -> String:
+	if choice==previous: return "已取消对"+NAME[choice]+"的加强。睡前还可以重新选择。"
+	var prefix="已加强" if previous.is_empty() else "已改为加强"
+	var effect=""
+	match choice:
+		"rear": effect="入侵者打不开后门，会绕到车库。"
+		"lens": effect="入侵时提前 %d 秒预警，额外消耗 %d 秒的备用电量。"%[EXTRA_SECONDS,RECORD_COST]
+		"store": effect="面包和水各多 %d 份，车库卷帘门抵挡入侵的时间最多缩短 %d 秒。"%[RATIONS,SHUTTER_COST]
+		"siren": effect="能更快把人引下楼，但耗电增加 %d%%，还会惊动北巷的人。"%roundi((ALARM_LOAD-1.)*100.)
+	return prefix+NAME[choice]+"："+effect
 
 static func seated(f: Dictionary,station: String) -> bool:
 	var s=f.get("world",{}).get("preparation",{})
@@ -62,8 +75,8 @@ static func offer(w,view: Dictionary,station: String,host: bool=false) -> Dictio
 	if not seated(f,station): return {}
 	var seat=SITES[station]
 	var old=str(s.get("priority",""))
-	var label="取下铜签" if old==seat else "扣铜签" if old.is_empty() else "从"+NAME[old]+"移过来"
-	return {"hint":"[ R ] "+label+" · "+HINT[seat],"turn":key_turn(s)}
+	var label="取消加强" if old==seat else "加强"+NAME[seat]
+	return {"hint":"[ R ] "+label,"turn":key_turn(s)}
 
 static func press(w,station: String) -> bool:
 	var action=offer(w,w.c.public,station)
@@ -84,7 +97,7 @@ static func request(w,id: int,value: String,station: String):
 	var ticket=offer(w,data,station,true)
 	if ticket.is_empty(): return
 	if value!=ticket.turn:
-		c.send_message(id,"东西挪过了，再看一眼。","activity")
+		c.send_message(id,"选择已变更，请确认后再按 R。","activity")
 		return
 	if station==STAMP:
 		if c.model.wallet_actor.is_empty() or c.model.wallet_actor!=c.member_tokens[id]: return
@@ -96,11 +109,10 @@ static func request(w,id: int,value: String,station: String):
 		if station=="garden_door_left" and not w.interaction.closed(station):
 			c.send_message(id,"先把门带上。","activity")
 			return
+		var previous=str(data.five_day.world.preparation.get("priority",""))
 		if not turn_key(data.five_day,station,value): return
-		var choice=SITES[station]
-		var release=data.five_day.world.preparation.priority==""
-		var line="铜签收回来了。" if release else NAME[choice]+" · "+HINT[choice]
-		c.model.record_activity("值夜铜签",line,id,station)
+		var line=notice(SITES[station],previous)
+		c.model.record_activity("今晚的防护",line,id,station)
 		for peer in c.game.players: c.send_message(peer,line,"activity")
 	w.commit()
 
@@ -128,7 +140,7 @@ static func shutter_delay(f: Dictionary,base: float) -> float:
 	var s=f.world.get("preparation",{})
 	if not s.get("priority_settled",false): return base
 	var weak=not s.get("boarding",{}).get("release",false)
-	return maxf(6.,base-(3. if weak else 0.)-(4. if s.get("priority","")=="store" else 0.))
+	return maxf(6.,base-(3. if weak else 0.)-(SHUTTER_COST if s.get("priority","")=="store" else 0.))
 
 static func flank_after(f: Dictionary) -> int:
 	return 2 if f.world.get("preparation",{}).get("priority","")=="siren" else 4
@@ -139,13 +151,13 @@ static func wake_notice(w):
 	var choice=f.world.get("preparation",{}).get("priority","")
 	var line=""
 	match choice:
-		"rear": line="后门扛住了。脚步绕去车库了。"
-		"lens": line="监控把我叫早了六秒。电量掉了一截。"
-		"store": line="箱里多了两份面包、两瓶水。卷帘少了个夹子。"
-		"siren": line="外放接通了。留神北巷，那里也听得见。"
+		"rear": line="后门挡住了他们。脚步声绕到了车库。"
+		"lens": line="监控提前六秒提醒了我。备用电量少了一截。"
+		"store": line="储备箱里多了两份面包、两瓶水。车库卷帘门没那么结实了。"
+		"siren": line="楼下的警报器接上了外墙喇叭。警报一响，北巷的人也能听见。"
 	if s.get("rear_loose",false): line+="后门的板子松了。"
 	elif line.is_empty() and f.world.get("preparation",{}).get("priority_settled",false) and not f.world.preparation.get("boarding",{}).get("release",false):
-		line="锁罩还锈着。卷帘要撑不住了。"
+		line="车库外的锁罩还锈着，卷帘门挡不了多久。"
 	if line.is_empty(): return
 	w.c.model.record_activity("夜里",line,0)
 	for peer in w.c.game.players: w.c.send_message(peer,line,"activity")

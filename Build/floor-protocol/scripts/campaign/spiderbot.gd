@@ -147,7 +147,7 @@ func team_text(s: Dictionary) -> String:
 		var who=str(c.game.roster.get(id,{}).get("name","队员"))
 		var intent="未接入"
 		if not entry.is_empty():
-			intent="自动循迹" if entry.get("following",false) else "自动回充" if entry.get("returning",false) else motion_text(entry.motion)
+			intent="沿线行驶" if entry.get("following",false) else "自动回充" if entry.get("returning",false) else motion_text(entry.motion)
 			if not entry.action.is_empty(): intent+=" · "+entry.action
 		lines.append(who+"："+intent)
 	return "\n".join(lines)
@@ -186,11 +186,11 @@ func recall(id: int,s: Dictionary):
 		var route=c.five_day.preparation.robot
 		var prep=f.world.get("preparation",{})
 		if not f.done.has("power") or not route.can_return(prep,actor):
-			c.send_message(id,"演练中 · 接入镜头，按路线提示完成当前操作。"); return
+			c.send_message(id,"请打开机器狗的遥控画面，跟着路标走。"); return
 		if not controls(id): transact(id,"connect","")
 		if controls(id) and not route.returning(s):
 			route.toggle_return(id,prep)
-			commit(id,"自动回充中 · 保持图传连接",false)
+			commit(id,"正在返回充电座，请保持遥控画面开启",false)
 		return
 	var at=dock()
 	var test=PhysicsShapeQueryParameters3D.new()

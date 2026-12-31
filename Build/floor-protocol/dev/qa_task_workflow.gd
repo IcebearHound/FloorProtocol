@@ -291,7 +291,7 @@ func run():
 		relatch.world.reinforcement.doors[id].locked=true
 	check(chapter.handbook.unscoped_destination()=="bed" and chapter.five_day.interaction.primary("bed").get("id","")=="rest","last spring releases the bed, no second installation or manual refresh")
 	chapter.public=model_for("D4-02").public_view(); chapter.public.five_day.done.route=true
-	check(chapter.handbook.unscoped_destination()=="" and chapter.goal_text().contains("订购社区现货"),"phone reservation is shown in HUD without pointing at community landline")
+	check(chapter.handbook.unscoped_destination()=="" and chapter.goal_text().contains("在手机首页免费预约应急设备"),"phone reservation is shown in HUD without pointing at community landline")
 	var work=chapter.public.five_day
 	for id in ["order","pickup","food","water","board_east"]: work.done[id]=true
 	check(chapter.five_day.tasks_for("").is_empty() and chapter.five_day.tasks_for("five_board_east").is_empty(),"no physical prompt on empty aim or finished work")
@@ -310,6 +310,14 @@ func run():
 	check(chapter.handbook.unscoped_destination()=="five_board_south" and chapter.handbook.tracked_place.is_empty(),"no free work on selected floor releases it without stealing another player's job")
 	chapter.handbook.tracked_place="five_board_east"; chapter.handbook.tracked_event=""
 	check(chapter.handbook.unscoped_destination()=="five_board_east","ordinary map landmark is not converted into construction tracking")
+	# A pending garage preview must not replace the alarm instruction.
+	chapter.handbook.tracked_place=""
+	work.done={"route":true,"order":true,"pickup":true,"food":true,"water":true,"cameras":true,"power":true,"windows":true,"fetch":true}
+	for id in Workflow.FRONT+Workflow.ROOMS+["board_west_front"]: work.done[id]=true
+	work.world.preparation={"backup_connected":true,"viewed":[]}
+	check(chapter.goal_text()=="测试楼下警报器 3 秒","alarm and not the deferred garage preview owns the HUD")
+	work.done.alarm=true
+	check(chapter.goal_text().contains("车库出口监控"),"garage preview is the first supply-box step")
 	# One adapter spans multiple days. A lookup must not freeze the current
 	# physical target when a gate closes or the lift returns.
 	var world=chapter.five_day

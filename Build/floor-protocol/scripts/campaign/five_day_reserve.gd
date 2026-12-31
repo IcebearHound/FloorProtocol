@@ -6,7 +6,7 @@ const CASE_FLOOR=Vector3(-11.98,.477,-30.64)
 const AISLE=CASE_FLOOR+Vector3(.03,.093,.88)
 const GOODS={"bread":"乡村面包","water":"饮水","battery":"备用电池","parts":"维修材料"}
 const GEAR={"medical_kit":"医疗包","portable_power":"便携电源"}
-const EVAC_GEAR={"blueprint":"旧检修图纸","plate_rubbing":"现场区段拓印","medical_card":"医疗图示卡","well_tools":"封板工具箱"}
+const EVAC_GEAR={"blueprint":"旧检修图纸","plate_rubbing":"铭牌拓印","medical_card":"医疗图示卡","well_tools":"检修工具箱"}
 const CAPACITY=96
 const Physical=preload("res://scripts/campaign/physical_items.gd")
 const CACHE_EVENTS=["D4-02","D4-04","D5-04"]
@@ -244,12 +244,12 @@ func guard() -> String:
 		if not c.model.data.five_day.items.get(key,false) or not s.gear.get(key,false): return "请把"+str(GEAR[key])+"存入一楼卫生间储物处。"
 	var minimum=needs.parts
 	if int(s.goods.get("parts",0))<minimum: return "一楼储备还差 %d 组维修材料。按 Q 打开储备箱。"%(minimum-int(s.goods.get("parts",0)))
-	if c.Domestic.radio_location(c.model.data)!="bathroom" or not s.radio_cell: return "请从客厅搬来收音机，在一楼储备面板放置并装入独立电池。"
+	if c.Domestic.radio_location(c.model.data)!="bathroom" or not s.radio_cell: return "把客厅的收音机带到一楼卫生间。对准储备箱按 E 放下收音机并装电池。"
 	if c.model.data.five_day.event=="D5-04":
 		for key in EVAC_GEAR:
 			if not c.model.data.five_day.items.get(key,false) or not s.gear.get(key,false): return "请把"+str(EVAC_GEAR[key])+"放进一楼卫生间的储物处。"
 		if w.underground.tools_line.state().get("mode","")!="stored": return "工具箱仍未放入卫生间。"
-		if int(c.model.data.supplies.get("flashlight",0))<1: return "队伍需要带上一支已有手电。"
+		if int(c.model.data.supplies.get("flashlight",0))<1: return "留一支手电随身带着。"
 	return ""
 
 func refresh():

@@ -5,8 +5,8 @@ const Posts=preload("res://scripts/campaign/camera_watch_posts.gd")
 const LEASE=.95
 const SETTLE=.55
 const GRACE=.25
-const TITLES={"D4-02":"倒雨","D4-03":"隔墙报影","D4-04":"最后一拍"}
-const REWARDS={"D4-02":"稳压接通 · 镜头耗电降低 25%","D4-03":"它们在看镜头 · 砸门暂停 12 秒","D4-04":"分流接通 · 固定警报耗电减半"}
+const TITLES={"D4-02":"看清水往哪边流","D4-03":"告诉同伴你看到的方向","D4-04":"白环缩进金圈时按 E"}
+const REWARDS={"D4-02":"供电已稳定 · 摄像头耗电降低 25%","D4-03":"它们在看镜头 · 砸门暂停 12 秒","D4-04":"警报已接通 · 楼下警报耗电减半"}
 var board={}
 var identities={}
 var beats={}
@@ -111,7 +111,7 @@ func answer(peer: String,key: String,identity: String,nonce: int,side: int,now: 
 		if side!=1: return
 		var hit=board.clues[peer]
 		if now<hit-.08 or now>hit+board.width+GRACE:
-			fail_round(now,"过早合闸" if now<hit else "错过了这一拍",peer)
+			fail_round(now,"按早了，等白环缩进金圈" if now<hit else "按晚了，等下一次",peer)
 			return
 	elif board.phase=="shut":
 		var incoming=board.incoming[peer].side
@@ -119,7 +119,7 @@ func answer(peer: String,key: String,identity: String,nonce: int,side: int,now: 
 			fail_round(now,"封反了，它在另一边",peer)
 			return
 	elif side!=board.clues[peer]:
-		fail_round(now,"水痕读反了" if board.event=="D4-02" else "报错了方向",peer)
+		fail_round(now,"水流方向选反了" if board.event=="D4-02" else "报错了方向",peer)
 		return
 	board.answers[peer]=side
 	if board.answers.size()<board.posts.size(): return

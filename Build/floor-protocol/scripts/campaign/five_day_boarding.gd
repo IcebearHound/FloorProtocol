@@ -82,22 +82,22 @@ func grant():
 	var s=c.model.data.five_day.world.preparation
 	if not s.has("boarding"):
 		s["boarding"]={}; s["board_kits"]=TASKS.size()
-		c.model.record_activity("社区防护材料","西卧北窗单拉。客厅、卧室的联动帘任选一组。后门锁片防撬，车库锁罩能多挡一阵。",0)
+		c.model.record_activity("社区防护材料","拉下西卧室北窗的木帘，再选客厅或卧室，一次拉下三扇木帘。还可以装后门锁片、换车库门锁罩。",0)
 
 func guard(task: String) -> String:
 	var s=c.model.data.five_day.world.preparation
 	if task.begins_with("board_"):
 		var left=int(s.get("board_kits",0))
-		if left<=0: return "先到驿站领折帘和锁件。"
-		if left<remaining(s,task).size(): return "这组折帘还缺材料。"
+		if left<=0: return "先去驿站领木帘和门锁配件。"
+		if left<remaining(s,task).size(): return "这组木帘的安装材料不够。"
 		if task=="board_bath" and (c.model.flag("bath_window_open") or absf(c.door_pivot("bath_window").rotation.y)>.03): return "先按 E 合上卫生间外窗，再固定封板。"
 		if task=="board_latch" and not w.interaction.closed("garden_door_left"): return "先关闭后门，让玻璃旁锁扣与门框对齐。"
 	if task in ["windows","cache","rest"]:
 		var panes=s.get("boarding",{})
-		if not panes.get("west_front",false): return "西卧室北窗要单独拉下来。"
+		if not panes.get("west_front",false): return "单独拉下西卧室北窗的木帘。"
 		for bank in [Flow.FRONT,Flow.ROOMS]:
 			if bank.all(func(id): return panes.get(id.trim_prefix("board_"),false)): return ""
-		return "客厅、卧室，选一组联动帘拉下来。"
+		return "选客厅或卧室，拉下整组木帘。"
 	return ""
 
 # Older saves can already have one or two independent panes secured.
