@@ -41,7 +41,7 @@ func play_scene():
 	var n=app.amount(c.public,collector_id,"medicine")
 	var original=app.amount(c.public,1,"medicine")
 	if not await station(KEEP,"brief"): return
-	if not host: c.request("civic_visit",Archive.NAME,KEEP)
+	if not host: c.request("civic_visit",c.State.Civic.visit_request(c.public,Archive.NAME),KEEP)
 	if not await at_step(0): return
 	if not await station(ROOM,"pick"): return
 	if not host: await take()
@@ -72,12 +72,12 @@ func play_scene():
 	if not host: c.request(Archive.ACTION,"725,232,204,235",ROOM)
 	if not await wait_for(func():return Archive.proven(c.public),"proof in both records",10.): return
 	if not await station(KEEP,"fee"): return
-	if not host: c.request("civic_visit",Archive.NAME,KEEP)
+	if not host: c.request("civic_visit",c.State.Civic.visit_request(c.public,Archive.NAME),KEEP)
 	if not await wait_for(func():return Archive.state(c.public).paid,"receipt on two clients",12.): return
 	if not host: c.request("civic_visit",Archive.NAME,KEEP)
 	await step(40)
 	print("NEGATIVE wallet ",payout," -> ",c.social.cents())
-	check(c.social.cents()==payout+(0 if host else 800),"only the guest paid once")
+	check(c.social.cents()==payout+(0 if host else 12000),"only the guest receives the 8 yuan fee and 112 yuan subsidy once")
 	check(app.amount(c.public,collector_id,"medicine")==n+1 and app.amount(c.public,1,"medicine")==original,"one dose belongs to the guest")
 	if host:
 		var from_disk=c.State.new()
