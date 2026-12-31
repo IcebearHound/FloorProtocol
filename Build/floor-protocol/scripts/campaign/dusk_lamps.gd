@@ -1,6 +1,6 @@
 extends RefCounted
-## The municipal circuits are independent of the house supply and of the
-## three scripted alley lamps. Bind only their authored poles and lanterns.
+## The public feed drives the poles, lanterns and park lodges. The three
+## scripted alley lamps and the convenience store generator are separate.
 const HALO=preload("res://shaders/lamp_halo.gdshader")
 const STREET_GLASS="Lights_01"
 const STREET_EMISSION=2.35
@@ -16,11 +16,20 @@ var brick_windows: Array[ShaderMaterial]=[]
 var skyline: ShaderMaterial
 var flats:=ShaderMaterial.new()
 var previous=-1.0
+var blackout=false
+var adverts: Array[ShaderMaterial]=[]
 
 func _init():
 	flats.shader=preload("res://shaders/tenement_light.gdshader")
 
 func install(map: Node3D,indoor_layer: int):
+	# The two-sided cases have separate prints. Never overwrite their
+	# local backlights: those still follow each shop or landing circuit.
+	for key in ["DistrictScreens","StreetAds"]:
+		var cases=map.get_node_or_null(key)
+		if not cases: continue
+		for box in cases.get_children():
+			adverts.append(box.get_node("Enamel").material_override)
 	var mounts: Array[Transform3D]=[]
 	var centers={}
 	for node in map.get_node("StreetLights").get_children():
@@ -132,13 +141,16 @@ func dim(lamps: Array[OmniLight3D],energy: float):
 		lamp.light_energy=energy
 		lamp.visible=energy>0.
 
-func set_level(level: float):
-	if is_equal_approx(previous,level): return
+func set_level(level: float,outage: bool=false):
+	if is_equal_approx(previous,level) and blackout==outage: return
+	if previous<0. or blackout!=outage:
+		blackout=outage
+		for face in adverts: face.set_shader_parameter("blackout",blackout)
 	previous=level
 	dim(road,level*1.42)
 	dim(garden,level*.74)
-	dim(lodges,lerpf(.52,1.58,level))
-	if opal: opal.emission_energy_multiplier=lerpf(.16,2.7,level)
+	dim(lodges,0. if blackout else lerpf(.52,1.58,level))
+	if opal: opal.emission_energy_multiplier=0. if blackout else lerpf(.16,2.7,level)
 	for key in lenses:
 		lenses[key].emission_energy_multiplier=level*(STREET_EMISSION if key==STREET_GLASS else 1.65)
 	halos.visible=level>0.

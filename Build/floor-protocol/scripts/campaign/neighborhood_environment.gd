@@ -95,6 +95,7 @@ func update_v6(c):
 		air=street.air; lamps=street.lamps; weather=street.weather
 	# update_environment and district_view can reset energy on stage changes.
 	last_minute=-1
+	lamps.previous=-1.
 	var dial=c.home_lighting.dial
 	dial.observe(c.public)
 	sync_clock(c,dial.minute_now(),dial.night_now(c.public))
@@ -134,7 +135,9 @@ func install_air(map: Node3D) -> ShaderMaterial:
 	return mist
 
 func sync_clock(c,minute: int,night: bool):
-	if map_id!=c.map.get_instance_id() or (last_minute==minute and last_night==night): return
+	if map_id!=c.map.get_instance_id(): return
+	var blackout=not c.home_lighting.powered(c.public)
+	if last_minute==minute and last_night==night and lamps.blackout==blackout: return
 	last_minute=minute; last_night=night
 	var hour=minute/60.
 	var sun=c.map.get_node("Sun") as DirectionalLight3D
@@ -184,9 +187,12 @@ func sync_clock(c,minute: int,night: bool):
 	# it backwards across every roof. Sky and fog meet at one horizon.
 	var dial=c.home_lighting.dial
 	var dark=dial.darkness(night)
+	# Cut the fittings at the switch, but let the sky follow the visible
+	# clock through dusk. A daytime outage must not turn noon into midnight.
+	var loss=dark if blackout else 0.
 	# Open the toe at night, without raising the black level or adapting
 	# to a flashlight. The camera-local night vision keeps its own gain.
-	var contrast=lerpf(1.26,1.18,dark)
+	var contrast=lerpf(1.26,1.18,dark)+.055*loss
 	if not is_equal_approx(c.environment.tonemap_agx_contrast,contrast):
 		c.environment.tonemap_agx_contrast=contrast
 	var twilight=1.-absf(2.*dark-1.)
@@ -203,9 +209,11 @@ func sync_clock(c,minute: int,night: bool):
 		c.environment.ambient_light_energy=lerpf(c.environment.ambient_light_energy,.03,twilight)
 		c.environment.ambient_light_sky_contribution=lerpf(c.environment.ambient_light_sky_contribution,.32,twilight)
 	material_now.set_shader_parameter("night",dark)
-	material_now.set_shader_parameter("key_strength",key_strength)
+	material_now.set_shader_parameter("key_strength",key_strength*(1.-.62*loss))
+	material_now.set_shader_parameter("sky_fill",1.-.8*loss)
 	var front=dial.weather(weather.FRONT) if dial.moving else weather.forecast()
-	weather.set_front(air,lamps,front,street)
+	var feed=0. if blackout else street
+	weather.set_front(air,lamps,front,feed,street)
 	var shower=front.x
 	material_now.set_shader_parameter("storm",shower)
 	if shower>0.:
@@ -220,6 +228,15 @@ func sync_clock(c,minute: int,night: bool):
 		# Overcast daylight scatters. After dark, wet windows and streets
 		# reflect the lamps locally; rain must not light sealed bedrooms.
 		c.environment.ambient_light_energy+=shower*.032*(1.-dark)
+	if loss>0.:
+		# Darken the scattering source after rain has lifted the horizon.
+		# Keep a cool edge on the road, not a second sunset in every puddle.
+		zenith=zenith.lerp(Color("060b18"),loss)
+		horizon=horizon.lerp(Color("1a2941"),loss)
+		clouds=clouds.lerp(Color("131f34"),loss)
+		afterglow*=1.-loss
+		sun.light_energy*=1.-.76*loss
+		c.environment.ambient_light_energy*=1.-.65*loss
 	var direction=sun.global_basis.z.normalized()
 	material_now.set_shader_parameter("disc_color",sun.light_color)
 	material_now.set_shader_parameter("key_direction",direction)
@@ -234,8 +251,8 @@ func sync_clock(c,minute: int,night: bool):
 	for glass in weather.reflections:
 		glass.set_shader_parameter("window_horizon",horizon)
 	if c.environment.sky.sky_material!=material_now: c.environment.sky.sky_material=material_now
-	lamps.set_level(street)
-	lamps.windows(hour,night,1.-twilight)
+	lamps.set_level(feed,blackout)
+	lamps.windows(hour,night,0. if blackout else 1.-twilight)
 	preload("res://scripts/campaign/park_lodges.gd").set_time(c.map,minute)
 	var city=c.map.get_node("Backdrop/DistantCity").material_override
 	city.set_shader_parameter("daylight",1.-dark)

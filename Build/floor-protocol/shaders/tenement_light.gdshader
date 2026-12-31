@@ -84,7 +84,9 @@ void fragment() {
 		float lit=on*(.23+.77*shutter)*(1.-.96*sash_at(pane,px));
 		vec3 wake_color=mix(vec3(1.36,.33,.116),vec3(1.07,.62,.31),seed.z)*lit;
 		wake_color*=1.-.99*figure;
-		wake_color+=vec3(1.18,.73,.39)*shine*held;
+		// The first outage wakes silhouettes, not an entire lit tower.
+		wake_color*=.028;
+		wake_color+=vec3(.12,.073,.039)*shine*held;
 		lamp_color=mix(lamp_color,wake_color,wave);
 	}
 	ALBEDO=OUTPUT_IS_SRGB ? sqrt(max(lamp_color,vec3(0.)))*.81 : lamp_color;

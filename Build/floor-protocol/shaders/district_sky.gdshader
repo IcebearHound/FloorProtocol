@@ -11,6 +11,7 @@ uniform vec4 disc_color : source_color;
 uniform float afterglow;
 uniform float night = 0.0;
 uniform float key_strength = 1.0;
+uniform float sky_fill = 1.0;
 uniform float storm = 0.0;
 uniform sampler2D cloud_tex_01 : repeat_enable, filter_linear_mipmap;
 uniform sampler2D cloud_tex_02 : repeat_enable, filter_linear_mipmap;
@@ -54,6 +55,7 @@ vec3 irradiance(vec3 ray) {
 	float west = max(dot(ray, glow_direction), 0.0);
 	indirect += mix(0.28, 0.08, night) * vec3(1.0, 0.38, 0.13) * afterglow * west * west;
 	indirect += key_strength * (1.0 - 0.81 * storm) * key * pow(facing, 19.0);
+	indirect *= sky_fill;
 	#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		indirect = pow(indirect, vec3(1.0 / 2.2));
 	#endif

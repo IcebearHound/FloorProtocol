@@ -8,6 +8,7 @@ uniform int print_id = -1;
 uniform float backlight = 0.55;
 uniform float cue = -1.0; // negative: unattended; otherwise time on the print's shutter
 uniform vec3 contact_crop = vec3(0.0,0.0,1.0);
+#include "res://shaders/advert_fault.gdshaderinc"
 
 // The type stays registered while the face pushes through the glass.
 vec2 moving_print(vec2 uv, float t) {
@@ -39,10 +40,34 @@ vec2 moving_print(vec2 uv, float t) {
 	return center + d * (1.0 - 0.35 * bulge * lunge);
 }
 
+// These two still photographs have no second sheet. Let the negative
+// slip out of register inside the mirror or over the couple, not the type.
+vec3 slipped_negative(vec2 uv, vec3 original, float clock) {
+	bool mirror = crop.x < 0.25;
+	vec2 center = mirror ? vec2(0.49, 0.19) :
+		(uv.x < 0.49 ? vec2(0.34, 0.40) : vec2(0.65, 0.36));
+	vec2 radius = mirror ? vec2(0.40, 0.116) : vec2(0.154, 0.127);
+	vec2 d = (uv - center) / radius;
+	float mask = 1.0 - smoothstep(0.62, 1.0, length(d));
+	vec2 slip = vec2(0.043 * sin(1.31 * clock + center.x * 7.0), 0.014 * cos(clock));
+	vec2 other = clamp(uv + slip * mask, vec2(0.009), vec2(0.991));
+	vec3 negative = 1.0 - texture(paper, crop.xy + other * crop.zw).rgb;
+	return mix(original, negative * vec3(0.51, 0.67, 0.86), 0.79 * mask);
+}
+
 void fragment() {
 	vec2 uv = mix(vec2(0.009), vec2(0.991), UV);
-	vec3 color = texture(paper, crop.xy + uv * crop.zw).rgb;
-	if (print_id >= 0 && print_id < 4 && backlight > 0.0) {
+	float clock = TIME + float(print_id) * 3.71;
+	vec3 color;
+	if (blackout && print_id >= 0) {
+		float t = cue < 0.0 ? fault_time(clock) : cue;
+		vec2 q = moving_print(contact_crop.xy + uv * contact_crop.z, t);
+		color = texture(afterprint, crop.xy + clamp(q, vec2(0.009), vec2(0.991)) * crop.zw).rgb;
+	} else {
+		color = texture(paper, crop.xy + uv * crop.zw).rgb;
+		if (blackout) { color = slipped_negative(uv, color, clock); }
+	}
+	if (!blackout && print_id >= 0 && print_id < 4 && backlight > 0.0) {
 		// Plate coordinates in the illustrator's 600 x 900 point grid.
 		vec2 p = uv * vec2(600.0, 900.0);
 		float opacity = 1.0;
@@ -82,10 +107,10 @@ void fragment() {
 		vec4 second = texture(ink, crop.xy + sample_uv * crop.zw);
 		color = mix(color, second.rgb, opacity * second.a);
 	}
-	if (print_id >= 0 && backlight > 0.0) {
+	if (!blackout && print_id >= 0 && backlight > 0.0) {
 		// Stagger unattended shutters. A close-up cuts straight to the hit.
 		float id = float(print_id);
-		float t = cue < 0.0 ? mod(TIME + id * 3.71, 10.8 + mod(id, 3.0)) : cue;
+		float t = cue < 0.0 ? mod(clock, 10.8 + mod(id, 3.0)) : cue;
 		if (t > 0.0 && t < 2.22) {
 			float shutter = smoothstep(0.0, 0.25, t) - smoothstep(2.02, 2.22, t);
 			float line = shutter * 1.16 - 0.08 - uv.y;
@@ -101,8 +126,9 @@ void fragment() {
 	vec2 edge = min(UV, vec2(1.0) - UV) * vec2(1.0, 1.5);
 	float rim = min(edge.x, edge.y);
 	float leak = 1.0 - smoothstep(0.003, 0.007, rim);
-	ALBEDO = color * 0.56;
+	ALBEDO = color * (blackout ? 0.14 : 0.56);
 	ROUGHNESS = 0.46;
-	SPECULAR = 0.29;
-	EMISSION = (color * 1.26 + vec3(1.65, 1.39, 0.95) * leak) * backlight;
+	SPECULAR = blackout ? 0.06 : 0.29;
+	if (blackout) { leak *= 0.12; }
+	EMISSION = (color * 1.26 + vec3(1.65, 1.39, 0.95) * leak) * (blackout ? residual_light(clock) : backlight);
 }

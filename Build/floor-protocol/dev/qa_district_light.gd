@@ -110,7 +110,22 @@ func check_street(lighting):
 			check(municipal.all(func(lamp):return not lamp.visible and is_zero_approx(lamp.light_energy)) and not lamps.halos.visible and lamps.lenses.values().all(func(m):return is_zero_approx(m.emission_energy_multiplier)),"morning turns off the source, lens and halo, not just the bulb")
 		if event=="D1-04":
 			check(sun.light_color.b<.65 and lamps.previous>0. and lamps.previous<1.,"same-day afternoon has warmer side light and dimming controls")
+		if event=="D1-05":
+			check((municipal+lamps.lodges).all(func(l):return not l.visible and is_zero_approx(l.light_energy))
+				and not lamps.halos.visible and lamps.opal and is_zero_approx(lamps.opal.emission_energy_multiplier)
+				and lamps.lenses.values().all(func(m):return is_zero_approx(m.emission_energy_multiplier)),"the outage reaches the park, both lamp types, glass and halos")
+			check(is_zero_approx(fraction) and is_zero_approx(c.neighborhood_environment.air.get_shader_parameter("lamp_power"))
+				and outdoors.all(func(m):return is_zero_approx(m.get_shader_parameter("street"))),"no lit flats or phantom lamps in the wet court and road")
+			check(is_zero_approx(sky.sky_material.get_shader_parameter("afterglow")) and sky.sky_material.get_shader_parameter("sky_fill")<.3
+				and weather.batch.material_override.get_shader_parameter("evening")==1.,"no sunset fill behind the rain; the drops retain night colour")
+			check(lamps.adverts.size()==43 and lamps.adverts.all(func(m):return m.get_shader_parameter("blackout")),"both faces, seven landings and all street prints stay abnormal even on dead circuits")
+			check(c.map.get_node("TillFittings/Downlight").visible,"the generator still leads to the flashlight counter")
+			if "--evidence" in OS.get_cmdline_user_args():
+				for path in ["StreetAds/Laundry","StreetAds/Mirror","StreetAds/Portrait","DistrictScreens/Landing1","DistrictScreens/NorthRoadBack"]:
+					var pane=c.map.get_node(path+"/Enamel")
+					await shot("outage-"+str(pane.get_parent().name),home.to_local(pane.global_position+pane.global_basis.z*2.4),home.to_local(pane.global_position))
 		if event=="D3-06":
+			check(fraction>0. and lamps.adverts.all(func(m):return not m.get_shader_parameter("blackout")),"an ordinary working night is not a district power failure")
 			check(lamps.towers.all(func(f):return f.get_instance_shader_parameter("floor_plan").x==f.material_override.get_shader_parameter("block")),"each lit window uses the block that carries it")
 			check(municipal.all(func(lamp):return lamp.visible and lamp.light_energy>0) and lamps.halos.visible and lamps.lenses.values().all(func(m):return m.emission_energy_multiplier>0),"night restores both kinds of lamp and their lenses")
 			check(lamps.towers.all(func(f):return f.material_overlay==lamps.flats) and lamps.residences.size()==5,"only the decorative blocks gain lit windows")
@@ -170,7 +185,38 @@ func check_street(lighting):
 	check(directions["D1-01"].x*directions["D1-04"].x<0 and levels["D1-02"]>levels["D1-01"] and levels["D1-01"]>levels["E-01"],"daylight crosses the street, peaking near midday")
 	if not shots.is_empty():
 		check(shots["street-D3-06"]<shots["street-D1-01"]*.7,"night reads darker at the identical street viewpoint")
+	await check_power_change(lighting,home,lamps)
 	check(c.map.get_node("Atmosphere").get_child_count()==effects and c.neighborhood_environment.lamps==lamps and c.environment.sky==sky,"time changes reuse the same sky and lamp batch")
+
+func check_power_change(lighting,home,lamps):
+	visit("D4-03")
+	var eye=home.to_local(c.ORIGIN+STREET_EYE)
+	var aim=home.to_local(c.ORIGIN+STREET_AIM)
+	var panel=c.map.get_node("DistrictScreens/GardenSmile/Enamel")
+	var art=panel.material_override
+	var centre=home.to_local(panel.global_position)
+	var near=home.to_local(panel.global_position+panel.global_basis.z*1.8)
+	# Same clock, sky material, lens and weather. Hold the shutter beyond
+	# its normal fade-out, then release it without restoring the feed.
+	art.set_shader_parameter("cue",4.)
+	for state in ["on","cut","restored"]:
+		var cut=state=="cut"
+		c.public.power=0. if cut else 120.
+		lighting.tick()
+		check(lamps.blackout==cut and lamps.halos.visible!=cut and lamps.adverts.all(func(m):return m.get_shader_parameter("blackout")==cut),"same-minute refresh: "+state)
+		await shot("road-"+state,eye,aim)
+		await shot("smile-"+state,near,centre)
+		if cut:
+			art.set_shader_parameter("cue",-1.)
+			lighting.tick()
+			check(art.get_shader_parameter("blackout"),"ending a sighting cannot cancel a district outage")
+			await shot("smile-released",near,centre)
+			art.set_shader_parameter("cue",4.)
+	art.set_shader_parameter("cue",-1.)
+	if not shots.is_empty():
+		check(shots["road-cut"]>.01 and shots["road-cut"]<shots["road-on"]*.8 and absf(shots["road-restored"]-shots["road-on"])<.025,"the street darkens and recovers in the same minute")
+		check(shots["smile-cut"]>.005 and shots["smile-cut"]<shots["smile-on"]*.55 and shots["smile-released"]<shots["smile-on"]*.55,"the abnormal print stays dim beyond the shutter cycle and after release")
+		check(absf(shots["smile-restored"]-shots["smile-on"])<.025,"normal advertising resumes with the original backlight")
 
 func check_roofs(cladding: Array):
 	var roofs=preload("res://scripts/campaign/river_roofs.gd")

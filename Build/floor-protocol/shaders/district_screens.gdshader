@@ -8,6 +8,7 @@ uniform float offset = 0.0;
 uniform float cue = -1.0;
 uniform vec3 contact_crop = vec3(0.0,0.0,1.0);
 uniform float backlight = 0.62;
+#include "res://shaders/advert_fault.gdshaderinc"
 
 float patch(vec2 p, vec2 r) {
 	return 1.0 - smoothstep(0.48, 1.0, length(p / r));
@@ -17,7 +18,9 @@ void fragment() {
 	float clock = TIME + offset;
 	float period = 8.9 + mod(float(spot) * 1.7, 3.5);
 	float t = cue < 0.0 ? mod(clock, period) * 0.69 : cue;
-	if (backlight <= 0.0) { t = 0.0; clock = 0.0; }
+	if (blackout) {
+		if (cue < 0.0) { t = fault_time(clock); }
+	} else if (backlight <= 0.0) { t = 0.0; clock = 0.0; }
 	float fade = 1.0 - smoothstep(1.96, 2.22, t);
 	float amount = smoothstep(0.0, 0.32, t) * fade;
 	vec2 p = mix(vec2(0.006), vec2(0.994), UV);
@@ -92,6 +95,7 @@ void fragment() {
 		vec2 d = p - vec2(0.656,0.353);
 		float beat = pow(max(0.0,cos(clock*7.54)),6.0);
 		a -= d * patch(d,vec2(0.092,0.148)) * 0.27 * beat;
+		if (blackout) { b -= d * patch(d,vec2(0.092,0.148)) * 0.27 * beat; }
 		float sweep = 0.54 + 0.31*fract(clock*1.2);
 		float bar = patch(p-vec2(sweep,0.55),vec2(0.032,0.117));
 		amount = smoothstep(0.26,0.36,t)*fade;
@@ -107,14 +111,20 @@ void fragment() {
 		b.y -= ripple * ((1.0-smoothstep(0.39,1.29,t))*0.205 + 0.027*sin(23.0*p.x+9.0*t));
 	}
 	vec2 origin = vec2(float(spot % 2),float((spot / 2) % 2)) * 0.5;
-	vec3 color = texture(paper,origin+0.5*clamp(a,vec2(0.005),vec2(0.995))).rgb;
-	if (amount > 0.0) {
+	// All eight spots keep moving, but none can fade back to the daytime
+	// print, even on the last frame of a close-up.
+	vec3 color = vec3(0.0);
+	if (!blackout) {
+		color = texture(paper,origin+0.5*clamp(a,vec2(0.005),vec2(0.995))).rgb;
+	}
+	if (blackout || amount > 0.0) {
 		b = contact_crop.xy + b * contact_crop.z;
 		vec3 next = texture(afterprint,origin+0.5*clamp(b,vec2(0.005),vec2(0.995))).rgb;
-		color = mix(color,next,amount);
+		color = blackout ? next : mix(color,next,amount);
 	}
-	ALBEDO = color * 0.36;
+	if (blackout) { glow *= 0.18; }
+	ALBEDO = color * (blackout ? 0.12 : 0.36);
 	ROUGHNESS = 0.51;
-	SPECULAR = 0.21;
-	EMISSION = (color * (1.39+glow) + glow * 0.11) * backlight;
+	SPECULAR = blackout ? 0.06 : 0.21;
+	EMISSION = (color * (1.39+glow) + glow * 0.11) * (blackout ? residual_light(clock) : backlight);
 }

@@ -351,20 +351,23 @@ func transmission(screen: String) -> float:
 	if screen=="patio": return .54 if patio_patched else 1.
 	return .09 if screens.get(screen,false) else 1.
 
-func daylight(dark: float,hour: float,windows: Array,quality: int,rain: float):
+func daylight(dark: float,hour: float,windows: Array,quality: int,rain: float,powered: bool=true):
 	var morning=1.-smoothstep(8.,13.,hour)
 	var late=smoothstep(14.,18.,hour)
 	var clear=(1.-dark)*lerpf(.32,1.,smoothstep(6.,8.,hour))*(1.-.6*late)
 	var tint=Color("e2edff").lerp(Color("ffcf9e"),morning).lerp(Color("ffa367"),late)
 	var twilight=1.-smoothstep(18.,20.5,hour) if hour>=12. else 0.
-	var moon=Color("84afed").lerp(Color("e7bcc9"),twilight)
+	# Keep the moon shafts and stair edges. The broad return from the
+	# pavement and the warm line in the glass disappear with the street.
+	var return_gain=1. if powered else .38
+	var moon=Color("84afed").lerp(Color("e7bcc9"),twilight if powered else 0.)
 	var key_color=tint.lerp(moon,dark)
 	apertures.sync(self,quality,hour,dark,clear,key_color,rain)
 	# The interior cone is diffuse skylight, not the solar disc. Reserve
 	# the warm key for surfaces actually facing the bright part of the sky.
 	var diffuse=tint.lerp(Color("c8e2ff"),.56+rain*.36)
 	var sky=diffuse.lerp(moon,dark)
-	sky_in_glass=Vector3(sky.r,sky.g,sky.b)*lerpf((.17+.245*clear)*(1.-.28*rain),.074,dark)
+	sky_in_glass=Vector3(sky.r,sky.g,sky.b)*lerpf((.17+.245*clear)*(1.-.28*rain),.074*return_gain,dark)
 	sky_revision+=1
 	for light in windows:
 		light.visible=clear>0.
@@ -375,20 +378,20 @@ func daylight(dark: float,hour: float,windows: Array,quality: int,rain: float):
 	west.position=Vector3(-5.81,5.98,-1.064).lerp(Vector3(-6.97,5.76,-.81),dark)
 	west.look_at(to_global(Vector3(-7.23,5.05,.674).lerp(Vector3(-6.32,5.18,-1.79),dark)))
 	west.spot_range=lerpf(4.07,2.75,dark)
-	west.light_energy=transmission("west")*(.135*dark+clear*(.75+.45*morning))
+	west.light_energy=transmission("west")*(.135*dark*return_gain+clear*(.75+.45*morning))
 	west.light_color=sky
 	dining.position=Vector3(4.08,1.39,1.08).lerp(Vector3(5.45,2.57,.86),dark)
 	dining.look_at(to_global(Vector3(1.03,1.89,2.35).lerp(Vector3(3.23,1.32,2.8),dark)))
-	dining.light_energy=transmission("east")*(.36*dark+clear*.52)
+	dining.light_energy=transmission("east")*(.36*dark*return_gain+clear*.52)
 	dining.light_color=key_color
-	patio.light_energy=transmission("patio")*(.28*dark+clear*1.52)
+	patio.light_energy=transmission("patio")*(.28*dark*return_gain+clear*1.52)
 	patio.light_color=sky
 	garage.light_color=key_color
-	spill=.44*dark+.59*clear
+	spill=(.44 if powered else .28)*dark+.59*clear
 	opened=-1.
 	for screen in linen:
 		linen[screen].set_shader_parameter("night",dark>.5)
-		var strength=2.*dark-1. if dark>.5 else clear*(.41+.24*morning)*(1.-2.*dark)
+		var strength=(2.*dark-1.)*return_gain if dark>.5 else clear*(.41+.24*morning)*(1.-2.*dark)
 		linen[screen].set_shader_parameter("daylight",transmission(screen)*strength)
 	var direct=clear*(.34+.66*maxf(morning,late))*(1.-rain*.8)
 	for screen in dust:
@@ -401,7 +404,7 @@ func daylight(dark: float,hour: float,windows: Array,quality: int,rain: float):
 		material.set_shader_parameter("light_tint",key_color)
 		var key=apertures.get(item.screen)
 		var leaf_light=.20 if key.visible else 1.
-		material.set_shader_parameter("strength",item.amount*transmission(item.screen)*leaf_light*(.102*dark+direct))
+		material.set_shader_parameter("strength",item.amount*transmission(item.screen)*leaf_light*(.102*dark*return_gain+direct))
 		material.set_shader_parameter("hour",lerpf(1.-morning+.5*late,.72,dark))
 
 func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,player,quality: int,dial):
@@ -443,7 +446,7 @@ func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,
 		for led in clocks:
 			led.text=time; led.visible=powered
 		var weather=dial.weather(preload("res://scripts/campaign/street_weather.gd").FRONT)
-		daylight(dial.darkness(night),minute/60.,windows,quality,weather.x)
+		daylight(dial.darkness(night),minute/60.,windows,quality,weather.x,powered)
 	var gap=float(shutter.get_meta("opening",0.))
 	if not is_equal_approx(gap,opened):
 		opened=gap

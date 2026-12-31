@@ -218,7 +218,9 @@ func make_rain():
 	patter.volume_db=-70.
 	add_child(patter)
 
-func set_front(air: ShaderMaterial,lights,conditions: Vector2,street: float):
+func set_front(air: ShaderMaterial,lights,conditions: Vector2,street: float,evening: float=-1.):
+	# A dead lamp has no reflection. Rain and glass still see a night sky.
+	if evening<0.: evening=street
 	if not surface and conditions.y>0.: install(air,lights)
 	air.set_shader_parameter("wetness",conditions.y)
 	air.set_shader_parameter("intensity",conditions.x)
@@ -226,7 +228,7 @@ func set_front(air: ShaderMaterial,lights,conditions: Vector2,street: float):
 	if not is_equal_approx(last_wall_wet,conditions.y):
 		last_wall_wet=conditions.y
 		for finish in cladding: finish.set_shader_parameter("wetness",conditions.y)
-	for skin in glazing: skin.set_shader_parameter("storm",Vector3(conditions.x,conditions.y,street))
+	for skin in glazing: skin.set_shader_parameter("storm",Vector3(conditions.x,conditions.y,evening))
 	c.map.set_meta("wall_wet",conditions.y)
 	if c.map.has_meta("kiln_wall"): c.map.get_meta("kiln_wall").set_shader_parameter("wetness",conditions.y)
 	for tile in outdoors:
@@ -245,7 +247,7 @@ func set_front(air: ShaderMaterial,lights,conditions: Vector2,street: float):
 		return
 	grade=-1
 	set_budget()
-	batch.material_override.set_shader_parameter("evening",street)
+	batch.material_override.set_shader_parameter("evening",evening)
 	if not patter.playing: patter.play()
 	set_physics_process(true)
 

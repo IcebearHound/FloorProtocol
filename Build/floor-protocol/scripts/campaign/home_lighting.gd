@@ -88,7 +88,9 @@ static func station(key: String) -> bool:
 static func powered(view: Dictionary) -> bool:
 	# The first low-voltage fault also cuts the house circuit. An evening
 	# on its own is not an outage: keep the later working nights playable.
-	if view.get("five_day",{}).get("event","")=="D1-05": return false
+	var event=view.get("five_day",{}).get("event","")
+	if event=="D1-05": return false
+	if event=="" and int(view.get("day",1))==1 and view.get("home_tasks",{}).get("evening_blackout",false): return false
 	return int(view.get("day",1))<4 or float(view.get("power",0))>0
 
 static func switched(view: Dictionary,key: String) -> bool:
@@ -622,13 +624,13 @@ func tick():
 	dial.observe(c.public)
 	var night=dial.night_now(c.public)
 	var minute=dial.minute_now()
-	var signature=[minute,night,c.environment.get_instance_id() if c.environment else 0]
+	var supply=powered(c.public)
+	var signature=[minute,night,supply,c.environment.get_instance_id() if c.environment else 0]
 	if signature!=environment_signature:
 		environment_signature=signature
 		# Same-day time changes don't need another city-wide quality pass.
 		if c.environment: c.neighborhood_environment.sync_clock(c,minute,night)
 	# Release all daylight slots after sunset, including on Compatibility.
-	var supply=powered(c.public)
 	if is_instance_valid(memory):
 		var native_ao=c.environment!=null and c.environment.ssao_enabled
 		var mode=c.game.graphics_quality+int(native_ao)*3

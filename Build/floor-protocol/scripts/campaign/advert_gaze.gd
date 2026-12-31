@@ -61,7 +61,8 @@ func visible(p,panel: MeshInstance3D) -> bool:
 	# Leave room for the last walking step while the body brakes.
 	if dist<.5 or dist>(REACH+.6 if active else REACH): return false
 	if -normal.dot(ray)<(.56 if active else .62)*dist: return false
-	if panel.material_override.get_shader_parameter("backlight")<=0.: return false
+	var art=panel.material_override
+	if art.get_shader_parameter("backlight")<=0. and not art.get_shader_parameter("blackout"): return false
 	if not active:
 		# Bound the camera turn even at arm's length. On narrow posters
 		# the centre of the view must still land on the actual print.

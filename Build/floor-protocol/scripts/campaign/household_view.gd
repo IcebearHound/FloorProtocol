@@ -125,7 +125,7 @@ func update():
 	if parcel: parcel.visible=t.get("manifest",false) and v.stage=="home" and v.day==1 and not t.get("parcel_done",false) and cargo.get("item","")!="parcel"
 	var delivered=c.map.get_node_or_null("ParcelAt302")
 	if delivered: delivered.visible=t.get("parcel_done",false)
-	var outage=Tasks.evening(v)
+	var outage=Tasks.evening(v) or (c.Layout.active(c) and not c.home_lighting.powered(v))
 	if outage!=blackout_seen:
 		blackout_seen=outage
 		c.game.sound.spatial("switch",c.game.local_player.global_position+Vector3(0,2,1),-18)
