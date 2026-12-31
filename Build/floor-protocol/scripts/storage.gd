@@ -111,6 +111,46 @@ func action(p,request: String,value: String) -> bool:
 	transfer(p,key,item,quantity,direction)
 	return true
 
+# Only independent shifts discard a departing player's inventory. Campaign
+# checkpoints reconcile parked stock by identity instead. Do not touch a
+# fitted or dropped tube, or invalidate a teammate already browsing a rack.
+func return_shift_fuses(p):
+	var s=game.state
+	var due=mini(int(s.get("team_fuses",0)),p.inventory.amount("fuse",p))
+	if due<=0 or s.get("campaign_mode",false) or s.fuses_installed or s.power_done: return
+	for key in ["supply_6","supply_9"]+s.containers.keys():
+		var drawer=s.containers.get(key,{})
+		if drawer.is_empty() or drawer.items.get("fuse",0)>0 or room(p,drawer.items,"fuse",false)<=0: continue
+		drawer.items.fuse=1; drawer.revision+=1
+		p.inventory.counts.fuse-=1; s.team_fuses-=1
+		due-=1
+		if due==0: break
+	# In a shift with every drawer full the host can receive the same
+	# pieces directly. They are still carried, so the team count stays put.
+	var host=game.players.get(1)
+	if due>0 and is_instance_valid(host) and host!=p and preload("res://scripts/campaign/physical_items.gd").live(host) and host.death_until<=s.elapsed:
+		var held=host.inventory.amount("fuse",host)
+		if held+due<=limit("fuse"):
+			p.inventory.counts.fuse-=due
+			host.inventory.counts.fuse=held+due
+			due=0
+			game.notify_player(1,"物资箱已满。离线同伴的保险丝已转到你的背包。",4.)
+	# The host may be down or hiding. Use the same supported, visible
+	# ground placement as a G drop, on the shared B1 arrival floor.
+	if due>0:
+		var rows=s.get("ground",{})
+		var spawn=game.world.layout.SPAWN
+		for i in due:
+			if rows.size()>=game.ground.LIMIT: break
+			var at=game.ground.landing_at(p,rows,"fuse",spawn+Vector3.UP*.65,0.,spawn+Vector3.UP*1.64)
+			if at.is_empty(): break
+			var row={"at":at,"region":"facility","item":"fuse","yaw":0.}
+			if not game.ground.remove(p,row): break
+			s.ground_serial=int(s.get("ground_serial",0))+1
+			rows[str(s.ground_serial)]=row
+			s.ground=rows
+	if p.inventory.counts.fuse==0 and p.inventory.equipped=="fuse": p.inventory.equipped="none"
+
 func transfer_fuses(p,delta: int):
 	var s=game.state
 	s.team_fuses+=delta

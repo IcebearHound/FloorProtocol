@@ -699,6 +699,8 @@ func _peer_disconnected(id):
 	if players.has(id):
 		director.drop_case(players[id])
 		expedition.exit_hiding(players[id])
+		if phase=="playing" and not (is_instance_valid(campaign) and campaign.enabled) and not state.get("facility_entry",false):
+			storage.return_shift_fuses(players[id])
 		players[id].queue_free()
 		players.erase(id)
 	if is_instance_valid(campaign) and campaign.enabled and not campaign.active and is_instance_valid(campaign.facility_story):

@@ -381,7 +381,49 @@ func handoffs():
 		settle()
 	var snapshot=game._player_snapshots()[999].inventory
 	check(snapshot.tape_ids==other.inventory.tape_ids and snapshot.counts==other.supplies,"recipient_snapshot_includes_exact_physical_items")
-	game.players.erase(999); game.roster.erase(999); other.queue_free()
+	# The first rack now holds other supplies. A departing teammate must
+	# leave the second fuse retrievable without removing the first from us.
+	var full=s.containers.supply_6
+	full.items={"battery":game.storage.CAPACITY}
+	var rack=s.containers.supply_9
+	var revision=rack.revision
+	game._peer_disconnected(999)
+	game._peer_disconnected(999)
+	check(not game.players.has(999) and s.team_fuses==1 and bag.amount("fuse",p)==1,"disconnect_only_debits_departing_fuse")
+	check(full.items=={"battery":game.storage.CAPACITY} and rack.items.fuse==1 and rack.revision==revision+1 and s.searched.has("supply_9"),"disconnect_returns_fuse_once_to_available_rack")
+	await sync_floor()
+	if approach("supply_9"):
+		await tap(KEY_E)
+		game.hud.backpack.sync_storage()
+		choose_stock("take:supply_9:fuse:1")
+		await tap(KEY_E)
+		settle()
+	check(rack.items.fuse==0 and bag.amount("fuse",p)==2 and s.team_fuses==2,"remaining_player_can_recover_the_returned_fuse")
+	# A full bank must neither swallow a pair nor create a third fuse.
+	var drawers=s.containers
+	s.containers=drawers.duplicate(true)
+	for drawer in s.containers.values(): drawer.items={"battery":game.storage.CAPACITY}
+	game.roster[998]=game.roster[1].duplicate()
+	game._spawn_player(998)
+	game.players[998].inventory.counts.fuse=bag.amount("fuse",p)
+	bag.counts.fuse=0
+	game._peer_disconnected(998)
+	check(bag.amount("fuse",p)==2 and s.team_fuses==2 and s.containers.values().all(func(row):return not row.items.has("fuse")),"packed_drawers_leave_quest_pair_with_the_host_once")
+	game.roster[997]=game.roster[1].duplicate()
+	game._spawn_player(997)
+	game.players[997].inventory.counts.fuse=1; bag.counts.fuse-=1
+	p.downed=true
+	game._peer_disconnected(997)
+	p.downed=false
+	var loose=str(s.get("ground_serial",0))
+	var row=s.get("ground",{}).get(loose,{})
+	check(bag.amount("fuse",p)==1 and s.team_fuses==1 and row.get("item")=="fuse","packed_drawers_and_downed_host_leave_fuse_in_lobby")
+	if not row.is_empty():
+		pose(game.world.layout.SPAWN,Ground.position(row)+Vector3.UP*.09)
+		await tap(KEY_E)
+		settle()
+		check(not s.ground.has(loose) and bag.amount("fuse",p)==2 and s.team_fuses==2,"lobby_return_uses_an_ordinary_pickup")
+	s.containers=drawers
 	on_floor()
 	game.request_action("inventory_equip","flashlight"); settle()
 
