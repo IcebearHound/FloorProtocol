@@ -15,6 +15,7 @@ var early_carry=false
 var shown_held=false
 var line_clear=true
 var desk_line=Rect2()
+var premature_guest=false
 
 class Other extends RefCounted:
 	var peer_id=37
@@ -97,8 +98,12 @@ func transfer():
 # Read the controls after layout, including the frames between the pan
 # unloading and the carried pose. Never advance the arms or the receipt.
 func watch_counter_hud():
-	if p.inventory.equipped!="parcel": return
 	var w=c.five_day
+	var visitor=w.air.other.stage
+	if is_instance_valid(visitor) and (w.dispatch.pending!=0 or w.dispatch.receiving):
+		if visitor.opened>0. or visitor.last_cue!="" or visitor.fingers.any(func(hand): return hand.is_visible_in_tree()):
+			premature_guest=true
+	if p.inventory.equipped!="parcel": return
 	var cue=c.item_intro.grip
 	var checkmark=cue.is_visible_in_tree() and cue.item=="parcel" and cue.raised and not cue.docked
 	var footer=c.handbook.quickbar
@@ -163,6 +168,8 @@ func draw_pickup(key_name: String) -> bool:
 	if not check(is_instance_valid(spring.pan) and spring.reading>.6 and absf(spring.pan.position.y)<.001 and spring.advance>.90,"custody and the offer still bear on the spring scale"): return false
 	if not check(is_instance_valid(box) and box==c.five_day.parcel and box.visible and box.global_position.distance_to(counter.to_global(pan.origin))>.08,"the original box slides toward the customer without vanishing"): return false
 	both_touch()
+	var passenger=c.five_day.air.other.stage
+	check(is_instance_valid(passenger) and passenger.shared.get("carrier")==p.peer_id and passenger.shared.at<0. and passenger.last_cue=="","receipt alone does not start the passenger's clock")
 	if not await verify_pair(): return false
 	physics_frame.connect(transfer)
 	var rendered=qa_timing=="realtime" and DisplayServer.get_name()!="headless"
@@ -176,12 +183,22 @@ func draw_pickup(key_name: String) -> bool:
 		check(load_frames>0 and not early_carry,"no checkmark, G or junction until the local catch ends")
 		check(shown_held,"drop and route return with the held carton; only a live receipt confirms it")
 		check(line_clear and (expired or desk_line.has_area()),"steady readable courier line clears the task, carton and passenger throughout the lift")
+		check(not premature_guest,"no extra fingers or sound over the courier's or player's hands")
 	measure("held")
 	check(passed and not copy_visible,"the same carton clears the lip before the real hands close")
 	await capture_endpoint("counter-held")
 	if not check(c.five_day.dispatch.pending==0 and box==c.five_day.parcel and box.position.distance_to(Grip.carry_pose(p).origin)<.01 and box.find_children("AuntWaybill","",true,false).size()==1,"the same box leaves the scale for the equipped hands"): return false
 	await step(61)
 	await capture_endpoint("counter-finish")
+	if rendered and expired and is_instance_valid(passenger):
+		# Wait out the real beat on the same box after the long E path.
+		# Keep the short T path's immediate notebook and drop unchanged.
+		for i in 150:
+			if passenger.opened>.95: break
+			await step()
+		print("COUNTER_GUEST at=",passenger.shared.at," age=",passenger.time-passenger.shared.at," cue=",passenger.last_cue," open=",passenger.opened)
+		check(passenger.shared.at>=0. and passenger.last_cue.begins_with("inside:") and passenger.opened>.95 and passenger.get_parent()==box and not passenger.chit.visible and passenger.fingers.size()==2 and passenger.fingers.all(func(hand): return hand.is_visible_in_tree()),"the held carton still knocks and opens after the visible catch")
+		await capture_endpoint("counter-guest")
 	print("DISPATCH unloaded=",unloaded," lift=",spring.pan.position.y," final reading=",spring.reading)
 	check(unloaded and absf(spring.pan.position.y-.024)<.001 and is_zero_approx(spring.reading),"drawing takes the same box off the pan, returns the pointer to zero")
 	verify_cleared()

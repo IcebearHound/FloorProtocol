@@ -22,9 +22,18 @@ func tick(w,delta: float):
 	var holder=int(cargo.holder)
 	if holder!=shared.get("carrier",-1):
 		var issued=shared.get("carrier",-1)==0 and f.event_seconds-shared.at>1.
-		shared={"carrier":holder,"at":f.event_seconds,"issued":issued}
+		# Receipt grants custody, not a lift. Prime the mesh now but keep
+		# the lid sealed while the clerk is still offering it. The host
+		# starts one clock for all witnesses when the holder draws it.
+		var offered=shared.is_empty() and holder>0
+		shared={"carrier":holder,"at":-1. if offered else f.event_seconds,"issued":issued}
 		read_by=null
 		reading=0.
+	if shared.at<0.:
+		var carrier=c.game.players.get(holder)
+		if is_instance_valid(carrier) and carrier.inventory.equipped=="parcel":
+			shared.at=f.event_seconds
+		return
 	if holder!=0 or f.event_seconds-shared.at<1.14 or c.model.has_fact("five_box_guest"): return
 	var at=c.ORIGIN+Vector3(cargo.position[0],cargo.position[1]+.22,cargo.position[2])
 	if not is_instance_valid(read_by) or c.game.players.get(read_by.peer_id)!=read_by or not sees(c,read_by,at,2.5,.911):
@@ -88,7 +97,7 @@ func mount(_w):
 	kit.free()
 
 func sample(w,s: Dictionary,delta: float):
-	if not is_instance_valid(w.parcel) or not w.parcel.visible:
+	if s.at<0. or not is_instance_valid(w.parcel) or not w.parcel.visible:
 		hide()
 		return
 	if get_parent()!=w.parcel: reparent(w.parcel,false)
