@@ -9,6 +9,8 @@ instance uniform vec4 rim_coat = vec4(0.0,0.0,0.0,-1.0);
 instance uniform float reverse_lamp = 0.0;
 // Only the two responding units supply pulse strengths and the roof line.
 instance uniform vec3 patrol_bar = vec3(0.0);
+// Set on the steering mesh alone: grip radius, axle Y/Z, sport stripe.
+instance uniform vec4 grip_seam = vec4(0.0);
 varying vec3 local;
 varying flat float surface;
 
@@ -49,6 +51,26 @@ void fragment() {
 		light = vec3(0.86,0.97,1.0) * reverse_lamp * 2.3;
 	} else {
 		light = vec3(0.04,0.057,0.066) * metal * (0.48 + edge);
+	}
+	if (grip_seam.x > 0.0) {
+		// Work in the rotating rim's own plane. Keep the stock colour,
+		// centre casting and metal spokes; soften the vinyl on the grip.
+		vec2 plane = vec2(local.x, dot(local.yz, vec2(grip_seam.z, -grip_seam.y)));
+		float across = length(plane) - grip_seam.x;
+		float depth = dot(local.yz, grip_seam.yz);
+		float wrap = 1.0 - smoothstep(0.018, 0.024, length(vec2(across,depth)));
+		float footprint = length(fwidth(local));
+		float detail = 1.0 - smoothstep(0.0018, 0.005, footprint);
+		float angle = atan(plane.x, plane.y + 0.000001);
+		float row = abs(across + 0.004);
+		float channel = 1.0 - smoothstep(0.001, 0.0028, row);
+		float stitch = (1.0 - smoothstep(0.0004, 0.0012, row)) * smoothstep(-0.52, 0.18, cos(144.0 * angle));
+		float seam = detail * smoothstep(0.0, 0.006, depth);
+		vec3 hide = base * (1.0 - 0.55 * seam * channel) + vec3(0.36,0.23,0.115) * seam * stitch;
+		float band = grip_seam.w * (1.0 - smoothstep(0.040, 0.049, abs(angle)));
+		base = mix(base, mix(hide, vec3(0.83,0.32,0.048), band), wrap);
+		rough = mix(rough, 0.57 + channel * 0.14, wrap);
+		metal *= 1.0 - wrap;
 	}
 	if (patrol_bar.z > 0.0 && local.y > patrol_bar.z + 0.012 && abs(local.z) < 1.12 && abs(local.x) < 0.94) {
 		vec3 pulse = local.x < 0.0 ? vec3(1.0,0.041,0.014) * patrol_bar.x : vec3(0.052,0.26,1.0) * patrol_bar.y;

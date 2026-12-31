@@ -144,7 +144,7 @@ static func bind(e,rec: Dictionary):
 		if driver and e.palms.has(key):
 			var wheel=v.steering.global_transform.orthonormalized()
 			var rim=wheel.basis*Basis(Vector3.RIGHT,-atan2(v.wheel_axis.y,v.wheel_axis.z))
-			var radius=.17 if v.code=="elva" else .155 if v.code in ["spagattivongola","frackcruiser91baero"] else .181
+			var radius=Cars.COCKPITS[v.code][1].w*.001
 			var pad=e.push.over_rail(e,key,reach,.017)
 			var goal=wheel.origin+rim*Vector3(s*(radius+pad.x),.027,.004+pad.y)
 			e.reach_with_clavicle(chain,wrist.lerp(goal,reach))

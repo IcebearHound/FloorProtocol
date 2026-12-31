@@ -60,6 +60,7 @@ func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
 	hull=model.get_node("Hull")
 	steering=hull.get_node("Wheel")
 	wheel_axis=steering.get_meta("axis",AXIS)
+	preload("res://scripts/campaign/ride_cluster.gd").fit_column(self)
 	wing=hull.get_node_or_null("Wing")
 	for name in TYRES: rubber.append(model.get_node(name))
 	for name in ["BrakeL","BrakeR"]:

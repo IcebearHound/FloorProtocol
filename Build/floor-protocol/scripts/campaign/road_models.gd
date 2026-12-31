@@ -43,6 +43,28 @@ const MODELS={
 		"axles":Vector4(.735,.325,-1.23,1.23),"drive":Vector4(33,6.89,10.92,1.15),"cell":Vector2(52,2280),"rows":[Vector4(.41,.408,.224,2)]}
 }
 
+# Driver fit in Hull coordinates. Glass centre Y/Z and clear width/height
+# in mm; glass rake / resting sightline drop (rad), column extension and
+# grip radius (mm). Keep the physical wheel and both sets of hands in sync.
+const COCKPITS={
+	"elva":[Vector4(784,-616,266,85),Vector4(.20,.142,20,170)],
+	"bwc360":[Vector4(923,-414,364,101),Vector4(.24,.116,55,185)],
+	"bwcdiligence":[Vector4(932,-573,364,117),Vector4(.24,.099,0,185)],
+	"bwckoerier":[Vector4(908,-386,364,101),Vector4(.24,.127,24,183)],
+	"bwcklomp":[Vector4(852,-77,316,94),Vector4(.14,.098,119,177)],
+	"bwchoogland":[Vector4(1128,-339,364,101),Vector4(.23,.090,55,186)],
+	"bwccommissaris":[Vector4(923,-414,346,111),Vector4(.16,.094,92,190)],
+	"frackcruiser91baero":[Vector4(927,-482,309,88),Vector4(.25,.132,0,142)],
+	"frackenforcer":[Vector4(937,-545,317,92),Vector4(.25,.127,0,188)],
+	"frackhearth":[Vector4(1125,-714,306,89),Vector4(.28,.160,0,188)],
+	"frackhomestead":[Vector4(1153,-736,304,89),Vector4(.26,.112,0,188)],
+	"frackstampede":[Vector4(860,-378,364,112),Vector4(.24,.146,0,177)],
+	"frackwarden":[Vector4(1153,-736,304,89),Vector4(.26,.112,0,188)],
+	"spagattialfresco":[Vector4(855,-433,364,104),Vector4(.23,.133,0,177)],
+	"spagattishu":[Vector4(686,-407,446,63),Vector4(.09,.066,0,178)],
+	"spagattivongola":[Vector4(824,-341,364,100),Vector4(.22,.094,0,153)]
+}
+
 static func installed_mask() -> int:
 	var mask=0
 	var bit=1

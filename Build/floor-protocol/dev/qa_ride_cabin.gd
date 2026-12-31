@@ -136,7 +136,7 @@ func board_view():
 
 # Test real opaque triangles. A conventional physics ray would see none
 # of the interior because the single chassis collider is excluded.
-func sight_clear(model: Node3D,eye: Vector3,forward: Vector3) -> bool:
+func sight_clear(model: Node3D,eye: Vector3,forward: Vector3,limit=INF) -> bool:
 	for piece in model.get_node("Hull").find_children("*","MeshInstance3D",true,false):
 		if piece.name=="Glass" or not piece.mesh or not piece.is_visible_in_tree(): continue
 		var local=piece.global_transform.affine_inverse()
@@ -146,7 +146,7 @@ func sight_clear(model: Node3D,eye: Vector3,forward: Vector3) -> bool:
 		var triangles: PackedVector3Array=piece.mesh.get_faces()
 		for i in range(0,triangles.size(),3):
 			var hit=Geometry3D.ray_intersects_triangle(start,direction,triangles[i],triangles[i+1],triangles[i+2])
-			if hit!=null and start.distance_to(hit)>.025:
+			if hit!=null and start.distance_to(hit)>.025 and start.distance_to(hit)<limit:
 				print("CABIN_OCCLUDER ",piece.name," at ",hit)
 				return false
 	return true
@@ -158,18 +158,63 @@ func staged_frame(rec: Dictionary):
 	rides.gauge.present(rec)
 	await after_lens()
 
+func clear_dials(v,cluster) -> bool:
+	if not is_instance_valid(cluster) or not cluster.is_visible_in_tree() or cluster.get_parent()!=v.hull: return false
+	if not (cluster.get_node("Instruments").layers&p.camera.cull_mask): return false
+	var eye=p.camera.global_position
+	# Cast to the glass, not through it, at the speed and both dial hubs.
+	for x in [-.201,0.,.201]:
+		var target=cluster.to_global(Vector3(cluster.aperture.x*x,0.,0.))
+		if not root.get_visible_rect().has_point(p.camera.unproject_position(target)): return false
+		if not sight_clear(v.model,eye,eye.direction_to(target),eye.distance_to(target)-.001): return false
+	return true
+
+func sample_clocks(rec: Dictionary):
+	var v=rec.v
+	var cluster=rec.cabin.cluster
+	var m=v.motion
+	var saved=[m.speed,m.gear,m.rpm,v.steering.basis]
+	var fixed=cluster.transform
+	var face=cluster.face
+	m.speed=128./3.6; m.gear=4; m.rpm=5050.
+	v.steering.basis=Basis(v.wheel_axis,.84)
+	await staged_frame(rec)
+	check(not v.steering.basis.is_equal_approx(saved[3]) and cluster.transform.is_equal_approx(fixed) and cluster.get_parent()==v.hull,v.code+" clocks stay on the dash during steering")
+	check(face.speed==128 and face.gear=="4" and face.rpm==5050 and face.fuel==Desk.Power.percent(rides.service.level(c,v)),v.code+" three-digit speed, gear, tach and tank")
+	var markers=c.handbook.markers
+	if markers.is_visible_in_tree():
+		var bounds=markers.trail.bounds
+		check(is_finite(markers.dash_top) and (not bounds.has_area() or bounds.end.y<=markers.dash_top+6.1),v.code+" route caption above the instrument hood")
+	if shots:
+		var texture=cluster.panel.get_texture().get_image()
+		var brightest=0.; var darkest=1.
+		for y in range(20,texture.get_height()-20,5):
+			for x in range(448,576,5):
+				var value=texture.get_pixel(x,y).get_luminance()
+				brightest=maxf(value,brightest); darkest=minf(value,darkest)
+		check(brightest-darkest>.4,v.code+" live instrument texture has lit numerals")
+	await capture_view("eye-clocks-"+v.code)
+	m.speed=-2.5; m.gear=1; m.rpm=1700.
+	await staged_frame(rec)
+	check(face.speed==9 and face.gear=="R" and face.rpm==1700,v.code+" live reverse readout")
+	m.speed=saved[0]; m.gear=saved[1]; m.rpm=saved[2]; v.steering.basis=saved[3]
+	await staged_frame(rec)
+
 func driver_lenses(rec: Dictionary):
 	var v=rec.v
 	var fov=game.walking_fov
+	await sample_clocks(rec)
 	for angle in [game.VIEW_MIN,game.VIEW_MAX]:
 		game.walking_fov=angle; await after_lens()
 		check(is_equal_approx(p.camera.fov,angle) and sight_clear(v.model,p.camera.global_position,-p.camera.global_basis.z),v.code+" clear driving line at "+str(angle))
+		check(clear_dials(v,rec.cabin.cluster),v.code+" dial centres at "+str(angle))
 	game.walking_fov=fov
 	Input.action_press(Rear)
 	rides.Rider.place(p,rec,.016); await staged_frame(rec)
 	var at=v.frame.affine_inverse()*p.camera.global_position
 	check(p.camera.global_basis.z.dot(v.frame.basis.z)<-.9 and at.z<v.spec.hull.y+v.spec.size.z*.5-.1 and is_instance_valid(eye_skin) and not eye_skin.visible,v.code+" rear check inside the swept vehicle")
 	check(instruments(rec,true,true) and not rec.glance,v.code+" first-person rear label without spinning the chase boom")
+	check(not rec.cabin.cluster.visible,v.code+" no local instrument in the rear lens")
 	await capture_view("eye-rear-"+v.code)
 	if v.code=="elva":
 		# Alt belongs to the mode where it started. Switching either way
@@ -188,7 +233,7 @@ func driver_lenses(rec: Dictionary):
 # that Skeleton3D has already restored. The eye mesh retains unused vertices:
 # only count hand vertices referenced by a visible triangle on this layer.
 func grip_pixels(rec: Dictionary,label: String):
-	if DisplayServer.get_name()=="headless" or rec.v.code!="elva" or rec.seat!=0: return
+	if DisplayServer.get_name()=="headless" or rec.v.code not in ["elva","spagattialfresco"] or rec.seat!=0: return
 	var e=p.equipment
 	var bounds=root.get_visible_rect()
 	var hands={"left":PackedVector3Array(),"right":PackedVector3Array()}
@@ -213,13 +258,13 @@ func grip_pixels(rec: Dictionary,label: String):
 					members.append(int(e.belongs_to(bone,e.chains[side].hand)))
 				for vertex in e.contact_vertices(bones,arrays[Mesh.ARRAY_WEIGHTS],stride,members):
 					if used[vertex]: hands[side].append(node.global_transform*points[vertex])
-	# Elva's neutral ring has a 170 mm radius, with the grip just above
-	# the horizontal spoke. Require both proximity in 3D and in the frame.
+	# Require both proximity in 3D and in the frame at the actual grip.
+	var radius=Cars.COCKPITS[rec.v.code][1].w*.001
 	var wheel=rec.v.steering.global_transform.orthonormalized()
 	var axis=rec.v.wheel_axis
 	var rim=wheel.basis*Basis(Vector3.RIGHT,-atan2(axis.y,axis.z))
 	for side in hands:
-		var target=wheel.origin+rim*Vector3(-.17 if side=="left" else .17,.027,0.)
+		var target=wheel.origin+rim*Vector3(-radius if side=="left" else radius,.027,0.)
 		var pixel=p.camera.unproject_position(target)
 		var gap=INF; var distance=INF; var low=INF; var high=-INF; var count=0
 		for point in hands[side]:
@@ -249,7 +294,7 @@ func first_eye(rec: Dictionary,label: String):
 			var drop=.005 if rec.v.code in ["elva","spagattialfresco"] else .123
 			solved=absf(delta_hip.x)<.025 and absf(delta_hip.z)<.025 and delta_hip.y>=-drop and delta_hip.y<.005
 	check(rec.cabin.active and solved and skin_visible(),label+" first eye frame uses this seat's solved body and animated root")
-	if shots and label in ["elva-0","take-wheel"]:
+	if shots and label in ["elva-0","spagattialfresco-0","take-wheel"]:
 		check(root.get_texture().get_image().save_png(OS.get_environment("FLOOR_PROTOCOL_QA_DIR").path_join("ride-eye-first-"+label+".png"))==OK,label+" first exposure saved")
 	grip_pixels(rec,"first-"+label)
 	rides.gauge.present(rec)
@@ -282,6 +327,7 @@ func seat_sample(v,seat: int):
 			check(pane.get_surface_override_material(0)!=glass[pane] and pane.visible,label+" inside glass "+str(pane.get_parent().name))
 		if seat==0:
 			check(sight_clear(v.model,eye,forward) and sight_clear(v.model,eye,-v.frame.basis.z),label+" road and horizon clear of shell and steering rim")
+			check(clear_dials(v,view.cluster),label+" speed and dial hubs visible through the wheel")
 			var rack=p.camera.unproject_position(v.steering.global_position)/root.get_visible_rect().size
 			check(absf(rack.x-.5)<.075 and rack.y>.6,label+" driver aligned with wheel")
 	else:
@@ -289,7 +335,7 @@ func seat_sample(v,seat: int):
 	await capture_view("eye-"+label)
 	if seat==0:
 		if shots: grip_pixels(rec,label)
-		if not grip_only and v.code in ["elva","spagattishu","frackwarden"]: await driver_lenses(rec)
+		if not grip_only and v.code in ["elva","spagattialfresco","spagattishu","frackwarden","bwcklomp","frackcruiser91baero"]: await driver_lenses(rec)
 		rides.Rider.look(p,rec,Vector2(0,280 if not game.invert_y else -280))
 		await capture_view("eye-controls-"+label)
 	if v.code=="elva" and seat==1:
@@ -306,6 +352,7 @@ func seat_sample(v,seat: int):
 		check(not view.active and normal_near() and game.ride_first_person,label+" leaving never changes preference")
 	rides.riders.erase(1)
 	rides.Rider.restore(p,rec,old)
+	if v.car: check(not is_instance_valid(view.cluster) or view.cluster.is_queued_for_deletion(),label+" release the local dial texture on dismount")
 	v.seats[rec.seat]=0
 	if v.car: v.remove_rider(rec.seat)
 	check(normal_near() and p.camera.cull_mask==walk_mask and (not is_instance_valid(v.reflection) or v.reflection.light_cull_mask==original_light),label+" restore mask, near, hand light and visibility")

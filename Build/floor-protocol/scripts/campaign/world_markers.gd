@@ -14,6 +14,7 @@ var marker_shapes=[]
 var marker_labels=[]
 var reserved=Rect2()
 var overlays: Array[Rect2]=[]
+var dash_top=INF
 var bend=Vector2.INF
 var bend_direction=Vector2.UP
 var contact=Vector2.INF
@@ -58,6 +59,7 @@ func _process(_delta):
 	paper_pin=Vector2.INF
 	reading=""
 	trail.clear()
+	dash_top=INF
 	marker_labels.clear()
 	if not visible:
 		if is_instance_valid(chapter) and chapter.active and chapter.Layout.active(chapter): chapter.instrument.clear_leg()
@@ -87,6 +89,15 @@ func _process(_delta):
 			here=rider.v.visuals.global_position
 			var cabin=rider.get("cabin")
 			trail.mode=trail.Mode.HELMET if rider.eye or (cabin!=null and cabin.active) else trail.Mode.CHASE
+			if cabin!=null and cabin.active and is_instance_valid(cabin.cluster) and cabin.cluster.visible:
+				# Follow the actual top of the binnacle while the driver looks
+				# down. A turn prompt belongs on the road, not on the needles.
+				var brow=cabin.cluster.to_global(cabin.cluster.brow)
+				if not camera.is_position_behind(brow):
+					var screen=camera.unproject_position(brow)
+					if screen.x>=0. and screen.x<=size.x and screen.y<size.y:
+						dash_top=maxf(size.y*.28,screen.y-12.)
+						overlays.append(Rect2(0,dash_top,size.x,size.y-dash_top))
 			if not busy and chapter.rides.Round.assignment(chapter.public,rider.v.key):
 				busy=true
 				if not chapter.rides.Round.at_stop(rider.v.key,rider.v.frame.origin-chapter.ORIGIN):
@@ -359,6 +370,7 @@ func label_layout(edge: Vector2,title: String,suffix: String,font: Font) -> Dict
 	return {"text":label,"origin":at,"width":width}
 func clamp_marker(point: Vector2) -> Vector2:
 	var edge=point.clamp(Vector2(60,90),size-Vector2(60,110))
+	edge.y=minf(edge.y,dash_top-35.)
 	if trail.mode!=trail.Mode.WALK: edge.y=minf(edge.y,size.y-174.)
 	# Reserve the two bottom corners for personal status and quick slots.
 	if edge.x<330: edge.y=minf(edge.y,size.y-244)
@@ -388,7 +400,8 @@ func place_label(edge: Vector2,label: Dictionary,arrow: bool) -> Vector2:
 	if reserved.has_area(): obstacles.append(reserved)
 	if trail.bounds.has_area(): obstacles.append(trail.bounds)
 	for other in marker_labels: obstacles.append(other.bounds)
-	var row=Lanes.nearest(box,obstacles,size.y-(144. if trail.mode!=trail.Mode.WALK else 95.))
+	var bottom=minf(dash_top,size.y-(144. if trail.mode!=trail.Mode.WALK else 95.))
+	var row=Lanes.nearest(box,obstacles,bottom)
 	var shift=row-box.position.y
 	edge.y+=shift; label.origin.y+=shift; box.position.y=row
 	label.bounds=box

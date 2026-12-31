@@ -4,6 +4,7 @@ extends RefCounted
 ## Neither a turn of the head nor a lens switch changes replicated poses.
 const Body=preload("res://scripts/campaign/ride_body.gd")
 const Cars=preload("res://scripts/campaign/road_models.gd")
+const Cluster=preload("res://scripts/campaign/ride_cluster.gd")
 const Glass=preload("res://shaders/ride_glass.gdshader")
 const PadMotion=preload("res://scripts/pad_motion.gd")
 const REAR=preload("res://scripts/campaign/shoulder_check.gd").ACTION
@@ -22,7 +23,7 @@ var eye=Vector3.ZERO
 var tail=Vector3.ZERO
 var rest=0.
 var controls=0.
-var max_drop=.273
+var cluster
 var fitted_seat=-1
 var posed_seat=-1
 var posed_rig=0
@@ -92,14 +93,12 @@ func fit_car(rec: Dictionary):
 	else:
 		rest=-.082 if code!="spagattishu" else -.056
 		if rec.seat==0:
-			# Fit the seat's fore/aft travel to the actual wheel. Use the
-			# neutral grip 27 mm above its hub, not the rotating hand bones.
+			# Position the driver behind the hub. Pitch is measured against
+			# this windscreen, independent of the walking lens angle.
 			var wheel=rec.v.steering.position
-			var drop=eye.y-wheel.y-.027
-			max_drop=.058 if code=="spagattishu" else .103
-			var reach=drop/tan(.469+max_drop)+.012
-			eye.z=clampf(wheel.z+reach,hip.z-.077,hip.z+.028)
-			controls=atan2(drop,eye.z-wheel.z)
+			var reach=(eye.y-wheel.y)/tan(.55)
+			eye.z=clampf(wheel.z+reach,hip.z-.018,hip.z+.082)
+			rest=-Cars.COCKPITS[code][1].y
 	gaze=Vector2(opening_yaw,0.)
 	returning=false; idle=0.
 	# A rear check is taken at the trailing glass, inside the swept hull.
@@ -229,6 +228,9 @@ func anchor(rec: Dictionary,bob: bool) -> Vector3:
 	return point
 
 func engage(p,v):
+	if v.car and not is_instance_valid(cluster):
+		cluster=Cluster.new()
+		cluster.mount(v)
 	for panel in panes:
 		panel.prior=panel.pane.get_surface_override_material(0)
 		panel.pane.set_surface_override_material(0,panel.inside)
@@ -279,11 +281,10 @@ func present(p,rec: Dictionary,fraction: float,pose: Transform3D):
 		load_pitch=0. if rec.v.car else m.pitch
 		dt=0.
 	if not active: engage(p,rec.v)
-	# Frame the grips below the road. A long bonnet or the upper rim of
-	# a low windscreen must not occupy the centre at narrow walking FOVs.
+	# Only handlebars follow the lens; car cockpits have fixed sightlines.
 	if controls>0.:
 		var pitch=atan(.61*tan(deg_to_rad(p.game.walking_fov)*.5))-controls
-		rest=clampf(pitch,-max_drop,-.052 if rec.v.car else -.162)
+		rest=clampf(pitch,-.273,-.162)
 	advance(p,rec,dt)
 	if not rec.v.car:
 		height=lerpf(height,pose.origin.y,1.-exp(-19.*dt))
@@ -315,6 +316,9 @@ func present(p,rec: Dictionary,fraction: float,pose: Transform3D):
 	if not is_equal_approx(p.camera.near,EYE_NEAR): p.camera.near=EYE_NEAR
 	if p.camera.cull_mask!=mask: p.camera.cull_mask=mask
 	if p.camera.fov!=p.game.walking_fov: p.camera.fov=p.game.walking_fov
+	if is_instance_valid(cluster):
+		cluster.visible=not rear and p.camera.current
+		if cluster.visible: cluster.refresh(p.game.campaign,rec.v)
 	if rear or not p.camera.current: body.hide()
 	else: body.follow(p.equipment)
 
@@ -349,6 +353,7 @@ func release(p):
 		if is_instance_valid(panel.pane) and panel.pane.get_surface_override_material(0)==panel.inside:
 			panel.pane.set_surface_override_material(0,panel.prior)
 	if is_instance_valid(body): body.hide()
+	if is_instance_valid(cluster): cluster.hide()
 	if is_instance_valid(hand_light): hand_light.light_cull_mask&=~2
 	hand_light=null
 
@@ -356,4 +361,5 @@ func close(p,_rec: Dictionary):
 	if is_instance_valid(p.equipment) and p.equipment.modification_processed.is_connected(posed):
 		p.equipment.modification_processed.disconnect(posed)
 	if active: release(p)
+	if is_instance_valid(cluster): cluster.queue_free()
 	p.shoulder.reset(); p.study.reset()
