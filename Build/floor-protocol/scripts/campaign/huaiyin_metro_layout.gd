@@ -5,11 +5,14 @@ const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
 const Shape=preload("res://scripts/campaign/huaiyin_landscape.gd")
 const Paving=preload("res://scripts/campaign/huaiyin_paving.gd")
 const Grades=preload("res://scripts/campaign/huaiyin_underground_grades.gd")
+const Fittings=preload("res://scripts/campaign/residential_mesh.gd")
 const GEOMETRY_PATH="res://assets/huaiyin-v6-metro-geometry.res"
 var geometry: Resource
 const NAVIGATION="res://assets/huaiyin-v6-navigation-metro.res"
 const BANK=-9.305532
 const HALL=-5.88637
+const HALL_SOFFIT=-1.42428
+const PLATFORM_SOFFIT=-5.36828
 # Surveyed inside face of St_03 at the cached service cut. The floor
 # seam (Stairs) is 44 mm farther in; the route marker is out in the hall.
 const HALL_WALL_X=-13.5976
@@ -36,9 +39,15 @@ func box(name: String,at: Vector3,size: Vector3,mat: Material,solid=true,parent:
 func label(name: String,value: String,at: Vector3,size=30,angle=0.0):
 	var text=Label3D.new(); text.name=name; text.text=value; text.position=at; text.rotation.y=angle; text.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); text.font_size=size; text.pixel_size=.009; text.outline_size=2; text.double_sided=false; addition.add_child(text)
 	return text
-func light(name: String,at: Vector3,radius: float=8):
+func light(name: String,at: Vector3,radius: float=8,ceiling=INF,slope=0.):
 	var bulb=OmniLight3D.new(); bulb.name=name; bulb.position=at; bulb.omni_range=radius; bulb.light_energy=.65; bulb.light_color=Color("ced9c4"); bulb.shadow_enabled=false; bulb.distance_fade_enabled=true; bulb.distance_fade_begin=30; bulb.distance_fade_length=12; addition.add_child(bulb)
-	box(name+"Fixture",at+Vector3.UP*.2,Vector3(.8,.07,.18),metal,false)
+	var center=at+Vector3.UP*.2
+	if ceiling!=INF and ceiling-center.y<.06: center.y=ceiling-.033
+	var fixture=box(name+"Fixture",center,Vector3(.8,.07,.18),metal,false)
+	if ceiling==INF or ceiling-center.y<.06: return
+	for x in [-.29,.29]:
+		var rise=ceiling+slope*x-center.y
+		box("Drop",Vector3(x,rise*.5,0),Vector3(.026,rise+.004,.026),metal,false,fixture)
 func overhead_sign(name: String,value: String,at: Vector3):
 	# Mount the wayfinding above standing head height and suspend it from
 	# the 3.1 m corridor ceiling. The text faces the approaching visitor.
@@ -75,16 +84,16 @@ func ground_hole(hole: Rect2):
 	for child in body.get_children(): child.free()
 	for row in geometry.get_meta("paving"):
 		var shape=CollisionShape3D.new(); shape.shape=row.shape; shape.transform=row.transform; body.add_child(shape)
-func tube(name: String,a: Vector3,b: Vector3,width=2.8,height=3.1,ends=false,floor_inset=0.):
+func tube(name: String,a: Vector3,b: Vector3,width=2.8,height=3.1,end_wall=false,floor_inset=0.,roof_inset=0.):
 	var group=Node3D.new(); group.name=name; addition.add_child(group); group.position=(a+b)*.5; group.rotation.y=atan2(-(b-a).z,(b-a).x)
 	var length=a.distance_to(b)
 	# Keep the walls long enough to enclose each turn. Only one leg owns
 	# the pavement in the intersection, including the public hall landing.
 	box("Floor",Vector3(-floor_inset*.5,-.10,0),Vector3(length-floor_inset,.20,width),concrete,true,group)
-	box("Roof",Vector3(0,height+.1,0),Vector3(length,.2,width+.3),concrete,true,group)
+	box("Roof",Vector3(-roof_inset*.5,height+.1,0),Vector3(length-roof_inset,.2,width+.3),concrete,true,group)
 	for side in [-1,1]: box("Wall"+str(side),Vector3(0,height*.5,side*(width*.5+.075)),Vector3(length,height,.15),tile,true,group)
-	if ends:
-		for side in [-1,1]: box("End"+str(side),Vector3(side*(length*.5-.075),height*.5,0),Vector3(.15,height,width),tile,true,group)
+	if end_wall:
+		box("End1",Vector3(length*.5+.075,height*.5,0),Vector3(.15,height,width),tile,true,group)
 func service_connection():
 	# The relocated station crosses the old northern sewer tail. Trim that
 	# dead end and join the WEST bank to the concourse through an enclosed elbow.
@@ -104,21 +113,36 @@ func service_connection():
 	# Remove both rendered pipe instances and their independent collision boxes
 	# beyond the new cap; never leave an orphaned pipe across the station hall.
 	var visual=sewer.get_node("ConnectedWallPipe"); var source=visual.multimesh; var poses=[]
+	const FIRST_PIPE=-57.
 	for i in source.instance_count:
 		var pose=source.get_instance_transform(i)
-		if (pose*source.mesh.get_aabb()).position.z>=-59.6: poses.append(pose)
+		if (pose*source.mesh.get_aabb()).get_center().z>=FIRST_PIPE-.01: poses.append(pose)
 	var multi=MultiMesh.new(); multi.transform_format=MultiMesh.TRANSFORM_3D; multi.mesh=source.mesh; multi.instance_count=poses.size()
 	for i in poses.size(): multi.set_instance_transform(i,poses[i])
 	visual.multimesh=multi
 	for node in sewer.get_children():
-		if node is StaticBody3D and str(node.name).begins_with("WallPipeCollision") and node.position.z<-58.6: node.free()
+		if node.has_meta("pipe_station") and node.get_meta("pipe_station")<FIRST_PIPE: node.free()
+	# Cap both runs and seat the valve hubs on the pipe. Do this after
+	# resolving the authored cut keys, which depend on kit child indices.
+	var ends=Fittings.new()
+	var steel=Color("514b48")
+	for z in [FIRST_PIPE-1.,-32.,-22.,-16.]:
+		var p=Vector3(2.78,BANK+1.45,z)
+		ends.rod(p+Vector3.FORWARD*.014,p+Vector3.BACK*.014,.194,steel,Fittings.METAL,20)
+	for z in [FIRST_PIPE,-39.]:
+		var p=Vector3(2.51,BANK+1.45,z)
+		ends.rod(p,p+Vector3.RIGHT*.23,.049,steel)
+	ends.mount(sewer,"PipeClosures",1,0.)
 	box("SouthSewerEnd",Vector3(0,-6.87639,59.9),Vector3(6.7,6.5,.25),tile)
-	tube("ServiceGallery",Vector3(-3.1,BANK,-55.5),Vector3(-31.4,BANK,-55.5),2.8,3.1,false,2.8)
+	# The approach owns the corner roof and west wall; the gallery's
+	# uncut wall closes the south end. Do not line the bend twice.
+	tube("ServiceGallery",Vector3(-3.1,BANK,-55.5),Vector3(-31.4,BANK,-55.5),2.8,3.1,false,2.8,2.95)
 	var curb=preload("res://scripts/campaign/huaiyin_sewer_layout.gd").OUTER
 	box("SewerPortalThreshold",Vector3(-(3.1+curb)*.5,BANK-.1,-55.5),Vector3(3.1-curb,.2,2.8),concrete)
-	for side in [-1,1]: box("SewerPortalJamb",Vector3(-2.8,BANK+1.55,-55.5+side*1.5),Vector3(.7,3.1,.2),tile)
-	box("SewerPortalLintel",Vector3(-2.8,BANK+3.1,-55.5),Vector3(.7,.2,3.2),concrete)
-	box("GalleryWestEnd",Vector3(-31.4,BANK+1.55,-55.5),Vector3(.15,3.1,2.8),tile)
+	# Bed the returns past X=-3.301 at the spring line and lap the
+	# entire 3.20 m cut. An 8 mm reveal clears the gallery tile faces.
+	for side in [-1,1]: box("SewerPortalJamb",Vector3(-2.91,BANK+1.50,-55.5+side*1.506),Vector3(.92,3.,.228),tile)
+	box("SewerPortalLintel",Vector3(-2.91,BANK+3.1,-55.5),Vector3(.92,.2,3.24),concrete)
 	tube("StairApproach",Vector3(-30,BANK,-54.1),Vector3(-30,BANK,-75.4),2.8,3.1,true)
 	for node in addition.get_node("ServiceGallery").find_children("*","MeshInstance3D",true,false):
 		if str(node.name).begins_with("Wall"): cut(node,AABB(Vector3(-31.4,BANK+.015,-57.2),Vector3(2.8,2.85,.6)))
@@ -130,11 +154,16 @@ func service_connection():
 	for i in count:
 		var top=BANK+rise*(i+1)/count; var x=start+run*(i+.5)/count
 		box("ServiceStep"+str(i),Vector3(x,(BANK-.2+top)*.5,-74),Vector3(run/count,top-BANK+.2,2.8),tile)
-		box("ServiceStairRoof"+str(i),Vector3(x,top+3.2,-74),Vector3(run/count+.015,.2,3.1),concrete)
+		box("ServiceStairRoof"+str(i),Vector3(x,top+3.2,-74),Vector3(run/count,.2,3.1),concrete)
 	for side in [-1,1]: box("ServiceStairWall"+str(side),Vector3(start+run*.5,(BANK+HALL+3.2)*.5,-74+side*1.475),Vector3(run,HALL+3.2-BANK,.15),concrete)
 	for side in [-1,1]:
 		var rail=box("StairHandrail"+str(side),Vector3(start+run*.5,(BANK+HALL)*.5+.95,-74+side*1.34),Vector3(sqrt(run*run+rise*rise),.065,.065),metal); rail.rotation.z=atan2(rise,run)
-		for i in [0,6,12,18,24]: box("RailPost",Vector3(start+run*i/count,BANK+rise*i/count+.47,-74+side*1.34),Vector3(.045,.94,.045),metal)
+		for i in [0,6,12,18,24]:
+			# Anchor in the flat tread, not halfway through the next riser.
+			var x=start+run*i/count+(.075 if i==0 else -.075)
+			var y=BANK+rise*maxi(i,1)/count
+			var h=BANK+.95+(x-start)*rise/run-y
+			box("RailPost",Vector3(x,y+h*.5,-74+side*1.34),Vector3(.045,h,.045),metal)
 	var stairs=map.get_node("Underground/B10/Stairs")
 	var hall_edge=(Frame.relative(map,stairs)*stairs.get_aabb()).position.x
 	tube("ServiceLanding",Vector3(-16.6,HALL,-74),Vector3(HALL_WALL_X,HALL,-74),2.8,3.1,false,HALL_WALL_X-hall_edge)
@@ -142,9 +171,10 @@ func service_connection():
 	var portal=AABB(Vector3(-14.3,HALL+.015,-75.4),Vector3(2.6,2.85,2.8))
 	for station_root in [map.get_node("Underground/B10"),map.get_node("Underground/MetroEnclosure")]:
 		for mesh in station_root.find_children("*","MeshInstance3D",true,false): cut(mesh,portal)
-	for x in [-7,-17,-27]: light("ServiceLight"+str(x),Vector3(x,BANK+2.85,-55.5),10)
-	light("ApproachLight",Vector3(-30,BANK+2.85,-66),10)
-	light("StairLight",Vector3(-22,HALL+1.2,-74),9)
+	for x in [-7,-17,-27]: light("ServiceLight"+str(x),Vector3(x,BANK+2.85,-55.5),10,BANK+3.1)
+	light("ApproachLight",Vector3(-30,BANK+2.85,-66),10,BANK+3.1)
+	# Center on the joint; the two rods land on consecutive coffers.
+	light("StairLight",Vector3(-22.1,HALL+1.2,-74),9,BANK+rise*13.5/count+3.1,rise/count/.58)
 	overhead_sign("ServiceSign","↑  地铁检修通道",Vector3(-4.1,BANK,-55.5))
 	addition.get_node("ServiceSign").rotation.y=PI/2
 	addition.get_node("ServiceSign").position.x+=.12
@@ -273,9 +303,12 @@ func build(world: Node3D):
 		if revised: tunnel_meshes[tunnel_source]=revised; mesh.mesh=revised
 	service_connection()
 	close_track_return()
-	light("ConcourseLamp",Vector3(-6,HALL+3,-74),10)
-	light("PublicStairLamp",Vector3(6,-5.5,-74),9)
-	for x in [28,44,60]: light("PlatformLamp"+str(x),Vector3(x,-5.6,-74.2),12)
+	# St_03 and the outer roof otherwise share a face within 0.12 mm.
+	map.get_node("Underground/MetroEnclosure/ConcourseRoof").position.y-=.014
+	light("ConcourseLamp",Vector3(-6,HALL+3,-74),10,HALL_SOFFIT)
+	var slope=(PLATFORM_SOFFIT+1.41028)/3.534
+	light("PublicStairLamp",Vector3(5.65,-5.5,-74),9,PLATFORM_SOFFIT+slope*(5.65-6.369),slope)
+	for x in [28,44,60]: light("PlatformLamp"+str(x),Vector3(x,-5.6,-74.2),12,PLATFORM_SOFFIT)
 	map.set_meta("metro_connection_kind","enclosed_staff_concourse_access")
 	finish_geometry()
 	Grades.apply(map)

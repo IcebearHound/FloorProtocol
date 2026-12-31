@@ -162,6 +162,24 @@ static func gate_camera_rail(parent: Node3D,face: Vector3,socket: float):
 		b.box(at+Vector3.LEFT*.012,Vector3(.024,.18,.18),iron,METAL)
 	b.mount(parent,"GateCameraRail",1,0.).position=face
 
+static func lift_pocket(parent: Node3D,closed: Vector3,metro: bool):
+	# Fixed cast cheeks straddle the grille's full sweep (-.062 to
+	# +.202). The recessed throat hides its edge before it meets brick.
+	var b=new()
+	var iron=Color("454246")
+	for side in [-1.,1.]:
+		var z=.07+.198*side
+		b.box(Vector3(0,5.38,z),Vector3(5.92,1.84,.10),iron,METAL)
+		b.box(Vector3(0,4.49,z),Vector3(5.96,.075,.115),STEEL,METAL)
+		for x in [-2.48,-1.24,0.,1.24,2.48]:
+			b.box(Vector3(x,5.38,z+.055*side),Vector3(.063,1.79,.038),iron,METAL)
+			b.rod(Vector3(x,4.50,z),Vector3(x,4.50,z+.091*side),.023,STEEL,METAL,6)
+	b.box(Vector3(0,4.62,.07),Vector3(5.88,.048,.31),RUBBER)
+	b.box(Vector3(0,-.01,.07),Vector3(1.98,.026,.25),iron,METAL)
+	if metro:
+		b.box(Vector3(2.18,4.31,.373),Vector3(.132,.43,.133),iron,METAL)
+	b.mount(parent,"MetroLiftPocket" if metro else "MunicipalLiftPocket",1,0.).position=closed
+
 static func crossing(body: Node3D,width: float,height: float,metro: bool):
 	var b=new()
 	var tint=ENAMEL if metro else CLAY

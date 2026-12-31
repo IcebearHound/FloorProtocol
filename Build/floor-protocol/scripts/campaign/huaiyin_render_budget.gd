@@ -278,6 +278,17 @@ static func apply(map: Node3D):
 		var bounds: AABB=mesh.global_transform*mesh.mesh.get_aabb()
 		var extent=maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
 		var distance=22.0 if extent<.3 else 42.0 if extent<1 else 75.0 if extent<3 else 130.0 if extent<8 else 360.0
+		# The west gallery alone is 138 m long. Its small end wall and
+		# individual arch segments must outlive the longest sightline.
+		if path.begins_with("Underground/") and (str(mesh.get_meta("source_node","")).begins_with("Serwers_") or
+				mesh.name in ["WestTunnelCap","NorthTunnelCap","SouthSewerEnd","ServiceEndWall_3","ServiceEndWall_4"]):
+			distance=maxf(distance,180.)
+		elif path.begins_with("AccessShafts/") and (str(mesh.name).begins_with("ShaftLining_") or path.contains("/AlignedLadder/") or mesh.name=="LadderAnchors"):
+			distance=180.
+		elif mesh.has_meta("pipe_station") or mesh.name=="PipeClosures":
+			distance=130.
+		elif path.begins_with("Underground/MetroLayoutStudy/") and path.contains("Fixture"):
+			distance=75. # Keep the suspension rods as long as their lamp.
 		mesh.visibility_range_end=distance; mesh.visibility_range_end_margin=4.0
 		if extent<1.2: mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		count+=1

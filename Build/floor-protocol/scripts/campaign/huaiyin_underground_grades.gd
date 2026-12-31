@@ -4,6 +4,7 @@ extends RefCounted
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
 const Sewer=preload("res://scripts/campaign/huaiyin_sewer_layout.gd")
 const Paving=preload("res://scripts/campaign/huaiyin_paving.gd")
+const Fittings=preload("res://scripts/campaign/residential_mesh.gd")
 const NORTH_CAP=-60.375 # inside face meets the back of shaft N, behind the ladder
 const FLOOR=Sewer.FLOOR
 const BANK=Sewer.BANK
@@ -24,6 +25,7 @@ static func apply(world: Node3D):
 	builder.map=world
 	builder.base=world.get_node("Underground")
 	builder.drainage()
+	builder.shafts()
 	builder.station()
 
 # The upper stair skirt was authored down to platform level, through
@@ -237,6 +239,51 @@ func drainage():
 	var last=bounds(bath.get_node("AuthoredCutPart13")).end.x
 	run("HouseBathroomBranches",X,Sewer.BRANCH_Z,first,-Sewer.BRANCH_CUT)
 	run("HouseBathroomBranches",X,Sewer.BRANCH_Z,Sewer.BRANCH_CUT,last)
+	# The arch is 6.602 m across. Carry the end masonry past both
+	# spring lines, the crown and the invert without moving its front face.
+	for key in ["ServiceEndWall_3","ServiceEndWall_4"]:
+		resize_block(bath.get_node(key),Vector3(.14,6.36,6.70))
+
+static func resize_block(part: MeshInstance3D,size: Vector3):
+	var block=part.mesh.duplicate() as BoxMesh
+	block.size=size
+	part.mesh=block
+	var solid=BoxShape3D.new()
+	solid.size=size
+	part.get_node("AssetCollision").get_child(0).shape=solid
+
+func shafts():
+	# The 1.10 m throat cuts the crown at -3.807 ... -3.933. Seat
+	# the curb just below that cut, not 1.54 m down inside the bore.
+	const TOE=-3.97
+	for shaft in map.get_node("AccessShafts").get_children():
+		var ladder=shaft.get_node_or_null("AlignedLadder")
+		if not ladder: continue
+		var lid=shaft.get_node("CoverHinge")
+		var street=lid.get_meta("cover_type")=="manhole"
+		var top=lid.position.y-(.02 if street else .0565)
+		for i in 4:
+			var wall=shaft.get_node("ShaftLining_"+str(i))
+			var size=wall.mesh.size
+			size.y=top-TOE
+			if i<2: size.z=1.34
+			wall.position.y=(top+TOE)*.5
+			resize_block(wall,size)
+		# Use the ladder frame: the back wall is always local X=-.55.
+		# Leave the rung faces and the climb path completely unobstructed.
+		var mount=Fittings.new()
+		var iron=Color("49454a")
+		for side in [-1.,1.]:
+			var z=side*.418
+			mount.box(Vector3(-.384,-.014,z),Vector3(.18,.036,.14),iron,Fittings.METAL)
+			if street:
+				var seat=lid.position.y-ladder.position.y-.012
+				mount.box(Vector3(side*.578,seat,0),Vector3(.056,.024,1.212),iron,Fittings.METAL)
+				mount.box(Vector3(0,seat,side*.578),Vector3(1.10,.024,.056),iron,Fittings.METAL)
+			for y in [6.32,8.1,9.8]:
+				mount.box(Vector3(-.544,y,z),Vector3(.026,.17,.13),iron,Fittings.METAL)
+				mount.box(Vector3(-.464,y,z),Vector3(.154,.07,.065),iron,Fittings.METAL)
+		mount.mount(shaft,"LadderAnchors",1,0.).transform=ladder.transform
 
 # Retiring House B removes its shaft, not the accessible tunnel below.
 # Fit the adjoining uncut profile to these same two nodes and their bodies.

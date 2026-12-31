@@ -112,14 +112,16 @@ func setup(evac):
 	var wood=ShaderMaterial.new()
 	wood.shader=preload("res://shaders/service_timber.gdshader")
 	wood.set_shader_parameter("bridge",props.to_global(at))
+	const PLANK=Vector3(.60,.09,1.04)
 	for i in 10:
 		var plank=e.w.Assets.instantiate("window_board"); props.add_child(plank)
-		var b=Library.new().bounds(plank); plank.scale=Vector3(.61,.09,1.04)/b.size
-		plank.position=Vector3(at.x-2.7+i*.6,at.y+.025,at.z)-b.position*plank.scale-Vector3(.305,0,.52)
+		var center=at+Vector3((i-4.5)*PLANK.x,.07,0)
+		var b=Library.new().bounds(plank); plank.scale=PLANK/b.size
+		plank.position=center-b.get_center()*plank.scale
 		if plank is MeshInstance3D: plank.material_override=wood
 		for mesh in plank.find_children("*","MeshInstance3D",true,false): mesh.material_override=wood
-		var solid=StaticBody3D.new(); props.add_child(solid); solid.position=Vector3(at.x-2.7+i*.6,at.y+.07,at.z)
-		var shape=CollisionShape3D.new(); solid.add_child(shape); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.61,.09,1.04); solids.append(solid)
+		var solid=StaticBody3D.new(); props.add_child(solid); solid.position=center
+		var shape=CollisionShape3D.new(); solid.add_child(shape); shape.shape=BoxShape3D.new(); shape.shape.size=PLANK; solids.append(solid)
 	for side in [-1,1]:
 		var rail=Library.new().instantiate("urban/pipe"); props.add_child(rail); var bounds=Library.new().bounds(rail)
 		rail.scale=Vector3(6,.045,.045)/bounds.size; rail.position=at+Vector3(-3,.85,side*.63)-bounds.position*rail.scale

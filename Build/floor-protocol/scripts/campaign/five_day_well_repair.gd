@@ -24,7 +24,8 @@ func setup(world):
 	var compact=Space.active(c)
 	var gate: Vector3=u.gates.metro.position
 	guide=StaticBody3D.new(); guide.name="MetroGateDrive"; u.props.add_child(guide)
-	guide.position=Vector3(gate.x+(1.25 if compact else 2.18),u.well.BANK,gate.z+.105)
+	# Clear both the moving bolts (+.202) and the fixed lintel (+.343).
+	guide.position=Vector3(gate.x+(1.25 if compact else 2.18),u.well.BANK,gate.z+(.105 if compact else .36))
 	var h=2.65 if compact else 3.38
 	u.well.body_shape(guide,Vector3(0,h*.5,.045),Vector3(.22,h,.09))
 	u.well.body_shape(guide,Vector3(0,1.2,.154),Vector3(.44,1.22,.215))

@@ -53,6 +53,10 @@ func build(owner,steps: Vector3):
 	back_lamp=light(self,gate+Vector3(0,1.37,1.26),Color("ffa151"),0.,2.75)
 	brake=sound(gate+Vector3(0,1.,0),THUD)
 	header=mount(self,gate+Vector3(0,2.37,-.16),PI)
+	# The directory retracts during the check. Carry the annunciator
+	# independently from the left spring wall, behind the moving grille.
+	if not e.Space.active(c):
+		plate(header,Vector3(.72,0,-.025),Vector3(.91,.064,.051),CAST)
 	gate_mark=e.w.underground.gate_labels.metro
 	plate(header,Vector3.ZERO,Vector3(.83,.147,.043),INK)
 	Wayfinding.letter(print_on(header,Vector3(0,0,.023),"检 修 区    /    07",.084))
@@ -85,6 +89,9 @@ func tube(parent: Node3D,at: Vector3,radius: float,length: float,color: Color) -
 func build_bridge():
 	var deck=mount(self,e.bridge)
 	for side in [-1,1]:
+		# Continuous sleepers bear on the paving below the water. The
+		# walking surface, hand positions and the ends of the deck stay put.
+		plate(deck,Vector3(0,.012,side*.38),Vector3(5.97,.028,.09),CAST)
 		var z=side*.63+.0225
 		if side>0:
 			# Bonded wraps stay put as the hand slides. A dark band remains
@@ -100,7 +107,7 @@ func build_bridge():
 		for x in [2.7,0.,-2.7]:
 			tube(deck,Vector3(x,.8725,z),.031,.075,CAST).rotation.z=PI*.5
 			tube(deck,Vector3(x,.819,z),.031,.036,TRIM)
-			tube(deck,Vector3(x,.03,z),.065,.053,CAST)
+			tube(deck,Vector3(x,.026,z),.065,.054,CAST)
 		var wall=mount(deck,Vector3(0,0,side*(e.route.half_width-.005)),PI if side>0 else 0.)
 		# The short low light run and feed line follow the actual recess.
 		plate(wall,Vector3(0,.139,.017),Vector3(6.37,.278,.038),Color("243334"))
@@ -120,11 +127,13 @@ func build_bridge():
 			var pool=light(face,Vector3(0,.014,.214),shade,.26,1.92)
 			if x==0.: centre_lights.append([lens,pool])
 	var placard=mount(deck,Vector3(2.78,.713,.65),PI/2-.41)
+	plate(deck,Vector3(2.74,.713,.6525),Vector3(.093,.053,.041),CAST)
 	plate(placard,Vector3.ZERO,Vector3(.42,.156,.019),INK)
 	print_on(placard,Vector3(0,0,.011),"扶 栏",.086,GOLD)
 	light(deck,Vector3(2.68,1.49,.74),Color("ffbf72"),.21,2.55)
 	light(deck,Vector3(0,1.76,-.68),Color("76acaa"),.19,2.87)
-	var exit_sign=mount(deck,Vector3(-3.7,1.63,-1.36))
+	var exit_sign=mount(deck,Vector3(-3.7,1.63,.04-e.route.half_width))
+	for x in [-.46,.46]: plate(exit_sign,Vector3(x,0,-.026),Vector3(.075,.22,.034),CAST)
 	Wayfinding.enamel(exit_sign,Vector3.ZERO,Vector3(1.24,.314,.024),Wayfinding.HAZARD)
 	Wayfinding.letter(print_on(exit_sign,Vector3(0,0,.014),"←   黄线核验区",.124,INK))
 	light(exit_sign,Vector3(0,.19,.32),Color("ffeac5"),.18,1.9)

@@ -6,7 +6,9 @@ const SHAFT="A02_Bathroom"
 const DESCENT="access_"+SHAFT+"_down"
 const FLOOR=-10.07639
 const BINDINGS={"blue_folder":CABINET,"bypass_indicator":"five_bypass_indicator","hatch":"five_hatch"}
-const GATES={"metro":-31.2,"municipal":-24.0}
+# Keep both faces of the metro guides in the straight bore. At -31.2
+# the near guide and the moving edges projected into the branch mouth.
+const GATES={"metro":-31.6,"municipal":-24.0}
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
@@ -111,9 +113,13 @@ func build_gate(key: String,z: float):
 		var piece=w.Assets.instantiate("isolation_grid"); body.add_child(piece); var bounds=library.bounds(piece)
 		piece.scale=Vector3(width/4/bounds.size.x,height/bounds.size.y,.14/bounds.size.z)
 		piece.position=Vector3(-width/2+i*width/4,0,0)-bounds.position*piece.scale
-	var collision=CollisionShape3D.new(); collision.shape=BoxShape3D.new(); collision.shape.size=Vector3(width,height,.16); collision.position.y=height/2; body.add_child(collision)
+	var collision=CollisionShape3D.new(); collision.shape=BoxShape3D.new(); body.add_child(collision)
+	collision.shape.size=Vector3(width,height,.16 if Space.active(c) else .266)
+	collision.position=Vector3(0,height/2,0. if Space.active(c) else .07)
 	body.position=Vector3(x,-10.0 if Space.active(c) else FLOOR+.02,z); gates[key]=body
-	preload("res://scripts/campaign/line_fittings.gd").crossing(body,width,height,key=="metro")
+	const Fittings=preload("res://scripts/campaign/line_fittings.gd")
+	Fittings.crossing(body,width,height,key=="metro")
+	if not Space.active(c): Fittings.lift_pocket(props,body.position,key=="metro")
 	var lintel=body.position+Vector3.UP*(2.59 if Space.active(c) else 3.42)
 	gate_labels[key]=preload("res://scripts/campaign/scene_wayfinding.gd").passage(props,lintel,width,key=="metro")
 	for side in [-1,1]:

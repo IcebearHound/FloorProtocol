@@ -233,6 +233,8 @@ func pipes(props: Node):
 	var source_pose=Frame.relative(map,original); var b=source_pose*original.get_aabb()
 	var rotation=Basis(Vector3.UP,PI/2)
 	var template=Transform3D(rotation,Vector3.ZERO)*Transform3D(Basis.IDENTITY,-b.get_center())*source_pose
+	# Fit the flanges to the same 2 m pitch as their collision boxes.
+	template=Transform3D(Basis.from_scale(Vector3(1,1,2./b.size.x)),Vector3.ZERO)*template
 	var multi=MultiMesh.new(); multi.transform_format=MultiMesh.TRANSFORM_3D; multi.mesh=original.mesh
 	var centers=[]
 	for z in range(-71,-32,2): centers.append(Vector3(2.78,BANK+1.45,z))
@@ -241,10 +243,12 @@ func pipes(props: Node):
 	var visual=MultiMeshInstance3D.new(); visual.name="ConnectedWallPipe"; visual.multimesh=multi; addition.add_child(visual)
 	for i in centers.size():
 		var pose=template; pose.origin+=centers[i]; multi.set_instance_transform(i,pose)
-		# Pipe backs lie at the wall; a compact true-size box protects contact.
 		var body=StaticBody3D.new(); body.name="WallPipeCollision"; body.position=centers[i]; addition.add_child(body)
+		body.set_meta("pipe_station",centers[i].z)
 		var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.40,.40,2.0); body.add_child(shape)
-		box("PipeBracket",centers[i]+Vector3(.2,0,0),Vector3(.28,.07,.07),metal,false)
+		# The spring wall is at X=3.301, not the edge of the raised bank.
+		var bracket=box("PipeBracket",centers[i]+Vector3(.325,0,0),Vector3(.45,.07,.09),metal,false)
+		bracket.set_meta("pipe_station",centers[i].z)
 	var hardware=load(HARDWARE).instantiate(); addition.add_child(hardware)
 	for i in 2:
 		var valve=hardware.get_node(["HatchDoorValve","HatchDoorValve2"][i]); var pose=valve.transform
@@ -253,8 +257,8 @@ func pipes(props: Node):
 	# The extracted porthole is a frame. Give its inspection hatch a solid
 	# inset cover, rather than exposing the concrete wall through the ring.
 	var cover=MeshInstance3D.new(); cover.name="InspectionCover"
-	var disk=CylinderMesh.new(); disk.top_radius=.475; disk.bottom_radius=.475; disk.height=.035; disk.radial_segments=16; disk.material=metal
-	cover.mesh=disk; cover.position=Vector3(-67.80,FLOOR+1.8,2); cover.rotation.z=PI/2; addition.add_child(cover)
+	var disk=CylinderMesh.new(); disk.top_radius=.475; disk.bottom_radius=.475; disk.height=.095; disk.radial_segments=16; disk.material=metal
+	cover.mesh=disk; cover.position=Vector3(-67.83,FLOOR+1.8,2); cover.rotation.z=PI/2; addition.add_child(cover)
 	# Keep the remaining genuine fittings as sorted spares on supported shelves.
 	shelf("PipeSpares",Vector3(-55.5,FLOOR,14.15),5.4,.72,[.20,1.35,2.50])
 	var x=-58.0; var level=0
@@ -278,7 +282,7 @@ func build(world: Node3D):
 	workshop_landing()
 	for x in [-63.0,-55.0,-46.0]:
 		var lamp=OmniLight3D.new(); lamp.name="WorkshopLight"; lamp.position=Vector3(x,FLOOR+3.85,7); lamp.light_color=Color("dfcda1"); lamp.light_energy=.85; lamp.omni_range=9; lamp.shadow_enabled=false; addition.add_child(lamp)
-		box("CeilingFixture",Vector3(x,FLOOR+4.16,7),Vector3(.7,.12,.3),metal,false)
+		box("CeilingFixture",Vector3(x,FLOOR+4.242,7),Vector3(.7,.12,.3),metal,false)
 	map.set_meta("sewer_layout_revision",1); map.set_meta("sewer_layout",{"removed":removed,"placements":placements,"workshop_floor":FLOOR,"bank_floor":BANK,"door_count":3,"unplaced_mine":mine.get_child_count(),"unplaced_sewer_props":props.get_child_count()})
 static func apply(world: Node3D):
 	if world.get_meta("layout_revision","")!="huaiyin-v6" or world.has_meta("sewer_layout_revision"): return

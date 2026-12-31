@@ -88,11 +88,102 @@ func inspect_crossing():
 		var target=rail.to_local(evac.props.to_global(rig.goal))
 		check(beam.intersect_segment(lens,target).is_empty(),key+" view clears rail")
 
+# Trace only the built enclosure. City paving, closed hatches, props and
+# gates must not be able to conceal a missing piece of the lining.
+func inspect_enclosure(underground: Node3D):
+	var faces=PackedVector3Array()
+	var shafts=[]
+	for shaft in map.get_node("AccessShafts").get_children():
+		var ladder=shaft.get_node_or_null("AlignedLadder")
+		if not ladder: continue
+		var foot=Frame.relative(map,ladder).origin
+		shafts.append(Vector2(foot.x,foot.z))
+		var mount=shaft.get_node_or_null("LadderAnchors")
+		check(mount!=null and absf((Frame.relative(map,mount)*mount.get_aabb()).position.y-FLOOR)<.004,"ladder feet on invert "+str(shaft.name))
+		for i in 4:
+			var curb=shaft.get_node("ShaftLining_"+str(i))
+			var pose=Frame.relative(map,curb)
+			var toe=(pose*curb.get_aabb()).position.y
+			check(toe>=-4. and toe<=-3.94 and curb.get_node("AssetCollision").get_child(0).shape.size==curb.mesh.size,"seated shaft lining "+str(shaft.name)+"/"+str(i))
+			faces.append_array(pose*curb.mesh.get_faces())
+	var study=underground.get_node("MetroLayoutStudy")
+	var long_range=true
+	for part in underground.find_children("*","MeshInstance3D",true,false):
+		if not part.mesh or not part.is_visible_in_tree(): continue
+		var key=str(part.name)
+		var bore=str(part.get_meta("source_node","")).begins_with("Serwers_")
+		if game and (bore or key=="WestTunnelCap") and part.visibility_range_end>0. and part.visibility_range_end-part.visibility_range_end_margin<141.: long_range=false
+		if not (bore or key.begins_with("ServiceEndWall_") or
+				key in ["WestTunnelCap","NorthTunnelCap","SouthSewerEnd","WorkshopRoof","WorkshopEntranceHeader",
+					"ConcourseRoof","StairTransitionCeiling","PlatformCeiling"] or
+				key.begins_with("ServiceStairRoof") or key.begins_with("SewerPortal") or
+				(key=="Roof" and study.is_ancestor_of(part))): continue
+		faces.append_array(Frame.relative(map,part)*part.mesh.get_faces())
+	if game: check(long_range,"west end and segmented lining survive the full sightline")
+	var shell=TriangleMesh.new()
+	if not shell.create_from_faces(faces):
+		check(false,"missing underground enclosure")
+		return
+	var gaps=[]
+	for run in [[Vector3(0,-7.2,-60.19),Vector3(0,-7.2,59.72),2.57,-3.46],
+			[Vector3(-137.47,-7.2,-6.75),Vector3(0,-7.2,-6.75),2.57,-3.46],
+			[Vector3(-15.65,-7.2,BRANCH),Vector3(23.06,-7.2,BRANCH),2.57,-3.46],
+			[Vector3(-55,-7.2,-6.75),Vector3(-55,-7.2,-.21),2.57,-3.46],
+			[Vector3(-67.81,-7.2,7.25),Vector3(-42.2,-7.2,7.25),7.29,-5.51],
+			[Vector3(-31.34,-7.6,-55.5),Vector3(-2.55,-7.6,-55.5),1.37,-5.81],
+			[Vector3(-30,-7.6,-75.34),Vector3(-30,-7.6,-54.16),1.37,-5.81],
+			[Vector3(-28.58,BANK+1.6,-74),Vector3(-16.62,HALL+1.6,-74),1.37,-2.46],
+			[Vector3(-16.59,-4.2,-74),Vector3(-13.61,-4.2,-74),1.37,-2.46],
+			[Vector3(-13.57,-4.2,-74),Vector3(2.82,-4.2,-74),1.32,-1.12],
+			[Vector3(2.83,-4.2,-74),Vector3(6.38,-7.1,-74),1.32,-1.12],
+			[Vector3(6.39,-7.1,-74),Vector3(70.71,-7.1,-74),1.32,-5.11]]:
+		var across=run[0].direction_to(run[1]).cross(Vector3.UP).normalized()
+		var count=ceili(run[0].distance_to(run[1])/.12)
+		for i in count:
+			var eye=run[0].lerp(run[1],(i+.37)/count)
+			for fraction in [-1.,-.57,-.22,0.,.22,.57,1.]:
+				var start=eye+across*run[2]*fraction
+				var end=Vector3(start.x,run[3],start.z)
+				samples+=1
+				if not shell.intersect_segment(start,end).is_empty(): continue
+				if not shafts.any(func(at): return absf(at.x-start.x)<=.55 and absf(at.y-start.z)<=.55): gaps.append(start)
+	check(gaps.is_empty(),"full overhead sweep, misses="+str(gaps.size())+" "+str(gaps.slice(0,4)))
+	for side in [-1.,1.]:
+		for x in [-15.76,23.18]:
+			var at=Vector3(x,-7.2,BRANCH+side*3.3004)
+			check(not shell.intersect_segment(at-Vector3.RIGHT*signf(x)*.42,at).is_empty(),"bathroom cap edge "+str(at))
+		for height in [1.48,2.65,3.145]:
+			var at=Vector3(-3.31,BANK+height,-55.5+side*1.59)
+			check(not shell.intersect_segment(at+Vector3.RIGHT*1.12,at).is_empty(),"outer corner of sewer portal "+str(at))
+	var sewer=underground.get_node("SewerRefinement")
+	var pipes=sewer.get_node("ConnectedWallPipe").multimesh
+	var brackets=sewer.get_children().filter(func(n): return n is MeshInstance3D and n.has_meta("pipe_station"))
+	check(brackets.size()==pipes.instance_count and brackets.all(func(n): return (Frame.relative(map,n)*n.get_aabb()).end.x>=3.301),"one wall bearing per retained pipe")
+	for key in ["ServiceLight-7","ServiceLight-17","ServiceLight-27","ApproachLight","StairLight","ConcourseLamp","PublicStairLamp"]:
+		var fixture=study.get_node(key+"Fixture")
+		var drops=fixture.get_children()
+		if drops.is_empty(): drops.append(fixture)
+		for hanger in drops:
+			var box=Frame.relative(map,hanger)*hanger.get_aabb()
+			var seat=Vector3(box.get_center().x,box.end.y,box.get_center().z)
+			var hit=shell.intersect_segment(seat+Vector3.DOWN*.01,seat+Vector3.UP*.01)
+			check(not hit.is_empty() and hit.position.y<=seat.y+.001,"fixture seated "+key+" "+str(seat))
+	if not game: return
+	var u=game.campaign.five_day.underground
+	var gate=u.gates.metro
+	var moving=gate.get_node("EnamelCrossbars")
+	var travel_box=moving.transform*moving.get_aabb()
+	var drive=u.repair.guide.position.z-gate.position.z
+	var collision=gate.find_children("*","CollisionShape3D",false,false)[0]
+	check(travel_box.end.z<drive and collision.position.z+collision.shape.size.z*.5>=travel_box.end.z and collision.position.z-collision.shape.size.z*.5<=travel_box.position.z,"lift stroke clears rack and stays inside the gate collider")
+	check(gate.position.z+.343<BRANCH-3.301,"both lintels seated beyond branch mouth")
+
 func inspect_grades():
 	report_name="UNDERGROUND_GRADES"
 	var underground=map.get_node("Underground")
 	collect(underground)
 	inspect_crossing()
+	inspect_enclosure(underground)
 	if game:
 		collect(game.campaign.five_day.false_platform.portal)
 	var cuts=load("res://assets/huaiyin-v6-metro-geometry.res").get_meta("cuts")
@@ -242,7 +333,7 @@ func station_shell(platform):
 		study.get_node("ServiceGallery/Floor"),study.get_node("StairApproach/Floor"),study.get_node("ServiceLanding/Floor")]
 	for i in 24: stairs.append(study.get_node("ServiceStep"+str(i)))
 	check(stairs.all(func(step):return step.get_active_material(0)==deck) and deck.get_shader_parameter("stone")!=null,"same terrazzo, origin and coursing over both stairs and all service transitions")
-	var walls_at=[study.get_node("GalleryWestEnd"),study.get_node("ServiceStairWall1"),study.get_node("ServiceLanding/Wall-1"),
+	var walls_at=[study.get_node("StairApproach/Wall-1"),study.get_node("ServiceStairWall1"),study.get_node("ServiceLanding/Wall-1"),
 		station.get_node("Column"),enclosure.get_node("UnusedBaySideWall"),enclosure.get_node("WestPlatformEnd")]
 	check(walls_at.all(func(wall):return wall.get_active_material(0)==layout.lining) and layout.lining.get_shader_parameter("porcelain")!=null,"glazed ceramic returns at service corners, landings, pillar and end wall")
 	check(evac.counter.basis.z.dot(Vector3.FORWARD)>.99 and evac.counter.position.z> -72.1,"service window faces the rail and keeps the aisle open")
