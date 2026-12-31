@@ -199,10 +199,7 @@ static func prepare_intruders(c,data: Dictionary):
 
 static func place_party(c,target: String):
 	var w=c.five_day
-	if target in ["D4-03","D4-04"]:
-		for id in c.game.players:
-			var bed=w.preparation.sleep.target(id)
-			c.rehouse_player(id,bed.get_parent().to_global(bed.get_meta("approach",bed.position)))
+	if target in ["D4-03","D4-04"]: w.preparation.sleep.return_to_beds()
 	if target!="E-02": return
 	var route=w.evacuation.route.state()
 	route.gate_secured=true

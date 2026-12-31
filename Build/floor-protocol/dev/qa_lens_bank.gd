@@ -266,6 +266,10 @@ func interruption():
 	check(tape.selected==0 and key(KEY_E)==false and c.requests.is_empty(),"recording cannot sound the fixed alarm")
 	tape.resume_button.pressed.emit(); board._process(.26)
 	check(key(KEY_E) and c.requests==[["five_lure","alarm"]],"live E starts the fixed alarm before the all-clear")
+	c.requests.clear()
+	cells.alarm_on=true; c.public.five_day.done.bot=true
+	c.lure.press_fixed()
+	check(c.requests==[["five_lure","handoff_view"]],"a close tap carries a handoff intent, never a delayed toggle")
 	release()
 
 func run():

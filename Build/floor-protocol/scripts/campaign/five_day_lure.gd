@@ -183,7 +183,8 @@ func resume_actor(body: CharacterBody3D,state: Dictionary):
 func request(id: int,value: String):
 	if not active(): return
 	var f=c.model.data.five_day
-	if value in ["alarm","alarm_on","handoff_view"]:
+	if value in ["alarm","alarm_on","handoff_view","restart"]:
+		if value=="restart" and (not f.done.has("fixed") or f.world.preparation.get("alarm_on",false)): return
 		# The family card only starts the speaker. A delayed tap must never
 		# silence a teammate's alarm, hand off to the robot or recall visitors.
 		if value=="alarm_on" and (not Shift.alarm_shortcut(f) or c.model.data.spiderbot.get("destroyed",false)): return
@@ -197,22 +198,21 @@ func request(id: int,value: String):
 		if not c.phone_power.carried(id) or c.phone_power.level_for(id)<=0 or (not c.phone_power.household_link(id) and not c.phone_power.online(id)):
 			c.send_message(id,"固定警报遥控连接已中断。"); return
 		if not f.world.preparation.get("alarm_on",false):
-			if f.done.has("fixed"): request(id,"restart")
-			else: w.finish_task("D4-04","fixed",{"id":id,"online":c.game.players.keys(),"station":"bedroom_monitor","all_here":false,"token":c.member_tokens[id]})
+			if not f.done.has("fixed"):
+				w.finish_task("D4-04","fixed",{"id":id,"online":c.game.players.keys(),"station":"bedroom_monitor","all_here":false,"token":c.member_tokens[id]})
+				return
+			if c.model.data.spiderbot.get("destroyed",false) or f.done.has("signal") or f.done.has("close"): c.send_message(id,"不用再开警报了。检查门窗，修好破损的地方。"); return
+			var why=guard("D4-04","fixed",{"id":id})
+			if not why.is_empty(): c.send_message(id,why); return
+			start_fixed()
+			w.commit()
 			return
 		var who={"id":id,"online":c.game.players.keys(),"station":"fixed_alarm","all_here":false,"token":c.member_tokens[id]}
 		var checked=w.Rules.guard(c.model,"D4-04","handoff",who)
 		if not checked.ok: c.send_message(id,checked.text); return
 		w.finish_task("D4-04","handoff",who)
 		return
-	if value=="restart":
-		if c.model.data.spiderbot.get("destroyed",false) or f.done.has("signal") or f.done.has("close"): c.send_message(id,"不用再开警报了。检查门窗，修好破损的地方。"); return
-		var why=guard("D4-04","fixed",{"id":id})
-		if not why.is_empty(): c.send_message(id,why); return
-		if not f.done.has("fixed"): return
-		start_fixed()
-		w.commit()
-	elif value in ["bot","outside","distance","signal"]:
+	if value in ["bot","outside","distance","signal"]:
 		var p=c.game.players.get(id)
 		if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or float(c.phone_power.state(id).get("level",100))<=0: return
 		var station={"bot":"spider_lure","outside":"outdoor_monitor","distance":"spider_lure","signal":"spider_lure"}[value]
@@ -475,6 +475,8 @@ func alarm_start_blocker(f: Dictionary) -> String:
 func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 	var prep=f.world.get("preparation",{})
 	if f.done.has("signal"): return "四道门已关严。" if f.done.has("close") else "还没关严："+w.Rules.Work.door_list(f)
+	var fault=Shift.night_fault(c.public)
+	if fault in ["backup","unplugged"]: return w.preparation.night_service(fault).title
 	if f.done.has("handoff") and Time.get_ticks_msec()<recall_deadline: return "再按一次，屋里的声音会把它们引回来。"
 	var restart=w.Rules.Work.relay_recovery(f)
 	if not restart.is_empty():
@@ -539,7 +541,9 @@ func press_fixed():
 			return
 		if now<recall_deadline-2650: return
 	recall_deadline=0
-	c.request("five_lure","alarm","handbook")
+	# Two residents can press Close in the same beat. A late close must
+	# not turn into an activation once the other handset wins the handoff.
+	c.request("five_lure","handoff_view" if f.world.preparation.get("alarm_on",false) else "alarm","handbook")
 
 func update_switch(f: Dictionary):
 	var on=f.world.get("preparation",{}).get("alarm_on",false)

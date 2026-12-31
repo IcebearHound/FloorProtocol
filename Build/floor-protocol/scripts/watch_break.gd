@@ -4,6 +4,7 @@ extends Control
 const Ink=preload("res://scripts/registry_skin.gd")
 const Plate=preload("res://scripts/settings_skin.gd")
 const Rest=preload("res://scripts/campaign/rest_ballot.gd")
+const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
 const Status=preload("res://scripts/campaign/snoblin_status_strip.gd")
 const Needs=preload("res://scripts/campaign/nutrition_rules.gd")
 const Notes=preload("res://scripts/campaign/night_pages.gd")
@@ -44,6 +45,34 @@ var aside=""
 var day=1
 var meters=[]
 var ratios=[]
+var retry=RetryHold.new()
+var retry_available=false
+var refusal=""
+
+# A held field action, an old device or focus returning to a held key
+# cannot initiate a rollback. Only a fresh, uninterrupted press counts.
+class RetryHold extends RefCounted:
+	const SECONDS=2.
+	var ready=false
+	var source=""
+	var elapsed=0.
+
+	func cancel():
+		ready=false; source=""; elapsed=0.
+
+	func step(key: String,dt: float) -> bool:
+		if key.is_empty():
+			cancel()
+			ready=true
+		elif ready:
+			if source.is_empty(): source=key
+			elif source!=key: cancel()
+			else:
+				elapsed+=minf(dt,.1)
+				if elapsed>=SECONDS:
+					cancel()
+					return true
+		return false
 
 class Heading extends Plate.Masthead:
 	var landing=false
@@ -217,6 +246,8 @@ func cast_vote():
 func show_page(index: int):
 	var home=index==7
 	if header.landing==home: return
+	retry.cancel()
+	retry_available=false
 	header.landing=home
 	header.custom_minimum_size.y=164 if home else 137
 	header.queue_redraw()
@@ -255,8 +286,32 @@ func show_page(index: int):
 	refresh()
 	if home: resume_key.grab_focus.call_deferred()
 
+func _notification(what):
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_VISIBILITY_CHANGED] and retry!=null:
+		retry.cancel()
+
+func hold_retry(dt: float) -> bool:
+	var pad=c.game.field_pad
+	var album=c.game.hud.achievements.album
+	var blocked=not c.paused or c.failure or not header.landing or not c.game.authority or not is_visible_in_tree()
+	blocked=blocked or not c.game.pointer.focused or not c.game.pointer.owns_focus() or (is_instance_valid(album) and album.visible)
+	blocked=blocked or (is_instance_valid(pad) and (pad.receiver.opened or pad.typist.opened)) or get_viewport().gui_get_focus_owner() is LineEdit
+	var keyboard=Input.is_physical_key_pressed(KEY_R)
+	var device=pad.pad if is_instance_valid(pad) else -1
+	var button=device>=0 and Input.is_joy_button_pressed(device,JOY_BUTTON_X)
+	if blocked or (keyboard and button) or Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_ALT) or Input.is_key_pressed(KEY_META) or Input.is_key_pressed(KEY_SHIFT):
+		retry.cancel()
+		return false
+	var key="R" if keyboard else "X:"+str(device) if button else ""
+	if not retry.step(key,dt): return false
+	retry_available=false
+	refusal=c.retry_night_watch()
+	if not refusal.is_empty(): refresh()
+	return true
+
 func _process(dt):
 	if not c.panel.visible or c.modal_key!="pause": return
+	if retry_available and hold_retry(dt): return
 	next_read-=dt
 	if next_read>0.: return
 	next_read=.14
@@ -311,6 +366,20 @@ func refresh():
 		elif count: note="现场还在继续。等其他队员同意。" if Rest.cast(c) else "同伴想暂停。全员同意后，现场才会停下。"
 		else: note="联机时打开菜单，现场仍在继续。"
 	var hint=footer_note(story)
+	var fault=Shift.night_fault(c.public) if story else ""
+	retry_available=false
+	if not fault.is_empty():
+		if live: hint="全员暂停后，房主可查看重试检查点"
+		elif not c.game.authority: hint="房主重试会让全队回到本段检查点"
+		elif not refusal.is_empty(): hint=refusal
+		elif not Shift.usable_entry(c.model.data,fault): hint="检查点无法恢复这次故障"
+		else:
+			retry_available=true
+			var keycap="X" if (retry.source.begins_with("X:") or retry.source.is_empty() and Caps.active) else "R"
+			hint="长按 "+keycap+" 两秒，从本段检查点重试"
+			if not retry.source.is_empty(): hint="重试 %d%%　·　松开 %s 取消"%[floori(100.*retry.elapsed/RetryHold.SECONDS),keycap]
+			note="将撤销检查点之后的进度。" if solo else "全队将回到检查点，之后的进度会撤销。"
+	if not retry_available: retry.cancel()
 	var needs=Needs.state(c.public,p.peer_id)
 	var values=[roundi(p.health),roundi(needs.hunger),roundi(needs.hydration),c.phone_power.shown_percent()]
 	if clock==head and meters==values and section==places and goal==line and event==key and aside==hint and day==next_day and remark.text==note: return
@@ -318,6 +387,7 @@ func refresh():
 	day=next_day; clock=head; section=places; goal=line; event=key; aside=hint; meters=values
 	ratios=[p.health/maxf(1.,p.max_health()),needs.hunger*.01,needs.hydration*.01,values[3]*.01]
 	accessibility_name="%s。%s。%s。生命 %d，饱食 %d，水分 %d，手机电量 %d%%。"%[section,goal,aside,values[0],values[1],values[2],values[3]]
+	if retry_available: accessibility_name+=note
 	queue_redraw()
 
 func update_brief(places: String,line: String,hint: String,note: String):

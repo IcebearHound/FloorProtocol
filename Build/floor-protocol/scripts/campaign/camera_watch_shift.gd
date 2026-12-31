@@ -3,6 +3,8 @@ extends RefCounted
 const Relay=preload("res://scripts/campaign/camera_watch_relay.gd")
 const Posts=preload("res://scripts/campaign/camera_watch_posts.gd")
 const Household=preload("res://scripts/campaign/household_tasks.gd")
+const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
+const Work=preload("res://scripts/campaign/five_day_workflow.gd")
 var line=Relay.new()
 var last_fault=0
 
@@ -84,10 +86,58 @@ static func alarm_shortcut(f: Dictionary) -> bool:
 	if f.event!="D4-04" or f.done.has("clear") or f.done.has("handoff"): return false
 	return remote_alarm(f) and not f.world.get("preparation",{}).get("alarm_on",false)
 
+# The recorded crossing works offline. Don't displace it with a trip
+# downstairs, or tell the driver to repair a camera after the last exit.
+static func night_fault(view: Dictionary) -> String:
+	var f=view.get("five_day",{})
+	if f.get("event","") not in ["D4-03","D4-04"] or f.get("failed",false): return ""
+	var done=f.get("done",{})
+	if done.has("signal"): return ""
+	var world=f.get("world",{})
+	if f.event=="D4-03":
+		if not done.has("wake") or done.has("live"): return ""
+		var s=world.get("intrusion",{})
+		if not done.has("record") and s.get("inner_broken",false):
+			if s.get("frames") is Array and Evidence.recordable(s): return ""
+			if s.get("phase","")=="bedrooms": return "clip"
+	if Work.alarm_empty(f): return "alarm"
+	if not done.has("outside"):
+		var prep=world.get("preparation",{})
+		if prep.get("backup_connected")==false and f.get("items",{}).get("portable_power",false): return "unplugged"
+		if prep.get("backup_connected",false) and float(prep.get("backup_seconds",0))<=0. and not Household.cameras_online(view): return "backup"
+	if f.event=="D4-04" and done.has("clear") and not done.has("distance"):
+		var bot=view.get("spiderbot",{})
+		if not bot.get("packed",true) and not bot.get("destroyed",false) and float(bot.get("battery",100))<=0.: return "robot"
+	return ""
+
+# Only offer a voluntary rollback if the saved scene can actually help.
+# CampaignState revalidates the complete candidate before adopting it.
+static func usable_entry(data: Dictionary,fault: String) -> bool:
+	var entry=data.get("checkpoint")
+	if not entry is Dictionary or entry.get("stage")!="home" or entry.get("seed")!=data.get("seed"): return false
+	var f=entry.get("five_day")
+	if not f is Dictionary or f.get("event")!=data.get("five_day",{}).get("event") or f.get("failed",false): return false
+	var world=f.get("world")
+	if not world is Dictionary: return false
+	if fault=="clip":
+		var s=world.get("intrusion")
+		return s is Dictionary and s.get("inner_broken")==false and s.get("phase") in ["approach","shutter","garage"]
+	if fault=="robot":
+		var bot=entry.get("spiderbot")
+		return bot is Dictionary and not bot.get("packed",true) and not bot.get("destroyed",false) and charged(bot.get("battery"))
+	var prep=world.get("preparation")
+	if not prep is Dictionary: return false
+	if fault=="alarm": return charged(prep.get("alarm_energy"))
+	return fault in ["backup","unplugged"] and prep.get("backup_connected")==true and charged(prep.get("backup_seconds"))
+
+static func charged(level: Variant) -> bool:
+	return (level is int or level is float) and is_finite(float(level)) and level>0
+
 static func objective(c) -> String:
 	if c.public.five_day.event=="D4-02": return ""
-	if preload("res://scripts/campaign/five_day_workflow.gd").alarm_empty(c.public.five_day):
-		return c.five_day.preparation.alarm_service().title
+	var fault=night_fault(c.public)
+	if fault in ["alarm","backup","unplugged"]: return c.five_day.preparation.night_service(fault).title
+	if fault=="clip": return "车库录像不全，查手机「视频」里的自录画面\n没有拍到入口时，按 Esc 查看重试"
 	var post=assigned(c)
 	if not post.is_empty(): return "Tab 看"+Posts.LABELS[post]+"\n"+Relay.TITLES[c.public.five_day.event]
 	var f=c.public.five_day

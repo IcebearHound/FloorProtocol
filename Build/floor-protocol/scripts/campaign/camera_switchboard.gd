@@ -325,7 +325,10 @@ func refresh_signal():
 			watch.z_index=2; watch.glass.z_index=-2
 		if is_instance_valid(watch): watch.update(replay,loss)
 		var f=c.public.five_day
-		if f.event in ["D4-02","D4-03"] and world.has("watch_link"):
+		var fault=Shift.night_fault(c.public)
+		if fault in ["backup","unplugged"] and not replay:
+			hint.text=c.five_day.preparation.night_service(fault).title
+		elif f.event in ["D4-02","D4-03"] and world.has("watch_link"):
 			var link=world.watch_link
 			var mine=link.posts.get(str(c.game.multiplayer.get_unique_id()),"")
 			if f.event=="D4-02":
@@ -351,6 +354,7 @@ func refresh_signal():
 			var s=world.intrusion
 			if c.channel not in ["yard","garage"]: hint.text="切到车库出口，看看楼下出了什么事。"
 			elif replay: hint.text="单击跨进车库的人影。错过了就返回实时调取入口录像。"
+			elif fault=="clip": hint.text="入口录像缺失。查手机「视频」或收起手机，按 Esc 查看重试。"
 			elif s.inner_broken: hint.text="车库断线了。正在调取入口录像…" if c.five_day.intrusion.Evidence.recordable(s) else "车库断线了。录像还不完整。"
 			elif not s.shutter_broken: hint.text="楼下在撬卷帘。别开门，盯着入口。"
 			elif s.phase=="inner": hint.text="它们走出了画面。内门在响。"

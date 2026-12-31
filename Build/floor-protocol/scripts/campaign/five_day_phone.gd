@@ -19,7 +19,7 @@ func entry_page(phone) -> String:
 	var chapter=phone.c
 	var f=chapter.public.five_day
 	if f.failed or chapter.failure or chapter.paused: return "home"
-	if Workflow.alarm_empty(f): return "tasks"
+	if Flow.Shift.night_fault(chapter.public) in ["alarm","backup","unplugged"]: return "tasks"
 	if f.event in ["D5-03","D5-04"]:
 		var step=chapter.handbook.fifth_day_step()
 		return step_page(phone,step)
@@ -87,7 +87,7 @@ func render(apps,page: String):
 	c=apps.c
 	var f=c.public.five_day
 	if page in ["messages","shop"] and not apps.phone.online(): apps.text(c.panel_body,"手机离线 · 可以查看已有记录；联网操作需在设置中恢复连接。",15,apps.MUTED)
-	if page=="tasks" and str(f.event) in Workflow.WORK_EVENTS:
+	if page=="tasks" and (str(f.event) in Workflow.WORK_EVENTS or Flow.Shift.night_fault(c.public) in ["backup","unplugged"]):
 		# Give the player the working control before the illustrated receipt.
 		next_sheet(apps,f)
 		if f.event=="D4-02": preload("res://scripts/campaign/daylight_list.gd").show_list(apps)
@@ -304,11 +304,12 @@ func night_notes(apps):
 
 func next_sheet(apps,f: Dictionary):
 	var root: Control=c.panel_body
-	if Workflow.alarm_empty(f):
-		var service=c.five_day.preparation.alarm_service()
-		apps.heading("楼下警报没电了","先关好卧室门")
+	var fault=Flow.Shift.night_fault(c.public)
+	if fault in ["alarm","backup","unplugged"]:
+		var service=c.five_day.preparation.night_service(fault)
+		apps.heading("楼下警报没电了" if fault=="alarm" else "监控断电了","先关好卧室门")
 		if service.key.is_empty(): apps.text(root,service.title,20)
-		else: route_pin(apps,root,"在地图中追踪","five_fixed_alarm",service.title)
+		else: route_pin(apps,root,"在地图中追踪","five_fixed_alarm" if fault=="alarm" else "pantry",service.title)
 		return
 	var ordered=c.task_focus.ordered(c)
 	var watching=not ordered.is_empty() and ordered[0].id=="watch" and ordered[0].required

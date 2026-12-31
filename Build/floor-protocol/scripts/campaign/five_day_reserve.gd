@@ -64,6 +64,11 @@ func gear_names(view: Dictionary={}) -> Dictionary:
 static func needs_connection(f: Dictionary) -> bool:
 	return f.event=="D4-02" and not f.world.get("preparation",{}).get("backup_connected",false)
 
+# D4-02 has a dedicated wiring task. Once the watch starts, a withdrawn
+# unit can be seated again without repeating or minting that task.
+static func reconnects(f: Dictionary) -> bool:
+	return f.event in ["D4-03","D4-04"] and not f.world.get("preparation",{}).get("backup_connected",false)
+
 func store_gear(key: String,id: int):
 	if key=="portable_power" and needs_connection(c.model.data.five_day):
 		c.send_message(id,"把便携电源接到厨房的备用线路，接好后会自动计入储备。"); return
@@ -81,6 +86,9 @@ func store_gear(key: String,id: int):
 			c.send_message(id,"把工具箱带到这里，再放入储物处。"); return
 		tools.mode="stored"; tools.holder=0; tools.token=""; tools.blocked=false
 	state().gear[key]=true
+	if key=="portable_power" and reconnects(c.model.data.five_day):
+		w.preparation.surveillance.connect_power()
+		c.send_message(0,"便携电源已接回备用线路。")
 
 func state() -> Dictionary:
 	var world=c.model.data.five_day.world
@@ -180,7 +188,9 @@ func request(id: int,value: String):
 	refresh(); w.commit()
 	# Inventory changes already get one addressed, illustrated receipt.
 	# Only a separate consequence belongs in the action lane.
-	if disconnected: c.send_message(id,"备用供电已断开","activity")
+	if disconnected:
+		if reconnects(data.five_day): c.send_message(0,"监控电源已取出。拿在手里，对准一楼储备箱按 E 接回。")
+		else: c.send_message(id,"备用供电已断开","activity")
 
 func targets(view: Dictionary) -> Dictionary:
 	var f=view.five_day; var portions=2*c.game.players.size()
@@ -221,6 +231,7 @@ func manifest(view: Dictionary,id: int) -> Array:
 		var disconnected=key=="portable_power" and needs_connection(f)
 		if disconnected:
 			info="取回后去厨房接电" if stock else "先到厨房接电"; put=false
+		elif key=="portable_power" and reconnects(f): info="取出再放回接电" if stock else "放回接电" if mine>0 else info
 		elif key=="portable_power" and stock and f.world.get("preparation",{}).get("backup_connected",false): info="正在供电"
 		elif put: info="待存"
 		rows.append({"key":key,"title":names[key],"item":item,"stock":int(stock),"goal":int(required),"mine":mine,"amount":int(put),"info":info,"missing":required and (not stock or disconnected)})
@@ -285,6 +296,7 @@ func hint() -> String:
 		if hand in GOODS: return "[ E ] 存入"+GOODS[hand]+" × %d    "%equipped+options
 		if hand=="radio": return ("[ E ] 放回收音机" if c.public.five_day.world.reserve.radio_cell else "[ E ] 放置收音机并装电池")+"    "+options
 		if gear=="portable_power" and needs_connection(c.public.five_day): return options+" · 请去厨房接入备用线路"
+		if gear=="portable_power" and reconnects(c.public.five_day): return "[ E ] 放回便携电源，接回监控    "+options
 		if gear in gear_names(c.public): return "[ E ] 存入"+gear_names(c.public)[gear]+"    "+options
 	var task=w.interaction.primary("five_lower_stock")
 	if task.get("id","")=="cache":

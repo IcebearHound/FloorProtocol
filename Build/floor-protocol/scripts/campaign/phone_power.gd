@@ -153,6 +153,7 @@ static func outage_hint(view: Dictionary) -> String:
 # overriding non-phone objectives, or changing the tracked story task.
 func needed_dock() -> String:
  if not docked() or not c.five_day.enabled(): return ""
+ if preload("res://scripts/campaign/camera_watch_shift.gd").night_fault(c.public) in ["alarm","backup","unplugged"]: return ""
  var key=str(state().source)
  if not is_instance_valid(c.targets.get(key)): return ""
  var workflow=preload("res://scripts/campaign/five_day_workflow.gd")

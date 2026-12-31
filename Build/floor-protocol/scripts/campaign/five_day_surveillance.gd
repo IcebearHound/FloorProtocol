@@ -417,7 +417,11 @@ func tick(delta: float):
 	var f=c.model.data.five_day; var s=f.world.get("preparation",{})
 	shift.tick(w)
 	if s.get("backup_connected",false) and not c.phone_power.mains(c.model.data):
-		s["backup_seconds"]=maxf(0,float(s.get("backup_seconds",0))-delta*backup_load(s))
+		var previous=float(s.get("backup_seconds",0))
+		s["backup_seconds"]=maxf(0,previous-delta*backup_load(s))
+		if previous>0 and s.backup_seconds<=0 and Shift.night_fault(c.model.data)=="backup":
+			c.send_message(0,"监控断电了。先关好卧室门，安全后带电池去厨房物资台补电。")
+			w.commit()
 	if f.event!="D4-02": return
 	if f.done.has("cameras") and not guard("cameras").is_empty(): f.done.erase("cameras")
 	# Keep a single outstanding supplement. Another arrival may enlarge it;

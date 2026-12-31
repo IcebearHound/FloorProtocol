@@ -116,7 +116,35 @@ func reopen_from_keyboard() -> bool:
 	await frames()
 	return true
 
+func retry_hold():
+	var hold=preload("res://scripts/watch_break.gd").RetryHold.new()
+	var attempts=0
+	for i in 25:
+		if hold.step("R",.1): attempts+=1
+	check(attempts==0,"opening pause with R already held does not retry")
+	hold.step("",.1)
+	for i in 18:
+		if hold.step("R",.1): attempts+=1
+	hold.step("",.1)
+	for i in 18:
+		if hold.step("X:0",.1): attempts+=1
+	for i in 22:
+		if hold.step("X:1",.1): attempts+=1
+	check(attempts==0,"release and changing pad cannot pool their hold times")
+	hold.step("",.1)
+	hold.step("R",.1)
+	hold.step("R",4.)
+	hold.cancel()
+	for i in 24:
+		if hold.step("R",.1): attempts+=1
+	check(attempts==0 and not hold.ready,"stalls or focus loss never complete a retry")
+	hold.step("",.1)
+	for i in 50:
+		if hold.step("X:0",.1): attempts+=1
+	check(attempts==1,"continuous press after release retries once, not once per frame")
+
 func exercise():
+	retry_hold()
 	area=game.hud.modal_controls
 	var forward=RenderingServer.get_current_rendering_method()=="forward_plus"
 	var scale_key="scale" if forward else "gl_scale"

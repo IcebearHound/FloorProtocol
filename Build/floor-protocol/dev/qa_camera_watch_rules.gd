@@ -23,6 +23,7 @@ func check(ok: bool,title: String):
 func _initialize():
 	test_phone_entry()
 	test_lure_recovery()
+	test_night_faults()
 	line.rng.seed=1157
 	var ids=[4273,14,81,5221,7,9,133,72]
 	var housing={}
@@ -125,6 +126,49 @@ func _initialize():
 	check(line.board.phase=="fault","doing nothing triggers the host deadline")
 	print("WATCH RELAY ",checks," assertions, ",failures," failures")
 	quit(1 if failures else 0)
+
+func test_night_faults():
+	var s={"phase":"approach","inner_broken":false,"frames":[]}
+	var prep={"backup_connected":true,"backup_seconds":300.,"alarm_energy":100.}
+	var f={"event":"D4-03","world":{"intrusion":s,"preparation":prep,"reserve":{"goods":{"battery":1}}},"done":{},"items":{"portable_power":true}}
+	var view={"stage":"home","day":4,"seed":41,"power":0.,"five_day":f,"supplies":{"battery":0}}
+	var equipment=preload("res://scripts/campaign/five_day_preparation.gd").new()
+	var chapter={"public":view,"game":{"local_player":null},"five_day":{"preparation":equipment},"failure":false,"paused":false}
+	equipment.c=chapter
+	var phone=preload("res://scripts/campaign/five_day_phone.gd").new()
+	var entry=view.duplicate(true)
+	view.checkpoint=entry
+	prep.backup_seconds=0.
+	check(Shift.night_fault(view).is_empty(),"do not interrupt the nightmare")
+	f.done.wake=true
+	check(Shift.night_fault(view)=="backup" and Shift.usable_entry(view,"backup") and "储备箱" in Shift.objective(chapter),"a flat supply leads to the real cell and a charged checkpoint")
+	check(phone.entry_page({"c":chapter})=="tasks","an unpowered lens cannot be the phone entry page")
+	view.supplies.battery=1
+	check(equipment.night_service("backup").key=="pantry" and "厨房" in Shift.objective(chapter),"carrying a spare reveals the kitchen connection")
+	view.power=20.
+	check(Shift.night_fault(view).is_empty(),"a live alternate route still powers the monitors")
+	prep.backup_connected=false
+	check(Shift.night_fault(view)=="unplugged" and equipment.night_service("unplugged").key=="five_lower_stock","a removed unit needs its cable, not a new cell")
+	prep.backup_connected=true; view.power=0.
+	s.inner_broken=true; s.phase="bedrooms"
+	check(Shift.night_fault(view)=="clip" and Shift.usable_entry(view,"clip") and "录像" in Shift.objective(chapter),"after the break no battery can recreate missing evidence")
+	s.frames.append({"phase":"garage","camera":"garage","jpeg":"saved"})
+	check(Shift.night_fault(view).is_empty(),"a real crossing can still be reviewed offline")
+	f.done.record=true
+	check(Shift.night_fault(view)=="backup","only now is live power required again")
+	f.event="D4-04"; f.done={"clear":true,"handoff":true,"outside":true}
+	view.spiderbot={"packed":false,"battery":0.}
+	check(Shift.night_fault(view)=="robot" and not Shift.usable_entry(view,"robot"),"no trip back to the kitchen after the last exit or rollback into the wrong scene")
+	f.done.close=true
+	check(Shift.night_fault(view)=="robot","a second resident can seal the doors before the drive ends")
+	entry.five_day.event=f.event; entry.spiderbot={"packed":false,"battery":72.}
+	check(Shift.usable_entry(view,"robot"),"working robot in same scene")
+	entry.spiderbot.battery=0.
+	check(not Shift.usable_entry(view,"robot"),"do not send a player back to the same dead battery")
+	f.done.signal=true
+	check(Shift.night_fault(view).is_empty(),"the planned loss of signal is not a fault")
+	entry.seed=43
+	check(not Shift.usable_entry(view,"backup"),"a foreign checkpoint is not an option")
 
 func test_lure_recovery():
 	var lure=preload("res://scripts/campaign/five_day_lure.gd").new()

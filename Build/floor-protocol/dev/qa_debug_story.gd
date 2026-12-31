@@ -108,6 +108,7 @@ func owner_route():
 			if mission=="D4-04":
 				check(c.five_day.lure.bedroom(1) and c.five_day.lure.fixed_audible() and not c.five_day.intrusion.members().is_empty(),"intruders at occupied rooms")
 				if not await solo_alarm(): return
+				if not blackout_retry(): return
 			if mission in ["D5-05","D5-06","D5-07","E-01"]: check(c.Layout.in_bathroom(c,p.position) and c.five_day.refuge_radio.powered(c.public),"inside refuge with working radio")
 			if mission=="E-02":
 				check(c.five_day.evacuation.route.carrying(c.public,1) and Stock.owned(c.public,1).get("medical_record",0)==1,"station custody")
@@ -131,6 +132,31 @@ func rejected_projection() -> bool:
 	var reason=Jump.jump(c,current_endpoint(),"D5-03",epoch)
 	c.model.data.supplies.food=food
 	return check("当前进度" in reason and current_endpoint()=="D1-02" and epoch==c.session_clock_epoch and primary==FileAccess.get_file_as_bytes(path) and backup==FileAccess.get_file_as_bytes(path+".before-jump"),"invalid source rejected before boot or backup rotation")
+
+func blackout_retry() -> bool:
+	var epoch=c.session_clock_epoch
+	var prep=c.model.data.five_day.world.preparation
+	var original=c.model.data.checkpoint.five_day.world.preparation.alarm_energy
+	var phone_level=c.model.data.checkpoint.phone_profiles[c.member_tokens[1]].level
+	prep.alarm_energy=0.
+	c.five_day.lure.reset_attempt("none")
+	var handset=c.phone_power.ensure(1)
+	handset.level=0.
+	c.public=c.model.public_view()
+	c.open_panel("pause")
+	c.paused=false
+	if not check(not c.retry_night_watch().is_empty() and c.session_clock_epoch==epoch,"an open menu alone cannot rewind a live world"): return false
+	c.paused=true
+	c.request("retry")
+	if not check(c.session_clock_epoch==epoch,"the failure shortcut is not a voluntary rollback"): return false
+	var slot=c.model.data.checkpoint
+	var previous=slot.supplies
+	slot.erase("supplies")
+	if not check(not c.retry_night_watch().is_empty() and c.session_clock_epoch==epoch and c.paused and c.panel.visible,"malformed checkpoint preserves the paused scene"): return false
+	slot.supplies=previous
+	if not check(c.retry_night_watch().is_empty() and c.session_clock_epoch==epoch+1 and not c.paused and not c.panel.visible,"one accepted host retry uses one fresh session"): return false
+	var f=c.public.five_day
+	return check(c.five_day.lure.bedroom(1) and f.event=="D4-04" and not f.done.has("fixed") and f.world.preparation.alarm_energy==original and c.phone_power.level()==phone_level,"retry restores the bedroom, phone and alarm without inventing a sighting")
 
 func solo_alarm() -> bool:
 	var book=c.handbook

@@ -210,7 +210,7 @@ func bedroom_hold(view: Dictionary,id: int,key: String) -> String:
 	var inside=swing.opening_angle(hinge,leaf,bed.global_position)
 	if swing.opening_angle(hinge,leaf,p.global_position)!=inside: return ""
 	# Don't strand the player away from a flat backup or a missing phone.
-	if not Household.cameras_online(view): return ""
+	if not Household.cameras_online(view) or Shift.night_fault(view) in ["unplugged","clip"]: return ""
 	if c.phone_power.docked(id):
 		if c.phone_power.state(id).get("source","")!="charger_"+str(room): return ""
 		return "先拿起床头的手机，再按 Tab 看监控。"
@@ -286,7 +286,8 @@ func tick(delta: float):
 		if float(s.inner_seconds)>=delay:
 			s.inner_broken=true; s.phase="stairs"; break_door("inner")
 			if c.model.data.cameras.has("garage"): c.model.data.cameras.garage.online=false
-			c.model.record_activity("入口离线","车库监控线路中断。侧院与卧室机位仍在线；离线前画面已保存在手机。",0)
+			var tip="手机可以回看断线前的录像。" if Evidence.recordable(s) else "留意手机里自己拍到的入口画面。"
+			c.model.record_activity("入口离线","车库监控线路中断。"+tip,0)
 			w.commit()
 	if s.phase=="stairs" and members().all(func(key): return f.world.actors[key].phase in ["waiting","looking","pounding"]):
 		s.phase="bedrooms"; w.commit()
@@ -363,9 +364,9 @@ func capture_frame(version: int,key: String,phase: String):
 	capture_pending=true
 	var view=c.optical_views[key]; view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
-	if version!=generation or not is_instance_valid(view) or not w: return
+	if version!=generation: return
 	capture_pending=false
-	if c.model.data.five_day.event!="D4-03": return
+	if not is_instance_valid(view) or not w or c.model.data.five_day.event!="D4-03": return
 	var frame=view.get_texture().get_image()
 	if frame==null or frame.is_empty(): return
 	frame.resize(384,216)

@@ -1,6 +1,7 @@
 extends RefCounted
 ## The notebook is an information/inventory UI, never a scene action chooser.
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
+const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
 var c
 var page="home"
 var fridge_station="fridge"
@@ -49,10 +50,11 @@ func destination() -> String:
 		var frame=c.State.FiveDay.Work.next_door(c.public.five_day)
 		return "five_frame_"+frame if not frame.is_empty() else ""
 	var key=unscoped_destination()
-	if key=="five_fixed_alarm" and c.State.FiveDay.Work.alarm_empty(c.public.get("five_day",{})):
-		key=c.five_day.preparation.alarm_service().key
-	if key.is_empty() and c.five_day.enabled() and c.public.five_day.event=="D4-04":
-		if preload("res://scripts/campaign/camera_watch_shift.gd").alarm_shortcut(c.public.five_day) and not c.five_day.lure.bedroom(c.game.multiplayer.get_unique_id()):
+	var fault=Shift.night_fault(c.public)
+	if fault in ["alarm","backup","unplugged"] and (tracked_place.is_empty() or key in ["pantry","five_fixed_alarm"]):
+		key=c.five_day.preparation.night_service(fault).key
+	elif key.is_empty() and c.five_day.enabled() and c.public.five_day.event=="D4-04":
+		if Shift.alarm_shortcut(c.public.five_day) and not c.five_day.lure.bedroom(c.game.multiplayer.get_unique_id()):
 			key="bed"
 	if key=="bed" and c.public.get("five_day",{}).get("event","")=="D4-02" and c.public.five_day.done.has("cache"):
 		var step=c.five_day.preparation.bedtime_step(c.public,c.game.multiplayer.get_unique_id())
@@ -221,8 +223,11 @@ func missing_item(key: String) -> Dictionary:
 	var event=c.public.get("five_day",{}).get("event","")
 	if key=="pipe" and event in ["D5-05","D5-07","E-01"] and c.Domestic.radio_location(c.public)=="packed":
 		return gear.loose(c.public,player.peer_id,"radio",player.global_position)
-	if key=="five_fixed_alarm" and c.State.FiveDay.Work.alarm_empty(c.public.get("five_day",{})):
+	var fault=Shift.night_fault(c.public)
+	if (key=="five_fixed_alarm" and fault=="alarm") or (key=="pantry" and fault=="backup"):
 		return gear.loose(c.public,player.peer_id,"battery",player.global_position)
+	if key=="five_lower_stock" and fault=="unplugged":
+		return gear.loose(c.public,player.peer_id,"portable_power",player.global_position)
 	if event=="D4-02" and c.Layout.base_key(key) in ["bed","spider_dock"] and c.public.spiderbot.get("inventory_holder","")=="ground":
 		return gear.loose(c.public,player.peer_id,"spiderbot",player.global_position)
 	if tracked_place!=key or tracked_event.is_empty() or tracked_event!=event: return {}
@@ -257,7 +262,7 @@ func navigation_destination() -> Dictionary:
 	var key=destination()
 	if key.is_empty():
 		if waiting_for_departure(): return {"title":"留在屋里，等他们走远"}
-		if c.State.FiveDay.Work.alarm_empty(c.public.get("five_day",{})): return {"title":c.direct_goal()}
+		if Shift.night_fault(c.public) in ["alarm","backup","unplugged","clip"]: return {"title":c.direct_goal()}
 		if c.five_day.enabled() and c.public.five_day.event in ["D5-06","D5-07"]: return {"title":c.direct_goal()}
 		if c.five_day.enabled() and c.public.five_day.event=="D4-02" and c.task_focus.current(c).get("id","")=="rest":
 			return {"title":c.direct_goal()}

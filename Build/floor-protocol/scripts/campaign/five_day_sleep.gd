@@ -26,6 +26,22 @@ static func clear_pending(data: Dictionary):
 func target(id: int) -> Node3D:
 	return c.targets.get(BEDS[int(c.Layout.assignment(c,id).room)])
 
+# A watch retry starts on the bedroom side of the locked door, never
+# at the generic downstairs house spawn. Several slots can share one bed.
+func return_to_beds():
+	var recovery=preload("res://scripts/campaign/walking_recovery.gd")
+	for id in c.game.players:
+		var bed=target(id)
+		if not is_instance_valid(bed): continue
+		var player=c.game.players[id]
+		var at=bed.get_parent().to_global(bed.get_meta("approach",bed.position))
+		player.traversing=false
+		player.captured=false
+		player.motion_guard.air_since=-1
+		player.jump_buffer=0.
+		c.rehouse_player(id,recovery.beside_party(c,player,at))
+		player.reset_physics_interpolation()
+
 func bedroom_blocker() -> String:
 	for room in w.preparation.rooms():
 		var open=absf(c.door_pivot(w.intrusion.DOORS[room]).rotation.y)>.03

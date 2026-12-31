@@ -1612,7 +1612,9 @@ func perform(id: int,action: String,value: String,station: String):
 	var personal=game.authority and enabled and game.players.has(id) and member_tokens.has(id) and action not in ["retry","save","menu","pause_vote"]
 	if personal: model.begin_wallet(str(member_tokens[id]))
 	_perform_action(id,action,value,station)
-	if action=="retry" and failure: return
+	# The boot reconciles the restored bags. Replaying a before/after
+	# transfer here could give a teammate's saved radio or key to the host.
+	if action=="retry": return
 	if game.authority and active: physical.legacy_effect(self,id,physical_before)
 	load("res://scripts/campaign/physical_items.gd").reconcile(self,id)
 	if personal:
@@ -1705,6 +1707,50 @@ func close_fridge(id: int,station: String):
 func release_fridges(id: int):
 	for station in fridge_users.keys(): close_fridge(id,station)
 
+# Local host only, never a guest request. In co-op Esc opens the sheet
+# but the ballot must have stopped the world before anyone can rewind.
+func retry_night_watch() -> String:
+	if not game.authority or not enabled or not active or not paused or failure or modal_key!="pause" or not panel.visible:
+		return "现场未暂停，不能重试。"
+	var shift=preload("res://scripts/campaign/camera_watch_shift.gd")
+	var fault=shift.night_fault(model.data)
+	if fault.is_empty() or not shift.usable_entry(model.data,fault): return "当前没有能解除故障的检查点。"
+	if not _restore_checkpoint(): return model.error
+	return ""
+
+func _restore_checkpoint() -> bool:
+	var well_retry=model.data.get("five_day",{}).get("event","") in ["D3-04","D5-03","D5-05","D5-06"] or model.data.get("five_day",{}).get("failure","")=="breach"
+	if not model.restore_checkpoint(): return false
+	if well_retry: ready_peers.clear()
+	vitals.recover_downed_on_retry()
+	preload("res://scripts/campaign/physical_items.gd").reclaim_story_items(self)
+	# Ordinary retries keep the existing player nodes. Rewind their hands
+	# with the stored items, never the parcel dropped in the failed run.
+	# Well checkpoints restore full member records via attach_member below.
+	if not well_retry:
+		for peer in game.players:
+			var inv=game.players[peer].inventory
+			var saved=model.data.get("members",{}).get(member_tokens.get(peer,""),{})
+			var bag=saved.get("personal_inventory")
+			if bag==null:
+				bag=inv.snapshot()
+				bag.equipped="none"
+			inv.restore(bag,float(game.state.get("elapsed",0)))
+	# Bind charge and dock state to the restored profiles before the first
+	# monitor shortcut. A hold from the discarded attempt cannot observe.
+	if is_instance_valid(phone_power):
+		phone_power.modes.clear()
+		phone_power.mode=""
+		for peer in game.players: phone_power.ensure(peer)
+	_boot(model.public_view())
+	if Layout.night_locked(model.data): five_day.preparation.sleep.return_to_beds()
+	_send_boot()
+	if well_retry:
+		attach_member(1,game.reconnect_token)
+		for peer in game.connection_tokens:
+			if game.players.has(peer): attach_member(int(peer),game.connection_tokens[peer])
+	return true
+
 func _perform_action(id: int,action: String,value: String,station: String):
 	if enabled and game.authority and game.players.has(id) and (action in ["phone_buy","cart_checkout","delivery_send"] or (action=="five_phone" and station in ["phone","phone_shop"]) or (action=="five_delivery" and value.get_slice(":",0) in ["add","checkout","express","dispatch","cancel","callback"])):
 		phone_power.ensure(id)
@@ -1727,7 +1773,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		close_fridge(id,station); return
 	if enabled and game.authority and game.players.has(id):
 		if game.players[id].downed and action not in ["save","menu","pause_vote","retry"]: return
-		if game.players[id].revive_target!=0 and action not in ["save","menu","pause_vote"]: return
+		if game.players[id].revive_target!=0 and action not in ["save","menu","pause_vote","retry"]: return
 	if enabled and active and game.authority and game.players.has(id) and action=="spider": spiderbot.transact(id,value,station); return
 	if enabled and game.authority and game.phase=="playing" and game.players.has(id):
 		if action=="character": character_panel.c=self; character_panel.apply(id,value); return
@@ -1750,32 +1796,8 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		return
 	if action=="pause_vote": Rest.act(self,id,value); return
 	if action=="retry":
-		if not failure or id!=1: return
-		var well_retry=model.data.get("five_day",{}).get("event","") in ["D3-04","D5-03","D5-05","D5-06"] or model.data.get("five_day",{}).get("failure","")=="breach"
-		if not model.restore_checkpoint():
-			preload("res://scripts/campaign/checkpoint_view.gd").refused(self,model.error)
-			return
-		if well_retry: ready_peers.clear()
-		vitals.recover_downed_on_retry()
-		preload("res://scripts/campaign/physical_items.gd").reclaim_story_items(self)
-		# Ordinary retries keep the existing player nodes. Rewind their hands
-		# with the stored items, never the parcel dropped in the failed run.
-		# Well checkpoints restore full member records via attach_member below.
-		if not well_retry:
-			for peer in game.players:
-				var inv=game.players[peer].inventory
-				var saved=model.data.get("members",{}).get(member_tokens.get(peer,""),{})
-				var bag=saved.get("personal_inventory")
-				if bag==null:
-					bag=inv.snapshot()
-					bag.equipped="none"
-				inv.restore(bag,float(game.state.get("elapsed",0)))
-		_boot(model.public_view())
-		_send_boot()
-		if well_retry:
-			attach_member(1,game.reconnect_token)
-			for peer in game.connection_tokens:
-				if game.players.has(peer): attach_member(int(peer),game.connection_tokens[peer])
+		if not failure or id!=1 or not game.authority: return
+		if not _restore_checkpoint(): preload("res://scripts/campaign/checkpoint_view.gd").refused(self,model.error)
 		return
 	if failure or (paused and not game.practice): return
 	if life_view.sleeping: return
