@@ -448,8 +448,7 @@ func blocked(p,v) -> String:
 	if v.rolling() or v.parking: return "请等车辆停稳"
 	if p.carrying_cargo() or c.Household.carrying(c.public,p.peer_id): return "先放下货物再上车"
 	if p.inventory.busy(p) or p.revive_target!=0 or not c.furniture.session(p.peer_id).is_empty() or not p.hold_key.is_empty() or is_instance_valid(c.five_day.clinic.pushed_by(p.peer_id)): return "先结束手上的操作"
-	for hold in c.public.five_day.get("holds",{}).values():
-		if int(hold.get("actor",0))==p.peer_id: return "先松手再上车"
+	if preload("res://scripts/campaign/five_day_rules.gd").hands_busy(c.public.five_day,p.peer_id): return "先松手再上车"
 	if not c.residential_space.supported(c,p.global_position): return "先站稳再上车"
 	return ""
 

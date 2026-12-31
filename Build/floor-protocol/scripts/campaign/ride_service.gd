@@ -151,8 +151,7 @@ func can_fill(rides,p,v) -> bool:
 	if p.restrained() or p.traversing or p.perch.active() or p.hidden or p.lift_riding or p.dev_flying or p.dev_noclip or p.downed or p.captured: return false
 	if p.inventory.busy(p) or p.inventory.bag_open or p.monitor or p.revive_target or not p.hold_key.is_empty() or p.carrying_cargo() or c.Household.carrying(c.public,p.peer_id): return false
 	if c.life_view.sleeping or not c.furniture.session(p.peer_id).is_empty() or c.fence_vault.sessions.has(p.peer_id) or is_instance_valid(c.five_day.clinic.pushed_by(p.peer_id)): return false
-	for hold in c.public.five_day.get("holds",{}).values():
-		if int(hold.get("actor",0))==p.peer_id: return false
+	if preload("res://scripts/campaign/five_day_rules.gd").hands_busy(c.public.five_day,p.peer_id): return false
 	var cap=v.frame*v.cap()
 	var offset=cap-p.global_position
 	if absf(offset.y-1.)>.37 or Vector2(offset.x,offset.z).length()>1.48: return false

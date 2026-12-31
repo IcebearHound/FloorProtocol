@@ -46,8 +46,7 @@ func fence_hit(p) -> Dictionary:
 func reason(p) -> String:
 	if p.carrying_cargo() or c.Household.carrying(c.public,p.peer_id): return "先放下手里的货物"
 	if p.inventory.busy(p) or p.revive_target!=0 or not c.furniture.session(p.peer_id).is_empty(): return "先结束手上的操作"
-	for hold in c.public.get("five_day",{}).get("holds",{}).values():
-		if int(hold.get("actor",0))==p.peer_id: return "先松手再攀爬"
+	if preload("res://scripts/campaign/five_day_rules.gd").hands_busy(c.public.get("five_day",{}),p.peer_id): return "先松手再攀爬"
 	if p.stamina<COST: return "翻墙需要 %d 点体力"%int(COST)
 	if not c.residential_space.supported(c,p.global_position): return "先站稳再攀爬"
 	return ""

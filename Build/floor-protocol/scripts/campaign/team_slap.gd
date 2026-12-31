@@ -67,9 +67,7 @@ static func free_to_play(c,p) -> bool:
 	if p.carrying_cargo() or p.task_hold or p.hold_progress>0. or c.nutrition_view.effects.has(id): return false
 	if c.rides.riders.has(id) or c.fence_vault.sessions.has(id) or not c.furniture.session(id).is_empty() or c.five_day.pizza.seated(id): return false
 	var view=c.model.data if c.game.authority else c.public
-	for hold in view.five_day.get("holds",{}).values():
-		if int(hold.get("actor",0))==id: return false
-	return true
+	return not preload("res://scripts/campaign/five_day_rules.gd").hands_busy(view.five_day,id)
 
 # A private window, clock or upstairs sighting isn't in the host's
 # threat list. Only the resident seeing it goes busy, like opening a bag.

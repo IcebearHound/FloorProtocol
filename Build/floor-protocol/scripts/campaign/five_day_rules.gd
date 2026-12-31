@@ -894,6 +894,17 @@ static func guard(model,event_id: String,task_id: String,who: Dictionary) -> Dic
 static func shared_work(event_id: String,task_id: String) -> bool:
 	return event_id+"/"+task_id in ["D1-03/board","D2-01/glass","D2-02/latch","D2-03/charge","D3-06/wrap","D3-06/glass","D3-06/bolt"]
 
+# A saved partial job still names its last operator. Only a live claim
+# occupies that hand. Other jobs retain their own custody rules.
+static func hands_busy(f: Dictionary,id: int) -> bool:
+	var holds=f.get("holds",{})
+	for task in holds:
+		var job=holds[task]
+		if int(job.get("actor",0))!=id: continue
+		if job.get("released",false) and shared_work(f.event,task): continue
+		return true
+	return false
+
 static func start_hold(model,event_id: String,task_id: String,who: Dictionary) -> Dictionary:
 	var checked=guard(model,event_id,task_id,who)
 	if not checked.ok: return checked

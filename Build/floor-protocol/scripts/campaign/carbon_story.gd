@@ -73,9 +73,7 @@ func allowed(p,view: Dictionary) -> bool:
 	var f=view.five_day
 	if f.event=="D5-06" or f.get("failed",false) or w.pizza.seated(id) or w.night.quiet_hud(view) or w.evacuation.ride.active(view): return false
 	if not w.camp.operating(id).is_empty(): return false
-	for job in f.get("holds",{}).values():
-		if int(job.get("actor",0))==id: return false
-	return true
+	return not preload("res://scripts/campaign/five_day_rules.gd").hands_busy(f,id)
 
 func can_read() -> bool:
 	if not is_instance_valid(c) or not c.active or not c.five_day.enabled() or c.failure or c.paused or c.game.phase!="playing": return false

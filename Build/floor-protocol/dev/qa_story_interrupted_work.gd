@@ -81,9 +81,11 @@ func shared_handoff():
 	live.transact(1,"five_hold",path+"/"+ticket,job.station)
 	Rules.hold_tick(campaign.model,.2,live.inputs)
 	check(live.inputs.is_empty() and hold.released and hold.progress==.2,"a repeated pulse cannot resume a released task")
+	check(not Rules.hands_busy(campaign.model.data.five_day,1),"partial wrapping no longer locks the notebook and supplies")
 	live.transact(2,"five_hold",path+"/"+ticket,job.station)
 	Rules.hold_tick(campaign.model,.2,live.inputs)
 	check(hold.actor==2 and not hold.released and hold.progress==.4,"a waiting teammate resumes the same work")
+	check(Rules.hands_busy(campaign.model.data.five_day,2) and not Rules.hands_busy(campaign.model.data.five_day,1),"only the new operator is busy")
 	campaign.paused=true; live.suspend_holds(); campaign.paused=false
 	live.transact(2,"five_hold",path+"/"+ticket,job.station)
 	check(hold.released and live.inputs.is_empty(),"unpausing does not reuse a pre-pause pulse")
@@ -103,7 +105,9 @@ func shared_handoff():
 		job=prepare(event,task)
 		campaign.model.data.five_day.branches.merge(job.get("when",{}),true)
 		check(Rules.start_hold(campaign.model,event,task,claimant(job,1)).ok,path_id+" first actor")
+		check(Rules.hands_busy(campaign.model.data.five_day,1),path_id+" live hold owns the hand")
 		Rules.hold_tick(campaign.model,.1,{})
+		check(not Rules.hands_busy(campaign.model.data.five_day,1),path_id+" retained progress releases the hand")
 		check(Rules.start_hold(campaign.model,event,task,claimant(job,2)).ok,path_id+" second actor can resume released work")
 
 func handoff(module,event: String,task: String,method: String):

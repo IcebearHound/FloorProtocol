@@ -90,6 +90,15 @@ func drill():
 	data.supplies.water=3; data.supplies.flashlight=1
 	Physical.reconcile(c,id); c.sync_state()
 	c.equip_owned_item(id,"water"); await settle()
+	# Keep the first-day save clean. Exercise both guards on an interrupted
+	# charging counter, then use the real notebook and bottle below.
+	var view=c.public.duplicate(true)
+	view.five_day.event="D2-03"
+	view.five_day.holds={"charge":{"actor":id,"progress":1.5}}
+	var ration=preload("res://scripts/campaign/field_ration.gd")
+	check(not c.five_day.carbon.allowed(p,view) and not ration.free_hands(c,p,view),"a live charge keeps J and N off the busy hand")
+	view.five_day.holds.charge.released=true
+	check(c.five_day.carbon.allowed(p,view) and ration.free_hands(c,p,view),"J and N return without finishing the stored charge")
 	await tap(KEY_J)
 	check(p.inventory.equipped=="water" and bag.water==3,"J no longer drops")
 	if not check(c.panel.visible and c.modal_key==c.five_day.carbon.MODAL,"J opens the notebook without moving the held bottle"): return

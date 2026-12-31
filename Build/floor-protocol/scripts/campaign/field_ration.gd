@@ -71,9 +71,7 @@ static func free_hands(c,p,view: Dictionary) -> bool:
 	if c.Household.carrying(view,p.peer_id) or p.carrying_cargo() or c.nutrition_view.effects.has(p.peer_id): return false
 	var f=view.get("five_day",{})
 	if f.get("event","")=="D5-06" or c.five_day.preparation.reserve.packing.active() and p.local: return false
-	for job in f.get("holds",{}).values():
-		if int(job.get("actor",0))==p.peer_id: return false
-	return true
+	return not preload("res://scripts/campaign/five_day_rules.gd").hands_busy(f,p.peer_id)
 
 func cancel():
 	held=""; elapsed=0.0
