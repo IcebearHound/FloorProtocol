@@ -26,6 +26,29 @@ func replay_snapshot() -> PackedByteArray:
 	payload.append_array(raw.compress(FileAccess.COMPRESSION_ZSTD))
 	return payload
 
+# Deliver both streams in a chosen order before polling the next real RPC.
+func crossed_actions(id: int):
+	var other=game.players[id]
+	check(game.shift_action_peers.has(id),"first shift advertised the reliable stream")
+	game._accept_input(id,{"revision":other.position_revision,"pos":other.last_safe})
+	game._action(id,"inventory_bag","open")
+	check(other.last_packet>0. and not other.inventory.bag_open,"new pose cannot admit an old reliable action")
+
+	# Emulate a peer which never marked its stream. Restore support with a
+	# delayed first-shift marker, not with the real restart marker still en route.
+	game.shift_action_peers.erase(id)
+	var stamp=other.last_packet
+	other.last_packet=0.
+	game._action(id,"inventory_bag","open")
+	check(not other.inventory.bag_open,"unmarked peer still needs its first pose")
+	other.last_packet=stamp
+	game._action(id,"inventory_bag","open")
+	check(other.inventory.bag_open,"unmarked peer can act after a valid pose")
+	game._action(id,"inventory_bag","close")
+	game._action(id,game.SHIFT_ACTION_BOOT,"0")
+	game._action(id,"inventory_bag","open")
+	check(not other.inventory.bag_open,"late old boot cannot acknowledge the next shift")
+
 func owner_route():
 	if not open_room(): return
 	write("open")
@@ -57,8 +80,7 @@ func owner_route():
 	game._accept_input(id,{"pos":other.last_safe+Vector3.RIGHT*8.,"revision":other.position_revision})
 	game._action(id,"inventory_bag","open")
 	check(game.network_session.waiting_for_play(id) and not other.monitor and not other.task_hold and not other.inventory.bag_open,"invalid first samples cannot unlock actions")
-	# Action RPCs have no revision. A delayed action delivered after
-	# the new motion stream starts cannot be distinguished from a fresh one.
+	crossed_actions(id)
 	if not await join_at("legacy"): return
 	game.set_physics_process(true)
 	if not await wait_for(func():return other.last_packet>0. and other.monitor,"snapshot releases a revision-zero guest",10.): return
@@ -68,9 +90,13 @@ func owner_route():
 	game.finish(true,"交接完成")
 	if not await receipt(true) or not await join_at("won"): return
 	shift_button(AGAIN).pressed.emit()
+	if not await wait_for(func():return game.state.speech.has("p"+str(id)),"reliable marker and key arrive before motion",10.): return
+	check(game.players[id].last_packet<=0. and game.network_session.waiting_for_play(id),"fresh key is not a fabricated motion sample")
+	write("first-key")
 	if not await wait_for(func():return game.players[id].last_packet>0.,"normal restart accepts returning operator",10.): return
 	if not await join_at("replayed"): return
 	if not await wait_for(func():return game.players.size()==1,"guest released",10.): return
+	check(not game.shift_action_peers.has(id) and not game.shift_action_pending.has(id),"departed socket leaves no marker")
 	game.set_physics_process(false)
 	game.speech.emit_line("p1","房主","这次留在这一班")
 	game.toggle_monitor(); game.request_action("verify","1")
@@ -79,6 +105,7 @@ func owner_route():
 	var visitor=game.players[game.room_peers()[0]]
 	if not await wait_for(func():return visitor.last_packet>0.,"new socket starts moving",10.): return
 	check(visitor.position_revision==0,"late arrival independent of earlier sockets")
+	if not await wait_for(func():return game.state.speech.has("p"+str(visitor.peer_id)),"late arrival can act without a rematch marker",10.): return
 	if not await join_at("late"): return
 	game.state.case_carrier=visitor.peer_id
 	game.finish(false,"封楼")
@@ -130,8 +157,14 @@ func guest_route():
 	if not await wait_for(func():return marked("linked"),"terminal pose accepted",10.): return
 	game.request_action("verify","0")
 	if not await wait_for(func():return game.state.verified==1,"fresh operator action replicated",10.): return
-	if not await join_at("verified") or not await receipt(true) or not await join_at("won"): return
-	if not await wait_for(func():return game.phase=="playing" and game.last_snapshot_sequence>0,"host clicked rematch",10.): return
+	if not await join_at("verified") or not await receipt(true): return
+	game.set_physics_process(false)
+	if not await join_at("won"): return
+	if not await wait_for(func():return game.phase=="playing","host clicked rematch",10.): return
+	game.request_action("say","新一班")
+	if not await wait_for(func():return marked("first-key"),"early reliable action accepted",10.): return
+	game.set_physics_process(true)
+	if not await wait_for(func():return game.last_snapshot_sequence>0,"receiving new snapshots",10.): return
 	check(game.local_player.position_revision>revision and game.state.verified==0 and game.state.monitor_probes.is_empty(),"second rematch advances and clears probes")
 	if not await join_at("replayed"): return
 	game.return_menu()
@@ -139,6 +172,7 @@ func guest_route():
 	game.join_game(endpoint)
 	if not await wait_for(func():return game.phase=="playing","reconnected",15.): return
 	check(game.local_player.position_revision==0 and game.state.speech.has("p1") and game.state.monitor_probes.has(1),"late join preserves live speech and probes before snapshots")
+	game.request_action("say","重新接入")
 	if not await join_at("late") or not await receipt(false): return
 	shift_button(LEAVE).pressed.emit()
 	check(game.phase=="menu" and game.players.is_empty(),"guest can leave completed shift")

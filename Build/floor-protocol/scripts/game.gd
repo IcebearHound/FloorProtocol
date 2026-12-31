@@ -163,6 +163,9 @@ var snapshot_max_bytes=0
 var snapshot_sequence=0
 var last_snapshot_sequence=0
 var shift_restart_revision=0
+const SHIFT_ACTION_BOOT="_shift_action_boot"
+var shift_action_peers={} # sockets that sent a reliable boot marker
+var shift_action_pending={} # returning sockets still on the previous action stream
 var net_cast_acks={}
 var net_monitor_acks={}
 var quitting=false
@@ -641,6 +644,7 @@ func _reset_network():
 	roster.clear()
 	connection_tokens.clear()
 	shift_restart_revision=0
+	shift_action_peers.clear(); shift_action_pending.clear()
 	storage.clear_shift()
 	state.clear()
 	preview_camera.current=true
@@ -724,6 +728,7 @@ func _peer_disconnected(id):
 		campaign.public=campaign.model.public_view()
 	if is_instance_valid(campaign): campaign.release_cargo(id)
 	network_session.forget(id)
+	shift_action_peers.erase(id); shift_action_pending.erase(id)
 	roster.erase(id)
 	if players.has(id):
 		# Leaving a settled shift must not announce another lost case.
@@ -1021,8 +1026,11 @@ func _round_boot(data: Dictionary,initial: Dictionary,is_practice: bool):
 
 func _apply_round_start(revision: int=0):
 	shift_restart_revision=revision
+	shift_action_pending.clear()
 	if revision>0:
-		for p in players.values(): p.position_revision=revision
+		for p in players.values():
+			p.position_revision=revision
+			if authority and not p.local: shift_action_pending[p.peer_id]=true
 	campaign.vitals.reset_actions()
 	guidance.prefer_maintenance=false; guidance.manual_target=""
 	guidance.point_at(""); guidance.page=0; guidance.refresh_at=0.; guidance.had_rescue=false
@@ -1051,6 +1059,9 @@ func _apply_round_start(revision: int=0):
 	pointer.refresh()
 	if not state.get("facility_entry",false) and not state.get("campaign_mode",false):
 		if not authority:
+			# Send once even on first admission. This precedes every action on
+			# the same reliable channel, independently of the motion stream.
+			if not campaign.enabled: request_action(SHIFT_ACTION_BOOT,str(revision))
 			# A guest joining mid-shift must retain the host's live speech and probes.
 			speech.reset_local(); monitoring.reset_local(); reception.reset()
 		hud.monitor_panel.reset_shift()
@@ -1902,15 +1913,22 @@ func _action_rpc(action: String,value: String):
 	if authority: _action(multiplayer.get_remote_sender_id(),action,value)
 
 func _action(id: int,action: String,value: String):
+	if action==SHIFT_ACTION_BOOT:
+		# Even a marker delayed until settlement proves support before any
+		# old commands behind it. Only the current boot can reopen the stream.
+		if authority and id>1 and players.has(id) and not campaign.enabled:
+			shift_action_peers[id]=true
+			if value==str(shift_restart_revision): shift_action_pending.erase(id)
+		return
 	if phase!="playing" or not players.has(id): return
 	if action=="pause_vote":
 		if campaign.enabled and not campaign.active: campaign.Rest.act(campaign,id,value)
 		return
 	if facility_paused(): return
 	var p=players[id]
-	# Reliable actions carry no revision. Do not open the new shift to a
-	# returning guest until its first accepted pose on the motion channel.
-	if shift_restart_revision>0 and not p.local and p.position_revision>=shift_restart_revision and p.last_packet<=0.: return
+	# A marked guest needn't wait for a pose to use the bag. Unmarked
+	# clients keep their original first-valid-pose fallback.
+	if shift_action_pending.has(id) and (shift_action_peers.has(id) or p.last_packet<=0.): return
 	if p.restrained(): return
 	if p.downed or p.revive_target!=0 or p.captured or p.death_until>state.elapsed or subway.frozen(): return
 	if speech.action(p,action,value): return
