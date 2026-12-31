@@ -19,6 +19,7 @@ func _ready():
 	var invalid=["example.net:",":30000","example.net:0","example.net:65536","example.net:-1","example.net:+80","example.net:abc","tcp://example.net:30000","https://example.net:30000","example.net/path","bad host:4000","[::1]:","[::1]garbage","[hello]:30000","foo:bar:30000","999.999.1.1","example..net:80","-bad.example:80"]
 	for i in range(invalid.size()): check(not game.JoinEndpoint.parse(invalid[i]).error.is_empty(),"reject_invalid_endpoint_"+str(i),invalid[i])
 	game.join_address="frp.example.net:45678"; game.hud.show_menu()
+	game.menu_stage.present_network(game.hud,"join")
 	check(game.hud.ip_field.text==game.join_address,"menu_retains_tunnel_address")
 	await shot("00-join-address")
 	game.host_game()
@@ -31,4 +32,24 @@ func _ready():
 	check(game.phase=="connecting" and game.connecting_endpoint=="127.0.0.1:65123","client_uses_custom_target_port")
 	game._connection_failed()
 	check(game.phase=="menu" and game.multiplayer.multiplayer_peer is OfflineMultiplayerPeer and game.hud.ip_field.text=="127.0.0.1:65123","failed_connection_cleans_up_and_keeps_address")
+	var address=game.join_address
+	for event in ["registration","removal"]:
+		game.join_game(address)
+		if event=="registration": game._message("旧房间拒绝登记。",8.)
+		else: game.network_session._removed("已离开旧房间。")
+		game.return_menu()
+		game.join_game(address)
+		var retry=game.multiplayer.multiplayer_peer
+		await get_tree().process_frame
+		await get_tree().process_frame
+		check(game.phase=="connecting" and game.multiplayer.multiplayer_peer==retry and game.network_error.is_empty() and game.connection_deadline>0,"redial_survives_deferred_"+event)
+		game.return_menu()
+	game.join_game(address)
+	game.connection_deadline=Time.get_ticks_msec()-1
+	game._message("请使用独立客户端身份。",8.)
+	game._physics_process(0.)
+	check(game.connection_deadline==0 and game.phase=="connecting","registration_answer_stops_expired_dial")
+	game._server_disconnected()
+	await get_tree().process_frame
+	check(game.phase=="menu" and game.network_error=="请使用独立客户端身份。" and game.hud.ip_field.text==address and not game.world.visible,"server_close_does_not_replace_denial_or_reveal_floor")
 	finish("endpoint-report")

@@ -6,6 +6,7 @@ var bans={}
 var ban_path="user://network-bans.cfg"
 var clock=0.0
 var generation=0
+var pending_reason=""
 var removing={}
 var invitation_address=""
 var local_choice=""
@@ -38,6 +39,7 @@ func _exit_tree():
 
 func reset():
 	tunnel.stop()
+	pending_reason=""
 	generation+=1; statuses.clear(); removing.clear(); invitation_address=""; local_choice=""; clock=0; revision+=1
 	checked.clear(); changed=false
 
@@ -111,9 +113,21 @@ func unban(key: String) -> bool:
 
 @rpc("authority","call_remote","reliable")
 func _removed(reason: String):
-	finish_removal.call_deferred(reason)
+	refused(reason)
 
-func finish_removal(reason: String):
+# Never replace ENet inside the RPC. Record the host's reason immediately:
+# a timeout or disconnect can arrive before deferred callbacks are drained.
+func refused(reason: String):
+	if game.authority or game.phase in ["menu","closing"] or not pending_reason.is_empty(): return
+	pending_reason=reason
+	game.connection_deadline=0
+	finish_removal.call_deferred(generation)
+
+func finish_removal(epoch: int):
+	if epoch!=generation or game.authority or game.phase in ["menu","closing"]: return
+	var reason=pending_reason
+	# Follow the ordinary cancel path, including a graceful departure. The
+	# host can release the old connection before a same-room redial.
 	game.return_menu(); game.network_entry_mode="join"; game.network_error=reason
 	game.menu_stage.present_network(game.hud,"join")
 

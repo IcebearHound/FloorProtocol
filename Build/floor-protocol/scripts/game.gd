@@ -640,9 +640,12 @@ func _connection_failed():
 	_network_failed("未接通。请核对房间是否已开和 UDP 地址。")
 
 func _network_failed(message: String):
+	if not network_session.pending_reason.is_empty(): message=network_session.pending_reason
 	_reset_network()
 	phase="menu"
 	network_error=message
+	hud.notice_until=0
+	world.hide()
 	hud.show_menu()
 	if is_instance_valid(menu_stage): menu_stage.present_network(hud,network_entry_mode)
 	else: hud.notify(message,10)
@@ -651,8 +654,10 @@ func _network_failed(message: String):
 func _server_disconnected():
 	# Acknowledging our own departure must not reopen the desk and start
 	# another street preload after the renderer has stopped.
-	if phase in ["menu","closing"]: return
+	if authority or phase in ["menu","closing"]: return
 	if "--profile-loading" in boot_args: print("NETWORK_SERVER_DISCONNECTED phase=",phase," loading=",campaign_loading.busy)
+	if is_instance_valid(speech): speech.close()
+	if is_instance_valid(reception): reception.finish(false)
 	if is_instance_valid(campaign): campaign.stop()
 	if boot_args.has("--join-test"):
 		print("NET_CLIENT_COMPLETE verified=",state.get("verified",0)," power=",state.get("power_done",false))
@@ -2080,13 +2085,10 @@ func broadcast(message: String,duration: float=5):
 
 @rpc("authority","call_remote","reliable")
 func _message(message: String,duration: float):
-	if phase=="connecting":
-		_connection_rejected.call_deferred(message)
+	if phase=="connecting" and not roster.has(multiplayer.get_unique_id()):
+		network_session.refused(message)
 		return
 	hud.notify(message,duration)
-
-func _connection_rejected(message: String):
-	if phase=="connecting": _network_failed(message)
 
 func tape_found(key: String,bonus: bool):
 	_tape_report(key,bonus)
