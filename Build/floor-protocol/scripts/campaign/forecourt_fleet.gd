@@ -2,6 +2,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## Parked customers share their saloon body. The taxi has a genuinely
 ## open arch and the dairy keeps an independent cold-chain chassis.
 const Delivery=preload("res://scripts/campaign/delivery_bodies.gd")
+const Contact=preload("res://scripts/campaign/forecourt_contact.gd")
 const Stock=preload("res://scripts/campaign/street_coachwork.gd")
 const Print=preload("res://scripts/campaign/forecourt_print.gd")
 var line=Stock.new()
@@ -44,12 +45,14 @@ func park(parent: Node3D,id: String,at: Vector3,colour: Color,number: String,bod
 		if at==Sheet.CAB: shell_lights=skin
 	else:
 		var shell=MeshInstance3D.new(); frame.add_child(shell); shell.mesh=body
+		shell.name="Body"
 		var coat=body.surface_get_material(0).duplicate()
 		coat.set_shader_parameter("finish",colour)
 		shell.set_surface_override_material(0,coat)
 		Street.landmark(shell)
 	if trim:
 		var hardware=MeshInstance3D.new(); frame.add_child(hardware); hardware.mesh=trim
+		hardware.name="Hardware"
 		Street.detail(hardware,29.)
 		hardware.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Stock.registration(frame,number,modern)
@@ -64,9 +67,8 @@ func fit():
 	if not line.scene:
 		shell.shell(); shell.cabin(); shell.wheels(trim); trim.fittings()
 	var feet=line.footprint() if line.scene else Vector3(.69,Car.REAR,Car.FRONT)
-	trim.contact_patch(false,feet)
 	var shared=shell.bake() if not line.scene else null
-	var detail=trim.bake()
+	var detail=Contact.car(trim.bake(),feet)
 	var family=park(customers,"PackedForTheRoad",Sheet.FAMILY,OXBLOOD,"槐C·67N30",shared,detail)
 	var goods=Kit.new(); goods.luggage(); goods.attach(family,"RopedBags")
 	collision(family,Vector3(0,1.489,-.22),Vector3(1.36,.52,1.28))
@@ -74,15 +76,22 @@ func fit():
 	var fill=Kit.new(); fill.hose(); fill.attach(ivory,"FillerHose")
 	var van=Delivery.new()
 	van.cab(); van.refrigerator()
-	var hubs=Car.new()
+	var hubs=Delivery.new()
 	var gear=Delivery.running_gear()
 	if gear.is_empty(): van.wheels(hubs)
-	hubs.contact_patch()
-	var milk=park(customers,"MilkRound",Sheet.MILK,MILK_BLUE,"槐B·32M58",van.bake(),hubs.bake())
+	hubs.near_cab(not gear.is_empty())
+	var hardware=Contact.car(hubs.bake(),Vector3(.69,Car.REAR,Car.FRONT))
+	var milk=park(customers,"MilkRound",Sheet.MILK,MILK_BLUE,"槐B·32M58",van.bake(),hardware)
 	Delivery.fit_wheels(milk,gear,1)
 	for side in [-1,1]:
 		Print.mount(milk,Vector3(.878*side,1.529,-1.),Vector2(1.68,.71),Print.BAYS,Print.MILK,side*PI*.5)
 	Print.mount(milk,Vector3(.441,1.278,-2.161),Vector2(.51,.145),Print.LANE,Print.COLD,PI)
+	# Stock parking anchors sit four millimetres above the level pad.
+	# Seat the complete optical assemblies, not the collisions or taxi.
+	for frame in [family,ivory,milk]:
+		for piece in frame.get_children():
+			if piece is Node3D and not piece is CollisionShape3D:
+				piece.position.y-=frame.position.y
 	var taxi=Car.new(); var bright=Car.new()
 	if not line.scene:
 		taxi.shell(); taxi.cabin(); taxi.wheels(bright,true); bright.fittings()

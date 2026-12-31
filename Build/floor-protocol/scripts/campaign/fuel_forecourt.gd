@@ -1,6 +1,7 @@
 extends "res://scripts/campaign/field_hardware.gd"
 const Deck=preload("res://scripts/campaign/roller_deck.gd")
 var bogie=Deck.new()
+var caster_shade: MeshInstance3D
 ## Measurements are relative to the counter, handle and grid anchors.
 ## The gate, crate and actor retain their collisions in FiveDayFuel.
 const Iron=preload("res://scripts/campaign/forecourt_iron.gd")
@@ -61,6 +62,7 @@ func setup(fuel):
 	yard.add_child(dispatch); dispatch.setup(self)
 	assemble_station(fuel.Space.point(fuel.c,"B02",Vector3(-110.8,1.11,15.826)))
 	bogie.fit(fuel.cart.get_child(1),"fuel")
+	caster_shade=preload("res://scripts/campaign/forecourt_contact.gd").cart(bogie.chassis,true)
 	assemble_cart()
 	assemble_gate(fuel.GATE_AT)
 	assemble_bay(fuel.GATE_AT+Vector3(0,0,Sheet.BAY.z-Sheet.GATE.z))
@@ -137,7 +139,15 @@ func refresh(fuel,state: Dictionary,now: float):
 	clock.refresh(fuel,state,now)
 	dispatch.refresh(fuel,state,now)
 	crate.visible=fuel.cart.visible
-	if crate.visible: bogie.roll()
+	if crate.visible:
+		# The signed-off location includes 10 mm spawn clearance; the
+		# physics body then settles during the first push. Only the caster
+		# stems telescope. Never move the shared handle or replicated body.
+		var drop=clampf(fuel.cart.position.y-life.position.y,0.,Sheet.CART.y)
+		if not is_equal_approx(caster_shade.position.y,-drop):
+			caster_shade.position.y=-drop
+			for axle in bogie.axles: axle.pin.position.y=Deck.RAD-drop
+		bogie.roll()
 	crate.position=fuel.cart.position
 	lip.position=fuel.gate.position
 	var f=fuel.c.public.five_day

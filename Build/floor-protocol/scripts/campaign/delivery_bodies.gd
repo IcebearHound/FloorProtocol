@@ -1,4 +1,4 @@
-extends "res://scripts/campaign/parked_saloons.gd"
+extends "res://scripts/campaign/delivery_cab.gd"
 ## Short-wheelbase commercial cab. The dairy keeps two insulated doors
 ## and an evaporator; B07 has either a locked or a rolled-up loading door.
 ## Never substitute a passenger compartment for a freight bay.
@@ -6,46 +6,6 @@ const Print=preload("res://scripts/campaign/forecourt_print.gd")
 const GREEN=Color("29644e")
 const STRIPE=Color("e5b03b")
 const CHILL=Color("a7bdbe")
-
-func cab():
-	shell()
-	for s in [-1,1]:
-		var a=Vector3(.753*s,.77,1.756)
-		var b=Vector3(.647*s,1.523,1.32)
-		var c=Vector3(.666*s,1.523,.18)
-		var d=Vector3(.769*s,.77,.18)
-		panel(a,b,c,d,Vector3.RIGHT*s,BLACK,PANE)
-		panel(b,a,Vector3(0,.77,1.8),Vector3(0,1.519,1.348),Vector3.BACK,BLACK,PANE)
-		rod(a,b,.054,LACQUER,PAINT)
-		rod(c,d,.085,LACQUER,PAINT)
-		rod(a,d,.037,LACQUER,PAINT)
-		rod(a,Vector3(0,.774,1.8),.032,BLACK,CLOTH)
-		rod(a.lerp(d,.28),b.lerp(c,.28),.019,BLACK,CLOTH)
-		rod(a-Vector3.BACK*.57,Vector3(.938*s,.988,1.17),.019,BLACK,CLOTH)
-		soft(Vector3(.962*s,1.017,1.151),Vector3(.168,.102,.207),.031,BLACK,CLOTH,END)
-		rod(Vector3(.819*s,.61,.34),Vector3(.819*s,.61,.493),.019,CHROME,METAL)
-		rod(Vector3(.06*s,.804,1.79),Vector3(.553*s,.85,1.696),.012,BLACK,CLOTH)
-		box(Vector3(.79*s,.502,.166),Vector3(.038,.466,.014),BLACK,CLOTH)
-	box(Vector3(0,.73,1.359),Vector3(1.522,.093,.832),LACQUER)
-	box(Vector3(0,1.117,.15),Vector3(1.413,.78,.06),LACQUER)
-	soft(Vector3(0,1.551,.74),Vector3(1.436,.086,1.316),.112,LACQUER,PAINT,Basis.IDENTITY,.033)
-	for side in [-1,1]:
-		# Windshield gasket and two wiper linkages against the taller glass.
-		var pivot=Vector3(side*.286,.82,1.784)
-		rod(pivot,pivot+Vector3(-.105,.213,-.124),.012,BLACK,CLOTH)
-		rod(pivot+Vector3(-.337,.163,-.094),pivot+Vector3(.189,.257,-.143),.015,TYRE,CLOTH)
-		rod(Vector3(side*.672,1.505,1.328),Vector3(side*.672,1.505,.136),.017,CHROME,METAL)
-		rod(Vector3(side*.957,1.016,1.153),Vector3(side*.765,.917,1.362),.022,CHROME,METAL)
-		for j in 9:
-			box(Vector3(side*(.309+.036*j),.539,2.136),Vector3(.008,.117,.008),CHROME,METAL)
-		for z in [FRONT,REAR]:
-			var lip=PackedVector3Array()
-			for j in 17:
-				var a=PI*j/16.
-				lip.append(Vector3(side*.783,.255+.316*sin(a),z+.319*cos(a)))
-			sweep(lip,.017,BLACK,CLOTH)
-	for i in 5:
-		box(Vector3(0,.473+i*.031,2.143),Vector3(.476,.011,.014),CHROME,METAL)
 
 func refrigerator():
 	soft(Vector3(0,1.404,-1.006),Vector3(1.72,1.394,2.178),.076,Color("ece6d6"),METAL,Basis.IDENTITY,.036)
@@ -121,22 +81,31 @@ func mail(open: bool):
 		rod(Vector3(-.134,1.117,-2.145),Vector3(.134,1.117,-2.145),.016,CHROME,METAL)
 	box(Vector3(0,1.983 if open else .831,-2.116),Vector3(1.467,.066,.044),STRIPE)
 
-# Share the installed utility rims and tread. We need four mesh references
-# once per fit, not a complete runtime SUV behind each truck.
-static func running_gear() -> Array:
+# Keep only references to the detachable utility parts. The rest of the
+# donor (including the seats in its long bonnet shell) never enters the map.
+static func running_gear() -> Dictionary:
 	var source=Stock.new("bwchoogland")
-	if not source.scene: return []
+	if not source.scene: return {}
 	var car=source.scene.instantiate()
-	var gear=[]
-	for key in Stock.WHEELS: gear.append(car.get_node(key).mesh)
+	var gear={"steering":car.get_node("Hull/Wheel").mesh}
+	for key in Stock.WHEELS: gear[key]=car.get_node(key).mesh
 	car.free()
 	return gear
 
-static func fit_wheels(root: Node3D,gear: Array,layer: int):
-	for i in gear.size():
+static func fit_wheels(root: Node3D,gear: Dictionary,layer: int):
+	if gear.is_empty(): return
+	var rack=MeshInstance3D.new()
+	rack.name="Steering"
+	rack.mesh=gear.steering
+	rack.layers=layer
+	rack.transform=Transform3D(Basis(Vector3.UP,PI),RACK)
+	rack.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Street.detail(rack,18.)
+	root.add_child(rack)
+	for i in Stock.WHEELS.size():
 		var wheel=MeshInstance3D.new()
-		wheel.mesh=gear[i]; wheel.layers=layer
 		wheel.name=Stock.WHEELS[i]
+		wheel.mesh=gear[Stock.WHEELS[i]]; wheel.layers=layer
 		var bounds=wheel.get_aabb()
 		var diameter=.528
 		var fit=Vector3(.197/bounds.size.x,diameter/bounds.size.y,diameter/bounds.size.z)
@@ -151,6 +120,7 @@ static func fit_mail(map: Node3D):
 	var station=map.get_node_or_null("Buildings/B07")
 	if not station or station.has_node("PostalVan"): return
 	var gear=running_gear()
+	var hardware: ArrayMesh
 	for i in 2:
 		var truck=station.get_node_or_null("openMailTruck" if i else "mailTruck") as MeshInstance3D
 		if not truck or not truck.mesh: continue
@@ -167,13 +137,18 @@ static func fit_mail(map: Node3D):
 		carrier.transform=Transform3D(alignment*Basis.from_scale(fit),truck.transform*foot)
 		station.add_child(carrier)
 		var shell=new()
-		var trim=new()
 		shell.cab(); shell.mail(i==1)
+		var trim=new()
 		if gear.is_empty(): shell.wheels(trim)
-		trim.contact_patch()
+		if not hardware:
+			trim.near_cab(not gear.is_empty())
+			trim.contact_patch()
+			hardware=trim.bake()
 		var body=Street.mount(shell,carrier,"Body",truck.layers)
 		body.mesh.surface_get_material(0).set_shader_parameter("finish",GREEN)
-		Street.detail(trim.mount(carrier,"Hardware",truck.layers),28.)
+		var detail=shell.mount_mesh(carrier,"Hardware",hardware,truck.layers)
+		detail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Street.detail(detail,28.)
 		fit_wheels(carrier,gear,truck.layers)
 		for side in [-1,1]:
 			var badge=Print.mount(carrier,Vector3(side*.882,1.518,-1.),Vector2(1.604,.47),Print.LANE,Print.MAIL,side*PI*.5)

@@ -141,7 +141,9 @@ func fit(yard):
 	bicycle.rotation.y=-.141
 	var crates=Supplies.new()
 	crates.trolley()
-	crates.mount(regulars,"BottleReturns",1,42.).position=Sheet.BOTTLES
+	var returns=crates.mount(regulars,"BottleReturns",1,42.)
+	returns.position=Vector3(Sheet.BOTTLES.x,0.,Sheet.BOTTLES.z)
+	preload("res://scripts/campaign/forecourt_contact.gd").cart(returns,false)
 	var low=Supplies.new()
 	low.crate(Vector3.ZERO,false)
 	low.crate(Vector3.UP*.29,false)

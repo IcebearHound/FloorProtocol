@@ -156,7 +156,7 @@ func sill(z: float,x: int) -> Array:
 		Vector3(x*(w-.038),belt,z),Vector3(x*(w-.105),belt+.005,z),
 		Vector3(0,belt+.016,z)]
 
-func shell():
+func shell(saloon_front:=true):
 	use(PAINT)
 	var stations=[-2.104,-2.048,-1.853,-1.58,-.9,-.42,0.,.41,.852,1.55,1.8,1.996,2.105]
 	for z in [FRONT,REAR]:
@@ -195,17 +195,19 @@ func shell():
 	for x in [-1,1]:
 		soft(Vector3(x*.788,.21,-.028),Vector3(.066,.072,1.817),.022,BLACK,CLOTH)
 		soft(Vector3(x*.808,.47,-.036),Vector3(.019,.048,1.771),.006,BLACK,CLOTH)
-		var head=Vector3(.496*x,.536,2.092)
-		soft(head,Vector3(.432,.043,.162),.027,BLACK,CLOTH,END)
-		soft(head+Vector3.BACK*.014,Vector3(.407,.042,.138),.023,IVORY,GLAZE,END)
-		soft(head+Vector3(.163*x,0,.02),Vector3(.083,.042,.137),.017,AMBER,GLAZE,END)
+		if saloon_front:
+			var head=Vector3(.496*x,.536,2.092)
+			soft(head,Vector3(.432,.043,.162),.027,BLACK,CLOTH,END)
+			soft(head+Vector3.BACK*.014,Vector3(.407,.042,.138),.023,IVORY,GLAZE,END)
+			soft(head+Vector3(.163*x,0,.02),Vector3(.083,.042,.137),.017,AMBER,GLAZE,END)
 		var tail=Vector3(x*.494,.59,-2.106)
 		soft(tail,Vector3(.459,.025,.19),.033,BLACK,CLOTH,END)
 		soft(tail+Vector3.FORWARD*.012,Vector3(.426,.031,.164),.033,RUBY,GLAZE,END)
 		soft(tail+Vector3(.146*x,.036,-.02),Vector3(.141,.031,.065),.014,AMBER,GLAZE,END)
 		soft(tail+Vector3(-.156*x,.036,-.02),Vector3(.094,.031,.065),.014,IVORY,GLAZE,END)
-	soft(Vector3(0,.536,2.106),Vector3(.532,.03,.185),.042,CHROME,METAL,END)
-	soft(Vector3(0,.536,2.118),Vector3(.506,.033,.153),.033,BLACK,CLOTH,END)
+	if saloon_front:
+		soft(Vector3(0,.536,2.106),Vector3(.532,.03,.185),.042,CHROME,METAL,END)
+		soft(Vector3(0,.536,2.118),Vector3(.506,.033,.153),.033,BLACK,CLOTH,END)
 
 func cabin():
 	# Folded C pillars, swept windscreen, shouldered roof and raised trim.
