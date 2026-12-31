@@ -12,6 +12,8 @@ same exercise in the apartment. Both require Forward+ and check teardown.
 Use cancel for interrupted street assemblies followed by a real handoff.
 Use entry for two immediate starts with separate saves and the same graphics
 cache. It does not reset caches owned by the graphics driver.
+Use clock to measure the first actual step, with an optional residential
+checkpoint and a separate menu activity/idle trace on each launch.
 The optional CPU sample starts delayMs after sync; it totals all threads
 over wallMs, so CPU time may exceed wall time. See processTiming in --output.
 """
@@ -74,7 +76,8 @@ BAD = re.compile(r'^(?:ERROR:|SCRIPT ERROR:|FAIL\b|FATAL:|FLOOR_FAIL|CrashHandle
 DIRECT = 'boot'
 CLOSE_CASES = {'close-read': '--during-read', 'close-home': '--apartment'}
 CASES = {**dict.fromkeys(CLOSE_CASES, 'quality_close'), 'cancel': 'loading_cancel_steps',
-         'readers': 'pack_readers', 'catalog': 'runtime_catalog', 'menu': 'registry_entry', 'entry': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
+         'readers': 'pack_readers', 'catalog': 'runtime_catalog', 'menu': 'registry_entry', 'entry': 'registry_entry',
+         'clock': 'entry_clock', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'triage': 'triage_walk', 'train': 'last_carriage', 'retry': 'grip_retry', 'locker': 'shelter',
          'compass': 'live_compass', 'ward': 'ward_night', 'stamp': 'stamp', 'counter': 'counter_relay',
          'setting': 'setting_relay',
@@ -260,7 +263,7 @@ def arguments(options, log, side):
         args += ['--gpu-index', str(adapter)]
     if options.case in (DIRECT, 'tunnel'):
         return args
-    if options.case in ('entry', 'readers'):
+    if options.case in ('entry', 'clock', 'readers'):
         args += ['--verbose']  # PSO size at startup or idle reader count at remount.
     args += ['--', '--skip-helper-digest']
     if options.case != 'route':
@@ -278,6 +281,14 @@ def arguments(options, log, side):
         args += [CLOSE_CASES[options.case], '--profile-loading']
     elif options.case == 'entry':
         args += ['--controls', '--profile-loading']
+    elif options.case == 'clock':
+        args += ['--profile-loading']
+        if options.traffic:
+            args += ['--traffic']
+        if options.linger_ms:
+            args += [f'--linger-ms={options.linger_ms}']
+        if options.captures:
+            args += ['--clock-photo']
     elif options.case == 'menu':
         args += ['--exercise-exits', '--controls', '--profile-loading']
         if options.optics:
@@ -363,6 +374,26 @@ def validate(options, side, code, log, folder, sent):
         if options.case == 'laundrycrew' and f'LAUNDRY_RETURNS side={side} count=3' not in log:
             return False
         return bool(re.search(rf'RELAY_END side={side} checks=[1-9]\d* failures=0\b', log))
+    if options.case == 'clock':
+        sample = re.search(r'^ENTRY_CLOCK (\{[^\r\n]*\})\s*$', log, re.M)
+        if not sample:
+            return False
+        result = json.loads(sample[1])
+        data = result.get('times', {})
+        if result.get('failures') != [] or not data.get('cache', '').startswith('res://assets/prepared/startup_'):
+            return False
+        # A drawn room, or a movement sample taken on the wrong entry
+        # path, is not a completed Start/Continue measurement.
+        if not (data.get('walk_m', 0) > .05 and data.get('moved_ms', 0) >= data.get('play_ms', 0) > data.get('menu_ms', 0) > 0):
+            return False
+        if options.save:
+            if 'chooser_ms' not in data or data.get('spawn_error_m', 1) >= .8:
+                return False
+        elif data.get('event') != 'D1-01' or 'chooser_ms' in data:
+            return False
+        if options.traffic and not all(k in data for k in ('settings_0_ms', 'settings_1_ms', 'actions')):
+            return False
+        return not options.linger_ms or data.get('idle', {}).get('n', 0) > 0
     if options.case in ('entry', 'menu'):
         entry = re.search(r'^REGISTRY_ENTRY (\{[^\r\n]*\})\s*$', log, re.M)
         if not entry:
@@ -581,7 +612,7 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
             if options.memory and time.monotonic() >= next_sample:
                 next_sample = time.monotonic() + .5
                 memory.extend(memory_sample(jobs))
-            if options.case in ('entry', 'menu') or options.case in CLOSE_CASES:
+            if options.case in ('entry', 'menu', 'clock') or options.case in CLOSE_CASES:
                 # Reuse this single player's existing 500 ms wait, with no
                 # extra renderer, log polling or profiler process.
                 at = time.time_ns() // 1_000_000
@@ -635,7 +666,7 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
         print('PLAYER_TIMING', side, json.dumps(result['processTiming']))
         (output / (side + '.json')).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf8')
         for line in log.splitlines():
-            if BAD.search(line) or line.startswith(('FLOOR_PROTOCOL_READY ', 'REGISTRY_ENTRY ', 'RUNTIME_CATALOG ', 'FIVE_DAY_CONTINUOUS ',
+            if BAD.search(line) or line.startswith(('FLOOR_PROTOCOL_READY ', 'REGISTRY_ENTRY ', 'ENTRY_CLOCK ', 'RUNTIME_CATALOG ', 'FIVE_DAY_CONTINUOUS ',
                                                    'SAKURA_FRP ', 'HALLWAY ', 'PHONE_GLASS ', 'RELAY_END ', 'CARRIAGE ', 'MAINTENANCE ', 'PAD_SHIFT ', 'SHIFT_LIVE ', 'INBREATH_MAP ',
                                                    'CLOSE_DESKTOP_MS ', 'CLOSE_TREE_MS ', 'CANCEL_STEPS ',
                                                    'CABIN_SEATS ', 'CABIN_OCCLUDER ', 'CABIN_GRIP ', 'CABIN_FIRST_GRIP ',
@@ -709,15 +740,20 @@ def entry_pair(options, tmp):
             return False
         log = (output / 'run.log').read_text(encoding='utf8')
         pso = re.search(r'^Startup PSO cache \(([0-9.]+) MiB\)', log, re.M)
-        entry = re.search(r'^REGISTRY_ENTRY (\{[^\r\n]*\})', log, re.M)
+        marker = 'ENTRY_CLOCK' if options.case == 'clock' else 'REGISTRY_ENTRY'
+        entry = re.search(r'^' + marker + r' (\{[^\r\n]*\})', log, re.M)
         if not entry or not pso:
             raise RuntimeError('Missing entry timing or Vulkan cache diagnostics')
         times = json.loads(entry[1])['times']
         proc = json.loads((output / 'run.json').read_text(encoding='utf8'))['processTiming']
-        row = {name: times[name] for name in ('menu_ms', 'start_ms', 'engine_ms', 'longest_frame_ms', 'cache')}
-        # menu_ms starts at the launcher card. Include engine initialization
-        # separately, using the same monotonic origin as the playable frame.
-        row['engine_menu_ms'] = times['engine_ms'] - times['play_ms'] + times['menu_ms']
+        if options.case == 'clock':
+            row = times.copy()
+            row['engine_move_ms'] = times['engine_play_ms'] + times['moved_ms'] - times['play_ms']
+        else:
+            row = {name: times[name] for name in ('menu_ms', 'start_ms', 'engine_ms', 'longest_frame_ms', 'cache')}
+            # menu_ms starts at the launcher card. Include engine initialization
+            # separately, using the same monotonic origin as the playable frame.
+            row['engine_menu_ms'] = times['engine_ms'] - times['play_ms'] + times['menu_ms']
         row.update(startup_pso_mib=float(pso[1]), close_ms=proc['closeToExitMs'])
         row.update(entry_diagnostics(log, times))
         report[label] = row
@@ -778,6 +814,8 @@ def main():
     parser.add_argument('--scopes', action='store_true',
                         help='Save per-phase CPU scopes alongside route frames; implies --profile-loading')
     parser.add_argument('--profile-loading', action='store_true', help='Record asset and activation spans')
+    parser.add_argument('--traffic', action='store_true', help='Clock: move across desk controls and operate settings twice')
+    parser.add_argument('--linger-ms', type=int, default=0, help='Clock: idle at the desk before Start, 0 to 120000 ms')
     parser.add_argument('--optics', action='store_true', help='In menu case, also exercise album, sensors and quality profiles')
     parser.add_argument('--quality', type=int, choices=range(3), help='Test a saved quality preset on a route (default: first launch)')
     parser.add_argument('--memory', action='store_true', help='Sample Windows memory counters every 500 ms into --output/memory.tsv')
@@ -816,8 +854,12 @@ def main():
         options.profile_loading = True
     if options.profile_loading and options.case == DIRECT:
         parser.error('Use --profile-loading with a QA driver, not standalone boot')
-    if options.case == 'entry' and (not options.output or options.renderer != 'forward_plus'):
-        parser.error('Use --case entry with Forward+ and --output for the two startup traces')
+    if options.case in ('entry', 'clock') and (not options.output or options.renderer != 'forward_plus'):
+        parser.error('Use Forward+ and --output for the two startup traces')
+    if (options.traffic or options.linger_ms) and options.case != 'clock':
+        parser.error('--traffic and --linger-ms require --case clock')
+    if not 0 <= options.linger_ms <= 120000:
+        parser.error('Use --linger-ms between 0 and 120000')
     if options.case in CLOSE_CASES and options.renderer != 'forward_plus':
         parser.error('Use Forward+ to check quality switches and shutdown')
     if options.optics and options.case != 'menu':
@@ -886,7 +928,7 @@ def main():
     with ExitStack() as stack:
         folders = [Path(stack.enter_context(PlayerDirectory(dir=p.parent.parent, prefix='fp-player-check-')))
                    for p in players]
-        if options.case == 'entry':
+        if options.case in ('entry', 'clock'):
             return 0 if entry_pair(options, folders[0]) else 1
         return 0 if exercise(options, *folders) else 1
 

@@ -159,6 +159,7 @@ Forward+ 同时开启 `overlap_mesh_pipelines` 和 `base_motion_vectors` 时，�
 - `ENTRY_CATALOG` 给出可选卷的引擎时刻与最近有效存档的场景；进入时以实际选择和重新校验的存档为准。住宅源码入口提前读取街区，分页版仍按锚点与存档位置选页。直接读设施不为其装配住宅。
 - `LOAD_SPAN desk_services/scripts`（`desk_reader_span_ms`）是桌面出现后的读取跨度，含玩家操作时的暂停，不是启动等待。Forward+ 在装配街区时编译五日剧情，`ENTRY_STORY_JOIN` 只计激活前剩余的等待，不能和脚本读取总时长相加。`registry_entry` 保留首帧、入户、退出与图形缓存判据。
 - 比较新建与继续，用真实渲染、空白独立用户目录及独立 `FLOOR_PROTOCOL_QA_DIR` 运行 `res://dev/qa_entry_clock.gd -- --development --five-day-dev --skip-helper-digest --profile-loading`。默认立即新建；指定 `FLOOR_PROTOCOL_CONTINUOUS_FILE` 时只使用连续验收生成的住宅存档。`--second` 和 `--backup` 分别测试第二卷及备份。`--traffic` 测连续移动和两轮设置，`--linger-ms=15000` 再停留 15 秒；另用 `--reenter`、`--exit-desk` 验证取消再进和退出。禁止以玩家目录运行。
+- `Test-GamePlayer.py <EXE> --case clock --output <新目录>` 用同一独立包实走两次，第二次只继承图形缓存。加 `--save <本包路线生成的住宅检查点>` 改测选卷续档；加 `--traffic --linger-ms 15000` 分别统计操作设置和停留的帧间隔。查看 `entry.json` 中的 `engine_move_ms`（引擎启动至首步，含刻意停留）与 `click_to_move_ms`（点击至首步）。
 - `ENTRY_CLOCK` 的 `start_to_play_ms` 包括打开选卷，`confirm_to_play_ms` 从选定该卷开始，`play_ms` 从加载启动场景开始。`click_to_move_ms` 另含实走确认。`actions`、`idle` 统计连续成帧间隔，不含游戏载入及人为停留之外的帧。重启只继承图形缓存，每次使用独立存档。
 
 ### 分开测夜路入口、遮挡和回程

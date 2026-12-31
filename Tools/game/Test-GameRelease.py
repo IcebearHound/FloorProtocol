@@ -3,6 +3,7 @@ import argparse
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import subprocess
 import sys
@@ -178,6 +179,34 @@ class PlayerTimingTests(unittest.TestCase):
         old = player['entry_diagnostics']('MATERIAL_QUEUE count=4 ms=14\n', {})
         self.assertEqual(old, dict(material_waits=[dict(stage=None, peak_pending=4, wait_ms=14)]))
         self.assertEqual(player['entry_diagnostics']('GODOT READY\n', {}), {})
+
+    def test_clock_requires_real_motion_and_the_requested_desk_path(self):
+        args = argparse.Namespace(case='clock', renderer='forward_plus', gpu=None, captures=False,
+                                  save=None, traffic=False, linger_ms=0)
+        notice = 'RELEASE_ENTRY true true test\n'
+        times = dict(cache='res://assets/prepared/startup_forward_plus.res', event='D1-01',
+                     menu_ms=2600, play_ms=14200, moved_ms=14257, walk_m=.09)
+
+        def accepted(**updates):
+            log = notice + 'ENTRY_CLOCK ' + json.dumps(dict(failures=[], times=dict(times, **updates)))
+            return player['validate'](args, 'run', 0, log, None, False)
+
+        self.assertTrue(accepted())
+        self.assertFalse(accepted(walk_m=0))
+        self.assertFalse(accepted(cache=''))
+        self.assertFalse(accepted(chooser_ms=800))
+        args.save = 'fixture.json'
+        self.assertFalse(accepted())
+        times.update(event='D1-02', chooser_ms=800, spawn_error_m=.02)
+        self.assertTrue(accepted())
+        args.traffic, args.linger_ms, args.captures = True, 15000, True
+        flags = player['arguments'](args, 'run.log', 'run')
+        for flag in ('--traffic', '--linger-ms=15000', '--clock-photo', '--verbose', '--prepared'):
+            self.assertIn(flag, flags)
+        self.assertFalse(accepted())
+        times.update(actions={'n': 16}, settings_0_ms=78, settings_1_ms=76)
+        self.assertFalse(accepted())
+        self.assertTrue(accepted(idle={'n': 24}))
 
     def test_desk_compilation_is_not_a_boot_wait(self):
         log = ('ENTRY_CATALOG engine_ms=6420 target=home\r\n'
