@@ -483,6 +483,8 @@ func navigation_route() -> Dictionary:
 	var selection=navigation_destination()
 	var output=selection.duplicate(); output.path=PackedVector3Array(); output.status="empty"
 	if not selection.has("goal"): return output
+	if not selection.goal.is_finite() or not c.game.local_player.global_position.is_finite():
+		output.erase("goal"); output.status="waiting"; return output
 	var region=c.map.get_node_or_null("Navigation")
 	if not region: output.status="waiting"; return output
 	var nav=region.neighborhood_map
@@ -520,6 +522,8 @@ func navigation_route() -> Dictionary:
 			if clear_exit or (str(selection.key).begins_with("five_fuel_") and c.public.five_day.event=="D2-03"):
 				onward=stops.slice(1); onward.append(goal)
 			goal=stops[0]
+	if not goal.is_finite():
+		output.status="waiting"; map_route_cache=output; return output
 	output.goal=goal; output.final_goal=selection.goal
 	output.staged=not selection.pin and goal.distance_to(selection.goal)>.65
 	map_route_query.map=nav; map_route_query.path_search_max_polygons=32768
@@ -534,9 +538,10 @@ func navigation_route() -> Dictionary:
 	if c.five_day.enabled() and route_to_station: path=extension_navigation_path(map_route_query,str(selection.key),path)
 	# Match the world guide's strict arrival tolerance; never draw a direct
 	# fallback from a partial path to a pin or through an unavailable door.
-	if path.is_empty() or path[-1].distance_to(goal)>.65:
+	if path.is_empty() or not path[-1].is_finite() or path[-1].distance_to(goal)>.65:
 		output.status="unreachable"; map_route_cache=output; return output
 	for next in onward:
+		if not next.is_finite() or not path[-1].is_finite(): break
 		map_route_query.start_position=path[-1]; map_route_query.target_position=next
 		var part=c.five_day.underground.well.navigation_path(map_route_query)
 		if part.is_empty() or part[0].distance_to(path[-1])>.65 or part[-1].distance_to(next)>.65: break
@@ -544,6 +549,10 @@ func navigation_route() -> Dictionary:
 		output.goal=next; output.staged=next.distance_to(selection.goal)>.65
 	var distance=0.0
 	for i in range(1,path.size()): distance+=path[i].distance_to(path[i-1])
+	# A good endpoint alone cannot certify the intermediate legs. Both the
+	# printed arrow spacing and the projected footsteps consume this route.
+	if not is_finite(distance):
+		output.status="unreachable"; map_route_cache=output; return output
 	output.path=path; output.distance=distance; output.status="ready"
 	if opening!=null:
 		output.detour=opening_crossing(path,opening,start)

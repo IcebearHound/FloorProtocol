@@ -151,6 +151,16 @@ func run():
 			var turn=trail.strokes.front()
 			var base=(landed(camera,turn[0],pavement)+landed(camera,turn[2],pavement))*.5
 			check(base.direction_to(bend).dot(next)>.99 and marks.bend.distance_to(camera.unproject_position(bend))<.1,"painted chevrons follow the outgoing leg on the floor")
+	# A pending leg is not a turn, even when the destination behind it is
+	# already available. Do not emit one valid wing of a broken chevron.
+	marks.trail.clear()
+	var ahead_point=here+Vector3.FORWARD*3.
+	for missing in [Vector3.INF,Vector3(NAN,0.,0.)]:
+		var broken=PackedVector3Array([here,ahead_point,missing,ahead_point+Vector3.RIGHT*2.])
+		marks.trail.trace(marks,camera,{"path":broken,"title":"后巷"},here,1)
+		check(marks.trail.strokes.is_empty() and not marks.trail.badge.is_finite() and marks.trail.caption.is_empty(),"unavailable middle vertex cannot draw a shortcut")
+		check(Markers.leg_tangent(broken,here,ahead_point).is_equal_approx(Vector3.FORWARD),"a missing outgoing leg cannot rotate the corner")
+		check(not marks.trail.add_stroke(marks,camera,PackedVector3Array([missing,ahead_point,here])),"a non-finite wing rejects the whole stroke")
 	deck.rotation.x=.23
 	await physics_frame; await physics_frame
 	var ramp=Plane(deck.global_basis.y,here)

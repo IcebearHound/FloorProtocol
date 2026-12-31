@@ -67,11 +67,14 @@ static func next_turn(points: PackedVector3Array) -> String:
 
 func trace(hud,camera: Camera3D,route: Dictionary,here: Vector3,index: int,street: String=""):
 	var path: PackedVector3Array=route.path
-	if index>=path.size(): return
+	# Never join across a missing point: that would paint a shortcut through
+	# a wall. The previous vertex also supports the foot of this segment.
+	if index<1 or index>=path.size() or not path[index-1].is_finite(): return
 	var points=PackedVector3Array([here])
 	var length=0.
 	for i in range(index,path.size()):
 		var span=points[-1].distance_to(path[i])
+		if not is_finite(span): return
 		if span<.01: continue
 		length+=span
 		points.append(path[i])
@@ -143,12 +146,13 @@ func add_stroke(hud,camera: Camera3D,stroke: PackedVector3Array,tip: Vector2=Vec
 	var game=hud.chapter.game
 	for i in stroke.size():
 		var point=stroke[i]
+		if not point.is_finite(): return false
 		# project() already checked and projected the tip for spacing.
 		if i==1 and tip.is_finite(): line[i]=tip
 		else:
 			if camera.is_position_behind(point): return false
 			line[i]=camera.unproject_position(point)
-			if hud.reserved.has_point(line[i]): return false
+			if not line[i].is_finite() or hud.reserved.has_point(line[i]): return false
 		if not game.clear_line(eye,point+Vector3.UP*.025): return false
 	strokes.append(line)
 	return true
@@ -198,7 +202,7 @@ func project(hud,camera: Camera3D,points: PackedVector3Array,path: PackedVector3
 			var ground=stroke[1]
 			if camera.is_position_behind(ground): continue
 			var screen=camera.unproject_position(ground)
-			if not safe.has_point(screen) or hud.reserved.has_point(screen): continue
+			if not screen.is_finite() or not safe.has_point(screen) or hud.reserved.has_point(screen): continue
 			if hud.clamp_marker(screen).distance_to(screen)>2.: continue
 			if last.distance_to(screen)<11.: continue
 			if not add_stroke(hud,camera,stroke,screen):

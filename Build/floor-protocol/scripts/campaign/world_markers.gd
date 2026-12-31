@@ -264,6 +264,7 @@ func reception(camera: Camera3D):
 	trail.place(self)
 
 func guide_turn(camera: Camera3D,here: Vector3,lead: Vector3,path: PackedVector3Array):
+	if not lead.is_finite() or not here.is_finite(): return
 	if not camera.is_position_behind(lead):
 		var screen=camera.unproject_position(lead)
 		if Rect2(size*Vector2(.1,.21),size*Vector2(.8,.57)).has_point(screen) and not reserved.has_point(screen):
@@ -302,6 +303,7 @@ static func next_leg(path: PackedVector3Array,here: Vector3) -> int:
 	var left=here.distance_to(path[0])+.65
 	for i in range(1,path.size()):
 		var length=path[i].distance_to(path[i-1])
+		if not is_finite(length): return path.size()
 		if length<.001: continue
 		var foot=Geometry3D.get_closest_point_to_segment(here,path[i-1],path[i])
 		var dist=foot.distance_squared_to(here)
@@ -323,6 +325,7 @@ static func leg_tangent(path: PackedVector3Array,here: Vector3,lead: Vector3) ->
 	if index<path.size() and path[index].distance_squared_to(lead)<.01:
 		for i in range(index+1,path.size()):
 			var after=path[i]-lead
+			if not after.is_finite(): break
 			if Vector2(after.x,after.z).length_squared()>.01:
 				direction=after; break
 	direction.y=0
