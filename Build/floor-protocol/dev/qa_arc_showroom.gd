@@ -34,10 +34,13 @@ func photo(tag: String,clean:=false):
 	check(frame.save_png(OS.get_environment("FLOOR_PROTOCOL_QA_DIR").path_join(tag+".png"))==OK,"captured "+tag)
 	print("ARC_FRAME ",tag," size=",frame.get_size()," at=",hall.to_local(p.position)," aim=",c.aim())
 
-func pose_at(foot: Vector3,view: Vector3):
+func place_at(foot: Vector3):
 	var at=hall.to_global(foot)
 	p.global_position=at; p.target_pos=at; p.last_safe=at
 	p.velocity=Vector3.ZERO; p.grounded=true; p.motion_guard.air_since=-1.
+
+func pose_at(foot: Vector3,view: Vector3):
+	place_at(foot)
 	await look_at_showroom(view)
 
 func look_at_showroom(view: Vector3):
@@ -95,7 +98,140 @@ func hit_e(station: String) -> bool:
 
 func gallery(): return c.panel_body.get_node_or_null("ArcGallery")
 
+# The normal route checks orders. This branch uses the original dealer
+# targets twice, with a direction reversal during a threaded reread.
+func wait_displays(count: int) -> bool:
+	var start=Time.get_ticks_usec()
+	var last=start
+	var before=hall.detailed
+	var peak=0
+	for i in 360:
+		await process_frame
+		var now=Time.get_ticks_usec()
+		peak=maxi(peak,now-last)
+		last=now
+		if hall.detailed!=before and not check(abs(hall.detailed-before)==1,"at most one display per draw"): return false
+		before=hall.detailed
+		if before==count and hall.reading.is_empty():
+			print("ARC_STREAM count=",count," frames=",i+1," elapsed_us=",now-start," peak_us=",peak)
+			return true
+	return check(false,"display residency converges to "+str(count))
+
+func display_shapes(with_detail: bool) -> Dictionary:
+	var out={}
+	for sku in hall.inventory:
+		var key="arc_car_"+sku
+		var target=c.targets[key]
+		var stand=target.get_parent()
+		if not check(stand.name=="Show_"+sku and stand.has_node("Footprint") and stand is StaticBody3D and target is Area3D,"physical display intact: "+sku): return {}
+		var row=[target.get_instance_id(),c.targets["arc_card_"+sku].get_instance_id(),stand.global_transform,stand.get_child_count(),stand.get_rid()]
+		out[sku]=row
+		if sku=="motorcycle": continue
+		var items=stand.get_children().filter(func(item): return item.has_node("Distant"))
+		if not check(items.size()==1,"one model on "+sku): return {}
+		var view=items.front()
+		var far=view.get_node("Distant")
+		var meshes=view.find_children("*","MeshInstance3D",true,false)
+		var valid=far.is_visible_in_tree() and far.visibility_range_end==58. and view.scene_file_path==Motors.Cars.path_for(Motors.model(sku))
+		if with_detail:
+			valid=valid and view.has_node("Hull") and meshes.size()>1 and far.visibility_range_begin==32. and far.visibility_range_begin_margin==2.
+		else:
+			valid=valid and meshes.size()==1 and view.get_child_count()==1 and far.visibility_range_begin==0.
+		if not check(valid,"intact far mesh and expected near layers: "+sku): return {}
+		row.append([view.get_index(),view.name,far.mesh.get_surface_count(),far.get_instance_shader_parameter("body_coat"),far.get_instance_shader_parameter("rim_coat")])
+		if with_detail:
+			for part in meshes:
+				row.append([view.get_path_to(part),part.transform,part.mesh.surface_get_array_index_len(0),part.visibility_range_end,part.visibility_parent])
+	return out
+
+func stream_route():
+	hall=c.map.get_node("Buildings/ArcMotors")
+	if not check(DisplayServer.get_name()!="headless" and qa_timing=="realtime","real-time display return"): return
+	game.set_process(true); game.pointer.engaged=true
+	c.close_panel(); c.actions.finish(true); game.ui_block=false; c.paused=false
+	c.campaign_inventory.equip("none")
+	var total=hall.inventory.size()-1
+	if not check(total>0 and hall.displays.size()==total,"local shop indexes only retail cars"): return
+	var entry=Vector3(.18,.042,8.04)
+	var view=Vector3(0,1.45,-3.79)
+	var remote=hall.to_local(c.ORIGIN+Vector3(59.935,.012,-63.102))
+	await pose_at(entry,view)
+	if not await wait_displays(total): return
+	var models=display_shapes(true)
+	if not check(models.size()==hall.inventory.size(),"complete initial geometry"): return
+	var camera=c.handbook.phone.camera_app
+	camera.prepare_scene()
+	var heat=camera.thermal_scene
+	var ids=[]
+	for car in hall.displays:
+		ids.append(car[1].get_node("Hull").get_child(0).get_instance_id())
+	var rd=RenderingServer.get_rendering_device()
+	var buffers=rd.get_memory_usage(RenderingDevice.MEMORY_BUFFERS)
+	await pose_at(remote,view)
+	if not await wait_displays(0): return
+	await step(9)
+	var cold=display_shapes(false)
+	if not check(cold.size()==models.size(),"distant stock intact"): return
+	for sku in cold:
+		check(cold[sku]==models[sku].slice(0,cold[sku].size()),"same collision, targets and finish: "+sku)
+	print("ARC_STORAGE cars=",total," buffers_before=",buffers," distant=",rd.get_memory_usage(RenderingDevice.MEMORY_BUFFERS))
+	if not check(not ids.any(func(id): return heat.entries.has(id) or is_instance_id_valid(id)),"retired model instances and heat sources released"): return
+	# Start reading; leave again before the current model has mounted.
+	place_at(entry)
+	for i in 12:
+		await process_frame
+		if not hall.reading.is_empty(): break
+	if not check(not hall.reading.is_empty() and hall.detailed<total,"turned back during approach"): return
+	await pose_at(remote,view)
+	if not await wait_displays(0): return
+	if not check(cold==display_shapes(false),"reversal leaves precisely the same proxies"): return
+	# The player's body has not moved. A separate shot at the east
+	# gate must not summon the fleet, a closer observer must do so.
+	var observer=Camera3D.new()
+	game.add_child(observer)
+	observer.global_position=c.ORIGIN+Vector3(35.65,1.37,4.8)
+	observer.look_at(hall.global_position)
+	observer.make_current()
+	await step(12)
+	var clear=check(observer.current and hall.detailed==0 and hall.reading.is_empty(),"independent gate lens leaves the distant set in place")
+	var gate=observer.global_position.distance_to(hall.global_position)
+	check(gate>71. and gate<72. and hall.position.is_equal_approx(Corner.PLAZA),"independent lens measured at the J4 corner")
+	# Move through the approach band, not into the near mesh. All the
+	# displays must be resident before a camera reaches the 32 m swap.
+	observer.global_position=hall.to_global(Vector3(0,1.71,64.))
+	observer.look_at(hall.global_position)
+	print("ARC_LENS gate_m=",gate," approach_m=",observer.global_position.distance_to(hall.global_position))
+	var arrived=await wait_displays(total)
+	p.camera.make_current()
+	observer.free()
+	if not (clear and arrived): return
+	await pose_at(Vector3(5.6,.045,23.639),Vector3(0,5.84,6.52))
+	if not check(display_shapes(true)==models,"all part paths, transforms, mesh sizes, HLOD ranges, paint and target identities restored"): return
+	for i in 450:
+		if heat.pending.is_empty(): break
+		heat.pump_registry()
+		await process_frame
+	for car in hall.displays:
+		var live=car[1].find_children("*","MeshInstance3D",true,false)
+		check(live.all(func(m): return heat.entries.has(m.get_instance_id()) and heat.entries[m.get_instance_id()].source.get_ref()==m),"thermal sources restored: "+car[0])
+	await photo("return-front",true)
+	await pose_at(entry,view)
+	await photo("return-door",true)
+	for level in [1,2]:
+		if Motors.stock(level,hall.inventory).is_empty(): continue
+		var h=level*Motors.RISE
+		await pose_at(Vector3(-8.144,h+.03,-.066),Vector3(2.19,h+1.62,-.22))
+		await photo("return-floor-"+str(level+1),true)
+	await pose_at(Vector3(2.02,.033,2.67),Vector3(5.64,.78,2.13))
+	if not await hit_e("arc_car_jade"): return
+	check(gallery().sku=="jade","returning to the same exhibit opens its own offer")
+	c.close_panel()
+	print("ARC_STREAM_FINISHED")
+
 func route():
+	if "--stream-display" in OS.get_cmdline_user_args():
+		await stream_route()
+		return
 	tour_only=OS.get_cmdline_user_args().has("--gallery-tour")
 	await showroom_route()
 	check(reached_end,"completed the showroom route through "+("the signed quote preview" if tour_only else "payment, handover, save and overflow"))

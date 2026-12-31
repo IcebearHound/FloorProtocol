@@ -38,7 +38,7 @@ func dais(at: Vector3,r: float):
 		var rot=Basis(Vector3.UP,TAU*i/64.)
 		box(at+rot*Vector3(0,TOP+.0015,r-.107),Vector3(.022,.002,.082),CHAMPAGNE,METAL,rot)
 
-static func visual(sku: String) -> Node3D:
+static func visual(sku: String,stock: PackedScene=null) -> Node3D:
 	var kind=Catalog.model(sku)
 	if kind=="motorcycle":
 		var kit=load(Bike.kit_path()).instantiate()
@@ -47,9 +47,16 @@ static func visual(sku: String) -> Node3D:
 		for part in model.find_children("*","Node",true,false): part.owner=model
 		kit.remove_child(model); kit.free()
 		return model
-	var car=load(Catalog.Cars.path_for(kind)).instantiate()
+	var car=(stock if stock else load(Catalog.Cars.path_for(kind))).instantiate()
 	Paint.apply(kind,car,Catalog.paint(sku))
 	return car
+
+static func display_model(sku: String,stock: PackedScene=null) -> Node3D:
+	var display=visual(sku,stock)
+	for mesh in display.find_children("*","GeometryInstance3D",true,false):
+		if mesh.visibility_range_end==0. or mesh.visibility_range_end>58.:
+			mesh.visibility_range_end=58.
+	return display
 
 static func exhibit(hall: Node3D,sku: String,at: Vector3,yaw: float):
 	var key="arc_car_"+sku
@@ -60,11 +67,7 @@ static func exhibit(hall: Node3D,sku: String,at: Vector3,yaw: float):
 	if not motor: span.x*=.903 # exclude the mirrors from the solid envelope
 	block(body,Vector3.UP*span.y*.5,span)
 	target(body,key,Catalog.caption(sku),Vector3.UP*span.y*.5,span+Vector3(.133,.373,.115))
-	var display=visual(sku)
-	for mesh in display.find_children("*","GeometryInstance3D",true,false):
-		if mesh.visibility_range_end==0. or mesh.visibility_range_end>58.:
-			mesh.visibility_range_end=58.
-	body.add_child(display)
+	body.add_child(display_model(sku))
 	# A soft footprint still grounds the tyres with dynamic shadows off.
 	var grad=Gradient.new()
 	grad.offsets=PackedFloat32Array([0.,.54,.74,1.])

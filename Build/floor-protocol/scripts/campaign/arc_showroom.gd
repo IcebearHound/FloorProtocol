@@ -86,12 +86,99 @@ func emergency(power: Light3D,tracks: Dictionary):
 		var factor=.84 if lamp is OmniLight3D else .74
 		lamp.light_energy=tracks[lamp] if power.visible else tracks[lamp]*factor
 
+# The car and card targets, collision, footprint, stock paint and the
+# manufacturer's long-range mesh never leave the hall. Only the 0–32 m
+# detail set can retire, upper floors first. A turn back toward the plaza
+# brings it back one model at a time, well before the 32 m swap.
+# From the middle of the new corner lot the furthest stand is less
+# than 11 m away in plan. At the east gate (71.6 m) no plinth is in
+# the 58 m display range. Only riders need the longer lead-in.
+const RECALL=69.
+const RETIRE=89.
+const RIDE_RECALL=104.
+const RIDE_RETIRE=125.
+var displays=[]
+var detailed=0
+var retry_at=0
+var reading=""
+var away_time=0.
+var last_draw=-1
+
+func index_displays():
+	if DisplayServer.get_name()=="headless": return
+	for sku in inventory:
+		if sku=="motorcycle": continue
+		var stand=c.targets["arc_car_"+sku].get_parent()
+		for child in stand.get_children():
+			if child.has_node("Distant") and not child.scene_file_path.is_empty():
+				displays.append([sku,child])
+				break
+	detailed=displays.size()
+
+func release_request():
+	if not reading.is_empty():
+		ResourceLoader.load_threaded_get(reading)
+		reading=""
+
+func _exit_tree():
+	release_request()
+
+func stream_displays(distance2: float,view2: float,delta: float):
+	if displays.is_empty() or c.game.quitting or c.game.campaign_loading.busy: return
+	var player=c.game.local_player
+	var riding=is_instance_valid(player) and c.rides.riders.has(player.peer_id)
+	var recall=RIDE_RECALL if riding else RECALL
+	var retire=RIDE_RETIRE if riding else RETIRE
+	var near=distance2<recall*recall or view2<RECALL*RECALL
+	var away=distance2>retire*retire and view2>RETIRE*RETIRE
+	away_time=away_time+delta if away else 0.
+	if last_draw==Engine.get_process_frames(): return
+	if not reading.is_empty():
+		if ResourceLoader.load_threaded_get_status(reading)==ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
+		var stock=ResourceLoader.load_threaded_get(reading)
+		reading=""
+		if away: return
+		var item=displays[detailed]
+		var old=item[1]
+		if stock is PackedScene:
+			var full=Displays.display_model(item[0],stock)
+			var stand=old.get_parent()
+			var slot=old.get_index()
+			old.free()
+			stand.add_child(full)
+			stand.move_child(full,slot)
+			item[1]=full
+			detailed+=1
+		else:
+			push_error("Could not restore display "+str(item[0]))
+			retry_at=Time.get_ticks_msec()+2000
+			return
+		last_draw=Engine.get_process_frames()
+	if near and detailed<displays.size() and Time.get_ticks_msec()>=retry_at:
+		var file=displays[detailed][1].scene_file_path
+		if ResourceLoader.load_threaded_request(file,"PackedScene")==OK:
+			reading=file
+		else:
+			push_error("Could not queue display "+file)
+			retry_at=Time.get_ticks_msec()+2000
+	elif away_time>2. and detailed>0:
+		detailed-=1
+		var car=displays[detailed][1]
+		var far=car.get_node("Distant")
+		far.visibility_range_begin_margin=0.
+		far.visibility_range_begin=0.
+		for part in car.get_children():
+			if part!=far: part.free()
+		last_draw=Engine.get_process_frames()
+
 func activate(chapter):
 	c=chapter
 	# Menu preloading can finish before the room sends its list. Refit
 	# only if necessary, reusing the panes already registered for rain.
 	var offered=c.public.get("arc_stock",inventory)
 	if offered!=inventory and not c.game.authority:
+		release_request()
+		displays.clear()
 		inventory=Catalog.installed().filter(func(sku): return sku in offered)
 		for key in c.targets.keys():
 			if key.begins_with("arc_"): c.targets.erase(key)
@@ -99,6 +186,7 @@ func activate(chapter):
 		for child in get_children(): child.free()
 		furnish(get_meta("rain_finishes")[0])
 	c.collect_targets(self)
+	if displays.is_empty(): index_displays()
 	set_physics_process(true)
 
 func _physics_process(delta):
@@ -108,8 +196,16 @@ func _physics_process(delta):
 	var within=false
 	var at_side=false
 	var next_walk=Interior.NORTH_WALK
+	var camera=get_viewport().get_camera_3d()
+	var view2=camera.global_position.distance_squared_to(global_position) if camera else INF
+	var distance2=INF
 	for p in c.game.players.values():
-		if not is_instance_valid(p) or p.global_position.distance_squared_to(global_position)>40.*40.: continue
+		if not is_instance_valid(p): continue
+		var to_hall=p.global_position.distance_squared_to(global_position)
+		# Other peers still open doors and attract the advisor, but their
+		# visits cannot allocate a showroom on this player's renderer.
+		if p==c.game.local_player: distance2=to_hall
+		if to_hall>40.*40.: continue
 		var at=to_local(p.global_position)
 		if p==c.game.local_player and at.y>-.33:
 			if absf(at.x)<10.78 and absf(at.z)<Pavilion.FRONT:
@@ -123,6 +219,7 @@ func _physics_process(delta):
 		if distance<d2:
 			d2=distance
 			nearest=at
+	if distance2!=INF or view2!=INF: stream_displays(distance2,view2,delta)
 	if approach!=next_walk:
 		approach=next_walk
 		get_node(Catalog.DESK).set_meta("approach",approach)
