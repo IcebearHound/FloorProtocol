@@ -63,6 +63,8 @@ blender --background --factory-startup -t 3 --python-exit-code 1 --python "$src/
 
 工位另用两张 ImageGen 原画。`rounds.py` 按 `keybed.png` 原图的分缝为每台键盘切出 73 个独立键帽。`clinic_forms.png` 上方是检验报告，左下是采血登记，右下是西药处方。改图时保持分区和朝向，改台面或换人时一并核对 `clinic_desk_work.gd` 的指腹落点。工作副本没有交互或交易逻辑。
 
+01/02 后台由 `rounds.py` 调用 `intake.py` 制作。机座和打印机保留在 Reception；挂号夹、票联、纸卷、走线和磨亮的包边合为 IntakeFiles，印面复用 `effects.png` 的门诊病历、交班记录和牛皮纸。三处壁挂件分别贴齐 x=−8.25、z=2.02、x=−5.40 m；后柜上的瓶盘、章和立夹仍属 TriageBench。改尺寸时同步核对 `clinic_gallery.gd` 的 `office_contacts`，用三层复拍的 `at-hospital_reception`、`near-hospital_billing`、`green-end` 和 `02-paused` 对看，避免挂件越过员工通道或卷闸挡手。
+
 `rounds.py` 调用 `gallery.py`，将门厅吊顶、药柜收边和 205 洗手耗材、后柜分为两批。03 使用 `windows.png` 第三行，装回原吊框。`clinic_gallery.gd` 只从门厅印刷面中撤下旧药房牌，保留同批收货处；改 `Art_signs_lobby` 时需同步核对两个面的坐标。旧街区若已预装日用品，首次绑定窗口时补装这两批并更新药房，不重新布置座椅和接待台。
 
 ### 03 发药托盘

@@ -49,6 +49,9 @@ static func contacts(bench: Node3D):
 	marks.footprint(Vector3(0,0,.181),Vector3(.685,.024,.379))
 	marks.footprint(Vector3(-.809,0,.155),Vector3(.613,.024,.117))
 	marks.footprint(Vector3(-.788,0,.304),Vector3(.344,.025,.216),Ground.Moving.PARCEL,-.056)
+	project(bench,marks,"StoneContact",Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(10.009,1.048,7.15)))
+
+static func project(parent: Node3D,marks: Ground,key: String,pose: Transform3D):
 	var batch=MultiMesh.new()
 	batch.transform_format=MultiMesh.TRANSFORM_3D
 	batch.use_custom_data=true
@@ -62,14 +65,49 @@ static func contacts(bench: Node3D):
 	shade.set_shader_parameter("fitted_base",true)
 	shade.render_priority=preload("res://scripts/render_quality.gd").STREET_AIR_PRIORITY-2
 	var receiver=MultiMeshInstance3D.new()
-	receiver.name="StoneContact"
+	receiver.name=key
 	receiver.multimesh=batch
-	receiver.transform=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(10.009,1.048,7.15))
+	receiver.transform=pose
 	receiver.visibility_range_end=6.
-	Ground.fit(bench,receiver,shade,1)
+	Ground.fit(parent,receiver,shade,1)
+
+static func office_contacts(files: Node3D):
+	var marks=Ground.new()
+	# Shallow volumes on the substrate only. The two moving arms, forms
+	# and the rolled shutter are above these planes, not receivers.
+	for x in [-7.44,-6.44]:
+		marks.round_base(Vector3(x,0,5.025),.229)
+		marks.footprint(Vector3(x,0,5.478),Vector3(.594,.046,.374))
+		marks.footprint(Vector3(x+.355,1.048,5.552),Vector3(.314,.021,.221),Ground.Moving.PARCEL,.533)
+		marks.footprint(Vector3(x+.036,1.048,5.434),Vector3(.428,.017,.179))
+		marks.footprint(Vector3(x,1.091,5.824),Vector3(.645,.019,.225))
+	marks.round_base(Vector3(-7.104,1.091,5.818),.049,.02)
+	marks.round_base(Vector3(-6.799,1.091,5.841),.046,.02)
+	marks.footprint(Vector3(-6.579,1.116,5.817),Vector3(.253,.017,.157))
+	marks.footprint(Vector3(-6.066,1.091,5.842),Vector3(.209,.021,.12))
+	marks.round_base(Vector3(-7,0,3.76),.187)
+	marks.footprint(Vector3(-7,0,2.544),Vector3(2.84,.082,1.31))
+	# Existing TriageBench tray, files, stamp and clipboard on the credenza.
+	marks.footprint(Vector3(-7.722,1.048,2.234),Vector3(.746,.023,.435))
+	marks.footprint(Vector3(-6.228,1.048,2.25),Vector3(.614,.023,.399))
+	marks.round_base(Vector3(-6.52,1.048,2.818),.056,.019)
+	marks.footprint(Vector3(-6.223,1.048,2.786),Vector3(.311,.019,.437),Ground.Moving.PARCEL,.23)
+	# Rotate the local receiving plane to match each plaster return.
+	var back=Basis(Vector3.RIGHT,PI*.5)
+	var side=Basis(Vector3.BACK,PI*.5)
+	for row in [
+		[back,Vector3(-6.963,1.614,2.02),Vector3(2.38,.04,.681)],
+		[back,Vector3(-7.303,2.184,2.02),Vector3(1.15,.033,.484)],
+		[back,Vector3(-6.106,2.184,2.02),Vector3(1.15,.033,.484)],
+		[side,Vector3(-8.25,1.49,4.275),Vector3(.74,.034,1.16)],
+		[side,Vector3(-5.4,1.584,4.666),Vector3(.564,.034,.768)]
+	]:
+		marks.poses.append(Transform3D(row[0].scaled_local(row[2]),row[1]))
+		marks.shapes.append(Ground.Moving.PARCEL)
+	project(files,marks,"OfficeContact",Transform3D.IDENTITY)
 
 static func install(map: Node3D,lobby: Node3D,labs: Node3D,meshes: Dictionary={}) -> bool:
-	if lobby.has_node("RxIssue"): return false
+	if lobby.has_node("RxIssue") and lobby.has_node("IntakeFiles"): return false
 	# Older finished streets already have CalendarPocket and skip the
 	# furnishing pass. Patch only this pair of rooms, never reseat staff.
 	if meshes.is_empty():
@@ -77,10 +115,18 @@ static func install(map: Node3D,lobby: Node3D,labs: Node3D,meshes: Dictionary={}
 		for item in stock.find_children("*","MeshInstance3D",true,false):
 			meshes[str(item.name).trim_prefix("LS_")]=item.mesh
 		stock.free()
+	var refits=map.get_meta("thermal_refits",[])
+	if not lobby.has_node("IntakeFiles"):
+		var desk=lobby.get_node("Reception") as MeshInstance3D
+		desk.mesh=meshes["Reception"]
+		var files=trim(lobby,"IntakeFiles",meshes["IntakeFiles"],desk.material_override,9.)
+		office_contacts(files)
+		refits.append(files)
+		map.set_meta("thermal_refits",refits)
+	if lobby.has_node("RxIssue"): return true
 	var ink=lobby.get_node(INK) as MeshInstance3D
 	var rx=lobby.get_node("Dispensary") as MeshInstance3D
 	keep_receiving(ink)
-	var refits=map.get_meta("thermal_refits",[])
 	var shell=lobby.get_node("outpatient_Body")
 	# The former insert (156 triangles) was inseparable from this batch
 	# in old prepared neighbourhoods. Use the updated shared resource,

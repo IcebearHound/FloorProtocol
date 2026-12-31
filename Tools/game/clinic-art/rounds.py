@@ -127,25 +127,29 @@ def bottle():
                        (.104,.116,0),(.068,.122,0)],.013,7,smooth=2)
 
 
-def terminal():
+def terminal(intake=False):
     # A shallow 4:3 LCD. The staff side gets the register, the public
     # side sees the moulded back, fan slots, swivel and cable grommet.
     slab((0,.012,0),(.226,.024,.161),SEAM)
     box(ALLOY,ZINC,(0,.097,.033),(.062,.159,.038))
-    press(PAINT,'353f44',(0,.219,0),(.348,.263,.051),.013,.006)
-    press(PAINT,'253137',(0,.222,.032),(.269,.189,.031),.012,.004)
+    press(PAINT,'52606c' if intake else '353f44',(0,.219,0),(.348,.263,.051),.013,.006)
+    press(PAINT,'394652' if intake else '253137',(0,.222,.032),(.269,.189,.031),.012,.004)
     for j in range(9):
         box(PAINT,'131e20',((j-4)*.024,.285,.049),(.012,.04,.004))
     box(ALLOY,ZINC,(0,.189,.05),(.089,.104,.011))
     with at((0,.221,-.026),(0,pi,0)):
         panel(GLAZE,WHITE,O,(.316,.231),desk_uv(5))
-    cable(PAINT,SEAM,[(.072,.142,.046),(.066,.058,.096),(.098,.01,.083),
-                      (.141,.004,.052),(.173,.003,-.073)],.004,6,smooth=2)
+    if not intake:
+        cable(PAINT,SEAM,[(.072,.142,.046),(.066,.058,.096),(.098,.01,.083),
+                          (.141,.004,.052),(.173,.003,-.073)],.004,6,smooth=2)
 
 
 def stool(top=.91):
     # The empty rear stool stays extended. Set the two occupied gas
     # lifts to the undersides of their actual seated uniform meshes.
+    # The rubber skirt meets the tile and the underside of the steel disc.
+    # No end caps: neither surface needs a second co-planar face.
+    rod(PAINT,'222933',O,(0,.026,0),.228,16)
     disc((0,.026,0),.242,.032,SEAM,PAINT,16)
     disc((0,.058,0),.048,top-.153)
     foot=.398*top/.91
@@ -199,6 +203,7 @@ def input_tray(padded):
 
 
 def registration():
+    from intake import printer, terminal_frame
     # The beam and numbered enamel share a single height. Only the slim
     # divider descends between the two clerks, all the way to the sill.
     box(ALLOY,ZINC,(-6.94,1.594,5.857),(.037,1.006,.115))
@@ -218,11 +223,11 @@ def registration():
         with at((x,0,5.025)):
             stool((.734,.6055)[i])
             footboard((.2415,.184)[i])
-        with at((x+.355,1.048,5.552),(0,.533,0)): terminal()
+        with terminal_frame(x): terminal(True)
         with at((x+.036,1.048,5.434),(0,pi,0)): input_tray(i==1)
         slab((x,1.102,5.824),(.536,.022,.165),JADE if i==0 else BLUE)
         slab((x,1.113,5.823),(.487,.006,.141),ZINC,ALLOY)
-    with at((-7.512,1.118,5.828),(0,.041,0)):
+    with at((-7.512,1.1165,5.828),(0,.041,0)):
         booklet(RECORD,.122,.158,.005)
     with at((-7.104,1.091,5.818)): tin()
     with at((-6.72,1.048,5.498),(0,pi-.065,0)): ledger()
@@ -234,18 +239,14 @@ def registration():
             press(ALLOY,ZINC,O,(.152,.152,.011),.01,.002)
             panel(GLAZE,WHITE,(0,0,.006),(.142,.142),desk_uv(4))
     # Two way counter microphone and coiled lead. No glowing dummy controls.
-    disc((-6.799,1.093,5.841),.046,.018,SEAM,PAINT)
+    disc((-6.799,1.091,5.841),.046,.018,SEAM,PAINT)
     cable(ALLOY,ZINC,[(-6.799,1.102,5.841),(-6.799,1.236,5.844),(-6.781,1.28,5.881)],.006)
     ball(PAINT,SEAM,(-6.781,1.28,5.882),(.018,.019,.029),9,5)
     # Receipting machine, red tear blade and a curled strip of thermal paper.
-    with at((-6.579,1.116,5.817)):
-        press(PAINT,SHELL,(0,.053,0),(.193,.105,.122),.012,.006)
-        box(PAINT,SEAM,(0,.106,0),(.131,.006,.023))
-        box(GLAZE,WINE,(0,.11,.014),(.134,.008,.003))
-        grid(PAINT,WHITE,(2,8),lambda u,v:((u-.5)*.104,.11+.063*sin(pi*v),.12*v),reverse=True)
+    with at((-6.579,1.116,5.817)): printer()
     # Files, stamp, clipboard and medicines occupy this rear counter.
     with at((-7,0,3.76),(0,pi,0),.815): stool()
-    box(PAINT,'6988a3',(-7,.504,2.544),(2.349,.992,.969))
+    box(PAINT,'6988a3',(-7,.5,2.544),(2.349,1.,.969))
     slab((-7,1.018,2.545),(2.42,.06,1.03),'dfd6c1')
     for j in range(5):
         x=-7.93+j*.466
@@ -593,6 +594,7 @@ def laundry():
 
 def bake():
     from gallery import concourse, collection
+    from intake import office
     from pharmacy import bench, issue
     mill.FOLDER=OUT
     sizes={'keybed.png':1280,'clinic_forms.png':768,'pharmacy_parcels.png':768}
@@ -616,7 +618,7 @@ def bake():
         ('Bedroom',bedroom), ('Living',living), ('Mail',mail), ('Diner',diner),
         ('Grocer',grocer), ('Laundry',laundry),
         ('PublicGallery',concourse), ('SampleReturn',collection),
-        ('RxBench',bench), ('RxIssue',issue)]:
+        ('RxBench',bench), ('RxIssue',issue), ('IntakeFiles',office)]:
         stock.reset('rounds/'+key)
         draw()
         # All finishes of a batch share UV and colour channels. Weld only
