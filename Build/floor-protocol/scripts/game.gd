@@ -23,7 +23,8 @@ const VERSION = "0.24.0"
 # All peers need the snack keys, bite models and shared boost rules.
 # HY-07 uses a sorted physical door register, stacked flights and a three-stop F1.
 # The 07 relief contact, personal wristbands and B4 shears need matching peers.
-const NETWORK_PROTOCOL = 138
+# Protocol 139: the residential pose includes whether the field of view is covered.
+const NETWORK_PROTOCOL = 139
 const Sliding=preload("res://scripts/sliding_door.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
@@ -1495,7 +1496,8 @@ func _walk_frame(round_seed: int,epoch: int,sequence: int,keys: PackedInt32Array
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func _input_packet(packet: Dictionary):
-	if not authority: return
+	# A late facility packet can't supply the next street's aim or busy bit.
+	if not authority or (is_instance_valid(campaign) and campaign.active): return
 	_accept_input(multiplayer.get_remote_sender_id(),packet)
 
 func _accept_input(id: int,packet: Dictionary):

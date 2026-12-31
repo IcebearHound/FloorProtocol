@@ -90,7 +90,7 @@ func boundary_recovery(g) -> bool:
 	if not await wait_for(func():return g.trail_revision==revision+1 and g.position.distance_to(anchor)<1.55,"guest receives the same boundary recovery",8.):return false
 	var landed=g.position
 	if not host:
-		c._pose.rpc_id(1,c.session_clock_epoch,revision,before,g.yaw,g.pitch,g.flashlight,g.crouching,PackedVector3Array(),Engine.get_physics_frames())
+		c._pose.rpc_id(1,c.session_clock_epoch,revision,before,g.yaw,g.pitch,g.flashlight,g.crouching,PackedVector3Array(),Engine.get_physics_frames(),false)
 	await step(40)
 	if not check(g.position.distance_to(anchor)>.54 and absf(g.position.y-anchor.y)<.2 and c.residential_space.clear_position(c,g.position),"second arrival is beside the host on the same landing"):return false
 	if not check(g.trail_revision==revision+1 and g.position.distance_to(landed)<.08 and game.players[1].position.distance_to(anchor)<.08,"late pre-fall pose causes neither rollback nor a second correction"):return false

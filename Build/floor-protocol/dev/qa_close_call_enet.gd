@@ -177,7 +177,7 @@ func run():
 	struck.apply_mouse_look(Vector2(140,70))
 	check(sample==Vector2(struck.yaw,struck.pitch),"cannot accumulate an unseen turn")
 	var original=owner.position
-	guest._pose.rpc_id(1,guest.session_clock_epoch,struck.trail_revision,original+Vector3.RIGHT*.13,.55,.23,true,false,PackedVector3Array(),9912)
+	guest._pose.rpc_id(1,guest.session_clock_epoch,struck.trail_revision,original+Vector3.RIGHT*.13,.55,.23,true,false,PackedVector3Array(),9912,false)
 	await sync()
 	check(owner.position==original and owner.yaw!=.55,"locked guest motion is rejected by authority")
 	check(not host.vitals.damage(owner,25,"visitor") and owner.health==75,"second attacker cannot chain the contact")

@@ -30,6 +30,19 @@ func prepare(key: String):
 		player.flashlight=false
 	host.public=host.model.public_view()
 
+func send_view(covered: bool,why: String):
+	# Exercise the real guest pose channel, not a host-side busy override.
+	var actor=guest.game.local_player
+	actor.position=walker.position; actor.yaw=walker.yaw; actor.pitch=walker.pitch
+	await physics_frame
+	var before=walker.remote_walk.tick
+	guest.send_pose(actor)
+	for i in 120:
+		await process_frame
+		if walker.remote_walk.tick>before: break
+	host.refresh_field_focus()
+	check(walker.remote_walk.tick>before and walker.focus_blocked==covered,why)
+
 func extension():
 	prepare("D1-04")
 	f.done.incoming=true
@@ -46,12 +59,31 @@ func extension():
 	local_body.position=host.ORIGIN+Vector3(-.5,0,-2.5)
 	local_body.yaw=PI
 	walker.yaw=PI
+	var floor_body=StaticBody3D.new()
+	floor_body.process_mode=Node.PROCESS_MODE_ALWAYS
+	host.map.add_child(floor_body)
+	floor_body.global_position=walker.position+Vector3.DOWN*.1
+	var slab=CollisionShape3D.new()
+	slab.shape=BoxShape3D.new()
+	slab.shape.size=Vector3(3.,.2,3.)
+	floor_body.add_child(slab)
+	await physics_frame
 	host.game.ui_block=true
-	walker.focus_blocked=true
+	guest.game.ui_block=true
+	await send_view(true,"guest phone covers the last accepted direction")
 	advance(16)
-	check(w.air.other.snapshot().is_empty(),"a phone and a stale remote pose cannot start the extension")
+	check(w.air.other.snapshot().is_empty(),"two open phones cannot start the extension")
+	guest.game.ui_block=false
+	guest.game.local_player.inventory.bag_open=true
+	await send_view(true,"the guest's private bag also blocks the shared sighting")
+	guest.game.local_player.inventory.bag_open=false
+	await send_view(false,"closing the bag returns the guest's focus")
+	walker.trail_accepted_at=Time.get_ticks_msec()*.001-.6
+	host.refresh_field_focus()
+	advance(16)
+	check(walker.focus_blocked and w.air.other.snapshot().is_empty(),"silence expires the sightline without turning the guest")
 	host.game.ui_block=false
-	walker.focus_blocked=false
+	await send_view(false,"a fresh accepted view rejoins the observation")
 	advance(17)
 	var stage=w.air.other.stage
 	if not check(is_instance_valid(stage) and stage.witnesses==2,"two pairs of eyes on the same leaf"): return
@@ -59,12 +91,19 @@ func extension():
 	walker.yaw=0.
 	advance(13)
 	check(stage.witnesses==0 and stage.away==0.,"lost focus is not the last witness turning away")
-	walker.focus_blocked=true
+	guest.game.engaged=false
+	await send_view(true,"unfocused client reports a covered view")
+	var radio=preload("res://scripts/campaign/five_day_refuge_radio.gd").new()
+	radio.c=host
+	check(not radio.standby_caption_available(1) and not radio.standby_caption_available(remote),"neither unfocused window can read the standby caption")
 	advance(12)
 	check(stage.away==0.,"two covered players cannot advance the door")
 	host.game.engaged=true
-	walker.focus_blocked=false
+	guest.game.engaged=true
 	walker.yaw=PI
+	await send_view(false,"both windows regain gameplay without a false turn")
+	check(radio.standby_caption_available(1) and radio.standby_caption_available(remote),"the caption is readable again on both peers")
+	floor_body.queue_free()
 	advance(1)
 	check(stage.shared.depth==0,"returning focus does not cause a jump")
 	for p in [walker,local_body]:

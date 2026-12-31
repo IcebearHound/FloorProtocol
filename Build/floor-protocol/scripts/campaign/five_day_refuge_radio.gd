@@ -132,8 +132,8 @@ func standby_caption_available(id: int) -> bool:
 	# This standby line is shown in the world, not carried on the spatial
 	# audio stream. An unrelated open page cannot attest it by proximity.
 	var player=c.game.players.get(id)
-	if not is_instance_valid(player): return false
-	return not c.game.ui_block and not c.panel.visible if player.local else not player.focus_blocked
+	if not is_instance_valid(player) or player.focus_blocked: return false
+	return not player.local or (not c.game.ui_block and not c.panel.visible)
 
 func receipt(id: int) -> Dictionary:
 	var token=str(c.member_tokens.get(id,"")); var s=state()

@@ -329,6 +329,7 @@ func _boot(view: Dictionary):
 	for p in game.players.values():
 		if p.local: p.advert.reset(p,Adverts.receipts(self,p.peer_id) if game.authority else {})
 		p.trail_revision=0; p.trail_accepted_at=-1.; p.trail_rejected_at=-1.
+		p.focus_blocked=not p.local
 		p.motion_guard.travel_credit=0.
 		p.remote_walk.reset()
 		p.campaign_pose_history.clear()
@@ -3454,6 +3455,7 @@ func present_interaction(data: Dictionary,receipt: Dictionary,outcome: String):
 func tick(delta: float):
 	var trace=load("res://scripts/campaign/loading_trace.gd").new("first_tick") if loading_trace_ticks>0 else null
 	loading_trace_ticks=maxi(0,loading_trace_ticks-1)
+	if active and game.authority: refresh_field_focus()
 	if active: civic_view.update(self)
 	if not active: return
 	# No live hands remain. Keep the rescue clock and poses in sync, but do
@@ -3837,9 +3839,23 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 	elif old_stage!=public.stage or old_day!=int(public.day): close_panel()
 	elif changed and panel.visible and not get_viewport().gui_is_dragging() and modal_key not in ["handbook","pause"]: open_panel(modal_key)
 
+# Residential play returns before the facility input loop. Carry the same
+# covered-view state with the pose instead of counting a parked view as eyes.
+func field_covered(p) -> bool:
+	return game.ui_block or game.hud.rules_visible or p.inventory.bag_open or p.monitor or not game.pointer.gameplay() \
+		or (is_instance_valid(panel) and panel.visible) or not actions.talking.is_empty()
+
+func refresh_field_focus():
+	var now=Time.get_ticks_msec()*.001
+	for id in game.players:
+		var p=game.players[id]
+		if p.local: p.focus_blocked=field_covered(p)
+		elif not ready_peers.has(id) or p.trail_accepted_at<0. or now-p.trail_accepted_at>.5:
+			p.focus_blocked=true
+
 func send_pose(p):
 	if p.lost or not p.wind_lift.is_empty() or p.rail_phase!="" or rides.riders.has(p.peer_id): return
-	_pose.rpc_id(1,session_clock_epoch,p.trail_revision,p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.campaign_pose_history,Engine.get_physics_frames())
+	_pose.rpc_id(1,session_clock_epoch,p.trail_revision,p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.campaign_pose_history,Engine.get_physics_frames(),field_covered(p))
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func _drone_command(epoch: int,motion: Vector3,pan: Vector2,boost: bool):
@@ -3866,7 +3882,7 @@ func _ride_command(epoch: int,generation: int,move: Vector2,sprint: bool,brake: 
 
 # Keep the same channel for successive trails, separate from actions and voice.
 @rpc("any_peer","call_remote","unreliable_ordered",1)
-func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashlight: bool,crouch: bool,history: PackedVector3Array,frame: int):
+func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashlight: bool,crouch: bool,history: PackedVector3Array,frame: int,covered: bool):
 	if game.quitting or not game.authority or not active or paused or failure: return
 	var id=multiplayer.get_remote_sender_id()
 	if epoch!=session_clock_epoch or not ready_peers.has(id) or not game.players.has(id): return
@@ -3874,16 +3890,19 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 	if p.restrained() or p.rail_phase!="": return
 	if revision!=p.trail_revision or not pos.is_finite() or not is_finite(yaw) or not is_finite(pitch): return
 	var now=Time.get_ticks_msec()/1000.0
+	# Losing focus can stop a sighting immediately. Only an accepted view
+	# can restore it; a rejected jump or stale correction cannot.
+	if covered: p.focus_blocked=true
 	if p.perch.active():
 		crouch=false
 		if p.perch.rider:
-			p.trail_accepted_at=now
+			p.trail_accepted_at=now; p.focus_blocked=covered
 			p.yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4)
 			return
 	if EastSignal.running(model.data.get("five_day",{})) or slap.stunned(self,id) or (_five_day!=null and (five_day.alley.locked(model.data,id) or five_day.refuge.breach.fixed(id) or five_day.medical_care.rest.fixed(model.data.get("five_day",{}),id))):
 		# Keep receiving heartbeats without banking travel time or steering
 		# the struck body from a packet already in flight at contact.
-		p.trail_accepted_at=now
+		p.trail_accepted_at=now; p.focus_blocked=true
 		p.motion_guard.travel_credit=0.
 		p.velocity=Vector3.ZERO
 		p.remote_walk.push(frame,p.position,revision)
@@ -3897,7 +3916,8 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 		return
 	if p.downed or wardrobe.hidden(p) or p.traversing or life_view.sleeping or not furniture.session(p.peer_id).is_empty() or fence_vault.pose(p): return
 	if p.lift_riding:
-		if elevator.accept_motion(p,pos,dt): p.trail_accepted_at=now
+		if elevator.accept_motion(p,pos,dt):
+			p.trail_accepted_at=now; p.focus_blocked=covered
 		p.yaw=yaw; p.target_yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4); p.flashlight=flashlight; return
 	var speed=(3.1 if Household.carrying(public,id) else 5.6)*Progression.speed(model.data)
 	speed*=p.dev_speed
@@ -3920,7 +3940,7 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 			if not held: p.velocity=Vector3.ZERO
 			_correct_trail.rpc_id(id,epoch,p.trail_revision,accepted_start)
 		return
-	p.trail_rejected_at=-1.; p.trail_accepted_at=now
+	p.trail_rejected_at=-1.; p.trail_accepted_at=now; p.focus_blocked=covered
 	if not held:
 		p.velocity=(pos-p.position)/dt
 		p.position=pos
