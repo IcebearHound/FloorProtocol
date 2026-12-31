@@ -44,6 +44,67 @@ static func field_stock(data: Dictionary,item: String,include_freight: bool=true
 			if owner not in online and ledger.airlift[owner].get("load","")==item: count-=1
 	return maxi(0,count)
 
+# During collection, only the actual kits issued at the desk (or taken
+# back out of the case) are team property. Never claim a private stack
+# from a pre-receipt save: the counter can still sell the shortfall.
+const REPAIR_NIGHTS=["D4-02","D4-03","D4-04"]
+static func record_parts(data: Dictionary,owner: String,delta: int):
+	if data.get("five_day",{}).get("event","") not in REPAIR_NIGHTS or owner.length()!=64 or delta==0: return
+	var ledger=data.get("physical_items",{})
+	if not ledger.get("bags",{}).has(owner): return
+	var book=ledger.get("repair_issues",{})
+	var amount=clampi(int(book.get(owner,0))+delta,0,6)
+	if amount>0: book[owner]=amount
+	else: book.erase(owner)
+	if book.is_empty(): ledger.erase("repair_issues")
+	else: ledger.repair_issues=book
+
+static func _parts_with(ledger: Dictionary,owner: String) -> int:
+	var count=int(ledger.bags[owner].get("parts",0))
+	if ledger.get("airlift",{}).get(owner,{}).get("load","")=="parts": count+=1
+	return count
+
+static func _repair_credit(data: Dictionary,owner: String) -> int:
+	var ledger=data.physical_items
+	var issued=int(ledger.get("repair_issues",{}).get(owner,0))
+	if data.five_day.event=="D4-02": return issued
+	# Older sealed saves have no receipts. Only a gain since this watch's
+	# checkpoint can be a withdrawal. A damaged checkpoint is not evidence.
+	var start=data.get("checkpoint")
+	if not start is Dictionary or not start.get("five_day") is Dictionary or start.five_day.get("event")!=data.five_day.event: return issued
+	var prior=start.five_day
+	for key in ["world","reserve","goods","parts"]:
+		if not prior is Dictionary: return issued
+		prior=prior.get(key)
+	if not (prior is int or prior is float) or not is_finite(prior) or prior<1 or prior>96 or floor(prior)!=prior: return issued
+	var removed=int(prior)-int(data.five_day.world.reserve.goods.parts)
+	if removed<=issued: return issued
+	var old=start.get("physical_items")
+	if not old is Dictionary or not old.get("bags") is Dictionary or not old.bags.get(owner) is Dictionary: return issued
+	var before=old.bags[owner].get("parts",0)
+	if not (before is int or before is float) or not is_finite(before) or before<0 or before>10000 or floor(before)!=before: return issued
+	var air=old.get("airlift",{})
+	if not air is Dictionary or not air.get(owner,{}) is Dictionary: return issued
+	return maxi(issued,mini(removed,_parts_with(ledger,owner)-_parts_with(old,owner)))
+
+static func _repair_shortfall(data: Dictionary) -> int:
+	var f=data.five_day
+	if f.event not in REPAIR_NIGHTS: return 0
+	var world=f.get("world",{})
+	var needed=6
+	if f.event=="D4-02":
+		if not data.physical_items.has("repair_issues"): return 0
+	else:
+		# Six real kits were sealed before watch. Keep two for the final
+		# cache and only the repairs that have not already spent a kit.
+		if not world.get("reserve",{}).get("goods",{}).has("parts"): return 0
+		needed=2
+		for key in ["shutter","inner"]:
+			if not world.get("recovery",{}).get(key,false) and not f.get("done",{}).has("repair_"+key): needed+=1
+		for key in ["back","side"]:
+			if preload("res://scripts/campaign/five_day_workflow.gd").patch_needed(data,key): needed+=1
+	return maxi(0,needed-int(world.get("reserve",{}).get("goods",{}).get("parts",0))-field_stock(data,"parts"))
+
 # The first parcel and separately bought cameras share a stack. Only
 # reclaim the shortfall for the two unfinished mounts, never a spare.
 static func _parcel_shortfall(data: Dictionary,online: Array) -> int:
@@ -84,22 +145,32 @@ static func reclaim_story_items(c,returned=null) -> bool:
 	var loan=day.event=="D4-02" and day.get("done",{}).has("order")
 	var shortfall=_parcel_shortfall(data,online)
 	var custody=STORY_CUSTODY+["camera"] if loan or shortfall>0 else STORY_CUSTODY
+	var repairs=_repair_shortfall(data)
 	for owner in bags:
 		if owner in online: continue
 		var source=bags[owner]
+		var limit=mini(repairs,_repair_credit(data,owner)) if repairs>0 else 0
+		var recover=custody+["parts"] if limit>0 else custody
 		# A departed pilot keeps the airframe, not the team's only part.
 		# Move it into the same return path as the contents of their bag.
 		var craft=data.physical_items.get("airlift",{}).get(owner,{})
 		var payload=craft.get("load","")
-		if payload in custody and (payload!="camera" or loan or shortfall>int(source.get("camera",0))):
+		var unpack=payload in recover
+		if payload=="camera" and not loan: unpack=shortfall>int(source.get("camera",0))
+		if payload=="parts": unpack=limit>int(source.get("parts",0))
+		if unpack:
 			source[payload]=int(source.get(payload,0))+1
 			if data.supplies.has(payload): data.supplies[payload]+=1
 			craft.load=""
-		for item in custody:
+		for item in recover:
 			var count=int(source.get(item,0))
 			if item=="camera" and not loan:
 				count=mini(count,shortfall)
 				shortfall-=count
+			if item=="parts":
+				count=mini(count,limit)
+				repairs-=count
+				record_parts(data,owner,-count)
 			if count<=0: continue
 			destination[item]=int(destination.get(item,0))+count
 			if count<int(source[item]):
@@ -354,6 +425,13 @@ static func reconcile(c,actor: int=0):
 			var remaining=-delta
 			for owner in [token]+ledger.bags.keys().filter(func(x): return x!=token):
 				var items=ledger.bags[owner]; var take=mini(remaining,int(items.get(key,0))); items[key]=int(items.get(key,0))-take; remaining-=take
+	if ledger.has("repair_issues"):
+		if data.get("five_day",{}).get("event","") not in REPAIR_NIGHTS: ledger.erase("repair_issues")
+		else:
+			for owner in ledger.repair_issues.keys():
+				var carried=_parts_with(ledger,owner)
+				var issued=int(ledger.repair_issues[owner])
+				if carried<issued: record_parts(data,owner,carried-issued)
 	if data.supplies.has("drone") or ledger.has("airlift") or ledger.has("hangars"): AirPower.reconcile(ledger)
 	issue_flashlights(data,ledger)
 	release_spent(c,ledger)
@@ -610,6 +688,9 @@ static func transfer(c,id: int,to: int,key: String) -> bool:
 				var unit=AirPower.take(ledger,c.member_tokens[id])
 				if unit.is_empty(): return false
 				AirPower.stow(ledger,c.member_tokens[to],unit)
+			if key=="parts" and int(c.model.data.physical_items.get("repair_issues",{}).get(c.member_tokens[id],0))>0:
+				record_parts(c.model.data,c.member_tokens[id],-1)
+				record_parts(c.model.data,c.member_tokens[to],1)
 			from[key]-=1
 		if not moved_bank: destination[key]=int(destination.get(key,0))+1
 	# Receiving never equips automatically. Old held-work ownership is released.
@@ -836,4 +917,9 @@ static func valid(data: Dictionary) -> bool:
 			if not key is String or not (amount is int or amount is float) or not is_finite(float(amount)) or amount!=floor(amount) or amount<0 or amount>10000: return false
 	for id in ledger.members:
 		if not id is String or not id.is_valid_int() or not ledger.members[id] is String or not ledger.bags.has(ledger.members[id]): return false
+	var book=ledger.get("repair_issues",{})
+	if not book is Dictionary: return false
+	for owner in book:
+		var n=book[owner]
+		if not ledger.bags.has(owner) or not (n is int or n is float) or not is_finite(n) or n!=floor(n) or n<1 or n>6: return false
 	return preload("res://scripts/campaign/fleet_load.gd").valid(data) and preload("res://scripts/campaign/drone_link.gd").valid(ledger)

@@ -255,7 +255,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	var optics=surveillance.guard(task)
 	return optics if not optics.is_empty() else robot.guard(task)
 
-func effect(event: String,task: String,_who: Dictionary):
+func effect(event: String,task: String,who: Dictionary):
 	if event=="D5-04" and task=="gather":
 		c.model.data.flags["five_bath_locked"]=true
 		var brace=w.underground.brace.state()
@@ -273,7 +273,10 @@ func effect(event: String,task: String,_who: Dictionary):
 		boarding.grant()
 		Rules.Run.issue_cells(c.model.data)
 		if not s.get("repair_granted",false):
-			c.model.data.supplies.parts=int(c.model.data.supplies.get("parts",0))+maxi(0,6-reserve.total(c.model.data,"parts")); s["repair_granted"]=true
+			var issued=maxi(0,6-reserve.total(c.model.data,"parts"))
+			c.model.data.supplies.parts=int(c.model.data.supplies.get("parts",0))+issued
+			reserve.Physical.record_parts(c.model.data,c.member_tokens.get(int(who.get("id",0)),""),issued)
+			s["repair_granted"]=true
 		s.stock_received=true; c.model.data.spiderbot.owned=true
 		# Count live required sites and available stock at handoff, including a
 		# teammate arriving after reservation. Existing devices are never erased.

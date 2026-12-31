@@ -156,12 +156,15 @@ func request(id: int,value: String):
 		if amount()>=CAPACITY: c.send_message(id,"储备柜已满。先取出一些物资。"); return
 		hand=key
 		if not guided: count=int(Physical.owned(data,id).get(key,0))
+		var before=int(s.goods.get(key,0))
 		transfer(key,true,count)
+		if key=="parts": Physical.record_parts(data,c.member_tokens[id],before-int(s.goods[key]))
 	elif value.begins_with("take:"):
 		if key not in GOODS or int(s.goods.get(key,0))<=0: c.send_message(id,"柜里已经没有这件物品了。"); return
 		if int(s.goods[key])<=earmarked(data.five_day,key):
 			c.send_message(id,"最后一组维修材料留给活地板锁销，插销时会用上。"); return
 		transfer(key,false)
+		if key=="parts": Physical.record_parts(data,c.member_tokens[id],1)
 	elif value.begins_with("gear_take:"):
 		if key not in gear_names() or not s.gear.get(key,false): return
 		if key=="well_tools":

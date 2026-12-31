@@ -187,6 +187,7 @@ func public_view() -> Dictionary:
 		if receipt.is_empty(): view.erase("facility_closeout")
 		else: view.facility_closeout=receipt
 	if view.has("cargo"): view.cargo.erase("token")
+	view.get("physical_items",{}).erase("repair_issues")
 	view.get("five_day",{}).get("world",{}).get("cargo",{}).erase("token")
 	view.get("five_day",{}).get("world",{}).get("rain",{}).erase("token")
 	view.get("five_day",{}).get("world",{}).get("lure",{}).erase("pilot_token")

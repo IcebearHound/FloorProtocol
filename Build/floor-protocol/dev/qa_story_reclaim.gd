@@ -31,6 +31,7 @@ func sample():
 
 func _initialize():
 	parcel_cameras()
+	repair_kits()
 	fuel_pack()
 	var c=sample()
 	var data=c.model.data
@@ -179,6 +180,58 @@ func parcel_cameras():
 	air.member_tokens.erase(7)
 	check(Physical.reclaim_story_items(air) and ledger.airlift[guest].load=="" and data.supplies.camera==1 and ledger.bags[host].camera==1,"absent pilot returns one needed lens without the airframe")
 	check(not Physical.reclaim_story_items(air) and Physical.valid(data),"camera return is stable and serializable")
+
+func repair_kits():
+	var c=sample()
+	var data=c.model.data; var f=data.five_day; var ledger=data.physical_items
+	data.day=4; f.event="D4-02"; f.done={"pickup":true,"route":true}
+	f.world.reserve={"goods":{"parts":1}}
+	ledger.bags[host].parts=1; ledger.bags[guest].parts=4; ledger.bags[other].parts=2
+	data.supplies.parts=7
+	data.members[guest]={"personal_inventory":{"equipped":"parts"}}
+	Physical.record_parts(data,guest,3)
+	var state=preload("res://scripts/campaign/campaign_state.gd").new()
+	state.begin_five_day(413)
+	state.data.physical_items=ledger
+	check(not state.public_view().physical_items.has("repair_issues") and ledger.repair_issues[guest]==3,"host-only issue receipts do not enter the public view")
+	ledger.repair_issues[guest]=7
+	check(not Physical.valid(data),"reject forged oversized kit receipt")
+	ledger.repair_issues[guest]=3
+	check(not Physical.reclaim_story_items(c),"registered recipients retain kits even before their pawn spawns")
+	c.member_tokens.erase(7)
+	var returned=[]
+	check(Physical.reclaim_story_items(c,returned) and returned==[{"key":"parts","count":2,"flow":"return"}],"two of the three issued kits close the real shortfall")
+	check(ledger.bags[guest].parts==2 and data.members[guest].personal_inventory.equipped=="parts" and data.supplies.parts==7,"preserve private surplus, equipped remainder and shared total")
+	check(Physical.valid(data) and not Physical.reclaim_story_items(c),"settled issue cannot repeat")
+	c.member_tokens[71]=guest
+	Physical.reconcile(c,71)
+	check(Physical.owned(data,71).parts==2 and Physical.owned(data,1).parts==3,"reconnection binds the reduced bag")
+	Physical.record_parts(data,guest,-1)
+	c.member_tokens.erase(71); c.member_tokens.erase(8)
+	check(not Physical.reclaim_story_items(c),"without a receipt collection cannot seize private kits")
+	check(state.FiveDay.Run.quote(data,"water",1,0).goods.get("parts")==2,"old saves can buy the exact remaining deficit on credit")
+
+	c=sample(); data=c.model.data; f=data.five_day; ledger=data.physical_items
+	data.day=4; f.event="D4-04"; f.done={"repair_inner":true}
+	f.world.reserve={"goods":{"parts":2}}
+	ledger.bags[other].parts=4; data.supplies.parts=4
+	c.member_tokens.erase(8); Physical.reconcile(c,1)
+	data.checkpoint=data.duplicate(true)
+	data.checkpoint.five_day.world.reserve.goods.parts=4
+	ledger.hangars={}
+	ledger.airlift={guest:{"at":[1,3,2],"phase":"manual","unit":Physical.AirPower.issue(ledger),"load":"parts","pitch":0.,"yaw":0.}}
+	check(not Physical.reclaim_story_items(c),"the live drone still carries the last shutter part")
+	c.member_tokens.erase(7)
+	check(Physical.reclaim_story_items(c) and ledger.airlift[guest].load=="" and ledger.bags[host].parts==1 and data.supplies.parts==5,"an absent pilot returns only the real payload after sealing")
+	check(ledger.bags[other].parts==4 and Physical.valid(data) and not Physical.reclaim_story_items(c),"no claim against an older absent resident or completed repairs")
+	c.member_tokens[7]=guest; Physical.reconcile(c,7)
+	ledger.bags[guest].parts=3; data.supplies.parts+=3
+	f.world.window={"broken":true}
+	c.member_tokens.erase(7)
+	data.checkpoint.physical_items.bags[guest].parts="broken"
+	check(not Physical.reclaim_story_items(c),"an unreadable checkpoint cannot authorize movement of a private stack")
+	Physical.record_parts(data,guest,1)
+	check(Physical.reclaim_story_items(c) and ledger.bags[guest].parts==2,"the explicit case withdrawal covers only the actually broken side window")
 
 func fuel_pack():
 	for step in ["power","isolate","module","ground"]:
