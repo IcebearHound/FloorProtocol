@@ -5,6 +5,19 @@ const RED=Color("c43828")
 const BLUE=Color("355782")
 const WASH=Color("efe5ce")
 const BLACK=Color("2d2c2c")
+const PUSH_RAIL=Vector3(0,.94,.458)
+const RAIL_RADIUS=.026
+const CAP_HEIGHT=.278
+const CAP_RADIUS=.036
+
+static func load_base(row: int) -> Vector3:
+	return Vector3(0,.476,-.265+.433*row)
+
+static func bottle(i: int,j: int) -> Vector3:
+	return Vector3((i-1.5)*.122,.035,(j-1)*.115)
+
+static func near_cap(i: int) -> Vector3:
+	return load_base(1)+bottle(i,2)+Vector3.UP*CAP_HEIGHT
 
 func air_cart():
 	# Racked casings, support angles and timber feet.
@@ -93,9 +106,9 @@ func crate(at: Vector3,full: bool):
 	for i in 4:
 		for j in 3:
 			if i==3 and j==1: continue
-			var base=at+Vector3((i-1.5)*.122,.035,(j-1)*.115)
+			var base=at+bottle(i,j)
 			turn(base,[Vector2(.047,0),Vector2(.052,.184),Vector2(.032,.212),Vector2(.032,.269)],WASH,GLAZE,10)
-			rod(base+Vector3.UP*.258,base+Vector3.UP*.278,.036,RED,PAINT,10)
+			rod(base+Vector3.UP*.258,base+Vector3.UP*CAP_HEIGHT,CAP_RADIUS,RED,PAINT,10)
 			rod(base+Vector3.UP*.091,base+Vector3.UP*.149,.053,BLUE,PAINT,10)
 
 func road_atlas():
@@ -124,10 +137,10 @@ func trolley():
 			rod(foot-Vector3.RIGHT*.031,foot+Vector3.RIGHT*.027,.064,BLACK,PAINT,12)
 			rod(foot,foot+Vector3.UP*.082,.023,SHADE,ZINC)
 	tube([Vector3(-.264,.159,.457),Vector3(-.264,.938,.457),Vector3(.264,.938,.457),Vector3(.264,.159,.457)],.023,SHADE,ZINC)
-	rod(Vector3(-.246,.94,.458),Vector3(.246,.94,.458),.026,INK)
+	rod(PUSH_RAIL-Vector3.RIGHT*.246,PUSH_RAIL+Vector3.RIGHT*.246,RAIL_RADIUS,INK)
 	for row in 2:
-		crate(Vector3(0,.186,-.265+.433*row),false)
-		crate(Vector3(0,.476,-.265+.433*row),true)
+		crate(load_base(row)-Vector3.UP*.29,false)
+		crate(load_base(row),true)
 
 func bollard(at: Vector3):
 	soft(at+Vector3.UP*.024,Vector3(.43,.048,.43),.043,INK)

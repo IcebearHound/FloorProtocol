@@ -115,7 +115,7 @@ func cast_tyres(body: MeshInstance3D,feet: Vector3,tag: String):
 				continue
 			floor_hit(body.to_global(toe/n),body.to_global(Vector3(x,low,z)),tag)
 
-func inspect_apron():
+func inspect_wheels():
 	var fuel=c.five_day.fuel
 	var stage=fuel.stage
 	var pool=stage.life.fleet.customers
@@ -132,13 +132,16 @@ func inspect_apron():
 			for key in Delivery.Stock.WHEELS: wheel(hubs.get_node(key),detail,feet,pair[0]+"/"+key)
 		else:
 			cast_tyres(frame.get_node("Body"),feet,pair[0])
-	inspect_truck(pool.get_node("MilkRound"),7)
 	var battery=stage.caster_shade
 	var pins=shade(battery,12.)
 	check(stage.bogie.axles.size()==4 and fuel.cart.position.distance_to(fuel.CART_START)<.001,"battery cart at original mark")
 	for axle in stage.bogie.axles: wheel(axle.tyre,battery,pins,"battery")
 	var crates=stage.life.regulars.get_node("BottleReturns")
 	cast_tyres(crates,shade(crates.get_node("CasterShade"),12.),"milk cart")
+
+func inspect_apron():
+	inspect_wheels()
+	inspect_truck(c.five_day.fuel.stage.life.fleet.customers.get_node("MilkRound"),7)
 	var post=c.map.get_node("Buildings/B07")
 	for i in 2:
 		var truck=post.get_node("OpenPostalVan" if i else "PostalVan")

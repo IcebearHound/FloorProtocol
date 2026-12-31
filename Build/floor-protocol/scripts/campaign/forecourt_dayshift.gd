@@ -22,13 +22,13 @@ var passenger
 var last_pose=-1
 var seen_receipt=false
 var reading
-var watching
+var milk
 var waiting
 var glance
 var wall_clock: Label3D
 var statement
 
-# Only turn the neck. The map, milk crate and handbag stay in the
+# Only turn the neck. The map and handbag stay in the
 # customers' hands even when the sound interrupts their attention.
 class Glance extends SkeletonModifier3D:
 	var head=-1
@@ -187,22 +187,18 @@ func carried(body,parcel: Node3D,offset: Vector3):
 
 func cast():
 	staff=person(regulars,"07",Sheet.FILL+Vector3(-1.39,0,.747),1.19,"interact")
-	porter=person(regulars,"08",Sheet.BOTTLES+Vector3(.082,0,.918),-3.05,"carry_idle")
+	porter=person(regulars,"08",Sheet.BOTTLES+Vector3(.082,0,.918),PI,"idle")
 	passenger=person(regulars,"29_Female",Vector3(-116.915,.242,16.188),.085,"seated")
 	patron=person(driver,preload("res://scripts/campaign/residential_cast.gd").SKINS[Sheet.DRIVER],Sheet.OWNER,.26,"idle")
 	reading=look(staff)
-	watching=look(porter)
+	milk=preload("res://scripts/campaign/forecourt_porter.gd").new()
+	milk.attach(porter,regulars.get_node("BottleReturns"))
 	waiting=look(passenger)
 	glance=look(patron)
 	statement=ShowSlip.new()
 	statement.board=ticket
 	statement.cup=cup
 	statement.bind(patron)
-	var batch=Supplies.new()
-	batch.crate(Vector3.ZERO,true)
-	var bottles=batch.mount(porter,"FreshMilk",1,38.)
-	bottles.scale=Vector3(.513,.805,.65)
-	carried(porter,bottles,Vector3(0,-.137,.069))
 	var atlas=Supplies.new()
 	atlas.road_atlas()
 	var guide=atlas.mount(staff,"RoadAtlas",1,31.)
@@ -233,11 +229,10 @@ func present(fuel,near: bool,now: float):
 	# difference in timing; they are not a pair of synchronized extras.
 	var turn=1. if alerted else .0
 	staff.rotation.y=lerp_angle(staff.rotation.y,lerpf(1.19,3.,turn),.087)
-	porter.rotation.y=lerp_angle(porter.rotation.y,-3.05 if not alerted else 2.19,.061)
+	milk.present(now,alerted)
 	staff.locomotion="carry_idle" if alerted else "interact"
 	reading.tilt=lerpf(reading.tilt,.03 if alerted else .45+.05*cos(now*.94),.135)
 	reading.turn=.083*sin(now*1.19)
-	watching.tilt=lerpf(watching.tilt,-.015 if alerted else .194+.072*sin(now),.113)
 	waiting.turn=lerpf(waiting.turn,.808 if alerted else .276*sin(now*.47),.081)
 	waiting.tilt=.088+.061*sin(now*.91)
 	passenger.rotation.y=.07+.064*sin(now*.48)+turn*.17
