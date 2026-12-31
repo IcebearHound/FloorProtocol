@@ -283,7 +283,10 @@ func effect(event: String,task: String,who: Dictionary):
 		w.underground.tools_line.initialize()
 		# Count live required sites and available stock at handoff, including a
 		# teammate arriving after reservation. Existing devices are never erased.
-		c.model.data.supplies.camera=int(c.model.data.supplies.get("camera",0))+maxi(0,s.ordered_cameras-owned_cameras()); s.erase("supplement")
+		c.model.data.supplies.camera=int(c.model.data.supplies.get("camera",0))+maxi(0,s.ordered_cameras-owned_cameras())
+		if s.has("supplement"):
+			f.local_order["description"]="联防机位 · 摄像头已补领"
+			s.erase("supplement")
 		c.model.data.five_day.items.fixed_alarm=true
 	if task=="alarm": s.alarm_tested=true; s.alarm_on=false
 	if task=="power": surveillance.connect_power()
@@ -382,11 +385,11 @@ func visuals():
 
 func dialogue(task: String) -> String:
 	match task:
-		"route": return "社区值班员：早上的三名来人已经离开。正门还关着，走南边的人行门。只去饭店、便利店和驿站，天黑关门前回来。驿站现货今天能拿，外地的货明早才到。"
+		# Use the actual recording here too. The tool case is already at home.
+		"route","pickup":
+			var line=preload("res://scripts/campaign/five_day_story_feedback.gd").SPOKEN["D4-02/"+task][0]
+			return line[0]+"："+line[1]
 		"food","water": return str(c.model.data.five_day.counter_sale.text)
 		"order": return "驿站取件码　"+str(c.model.data.five_day.local_order.number)
-		"pickup":
-			if c.game.players.size()>1: return "驿站员：共用的铜签在背包「工具」里。先在门口雨棚下装好摄像头。打开手机「家庭」，点空位就能找到其他安装点。工具箱在车库西侧。"
-			return "驿站员：回家把木帘拉好。铜签在背包「工具」里，今晚能加强一处。工具箱在车库西侧。"
 		"alarm": return "楼下的警报器测试通过。它自带电池，停电也能用。"
 	return ""

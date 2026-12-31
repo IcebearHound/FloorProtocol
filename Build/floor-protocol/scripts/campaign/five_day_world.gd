@@ -1367,15 +1367,21 @@ func publish_finished_task(event: String,task: String,who: Dictionary,_response:
 	if who.has("motion_scan"):
 		c.model.data.five_day.world.group_visit["scan"]=who.motion_scan
 		group_visit.replay_sessions.clear()
+	# A late arrival reopens pickup, not the introduction to the whole kit.
+	# The handoff below consumes the pending supplement.
+	var refill=event=="D4-02" and task=="pickup" and c.model.data.five_day.world.get("preparation",{}).has("supplement")
 	apply_world_effect(event,task,who)
 	var actor=int(who.id)
 	if who.get("airlift",false):
 		c.aircraft.fleet(c.model.data)[c.member_tokens[actor]].load=""
 		c.send_message(actor,"帆布已放进绿箱 · 回屋关好前门")
 	elif actor>0: preload("res://scripts/campaign/physical_items.gd").effect(self,event,task,actor)
-	var line=dialogue(event,task)
+	var line="" if refill else dialogue(event,task)
 	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
-	if task=="seventh" or event in ["D5-01","D5-02","D5-03","D5-04","D5-06","D5-07","E-01"] or event+"/"+task in ["D4-02/cache","D4-04/cache","D4-02/windows","D4-02/cameras","D4-02/power","D4-02/alarm"] or (event=="D4-02" and task.begins_with("board_")) or event=="D3-05" and task!="weakness" and task!="release":
+	if (refill or task=="seventh" or event in ["D5-01","D5-02","D5-03","D5-04","D5-06","D5-07","E-01"]
+		or event+"/"+task in ["D4-02/cache","D4-04/cache","D4-02/windows","D4-02/cameras","D4-02/power","D4-02/alarm"]
+		or (event=="D4-02" and task.begins_with("board_"))
+		or (event=="D3-05" and task not in ["weakness","release"])):
 		# The fitting and latch already have a physical cue and a HUD receipt.
 		c.model.data.five_day["last_line"]=""
 		c.model.data.five_day["last_line_kind"]="activity"

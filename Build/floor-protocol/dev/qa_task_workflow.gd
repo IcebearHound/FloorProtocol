@@ -129,9 +129,14 @@ func check_return_trip():
 			and d.funds==balance and f.get("shopping_credit",0)==credit,"team change and wallet after collection: "+kind)
 		check(not Rules.act(m,"D4-02","pickup",current).ok,"no second handoff")
 		# The actual bedroom reconciliation may reopen this exact order.
+		var mail=f.messages.duplicate(true)
+		var notes=mail.filter(func(row): return row.get("message_id","")=="D4-02/night_shift")
+		if not check(notes.size()==1 and "西卧北窗" in notes[0].text.get_slice("\n",0) and "铜签" in notes[0].text and notes[0].text.split("\n",false).size()<=4,"window clue first; copper locations stay in the tool notes"): return
 		f.done.erase("pickup"); f.done.erase("food"); f.local_order.status="reserved"
+		f.world["preparation"]={"supplement":1,"stock_received":false}
 		d.supplies.bread=1
 		check(Rules.Run.at_desk(d,2)==0 and Rules.act(m,"D4-02","pickup",desk).ok and d.supplies.bread==1,"supplement never replenishes bread: "+kind)
+		check(f.messages==mail and f.local_order.status=="received","no repeated window or street direction on camera pickup: "+kind)
 
 func check_springs():
 	var sample=model_for("D3-05")

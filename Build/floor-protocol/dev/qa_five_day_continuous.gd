@@ -2734,7 +2734,12 @@ func fourth_day_procurement_route():
 		var gift=c.State.FiveDay.Run.at_desk(c.public,game.players.size())
 		var paid=c.social.money()
 		var packed=int(c.model.data.supplies.get("bread",0))
+		var refill=c.public.five_day.world.preparation.has("supplement")
+		var serial=int(c.model.data.get("dialogue_serial",0))
 		if not await physical("pickup"): return
+		var counter_lines=c.model.data.dialogue_log.filter(func(row): return int(row.get("id",0))>serial and row.speaker=="驿站员" and row.kind=="dialogue")
+		if not check(counter_lines.size()==int(not refill),"the equipment introduction plays once, not on camera refills"): return
+		if refill and not check(c.public.five_day.local_order.description.contains("已补领"),"the reservation no longer sends anyone back for cameras"): return
 		if not check(int(c.model.data.supplies.get("bread",0))==packed+gift and c.social.money()==paid,"hardware counter hands over reserved bread exactly once at no charge"): return
 		if gift>0:
 			var dispatch=c.five_day.dispatch

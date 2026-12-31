@@ -489,7 +489,7 @@ const RESULTS={
 	"D4-01/reject":"没让他们进门","D4-01/open":"前门开了","D4-01/escape":"追来的脚步声远了",
 	"D4-01/slit":"缝隙合上了",
 	"D4-02/route":"巡查车旁的人行门开了","D4-02/food":"今晚的面包够了","D4-02/water":"饮水够了",
-	"D4-02/order":"驿站已留货","D4-02/pickup":"设备包已领","D4-02/board_west_front":"西卧室北窗已封",
+	"D4-02/order":"驿站已留货","D4-02/pickup":"驿站设备已领齐","D4-02/board_west_front":"西卧室北窗已封",
 	"D4-02/board_south":"南卧室外窗已封","D4-02/board_west":"西卧室西窗已封","D4-02/board_east":"客厅东窗已封",
 	"D4-02/board_north":"客厅北窗已封","D4-02/board_entry_side":"玄关侧窗已封","D4-02/board_north_room":"北卧室外窗已封",
 	"D4-02/board_bath":"二楼卫生间外窗已封","D4-02/board_latch":"后门锁片扣紧了","D4-02/board_release":"外面的锁罩换好了",
@@ -1359,8 +1359,9 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D4-02/pickup":
 			Run.collect_case(model.data,who.get("online",[1]).size())
 			items.spiderbot=true; items.fixed_alarm=true
-			publish_story_sms(model,"D4-02/night_shift","周师傅 · 通讯录","西卧北窗的木帘得单独拉。\n再拉一组，客厅或卧室都行。\n\n背包「工具」里有一枚铜签。\n今晚能用它加强一处：\n后门、监控、储备箱或警报器。\n对准按 R，再按取消，睡前能改。\n想加强监控，去厨房找备用电源。")
-			if who.get("online",[]).size()>1:
+			if not f.world.get("preparation",{}).has("supplement"):
+				publish_story_sms(model,"D4-02/night_shift","周师傅 · 通讯录","西卧北窗的木帘得单独拉。\n再拉一组，客厅或卧室都行。\n\n背包「工具」里就一枚铜签，想护哪儿？\n对准按 R，睡前还能换。")
+			if who.get("online",[]).size()>1 and not model.data.cameras.has("post"):
 				publish_story_sms(model,"D4-02/split_line","周师傅 · 通讯录","还在驿站吧？先装雨棚下的镜头。\n回家接上电，你们各看一路。\n一起看雨往哪儿落，还能省点电。")
 		"D4-02/cache","D4-04/cache","D5-04/cache": items.bathroom_stock=true
 		"D4-02/rest":

@@ -317,6 +317,18 @@ func equipment(f: Dictionary):
 	check(c.handbook.page=="map" and c.handbook.tracked_place==c.five_day.physical_key("parcel_desk") and c.social.cents()==cash,"pickup shortcut tracks the real counter without collecting the equipment")
 	c.close_panel()
 	await step(6)
+	# Project the counter result while this handset still shows the ticket.
+	# The continuous route owns the physical pickup and its recorded line.
+	handset.open("shop",false)
+	await step(12)
+	if not await tap("MarketCategory_预约"): return
+	if not check(is_instance_valid(part("LocalPickupCode")),"outstanding ticket reopens"): return
+	if not check(Rules.act(c.model,"D4-02","pickup",{"id":1,"station":"parcel_desk","online":[1]}).ok,"counter commits the loan"): return
+	c.sync_state()
+	await step(16)
+	check(apps.market_shelf.view=="orders" and not part("MarketCategory_预约").visible and not part("LocalPickupCode") and not part("LocalPickupMap"),"collected loan retires its code and map even with the shop open")
+	c.close_panel()
+	await step(6)
 
 func route():
 	game.set_process(true); game.pointer.engaged=true
