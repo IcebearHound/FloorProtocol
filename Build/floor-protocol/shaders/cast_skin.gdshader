@@ -24,6 +24,13 @@ instance uniform float impression = 0.0;
 instance uniform float crooked_smile = 0.0;
 instance uniform vec3 stare_right = vec3(1., 0., 0.);
 instance uniform vec3 stare_up = vec3(0., 1., 0.);
+// The ward reader alone supplies a sight line in globe mm, lid weight
+// and convergence. Slot 11 is the garment's counter_cut.
+instance uniform vec4 reader : instance_index(12) = vec4(0.);
+
+bool reading_leaf() {
+	return reader.w > 0. && crooked_smile == 0. && thirst == 0. && impression == 0.;
+}
 
 void vertex() {
 	vec4 focus = (crooked_smile == 0. && offer == vec4(0.)) ? attention : vec4(0.);
@@ -35,6 +42,10 @@ void vertex() {
 		closure = min(0., blink) - .065*abs(crooked_smile);
 	}
 	vec3 delta = vec3(0., CUSTOM0.x, CUSTOM0.y) * closure;
+	if (reading_leaf()) {
+		float shut = mix(reader.z, 1., closure);
+		delta = (stare_up*CUSTOM0.x + cross(stare_right,stare_up)*CUSTOM0.y)*shut;
+	}
 	float opening = max(-expression, .92*speech.x);
 	delta.y -= opening * CUSTOM0.z;
 	// A voiced jaw hinges behind the upper teeth. Keep the original seam
@@ -91,6 +102,10 @@ void fragment() {
 		float side = sign(UV.x - cheek.x + 37.*cheek.z);
 		vec4 look = (offer == vec4(0.)) ? attention : offer;
 		vec2 local = UV2 - vec2(0., .39) - glance - look.xy + vec2(side*look.w, 0.);
+		if (reading_leaf()) {
+			// Male_36's globe equator is +1.1 on the fitted UV2 chart.
+			local = UV2 - vec2(0.,1.1) - reader.xy - .16*glance + vec2(side*reader.w,0.);
+		}
 		if (crooked_smile != 0.) {
 			// VIEW starts at each cornea: close lenses naturally converge
 			// the eyes. Use the 12.1 mm globe, bounded by the lid opening.
@@ -111,10 +126,20 @@ void fragment() {
 		iris = mix(vec3(.003,.002,.003), iris, smoothstep(2.14,2.64,radius));
 		float wing = smoothstep(5.,12.,abs(UV2.x));
 		vec3 white = vec3(.415,.365,.329)*mix(vec3(1.),vec3(.72,.49,.46),wing);
-		albedo = mix(iris,white,smoothstep(5.62,6.62,radius));
 		float upper = UV2.y + .022*UV2.x*UV2.x + (crooked_smile != 0. ? min(blink,0.) : blink)*6.;
-		albedo *= 1. - .70*smoothstep(-1.6,4.5,upper);
-		albedo *= 1. - .37*smoothstep(1.2,5.,-UV2.y);
+		if (reading_leaf()) {
+			// The narrowed aperture already hides both corners. Keep the
+			// remaining strip of sclera distinct from the blue limbus.
+			upper += reader.z*(1.-blink)*8.4;
+			white = mix(vec3(.50,.466,.428),vec3(.335,.214,.19),wing);
+			albedo = mix(iris,white,smoothstep(5.38,6.27,radius));
+			albedo *= 1. - .46*smoothstep(-.35,4.65,upper);
+			albedo *= 1. - .22*smoothstep(2.,5.,-UV2.y);
+		} else {
+			albedo = mix(iris,white,smoothstep(5.62,6.62,radius));
+			albedo *= 1. - .70*smoothstep(-1.6,4.5,upper);
+			albedo *= 1. - .37*smoothstep(1.2,5.,-UV2.y);
+		}
 		// A narrow reflection broken into two panes rather than one painted
 		// dot. Keep its energy across a sub-pixel footprint in the hallway.
 		vec2 window = local - vec2(-1.38,1.12);
@@ -185,7 +210,17 @@ void fragment() {
 		float grain_mask = (1.-smoothstep(.45,1.5,footprint))*portrait;
 		vec2 socket = vec2(abs(UV2.x)-33.,UV2.y);
 		float lid = 1.-smoothstep(.4,1.,length(socket/vec2(21.,10.)));
-		if (lid>0. && portrait>0. && crooked_smile==0. && thirst==0.) {
+		float cavity = COLOR.g;
+		if (reading_leaf() && portrait>0.) {
+			// On plate 6 the photographed upper fold is only 5% of cheek
+			// red at y=8, before the sculpted cavity and the ward light.
+			// Rebuild that skin band; leave the brows and real lashes.
+			float orbit = 1.-smoothstep(.54,1.,length((socket+vec2(0.,1.6))/vec2(23.,15.)));
+			float band = orbit*COLOR.r*portrait;
+			float pigment = 1.-smoothstep(.075,.52,albedo.r/max(.03,tone.r));
+			albedo = mix(albedo,tone*vec3(.50,.422,.395),.72*pigment*band);
+			cavity = mix(cavity,sqrt(cavity),.77*band);
+		} else if (lid>0. && portrait>0. && crooked_smile==0. && thirst==0.) {
 			// On high-contrast plates the photographed orbital fold sits
 			// under a second, sculpted shadow. Return a little cheek bounce
 			// where they overlap. Keep the socket interior, brows, actual
@@ -195,7 +230,7 @@ void fragment() {
 			float lift = lid*portrait*COLOR.r*pigment*overlap;
 			albedo = mix(albedo,tone*vec3(.44,.39,.36),.34*lift);
 		}
-		albedo *= COLOR.g;
+		albedo *= cavity;
 		albedo = mix(albedo, vec3(.018,.004,.007), min(1.,COLOR.a*1.7));
 		float roots = min(1.,eye * 3.4)*.86;
 		if (portrait>0.) {
@@ -258,7 +293,17 @@ void fragment() {
 		vec3 dx = dFdx(VERTEX);
 		vec3 dy = dFdy(VERTEX);
 		vec3 slope = dx*dFdx(relief)/max(dot(dx,dx),0.00000001) + dy*dFdy(relief)/max(dot(dy,dy),0.00000001);
-		NORMAL = normalize(NORMAL - clamp(slope*.00048,vec3(-.12),vec3(.12)));
+		// The printed lower-lid shadow is pigment, not a second ridge.
+		// Keep the sculpt normal through the trough and feather the
+		// derivative relief back over the cheek, not across the lashes.
+		float relief_gain = .00048;
+		if (reading_leaf() && portrait>0.) {
+			float trough = length((socket+vec2(2.,8.))/vec2(32.,28.));
+			relief_gain *= mix(1.,smoothstep(.58,1.,trough),portrait*COLOR.r);
+		}
+		if (relief_gain>0.) {
+			NORMAL = normalize(NORMAL - clamp(slope*relief_gain,vec3(-.12),vec3(.12)));
+		}
 		// Rim light belongs on the moist lip, not the dark inner fold.
 		float surface_lip = lip*(1.-COLOR.a);
 		ROUGHNESS = .62 - .12*T - .123*surface_lip - .052*lid + .09*roots + .058*neck;

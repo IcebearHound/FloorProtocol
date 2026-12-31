@@ -8,6 +8,8 @@ const PRINTS=preload("res://assets/neighborhood_life/effects.png")
 const ROOM="Buildings/B01/HospitalUpper/Floor3/Clinic2013"
 const POST="WardHandover"
 const SKIN="cast/psx/Character_Male_36"
+# Midpoint of the two fitted globes, in this portrait's lip_socket frame.
+const EYE_OFFSET=Vector3(0.,.0754,-.0214)
 const BED=Vector3(6.96,0,3.567)
 var station: Node3D
 var watch=VisibleOnScreenNotifier3D.new()
@@ -32,6 +34,8 @@ var leaving=0.
 var ready_to_look=true
 var turn=0.
 var pitch=0.
+var passer=Vector3.ZERO
+var reading_close=false
 
 func install(room: Node3D):
 	name=POST
@@ -169,6 +173,7 @@ func fit():
 		part.visibility_range_end=23.
 	plant()
 	ready_to_look=true
+	reading_close=false
 	following=0.
 	greeting=0.
 	leaving=0.
@@ -202,6 +207,37 @@ func plant():
 	contact.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 	Ground.fit(actor,contact,shadow,1)
 
+func eye_frame() -> Transform3D:
+	var mouth: Transform3D=actor.detailed_face.mesh.get_meta(&"lip_socket")
+	return (joint("head")*mouth).translated_local(EYE_OFFSET)
+
+func read_leaf(notice: float,side: float):
+	var face: MeshInstance3D=actor.detailed_face
+	var frame=eye_frame()
+	# The paper turns with the elbows. Resolve the printed row and the
+	# passer in head space, only rotating the eyes by the residual angle.
+	var column=.044*sin(elapsed*2.37+.33)+.009*sin(elapsed*4.72)
+	var row=-.016+.008*sin(elapsed*1.36)
+	var line=slip.transform*Vector3(column,row,0.)
+	var local=frame.affine_inverse()
+	var mark=local*line
+	var aim=mark.normalized().lerp(Vector3(-.13,-.08,1.).normalized(),side)
+	var depth=lerpf(mark.length(),1.1,side)
+	if notice>0.:
+		var visitor=local*passer
+		aim=aim.lerp(visitor.normalized(),notice)
+		depth=lerpf(depth,visitor.length(),notice)
+	aim=aim.lerp(Vector3(.12,-.08,1.),leaving).normalized()
+	depth=lerpf(depth,1.2,leaving)
+	var down=clampf(12.1*aim.y,-3.35,1.5)
+	var lid=.028+.12*(1.-side)*(1.-notice)*(1.-leaving)+.039*maxf(0.,-down)
+	# Vertex displacements run AFTER skinning. Carry the lash and lid
+	# axes with the tilted skull rather than closing along the rig's Y.
+	var axes=face.global_basis.inverse()*global_basis*frame.basis
+	face.set_instance_shader_parameter(&"stare_right",axes.x.normalized())
+	face.set_instance_shader_parameter(&"stare_up",axes.y.normalized())
+	face.set_instance_shader_parameter(&"reader",Vector4(clampf(12.1*aim.x,-3.1,3.1),down,lid,.398/maxf(.29,depth)))
+
 func perform(dt: float,eye: Vector3):
 	elapsed+=dt
 	var distance=Vector2(eye.x,eye.z).length()
@@ -213,6 +249,7 @@ func perform(dt: float,eye: Vector3):
 	greeting=maxf(0.,greeting-dt)
 	if not passing: greeting=0.
 	if greeting>0.:
+		passer=eye
 		turn=clampf(atan2(eye.x,eye.z),-.64,.64)
 		pitch=clampf(atan2(1.61-eye.y,distance),-.17,.42)
 	following=move_toward(following,1. if greeting>0. else 0.,dt*2.23)
@@ -242,6 +279,12 @@ func perform(dt: float,eye: Vector3):
 	if actor.detailed_face:
 		actor.clock+=dt
 		actor.animate_eyes()
+		if distance<4.:
+			read_leaf(notice,side)
+			reading_close=true
+		elif reading_close:
+			actor.detailed_face.set_instance_shader_parameter(&"reader",Vector4.ZERO)
+			reading_close=false
 
 func _process(delta: float):
 	if not on_deck():

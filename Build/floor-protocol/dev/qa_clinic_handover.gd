@@ -2,6 +2,7 @@ extends "res://dev/qa_clinic_windows.gd"
 ## --script res://dev/qa_clinic_handover.gd -- --development --five-day-dev
 ## FLOOR_PROTOCOL_QA_DIR, isolated user dir. Optional --ward-checkpoint
 ## uses only the supplied continuous FILE + RESUME, without an event jump.
+## --ward-eyes: D1-01 only. Natural-light portrait pair and carbon reverse.
 const Post=Desk.Handover
 const Visit=preload("res://scripts/campaign/visit_line.gd")
 const ENTRY=Vector3(-.86,.04,.54)
@@ -116,6 +117,92 @@ func inspect_pose(tag: String):
 	check((page.affine_inverse()*head.origin).z<0. and page.origin.y+page.basis.y.y*.121<head.origin.y-.071,"copy faces reader below chin "+tag)
 	return head.basis.orthonormalized().get_rotation_quaternion()
 
+func cheek_specks(lens: Camera3D,frame: Transform3D):
+	# Bound both cheek strips by the projected corneas, independent of
+	# screen size and yaw. Reject only isolated, near-black horizontal
+	# dropouts with lit skin on both sides, below the actual lash line.
+	var image=root.get_texture().get_image()
+	var a=lens.unproject_position(work.to_global(frame*Vector3(-.033,0.,.012)))
+	var b=lens.unproject_position(work.to_global(frame*Vector3(.033,0.,.012)))
+	var span=a.distance_to(b)
+	var spots=[]
+	for at in [a,b]:
+		var box=Rect2i(Rect2(at+Vector2(-.245,.15)*span,Vector2(.49,.26)*span))
+		box=box.intersection(Rect2i(1,0,image.get_width()-2,image.get_height()))
+		for y in range(box.position.y,box.end.y):
+			for x in range(box.position.x,box.end.x):
+				if image.get_pixel(x,y).v<.08 and minf(image.get_pixel(x-1,y).v,image.get_pixel(x+1,y).v)>.22:
+					spots.append(Vector2i(x,y))
+	samples["cheeks"]={"left":a,"right":b,"specks":spots}
+	check(span>24. and spots.is_empty(),"no isolated near-black cheek pixels: "+str(spots.size()))
+
+func eye_shot(lens: Camera3D,label: String,raised: bool):
+	var limit=Time.get_ticks_msec()+8500
+	while true:
+		await RenderingServer.frame_post_draw
+		var phase=fposmod(work.elapsed,9.61)
+		var steady=work.following>.99 if raised else work.following<.01 and (phase<5.12 or phase>7.75)
+		if steady and work.actor.blink_amount<.025: break
+		if Time.get_ticks_msec()>=limit:
+			check(false,"unobscured "+label)
+			return
+	save_shot(label)
+	var face: MeshInstance3D=work.actor.detailed_face
+	var cue=face.get_instance_shader_parameter(&"reader")
+	if not check(cue is Vector4 and cue.w>0.,"live eye signal "+label): return
+	var frame: Transform3D=work.eye_frame()
+	var up=face.global_basis*face.get_instance_shader_parameter(&"stare_up")
+	check(up.normalized().dot((work.global_basis*frame.basis.y).normalized())>.999,"lids follow head "+label)
+	var iris=Vector2(cue.x,cue.y)
+	var drift=face.get_instance_shader_parameter(&"glance")
+	if drift is Vector2: iris+=drift*.16
+	var ray=(frame.basis*Vector3(iris.x,iris.y,sqrt(maxf(0.,12.1*12.1-iris.length_squared())))).normalized()
+	var row={"time":work.elapsed,"iris_mm":iris,"lid":cue.z,"convergence_mm":cue.w,"frame":frame}
+	samples[label]=row
+	if raised:
+		row.error_degrees=rad_to_deg(ray.angle_to(work.to_local(lens.global_position)-frame.origin))
+		check(row.error_degrees<2. and cue.z<.11 and cue.w<.5,"open eyes address the approaching player")
+	else:
+		var paper=work.slip.transform.affine_inverse()
+		var origin=paper*frame.origin
+		var line=paper.basis*ray
+		if not check(origin.z<0. and line.z>0.,"looking at written side "+label): return
+		row.hit=origin-line*(origin.z/line.z)
+		check(absf(row.hit.x)<.073 and absf(row.hit.y)<.043 and iris.y<-.6 and cue.z>.17 and cue.w>.92,"narrowed gaze crosses printed rows "+label)
+		if label=="carbon-back": cheek_specks(lens,frame)
+
+func ward_eyes():
+	await stand(ENTRY,FACE,room)
+	if not check(work.staffed and is_instance_valid(work.actor) and work.is_processing(),"live morning reader"): return
+	var skins=0
+	for part in work.actor.find_children("*","MeshInstance3D",true,false):
+		if part.skin and part.is_visible_in_tree(): skins+=1
+	if not check(skins==1 and work.actor.detailed_face and work.actor.appearance==Post.SKIN,"one fitted Male_36 skin"): return
+	await stand(NEAR,FACE,room)
+	var lens=Camera3D.new()
+	lens.cull_mask=p.camera.cull_mask
+	lens.environment=c.environment
+	lens.near=.04
+	var shown=[c.ui.visible,game.hud.visible,p.avatar.visible]
+	c.ui.hide(); game.hud.hide(); p.avatar.hide()
+	room.add_child(lens)
+	lens.global_position=p.camera.global_position
+	lens.fov=7.5
+	lens.look_at(work.to_global(Vector3(.05,1.65,.11)))
+	lens.current=true
+	await eye_shot(lens,"eyes-up",true)
+	lens.global_position=work.to_global(Vector3(.07,1.34,.919))
+	lens.look_at(work.to_global(Vector3(0.,1.556,.197)))
+	lens.fov=15.
+	await eye_shot(lens,"eyes-down",false)
+	lens.global_position=room.to_global(Vector3(-.118,1.493,2.959))
+	lens.look_at(room.to_global(Vector3(.216,1.315,3.665)))
+	lens.fov=42.
+	await eye_shot(lens,"carbon-back",false)
+	p.camera.current=true
+	lens.free()
+	c.ui.visible=shown[0]; game.hud.visible=shown[1]; p.avatar.visible=shown[2]
+
 func morning(tag: String):
 	await stand(ENTRY,FACE,room)
 	if not check(work.scheduled and work.staffed and is_instance_valid(work.actor) and work.is_processing(),"morning shift "+tag): return
@@ -208,19 +295,23 @@ func changeovers():
 func drill():
 	room=c.map.get_node(Life.WARD)
 	work=room.get_node_or_null(Post.POST)
+	var eyes="--ward-eyes" in OS.get_cmdline_user_args()
 	if check(DisplayServer.get_name()!="headless" and is_instance_valid(work),"rendered B01 handover"):
 		var event=c.public.five_day.event
 		var wallet=c.social.cents()
 		var bag=c.campaign_inventory.contents().duplicate(true)
-		if event in ["D1-01","D2-02"]:
+		if eyes:
+			if check(event=="D1-01","morning eye drill"): await ward_eyes()
+		elif event in ["D1-01","D2-02"]:
 			await morning(event)
 		else:
 			await quiet(event)
 			if event=="D3-02": await telephone()
 		check(wallet==c.social.cents() and bag==c.campaign_inventory.contents(),"no sale or issue")
-		if restored.is_empty(): await changeovers()
+		if restored.is_empty() and not eyes: await changeovers()
 	var report={"shots":shots,"work":samples,"checks":floor_test.checks,"failed":floor_test.failed,
 		"source":"isolated morning + event transitions" if restored.is_empty() else "continuous checkpoint "+restored}
+	if eyes: report.source="D1-01 reader close-up"
 	FileAccess.open(dir.path_join("clinic-handover.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"  "))
 	if floor_test.failed==0: print("CLINIC_HANDOVER_OK shots=",shots.size())
 	else: print("CLINIC_HANDOVER_FAILED ",floor_test.failed)
