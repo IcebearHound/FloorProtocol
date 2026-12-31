@@ -14,6 +14,9 @@ static var Frost: Shader:
 const TILES={"Emulsion":Vector2.ZERO,"Linoleum":Vector2(.5,0),"Shuttered":Vector2(0,.5),"Fibre":Vector2(.5,.5)}
 const NO_SHADOW=["Glass","AtrBreath","Etch","Lamp","Dial","Beacon","AtrPulse","AtrFeed","AtrGlow","AtrCall","AtrOptics","AtrSignal"]
 var paints: Dictionary={}
+# An atlas crop is a different print, not a new power circuit. Keep its
+# material on the same rail, even when the crop changes after installation.
+var frame_inks: Dictionary={}
 var pending: Array[Node]=[]
 var finished:=false
 
@@ -114,8 +117,12 @@ func shift_frame(piece: Node3D,key: String,uv: Vector2):
 	var node:=piece.find_child("LS_"+key,true,false) as MeshInstance3D
 	var mat:=coating(key)
 	if uv!=Vector2.ZERO:
-		mat=mat.duplicate() as ShaderMaterial
-		mat.set_shader_parameter("frame_offset",uv)
+		var cuts=frame_inks.get_or_add(key,{})
+		if not cuts.has(uv):
+			var ink=mat.duplicate() as ShaderMaterial
+			ink.set_shader_parameter("frame_offset",uv)
+			cuts[uv]=ink
+		mat=cuts[uv]
 	node.material_override=mat
 
 func emission(key: String,tint: Color):

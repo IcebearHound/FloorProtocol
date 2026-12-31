@@ -44,6 +44,8 @@ func run():
 	Hardware.tick(door,0.)
 	await process_frame; await process_frame
 	check_supply(false,"after trip")
+	check_switched_prints()
+	check_abandoned_test()
 	await round_trip_power(false)
 	await photograph(false)
 	game.state.power_done=true
@@ -86,6 +88,48 @@ func check_supply(live: bool,tag: String):
 	check(finishes_ok,tag+" matching light output on shared finishes")
 	check(is_equal_approx(panel.air.ambient_light_energy,panel.normal_air.ambient_light_energy*(1. if live else .18)) and panel.air.reflected_light_source==(panel.normal_air.reflected_light_source if live else Environment.REFLECTION_SOURCE_DISABLED),tag+" fill and reflections")
 	check(panel.air.tonemap_exposure==panel.normal_air.tonemap_exposure,tag+" unchanged camera exposure")
+
+func check_switched_prints():
+	# The B3/B4 contact plates can select an alternate image after the
+	# fixture registry has already been built. Exercise both supply edges.
+	var panel=game.world.display
+	for index in [2,3]:
+		var sheet=game.world.layout.floors[index]
+		var piece=sheet.get_node("Details/plate_end" if index==2 else "Details/plate_start")
+		var plate=piece.find_child("LS_AtrDatumShift",true,false)
+		var prior=plate.material_override
+		var master=sheet.coating("AtrDatumShift")
+		sheet.shift_frame(piece,"AtrDatumShift",Vector2(.5,0.))
+		var ink=plate.material_override
+		panel.set_feed(1.)
+		check(ink!=master and ink.get_shader_parameter("exposure").is_equal_approx(Vector3.ONE),"the alternate print regains mains on B%d"%(index+1))
+		panel.set_feed(0.)
+		check(ink.get_shader_parameter("frame_offset")==Vector2(.5,0.) and ink.get_shader_parameter("exposure").is_equal_approx(master.get_shader_parameter("exposure")),"the alternate print keeps its crop but loses its backlight on B%d"%(index+1))
+		plate.material_override=prior
+
+func check_abandoned_test():
+	var panel=game.world.display
+	var west=panel.lamps.filter(func(item):return item.level==3 and item.tube and item.reserve==0. and item.channel in range(8))
+	if not check(not west.is_empty(),"ordinary B3 circuit"): return
+	var fixture=west.front()
+	var prior=p.camera.global_position
+	var s=game.state
+	var tests=s.lamp_tests
+	s.lamp_tests={}
+	s.lamp_tests[fixture.channel]=s.elapsed+4.
+	p.camera.global_position=fixture.pos+Vector3.UP
+	panel.step(game,0.,.2)
+	check(fixture.light.visible and not fixture.diffuser.get_shader_parameter("exposure").is_zero_approx(),"a live B3 test pulse reaches the diffuser")
+	p.camera.global_position=game.world.layout.SPAWN+Vector3.UP*1.64
+	panel.step(game,0.,.2)
+	check(not fixture.light.visible,"B3 light is culled from reception")
+	s.elapsed+=4.1
+	panel.step(game,0.,.2)
+	check(is_zero_approx(fixture.light.light_energy) and fixture.diffuser.get_shader_parameter("exposure").is_zero_approx(),"the expired pulse leaves no bright tube behind")
+	s.elapsed-=4.1
+	s.lamp_tests=tests
+	p.camera.global_position=prior
+	panel.step(game,0.,.2)
 
 func round_trip_power(powered: bool):
 	face_at(game.world.layout.SPAWN,game.world.targets.reception.position)

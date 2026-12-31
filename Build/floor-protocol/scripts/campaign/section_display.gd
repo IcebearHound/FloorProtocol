@@ -25,6 +25,7 @@ var settled=""
 var last_time=-INF
 var last_power=false
 var made_at=-INF
+var last_signals=Vector4i(-1,-1,-1,-1)
 
 # A separate battery ballast, not a dimmer on every ceiling fixture.
 static func reserve(branch: String,hall: bool,index: int) -> float:
@@ -50,12 +51,14 @@ static func collect_finishes(sheet) -> Array:
 	for key in sheet.paints:
 		var paint=sheet.paints[key]
 		if paint.shader==Sheet.Surface and Sheet.Stock.TABLE[key][3]>0.:
-			rails.append({"paint":paint,"reserve":battery_ink(key)})
+			rails.append({"paint":paint,"reserve":battery_ink(key),"cuts":sheet.frame_inks.get_or_add(key,{})})
 	return rails
 
 static func set_finishes(rails: Array,value: float):
 	for rail in rails:
-		rail.paint.set_shader_parameter("exposure",Vector3.ONE*lerpf(rail.reserve,1.,value))
+		var output=Vector3.ONE*lerpf(rail.reserve,1.,value)
+		rail.paint.set_shader_parameter("exposure",output)
+		for frame in rail.cuts: rail.cuts[frame].set_shader_parameter("exposure",output)
 
 func install(world):
 	compatibility=RenderingServer.get_current_rendering_method()=="gl_compatibility"
@@ -105,6 +108,7 @@ func reset_supply():
 	last_power=false
 	made_at=-INF
 	settled=""
+	last_signals=Vector4i(-1,-1,-1,-1)
 	focus=Vector3.INF
 	if feed!=1.: set_feed(1.)
 
@@ -211,7 +215,15 @@ func step(game,clock: float,delta: float):
 	var surge=s.get("surge_until",0.)>elapsed
 	var blackout=s.get("blackout",false)
 	# Far diffusers are visible through glass even when their light is culled.
-	for item in (lamps if flush else active):
+	# End a test on that lens even if the observer has since changed floors.
+	var channels=0
+	for ch in tests:
+		if float(tests[ch])>elapsed: channels|=1<<int(ch)
+	var blink=surge and sin(clock*9.)>.1
+	var signals=Vector4i(channels,int(warning),int(blackout),int(surge)+int(blink))
+	var refresh=flush or signals!=last_signals
+	last_signals=signals
+	for item in (lamps if refresh else active):
 		var lamp=item.light
 		var tint=Color("e9af57") if warning and item.hall else item.backup_tint
 		var power=item.feeder*float(item.get("anomaly",1.))
@@ -221,7 +233,7 @@ func step(game,clock: float,delta: float):
 		if blackout and (item.hall or item.room=="elevator"):
 			tint=Color("b45845")
 			power=minf(power,.14) if feed>=.99 else minf(power,.036)
-		if surge and item.channel==3: power*=.04 if sin(clock*9.)>.1 else .42
+		if surge and item.channel==3: power*=.04 if blink else .42
 		if lamp.light_color!=tint: lamp.light_color=tint
 		if not is_equal_approx(lamp.light_energy,item.base*power): lamp.light_energy=item.base*power
 		if item.tube:
