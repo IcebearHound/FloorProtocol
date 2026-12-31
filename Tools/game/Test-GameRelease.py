@@ -79,6 +79,33 @@ class FacilityPlayerTests(unittest.TestCase):
 
 
 class PlayerTimingTests(unittest.TestCase):
+    def test_native_clock_is_per_peer_and_checks_fixed_steps(self):
+        sample = dict(run='a' * 32, side='guest', ticks=300, invalid_ticks=0, time_scale=5,
+                      physics_ticks_per_second=300, sim_seconds=5, wall_us=1200000)
+        marker = 'QA_CLOCK ' + json.dumps(sample) + '\n'
+        self.assertEqual(player['read_clock'](marker * 2), sample)
+        self.assertIsNone(player['read_clock'](marker + 'QA_CLOCK {}\n'))
+        self.assertTrue(player['native_clock'](sample, 'guest'))
+        self.assertFalse(player['native_clock'](sample, 'host'))
+        for bad in [dict(invalid_ticks=1), dict(time_scale=1), dict(physics_ticks_per_second=60),
+                    dict(ticks=0), dict(sim_seconds=1)]:
+            self.assertFalse(player['native_clock'](sample | bad, 'guest'))
+
+    def test_native_route_rejects_manual_ticks_and_relabelled_reports(self):
+        clock = dict(run='a' * 32, ticks=900)
+        scheduler = dict(mode='native_5x_from_entry', manual_game_steps=0, suspended_game_ticks=0,
+                         game_physics_enabled=True, chapter_process_enabled=True, engine_physics_frames_since_switch=400)
+        route = dict(qa_timing='native_5x', qa_run=clock['run'], time_scale=5, physics_ticks_per_second=300,
+                     qa_scheduler=scheduler, steps=300, failed_resume=False, stop_after_task='', checks=42,
+                     stop_requested='facility', endpoint='facility', resume_checkpoint='', resume_file='')
+        log = 'PASS fresh run uses the actual interactive menu\nFIVE_DAY_CONTINUOUS 42 checks 0 failures event=E-02'
+        self.assertTrue(player['native_route'](route, clock, log, True))
+        for bad in [dict(qa_timing='accelerated'), dict(qa_timing='realtime'), dict(qa_run='b' * 32),
+                    dict(qa_scheduler=scheduler | dict(mode='manual_accelerated_or_initialization')),
+                    dict(qa_scheduler=scheduler | dict(manual_game_steps=1)),
+                    dict(qa_scheduler=scheduler | dict(suspended_game_ticks=1))]:
+            self.assertFalse(player['native_route'](route | bad, clock, log, True))
+
     def test_close_cases_require_the_requested_view_and_complete_teardown(self):
         notice = 'RELEASE_ENTRY true true test\n'
         finish = 'CLOSE_DESKTOP_MS 30 failures=0\nCLOSE_TREE_MS 1630 failures=0 spans_ms={}\n'

@@ -11,8 +11,8 @@ var last_read=0
 
 func run():
 	var folder=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
-	if folder.is_empty() or OS.get_environment("FLOOR_PROTOCOL_QA_TIMING")!="realtime":
-		push_error("Set a test output directory and use realtime playback")
+	if folder.is_empty() or OS.get_environment("FLOOR_PROTOCOL_QA_TIMING") not in ["realtime",NATIVE_5X]:
+		push_error("Set a test output directory and use a native route scheduler")
 		quit(2)
 		return
 	DirAccess.make_dir_recursive_absolute(folder)

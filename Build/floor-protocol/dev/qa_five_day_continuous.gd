@@ -14,7 +14,10 @@ var failures=[]
 var journeys=[]
 var steps=0
 var qa_timing="accelerated"
+const NATIVE_5X="native_5x"
 var native_route_scheduler=false
+var manual_game_steps=0
+var suspended_game_ticks=0
 var alley_return={}
 var updraft_checked=false
 var native_scheduler_start={}
@@ -50,12 +53,17 @@ func step(count: int=1):
 		if native_route_scheduler:
 			steps+=1; await physics_frame; continue
 		# Match the game's complete campaign physics dispatch, including vitals.
+		manual_game_steps+=1
 		game._physics_process(DT); steps+=1
 		await physics_frame
+func audit_native_tick():
+	if not game.is_physics_processing() or not c.is_processing(): suspended_game_ticks+=1
+
 func begin_route_scheduler():
-	if qa_timing=="realtime":
+	if qa_timing in ["realtime",NATIVE_5X]:
 		native_route_scheduler=true; game.set_physics_process(true); c.set_process(true)
 		native_scheduler_start={"wall_msec":Time.get_ticks_msec(),"engine_physics_frame":Engine.get_physics_frames(),"model_total_time":float(c.model.data.total_time)}
+		if qa_timing==NATIVE_5X: physics_frame.connect(audit_native_tick)
 		physics_frame.connect(trace_case_before_tick)
 		physics_frame.connect(trace_safe07_voice)
 	print("CONTINUOUS_SCHEDULER ",scheduler_diagnostic())
@@ -211,7 +219,11 @@ func trace_case_before_tick():
 		if case_trace_mode=="held" and mode=="ground": print("CARGO_BEFORE_DROP ",case_trace_rows)
 		case_trace_mode=mode
 func scheduler_diagnostic() -> Dictionary:
-	var data={"mode":"native_realtime_after_route_ready" if native_route_scheduler else "manual_accelerated_or_initialization","game_physics_enabled":game.is_physics_processing(),"chapter_process_enabled":c.is_processing(),"steps_meaning":"route frame waits; native ticks also continue during captures" if native_route_scheduler else "manual Game physics dispatches"}
+	var mode="native_5x_from_entry" if qa_timing==NATIVE_5X else "native_realtime_after_route_ready"
+	var data={"mode":mode if native_route_scheduler else "manual_accelerated_or_initialization",
+		"game_physics_enabled":game.is_physics_processing(),"chapter_process_enabled":c.is_processing(),
+		"manual_game_steps":manual_game_steps,"suspended_game_ticks":suspended_game_ticks,
+		"steps_meaning":"route frame waits; native ticks also continue during captures" if native_route_scheduler else "manual Game physics dispatches"}
 	if native_route_scheduler:
 		data["wall_seconds_since_switch"]=(Time.get_ticks_msec()-int(native_scheduler_start.wall_msec))/1000.0
 		data["engine_physics_frames_since_switch"]=Engine.get_physics_frames()-int(native_scheduler_start.engine_physics_frame)
@@ -4880,7 +4892,12 @@ func preparation_stock() -> bool:
 			held_poll(KEY_E); await step()
 			if not reserve.packing.active(): break
 			if not witnessed and reserve.packing.spent>.32:
-				c._process(DT)
+				if qa_timing==NATIVE_5X:
+					# Sample the HUD after the actual presentation pass, not
+					# a second manually injected chapter update.
+					await process_frame
+					await physics_frame
+				else: c._process(DT)
 				var hud=c.interaction_indicator
 				if not check(hud.packing_cue.is_visible_in_tree() and hud.current.tray==reserve.packing.order and not c.panel.visible,"directed packing is visible away from player's hands"): return false
 				witnessed=true; await capture_endpoint("queue-"+current_endpoint())
@@ -5377,6 +5394,11 @@ func inspect_station(station: String):
 			print("STATION_NEAR_DOOR key=",door," target=",c.targets[door].global_position-c.ORIGIN," approach=",point(door)-c.ORIGIN," open=",c.model.flag(door+"_open"))
 func create_game(): return preload("res://dev/qa_isolated_game.gd").new()
 func run():
+	var timing_mode=OS.get_environment("FLOOR_PROTOCOL_QA_TIMING")
+	qa_timing=timing_mode if timing_mode in ["realtime",NATIVE_5X] else "accelerated"
+	if qa_timing==NATIVE_5X and (Engine.time_scale!=5.0 or Engine.physics_ticks_per_second!=300):
+		push_error("Native 5x requires the external 300 Hz player driver")
+		quit(2); return
 	root.unfocusable=true
 	game=create_game(); game.name="FloorProtocol"
 	game.qa_settings_path="user://qa-five-day-continuous-preferences.cfg"; root.add_child(game)
@@ -5433,21 +5455,21 @@ func run():
 	if not c.active or not is_instance_valid(game.local_player):
 		check(false,"campaign loading produces a playable controller")
 		game.queue_free(); await process_frame; quit(1); return
-	game.set_process(false); game.set_physics_process(false); game.set_process_input(false); game.set_process_unhandled_input(false); c.set_process(false); p=game.local_player
+	game.set_process_input(false); game.set_process_unhandled_input(false); p=game.local_player
 	game.pointer=ReviewPointer.new(); game.pointer.game=game; game.pointer.focused=true
 	c.paused=false
 	process_frame.connect(trace_experience)
-	qa_timing="realtime" if OS.get_environment("FLOOR_PROTOCOL_QA_TIMING")=="realtime" else "accelerated"
-	# Rendering/presentation owns the production viewing heartbeat. Keep it
-	# running during the manual fixed-tick bootstrap, just as in the real game.
-	# Only game physics stays manual until begin_route_scheduler(), preventing
-	# duplicate simulation while retaining actual cinematic session continuity.
-	# The accelerated test still needs the rendered phone/HUD heartbeat.
-	c.set_process(true)
+	if qa_timing==NATIVE_5X:
+		# Keep native physics through bootstrap, phone enrollment, waits
+		# and captures. step() must never dispatch a second game tick.
+		begin_route_scheduler()
+	else:
+		# Retain the original realtime bootstrap and legacy manual probes.
+		game.set_process(false); game.set_physics_process(false); c.set_process(true)
+		Engine.physics_ticks_per_second=60 if qa_timing=="realtime" else 300
+		Engine.time_scale=1.0 if qa_timing=="realtime" else 5.0
 	if c.public.five_day.event=="D5-01":
 		print("TV_BOOTSTRAP_BEGIN active=",c.five_day.tv.cinema.active," sessions=",c.five_day.tv.cinema_sessions," body=",p.global_position," anchor=",c.five_day.tv.cinema.start_position," model_time=",c.public.total_time)
-	Engine.physics_ticks_per_second=60 if qa_timing=="realtime" else 300
-	Engine.time_scale=1.0 if qa_timing=="realtime" else 5.0
 	print("CONTINUOUS_TIMING ",qa_timing," physics_ticks_per_second=",Engine.physics_ticks_per_second," time_scale=",Engine.time_scale)
 	check(c.home_scene=="res://scenes/neighborhood/huaiyin_v6.scn" and current_endpoint()==("D1-01" if resume.is_empty() else resume),"fresh five-day save loads original completed map" if resume.is_empty() else "actual checkpoint restores expected event/stage with original completed home map")
 	if not resume.is_empty():
@@ -5487,7 +5509,7 @@ func run():
 		await inspect_station(OS.get_environment("FLOOR_PROTOCOL_STATION_INSPECT")); game.return_menu(); game.queue_free(); await process_frame; quit(0 if failures.is_empty() else 1); return
 	if not await wait_actual_loading():
 		game.return_menu(); game.queue_free(); await process_frame; quit(1); return
-	begin_route_scheduler()
+	if qa_timing!=NATIVE_5X: begin_route_scheduler()
 	await route()
 	if failures.is_empty() and c.public.stage=="morning" and wants_after("morning"): await morning_to_facility()
 	Input.action_release("forward"); Input.action_release("sprint")
@@ -5503,10 +5525,12 @@ func run():
 	if resume=="safe_night": result.scope="resume actual host autosave from SAFE-07 sleep"
 	result["stop_after_task"]=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_TASK_STOP")
 	result["qa_timing"]=qa_timing
+	if qa_timing==NATIVE_5X: result["qa_run"]=OS.get_environment("FP_ISOLATED_RUN")
 	result["safe07"]=safe07_evidence
 	result["safe07_voice_trace"]=safe07_voice_trace
 	result["response_probe"]=response_result
 	result["qa_scheduler"]=scheduler_diagnostic()
+	if qa_timing==NATIVE_5X: physics_frame.disconnect(audit_native_tick)
 	result["physics_ticks_per_second"]=Engine.physics_ticks_per_second
 	result["time_scale"]=Engine.time_scale
 	result["resume_file"]=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_FILE")

@@ -162,6 +162,23 @@ Forward+ 同时开启 `overlap_mesh_pipelines` 和 `base_motion_vectors` 时，�
 - `Test-GamePlayer.py <EXE> --case clock --output <新目录>` 用同一独立包实走两次，第二次只继承图形缓存。加 `--save <本包路线生成的住宅检查点>` 改测选卷续档；加 `--traffic --linger-ms 15000` 分别统计操作设置和停留的帧间隔。查看 `entry.json` 中的 `engine_move_ms`（引擎启动至首步，含刻意停留）与 `click_to_move_ms`（点击至首步）。
 - `ENTRY_CLOCK` 的 `start_to_play_ms` 包括打开选卷，`confirm_to_play_ms` 从选定该卷开始，`play_ms` 从加载启动场景开始。`click_to_move_ms` 另含实走确认。`actions`、`idle` 统计连续成帧间隔，不含游戏载入及人为停留之外的帧。重启只继承图形缓存，每次使用独立存档。
 
+### 用同一倍率验收独立包
+
+默认仍为 1×。若本轮指定 5×，给每次 `Test-GamePlayer.py` 和最后的 `Pack-GameRelease.py` 都传 `--qa-speed 5`。用新的报告目录，不复用上次进程的日志。下面的 `$player` 为原包 EXE，`$project` 为本次导出的工程，`$commit` 为完整候选提交；验收工具和外载脚本须包含同一版倍率支持。
+
+```powershell
+foreach ($case in 'boot','route','lobby') {
+    py -B Tools/game/Test-GamePlayer.py $player --case $case --qa-speed 5 --project $project --output "$reports/$case"
+    if ($LASTEXITCODE) { throw "$case failed" }
+}
+py -B Tools/game/Pack-GameRelease.py (Split-Path $player) --project $project --commit $commit --qa-speed 5 --boot "$reports/boot" --route "$reports/route" --lobby "$reports/lobby" --output $volumes
+```
+
+- `route` 从真实菜单新开局，连续走到 `facility`。预热后从第一步起由引擎调度，检查 `route.json` 的 `qa_timing=native_5x`、`manual_game_steps=0` 和 `suspended_game_ticks=0`。续档、截段和旧的手工 `accelerated` 只能排查问题，不能充当发布主线。
+- `lobby` 须在同一轮看到房主记录离开和归队、客机重连并恢复位置。另跑 `carcrew`、`station`、`junction`、`menu`、`cancel`、`hand`、`cabin`、`rides` 时照用原有专用参数并追加相同倍率；`--guest-player` 指定的另一套安装也会使用相同倍率。分卷门禁仍要求原包路径和文件记录一致，跨安装互通报告另外保留。
+- 外载驱动用 300 Hz、5 倍游戏时间，每个物理步仍为 1/60 游戏秒。逐端核对日志 `QA_CLOCK` 与同名进程 JSON 的 `qa_clock`：`invalid_ticks` 必须为零，`sim_seconds / (wall_us / 1000000)` 是该次观测的实际推进比，可能受性能限制。静态摆姿、渲染采样和原有控制暂停仍按各用例执行，不能视作连续实走。
+- `boot` 直接启动 EXE，不加覆盖文件或探针，只在 `run.json` 记录启动参数 `--time-scale 5`，不证明 300 Hz。进程启动、磁盘读取、收发包、真实片长及退出等待按墙钟记录，不能把秒数除以五。
+
 ### 分开测夜路入口、遮挡和回程
 
 从仓库根目录运行。`$player` 指向解压后的 `FloorProtocol.exe`，`$save` 指向 D3-03 验收存档副本。改测楼梯时，换用 D1-05 的存档，指定 `--resume D1-05 --end D2-01`。

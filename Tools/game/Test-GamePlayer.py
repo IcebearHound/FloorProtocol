@@ -1,6 +1,9 @@
 """Exercise the Windows player, not the editor. Requires the matching checkout.
 
-The direct boot has no overrides. Further cases use a disposable sibling of
+The direct boot never uses an override; --qa-speed 5 only passes --time-scale
+to that process. In external cases 5x also uses 300 Hz, checks each fixed tick
+and records simulated vs wall time. It cannot accelerate disk I/O or media.
+Further cases use a disposable sibling of
 the executable's folder, hard links to just its binaries, and an external
 SceneTree driver. Never put override.cfg or test saves in the distribution.
 
@@ -34,9 +37,30 @@ import socket
 import subprocess
 import tempfile
 import time
+import uuid
 
 
 DRIVER = """extends Node
+
+# Observe the engine, not the fixture's calls to step(). The internal node
+# survives replacement of the SceneTree script and sees the entire run.
+class Clock extends Node:
+	var started=Time.get_ticks_usec()
+	var ticks=0
+	var invalid=0
+	var simulated=0.0
+
+	func _physics_process(delta):
+		ticks+=1
+		simulated+=delta
+		if Engine.time_scale!=5.0 or Engine.physics_ticks_per_second!=300 or absf(delta-1.0/60.0)>0.000001:
+			invalid+=1
+
+	func _exit_tree():
+		print("QA_CLOCK ",JSON.stringify({"side":OS.get_environment("FP_ISOLATED_SIDE"),
+			"run":OS.get_environment("FP_ISOLATED_RUN"),"time_scale":Engine.time_scale,
+			"physics_ticks_per_second":Engine.physics_ticks_per_second,"ticks":ticks,
+			"invalid_ticks":invalid,"sim_seconds":simulated,"wall_us":Time.get_ticks_usec()-started}))
 
 func _ready():
 	call_deferred("begin")
@@ -44,6 +68,14 @@ func _ready():
 func begin():
 	var tree=get_tree()
 	var fixture=OS.get_environment("FP_ISOLATED_TEST")
+	if OS.get_environment("FLOOR_PROTOCOL_QA_TIMING")=="native_5x":
+		if Engine.time_scale!=5.0 or Engine.physics_ticks_per_second!=300:
+			push_error("Expected native 5x at 300 Hz before fixture startup")
+			tree.quit(3)
+			return
+		var clock=Clock.new()
+		clock.process_mode=Node.PROCESS_MODE_ALWAYS
+		tree.root.add_child(clock,false,Node.INTERNAL_MODE_BACK)
 	if OS.has_environment("FP_ISOLATED_QUALITY"):
 		var settings=ConfigFile.new()
 		settings.set_value("graphics","quality",OS.get_environment("FP_ISOLATED_QUALITY").to_int())
@@ -186,7 +218,7 @@ def process_timing(times, log, posted=None, samples=()):
     return result
 
 
-def link_driver(exe, folder, dev, name):
+def link_driver(exe, folder, dev, name, qa_speed=1):
     for source in exe.parent.rglob('*'):
         if source.suffix.lower() not in ('.dll', '.pck', '.exe') or not source.is_file():
             continue
@@ -196,7 +228,12 @@ def link_driver(exe, folder, dev, name):
         target.parent.mkdir(parents=True, exist_ok=True)
         os.link(source, target)
     path = folder.as_posix()
-    (folder / 'override.cfg').write_text(f'[application]\nrun/main_scene="{path}/observer.tscn"\n', encoding='utf8')
+    settings = f'[application]\nrun/main_scene="{path}/observer.tscn"\n'
+    if qa_speed == 5:
+        # Apply before the very first engine step. Keep the normal eight
+        # frames of catch-up capacity (8/60 s == 40/300 s).
+        settings += '[physics]\ncommon/physics_ticks_per_second=300\ncommon/max_physics_steps_per_frame=40\n'
+    (folder / 'override.cfg').write_text(settings, encoding='utf8')
     (folder / 'observer.gd').write_text(DRIVER, encoding='utf8')
     (folder / 'observer.tscn').write_text(SCENE.format(path=path), encoding='utf8')
     fixtures = folder / 'fixtures'
@@ -252,6 +289,8 @@ def arguments(options, log, side):
             '--audio-driver', 'Dummy', '--windowed', '--unfocusable', '--position', '-12000,-12000',
             '--resolution', '1440x900' if side == 'run' else '1280x800',
             '--quit-after', str(390000 if options.case == 'route' else 18000 if options.case == DIRECT else 68000)]
+    if getattr(options, 'qa_speed', 1) == 5:
+        args += ['--time-scale', '5']
     # Two rendered processes can share a test PC without queueing the
     # whole street twice on a single laptop adapter. Keep separate profiles,
     # identical match settings and the normal arrival deadlines.
@@ -321,12 +360,68 @@ def arguments(options, log, side):
     return args
 
 
+def read_clock(log):
+    # Godot may mirror one print to stdout and --log-file. Different reports
+    # from a single process are never interchangeable.
+    lines = set(re.findall(r'^QA_CLOCK (.*)$', log, re.M))
+    if len(lines) == 1:
+        try:
+            sample = json.loads(lines.pop())
+            if isinstance(sample, dict):
+                return sample
+        except json.JSONDecodeError:
+            pass
+    return None
+
+
+def native_clock(clock, side):
+    if not clock or clock.get('side') != side or not re.fullmatch('[0-9a-f]{32}', str(clock.get('run', ''))):
+        return False
+    ticks = clock.get('ticks')
+    seconds = clock.get('sim_seconds')
+    return (clock.get('time_scale') == 5 and clock.get('physics_ticks_per_second') == 300
+            and type(ticks) is int and ticks > 0 and clock.get('invalid_ticks') == 0
+            and clock.get('wall_us', 0) > 0 and isinstance(seconds, (int, float))
+            and abs(seconds / ticks - 1 / 60) < 1e-6)
+
+
+def native_route(route, clock, log, continuous):
+    scheduler = route.get('qa_scheduler', {})
+    if not (route.get('qa_timing') == 'native_5x' and route.get('qa_run') == clock['run']
+            and route.get('time_scale') == 5 and route.get('physics_ticks_per_second') == 300
+            and scheduler.get('mode') == 'native_5x_from_entry' and scheduler.get('manual_game_steps') == 0
+            and scheduler.get('game_physics_enabled') is True and scheduler.get('chapter_process_enabled') is True
+            and 0 < route.get('steps', 0) <= scheduler.get('engine_physics_frames_since_switch', 0) <= clock['ticks']):
+        return False
+    # A parked-pose fixture may deliberately suspend a controller. The
+    # uninterrupted route may not, even during setup or screenshot waits.
+    if continuous and (scheduler.get('suspended_game_ticks') != 0
+                       or route.get('failed_resume') is not False or route.get('stop_after_task') != ''
+                       or route.get('stop_requested') != route['endpoint']
+                       or (not route['resume_checkpoint'] and
+                           (route.get('resume_file') != '' or 'PASS fresh run uses the actual interactive menu' not in log))):
+        return False
+    return bool(re.search(rf"^FIVE_DAY_CONTINUOUS {route['checks']} checks 0 failures event=", log, re.M))
+
+
 def validate(options, side, code, log, folder, sent):
     if code or BAD.search(log):
         return False
     if options.case == DIRECT:
         return sent and 'FLOOR_PROTOCOL_READY ' in log
     if 'RELEASE_ENTRY true true ' not in log:
+        return False
+    speed = getattr(options, 'qa_speed', 1)
+    clock = read_clock(log)
+    if speed == 5:
+        if not native_clock(clock, side):
+            return False
+        if options.case == 'lobby':
+            milestones = (('departure halves requirement', 'resident returns with own place') if side == 'host'
+                          else ('guest reconnects to running campaign', 'guest restores position'))
+            if not all('PASS ' + label in log.splitlines() for label in (*milestones, 'together: done')):
+                return False
+    elif clock is not None:
         return False
     if options.case in CLOSE_CASES:
         # The same driver handles both settings panels. A menu-only close
@@ -431,9 +526,12 @@ def validate(options, side, code, log, folder, sent):
     if not (folder / 'route.json').is_file():
         return False
     route = json.loads((folder / 'route.json').read_text(encoding='utf-8-sig'))
-    return (route['checks'] > 0 and not route['failures'] and route['endpoint'] == options.end
-            and route['qa_timing'] == 'realtime' and route['actual_menu_start'] == (not options.resume)
-            and route['resume_checkpoint'] == options.resume)
+    if not (route['checks'] > 0 and not route['failures'] and route['endpoint'] == options.end
+            and route['actual_menu_start'] is (not options.resume) and route['resume_checkpoint'] == options.resume):
+        return False
+    if speed == 5:
+        return native_route(route, clock, log, options.case == 'route')
+    return route['qa_timing'] == 'realtime'
 
 
 class ThirdLink:
@@ -521,12 +619,13 @@ def save_transition(profile, filename, output):
 
 def exercise(options, tmp, guest_tmp=None, *, previous=None):
     exe = options.player
+    speed = getattr(options, 'qa_speed', 1)
     stamp = player_stamp(exe)
     guest = options.guest_player
     if guest:
         guest_stamp = player_stamp(guest)
         peer = guest_tmp / guest.name
-        peer_fixture = link_driver(guest, guest_tmp, options.project / 'dev', 'qa_' + CASES[options.case])
+        peer_fixture = link_driver(guest, guest_tmp, options.project / 'dev', 'qa_' + CASES[options.case], speed)
     output = tmp / 'report'
     output.mkdir()
     case = CASES.get(options.case, '')
@@ -536,11 +635,13 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
                    if not k.startswith(('FLOOR_', 'FIVE_DAY_', 'FP_ISOLATED_'))}
     if case:
         box = tmp / 'observation'
-        fixture = link_driver(exe, box, options.project / 'dev', 'qa_' + case)
+        fixture = link_driver(exe, box, options.project / 'dev', 'qa_' + case, speed)
         exe = box / exe.name
         environment.update(FP_ISOLATED_TEST=str(fixture.as_posix()),
                            FLOOR_PROTOCOL_TEST_LOCAL_ONLY='1', FLOOR_PROTOCOL_QA_DIR=output.as_posix(),
-                           FLOOR_PROTOCOL_QA_TIMING='realtime', FLOOR_PROTOCOL_CONTINUOUS_MENU_START='1',
+                           FP_ISOLATED_RUN=uuid.uuid4().hex,
+                           FLOOR_PROTOCOL_QA_TIMING='native_5x' if speed == 5 else 'realtime',
+                           FLOOR_PROTOCOL_CONTINUOUS_MENU_START='1',
                            FLOOR_PROTOCOL_CONTINUOUS_RESULT=(output / 'route.json').as_posix(),
                            FLOOR_PROTOCOL_CONTINUOUS_STOP=options.end,
                            FLOOR_PROTOCOL_CONTINUOUS_RESUME=options.resume,
@@ -582,6 +683,8 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
             if previous is not None:
                 copy_graphics_cache(previous, profile)
             env = dict(environment, APPDATA=str(profile), LOCALAPPDATA=str(cache), TEMP=str(cache), TMP=str(cache))
+            if case:
+                env['FP_ISOLATED_SIDE'] = side
             if link and side == 'third':
                 env['FLOOR_RELAY_PORT'] = str(link.sock.getsockname()[1])
             if options.case in ('mapping', 'tunnel'):
@@ -652,7 +755,7 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
         for source in [channels[0], channels[2]]:
             for line in source.splitlines():
                 if (BAD.search(line) or 'WARNING:' in line or
-                        line.startswith(('CLOSE_PROFILE ', 'CLOSE_CLOCK_UNIX_MS '))) and line not in log:
+                        line.startswith(('CLOSE_PROFILE ', 'CLOSE_CLOCK_UNIX_MS ', 'QA_CLOCK '))) and line not in log:
                     log += '\n' + line
         path.write_text(log, encoding='utf8')
         valid = validate(options, side, proc.returncode, combined, output, sent)
@@ -662,11 +765,17 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
                       seconds=round((datetime.now(timezone.utc) - start).total_seconds(), 3),
                       processTiming=process_timing(process_times(proc), combined, posted, samples),
                       code=proc.returncode, runner=str(peer if other else exe), args=args, closeRequested=sent, passed=valid)
-        print(side, 'passed' if valid else 'FAILED', 'exit', proc.returncode, 'elapsed', result['seconds'])
+        result['qa_speed'] = speed
+        if speed == 5 and case:
+            result['qa_clock'] = read_clock(log)
+            if not result['qa_clock'] or result['qa_clock'].get('run') != environment['FP_ISOLATED_RUN']:
+                valid = result['passed'] = False
+        print(side, 'passed' if valid else 'FAILED', 'exit', proc.returncode, 'elapsed', result['seconds'],
+              'qa-speed', speed, 'engine CLI only' if not case else '')
         print('PLAYER_TIMING', side, json.dumps(result['processTiming']))
         (output / (side + '.json')).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf8')
         for line in log.splitlines():
-            if BAD.search(line) or line.startswith(('FLOOR_PROTOCOL_READY ', 'REGISTRY_ENTRY ', 'ENTRY_CLOCK ', 'RUNTIME_CATALOG ', 'FIVE_DAY_CONTINUOUS ',
+            if BAD.search(line) or line.startswith(('QA_CLOCK ', 'FLOOR_PROTOCOL_READY ', 'REGISTRY_ENTRY ', 'ENTRY_CLOCK ', 'RUNTIME_CATALOG ', 'FIVE_DAY_CONTINUOUS ',
                                                    'SAKURA_FRP ', 'HALLWAY ', 'PHONE_GLASS ', 'RELAY_END ', 'CARRIAGE ', 'MAINTENANCE ', 'PAD_SHIFT ', 'SHIFT_LIVE ', 'INBREATH_MAP ',
                                                    'CLOSE_DESKTOP_MS ', 'CLOSE_TREE_MS ', 'CANCEL_STEPS ',
                                                    'CABIN_SEATS ', 'CABIN_OCCLUDER ', 'CABIN_GRIP ', 'CABIN_FIRST_GRIP ',
@@ -799,6 +908,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('player', type=Path, help='Unpacked FloorProtocol.exe')
     parser.add_argument('--case', choices=[DIRECT, *CASES], default=DIRECT)
+    parser.add_argument('--qa-speed', type=int, choices=(1, 5), default=1,
+                        help='Native game time multiplier; boot only passes the engine CLI flag, without overrides')
     parser.add_argument('--expect-catalog', nargs=4, metavar=('EVENT', 'TITLE', 'ITEM', 'PRICE'),
                         help='For --case catalog: check event data and a compiled item price in the running player')
     parser.add_argument('--episode', choices=['Blackout', 'Receipt', 'Laundry', 'Alley', 'Storm', 'Ward', 'Procession', 'Windows', 'Pulse'],

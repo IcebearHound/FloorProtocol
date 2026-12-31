@@ -59,8 +59,9 @@ def read(path):
     return json.loads(path.read_text(encoding='utf-8-sig'))
 
 
-def require_pass(folder, side, fixture, exe, stamp):
-    record = read(folder / (side + '.json'))
+def require_pass(folder, side, fixture, exe, stamp, *, record=None):
+    if record is None:
+        record = read(folder / (side + '.json'))
     if (record['passed'] is not True or record['code'] != 0 or record['case'] != fixture
             or record['side'] != side or record.get('player') != str(exe) or record.get('binaries') != stamp):
         raise ValueError(f'{folder}: missing pass for this exact player ({side})')
@@ -70,24 +71,57 @@ def require_pass(folder, side, fixture, exe, stamp):
 def inspect_tests(options, exe, files):
     stamp = {p.name: [p.stat().st_size, p.stat().st_mtime_ns]
              for p in files if p.suffix.lower() in ('.exe', '.pck', '.dll')}
-    boot = require_pass(options.boot, 'run', '', exe, stamp)
+    # Reapply the player gates to the retained logs, not just the summary
+    # boolean. Old 1x reports predate qa_speed and contain no clock probe.
+    driver = runpy.run_path(str(Path(__file__).with_name('Test-GamePlayer.py')))
+    speed = getattr(options, 'qa_speed', 1)
+    sessions = {}
+
+    def inspect(case, side='run'):
+        folder = getattr(options, case)
+        record = read(folder / (side + '.json'))
+        fixture = '' if case == 'boot' else 'qa_' + driver['CASES'][case]
+        log = require_pass(folder, side, fixture, exe, stamp, record=record)
+        args = record.get('args', [])
+        flags = args[:args.index('--')] if '--' in args else args
+        if record.get('qa_speed', 1) != speed or flags.count('--time-scale') != int(speed == 5):
+            raise ValueError(f'{folder}: expected {speed}x on {side}')
+        if speed == 5:
+            at = flags.index('--time-scale')
+            if flags[at:at + 2] != ['--time-scale', '5']:
+                raise ValueError(f'{folder}: missing engine speed on {side}')
+            if case == 'boot':
+                if record['runner'] != str(exe) or 'RELEASE_ENTRY ' in log:
+                    raise ValueError('Boot must use the unmodified standalone entry')
+            else:
+                clock = driver['read_clock'](log)
+                if not clock or clock != record.get('qa_clock'):
+                    raise ValueError(f'{folder}: missing or inconsistent clock on {side}')
+                sessions[side] = clock['run']
+        request = argparse.Namespace(case=case, qa_speed=speed, end='facility', resume='', scopes=False)
+        if not driver['validate'](request, side, record['code'], log, folder, record.get('closeRequested') is True):
+            raise ValueError(f'{folder}: invalid {case} evidence at {speed}x ({side})')
+        return log
+
+    boot = inspect('boot')
     engine = re.search(r'^Godot Engine v(\S+)', boot, re.M)
     if not engine or 'FLOOR_PROTOCOL_READY ' not in boot:
         raise ValueError('No standalone boot')
-    require_pass(options.route, 'run', 'qa_route_frames', exe, stamp)
+    inspect('route')
     route = read(options.route / 'route.json')
-    if (route['failures'] or route['checks'] <= 0 or route['endpoint'] != 'facility'
-            or route['qa_timing'] != 'realtime' or route['actual_menu_start'] is not True
-            or route['resume_checkpoint']):
-        raise ValueError('Need an uninterrupted real-time playthrough from the menu to the facility')
+    if route['resume_checkpoint'] or route['actual_menu_start'] is not True or route['endpoint'] != 'facility':
+        raise ValueError('Need an uninterrupted playthrough from the menu to the facility')
     network = {}
     for side in ('host', 'guest'):
-        log = require_pass(options.lobby, side, 'qa_switchboard_relay', exe, stamp)
+        log = inspect('lobby', side)
         match = re.search(rf'RELAY_END side={side} checks=([1-9]\d*) failures=0\b', log)
         if not match:
             raise ValueError(f'No completed switchboard run for {side}')
         network[side] = int(match[1])
+    if speed == 5 and sessions['host'] != sessions['guest']:
+        raise ValueError('Both lobby peers must come from the same reconnect session')
     return engine[1], dict(launch=True, fiveDayMenuStart=True, freshCampaignToFacility=True,
+                           qaSpeed=speed, routeTiming=route['qa_timing'], bootTiming='engine CLI only',
                            localNetwork=True, routeChecks=route['checks'], lanChecks=network,
                            scope='Standalone boot; external QA drivers: solo, two local ENet clients through reconnect.')
 
@@ -154,6 +188,8 @@ if __name__ == '__main__':
     parser.add_argument('player', type=Path, help='Directory from Build-Game.ps1 -ReleaseBundle')
     parser.add_argument('--project', type=Path, required=True, help='Actual source tree used for the export')
     parser.add_argument('--commit', required=True)
+    parser.add_argument('--qa-speed', type=int, choices=(1, 5), default=1,
+                        help='Require matching Test-GamePlayer.py speed on boot, route and both lobby peers')
     for case in ('boot', 'route', 'lobby'):
         parser.add_argument('--' + case, type=Path, required=True,
                             help=f'Test-GamePlayer.py --case {case} results')
