@@ -1,0 +1,74 @@
+extends "res://dev/qa_transfer_station.gd"
+## Same bridge save and normal boarding route as qa_transfer_station.
+## Use FLOOR_PROTOCOL_CONTINUOUS_RESULT to retain the real sight lines.
+var contact_gap:=INF
+var wrist_at:=Vector3.ZERO
+
+func aim_seated(yaw: float,pitch: float) -> void:
+	var motion:=Vector2(wrapf(p.yaw-p.rotation.y-yaw,-PI,PI),p.pitch-pitch)
+	p.apply_mouse_look(motion/(game.sensitivity*p.study.scale))
+
+func ride_to(t: float) -> bool:
+	for i in 800:
+		if c.failure or c.public.stage!="home": return false
+		if float(c.public.five_day.world.evacuation.ride_seconds)>=t: return true
+		await step()
+	return check(false,"train reaches "+str(t))
+
+# Final skin poses are temporary in Godot. Read the actual fingers before
+# the mixer restores its unmodified tracks, not from the solver's target.
+func contact() -> void:
+	var ride=c.five_day.evacuation.ride
+	var eq=p.equipment
+	var sheet: Transform3D=ride.card.global_transform
+	var half: Vector2=ride.medical_card.SIZE*.5
+	var wrist: Vector3=eq.world_pose(eq.chains.right.hand).origin
+	wrist_at=p.to_local(wrist)
+	var origin:=sheet.affine_inverse()*wrist
+	contact_gap=INF
+	for v: Vector3 in eq.palm_points("right",sheet.basis):
+		var pad:=origin+v
+		if absf(pad.x)<=half.x and absf(pad.z)<=half.y:
+			contact_gap=minf(contact_gap,-pad.y)
+
+func sample(tag: String,turn: float,pitch: float) -> bool:
+	var ride=c.five_day.evacuation.ride
+	aim_seated(turn,pitch)
+	await step(3)
+	await process_frame
+	if not check(absf(wrapf(p.camera.rotation.y-turn,-PI,PI))<.01 and absf(p.camera.rotation.x-pitch)<.01,"free seat look: "+tag): return false
+	if not check(absf(contact_gap-.002)<.0015,"palm supports page without fingers through it: "+tag): return false
+	var skin=ride.seated_skin
+	if not check(skin.is_visible_in_tree() and skin.rig==p.equipment.rig and not skin.pieces.is_empty() and ride.cradle.meshes.is_empty(),"only the continuous seated skin is rendered: "+tag): return false
+	if not check(skin.pieces.any(func(piece): return piece.copy.is_visible_in_tree() and piece.copy.layers==2 and piece.copy.get_node(piece.copy.skeleton)==skin.rig),"original seated bones in the eye layer: "+tag): return false
+	await capture_endpoint(tag)
+	return true
+
+func train_ride_assertions(with_card: bool=false) -> bool:
+	if not await super.train_ride_assertions(with_card): return false
+	if not with_card:
+		if not await ride_to(2.65): return false
+		aim_seated(-.58,-.48)
+		await capture_endpoint("train-reach")
+		if not await ride_to(3.98): return false
+		await capture_endpoint("train-two-palms")
+		aim_seated(0.,-.12)
+		return true
+	p.equipment.rig.skeleton_updated.connect(contact)
+	var ok:=await inspect_card()
+	p.equipment.rig.skeleton_updated.disconnect(contact)
+	aim_seated(0.,-.12)
+	return ok
+
+func inspect_card() -> bool:
+	var ride=c.five_day.evacuation.ride
+	if not await sample("train-reading",0.,-.12): return false
+	var held: Vector3=p.to_local(ride.card.global_position)
+	var wrist:=wrist_at
+	for point in [["train-right",-.96,-.58],["train-down",0.,-1.4],["train-left",1.42,-.91],["train-behind",3.1,-1.32]]:
+		if not await sample(point[0],point[1],point[2]): return false
+		if not check(wrist.distance_to(wrist_at)<.018 and held.distance_to(p.to_local(ride.card.global_position))<.025,"turning the head leaves both grips in seat space"): return false
+	if not await ride_to(11.8): return false
+	if not await sample("train-lap",-.18,-1.16): return false
+	var lap: Vector3=p.to_local(ride.card.global_position)
+	return check(lap.y<held.y-.105 and lap.z>held.z+.035 and ride.card.global_basis.y.dot(Vector3.UP)>.96,"the original sheet settles flat over the knees")

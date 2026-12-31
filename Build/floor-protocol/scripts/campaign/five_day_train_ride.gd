@@ -1,7 +1,7 @@
 extends RefCounted
 ## Passenger identity owns a saved seat; presentation uses the original train
 ## cushions and the one Day3 card, without adding first-person generic arms.
-const Motion=preload("res://scripts/actor_motion.gd")
+const Handoff=preload("res://scripts/campaign/train_card_handoff.gd")
 const Departure=preload("res://scripts/campaign/five_day_train_departure.gd")
 var _evac: WeakRef
 var e:
@@ -14,8 +14,12 @@ var card_label: Label3D
 var card_home={}
 var medic_home={}
 var offered=false
-var receiver: Node3D
-var cradle
+var handoff: Handoff
+var seated_skin: Handoff.SeatedBody
+var receiver: Node3D:
+	get: return handoff.mount if is_instance_valid(handoff) and is_instance_valid(handoff.wrap.patient_arm) else null
+var cradle:
+	get: return handoff.wrap if is_instance_valid(handoff) else null
 func setup(evac):
 	_evac=weakref(evac); seats=[]; poses={}; offered=false
 	for mesh in e.train_frame.find_children("*","MeshInstance3D",true,false):
@@ -99,6 +103,11 @@ func pose(p) -> bool:
 	if not poses.has(p.peer_id):
 		poses[p.peer_id]={"avatar":p.avatar.transform,"camera":p.camera.transform if p.local else Transform3D.IDENTITY,"mask":p.collision_mask if p.collision_mask>0 else 9}
 		if p.local: p.yaw=float(seats[index].yaw); p.pitch=-.12
+		# The cut to the low eye is instantaneous. Do not blend a standing
+		# torso through that eye or measure the dressing on the walking arm.
+		if is_instance_valid(p.equipment) and p.avatar.animation.has_animation("motion/seated"):
+			p.avatar.animation.play("motion/seated",0.)
+			p.avatar.animation.seek(0.,true)
 	var s=e.c.public.five_day.world.evacuation; var yaw=float(seats[index].yaw)
 	p.position=point(index,float(s.ride_seconds)); p.target_pos=p.position; p.last_safe=p.position
 	p.velocity=Vector3.ZERO; p.grounded=true; p.crouching=false; p.traversing=true; p.collision_mask=0
@@ -108,13 +117,24 @@ func pose(p) -> bool:
 		# Rejoining straight into a seat skips the walking camera's mask
 		# setup. Never put the local third-person arm across the aisle.
 		if p.camera.get_cull_mask_value(3): p.camera.set_cull_mask_value(3,false)
-		p.camera.position=Vector3(0,1.04,0); p.camera.rotation=Vector3(p.pitch,wrapf(p.yaw-yaw,-PI,PI),0); p.arm_motion.conceal(); p.lamp.visible=false
+		var turn:=wrapf(p.yaw-yaw,-PI,PI)
+		# Lean over the knees on a steep downward look instead of rotating
+		# the eye straight into the open collar. Neither wrist follows it.
+		var lean:=.14*smoothstep(.43,1.36,-p.pitch)
+		p.camera.position=Vector3.UP*1.04+Basis(Vector3.UP,turn)*Vector3.FORWARD*lean
+		p.camera.rotation=Vector3(p.pitch,turn,0)
+		p.arm_motion.conceal(); p.lamp.visible=false
 	return true
 func release(p):
 	if not poses.has(p.peer_id): return
+	if is_instance_valid(handoff) and handoff.eq==p.equipment: end_handoff()
 	var old=poses[p.peer_id]; p.avatar.transform=old.avatar; p.avatar.locomotion="idle"
 	p.traversing=false; p.collision_mask=old.mask; p.velocity=Vector3.ZERO; p.rotation.y=p.yaw
 	if p.local:
+		if is_instance_valid(seated_skin):
+			seated_skin.hide()
+			seated_skin.queue_free()
+			seated_skin=null
 		p.study.unwind(p)
 		p.study.reset()
 		p.camera.transform=old.camera
@@ -124,64 +144,39 @@ func patient(view: Dictionary):
 	for id in e.c.game.players:
 		if e.identity(view,int(id))==token: return e.c.game.players[id]
 	return null
-func hand(p) -> Vector3:
-	var avatar=p.avatar if p is CharacterBody3D else p
-	var rig=avatar.skeleton
-	if is_instance_valid(rig):
-		for i in rig.get_bone_count():
-			if Motion.tag(rig.get_bone_name(i))=="right_hand": return (rig.global_transform*rig.get_bone_global_pose(i)).origin
-	return p.global_position+Vector3.UP*.9
-# The wrist belongs to the seated body. Turning to the aisle must not
-# sweep the paper across the windows or drag the sleeve with the gaze.
-func receive(hurt,seconds: float,lap: Transform3D) -> Transform3D:
-	if not hurt.local or not is_instance_valid(hurt.equipment) or seconds<2.4:
-		if is_instance_valid(receiver): receiver.hide()
-		return lap
-	if not is_instance_valid(receiver):
-		receiver=Node3D.new()
-		receiver.name="SeatedPatient"
-		e.train_frame.add_child(receiver)
-		cradle=preload("res://scripts/campaign/five_day_wound_visuals.gd").new()
-		cradle.setup_arm(receiver)
-		cradle.first_person_layers(true)
-	if cradle.source_rig!=hurt.equipment.rig or not is_instance_valid(cradle.patient_arm):
-		if not cradle.build_patient_arm(hurt): return lap
-	if cradle.meshes.is_empty(): return lap
-	receiver.show()
-	receiver.global_transform=hurt.global_transform*Transform3D(Basis(Vector3.RIGHT,-.12),Vector3.UP*1.04)
-	var lift=smoothstep(2.4,4.6,seconds)
-	var lower=1.-lift+smoothstep(9.5,11.35,seconds)
-	var reach=Vector3(.059,-.047,.126)+Vector3(.018,-.239,.066)*lower
-	reach.y+=.003*sin(seconds*2.4)
-	var pose=cradle.patient_arm_pose(hurt,0.,true,false,null,reach,true,receiver)
-	cradle.local_dressing(pose,"seated",1.,true)
-	cradle.view_light.position=Vector3(.03,.085,-.235)
-	cradle.view_light.light_energy=.26-.18*lower
-	cradle.view_light.show()
-	# The bottle grip samples the middle of the palm. The wider page
-	# also spans the curled fingertips. Lay its underside on the highest
-	# supporting pad so the fingers never poke through the diagrams.
-	var solver=cradle.view_solver
-	var wrist=solver.world_pose(solver.chains.right.hand).origin
-	var page=cradle.palm_pose.rotated_local(Vector3.RIGHT,.36).translated_local(Vector3(-.079,0.,-.008))
-	var seat=page.basis.inverse()*(page.origin-wrist)
-	var height=-INF
-	var half=medical_card.SIZE*.5
-	for v in solver.palm_points("right",page.basis):
-		if absf(v.x-seat.x)<=half.x and absf(v.z-seat.z)<=half.y: height=maxf(height,v.y)
-	if is_finite(height): page.origin+=page.basis.y*(height-seat.y+.002)
-	return page
+func end_handoff() -> void:
+	if is_instance_valid(handoff): handoff.detach()
+	handoff=null
+
+func receive(hurt,donor,seconds: float) -> void:
+	var eq=hurt.equipment
+	if is_instance_valid(handoff) and handoff.eq!=eq: end_handoff()
+	if not is_instance_valid(handoff):
+		# Rejoining can restore the journey before the character skin.
+		var lap: Transform3D=hurt.global_transform.translated_local(Vector3(.08,.63,-.31))
+		card.global_transform=(hurt.global_transform*Handoff.offer(seconds)).interpolate_with(lap,smoothstep(3.12,5.,seconds))
+		if not is_instance_valid(eq) or not is_instance_valid(eq.rig) or not eq.palms.has("right"): return
+		handoff=Handoff.new()
+		handoff.bind(eq,e.train_frame,card,seated_skin if hurt.local else null)
+	handoff.sync(seconds,donor)
 
 func visuals():
 	var view=e.c.public
 	if not active(view):
-		if is_instance_valid(receiver): receiver.hide()
+		end_handoff()
 		for p in e.c.game.players.values(): release(p)
 		return
-	for p in e.c.game.players.values(): pose(p)
+	for p in e.c.game.players.values():
+		if not pose(p) or not p.local or not is_instance_valid(p.equipment): continue
+		# Both sides of a multiplayer exchange see their own seated hands.
+		if not is_instance_valid(seated_skin):
+			seated_skin=Handoff.SeatedBody.new()
+			p.add_child(seated_skin)
+		seated_skin.follow(p.equipment)
 	var s=view.five_day.world.evacuation; var hurt=patient(view); var ret=s.get("card_return",{})
 	if not is_instance_valid(hurt) or not is_instance_valid(card) or ret.get("token","")!=view.five_day.injury.get("token",""):
-		if is_instance_valid(receiver): receiver.hide()
+		end_handoff()
+		if is_instance_valid(card) and card.get_parent()==e.train_frame: card.hide()
 		return
 	if card.get_parent()!=e.train_frame: card.reparent(e.train_frame,true)
 	if medical_card: medical_card.owner="train"; medical_card.update_record(s.get("medical",{}))
@@ -192,22 +187,17 @@ func visuals():
 		donor=e.staff[1]
 		if medic_home.is_empty(): medic_home={"parent":donor.get_parent(),"transform":donor.transform}
 		if donor.get_parent()!=e.train_frame: donor.reparent(e.train_frame,true)
-		donor.global_position=hurt.global_position+Basis(Vector3.UP,hurt.rotation.y)*Vector3(.85,0,-.35)
-		donor.global_rotation.y=atan2(hurt.global_position.x-donor.global_position.x,hurt.global_position.z-donor.global_position.z)
+		donor.global_position=hurt.to_global(Vector3(.65,0,-.48))
+		var toward: Vector3=hurt.to_global(Handoff.CATCH)-donor.global_position
+		donor.global_rotation.y=atan2(toward.x,toward.z)
 	var seconds=float(s.ride_seconds)
 	if seconds>=1.5 and not offered and not ret.get("returned",false) and is_instance_valid(donor):
-		offered=true; (donor.avatar if donor is CharacterBody3D else donor).play_action("offer",3.5)
-	var lap=receive(hurt,seconds,hurt.global_transform.translated_local(Vector3(.13,.77,-.37)))
-	var from=hand(donor) if is_instance_valid(donor) else lap.origin
-	var progress=clampf((seconds-2.0)/3.0,0,1); var placed=ret.get("returned",false) or progress>=1
+		offered=true
+	receive(hurt,donor,seconds)
 	card.show()
-	var offset=Vector3.UP*sin(progress*PI)*.08
-	card.global_transform=lap if placed else Transform3D(hurt.global_basis,from).interpolate_with(lap,smoothstep(0,1,progress)).translated(offset)
 	if is_instance_valid(card_label): card_label.show()
 func restore():
-	if is_instance_valid(receiver): receiver.queue_free()
-	receiver=null
-	cradle=null
+	end_handoff()
 	if e and e.c:
 		for p in e.c.game.players.values(): release(p)
 	# The provider owns the printed face; restore never frees that shared page.
