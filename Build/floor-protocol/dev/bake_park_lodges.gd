@@ -8,6 +8,12 @@ const BASE="res://assets/huaiyin-v6-navigation-garden.res"
 const AREA=Rect2(-54.,15.,13.,13.)
 const CLEARANCE=.35
 const GRID=.05
+# G-S, in the same v6 survey as AREA. The west lantern pier and the
+# retracted leaf cover a second, 35 cm passage in the old garden mesh.
+const SOUTH_RAIL=51.4
+const WEST_LEAF=Rect2(-5.9,SOUTH_RAIL-.7,1.,1.4)
+# Half the barrier depth, capsule radius, and room to turn at a corner.
+const STAND_OFF=.26+.27+.18
 
 func _initialize(): run.call_deferred()
 
@@ -79,19 +85,29 @@ func vertex_id(at: Vector3,face: PackedInt32Array,vertices: PackedVector3Array,a
 	return added[at]
 
 func carve(source: NavigationMesh,cuts: Array) -> NavigationMesh:
-	# Clip only the flat plaza. Keep all other faces, every resident route,
+	# Refit the flat plaza and south gate. Preserve every resident route
 	# and the original agent, cell and storey settings verbatim.
 	var mesh=source.duplicate() as NavigationMesh
 	var vertices=source.vertices
 	var added={}
 	var weld=mesh.cell_size*ProjectSettings.get_setting("navigation/3d/merge_rasterizer_cell_scale")*sqrt(2.)
 	mesh.clear_polygons()
+	var closed=0
+	var lips={}
 	for i in source.get_polygon_count():
 		var face=source.get_polygon(i)
 		var v=vertices[face[0]]
 		var bounds=AABB(v,Vector3.ZERO)
 		for j in face: bounds=bounds.expand(vertices[j])
-		if not AREA.intersects(Rect2(bounds.position.x,bounds.position.z,bounds.size.x,bounds.size.z)) or absf(v.y-.2)>.01:
+		var footprint=Rect2(bounds.position.x,bounds.position.z,bounds.size.x,bounds.size.z)
+		if WEST_LEAF.encloses(footprint) and bounds.position.y>-.1 and bounds.end.y<.4:
+			# Remove the throat, not the apron. The two exposed edges keep
+			# their original vertex IDs so neighbours share the new setback.
+			for id in face:
+				if absf(vertices[id].z-SOUTH_RAIL)>.26: lips[id]=true
+			closed+=1
+			continue
+		if not AREA.intersects(footprint) or absf(v.y-.2)>.01:
 			mesh.add_polygon(face)
 			continue
 		var original=PackedVector2Array()
@@ -120,6 +136,17 @@ func carve(source: NavigationMesh,cuts: Array) -> NavigationMesh:
 					var id=vertex_id(Vector3(p.x,v.y,p.y),face,vertices,added,weld)
 					if id not in ids: ids.append(id)
 				if ids.size()==3: mesh.add_polygon(ids)
+	if closed!=4 or lips.size()!=4:
+		push_error("Recheck the south gate survey: %d faces, %d jamb vertices"%[closed,lips.size()])
+		return null
+	# Translate each lip as a unit. Flattening the oblique edges onto
+	# one Z coordinate would invert the shallow triangle on the inside.
+	var nearest=INF
+	for id in lips: nearest=minf(nearest,absf(vertices[id].z-SOUTH_RAIL))
+	for id in lips:
+		var point=vertices[id]
+		point.z+=signf(point.z-SOUTH_RAIL)*maxf(0.,STAND_OFF-nearest)
+		vertices[id]=point
 	mesh.vertices=vertices
 	print("PARK_NAV faces ",source.get_polygon_count()," -> ",mesh.get_polygon_count())
 	return mesh
