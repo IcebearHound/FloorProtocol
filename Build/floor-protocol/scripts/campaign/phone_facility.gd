@@ -58,6 +58,9 @@ func tick(_delta: float):
 			c.close_panel()
 			if not p.inventory.available("terminal",p): c.game.hud.notify(NO_TERMINAL,4)
 			elif p.battery<=0: c.game.hud.notify(NO_CHARGE,4)
+	if c.game.hud.modal=="settings":
+		c.ui.hide()
+		return
 	if p.captured or p.death_until>c.game.state.get("elapsed",0):
 		if c.modal_key in ["handbook","item_intro"]: c.close_panel()
 		c.ui.hide(); return

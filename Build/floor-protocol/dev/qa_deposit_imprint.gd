@@ -90,6 +90,7 @@ func exercise():
 	await shot("red")
 	await press_pause()
 	check(not c.panel.visible and alarm.is_visible_in_tree(),"the failure remains discoverable in the field")
+	check(not c.panel_body.find_child("WatchBreak",true,false) and not is_instance_valid(receipt),"no hidden ticket or duplicate save listener")
 	await shot("unsaved")
 	var before=c.model.deposit
 	c.autosave_clock=60.

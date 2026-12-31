@@ -64,6 +64,9 @@ func _process(delta: float):
 	if c.State.FiveDay.active(c.public) and (g.roster.size()<=1 or c.scene_has_floor()):
 		clear()
 		return
+	if hud.modal=="settings" or (c.modal_key=="pause" and c.panel.visible):
+		card.hide()
+		return
 	# Never fast-forward through an entire receipt on a map-loading frame.
 	if elapsed==0.:
 		var receipt=pending.front()

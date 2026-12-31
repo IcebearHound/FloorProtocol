@@ -247,7 +247,7 @@ func save_progress():
 	if not facility:
 		c.request("save","","pause")
 		return
-	if c.game.authority and c.phone_facility.active() and c.facility_story.can_write_rolling_checkpoint():
+	if c.game.authority and c.phone_facility.active() and is_instance_valid(c.facility_story) and c.facility_story.can_write_rolling_checkpoint():
 		c.game.sound.ui("open" if c.facility_story.checkpoint() else "error")
 
 func leave():
@@ -343,7 +343,7 @@ func refresh():
 	var solo=c.game.practice
 	var live=not c.paused and not (facility and solo)
 	if facility and save:
-		save.disabled=not c.facility_story.can_write_rolling_checkpoint()
+		save.disabled=not is_instance_valid(c.facility_story) or not c.facility_story.can_write_rolling_checkpoint()
 	var status="已暂停" if not live else "值班中"
 	var room="单人调查" if solo else "%d 人联机"%c.game.players.size()
 	var head=c.handbook.phone.time_text() if c.public.stage=="home" else "SAFE-07"

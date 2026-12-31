@@ -1213,7 +1213,7 @@ func close_panel(teardown: bool=false):
 		# End voluntary time lapse on input, not on the next rendered frame.
 		five_day.refuge_radio.pulse=0.
 		request("five_refuge_radio","stop","")
-	if modal_key in [Till.KEY,Arc.COUNTER,"five_ledger",State.Civic.Archive.MODAL,RollCall.KEY] or (modal_key=="item_intro" and panel_body.has_node("ResidentRegister")): clear_panel()
+	if modal_key in ["pause",Till.KEY,Arc.COUNTER,"five_ledger",State.Civic.Archive.MODAL,RollCall.KEY] or (modal_key=="item_intro" and panel_body.has_node("ResidentRegister")): clear_panel()
 	if modal_key=="five_broadcast_record":
 		# Hiding the panel alone leaves a playing decoder and a muted room.
 		clear_panel()

@@ -191,8 +191,7 @@ func _reply(epoch: int,kind: String,result: Dictionary):
 			teleport.place(p,result.at,result.yaw)
 	if not result.get("title","").is_empty():
 		if c.modal_key=="handbook" and c.handbook.page=="debug": c.close_panel()
-		teleport.status="已传送至 "+result.title
-		c.send_message(p.peer_id,teleport.status)
+		c.send_message(p.peer_id,"已传送至 "+result.title)
 	else: refresh()
 
 func reset(keep_access: bool=false):

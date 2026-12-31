@@ -641,19 +641,19 @@ static func input_pages(tab_pages:Dictionary,g,scope:Monitor):
 			phrases.add_child(Action.hint(&"",OS.get_keycode_string(Speech.QUICK_KEYS[index]),lines[index]))
 
 static func campaign(c):
-	c.handbook.phone.backdrop.show()
+	c.handbook.phone.backdrop.present(false,c.panel,c.game.campaign_loading)
 	c.panel.position=((c.panel.get_parent().size-Vector2(1440,900))*.5).round()
-	c.panel.size=Vector2(1440,900)
 	c.panel.set_deferred("size",Vector2(1440,900))
-	c.panel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	c.panel.add_theme_stylebox_override("panel",Appearance.panel(true))
-	var resume=func(): c.request("close")
-	var context=str(c.TITLES.get(c.public.stage,"本层须知"))
-	if c.active and c.public.stage=="home":
-		context="第 %d 天   /   %s   ·   %s"%[c.public.day,c.handbook.phone.time_text(),context]
-	var footer=content(c.panel_body,c.game,resume,context,c)
-	var scope=footer.get_parent().find_child("SettingsGuide",true,false)
-	scope.fit_panel(c.panel,true)
+	mount_pause(c,c.panel,c.panel_body,func(): c.request("close"))
+
+static func mount_pause(c,shell: Control,body: Control,resume: Callable):
+	# Only the host canvas changes at the lift. The ticket owns its heading,
+	# commands, first focus and settings tabs on both sides.
+	shell.size=Vector2(1440,900)
+	shell.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	shell.add_theme_stylebox_override("panel",Appearance.panel(true))
+	var footer=content(body,c.game,resume,"",c)
+	footer.get_parent().find_child("SettingsGuide",true,false).fit_panel(shell,c.active)
 
 static func campaign_actions(sheet: Break,resume: Callable,graphics: Button):
 	var c=sheet.c
@@ -686,17 +686,17 @@ static func campaign_actions(sheet: Break,resume: Callable,graphics: Button):
 static func build(h):
 	var panel=PanelContainer.new()
 	panel.name="BloodlinesSettings"
+	h.modal_controls.add_child(panel)
 	var play=h.game.phase=="playing"
 	var c=h.game.campaign
-	var facility=play and is_instance_valid(c) and c.enabled and not c.active and is_instance_valid(c.facility_story)
-	panel.position=Vector2.ZERO
+	if play and is_instance_valid(c) and c.enabled and not c.active:
+		mount_pause(c,panel,panel,h.close_modal)
+		return
 	panel.size=Vector2(1440,900)
 	panel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	panel.add_theme_stylebox_override("panel",Appearance.panel(facility))
-	h.modal_controls.add_child(panel)
-	var footer=content(panel,h.game,h.close_modal,"",c if facility else null)
+	panel.add_theme_stylebox_override("panel",Appearance.panel())
+	var footer=content(panel,h.game,h.close_modal,"")
 	footer.get_parent().find_child("SettingsGuide",true,false).fit_panel(panel,false)
-	if facility: return
 	if play:
 		var actions=HBoxContainer.new()
 		footer.add_child(actions)

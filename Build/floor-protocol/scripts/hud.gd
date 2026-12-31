@@ -40,11 +40,6 @@ var theme: Theme
 var accent=Color("e3c6a6")
 var pale=Color("f1ede6")
 var muted=Color("b7b2ad")
-var poster: Texture2D
-var cast_view: SubViewportContainer
-var cast_index=0
-var cast_select: OptionButton
-var equip_button: Button
 var journal_page=0
 var journal_leaf=""
 var journal_prints={}
@@ -91,16 +86,6 @@ func install_monitor():
 	canvas.add_child(monitor_panel)
 	feed=monitor_panel.feed
 
-func style(color: Color,border: Color=Color.TRANSPARENT) -> StyleBoxFlat:
-	var s=StyleBoxFlat.new()
-	s.bg_color=color
-	s.border_color=border
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(2)
-	s.content_margin_left=18
-	s.content_margin_right=18
-	return s
-
 func button(parent: Control,rect: Rect2,title: String,callback: Callable,primary: bool=false) -> Button:
 	var b=Button.new()
 	b.position=rect.position
@@ -127,6 +112,7 @@ func clear_menu():
 	closeout_more=null; closeout_expanded=false; facility_failure.clear()
 	ip_field=null
 	if is_instance_valid(menu_controls):
+		menu_controls.hide()
 		menu_controls.queue_free()
 		menu_controls=null
 
@@ -187,7 +173,7 @@ func toggle_pause():
 	else: open_modal("settings")
 
 func open_modal(kind: String):
-	if kind in ["power","reception"] or kind.begins_with("order_"): return
+	if kind not in ["tape","achievements","cg","cast","settings",CAMPAIGN_OVERWRITE]: return
 	if is_instance_valid(game.reception): game.reception.finish(false)
 	close_modal(false)
 	if is_instance_valid(menu_controls): menu_controls.visible=false
@@ -222,9 +208,7 @@ func open_modal(kind: String):
 		button(modal_controls,Rect2(378,813,315,43),"按岗位自动选装",grid.use_uniform)
 		button(modal_controls,Rect2(703,813,353,43),"确认外观 · 返回",close_modal,true)
 		return
-	if kind==CAMPAIGN_OVERWRITE: return
 	if kind=="settings": preload("res://scripts/settings_ui.gd").build(self)
-	else: button(modal_controls,Rect2(946,186,55,40),"×",close_modal)
 
 func close_modal(capture_mouse: bool=true):
 	var was_open=not modal.is_empty()
@@ -236,12 +220,11 @@ func close_modal(capture_mouse: bool=true):
 		if is_instance_valid(gallery): gallery.stop_playback()
 	if is_instance_valid(menu_controls): menu_controls.visible=true
 	if television_open: game.menu_stage.tv_gallery.close(capture_mouse)
-	if is_instance_valid(modal_controls): modal_controls.queue_free()
+	if is_instance_valid(modal_controls):
+		modal_controls.hide()
+		modal_controls.queue_free()
 	modal_controls=null
 	modal=""
-	cast_view=null
-	cast_select=null
-	equip_button=null
 	game.ui_block=false
 	if capture_mouse and was_open:
 		game.sound.ui("close")
@@ -561,10 +544,15 @@ func _draw_pointer_prompt():
 
 func _draw():
 	if not font: return
-	if game.phase in ["menu","connecting","lobby"]: _draw_menu()
-	elif game.phase=="playing": _draw_game()
+	# Keep the same scrim as the upstairs ticket, without the floor HUD.
+	if modal=="settings" and game.phase=="playing" and game.campaign.enabled:
+		pursuit_key=""
+		rect(Frame.SHEET,preload("res://scripts/campaign/monitor_hood.gd").DIM)
+		return
+	if game.phase=="playing": Layout.draw(self)
 	elif game.phase=="result": _draw_result()
-	if modal!="": _draw_modal()
+	if modal=="cast": _draw_cast()
+	elif modal in ["settings",CAMPAIGN_OVERWRITE]: rect(Frame.SHEET,Color(0.02,0.02,0.02,.63))
 	backpack.draw()
 	if game.phase=="playing" and is_instance_valid(game.subway) and is_instance_valid(game.local_player) and not game.local_player.captured:
 		game.subway.draw(self)
@@ -589,65 +577,6 @@ func _draw():
 		rect(Rect2(left,y,width+32,height),Color(0.024,0.023,0.023,.86))
 		line(Vector2(left,y+5),Vector2(left,y+height-5),accent,2)
 		paragraph(Vector2(left+17,y+10),notice,width,16,Color("cbc9b4"))
-
-func _draw_menu():
-	if is_instance_valid(game.menu_stage): return
-	for i in range(60):
-		var a=clampf(1.0-float(i)/60,0,1)*.965
-		rect(Rect2(i*15,0,15,900),Color(.015,.035,.027,a))
-	line(Vector2(66,71),Vector2(464,71),Color("8f8c89"))
-	text(Vector2(98,107),"夜 间 管 理 处   /   第 07 层",18,accent,true)
-	text(Vector2(93,219),"本层",88,Color("f1ede6"),true)
-	text(Vector2(93,320),"须知",88,Color("f1ede6"),true)
-	text(Vector2(99,355),"F L O O R   P R O T O C O L",20,muted,true)
-	text(Vector2(99,388),"先核验，再相信。",21,accent,true)
-	if game.phase=="menu":
-		paragraph(Vector2(992,547),"当前："+game.cast.display_name(game.selected_skin),368,15,muted)
-		text(Vector2(99,608),"身份登记",15,muted)
-		text(Vector2(99,818),"1 人夜班  /  2–8 人局域网合作",17,muted)
-	elif game.phase=="connecting":
-		text(Vector2(99,471),"正在接通夜班线路…",25,accent)
-	elif game.phase=="lobby":
-		text(Vector2(99,435),"交接名单  %s / 8" % game.roster.size(),23,accent)
-		var y=473
-		var employee_index=1
-		for id in game.roster:
-			var member=game.roster[id]
-			text(Vector2(99,y),"%02d   %s  /  %s" % [employee_index,member.name,game.ROLES[int(member.role)]],18)
-			y+=27
-			employee_index+=1
-		if not game.authority: text(Vector2(99,684),"等待房主完成交接。",19,accent)
-		else:
-			var addresses: Array=[]
-			for address in IP.get_local_addresses():
-				if address.contains(".") and not address.begins_with("127.") and not address.begins_with("169.254."): addresses.append(address)
-			text(Vector2(99,686),"UDP 24572  /  "+(", ".join(addresses.slice(0,2)) if addresses.size()>0 else "127.0.0.1"),15,accent)
-	line(Vector2(98,845),Vector2(432,845))
-	text(Vector2(99,873),"07 回线  "+game.VERSION,13,muted)
-	text(Vector2(1006,76),"NIGHT SHIFT   /   SECTOR 07",15,muted)
-	if game.phase!="menu":
-		rect(Rect2(992,685,368,129),Color(0.036,0.035,0.036,.78),Color("5f5c59"))
-		text(Vector2(1014,721),"值班提示  01",17,accent,true)
-		paragraph(Vector2(1014,738),"它记住了同事说过的话。\n上车前，请再核对一次身份。",325,22,pale,true)
-	text(Vector2(1157,861),"F11  全屏",15,muted)
-
-func _draw_game():
-	Layout.draw(self)
-
-func _draw_modal():
-	if modal in ["cg","achievements","tape"]: return
-	if modal=="cast":
-		_draw_cast()
-		return
-	rect(Rect2(0,0,1440,900),Color(0.02,0.02,0.02,.63))
-	if modal=="settings": return
-	if modal==CAMPAIGN_OVERWRITE: return
-	canvas.draw_style_box(Adwit.box("panel"),Rect2(407,176,626,544))
-	var titles={"settings":"夜 班 设 置"}
-	text(Vector2(440,224),titles.get(modal,""),29,accent)
-	line(Vector2(440,245),Vector2(1000,245))
-	if modal=="settings":
-		text(Vector2(440,699),"Esc  返回",16,muted)
 
 func _draw_cast():
 	rect(Rect2(0,0,1440,900),Color(0.021,0.02,0.021,.94))

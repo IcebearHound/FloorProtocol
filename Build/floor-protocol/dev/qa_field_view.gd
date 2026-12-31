@@ -25,14 +25,23 @@ func drill():
 	check((tr*hit).distance_to(aim)<1.1,"corner pin still on the projected world pixel")
 	await floor_test.shot("approach")
 	hud.open_modal("settings")
+	hud.tasks.enqueue(hud.tasks.message("交接完成",""))
 	await floor_test.wait(.5)
 	var settings=hud.modal_controls.find_child("BloodlinesSettings",true,false)
-	if not check(is_instance_valid(settings),"standalone field settings open"): return
+	if not check(is_instance_valid(settings),"facility pause opens"): return
+	var ticket=settings.find_child("WatchBreak",true,false)
+	if not check(ticket and ticket.is_visible_in_tree() and not c.ui.visible,"only the campaign ticket is visible"): return
+	check(not hud.tasks.card.visible and not hud.tasks.pending.is_empty(),"task receipts wait behind the ticket")
+	var actions=settings.find_children("*","Button",true,false).filter(func(b): return b.is_visible_in_tree() and b.text in ["继续游戏","返回主菜单","保存并返回主菜单"])
+	check(actions.size()==2 and ticket.resume_key in actions and settings.find_child("PauseLeave",true,false) in actions,"one resume and one campaign exit, no shift footer")
 	var place=settings.get_global_transform_with_canvas()
 	check(is_equal_approx(place.x.length(),place.y.length()) and (place*(settings.size*.5)).distance_to(extent*.5)<1.,"settings receive only one compensation")
 	await floor_test.shot("settings")
 	hud.close_modal()
 	await floor_test.wait(.33)
+	check(not is_instance_valid(ticket) and c.ui.visible,"closing retires the ticket and restores the facility HUD")
+	check(hud.tasks.card.visible,"deferred task receipt returns in the field")
+	hud.tasks.clear()
 	var chest=c.facility_story.custody
 	var area=game.world.targets.supply_campaign.position
 	floor_test.pose(chest.to_global(Vector3(0,-chest.global_position.y,1.54)),area)

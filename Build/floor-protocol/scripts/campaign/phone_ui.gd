@@ -296,6 +296,10 @@ func prepare_first_stack():
 		return
 
 func closed(teardown: bool=false):
+	if c.modal_key=="handbook" and c.handbook.page=="debug":
+		# Drop the confirmation callbacks as well as the visible page.
+		c.developer_tools.teleport.status=""
+		c.clear_panel()
 	if c.modal_key=="handbook" and c.handbook.page=="gate_monitor":
 		c.five_day.evacuation.observation.close(teardown)
 		c.clear_panel()
@@ -1390,6 +1394,7 @@ func debug_page():
 		"任务": DebugStory.new().mount(self)
 
 func debug_section(section: String):
+	c.developer_tools.teleport.status=""
 	c.developer_tools.section=section
 	open("debug",false)
 
@@ -1454,7 +1459,7 @@ func debug_travel():
 	picker.item_selected.connect(func(index): travel.selected=picker.get_item_metadata(index))
 	c.panel_body.add_child(picker)
 	var go=button("传送到所选地点",func(): c.developer_tools.travel(travel.selected)); go.name="TeleportGo"; go.disabled=destinations.is_empty(); c.panel_body.add_child(go)
-	for item in [["当前任务目标","task",travel.task_point(c).is_finite()],["地图标点","pin",travel.pin_point(c).is_finite()],["返回上次位置","back",travel.can_return(c)]]:
+	for item in [["地图标点","pin",travel.pin_point(c).is_finite()],["返回上次位置","back",travel.can_return(c)]]:
 		var b=button("传送 · "+item[0],c.developer_tools.travel.bind(item[1])); b.disabled=not item[2]; c.panel_body.add_child(b)
 	apps.text(c.panel_body,"仅限当前场景，地图标点按地面落点处理。",16,apps.MUTED)
 

@@ -54,12 +54,15 @@ func owner_route():
 	game.debug_on_home=false
 	game._load_settings()
 	check(game.debug_on_home,"persisted locally")
-	if not await press("DebugApp") or not await press("DebugTab任务"): return
+	if not await press("DebugApp") or not await press("DebugTab传送"): return
+	if not check(control("TeleportGo") and not c.panel_body.find_children("*","Button",true,false).any(func(b):return "当前任务" in b.text),"location picker has no duplicate task shortcut"): return
+	if not await press("DebugTab任务"): return
+	if not check(c.panel_body.find_children("DebugTaskPoint","Button",true,false).size()==1,"one task travel control"): return
 	await shot("missions")
 	if not await press("DebugSkip") or not await press("DebugCancel"): return
 	check(current_endpoint()=="D1-01","cancel does not advance")
 	if not await press("DebugSkip") or not await press("DebugConfirm"): return
-	if not check(current_endpoint()=="D1-02" and not c.panel.visible,"skip exactly one mission"): return
+	if not check(current_endpoint()=="D1-02" and not c.panel.visible and control("DebugConfirm")==null,"skip one mission and retire the outgoing confirmation"): return
 	var copy=c.State.new()
 	check(copy.load_game(c.model.save_path+".before-jump") and copy.data.five_day.event=="D1-01","recoverable backup")
 	if not rejected_projection(): return
@@ -127,7 +130,7 @@ func safe07_route():
 	await f10()
 	if not check(control("DebugTab任务") and control("DebugSkip") and control("DebugTaskPoint") and not control("DebugTaskPoint").disabled,"F10 with a flat handset keeps travel and skip"): return
 	if not await press("DebugTaskPoint"): return
-	if not check(not c.panel.visible and Jump.current(c)=="intake" and c.developer_tools.teleport.can_return(c),"travel without advancing the queue"): return
+	if not check(not c.panel.visible and Jump.current(c)=="intake" and c.developer_tools.teleport.can_return(c) and c.developer_tools.teleport.status.is_empty(),"travel keeps the return point, not a stale message"): return
 	await f10()
 	var epoch=c.session_clock_epoch
 	if not await press("DebugSkip") or not await press("DebugConfirm"): return
