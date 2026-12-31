@@ -18,12 +18,15 @@ class Other extends RefCounted:
 func remote_view():
 	# Independent presentation snapshot. No multiplayer commands and no
 	# alteration of the live holder, their bag or the story flags.
+	var desk=c.targets.get("parcel_desk")
+	if not check(is_instance_valid(desk) and not desk.has_meta("door_proxy"),"the remote hint reads the actual collection desk, not a door proxy"): return
 	var companion=Other.new()
 	var w=c.five_day.get_script().new()
 	var data={"event":"D1-02","done":{"sms":true,"parcel":true},"branches":{},"world":{"cargo":{"holder":37}}}
-	w.c={"public":{"five_day":data},"game":{"players":{37:companion},"local_player":p},"item_intro":{"grip":null}}
+	w.c={"public":{"five_day":data},"targets":{"parcel_desk":desk},"game":{"players":{37:companion},"local_player":p},"item_intro":{"grip":null}}
 	w.dispatch.pending=37
 	var act=w.counter_pickup
+	check(act.settled(w.c) and not act.can_draw(w),"the settled remote receipt grants no local draw permission")
 	check(not act.on_pan(w) and w.hint("parcel_desk").is_empty() and act.goal(w).begins_with("等同伴"),"a remote receipt has no local draw and does not imply lifting")
 	companion.inventory.equipped="parcel"
 	check(act.goal(w).is_empty() and w.hint("parcel_desk").is_empty(),"teammate's confirmed equip returns to ordinary rendezvous guidance")
@@ -184,14 +187,28 @@ func route():
 	if not check(c.aim()=="parcel_desk" and c.five_day.counter_box.get_parent()==c.targets.parcel_desk,"original carton still aims at the physical counter"): return
 	await capture_endpoint("counter-101")
 	if not await physical("parcel",false): return
+	# J now belongs to the notebook. A blocked G inside it isn't a drop.
 	key(KEY_J); key(KEY_J,false); await step(3)
 	if not check(c.five_day.carrying(c.public,p.peer_id) and p.inventory.equipped=="parcel","the former drop key cannot release the parcel"): return
+	var ledger=c.five_day.carbon
+	var book=ledger.page
+	var opened=game.ui_block and c.panel.is_visible_in_tree() and c.modal_key==ledger.MODAL
+	var readable=is_instance_valid(book) and book.is_visible_in_tree() and not book.pages.is_empty()
+	if not check(opened and readable and book.sheet().id=="D1-02" and book.sheet().live,"J opens the live 101 page in the actual notebook"): return
+	await capture_endpoint("counter-ledger")
+	key(KEY_J); key(KEY_J,false); await step(3)
+	var closed=not game.ui_block and not c.panel.visible and c.modal_key.is_empty()
+	if not check(closed and not is_instance_valid(ledger.veil) and (not is_instance_valid(book) or not book.is_inside_tree()),"a second J closes the page and releases modal input"): return
+	if not check(c.five_day.can_set_down_parcel() and box==c.five_day.parcel and box.visible and c.five_day.moving_parcel.collision_layer==0,"same equipped carton ready to set down, no ground copy"): return
 	key(KEY_G); key(KEY_G,false); await step(14)
-	if not check(c.public.five_day.world.cargo.holder==0 and box.visible and c.five_day.moving_parcel.collision_layer==4 and c.five_day.dispatch.pending==0,"G sets down the same box and exposes only the actual pickup"): return
+	print("DISPATCH G holder=",c.public.five_day.world.cargo.holder," gear=",p.inventory.equipped," notice=",c.notice_kind," ",c.notice.text)
+	if not check(c.public.five_day.world.cargo.holder==0 and box==c.five_day.parcel and box.visible and c.five_day.moving_parcel.collision_layer==4 and c.five_day.dispatch.pending==0,"G sets down the same box and exposes only the actual pickup"): return
 	check(c.handbook.destination()=="five_cargo" and "捡起" in c.goal_text(),"G routes to the single ground pickup")
 	await aim(c.five_day.moving_parcel)
 	if not check(c.aim()=="five_cargo","the dropped carton can be selected next to the dispatch counter"): return
 	key(KEY_E); key(KEY_E,false); await step(12)
+	print("DISPATCH E holder=",c.public.five_day.world.cargo.holder," gear=",p.inventory.equipped," notice=",c.notice_kind," ",c.notice.text)
 	check(c.five_day.carrying(c.public,p.peer_id) and c.five_day.dispatch.pending==0 and box==c.five_day.parcel,"E collects from the floor and never replays the clerk's offer")
+	check(c.five_day.moving_parcel.collision_layer==0 and c.notice_kind=="activity" and c.notice.text=="已接手包裹","ground recovery retires the pickup and reports a handoff, not a second counter receipt")
 	check(is_zero_approx(c.five_day.dispatch.balance.reading),"the dropped parcel does not weigh twice")
 	check(c.handbook.destination()=="five_aunt" and "路口" in c.goal_text() and p.inventory.equipped=="parcel","ground recovery directly equips and restores the route")
