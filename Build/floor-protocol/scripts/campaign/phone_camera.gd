@@ -121,6 +121,7 @@ func command(key: Key):
 		KEY_G: phone.open("gallery"); return
 		KEY_V:
 			if clip.output: finish_clip()
+			elif not can_expose(): return
 			elif DisplayServer.get_name()=="headless": finder.notify("当前无法录像",true)
 			elif thermal and not thermal_scene.is_ready(): finder.notify("请等待热成像校准")
 			elif not clip.begin(self): finder.notify("无法保存录像，请检查磁盘空间",true)
@@ -372,12 +373,15 @@ func graphics_quality() -> int:
 
 func thermal_range() -> float: return [40.0,64.0,90.0][graphics_quality()]
 
+func preview_scale() -> float:
+	return .65 if quality_seen==0 else .85 if quality_seen==1 else 1.0
+
 func apply_sensor_quality():
 	quality_seen=graphics_quality()
 	preview_clock=0.
 	for sensor in sensors.values():
 		var target: SubViewport=sensor.view
-		target.scaling_3d_scale=.65 if quality_seen==0 else .85 if quality_seen==1 else 1.0
+		target.scaling_3d_scale=preview_scale()
 		target.msaa_3d=Viewport.MSAA_DISABLED
 		target.mesh_lod_threshold=4.0 if quality_seen==0 else 2.0
 		target.positional_shadow_atlas_size=512 if quality_seen==0 else 1024
@@ -432,6 +436,10 @@ func preview_due(delta: float) -> bool:
 
 func _process(delta):
 	var game=phone.c.game
+	# A minimized window may not deliver frame_post_draw until focus returns.
+	if (busy or clip.output) and not can_expose():
+		if busy: cancel_exposure()
+		if clip.output: finish_clip()
 	if game.get("campaign_loading")!=null and game.campaign_loading.busy: return
 	if is_instance_valid(game.local_player) and is_instance_valid(game.local_player.camera):
 		prepare_scene()
@@ -469,7 +477,7 @@ func _process(delta):
 	if drawing:
 		view.render_target_update_mode=SubViewport.UPDATE_ONCE
 		if clip.output:
-			if clip.elapsed()>=clip.LIMIT_MS or not game.pointer.owns_focus(): finish_clip()
+			if clip.elapsed()>=clip.LIMIT_MS: finish_clip()
 			elif clip.elapsed()>=clip.next and not RenderingServer.frame_post_draw.is_connected(record_frame):
 				RenderingServer.frame_post_draw.connect(record_frame,CONNECT_ONE_SHOT)
 	# On a live renderer, follow the final wrist pose once in frame_pre_draw.
@@ -477,7 +485,8 @@ func _process(delta):
 
 func record_frame():
 	if not clip.output: return
-	if not is_instance_valid(view) or not clip.take(view.get_texture().get_image()):
+	if not can_expose(): finish_clip(); return
+	if not clip.take(view.get_texture().get_image()):
 		finish_clip(false)
 
 func finish_clip(ok: bool=true):
@@ -535,8 +544,17 @@ func rear_frame() -> Array:
 			frame.append_array([axis.x,axis.y,axis.z])
 	return frame
 
+func can_expose() -> bool:
+	if not live or scanning or not is_instance_valid(finder) or not is_instance_valid(view): return false
+	var c=phone.c
+	return c.game.pointer.owns_focus() and not c.game.campaign_loading.busy and not c.game.ui_block and c.phone_power.carried() and c.phone_power.level()>0
+
+func cancel_exposure():
+	generation+=1; busy=false
+	if is_instance_valid(finder): finder.refresh()
+
 func capture():
-	if busy or scanning or not is_instance_valid(finder) or not is_instance_valid(view): return
+	if busy or not can_expose(): return
 	if photos.size()>=60: finder.notify("相册已满，请先删除照片",true); phone.c.game.sound.ui("error"); return
 	if DisplayServer.get_name()=="headless": finder.notify("当前没有图形渲染，无法拍照",true); phone.c.game.sound.ui("error"); return
 	busy=true; var token=generation
@@ -546,13 +564,16 @@ func capture():
 		finder.notify("校准完成后拍摄")
 		while not thermal_scene.is_ready():
 			await get_tree().process_frame
-			if token!=generation or not is_instance_valid(view): return
+			if token!=generation: return
+			if not can_expose(): cancel_exposure(); return
 	var captured_view=view
-	var saved_scale=captured_view.scaling_3d_scale; captured_view.scaling_3d_scale=1.0; captured_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	captured_view.scaling_3d_scale=1.0; captured_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
-	# A cancelled capture must also restore its cached, possibly inactive sensor.
-	if is_instance_valid(captured_view): captured_view.scaling_3d_scale=saved_scale
-	if token!=generation or not is_instance_valid(view): return
+	# Zoom and another shutter can share a draw. Never cache the first
+	# exposure's temporary full scale as the second one's preview quality.
+	if is_instance_valid(captured_view): captured_view.scaling_3d_scale=preview_scale()
+	if token!=generation: return
+	if not can_expose(): cancel_exposure(); return
 	var picture=captured_view.get_texture().get_image()
 	# Record the actual sensor (including free look), not the player's feet.
 	var problem=store_picture(picture,"前置" if front else "后置",thermal,zoom,rear_frame())

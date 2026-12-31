@@ -1145,8 +1145,9 @@ func transact(id: int,action: String,value: String,station: String):
 	if action=="five_intrusion_view":
 		var player=c.game.players.get(id)
 		var f=c.model.data.five_day
-		if f.event!="D4-03" or not f.done.has("wake") or f.done.has("record") or station!="phone": return
-		if not is_instance_valid(player) or player.downed or player.hidden or player.traversing or c.phone_power.level_for(id)<=0: return
+		if value!="start" or f.event!="D4-03" or not f.done.has("wake") or f.done.has("record") or station!="phone": return
+		if not is_instance_valid(player) or player.downed or player.hidden or player.traversing: return
+		if not c.phone_power.carried(id) or c.phone_power.level_for(id)<=0: return
 		if not intrusion.Evidence.recordable(f.world.intrusion): return
 		intrusion.replay_sessions[id]={"at":float(c.model.data.total_time),"token":c.member_tokens.get(id,""),"station":station}
 		return

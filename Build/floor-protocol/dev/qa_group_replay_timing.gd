@@ -257,6 +257,18 @@ func run():
 	c.public=c.model.public_view()
 	ordered_step(200)
 	check(not host_done() and not deck.ready_to_mark and not deck.credited and not deck.retry_view and deck.awaiting==0.,"a concurrent refusal retires the pending scan without a retry or evidence")
+	Rules.enter(c.model,"D4-03")
+	day=c.model.data.five_day
+	day.done={"wake":true}; day.world.intrusion={"frames":shots,"inner_broken":true}
+	c.phone_power.held=false
+	w.transact(1,"five_intrusion_view","start","phone")
+	check(w.intrusion.replay_sessions.is_empty(),"a dropped phone cannot start the garage recording")
+	c.phone_power.held=true; c.phone_power.level=0.
+	w.transact(1,"five_intrusion_view","start","phone")
+	check(w.intrusion.replay_sessions.is_empty(),"a dead phone cannot start the garage recording")
+	c.phone_power.level=60.
+	w.transact(1,"five_intrusion_view","start","phone")
+	check(w.intrusion.replay_sessions.has(1),"a recovered powered phone starts the garage recording")
 	c.panel.free(); c.targets.computer.free(); p.free()
 	w.group_visit.restore(); w.group_visit.c=null; w.c=null; c.world=null
 	print("GROUP_REPLAY_TIMING ",checks," checks ",failures.size()," failures; actual production replay/session guards, injected reach/JPEGs and delayed transport")

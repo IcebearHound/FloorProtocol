@@ -446,6 +446,11 @@ func tick_replay(state: Dictionary,delta: float):
 	if not c.panel.visible or not is_instance_valid(replay_feed) or not replay_feed.is_visible_in_tree(): return
 	var inline_clip=is_instance_valid(c.switchboard) and c.switchboard.tape==replay_deck
 	if not inline_clip and c.modal_key!="five_intrusion_replay": return
+	# Multiplayer time keeps advancing behind an unfocused window. Preserve
+	# the actual playhead; neither an unseen crossing nor a cut earns credit.
+	if not c.game.pointer.owns_focus() or not c.phone_power.carried() or c.phone_power.level()<=0:
+		replay_cut=-1.; replay_deck.dragging=false
+		return
 	var rows: Array=state.get("frames",[])
 	replay_deck.append_frames(rows,textures)
 	var f=c.public.five_day

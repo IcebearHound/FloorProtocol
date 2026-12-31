@@ -222,6 +222,9 @@ func coverage() -> Array:
 
 static func live_channel(c) -> String:
 	if c.modal_key!="handbook" or not c.panel.visible or c.handbook.page!="monitor" or not is_instance_valid(c.camera_feed) or not c.camera_feed.is_visible_in_tree(): return ""
+	# The monitor itself covers the world and releases the pointer. Check
+	# window focus, not gameplay capture, before renewing a live watch.
+	if not c.game.pointer.owns_focus() or not c.phone_power.carried(): return ""
 	if is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0: return ""
 	var view=c.optical_views.get(c.channel)
 	if not is_instance_valid(view) or view.render_target_update_mode!=SubViewport.UPDATE_ALWAYS or c.camera_feed.texture!=view.get_texture(): return ""
@@ -270,7 +273,7 @@ func observe_visuals():
 		elif f.event in ["D4-03","D4-04"] and c.channel in f.world.get("intrusion",{}).get("viewed",[]):
 			known=["intruder_"+c.channel.trim_prefix("room")]
 	if is_instance_valid(c.switchboard): c.switchboard.track_visitors(c.channel,boxes,known,frame.get("image"))
-	if c.channel=="garage" and Shift.needs_record(f) and not frame.is_empty():
+	if c.channel=="garage" and Shift.needs_record(f) and not frame.is_empty() and c.game.pointer.owns_focus() and c.phone_power.carried() and c.phone_power.level()>0:
 		if archive_at!=frame.total and Evidence.entry_sample(f.world.intrusion,frame.total):
 			archive_at=frame.total
 			c.request("five_view","archive:"+String.num(archive_at,9),"garage")

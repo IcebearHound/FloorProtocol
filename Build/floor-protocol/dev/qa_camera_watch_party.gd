@@ -225,6 +225,12 @@ func play_scene():
 	if not await wait_for(func():return in_phase("read"),"day watch ready",60.): return
 	if not check(on_glass() and c.social.local_pose=="reading","a late stow echo cannot close a newer live feed"): return
 	if not host:
+		var engaged=game.pointer.engaged
+		game.pointer.lose_focus()
+		if not await wait_for(func():return in_phase("waiting") and who not in Shift.board(c.public).live,"background monitor stops heartbeat",8.): return
+		game.pointer.focused=true
+		if not await wait_for(func():return in_phase("read") and who in Shift.board(c.public).live,"return to the same monitor without mouse capture",8.): return
+		game.pointer.engaged=engaged
 		c.optical_archive.selected=0
 		if not await wait_for(func():return in_phase("waiting") and who not in Shift.board(c.public).live,"replay stops heartbeat",8.): return
 		write("replay")

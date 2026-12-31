@@ -42,6 +42,7 @@ signal phone_requested
 
 func _ready():
 	name="DoorLens"
+	get_window().focus_exited.connect(release_zoom)
 	Pad.watch(queue_redraw)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -70,6 +71,13 @@ func leave():
 	caller=null; still=0.
 	paper=null; pin=Vector2.INF; print_hit=Rect2()
 	holds.clear(); pinned=false; phone=false; hitboxes.clear(); hide()
+
+func release_zoom():
+	# Key and mouse releases can arrive while dialogue input is suspended.
+	# A paper pinned by a deliberate click is not a held control.
+	if holds.is_empty(): return
+	holds.clear()
+	queue_redraw()
 
 func hold_zoom(source: int,pressed: bool):
 	if pressed: holds[source]=true
@@ -253,7 +261,8 @@ func input(event: InputEvent) -> bool:
 	if event is InputEventKey:
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
 		if key==KEY_SHIFT:
-			hold_zoom(KEY_SHIFT,event.pressed); return true
+			if not event.echo: hold_zoom(KEY_SHIFT,event.pressed)
+			return true
 		if not event.pressed or event.echo: return false
 		hovered=-1
 		if key==KEY_ESCAPE: activate(-2); return true

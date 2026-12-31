@@ -72,6 +72,40 @@ func preview_timing():
 		check(lens.preview_due(.4) and not lens.preview_due(.001),"a stall schedules one real exposure without a burst")
 	lens.free()
 
+func replay_power(c):
+	# The same panel can belong to a phone or the independent computer.
+	var power=c.phone_power
+	var cell=power.state()
+	var initial=cell.level
+	c.five_day.group_visit.open_replay("phone")
+	power._process(0.)
+	check(power.mode=="screen" and c.modal_key=="five_group_replay","standalone motion evidence uses the phone screen")
+	cell.level=0.
+	power._process(0.)
+	check(c.modal_key=="handbook" and c.handbook.page=="home","a depleted phone retires the standalone replay")
+	c.five_day.group_visit.open_replay("computer")
+	power._process(0.)
+	check(power.mode=="standby" and c.modal_key=="five_group_replay","computer playback needs no phone power")
+	c.close_panel()
+	cell.level=initial
+	c.five_day.intrusion.open_replay()
+	power._process(0.)
+	check(power.mode=="screen" and c.modal_key=="five_intrusion_replay","garage recording uses the phone screen")
+	var replay=c.five_day.intrusion
+	var image=Image.create_empty(384,216,false,Image.FORMAT_RGB8)
+	var tape={"frames":[{"jpeg":Marshalls.raw_to_base64(image.save_jpg_to_buffer()),"camera":"garage","phase":"inner"}]}
+	replay.tick_replay(tape,.2)
+	game.pointer.lose_focus()
+	replay.tick_replay(tape,2.)
+	check(is_equal_approx(replay.replay_deck.watched,.2),"unfocused playback accrues no evidence time")
+	game.pointer.focused=true
+	replay.tick_replay(tape,.1)
+	check(is_equal_approx(replay.replay_deck.watched,.3),"the visible recording resumes at the same frame")
+	cell.on_ground=c.map_kind
+	power._process(0.)
+	check(power.mode=="standby" and not c.panel.visible,"a late drop receipt closes the garage recording")
+	cell.erase("on_ground")
+
 func camera_checks(c):
 	preview_timing()
 	gates()
@@ -85,6 +119,16 @@ func camera_checks(c):
 	for n in 4: await process_frame
 	var count=sensor.photos.size()
 	check(root.disable_3d and not game.display_adjustment.film_layer.visible and not sensor.view.disable_3d,"viewfinder draws the sensor without the hidden room film")
+	var tier=game.graphics_quality
+	game.graphics_quality=1; sensor.apply_sensor_quality()
+	var scale_before=sensor.view.scaling_3d_scale
+	sensor.command(KEY_P); sensor.command(KEY_Z); sensor.command(KEY_P)
+	check(sensor.busy and sensor.view.scaling_3d_scale==1.,"replacement shutter waits for the same full-resolution draw")
+	game.pointer.lose_focus()
+	await RenderingServer.frame_post_draw
+	check(not sensor.busy and sensor.photos.size()==count and is_equal_approx(sensor.view.scaling_3d_scale,scale_before),"interrupted replacement restores preview scale without saving a photo")
+	game.pointer.focused=true
+	game.graphics_quality=tier; sensor.apply_sensor_quality(); sensor.command(KEY_Z)
 	await key(KEY_V)
 	if not check(sensor.clip.output!=null,"record from the sensor"): return
 	await create_timer(.7).timeout
@@ -125,3 +169,4 @@ func camera_checks(c):
 	check(press(app.confirm) and not FileAccess.file_exists(path) and sensor.photos.size()==count,"remove only the selected local clip")
 	c.close_panel()
 	check(not c.panel_body.has_node("PhoneVideo"),"closing releases local playback")
+	replay_power(c)

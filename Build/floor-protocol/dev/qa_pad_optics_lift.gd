@@ -108,6 +108,14 @@ func optics():
 	check(heard.back()=="__end","E cannot select the hovered reply")
 	keyboard(KEY_ENTER,true); keyboard(KEY_ENTER,false)
 	check(heard.back()=="ask" and lens.response_cap(0)=="1","switch to keyboard without leaving the lens")
+	keyboard(KEY_SHIFT,true); lens.hold_zoom(MOUSE_BUTTON_RIGHT,true)
+	check(lens.holds.size()==2,"both held inputs can magnify the peephole")
+	game.get_window().focus_exited.emit()
+	check(not lens.zoom,"lost mouse and Shift releases cannot pin the lens")
+	keyboard(KEY_SHIFT,false)
+	lens.pinned=true; lens.hold_zoom(MOUSE_BUTTON_LEFT,true)
+	game.get_window().focus_exited.emit()
+	check(lens.holds.is_empty() and lens.zoom,"deliberately pinned paper survives a focus change")
 	lens.leave()
 
 func run():
