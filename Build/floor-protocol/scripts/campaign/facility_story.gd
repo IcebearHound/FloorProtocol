@@ -197,6 +197,15 @@ func task_completed():
 
 func retry_at_refuge():
 	var title=Retry.regroup(game)
+	# The muster ends the failed shift's alarms for absent identities too.
+	# Otherwise a teammate's next hunt can wake a parked pursuit on rejoin.
+	var online=chapter.member_tokens.values()
+	for records in [chapter.model.data.get("facility_players",{}),live_departures]:
+		for token in records:
+			if token in online: continue
+			var row=records[token]
+			row.erase("pursuit_end")
+			if row.get("exposure",0.)>=100.: row["exposure_spent"]=true
 	if not checkpoint():
 		game.broadcast("已在%s集合，但进度保存失败。请稍后再保存。"%title,6)
 		return

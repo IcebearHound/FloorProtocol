@@ -2,6 +2,13 @@ extends "res://dev/qa_maintenance.gd"
 ## Isolated facility entrance save. Leave the real director, combat and nav on.
 const Hunt=preload("res://scripts/exposure_hunt.gd")
 
+func guest(id: int,token: String):
+	game.roster[id]=game.roster[1].duplicate(true)
+	game.connection_tokens[id]=token
+	game._spawn_player(id)
+	c.attach_member(id,token)
+	return game.players[id]
+
 func drill():
 	p=game.local_player
 	game.pointer=TestPointer.new(); game.pointer.game=game; game.pointer.focused=true; game.pointer.engaged=true
@@ -49,7 +56,37 @@ func drill():
 	game.violate(p,20.,"QA",false)
 	game.monsters.tick(.016)
 	check(Hunt.seconds(s,p.peer_id)==20,"a fresh alarm interrupts recovery")
+	var marked="parked-guest-under-pursuit".repeat(2)
+	var pending="parked-guest-on-full-meter".repeat(2)
+	var ally=guest(2,marked)
+	ally.health=49.; ally.supplies.aid=1; ally.safe_until=0.
+	game.violate(ally,100.,"QA",false)
+	Hunt.tick(game)
+	if not check(Hunt.seconds(s,2)==20,"a guest has a real chase before leaving"): return
+	var deadline=Hunt.find(s,2).pursuit_end
+	game._peer_disconnected(2)
+	Hunt.tick(game)
+	ally=guest(3,marked)
+	if not check(ally.exposure_resume_until==deadline and Hunt.find(s,2).is_empty(),"ordinary reconnect carries the remaining time to the same identity"): return
+	game._peer_disconnected(3)
+	var queued=guest(4,pending)
+	game.violate(queued,100.,"QA",false)
+	game._peer_disconnected(4)
 	c.facility_story.retry_at_refuge()
 	s.elapsed=s.refuge_until+.05
 	game.monsters.tick(.016)
 	check(s.monsters.size()==patrols and p.exposure_spent,"safe retry ends the chase without a delayed repeat")
+	p.exposure=80.
+	game.violate(p,20.,"QA",false)
+	Hunt.tick(game)
+	if not check(s.elapsed<deadline and Hunt.seconds(s,1)==20,"an unrelated hunt starts before the old deadline"): return
+	ally=guest(5,marked)
+	queued=guest(6,pending)
+	check(ally.health==49. and ally.supplies.aid==1 and ally.exposure==100. and ally.exposure_resume_until==0.,"muster cancels only the absent guest's pursuit")
+	check(queued.exposure==100. and queued.exposure_spent,"muster spends a parked alarm not yet dispatched")
+	Hunt.tick(game)
+	check(Hunt.seconds(s,1)==20 and s.monsters.size()==patrols+1,"late arrivals do not restart the failed shift's alarms")
+	ally.exposure=90.
+	game.violate(ally,10.,"QA",false)
+	Hunt.tick(game)
+	check(Hunt.seconds(s,5)==20 and Hunt.find(s,6).is_empty(),"a new crossing still alerts the returning owner")
