@@ -123,7 +123,7 @@ func ready_outcome(key: String) -> bool:
 			return w.reinforcement.DOORS.values().all(func(door): return closed(door))
 		"D3-02/door": return closed(w.clinic.DOOR)
 		"D3-02/lane": return c.model.data.five_day.world.get("clinic",{}).get("bed_clear",false)
-		"D5-04/gather": return closed("bath_door")
+		"D5-04/gather": return w.refuge.breach.resolved() and closed("bath_door")
 		"D5-05/wait": return c.model.data.five_day.correction_published and not c.model.data.five_day.world.get("false_platform",{}).get("opened",false)
 	return true
 
@@ -216,10 +216,10 @@ func tick(delta: float):
 			# observable without walking over to the handle that opens it.
 			var stayed=name=="D5-05/wait" and f.done.has("correction")
 			var front_sealed=name in ["D1-01/close","D1-02/escape","D1-05/store","D3-01/close"]
-			if stayed or front_sealed or name in ["D1-05/map","D3-02/door","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/close","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
+			if stayed or front_sealed or name in ["D1-05/map","D3-02/door","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/close","D4-04/repair","D5-01/siege","D5-04/delay","D5-04/gather"] or (name=="E-02/board" and w.evacuation.all_aboard()):
 				var p=c.game.players[id]
 				if not p.downed and not p.hidden and not p.traversing:
-					who={"id":int(id),"online":c.game.players.keys(),"station":str(task.station),"all_here":name=="E-02/board","token":c.member_tokens.get(id,"")}
+					who={"id":int(id),"online":c.game.players.keys(),"station":str(task.station),"all_here":name in ["E-02/board","D5-04/gather"],"token":c.member_tokens.get(id,"")}
 			if who.is_empty() or not w.world_guard(event,str(task.id),who).is_empty(): observed.erase(source); continue
 			var seconds=maxf(float(OBSERVE.get(name,0)),Workflow.inspection_seconds(c.model.data,str(task.id)))
 			if seconds>0:

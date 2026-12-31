@@ -3691,7 +3691,8 @@ func fifth_day_refuge_route():
 		if not c.public.five_day.done.has("cache"):
 			if not await preparation_stock(): return
 			if not await physical("cache",false): return
-		if not c.public.five_day.done.has("bar") and OS.get_environment("FLOOR_PROTOCOL_SAVE_PARTS")!="1":
+		var entry=c.five_day.refuge.breach
+		if entry.live.is_empty() and not entry.state().has("breach") and not c.public.five_day.done.has("bar") and OS.get_environment("FLOOR_PROTOCOL_SAVE_PARTS")!="1":
 			if c.five_day.underground.brace.state().mode=="ready":
 				var brace=c.targets[c.five_day.underground.brace.KEY]
 				if not await walk("actual optional brace storage",brace.get_parent().to_global(brace.get_meta("approach",brace.position))): return
@@ -3699,11 +3700,7 @@ func fifth_day_refuge_route():
 			if not check(c.five_day.underground.brace.state().mode=="carried","normal E takes actual optional reinforcement bar"): return
 			if not await physical("bar"): return
 			await capture_endpoint("day5-brace-installed")
-		if not await walk("inside lower bathroom before refuge lock",point("bath")+Vector3.BACK*.45): return
-		await aim(c.targets.bath_door)
-		if c.model.flag("bath_door_open"): key(KEY_E); key(KEY_E,false); await step(120)
-		if not check(not c.model.flag("bath_door_open"),"normal E closes original bathroom door from interior"): return
-		if c.public.five_day.event=="D5-04" and not await physical("gather"): return
+		if c.public.five_day.event=="D5-04" and not await preload("res://dev/qa_breach_route.gd").play(self): return
 		if not check(c.public.five_day.event=="D5-05","actual stops, service alarm, optical route, conserved supplies, brace and bathroom gathering reach false broadcast"): return
 		if not await boundary_checkpoint("D5-05"): return
 		if not wants_after("D5-05"): return

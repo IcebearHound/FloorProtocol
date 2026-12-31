@@ -253,6 +253,12 @@ func run():
 		var locked=event in ["D5-05","D5-06","D5-07"]
 		check(Rules.refuge_door_locked(shelter.data,"bath_door")==locked,"refuge lock follows the night, not preparation or evacuation: "+event)
 		check(not Rules.refuge_door_locked(shelter.data,"home_door"),"inner bolt never affects the entrance: "+event)
+		if event=="D5-04":
+			shelter.data.five_day.world.refuge_pressure={"intruder":"siege_1"}
+			check(Rules.refuge_door_locked(shelter.data,"bath_door"),"the actual breach seals the room before the broadcast")
+			shelter.data.five_day.world.refuge_pressure={"breach":"threshold"}
+			check(Rules.refuge_door_locked(shelter.data,"bath_door"),"a retry cannot pull the inner door open")
+			shelter.data.five_day.world.erase("refuge_pressure")
 	for key in ["home_door","hall_door","bedroom_door","bath_door","bath_window","service_Diner_Door_03"]:
 		check(not Rules.other_exit_locked(m.data,key),"daily gate leaves story entrance and indoor routes available: "+key)
 	for day in range(1,5):

@@ -114,7 +114,7 @@ func visuals():
 	if event=="D5-01" and not broadcast.is_empty():
 		broadcast_sound(broadcast,f.codes,p)
 	if event=="D5-05":
-		if float(f.get("event_seconds",0))<3 and not seen.has("glass-steps"):
+		if float(f.get("event_seconds",0))<3 and not seen.has("glass-steps") and not world.get("refuge_pressure",{}).has("breach"):
 			one_shot("glass-steps","glass-footsteps.wav",c.targets.hall_door.global_position,-20)
 			c.message("隔门传来脚步，鞋底踩过碎玻璃。声音来自屋内走廊。")
 		var radio=world.get("refuge_radio",{})

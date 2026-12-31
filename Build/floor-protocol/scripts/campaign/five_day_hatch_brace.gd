@@ -62,7 +62,7 @@ func visuals():
 	locator.visible=available(f)
 	# The optional fitting stays paid for. While the crew is below, park
 	# it at the case; closing the lid seats it again without another part.
-	var seated=mode=="installed" and not stowed and not w.underground.hatch_open(f)
+	var seated=mode=="installed" and not stowed and not w.underground.hatch_open(f) and w.refuge.breach.view().get("runners",{}).is_empty()
 	var progress=clampf(float(f.holds.get("bar",{}).get("progress",0))/3,0,1) if f.event=="D5-04" else 0.0
 	if mode=="carried" and progress>0:
 		body.visible=true; body.position=SEATED+Vector3.UP*.3*(1-progress); body.rotation.z=PI/2

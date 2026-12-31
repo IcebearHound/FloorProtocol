@@ -1054,6 +1054,9 @@ func _input(event):
 			if event is InputEventMouseMotion and pointer.gameplay(): local_player.screen_look(event.screen_relative)
 			get_viewport().set_input_as_handled()
 			return
+	if phase=="playing" and is_instance_valid(campaign) and campaign.active and campaign.public.get("five_day",{}).get("event","")=="D5-04" and campaign.five_day.refuge.breach.input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if field_mouse.input(self,event):
 		get_viewport().set_input_as_handled()
 		return

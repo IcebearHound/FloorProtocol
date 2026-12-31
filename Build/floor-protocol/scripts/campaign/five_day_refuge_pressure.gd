@@ -6,6 +6,7 @@ const STOP_NAMES={"front":"前门插销","garage":"车库横杆"}
 # Mounted overnight, not yet armed. This pose must never count as a use.
 const PARKED={"uses":0,"charge":0.0,"fraction":0.0,"breached":false,"hit_at":-100.0}
 const ACTORS={"siege_0":"front","well_watcher":"garage"}
+const Breach=preload("res://scripts/campaign/refuge_breach.gd")
 const Echo=preload("res://scripts/campaign/refuge_echo.gd")
 const Carbon=preload("res://scripts/campaign/meter_record.gd")
 const Household=preload("res://scripts/campaign/household_tasks.gd")
@@ -27,10 +28,12 @@ var sessions={}
 var view_pulse=0.0
 var view_channel=""
 var receiver: Control
+var breach=Breach.new()
 func state() -> Dictionary: return c.model.data.five_day.world.get("refuge_pressure",{})
 func active() -> bool: return c.model.data.five_day.event in ["D5-04","D5-05","D5-06","D5-07"]
 func setup(world):
 	_world=weakref(world); c=w.c; targets={}; fittings={}; sessions={}
+	breach.setup(world)
 	for key in DOORS:
 		var source=c.targets[DOORS[key]]; var at=source.global_position-c.ORIGIN
 		var pivot=c.door_pivot(DOORS[key])
@@ -251,6 +254,11 @@ func wait_at_shutter(body,actor: Dictionary,delta: float) -> bool:
 
 func move(key: String,body,actor: Dictionary,delta: float) -> bool:
 	if not active() or key not in ACTORS or state().is_empty(): return false
+	# Do not stage a second intruder through the opening or replay a blow
+	# on top of the scripted one. The lead is advanced by breach.tick.
+	if not breach.live.is_empty():
+		body.velocity=Vector3.ZERO; body.moving=false; body.avatar.locomotion="idle"
+		return true
 	var side=ACTORS[key]; var s=state().doors[side]; var alarm_on=w.underground.aid.state().get("alarm_on",false)
 	body.precise_steps=true; body.max_step=.48; body.travel_speed=1.2 if alarm_on else .65
 	var goal=OUTSIDE[side]
@@ -301,6 +309,7 @@ func move(key: String,body,actor: Dictionary,delta: float) -> bool:
 				if side=="front": c.model.data.flags.home_door_angle=preload("res://scripts/campaign/door_swing.gd").opening_angle(c.door_pivot("home_door"),c.targets.home_door,body.global_position)
 	strike_person(body,actor); return true
 func protected(p) -> bool:
+	if not breach.live.is_empty(): return true
 	return c.Layout.in_bathroom(c,p.global_position) and not c.model.flag("bath_door_open") and absf(c.door_pivot("bath_door").rotation.y)<.05
 func strike_person(body,actor: Dictionary):
 	for p in c.game.players.values():
@@ -381,6 +390,12 @@ func next_step() -> Dictionary:
 	var f=c.public.five_day
 	var s=f.world.get("refuge_pressure",{})
 	if s.is_empty(): return {}
+	var assault=breach.view()
+	if not assault.is_empty():
+		if assault.has("grace"):
+			var message="装横杆或关门" if w.underground.brace.available(f) or f.world.get("hatch_brace",{}).get("mode","")=="carried" else "关上内门"
+			return {"key":"bath_door","title":message+"  ·  %d 秒后自动关门"%ceili(assault.grace)}
+		return {"key":"","title":"抵住内门或撤到活地板"}
 	if not f.done.has("delay"):
 		for key in DOORS:
 			var door=s.doors[key]
@@ -419,7 +434,9 @@ func next_step() -> Dictionary:
 		if w.underground.brace.available(f): title+="  ·  可取备用横杆"
 	return {"key":"bath_door","title":title}
 
-func restore(): targets={}; fittings={}; sessions={}; view_pulse=0.0; view_channel=""; receiver=null
+func restore():
+	breach.restore()
+	targets={}; fittings={}; sessions={}; view_pulse=0.0; view_channel=""; receiver=null
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or not s.get("doors") is Dictionary or s.doors.size()!=2 or not s.get("repelled") is Array or not s.get("viewed") is Array: return false
 	if not (s.get("alarm_seconds") is int or s.get("alarm_seconds") is float) or not is_finite(float(s.alarm_seconds)) or s.alarm_seconds<0 or s.alarm_seconds>3: return false
@@ -438,6 +455,8 @@ static func valid(s: Variant) -> bool:
 			if d.uses<1 or (n>0 and (d.uses!=1 or d.charge!=30)): return false
 		if d.strength<0 or d.strength>100 or d.charge<0 or d.charge>30 or d.fraction<0 or d.fraction>1 or d.uses<0 or d.uses!=floor(d.uses): return false
 		if d.charge>0 and d.uses==0 or d.strength==0 and not d.breached: return false
+	if s.has("breach") and s.breach!="threshold" and s.breach not in Breach.RESULTS: return false
+	if s.has("intruder") and (not s.intruder is String or not s.intruder.begins_with("siege_")): return false
 	for key in s.repelled:
 		if key not in ACTORS: return false
 	for key in s.viewed:

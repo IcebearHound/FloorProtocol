@@ -581,6 +581,8 @@ func prepare_carried(key: String):
 
 func _process_modification_with_delta(_delta: float):
 	if not is_instance_valid(player) or not is_instance_valid(actor): return
+	if actor.has_meta("refuge_pose"):
+		current_item=""; carrying=false; sync_items(); return
 	if rest_motion:
 		current_item=""; carrying=false; sync_items()
 		rest_motion.apply(self)

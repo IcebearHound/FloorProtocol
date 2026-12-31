@@ -29,7 +29,7 @@ const MAX_LIVE_BYTES=1024*1024
 var receiving_boot=false
 var arrival_epoch=-1
 const Rest=preload("res://scripts/campaign/rest_ballot.gd")
-const LIVE_FIELDS=["pause_hands","five_day","exchange","slot_watch","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames","team_slap","shoulder_ride","inbreath"]
+const LIVE_FIELDS=["pause_hands","five_day","bath_assault","exchange","slot_watch","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames","team_slap","shoulder_ride","inbreath"]
 var aim_frame=-1
 var aim_pose=Transform3D.IDENTITY
 var aim_key=""
@@ -545,7 +545,8 @@ func token_available(id: int,token: String) -> bool:
 # Once the team locks the bathroom a bedroom is not a reachable spawn.
 # The platform and evacuation routes still own their saved underground poses.
 func sealed_refuge() -> bool:
-	return Layout.active(self) and public.get("flags",{}).get("five_bath_locked",false) and public.get("five_day",{}).get("event","") in ["D5-05","D5-06","D5-07","E-01"]
+	if not Layout.active(self) or not public.get("flags",{}).get("five_bath_locked",false): return false
+	return public.get("five_day",{}).get("event","")=="E-01" or State.FiveDay.refuge_door_locked(public,"bath_door")
 
 func arrival_position(id: int) -> Vector3:
 	return Layout.bathroom_spawn(self,id) if sealed_refuge() else Layout.spawn(self,id)
@@ -713,7 +714,9 @@ func remember_member(id: int,persist: bool=true,hand_only: bool=false):
 	if not p.wind_lift.is_empty(): saved_position=p.wind_lift.foot
 	if fence_vault.sessions.has(id): saved_position=fence_vault.sessions[id].start
 	if rides.riders.has(id): saved_position=rides.saved_position(id)
-	if five_day.enabled(): saved_position=five_day.underground.lift.saved_position(id,saved_position)
+	if five_day.enabled():
+		saved_position=five_day.underground.lift.saved_position(id,saved_position)
+		saved_position=five_day.refuge.breach.crew.saved_position(id,saved_position)
 	# The room can vanish while someone is offline. Resume at its threshold
 	# with their last reply intact, even if the household has moved on.
 	if five_day.enabled() and five_day.seventh.inside(saved_position): saved_position=five_day.seventh.landing()
@@ -736,6 +739,7 @@ func remember_members(persist: bool=true):
 
 func release_cargo(id: int):
 	if not enabled or not active or not game.authority: return
+	if _five_day!=null: five_day.refuge.breach.leave(id)
 	var returned=[]
 	if not member_tokens.has(id) and preload("res://scripts/campaign/physical_items.gd").reclaim_story_items(self,returned):
 		public=model.public_view(); model.save_game()
@@ -1464,6 +1468,8 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 		# Private contact does not submit a new pose or open a transaction.
 		if epoch==session_clock_epoch and ready_peers.has(id): Adverts.remember(self,id,value)
 		return
+	if action=="five_breach" and (epoch!=session_clock_epoch or not ready_peers.has(id)): return
+	if active and _five_day!=null and five_day.refuge.breach.blocks(action): return
 	if active and EastSignal.blocks(model.data.get("five_day",{}),action,value): return
 	if action=="five_return":
 		if active and epoch==session_clock_epoch and ready_peers.has(id): five_day.air.choose(five_day,id,value)
@@ -1488,7 +1494,7 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	if epoch>=0:
 		var p=game.players[id]
 		if epoch!=session_clock_epoch or not ready_peers.has(id) or not look.is_finite(): return
-		if active and not paused and not failure and p.rail_phase=="" and not p.restrained() and not p.downed and not p.hidden and not p.traversing and not p.lift_riding and not life_view.sleeping and furniture.session(id).is_empty():
+		if action!="five_breach" and active and not paused and not failure and p.rail_phase=="" and not p.restrained() and not p.downed and not p.hidden and not p.traversing and not p.lift_riding and not life_view.sleeping and furniture.session(id).is_empty():
 			if revision!=p.trail_revision: return
 			p.yaw=look.x; p.target_yaw=p.yaw; p.pitch=clampf(look.y,-1.4,1.4); p.crouching=crouch
 	perform(id,action,value,station)
@@ -1529,6 +1535,7 @@ func _nutrition_effect(id: int,item: String,station: String,mode: String):
 	nutrition_view.play(self,id,item,station,mode)
 
 func perform(id: int,action: String,value: String,station: String):
+	if active and _five_day!=null and five_day.refuge.breach.blocks(action): return
 	if active and EastSignal.blocks(model.data.get("five_day",{}),action,value): return
 	if active and _five_day!=null and game.players.has(id) and model.data.get("five_day",{}).get("event","")=="E-02":
 		var journey=five_day.evacuation.journey
@@ -1740,7 +1747,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	if action=="pause_vote": Rest.act(self,id,value); return
 	if action=="retry":
 		if not failure or id!=1: return
-		var well_retry=model.data.get("five_day",{}).get("event","") in ["D3-04","D5-03","D5-05","D5-06"]
+		var well_retry=model.data.get("five_day",{}).get("event","") in ["D3-04","D5-03","D5-05","D5-06"] or model.data.get("five_day",{}).get("failure","")=="breach"
 		if not model.restore_checkpoint():
 			preload("res://scripts/campaign/checkpoint_view.gd").refused(self,model.error)
 			return
@@ -2055,6 +2062,7 @@ func dispatch_input(event: InputEvent) -> bool:
 		if event.is_action_pressed("fullscreen"):
 			game.display_settings.toggle(game.get_window()); game.save_settings(); return true
 		return load("res://scripts/watch_break.gd").shortcut(panel_body,event)
+	if _five_day!=null and five_day.refuge.breach.input(event): return true
 	if not game.ui_block and _five_day!=null and five_day.alley.locked(public,game.multiplayer.get_unique_id()):
 		if event is InputEventKey and event.pressed and not event.is_action_pressed("pause") and not event.is_action_pressed("fullscreen"): return true
 	if not rides.vehicles.is_empty() and rides.input(event): return true
@@ -2512,6 +2520,7 @@ func _door_request(key: String,source: String=""):
 	if game.authority: door_action(multiplayer.get_remote_sender_id(),key,false,source)
 
 func door_action(id: int,key: String,push: bool=false,source: String="",by_robot: bool=false):
+	if _five_day!=null and not five_day.refuge.breach.live.is_empty(): return
 	if slap.stunned(self,id): return
 	if game.players.has(id) and game.players[id].restrained(): return
 	if push: return # Doors only respond to deliberate interaction.
@@ -3061,6 +3070,7 @@ func _process(delta: float):
 		if _five_day!=null:
 			silence_street()
 			five_day.pizza.cinema.finish(self)
+			five_day.refuge.breach.film.suspend()
 		return
 	# Advance once per rendered frame, not once per physics catch-up tick.
 	if home_lighting.dial.moving and not paused and not failure:
@@ -3079,6 +3089,7 @@ func _process(delta: float):
 		if paused or failure:
 			silence_street()
 			five_day.pizza.cinema.finish(self)
+			five_day.refuge.breach.film.suspend()
 			five_day.evacuation.route.cargo_audio={}
 			five_day.medical_care.rest.suspend()
 		else: five_day.update_visuals(delta)
@@ -3445,6 +3456,9 @@ func update_doors(delta: float):
 		var pivot=door_pivot(key)
 		if not pivot: continue
 		var open=public.flags.get(key+"_open",false)
+		if key in ["home_door","bath_door"] and _five_day!=null and five_day.refuge.breach.drive_leaf(pivot,key):
+			Doors.update_navigation(pivot,open)
+			continue
 		if not open and residential_life.resident_using_door(key): open=true
 		var kind=Layout.base_key(key)
 		if kind in ExitGate.Rules.OTHER_EXITS:
@@ -3519,6 +3533,7 @@ func network_view(view: Dictionary) -> Dictionary:
 		result["exchange"]=five_day.exchange.party
 		result["slot_watch"]=five_day.carbon.watch
 		result["inbreath"]=five_day.air.snapshot(event)
+		if event=="D5-04": result["bath_assault"]=five_day.refuge.breach.snapshot()
 		if not five_day.clinks.throwing.is_empty(): result["bottle_cast"]=five_day.clinks.throwing
 	result["window_transfer_active"]=_spiderbot!=null and not _spiderbot.window_transfer.is_empty()
 	session_clock_sequence+=1
@@ -3747,7 +3762,7 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 			p.trail_accepted_at=now
 			p.yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4)
 			return
-	if EastSignal.running(model.data.get("five_day",{})) or slap.stunned(self,id) or (_five_day!=null and five_day.alley.locked(model.data,id)):
+	if EastSignal.running(model.data.get("five_day",{})) or slap.stunned(self,id) or (_five_day!=null and (five_day.alley.locked(model.data,id) or five_day.refuge.breach.fixed(id))):
 		# Keep receiving heartbeats without banking travel time or steering
 		# the struck body from a packet already in flight at contact.
 		p.trail_accepted_at=now

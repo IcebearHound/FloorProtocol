@@ -53,7 +53,11 @@ static func active(data: Dictionary) -> bool:
 # Once the crew bolts the refuge, even a nearby door pull cannot
 # operate this leaf. Morning evacuation has its own access rules.
 static func refuge_door_locked(data: Dictionary,key: String) -> bool:
-	return key=="bath_door" and active(data) and data.get("flags",{}).get("five_bath_locked",false) and data.five_day.event in ["D5-05","D5-06","D5-07"]
+	if key!="bath_door" or not active(data) or not data.get("flags",{}).get("five_bath_locked",false): return false
+	if data.five_day.event=="D5-04":
+		var entry=data.five_day.get("world",{}).get("refuge_pressure",{})
+		return entry.has("intruder") or entry.has("breach")
+	return data.five_day.event in ["D5-05","D5-06","D5-07"]
 
 static func other_exit_locked(data: Dictionary,key: String) -> bool:
 	if key not in OTHER_EXITS or not active(data): return false
@@ -504,7 +508,7 @@ const RESULTS={
 	"D5-03/mark":"小窗显示「到位」","D5-03/crank":"铁门修好了，等接应通知再开","D5-03/rubbing":"拓印收好了",
 	"D5-03/return":"回到家，关好了前门",
 	"D5-04/delay":"脚步声远了","D5-04/cache":"图纸和工具已装箱","D5-04/bar":"横杆已扣紧",
-	"D5-04/gather":"人都到齐了，内门已锁",
+	"D5-04/gather":"脚步远了，听听扩音器",
 	"D5-05/wire":"有线广播说提前了","D5-05/archive":"白天说要先核验","D5-05/radio":"正式频道还在待命",
 	"D5-05/wait":"活地板仍然锁着","D5-05/descend":"活地板打开了","D5-05/inspect":"轨道上没车，屏上也没批次",
 	"D5-05/back":"都退回卫生间了","D5-05/cross":"越过了栅栏线","D5-05/correction":"更正号已核对",

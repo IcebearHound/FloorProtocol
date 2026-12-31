@@ -287,6 +287,11 @@ func optical_key(k: int) -> int:
 func binding(k: int) -> int:
 	if game.phase=="playing" and not game.ui_block and is_instance_valid(game.local_player):
 		var person=game.local_player
+		if game.campaign.active and game.campaign.public.get("five_day",{}).get("event","")=="D5-04" and game.campaign.five_day.refuge.breach.running():
+			if k==JOY_BUTTON_DPAD_LEFT: return KEY_LEFT
+			if k==JOY_BUTTON_DPAD_RIGHT: return KEY_RIGHT
+			if k==JOY_BUTTON_DPAD_UP: return KEY_UP
+			if k==RT: return KEY_E
 		if is_instance_valid(game.spectator) and game.spectator.active:
 			if k==JOY_BUTTON_LEFT_SHOULDER: return KEY_LEFT
 			if k==JOY_BUTTON_RIGHT_SHOULDER: return KEY_RIGHT

@@ -1125,6 +1125,7 @@ func transact(id: int,action: String,value: String,station: String):
 	if action=="five_broadcast": tv.request(id,value,station); return
 	if action=="five_refuge_radio": refuge_radio.request(id,value,station); return
 	if action=="five_false_platform": false_platform.request(id,value,station); return
+	if action==refuge.breach.ACTION: refuge.breach.request(id,value,station); return
 	if action=="five_hatch_pressure": hatch_struggle.request(id,value); return
 	if action=="five_hatch_escape": hatch_struggle.escape.request(id,value); return
 	if action=="five_medical": medical_care.request(id,value); return
@@ -1433,6 +1434,7 @@ func world_guard(event: String,task: String,who: Dictionary) -> String:
 	if event=="D5-02": return underground.guard(task,int(who.id))
 	if event=="D5-03" and task=="cage": return underground.lift.guard(int(who.id))
 	if event=="D5-03": return underground.repair.guard(task,int(who.id))
+	if event=="D5-04" and task=="gather" and not refuge.breach.resolved(): return "等大家进卫生间，守过门外这一阵。"
 	if event=="D5-04" and task=="delay": return refuge.guard(task)
 	if event=="D5-04" and task=="bar" and not underground.brace.guard(int(who.id)).is_empty(): return underground.brace.guard(int(who.id))
 	if event=="D1-01":
@@ -1729,6 +1731,9 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 				camp.tick(delta); update_visuals(delta); return
 			commit(); update_visuals(delta); return
 		Hunt.tick(self,delta)
+		if c.model.data.five_day.event=="D5-04":
+			refuge.breach.tick(delta)
+			if c.failure: return
 		move_actors(delta)
 		rain.tick(minf(delta,.1))
 		air.tick(self,delta)
@@ -1806,6 +1811,12 @@ func move_actors(delta: float):
 		var body=actor_node(key,state)
 		body.can_jump=bool(state.chasing)
 		var destination=body.global_position
+		if refuge.breach.owns(key):
+			# This resident is already on the host's continuous door-to-door
+			# path. Never run the exterior return or a second strike on it.
+			state.position=[body.position.x,body.position.y,body.position.z]
+			state.yaw=body.rotation.y; state.moving=body.moving; state.hopping=false
+			continue
 		if state.has("door_hunt"):
 			if state.chasing: chase(key,body,state,delta)
 			else: Hunt.move_inside(self,body,state,delta)
@@ -2340,12 +2351,14 @@ func update_visuals(delta: float):
 	rain.present(c.public.five_day,delta)
 	window.update()
 	if trace: trace.mark("visuals/physical_sources_window")
+	var performer=refuge.breach.view().get("actor","")
 	for key in world.get("actors",{}):
 		var state=world.actors[key]
 		var departed=state.phase=="left"
 		# Keep the saved identity without building an avatar just to hide it on resume.
 		if departed and not is_instance_valid(actors.get(key)): continue
 		var body=actor_node(key,state)
+		if key==performer: continue
 		if not c.game.authority and body.street_motion:
 			body.street_motion.follow(body,state,c.public.total_time,delta)
 		elif not c.game.authority:
@@ -2411,6 +2424,7 @@ func update_visuals(delta: float):
 	underground.visuals()
 	if trace: trace.mark("visuals/underground")
 	refuge.visuals()
+	refuge.breach.present(delta)
 	if trace: trace.mark("visuals/refuge")
 	refuge_radio.visuals()
 	if trace: trace.mark("visuals/refuge_radio")
