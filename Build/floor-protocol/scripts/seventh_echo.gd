@@ -4,9 +4,16 @@ extends RefCounted
 ## its logical mood, including the shared tune for real and false callers.
 const Section=preload("res://scripts/campaign/safe07_score.gd")
 const ROOT="res://assets/audio/seventh_echo/"
-const THEMES=["procession","undertow","negative","carrier","peristalsis","rail","suture","hollow_roost"]+Section.THEMES
+# Only the catalogue is needed at the desk. The lens loads the actual
+# station clocks and hazard logic with the passenger view, not at boot.
+const RAIL_THEMES=["rail_ward","rail_kiln","rail_claim","rail_switch","rail_print","rail_hooks","rail_veil","rail_flood"]
+const RAIL_TEXTURES=["rail_nurse","rail_castor","rail_foundry","rail_heat","rail_pawl","rail_press",
+	"rail_horn","rail_train","rail_reel","rail_shutter","rail_chain","rail_drag",
+	"rail_chime","rail_silk","rail_suck","rail_jaw",
+	"rail_ironlung","rail_furnace","rail_luggage","rail_points","rail_flash","rail_inversion","rail_bow","rail_reflux"]
+const THEMES=["procession","undertow","negative","carrier","peristalsis","rail","suture","hollow_roost"]+Section.THEMES+RAIL_THEMES
 const TEXTURES=["lintel","siphon","crease","splice","rend","cable","patio_impact","wing_drop","plank_seat",
-	"talon_0","talon_1","talon_2","talon_3","talon_4"]
+	"talon_0","talon_1","talon_2","talon_3","talon_4"]+RAIL_TEXTURES
 # Recording, mix level, optional cut-in foley. Empty cuts leave the first
 # beat to a physical knock, the handbell, a voice or a contact animation.
 const CUES={
@@ -36,12 +43,14 @@ const CUES={
 	"circuit":["dead_circuit",-23.,"splice"],
 	"inspection":["suture",-21.,""],
 	"outage":["carrier",-16.,""],
-	"veil":["procession",-18.,""],
-	"hooks":["suture",-16.,"rend"],
-	"flood":["undertow",-15.,""],
-	"ward":["negative",-17.,""],
-	"kiln":["peristalsis",-17.,""],
-	"claim":["carrier",-16.,"crease"],
+	"veil":["rail_veil",-12.5,""],
+	"hooks":["rail_hooks",-15.,""],
+	"flood":["rail_flood",-13.,""],
+	"ward":["rail_ward",-15.5,""],
+	"kiln":["rail_kiln",-16.,""],
+	"claim":["rail_claim",-14.,""],
+	"switch":["rail_switch",-14.,""],
+	"print":["rail_print",-15.5,""],
 	"film":["suture",-19.,""],
 	"stop":["rail",-21.,""],
 	"queue":["countertone",-20.,""],
@@ -187,6 +196,14 @@ static func rain(w,p,f: Dictionary) -> String:
 static func witnessed(c,p) -> String:
 	var w=c.five_day
 	var f=c.public.five_day
+	if f.event=="E-02":
+		# Follow the lens through contact and spectating. Never replace
+		# the passenger's tape with a hit back on the B10 platform.
+		var lens=w.evacuation.journey.lens
+		if is_instance_valid(lens) and lens.visible and is_instance_valid(lens.stage):
+			if is_instance_valid(lens.film): return "film"
+			return lens.stage.kind if lens.stage.kind in CUES else ""
+	if p.impact.left>0.: return "grasp"
 	var air=w.air
 	# A held passenger, not every peer in the same street.
 	var detour=air.lost.mine
@@ -204,13 +221,6 @@ static func witnessed(c,p) -> String:
 	if f.event=="D3-01" and w.hospital.echo.peeked and is_instance_valid(w.hospital.echo.visitor): return "shadow"
 	if f.event=="D2-03" and w.laundry.stride.seen_at>=0.: return "shadow"
 	if f.event=="E-02":
-		# The lens already selected the spectator's subject. Never index
-		# the host's first occupied room or look at the next train.
-		var lens=w.evacuation.journey.lens
-		if is_instance_valid(lens) and lens.visible and is_instance_valid(lens.stage):
-			if is_instance_valid(lens.film): return "film"
-			if lens.stage.kind in CUES: return lens.stage.kind
-			return ""
 		var passenger=w.evacuation.route.phantom
 		if f.done.has("board") and is_instance_valid(passenger) and passenger.is_visible_in_tree(): return "glass"
 	if is_instance_valid(air.storm.sheet) and air.storm.sheet.shelter>.05: return "current"
@@ -262,7 +272,6 @@ func select_scene(g,selection: Dictionary) -> String:
 	# Previews and audio fixtures can provide the public script without
 	# installing the real street, actors or player presentation.
 	if c.five_day is RefCounted and is_instance_valid(c.five_day.root):
-		if p.impact.left>0.: return "grasp"
 		var seen=witnessed(c,p)
 		if seen!="": return seen
 	if selection.danger:
@@ -301,6 +310,8 @@ func advance(g,selection: Dictionary,delta: float):
 	var spec=CUES[cue]
 	selection.recording=spec[0]
 	selection.level=spec[1]
+	if not paused and spec[0] in RAIL_THEMES:
+		selection.level+=c.five_day.evacuation.journey.lens.score.level
 	if spec[0] in Section.THEMES:
 		selection["hy07"]=true
 		selection.level+=Section.adjustment(g.state,cue,g.local_player.position,Section.Walk.lane(g.state,g.local_player),g.local_player.peer_id)

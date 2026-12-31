@@ -21,12 +21,31 @@ var glow: OmniLight3D
 var alarm: OmniLight3D
 var people={}
 var emitters: Dictionary[Node3D,AudioStreamPlayer3D]={}
+var warning: AudioStreamPlayer
+
+# Critical contacts stay intelligible when the player turns away. This
+# voice belongs to the room too, so a pause or spectator cut can stop it.
+func centre(sound,cue: String,db: float,age:=0.):
+	if not sound.samples.has(cue): return
+	if age>=sound.samples[cue].get_length(): return
+	if not warning:
+		warning=AudioStreamPlayer.new()
+		warning.bus=&"SFX"
+		warning.max_polyphony=2 # The second furnace wave can overlap the first.
+		add_child(warning)
+	if warning.stream!=sound.samples[cue]: warning.stream=sound.samples[cue]
+	warning.volume_db=db
+	warning.play(age)
 
 # This world has its own camera, never the character's ears back at B10.
 # There is one reusable voice per physical source. A wheel stays on its
 # axle when the listener turns; the same applies to the ceiling and jaws.
-func foley(sound,source: Node3D,cue: String,db: float,pitch: float,height:=0.,reach:=4.3):
+func foley(sound,source: Node3D,cue: String,db: float,pitch: float,height:=0.,reach:=4.3,age:=0.):
 	if not sound.samples.has(cue): return
+	var sample: AudioStream=sound.samples[cue]
+	# A camera cut can join a turning reel halfway through its rotation.
+	# Seeking in sample time keeps it out of the shutter's attack.
+	if age*pitch>=sample.get_length(): return
 	if not emitters.has(source):
 		var speaker=AudioStreamPlayer3D.new()
 		speaker.bus=&"SFX"
@@ -34,7 +53,6 @@ func foley(sound,source: Node3D,cue: String,db: float,pitch: float,height:=0.,re
 		source.add_child(speaker)
 		emitters[source]=speaker
 	var voice=emitters[source]
-	var sample: AudioStream=sound.samples[cue]
 	if voice.playing and voice.stream==sample: return
 	voice.position=Vector3.UP*height
 	voice.unit_size=reach
@@ -43,10 +61,15 @@ func foley(sound,source: Node3D,cue: String,db: float,pitch: float,height:=0.,re
 	voice.max_db=db
 	voice.pitch_scale=pitch
 	voice.stream=sample
-	sound.duck_for_cue(cue,sample.get_length())
-	voice.play()
+	# NightScore shapes the music from this room's clock. A repeating
+	# suitcase must not continuously duck the whole chapter soundtrack.
+	voice.play(age*pitch)
+
+func stop_prop(source: Node3D):
+	if emitters.has(source): emitters[source].stop()
 
 func hush():
+	if warning: warning.stop()
 	for voice in emitters.values(): voice.stop()
 
 func build(eye: Camera3D,code: String,room: Dictionary,j: Dictionary,row: Dictionary,token: String,route):

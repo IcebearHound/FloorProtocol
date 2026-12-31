@@ -192,6 +192,14 @@ func catalogue():
 			check(clip is AudioStreamOggVorbis and not clip.loop and clip.get_length()>span.x and clip.get_length()<span.y and clip.resource_path in warmed,"individual garage contact: "+key)
 		else:
 			check(clip is AudioStreamOggVorbis and not clip.loop and clip.get_length()>1. and clip.resource_path in warmed,"incident cut: "+key)
+	var rail=preload("res://scripts/campaign/night_score.gd")
+	for key in rail.Trial.HIT:
+		var take=Sound.Echo.CUES.get(key,[])
+		check(take.size()==3 and take[0]=="rail_"+key and take[0] in Sound.Echo.RAIL_THEMES and take[2]=="","dedicated rail score without a false warning: "+key)
+	for key in Sound.Echo.RAIL_TEXTURES:
+		check(not Sound.Echo.FOLEY.has(key) and key not in Sound.Echo.RAIL_THEMES,"prop must not start an unrelated incident: "+key)
+	check(sound.samples.rail_reel.get_length()<rail.Signals.SHUTTER,"the film motor stops before the shutter closes")
+	check(sound.samples.rail_pawl.get_length()<rail.Signals.DROP-rail.Signals.WEIGH,"the spring locks before the press falls")
 	var section=Sound.Echo.Section
 	var shift={"terraced":true,"elapsed":74.,"section_file":{},"imprints":{}}
 	# Use the current HY-07 survey and a real private return lane. The same

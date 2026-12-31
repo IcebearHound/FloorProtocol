@@ -10,6 +10,7 @@ const BEDS=3
 const SPACING=2.67
 const BELL_PERIOD=4.35
 const POUR=2.17
+const IGNITION=POUR-.91
 const SOUND_SPEED=22.
 const PULSE=.33
 const ECHO=.67
@@ -20,6 +21,7 @@ const DROP=1.92
 const CRUSH=.41
 const LIFT=.67
 const CROSSING=3.93
+const TRAIN_START=1.32
 const TRACK=1.614
 const SPLIT=2.42
 const SIGNAL_GATE=17.44
@@ -34,6 +36,8 @@ const ADVANCE=2.54
 const SEDAN=5.4
 const STILL=3.21
 const BELL=2.42
+const GUEST_BOW=2.611
+const UPPER_TIER=.126
 const LAUNCH=3.39
 const PASS=5.23
 const BOW=-.54
@@ -128,7 +132,7 @@ static func rail_side(r: Dictionary) -> float:
 	return r.side if run(r)==0 else -r.side if run(r)==1 else 0.
 
 static func front(r: Dictionary) -> float:
-	var travel=smoothstep(1.32,3.83,run_time(r))
+	var travel=smoothstep(TRAIN_START,3.83,run_time(r))
 	return lerpf(-5.6,33.86,travel) if run(r)==1 else lerpf(27.34,-10.2,travel)
 
 static func car_offset(r: Dictionary,d: float) -> float:

@@ -258,7 +258,7 @@ func animate(r: Dictionary,t: float):
 				rotors[i].position.y=.389*cos(t*1.472+i)-1.286*flare
 				rotors[i].position.z=.721*sin(t*.726+i)
 		"kiln":
-			flare=smoothstep(Signals.POUR-.91,Signals.POUR,Signals.furnace(r))*(1.-smoothstep(.21,1.41,Signals.wave(r,23.)))
+			flare=smoothstep(Signals.IGNITION,Signals.POUR,Signals.furnace(r))*(1.-smoothstep(.21,1.41,Signals.wave(r,23.)))
 			for i in rotors.size():
 				rotors[i].rotation.z=(1 if i%2 else -1)*(.096*sin(t*1.853+i)+.431*flare)
 			for p in pours: cue(p,t,.86+.62*flare)
@@ -301,7 +301,7 @@ func animate(r: Dictionary,t: float):
 			subject.position=Vector3(0,1.311+.024*sin(t*17.82)+2.333*(1.-descend),-d)
 			subject.rotation.z=.012*sin(t*13.63)
 			for i in rotors.size():
-				var bow=smoothstep(2.611+.126*(i%2),3.482,age)*(1.-smoothstep(4.813,5.371,age))
+				var bow=smoothstep(Signals.GUEST_BOW+Signals.UPPER_TIER*(i%2),3.482,age)*(1.-smoothstep(4.813,5.371,age))
 				rotors[i].rotation.z=(1 if i>=2 else -1)*(.074+.843*bow)
 		"flood":
 			var inv=Capsize.from_roof(r)
