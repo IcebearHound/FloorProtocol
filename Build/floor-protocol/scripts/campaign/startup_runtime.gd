@@ -210,5 +210,15 @@ const FACILITY=SHARED+HANDSET+[
 	"res://scripts/campaign/five_day_emergency_boards.gd",
 	"res://scripts/campaign/spiderbot.gd",
 ]
-const ENTRY=SHARED+NEIGHBORHOOD+FIELD+["res://scripts/actor_weapon.gd"]
+# These scripts are attached to the tiny authored scenes in the prop
+# batch. A cold script lookup on the media thread waits on the compiler
+# lock for the entire current story dependency tree (notably lighting).
+# Pin them on the ordered compiler before letting the two jobs overlap.
+const MEDIA_TYPES=[
+	"res://scripts/campaign/five_day_care_motion_preview.gd",
+	"res://scripts/campaign/alarm_beacon.gd",
+	"res://scripts/campaign/five_day_face_motion.gd",
+	"res://scripts/campaign/five_day_chicken_motion.gd",
+]
+const ENTRY=SHARED+NEIGHBORHOOD+FIELD+["res://scripts/actor_weapon.gd"]+MEDIA_TYPES
 const DEPENDENCIES=ENTRY+STORY

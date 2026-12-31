@@ -35,6 +35,21 @@ func read_stage(path: String) -> bool:
 	print("LOADER_PAIR ",path," icon_reads=",reads-first," nodes=",scene.get_state().get_node_count())
 	return changes==before+1
 
+func media_scripts_ready() -> bool:
+	var runtime=preload("res://scripts/campaign/startup_runtime.gd")
+	var attached={}
+	for record in preload("res://scripts/campaign/five_day_assets.gd").DEFINITIONS.values():
+		var path=str(record.get("scene",""))
+		if not path.ends_with(".tscn"): continue
+		for dep in ResourceLoader.get_dependencies(path):
+			var script=dep.split("::")[-1]
+			if script.ends_with(".gd"): attached[script]=true
+	for script in attached:
+		if script not in runtime.ENTRY: return false
+	for script in runtime.MEDIA_TYPES:
+		if not attached.has(script) or not load(script) is GDScript: return false
+	return true
+
 func run():
 	# Mirror the same main-thread parse boundary as prepare_runtime.
 	# Neither PackedScene can be pinned by this setup: we need real reads.
@@ -55,6 +70,9 @@ func run():
 			await process_frame
 	if reads<Catalog.STORY_ICONS.size() or changes!=8:
 		push_error("No concurrent icon reads, or a changed signal was lost")
+		quit(1); return
+	if OS.has_feature("editor") and not media_scripts_ready():
+		push_error("Keep the scripts attached to the authored media batch in the entry compiler")
 		quit(1); return
 	print("LOADER_HANDOFF stages=",changes," reads=",reads," failures=0")
 	quit(0)
