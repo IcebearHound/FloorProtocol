@@ -13,6 +13,12 @@ func route():
 	var current=pocket.quick.duplicate()
 	var marked=c.public.five_day.done.duplicate(true)
 	for item in ["paper_map","blueprint","plate_rubbing","medical_record","flashlight","phone"]:
+		# Quick cells stow rather than select. Keep inspecting the plan even
+		# now that receiving the evacuation case puts it on the belt.
+		var binding=current.find(item)
+		if item=="blueprint" and binding>=0:
+			if not await opening_click(pocket.quick_buttons[binding],"unstrap plan for inspection"): return
+			if not check(item in pocket.order,"plan moved to a selectable pocket"): return
 		var slot: Button
 		for tile in pocket.bag_buttons+pocket.quick_buttons:
 			if tile.item==item: slot=tile; break
@@ -52,7 +58,11 @@ func route():
 		if item=="paper_map": key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)
 		elif not await opening_click(mat.close_lens,"return to same bag"): return
 		if not check(not mat.enlarged and mat.get_parent()==original and mat.current==item and mat.rig==rig and slot.is_visible_in_tree(),"same selection and hierarchy restored: "+item): return
-		if item=="blueprint": await capture_endpoint("return")
+		if item=="blueprint":
+			await capture_endpoint("return")
+			if binding>=0:
+				key(KEY_1+binding); key(KEY_1+binding,false); await step(3)
+				check(pocket.quick==current,"restore the original plan shortcut")
 	check(counts==pocket.contents() and current==pocket.quick and p.inventory.equipped==shipped and c.public.five_day.done==marked,"inspection changed neither story, quickbar, inventory nor equipped prop")
 	key(KEY_B); key(KEY_B,false); await step(6)
 	check(not c.panel.visible and not game.ui_block and mat.surface.render_target_update_mode==SubViewport.UPDATE_DISABLED,"closing the pack releases input and parks the render target")

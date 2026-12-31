@@ -48,12 +48,12 @@ func mount(screen: Control):
 	offset_top=-134-HUB.y-6; offset_bottom=-134
 
 static func ring(quick: Array,stock: Dictionary,night:=false) -> Array:
-	# A deliberately assigned belt wins. With just the factory Tab slot,
-	# offer a few useful objects without editing anyone's saved layout.
+	# The automatic plan shortcut alone shouldn't hide the usual tools.
+	# Other numbered choices still replace the suggested kit.
 	var items=["none"]
 	for key in quick:
 		if key not in ["","phone"] and int(stock.get(key,0))>0 and key not in items: items.append(key)
-	if items.size()==1:
+	if items.size()==1 or (not night and items==["none","blueprint"] and quick[0]=="blueprint"):
 		for key in (NIGHT if night else SUGGESTED):
 			if int(stock.get(key,0))>0:
 				items.append(key)

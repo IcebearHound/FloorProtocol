@@ -266,6 +266,16 @@ func reconcile(refresh: bool=true):
 		for i in range(list.size()):
 			if not list[i] is String or list[i] not in held or list[i] in seen: list[i]=""
 			elif not list[i].is_empty(): seen.append(list[i])
+	# Place a newly received original once. A later manual move, including
+	# stowing it in the bag, survives refreshes and loading the saved layout.
+	if c.active and "blueprint" in held and "blueprint" not in seen:
+		var previous=quick[0]
+		quick[0]="blueprint"
+		seen.append("blueprint")
+		if previous!="":
+			var spare=quick.find("")
+			if spare>=0: quick[spare]=previous
+			else: seen.erase(previous) # Let the normal bag pass place it.
 	for key in held:
 		if key in seen: continue
 		var empty=order.find("")

@@ -28,11 +28,20 @@ func test_drawer() -> bool:
 	if not check(c.aim()==u.CABINET and u.drawer_ready(),"ordinary F reopens, reticle finds folder on moving tray"): return false
 	check(not c.five_day.physical_sources.has("D5-02/folder/blueprint"),"no unmoving duplicate on the shelf")
 	await capture_endpoint("folder")
+	var inv=c.campaign_inventory
+	var before=inv.quick.duplicate()
+	var held=p.inventory.equipped
 	tap(KEY_E); await step(14)
 	check(u.fittings.folder_sound.playing,"paper foley at cabinet")
 	await step(77)
 	var own=preload("res://scripts/campaign/physical_items.gd").owned(c.public,p.peer_id)
-	return check(int(own.get("blueprint",0))==1 and not u.archive.visible and u.fittings.tray.collision_layer==0 and cabinet.opening<.05 and not game.ui_block,"one copy goes to the pack, drawer closes, player keeps control")
+	if not check(int(own.get("blueprint",0))==1 and not u.archive.visible and u.fittings.tray.collision_layer==0 and cabinet.opening<.05 and not game.ui_block,"one copy goes to the player, drawer closes, player keeps control"): return false
+	if not check(inv.quick[0]=="blueprint" and inv.buttons[0].item=="blueprint" and inv.quick.count("blueprint")==1 and "blueprint" not in inv.order and p.inventory.equipped==held,"the original appears once in slot 1 without changing hands"): return false
+	if before[0]!="":
+		var spare=before.find("")
+		check(inv.quick[spare]==before[0] if spare>=0 else before[0] in inv.order,"previous shortcut moves to a spare slot or back to the bag")
+	tap(KEY_1); await step(40)
+	return check(p.inventory.equipped=="blueprint" and not game.ui_block,"1 takes out the original without opening a panel")
 
 func test_map() -> bool:
 	if not await walk("bypass_indicator",point("bypass_indicator")): return false
