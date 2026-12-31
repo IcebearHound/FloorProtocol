@@ -524,13 +524,46 @@ var pending_leaf:SaveLeaf
 # queued pipeline jobs. There is at most one private writer per campaign.
 var hand_writer: Thread
 
+# Dot-assigned stock keys can be StringNames in memory. The reader sees
+# strings on disk; project just those keys without editing the live ledger.
+func _stock_view(stock: Variant) -> Variant:
+	if not stock is Dictionary: return stock
+	var copy: Dictionary
+	for key in stock:
+		if key is StringName:
+			if copy.is_empty(): copy=stock.duplicate()
+			copy.erase(key)
+			copy[str(key)]=stock[key]
+	return stock if copy.is_empty() else copy
+
+# An unchecked write must never become the next known-good primary. Keep
+# checking and any legacy decoding on the owner, not the background writer.
+func _ready_to_write(leaf: SaveLeaf) -> bool:
+	var snapshot=leaf.snapshot
+	if snapshot.get("stage","") in STAGES and snapshot.stage!="home": return true
+	var probe=snapshot.duplicate(false)
+	probe.supplies=_stock_view(snapshot.get("supplies"))
+	var ledger=snapshot.get("physical_items")
+	if ledger is Dictionary and ledger.get("bags") is Dictionary:
+		probe.physical_items=ledger.duplicate(false)
+		var bags=ledger.bags.duplicate(false)
+		for owner in bags: bags[owner]=_stock_view(ledger.bags[owner])
+		probe.physical_items.bags=bags
+	if valid(probe): return true
+	# Only a rejected native representation needs the loader's migration path.
+	if not _decode(JSON.stringify(snapshot,"",true,true).to_utf8_buffer()).is_empty(): return true
+	leaf.error="当前进度未通过存档校验。原存档和备份仍保留。"
+	return accept_leaf(leaf)
+
 # Holding up the phone also changes the saved hand. Snapshot that change
 # now, but do not stall the gesture on two disk flushes. A subsequent
 # action, manual save, load or exit must join the same write first.
 func save_hand():
 	finish_hand()
 	settle_wallet()
-	pending_leaf=SaveLeaf.new(save_path,data.duplicate(true),_written_primary)
+	var next_hand=SaveLeaf.new(save_path,data.duplicate(true),_written_primary)
+	if not _ready_to_write(next_hand): return
+	pending_leaf=next_hand
 	hand_writer=Thread.new()
 	if hand_writer.start(pending_leaf.write)!=OK:
 		hand_writer=null
@@ -552,6 +585,7 @@ func save_game(path: String="") -> bool:
 	if path.is_empty(): path=save_path
 	settle_wallet()
 	var leaf=SaveLeaf.new(path,data,_written_primary)
+	if not _ready_to_write(leaf): return false
 	leaf.write()
 	if not accept_leaf(leaf): return false
 	# Only a committed host save can expose a review point. A secondary

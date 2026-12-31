@@ -112,7 +112,8 @@ static func valid_road(f: Dictionary) -> bool:
 	if road.opened<0 or not road.get("called") is bool: return false
 	if not road.get("witnesses",[]) is Array: return false
 	for id in road.get("witnesses",[]):
-		if not id is int or id<=0: return false
+		# Validation runs before JSON's integral floats become peer IDs again.
+		if not (id is int or id is float) or not is_finite(id) or id!=floor(id) or id<1 or id>2147483647: return false
 	if road.wave==-1: return not road.called
 	return road.wave-road.opened>=ARRIVED-.001 and (not road.called or f.event_seconds-road.wave>=CALL_OUT-.001)
 

@@ -78,12 +78,41 @@ func run():
 	check(not host.deposit.ok and receipt[-1]==[true,false,slot] and "备份" in host.error,"failed rotation reports a failure instead of a green stamp")
 	check(reads(slot,5) and reads(slot+".bak",4),"failed rotation preserves both readable copies")
 	check(DirAccess.remove_absolute(blocked)==OK and host.save_game() and reads(slot,7) and reads(slot+".bak",5),"manual retry recovers after a storage error")
-	host.data.supplies.food=8
+	var primary=FileAccess.get_file_as_bytes(slot)
+	var backup=FileAccess.get_file_as_bytes(slot+".bak")
+	host.data.supplies.food=-1
+	check(not host.save_game() and not host.deposit.ok and "校验" in host.error,"an invalid manual save returns a failed stamp")
 	host.save_hand()
+	host.finish_hand()
+	check(not host.deposit.ok and "校验" in host.error and receipt[-1]==[true,false,slot],"a second invalid hand save also refuses the snapshot")
+	check(primary==FileAccess.get_file_as_bytes(slot) and backup==FileAccess.get_file_as_bytes(slot+".bak"),"neither invalid write rotates the last playable copies")
+	host.data.supplies.food=8
+	host.data.supplies[&"flashlight"]=1
+	host.save_hand()
+	check(host.hand_writer!=null and host.data.supplies.keys().any(func(k): return k is StringName and str(k)=="flashlight"),"native stock keys stay untouched and the valid hand write stays asynchronous")
 	host.begin(17)
 	check(host.hand_writer==null and host.deposit.is_empty() and reads(slot,8),"new game drains and clears its last receipt")
+	road_snapshot(host)
 	for link in host.deposit_changed.get_connections(): host.deposit_changed.disconnect(link.callable)
 	for suffix in ["",".bak",".other"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(slot+suffix))
 	print("HAND_DEPOSIT ",checks," checks; ",failures," failures")
 	quit(0 if failures==0 else 1)
+
+func road_snapshot(host):
+	host.FiveDay.enter(host,"D2-03")
+	var f=host.data.five_day
+	f.done.cart=true
+	f.event_seconds=2.
+	f.world={"fuel":{"road_version":true,"road":{"opened":1.,"wave":-1.,"called":false,"witnesses":[1,2048]}}}
+	var reader=State.new()
+	if not host.save_game() or not reader.load_game(slot) or reader.loaded_backup:
+		check(false,"save and reopen an in-progress road sequence from primary")
+		return
+	var resumed=reader.data.five_day
+	check(resumed.event=="D2-03" and resumed.world.fuel.road.witnesses==[1,2048] and not resumed.done.has("empty"),"only the original observers have seen the traffic; resume before the clerk calls")
+	for bad in [0,-1,1.5,2147483648,"2",null]:
+		resumed.world.fuel.road.witnesses=[bad]
+		check(not reader.valid(reader.data),"invalid witness still refused: "+str(bad))
+	resumed.world.fuel.road.erase("witnesses")
+	check(reader.valid(reader.data),"older road records can omit the observer list")
