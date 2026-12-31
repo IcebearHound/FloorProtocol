@@ -1348,20 +1348,7 @@ func begin(resume: bool=false):
 		# shadow atlas. Other backends already finished offscreen.
 		if game.campaign.map_kind=="home" and game.campaign.home_lighting.entry_pending:
 			if not await game.campaign.home_lighting.warmup(self,ticket): return
-		var props_frame=Engine.get_process_frames()
-		var props_start=Time.get_ticks_usec()
 		if not await finish_sensors(ticket): return
-		# A source entry without thermal pages can fit every field prop
-		# synchronously. Submit the restored equipment view and inset panels
-		# under the curtain before enabling the full-size street and shadows.
-		# An incremental sensor pass already provided that frame.
-		if (ticket==generation and not resume and game.practice and background_paused
-				and startup_package_path.is_empty() and game.campaign.map_kind=="home"
-				and props_frame==Engine.get_process_frames() and Time.get_ticks_usec()-props_start>=FRAME_BUDGET_US
-				and background_pipelines() and not Cache.recording and RenderingServer.render_loop_enabled
-				and get_window().mode!=Window.MODE_MINIMIZED and not game.quitting):
-			await get_tree().process_frame
-			if ticket!=generation or game.quitting: return
 		if ticket==generation: await first_sight(ticket)
 		if ticket==generation: finish(game.phase=="playing")
 		return

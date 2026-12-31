@@ -60,10 +60,18 @@ func install(car: Node3D,titles: Array):
 		if old is VisualInstance3D or str(old.name)=="ControlPanel" or str(old.name).begins_with("FloorButton"): old.hide()
 	panel(controls,titles,zinc)
 	nameplate()
+	# Configure before assigning to a MeshInstance: binding the default
+	# primitive and then changing each dimension rebuilds each surface.
+	# Only the metalwork is shared; each landing owns its lamp and digits.
+	var pad=BoxMesh.new()
+	pad.size=Vector3(.145,.303,.074)
+	var bezel=TorusMesh.new()
+	bezel.rings=32; bezel.ring_segments=6
+	bezel.outer_radius=.050; bezel.inner_radius=.044
 	var rig=car.get_parent()
 	for i in titles.size():
 		var landing=rig.get_node("Landing"+str(i))
-		exterior(landing,zinc)
+		exterior(landing,zinc,pad,bezel)
 		for path in ["LeftLeaf/Model","RightLeaf/Model"]:
 			var door=landing.get_node_or_null(path)
 			if door: door.material_override=zinc
@@ -119,9 +127,10 @@ func panel(base: Node3D,titles: Array,zinc: Material):
 	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	mat.alpha_scissor_threshold=.50
 	mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	var backing=BoxMesh.new()
+	backing.size=Vector3(.393,.637,.067)
 	var back=MeshInstance3D.new()
-	back.mesh=BoxMesh.new()
-	back.mesh.size=Vector3(.393,.637,.067)
+	back.mesh=backing
 	back.material_override=zinc
 	back.position=Vector3(0,-.046,.024)
 	base.add_child(back)
@@ -163,14 +172,23 @@ func nameplate():
 		label.visibility_range_end=9.
 		add_child(label)
 
-func exterior(landing: Node3D,zinc: Material):
+static func floor_indicator(at: Vector3,pixel: float,reach: float) -> Label3D:
+	var led=Label3D.new()
+	led.double_sided=false
+	led.font=Ink.INDEX
+	led.font_size=60; led.pixel_size=pixel; led.outline_size=0
+	led.alpha_cut=Label3D.ALPHA_CUT_OPAQUE_PREPASS
+	led.position=at
+	led.visibility_range_end=reach
+	return led
+
+func exterior(landing: Node3D,zinc: Material,pad: BoxMesh,bezel: TorusMesh):
 	for path in ["CallPlate","CallButton","CallPanel"]:
 		var original=landing.get_node_or_null(path)
 		if original: original.hide()
 	var trim=MeshInstance3D.new()
 	trim.name="CallPad"
-	trim.mesh=BoxMesh.new()
-	trim.mesh.size=Vector3(.145,.303,.074)
+	trim.mesh=pad
 	trim.position=Vector3(1.5,1.238,.352)
 	trim.material_override=zinc
 	landing.add_child(trim)
@@ -182,18 +200,10 @@ func exterior(landing: Node3D,zinc: Material):
 	plate(trim,Vector3(0,-.031,.039),Vector2(.143,.145),cap)
 	var visor=surface(null,Color("121310"))
 	plate(trim,Vector3(0,.092,.04),Vector2(.119,.051),visor)
-	var led=Label3D.new()
-	led.double_sided=false
-	led.font=Ink.INDEX
-	led.font_size=60; led.pixel_size=.00063; led.outline_size=0
-	led.alpha_cut=Label3D.ALPHA_CUT_OPAQUE_PREPASS
-	led.position=Vector3(0,.092,.044)
-	led.visibility_range_end=10.
+	var led=floor_indicator(Vector3(0,.092,.044),.00063,10.)
 	trim.add_child(led)
 	var lamp=MeshInstance3D.new()
-	lamp.mesh=TorusMesh.new()
-	lamp.mesh.rings=32; lamp.mesh.ring_segments=6
-	lamp.mesh.outer_radius=.050; lamp.mesh.inner_radius=.044
+	lamp.mesh=bezel
 	lamp.rotation.x=PI*.5
 	lamp.position=Vector3(.001,-.031,.044)
 	var ring=StandardMaterial3D.new()
@@ -204,10 +214,7 @@ func exterior(landing: Node3D,zinc: Material):
 	trim.add_child(lamp)
 	# The tiny pad can be read beside the door. The second display
 	# faces down the hall so the car is visible before one reaches it.
-	var header=led.duplicate()
-	header.position=Vector3(0,2.424,.306)
-	header.pixel_size=.00124
-	header.visibility_range_end=16.
+	var header=floor_indicator(Vector3(0,2.424,.306),.00124,16.)
 	landing.add_child(header)
 	plates.append([led,ring,header])
 
