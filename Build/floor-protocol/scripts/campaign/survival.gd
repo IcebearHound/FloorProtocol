@@ -57,6 +57,7 @@ func input(event: InputEvent) -> bool:
 
 func wants_attack(p) -> bool:
 	if c.active or c.paused or c.failure or p.hidden or p.downed or p.revive_target or c.vitals.target(p)!=null: return false
+	if not c.game.monsters.on_patrol_floor(p): return false
 	# A close threat can mask a lever or a door. The host still checks
 	# range, sight line, cooldown and damage on receipt of the request.
 	for m in c.game.state.get("monsters",[]):
@@ -68,6 +69,7 @@ func clock() -> float: return float(c.model.data.get("total_time",0)) if c.activ
 func usable(p) -> bool:
 	return not p.restrained() and not p.downed and p.revive_target==0 and not p.captured and not p.hidden and not p.lift_riding and p.death_until<=clock() and not p.monitor and not p.inventory.bag_open and not p.inventory.busy(p)
 func reachable(p,at: Vector3,reach: float=2.1) -> bool:
+	if not c.active and not c.game.monsters.on_patrol_floor(p): return false
 	var delta=at-p.position
 	if delta.length()>reach: return false
 	var forward=Vector3.FORWARD.rotated(Vector3.UP,p.yaw if p.local else p.target_yaw)
@@ -143,6 +145,7 @@ func can_counter(p,m: Dictionary) -> bool:
 
 func melee(p) -> bool:
 	if not c.game.authority or c.active or not usable(p) or c.failure or c.paused or c.game.subway.frozen(): return false
+	if not c.game.monsters.on_patrol_floor(p): return false
 	var now=clock()
 	if now<float(cooldowns.get(p.peer_id,-1)): return false
 	cooldowns[p.peer_id]=now+.85
@@ -179,7 +182,7 @@ func dangers(p) -> Array:
 	var result=[]; var reach=Stats.sense(c.public)
 	if reach<=0: return result
 	var candidates=[]
-	if not c.active:
+	if not c.active and c.game.monsters.on_patrol_floor(p):
 		for m in c.game.state.get("monsters",[]):
 			# A borrowed face remains unclassified until it actually attacks.
 			if m.kind=="borrower" and m.mode not in ["windup","attack","kill","stun"]: continue

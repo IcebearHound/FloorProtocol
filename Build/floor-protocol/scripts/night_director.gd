@@ -114,10 +114,10 @@ func choose_target():
 	var chosen=null
 	var best=-INF
 	for p in game.players.values():
-		if p.captured or p.downed or p.hidden or p.death_until>game.state.elapsed or p.safe_until>game.state.elapsed: continue
+		if not game.monsters.eligible(p): continue
 		var separation=12.0
 		for ally in game.players.values():
-			if ally==p or ally.captured or ally.hidden: continue
+			if ally==p or ally.captured or ally.hidden or not game.monsters.on_patrol_floor(ally): continue
 			separation=minf(separation,p.position.distance_to(ally.position))
 		var score=separation+p.exposure*.07+(5 if game.state.case_carrier==p.peer_id else 0)
 		if score>best:
@@ -260,7 +260,7 @@ func tick_mimic(delta: float):
 		var offset=target.position-s.mimic
 		s.mimic_yaw=atan2(offset.x,offset.z)
 	for p in game.players.values():
-		if not p.hidden and not p.captured and p.position.distance_to(s.mimic)<3.8 and game.monitoring.mimic_cloaked():
+		if not p.hidden and not p.captured and p.position.distance_to(s.mimic)<3.8 and game.monitoring.mimic_cloaked() and game.monsters.on_patrol_floor(p):
 			s["mimic_reveal_until"]=s.elapsed+6
 			s["mimic_attack_after"]=s.elapsed+game.monsters.Timeline.MIMIC_REVEAL_GRACE
 			game.broadcast_sound("record",s.mimic)
@@ -290,7 +290,8 @@ func tick_mimic(delta: float):
 
 func repel(p) -> bool:
 	var s=game.state
-	if not s.mimic_active or p.position.distance_to(s.mimic)>7 or not game.clear_line(p.position+Vector3(0,1.4,0),s.mimic+Vector3(0,1.4,0)): return false
+	if not s.mimic_active or not game.monsters.on_patrol_floor(p): return false
+	if p.position.distance_to(s.mimic)>7 or not game.clear_line(p.position+Vector3(0,1.4,0),s.mimic+Vector3(0,1.4,0)): return false
 	s.mimic_active=false
 	s.mimic_repel_until=s.elapsed+12
 	s.mimic_repels+=1

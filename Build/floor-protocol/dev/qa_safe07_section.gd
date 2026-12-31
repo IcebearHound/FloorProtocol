@@ -134,6 +134,7 @@ func observer_projection():
 	q.check(relay.target_id==975 and relay.camera.current and not p.hearing.is_current() and relay.camera.fov==g.VIEW_MAX,"remote camera takes sight and sound together")
 	q.check(d.spans.eye==relay.camera and p.camera.environment==env,"remote fog stays off the unattended player's camera")
 	q.check(relay.camera.cull_mask==Passage.view(id) and relay.lamp.light_cull_mask==Passage.view(id) and d.spans.view==id and d.refund.room.visible and d.refund.rails[0].visible,"04 relay sees only the target's extended room")
+	overlapping_contact(ally)
 	var near_bay=d.spans.pieces.get(centre)
 	var distant=d.spans.pieces.get(centre+Vector2i(0,6))
 	q.check(near_bay and near_bay.visible and near_bay.get_child(0).get_node("Structure").collision_layer==Passage.mask(id) and distant and distant.visible and distant.get_child(0).get_node("Structure").collision_layer==0,"host keeps real support; the optical horizon adds none")
@@ -165,6 +166,38 @@ func observer_projection():
 	ally.free(); s.imprints={}
 	d.spans.sync(g); d.refund.display(g)
 	g.walking_fov=fov
+
+func overlapping_contact(ally):
+	# The downed host is watching the only helper in a repeated bay. Move
+	# the two bodies to the same plan coordinates on different walk layers.
+	var home=p.position
+	var prior=ally.position
+	var mimic=s.mimic
+	ally.position=Refund.place(1)+Vector3.BACK*3.975
+	ally.target_yaw=PI*.5
+	p.position=ally.position+Vector3.LEFT*.74
+	d.spans.sync(g)
+	var guard={"kind":"borrower","mode":"windup","target":ally.peer_id,"pos":p.position}
+	s.monsters=[guard]; s.mimic=p.position; s.mimic_active=true
+	var combat=g.campaign.survival
+	var aid=g.campaign.vitals
+	q.check(Passage.viewer(g)==ally and not aid.can_reach(ally,p),"the spectator feed cannot put the patient on the helper's walk")
+	q.check(g.director.choose_target()==null and g.monsters.select_target(guard)==null,"no public hunt locks onto a repeated room")
+	q.check(not combat.wants_attack(ally) and not combat.melee(ally) and guard.mode=="windup","no counter through the overlapping archive")
+	q.check(not g.director.repel(ally) and s.mimic_active,"no cross-walk gaze dismissal")
+	ally.detector=true
+	g.expedition.action(ally,"scan","")
+	q.check(ally.emf_until>0 and ally.emf_signal==0 and s.mimic_active and guard.mode=="windup","the detector only samples the physical walk")
+	Passage.enter(s,p,Passage.RETURN)
+	d.spans.sync(g)
+	q.check(aid.can_reach(ally,p),"the same repeated bay permits rescue")
+	s.imprints.walks.clear()
+	d.spans.sync(g)
+	q.check(aid.can_reach(ally,p) and g.director.can_pursue(ally) and g.monsters.select_target(guard)==ally and combat.counter_target(ally,guard),"ordinary contact resumes at the same public coordinates")
+	ally.position=prior; ally.target_yaw=0.; p.position=home
+	s.monsters=[]; s.mimic=mimic; s.mimic_active=false
+	Passage.enter(s,ally,Passage.RETURN)
+	d.spans.sync(g)
 
 func correspondence():
 	var relay=g.world.imprint.copies

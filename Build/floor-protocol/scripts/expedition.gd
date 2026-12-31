@@ -180,6 +180,9 @@ func action(p,action_name: String,key: String) -> bool:
 		p.inventory.begin(p,"scan")
 		p.battery-=5
 		p.emf_until=6
+		if not game.monsters.on_patrol_floor(p):
+			p.emf_signal=0
+			return true
 		var distance=game.monsters.nearest_distance(p.position)
 		if s.mimic_active: distance=minf(distance,p.position.distance_to(s.mimic))
 		p.emf_signal=3 if distance<4 else 2 if distance<9 else 1 if distance<15 else 0

@@ -3,6 +3,7 @@ extends RefCounted
 ## persist it, while normal player snapshots replicate it to the team.
 const EastSignal=preload("res://scripts/campaign/east_signal.gd")
 const Life=preload("res://scripts/campaign/lifeline.gd")
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 var line=Life.new()
 const REVIVE_TIME=3.0
 const ECHO_TIME=6.0
@@ -224,7 +225,13 @@ func can_reach(p,patient) -> bool:
 	if p.position.distance_to(patient.position)>2.3: return false
 	var direction=patient.position-p.position; direction.y=0
 	if direction.length()>.15 and Vector3.FORWARD.rotated(Vector3.UP,p.yaw if p.local else p.target_yaw).dot(direction.normalized())<.6: return false
-	return c.game.clear_line(p.position+Vector3.UP*.75,patient.position+Vector3.UP*.35)
+	var eye=p.position+Vector3.UP*.75
+	var body=patient.position+Vector3.UP*.35
+	if not c.active:
+		var lane=Passage.lane(c.game.state,p)
+		if lane!=Passage.lane(c.game.state,patient): return false
+		if lane>=0: return c.game.clear_line(eye,body,Passage.mask(lane))
+	return c.game.clear_line(eye,body)
 func target(p):
 	if not is_instance_valid(c) or not is_instance_valid(p): return null
 	var nearest=null; var distance=INF

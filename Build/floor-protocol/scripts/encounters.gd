@@ -1,5 +1,6 @@
 extends Node
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 
 const Timeline=preload("res://scripts/execution_timeline.gd")
 var game: Node
@@ -100,8 +101,13 @@ func borrow_face(m,victim):
 		m.key=pool[game.rng.randi_range(0,pool.size()-1)].key; m.copied_peer=0
 	m.disguise_target=victim.peer_id
 
+# The repeating walks overlap the patrol grid in world space, not in
+# play. A body there cannot strike or be struck across the two sections.
+func on_patrol_floor(p) -> bool:
+	return Passage.lane(game.state,p)<0 and not Levels.private_floor(p.position)
+
 func eligible(p) -> bool:
-	if game.director.Car.aboard(game.state,p) or Levels.private_floor(p.position): return false
+	if game.director.Car.aboard(game.state,p) or not on_patrol_floor(p): return false
 	return not p.downed and not p.captured and not p.hidden and p.death_until<=game.state.elapsed and p.safe_until<=game.state.elapsed
 
 func visible_to(m,p) -> bool:
@@ -236,7 +242,7 @@ func tick(delta: float):
 	for slot in range(s.monsters.size()):
 		var m=s.monsters[slot]
 		for p in game.players.values():
-			if game.director.observing(p,m.pos): m.seen=s.elapsed
+			if on_patrol_floor(p) and game.director.observing(p,m.pos): m.seen=s.elapsed
 		var locker_id="monster_"+str(m.serial)
 		if forced_still:
 			game.lockers.review(locker_id,m.pos,delta,true)
