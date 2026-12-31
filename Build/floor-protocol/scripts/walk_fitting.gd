@@ -195,7 +195,9 @@ func fit(view,reach,palm,part: Node3D,age: float):
 		# of a swinging door. A distant accepted E is not arm extension.
 		if not posed and (distance>.76 or -next.origin.z<.15 or -next.origin.z>1.78):
 			reach.finish(); return
-		if not reach.stroke and age>.103 and (facing<.22 or distance>.66 or -next.origin.z<.32):
+		# A closing mirror is coming IN from edge-on. Its pads should
+		# load as the front turns into view, not release at first touch.
+		if not reach.stroke and age>.103 and ((facing<.22 and not reach.closing_storage) or distance>.66 or -next.origin.z<.32):
 			release_at=minf(release_at,age)
 		# No frozen intermediate pose: follow the actual new transform
 		# until the pads open. Never show a closed fist at the old point.

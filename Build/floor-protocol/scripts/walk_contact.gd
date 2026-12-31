@@ -11,6 +11,7 @@ var stance=Vector3.ZERO
 var slot=""
 var left=false
 var stroke=false
+var closing_storage=false
 var part: Node3D
 var center=Vector3.ZERO
 var loose_id=""
@@ -28,7 +29,10 @@ func finish():
 		if retired: loose.queue_free()
 		elif loose.is_inside_tree(): loose.global_position=loose.get_meta("landing")+rest
 	loose=null; part=null; loose_id=""; retired=false
-	age=-1.; heard=false; stroke=false
+	age=-1.; heard=false; stroke=false; closing_storage=false
+
+func left_on_fitting() -> bool:
+	return age>=0. and left and not fitting.clip.is_empty() and is_instance_valid(part)
 
 func available(p) -> bool:
 	if not p.local or p.dev_third_person or p.hidden or p.captured or p.downed or p.traversing or p.monitor or p.revive_target!=0: return false
@@ -176,6 +180,7 @@ func section(p,entry: Dictionary):
 		press(p,anchor,box,edge)
 
 func cabinet(p,rig):
+	var closing=rig.opening>0. and preload("res://scripts/campaign/cabinet_policy.gd").storage(rig.key)
 	var nearest=INF
 	var anchor: Node3D
 	var seat=Vector3.ZERO
@@ -189,7 +194,9 @@ func cabinet(p,rig):
 		var knob=hinge.has_node("Louvres")
 		var rail=rig.has_node("Joinery") and hinge.has_node("Panel")
 		var exposed=hinge.to_local(p.camera.global_position)-panel.position
-		var reverse=exposed.z<0.
+		# An open mirror starts past 90 degrees. Push the outside face,
+		# not the inside that happens to be facing the eye on frame zero.
+		var reverse=not closing and exposed.z<0.
 		var edge=leaf.width*.5-(.044 if knob else .07)
 		var depth=.0175 if knob else panel.shape.size.z*.5
 		var spot=panel.position+Vector3(-leaf.side*edge,-.159 if knob else 0.,-depth if reverse else depth)
@@ -223,7 +230,11 @@ func cabinet(p,rig):
 		nearest=d; anchor=front; seat=front.to_local(rig.to_global(point))
 		frame=front.global_basis.orthonormalized().inverse()*rig.global_basis.orthonormalized()
 		grip=Fitting.PULL if fitted else Fitting.PANEL
-	if anchor: engage(p,anchor,seat,frame,grip)
+	if not anchor: return
+	engage(p,anchor,seat,frame,grip)
+	if age>=0. and closing:
+		closing_storage=true
+		fitting.release_at=.255
 
 func stock(p,receipt: Dictionary):
 	if int(receipt.epoch)!=p.game.campaign.session_clock_epoch: return

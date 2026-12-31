@@ -195,7 +195,7 @@ func build_patient_arm(p) -> bool:
 		meshes.append({"copy":copy,"source":weakref(source)})
 	return not meshes.is_empty()
 
-func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node3D=null,reach: Vector3=Vector3.ZERO,supporting: bool=false,lens: Node3D=null) -> Transform3D:
+func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node3D=null,reach: Vector3=Vector3.ZERO,supporting: bool=false,lens: Node3D=null,tuck: float=0.) -> Transform3D:
 	var palm_up:=supporting or bottle!=null
 	var eye: Transform3D=lens.global_transform if lens else p.camera.global_transform
 	view_solver.actor=lens if lens else p.camera
@@ -210,20 +210,23 @@ func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node
 	var shoulder: Vector3=view_solver.world_pose(arm).origin
 	var raised:=.035 if progress>0.0 and not treated else 0.0
 	var low:=.034 if resting else 0.0
-	var shoulder_at=Vector3(.355,-.24,-.17)
+	var shoulder_at=Vector3(.355,-.24,-.17)+Vector3(.041,-.074,.026)*tuck
 	if reach!=Vector3.ZERO:
 		# Keep the cut at the shoulder outside the lens, even at full reach.
 		shoulder_at=Vector3(.401,-.244,-.121)+reach*.19
 	var anchor: Vector3=eye*shoulder_at
 	view_rig.global_position+=anchor-shoulder
-	var wrist: Vector3=eye*(Vector3(.215,-.160+raised-low-(.045 if bottle else 0.0),-.52)+reach)
+	# Bring the injured wrist down and in towards the body before the
+	# working left hand lands. Keep the skin, sleeve and wrap on this IK.
+	var protect=Vector3(.082,-.31,.19)*tuck
+	var wrist: Vector3=eye*(Vector3(.215,-.160+raised-low-(.045 if bottle else 0.0),-.52)+reach+protect)
 	view_solver.solve("right",wrist)
 	var elbow_at: Vector3=view_solver.world_pose(elbow).origin
 	var wrist_at: Vector3=view_solver.world_pose(hand).origin
 	var axis: Vector3=(wrist_at-elbow_at).normalized()
 	var y: Vector3=(axis+eye.basis*Vector3(-.62,.19,0)).normalized()
 	var top: Vector3=(eye.origin-wrist_at).normalized()
-	var x: Vector3=(Basis(y,HAND_ROLL)*(top-y*top.dot(y))).normalized()
+	var x: Vector3=(Basis(y,HAND_ROLL+.28*tuck)*(top-y*top.dot(y))).normalized()
 	# Imported palm frame x points inward. In this pose the back of the
 	# original hand is toward the eyes, the thumb is on the medial side.
 	var hand_frame:=Basis(-x,y,(-x).cross(y)).orthonormalized()
@@ -529,6 +532,7 @@ func visuals():
 	detach_contact()
 	var pose: Transform3D
 	var resting:=false
+	var left_busy:=false
 	var bottle: Node3D
 	if not local_layers: first_person_layers(true)
 	# Use the same sleeve, wrist and wound at the hatch and at the bedside.
@@ -541,17 +545,26 @@ func visuals():
 		if w.c.panel.visible or p.inventory.bag_open or p.monitor: release_bottle(); return
 		var phone=w.c.handbook.phone.camera_app
 		if is_instance_valid(phone) and phone.live: release_bottle(); return
-		# These unchanged props occupy the lower-right grip. Lower the
-		# protected arm out of that slot, rather than rendering a second
-		# presentation through the phone body or flashlight barrel.
-		if treated and p.arm_motion.overlay.visible:
+		var action=p.arm_motion.contact
+		left_busy=action.left_on_fitting()
+		# A visible right-hand prop owns that wrist even before treatment.
+		# The care bottle below is supported by this arm itself.
+		if p.arm_motion.overlay.visible:
 			var item=p.held_item.current
-			var model=p.held_light if item=="flashlight" else p.arm_motion.item_models.get(item)
-			if item in ["phone","flashlight","powerbank"] and is_instance_valid(model) and model.is_visible_in_tree(): release_bottle(); return
+			var model=p.held_light if item=="flashlight" else p.held_detector if item=="detector" else p.arm_motion.item_models.get(item)
+			if is_instance_valid(model) and model.is_visible_in_tree(): release_bottle(); return
 		resting=f.get("world",{}).get("medical_care",{}).get("rotation",{}).get("active",false)
 		bottle=held_bottle(f,p) if treated else null
 		if not bottle: release_bottle()
-		pose=patient_arm_pose(p,progress,treated,resting,bottle)
+		var tuck:=0.
+		if not bottle and not resting and (treated or progress<=0.):
+			# Carry the arm low when walking. Keep it steady for dressing.
+			tuck=(.22 if treated else .12)+.14*smoothstep(.1,2.,p.velocity.length())
+			if p.game.head_bob: tuck+=.014*sin(w.c.public.total_time*2.2)
+		if left_busy and not bottle:
+			var withdraw=smoothstep(0.,.09,action.age)*(1.-smoothstep(.27,action.LIFE,action.age))
+			tuck=lerpf(tuck,1.,withdraw)
+		pose=patient_arm_pose(p,progress,treated,resting,bottle,Vector3.ZERO,false,null,tuck)
 		var pressing=clampf(press_amount,0.,1.) if not treated else 0.
 		view_light.light_energy=.17 if bottle else lerpf(.33,.47,pressing)
 		view_light.global_position=p.camera.to_global(Vector3(.04,-.18,-.29).lerp(Vector3(.04,.05,-.20),pressing))
@@ -579,7 +592,7 @@ func visuals():
 	if bedside:
 		var mode="water" if bottle else "rest" if resting else "treat" if progress>0 and not treated else "guard"
 		local_dressing(pose,mode,progress,treated)
-		if not treated and p.inventory.equipped=="none" and pad_profiles.has(mode):
+		if not left_busy and not treated and p.inventory.equipped=="none" and pad_profiles.has(mode):
 			press_cloth(p,pose,progress,f.get("holds",{}).get("dress",{}),pad_profiles[mode].seam)
 		else: press_amount=0.
 		return

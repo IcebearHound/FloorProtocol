@@ -15,6 +15,7 @@ var tint: Color
 var intensity: float
 var indirect: float
 var reflected=0.
+var bedside_fill=false
 
 func setup(main: DirectionalLight3D,edge: DirectionalLight3D,settings: Environment):
 	fill=main; rim=edge; ambient=settings
@@ -94,10 +95,25 @@ func update(player,chapter,delta: float,shown: bool) -> bool:
 	if not shown:
 		remaining=-1.
 		return true
+	# The protected arm is lit in the room, but the left palm is in a
+	# separate viewport. Bring that same near light into the existing pair
+	# of lamps only for this patient's reach, including the first frame.
+	var lamp: OmniLight3D
+	if player.arm_motion.contact.left_on_fitting():
+		var f=chapter.public.get("five_day",{})
+		if f.get("event","")=="D5-07" and int(f.get("injury",{}).get("actor",0))==player.peer_id:
+			lamp=chapter.five_day.wound_visuals.view_light
+	if bedside_fill!=is_instance_valid(lamp):
+		bedside_fill=is_instance_valid(lamp)
+		remaining=-1.
 	var blend=1.-exp(-delta*12.) if active and remaining>=0. else 1.
 	remaining-=delta
 	if remaining<=0.:
 		sample(player,chapter)
+		if bedside_fill:
+			var energy=clampf(lamp.light_energy,.30,.47)
+			receive(player.camera.global_basis*Vector3(.23,.26,.94).normalized(),lamp.light_color,energy*1.65)
+			indirect=maxf(indirect,.26)
 		remaining=.10
 	if not active: rim.rotation_degrees=Vector3(-26,-143,0)
 	active=true

@@ -240,6 +240,11 @@ func hand(p) -> Vector3:
 func show_in_hand(p,model: Node3D,item: String):
 	if not is_instance_valid(p.equipment) or not is_instance_valid(p.equipment.rig): return
 	if p.get_viewport().get_camera_3d()!=p.camera or care.c.panel.visible or p.monitor: return
+	# The fitting owns the same left palm until it lets go. Only stow the
+	# local presentation; the case and its contents stay with the carrier.
+	if p.arm_motion.contact.left_on_fitting():
+		model.hide()
+		return
 	if not is_instance_valid(support_arm) or support_arm.original!=p.equipment.rig:
 		if is_instance_valid(support_arm): support_arm.queue_free()
 		support_arm=preload("res://scripts/campaign/care_hand.gd").new()
