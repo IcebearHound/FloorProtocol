@@ -399,6 +399,14 @@ func golden_path(branch: String,count: int):
 	if m.data.stage!="intake": return
 	check(Rules.Visit.result(m.data.five_day)==(Rules.Visit.HOME if branch=="safe" else Rules.Visit.ECHO),"the household keeps the line it actually chose")
 	check(m.data.five_day.messages.filter(func(msg):return msg.get("message_id","")=="D4-02/sill" and msg.text==Rules.Visit.follow_up(m.data.five_day)).size()==1,"one personal follow-up the next day")
+	var notes=m.data.evidence
+	var codes=m.data.five_day.codes
+	var drawing=str(notes.get("five_blueprint",{}).get("text",""))
+	check(codes.section in drawing and "\n左　地铁分隔闸" in drawing and "\n右　市政隔离栅" in drawing,"drawing keeps the run's section and separates the two routes after save/load")
+	var baseline=str(notes.get("five_tv_baseline",{}).get("text",""))
+	check("00:30" in baseline and codes.frequency in baseline and "SAFE-07" in baseline and "06:00" not in baseline,"the first broadcast cannot reveal the correction")
+	var wire=str(notes.get("five_wire_notice",{}).get("text",""))
+	check(wire.begins_with(Rules.Film.wire_time(codes)) and "免检" in wire and "关闭其他通信设备" in wire,"wire retains the time and both claims for comparison")
 	check(m.data.five_day.injury.treated,"actual pin operator receives a treated injury")
 	check(m.data.five_day.items.medical_record,"medical record survives train arrival")
 	check(m.data.five_day.items.parcel_stored,"aunt parcel remains in House")

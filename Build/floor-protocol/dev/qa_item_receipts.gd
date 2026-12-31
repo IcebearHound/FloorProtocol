@@ -184,6 +184,15 @@ func run():
 	var linen=Intro.description("cloth",c.public)
 	check("绿箱" in linen and "按 E 拿出" in linen and "再按 E 放进去" in linen and "关好前门" in linen,"the clean cloth has a real handoff, not a generic storage suggestion")
 	check(Intro.description("parcel",{}).contains("签收"),"non-story description remains separate from current story")
+	for item in ["repair_stock","spiderbot","portable_power","fixed_alarm","hatch_brace","cloth","camera"]:
+		var steps=Intro.description(item,c.public).split("\n")
+		check(steps.size()>=3 and not steps.has(""),"distinct actions in the optional notes: "+item)
+	var papers={"five_day":{"codes":{"section":"M-36"},"items":{}}}
+	for item in ["blueprint","plate_rubbing"]:
+		check("M-36" not in Intro.description(item,papers),"no unearned section before collecting "+item)
+		papers.five_day.items[item]=true
+		check(Intro.description(item,papers).begins_with("维护段 M-36\n"),"player can compare the two real section numbers: "+item)
+	check("右键" in Intro.description("blueprint",papers) and "维护入口" in Intro.description("plate_rubbing",papers),"inspect the drawing and use the rubbing at the entrance")
 	var tools=[{"key":"repair_pliers","count":1},{"key":"flashlight","count":1},{"key":"camera","count":1},{"key":"camera","count":1}]
 	intro.pending=tools.duplicate(true)
 	intro.tick()

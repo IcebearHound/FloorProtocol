@@ -1255,12 +1255,12 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D2-03/rollcall":
 			if who.station=="fuel_owner":
 				f.world.fuel["claim_at"]=float(model.data.total_time)
-				evidence(model,"crew_return","加油站 · 司机的取车联",Forecourt.PLATE+"，左前胎扎钉，13:40 拆下外送。司机说下午一点喊过一回，后来一直在喝茶。墙上的钟已经两点了。")
+				evidence(model,"crew_return","加油站 · 司机的取车联",Forecourt.PLATE+" · 左前胎扎钉\n13:40　拆下外送。\n司机说他一点喊过一回，之后一直在喝茶。\n我抬头看了眼钟。两点了。")
 				publish_story_sms(model,"D2-03/crew_return","社区值守","值班员来关闸，你在窗口等就行。\n闸一关，他就把电源递给你。")
 			else:
 				var cards=who.station=="fuel_clock"
 				var proof="17 号和 24 号工卡都盖了签退章。" if cards else "补胎铺内线 "+Forecourt.crew(f)+"，回执上有两个人的工号。"
-				evidence(model,"crew_return","加油站 · 01 岛工卡" if cards else "加油站 · 02 岛回执",proof+"13:40，两位师傅已带着黄车的前胎离站。")
+				evidence(model,"crew_return","加油站 · 01 岛工卡" if cards else "加油站 · 02 岛回执",proof+"\n13:40　两位师傅带着黄车的前胎离站。")
 				publish_story_sms(model,"D2-03/crew_return","社区值守","两位师傅都在补胎铺。\n司机说，他一点钟喊过那句话。\n麻烦你从外面拉上三号闸，别让人钻进去。")
 		"D2-03/power": items.portable_power=true; items.tester=true; items.strap=true; items.wedge=true
 		"D2-03/charge": f.branches.backup_charged=true
@@ -1276,7 +1276,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 			var cloth="后勤说看见蓝布边了，谢谢。" if task_id=="close" else "帆布你留着，不碍事。"
 			publish_story_sms(model,"D3-01/transfer","林护士",cloth+"\n医院门口那车东西，麻烦你推到大厅右边的收货处。\n有位大叔坐着轮椅，手里攥着张老照片。\n见了叫他一声老钱，别让他一个人等。")
 		"D3-02/label":
-			evidence(model,"find_guilan","收货处 · 签收牌边的便条","H03-17，签收。边上是林护士的笔迹：06 床，找桂兰。轮椅上的人手里捏着一张照片。")
+			evidence(model,"find_guilan","收货处 · 签收牌边的便条","H03-17　已签收\n林护士在边上写了几个字：「06 床，找桂兰。」\n轮椅上的人还捏着那张照片。")
 		"D3-02/extension":
 			publish_story_sms(model,"D3-02/window","林护士","老钱听完信，想起一张照片。\n桂兰来建档那天，特意留给他的。\n去二楼 204 窗口瞧瞧，照片底下还压着张纸。")
 		"D3-02/visit_note":
@@ -1308,8 +1308,8 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D3-06/shutter": f.doors.shutter.damage="none"
 		"D3-06/glass": f.doors.back.damage="temporary_board"
 		"D3-06/bolt": f.doors.inner.damage="none"
-		"D4-01/callback": evidence(model,"group_callback","社区回拨录音","刚听见「我是社区」，听筒里就只剩下电流声。没听清他们的答复。")
-		"D4-01/camera": evidence(model,"group_camera","门前摄像头录像","三个人还在路上，脖子就同时拉长，手垂到了地上。走到门前时，他们又变回了常人的模样。")
+		"D4-01/callback": evidence(model,"group_callback","社区回拨录音","「我是社区……」\n听筒里只剩电流声。没听清答复。")
+		"D4-01/camera": evidence(model,"group_camera","门前摄像头录像","路上，三个人的脖子同时拉长，手垂到了地上。\n走到我家门前，三个人又都好好的。")
 		"D4-02/route":
 			Run.refresh(model.data,who.get("online",[1]).size())
 			if not Visit.result(f).is_empty(): publish_story_sms(model,"D4-02/sill","林护士",Visit.follow_up(f))
@@ -1326,16 +1326,18 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D4-02/cache","D4-04/cache","D5-04/cache": items.bathroom_stock=true
 		"D4-04/signal": f.branches.bot_destroyed=true; items.spiderbot=false
 		"D4-04/repair": f.branches.safe_repair_complete=true
-		"D5-01/broadcast": evidence(model,"tv_baseline","国家应急广播 · "+f.codes.notice,"预计次日 00:30 在槐荫站接应。出发前另报批次和集合地点。先核验，再确认列车开往 SAFE-07。保持联络，继续收听。正式频道："+f.codes.frequency)
-		"D5-02/folder": items.blueprint=true; evidence(model,"blueprint","车库里的检修图","从卫生间活地板下去，向东走到岔口。「地铁分隔闸」是左边通车站的铁门，「市政隔离栅」是右边通排水道的铁栅栏。锁住一边，另一边照样能进来。路段编号："+f.codes.section)
+		"D5-01/broadcast": evidence(model,"tv_baseline","国家应急广播 · "+f.codes.notice,"预计次日 00:30 在槐荫站接应。\n批次和集合地点，出发前另行通知。\n先核验，再确认列车开往 SAFE-07。\n请保持联络，继续收听 "+f.codes.frequency+" 正式频道。")
+		"D5-02/folder":
+			items.blueprint=true
+			evidence(model,"blueprint","车库里的检修图","路段编号："+f.codes.section+"\n从卫生间活地板下去，向东到岔口。\n左　地铁分隔闸：铁门通车站。\n右　市政隔离栅：铁栅栏通排水道。\n锁住一边，另一边照样能进来。")
 		"D5-02/indicator":
-			evidence(model,"bypass_indicator","卫生间墙上的指示窗","「失电」「未锁」：去车站的铁门卡住了，升不起来。「低压旁路」是备用供电线路。只有车库西墙外的井底能接电。转红轮把门摇到底、锁紧，撤离时才能从屋里开门。")
+			evidence(model,"bypass_indicator","卫生间墙上的指示窗","「失电」「未锁」　去车站的铁门卡住了。\n低压旁路供电点：车库西墙外的井底。\n接电后，转红轮把门摇到底，锁紧。\n这样撤离时才能从屋里把门升起来。")
 			var echo="灯丝亮了两下。地板也在跳。"
 			if f.world.get("backwash","")=="wet": echo="负一层门里的那个人，又在敲了。这回隔的是脚下这层木板。"
 			elif f.world.get("procession",{}).get("claimed",false): echo="我停下，屋里的脚步没停。这回它们都走进了墙里。"
 			elif f.world.get("updraft","")=="taken": echo="那场雨不是往天上落的。水顺着电线，倒灌进了我们家。"
 			elif f.world.get("backwash","")=="dry": echo="我认得这声音。洗衣房里，挂白布的门背后，原来也有东西在敲。"
-			evidence(model,"filament","图纸上没有的线",echo+" 拿手电照住灯泡，它就缩回去，露出一条通向活地板的蓝线。")
+			evidence(model,"filament","图纸上没有的线",echo+"\n手电一照，灯丝就缩了回去。\n一条蓝线通向活地板。")
 		"D5-03/cage": f.cage_claim=int(who.id)
 		"D5-03/crank": f.branches.bypass_restored=true
 		"D5-03/rubbing": items.plate_rubbing=true; evidence(model,"plate","检修井铭牌拓印","路段编号："+f.codes.section)
@@ -1343,8 +1345,8 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D5-04/bar": f.branches.extra_bar=true
 		"D5-05/wire":
 			if float(f.wire_finished_at)<0: f.wire_finished_at=float(f.elapsed)
-			evidence(model,"wire_notice","卫生间扩音器 · 提前通知",Film.wire_time(f.codes)+"，催人去二号站台。「本批人员免检，请直接登车。」还要求关闭其他通信设备。")
-		"D5-05/radio": evidence(model,"radio_standby","独立电池收音机 · "+f.codes.frequency,Film.wire_time(f.codes)+" 的值守记录：撤离尚未启动，请保持联络，继续待命。")
+			evidence(model,"wire_notice","卫生间扩音器 · 提前通知",Film.wire_time(f.codes)+"　去二号站台。\n「本批人员免检，请直接登车。」\n还要求关闭其他通信设备。")
+		"D5-05/radio": evidence(model,"radio_standby","独立电池收音机 · "+f.codes.frequency,Film.wire_time(f.codes)+"　值守记录\n撤离尚未启动，请保持联络，继续待命。")
 		"D5-05/back": f.branches.broadcast_choice="wait"
 		"D5-05/correction":
 			if f.has("correction_delay"): record_refuge_correction(model)
@@ -1352,13 +1354,15 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D5-06/pin": f.injury={"actor":int(who.id),"token":str(who.get("token","")),"time":minute(model.data),"part":"前臂","treated":false}; effects.append("bite:"+str(who.id))
 		"D5-06/latch": f.branches.hatch_fixed=true
 		"D5-07/dress": f.injury.treated=true; items.medical_kit=false
-		"D5-07/record": items.medical_record=true; evidence(model,"injury_record","现场医疗记录卡","受伤时间 %02d:%02d，前臂咬伤，已使用密封用品包扎；交接时接受观察。"%[int(f.injury.time)/60,int(f.injury.time)%60])
+		"D5-07/record":
+			items.medical_record=true
+			evidence(model,"injury_record","现场医疗记录卡","受伤时间 %02d:%02d　前臂咬伤\n已用密封用品包扎。交接时接受观察。"%[int(f.injury.time)/60,int(f.injury.time)%60])
 		"E-01/radio":
 			var trip=f.get("world",{}).get("evacuation",{})
-			var note="06:00，第"+f.codes.batch+"批。识别信息："+f.codes.answer+"。抄件上的维护段："+f.codes.section+"。黄线后先核验，再上开往 SAFE-07 的列车。"
+			var note="06:00　第"+f.codes.batch+"批\n识别语："+f.codes.answer+"\n维护段："+f.codes.section+"\n黄线后先核验，再上开往 SAFE-07 的列车。"
 			if trip.get("sources",{}).has("radio"): note=EvacChecks.content("pipe",trip,f)
 			evidence(model,"dawn_broadcast","电池收音机正式频道",note)
-		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","07 号门。接应车里不该有人、积水或红灯笼。按没有掌印的开门键。")
+		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","07 号门　先看车里。\n不该有人、积水或红灯笼。\n按没有掌印的开门键。")
 		"E-02/train":
 			var answered=f.get("world",{}).get("evacuation",{}).has("knock_at")
 			evidence(model,"train_observed","实际车厢与站台现场","换了另一侧，开门键才亮。那枚掌印还贴在玻璃上。" if answered else "车厢里是空的。按下没有掌印的开门键，灯转绿了。")
@@ -1372,7 +1376,7 @@ static func evidence(model,key: String,source: String,body: String):
 
 static func record_refuge_correction(model):
 	var f=model.data.five_day
-	evidence(model,"correction","电池收音机正式频道 · "+f.codes.update,"原定00:30撤离推迟至今天06:00。车站尚未开放，请不要前往；已离屋者就近避险。")
+	evidence(model,"correction","电池收音机正式频道 · "+f.codes.update,"原定 00:30 撤离，推迟至今天 06:00。\n车站尚未开放，请不要前往。\n已离屋者请就近避险。")
 
 static func tick(model,delta: float,online: Array,pressure_held: int=0):
 	if not active(model.data) or model.data.five_day.failed: return

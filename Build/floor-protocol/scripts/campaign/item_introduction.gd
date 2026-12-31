@@ -4,54 +4,58 @@ const Registry=preload("res://scripts/registry_skin.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Register=preload("res://scripts/campaign/resident_register.gd")
 const DESCRIPTIONS={
-	"drone":"打开手机「载具与设备」，按 F 装货。队友对准飞机按 E 接手任务物品。07 号箱和捐赠帆布也能飞到交接点按 F 送达。底座默认在家门口，收回后可移到车库前。",
-	"drone_cell":"在手机「载具与设备」里点换电，消耗一块备用电池换到满电。飞行中也能换。",
-	"defibrillator":"靠近倒地同伴，按住 E 三秒。用掉一台，同伴恢复一半生命。你没带时可以用对方随身的那台。",
-	"parcel":"核对面单后送到一楼 101，由张阿姨签收。搬运途中按 E 可放下，队友也可在现场接手。",
-	"water_cargo":"三份装饮水箱。搬到厨房工作台入库后，饮水才会进入背包；也可转交社区。",
+	"drone":"手机「载具与设备」里按 F 装货。\n队友对准无人机按 E 接货。\n07 号箱、捐赠帆布也能飞到交接点按 F 送达。\n底座在家门口，收回后可移到车库前。",
+	"drone_cell":"在手机「载具与设备」点换电。\n换一块就满电，飞行中也能换。",
+	"defibrillator":"靠近倒地同伴，按住 E 三秒。\n用掉一台，同伴恢复一半生命。\n你没带时也能用同伴身上那台。",
+	"parcel":"核对面单，送到一楼 101 给张阿姨签收。\n搬运途中按 E 放下，队友可接手。",
+	"water_cargo":"搬到厨房工作台入库，背包里才会有三份饮水。\n整箱也可转交社区。",
 	"dirty_laundry":"202 小陈交来的待洗衣物。带到洗衣店，在洗衣机前按 E 清洗。",
 	"clean_laundry":"衣物已经洗净。带回 202，当面交还小陈并领取报酬。",
-	"radio":"便携电池收音机。带到卫生间洗衣机旁的联络点放置，用于独立频段核验。",
-	"spiderbot":"检修机器狗。到二楼大卫生间充电座部署，检查窗边继电器，开窗放出后遥控到室外检修点；下楼收回并带回底座上传。",
-	"flashlight":"放入快捷格后按数字键拿出，F 开关灯。傍晚楼道断电后可用于照明。",
+	"radio":"放在卫生间洗衣机旁的联络点。\n自带电池，能换个频段核对消息。",
+	"spiderbot":"到二楼大卫生间的充电座部署。\n先查窗边继电器，再开窗放出去。\n遥控到室外检修点，下楼收回。\n带回底座上传报告。",
+	"flashlight":"按快捷格的数字键，或按 B 从背包里拿出。\n按 F 开关灯。",
 	"parts":"维修材料，可用于更换配电箱熔断片或加固家门。",
 	"battery":"可为备用电源、摄像头及检修机器狗补充电力。",
 	"camera":"在摄像头安装座部署，通过手机或家用电脑查看实时画面。"
 }
 const STORY_DESCRIPTIONS={
-	"parts":"卷帘门或内门受损时，拿到手里，对准损坏处修补。",
-	"battery":"在厨房物资台按左键补充备用电源，或对准机器狗按左键换电池。电池用一次就会耗尽。",
-	"fixed_alarm":"自带电池，停电也能响。接好厨房备用电源后，对准楼下标记按 E 拿出警报器，再按住 E 测试 3 秒。夜里能用手机监控远程开启。",
-	"repair_pliers":"每人一把，只能捡回自己的。打开弱电柜，对准周师傅按 E 拿出，拿在手里再按 E 递给他。修好后自动收回。",
-	"parcel":"张阿姨原短信要求：先放你家，别放101门口。拿在手里再搬运；G 放下，队友也可接手。收起后，可按 B 选中包裹重新拿出。",
+	"parts":"卷帘门或内门坏了，把材料拿在手里。\n对准破损处修补。",
+	"battery":"对准机器狗，按左键换电池。\n在厨房物资台按左键，给备用电源补电。\n每次用一节。",
+	"fixed_alarm":"先接好厨房备用电源。\n对准楼下标记按 E 拿出警报器。\n按住 E 测试 3 秒。\n夜里可从手机监控里开。自带电池，停电也能响。",
+	"repair_pliers":"打开弱电柜，对准周师傅按 E 拿出。\n拿在手里，再按 E 递给他。\n每人一把，只能捡自己的。修好后自动收回。",
+	"parcel":"张阿姨：「先放你家，别放101门口。」\n拿在手里搬，按 G 放下，队友可接手。\n收起后，按 B 选中包裹再拿出。",
 	"window_boards":"应急板束。拿在手里，对准破损侧窗按住 E 安装。",
-	"replacement_glass":"先在破损的侧窗清理碎玻璃，再对准窗框按 E 拿出新玻璃，按住 E 换上。",
+	"replacement_glass":"先清理碎玻璃。\n对准窗框按 E 拿出新玻璃。\n按住 E 换上。",
 	"laundry_ticket":"04 号 · 外套放洗衣机，帆布到对面自取。",
-	"dirty_sheet":"对准 04 号洗衣机按 E 拿出外套，再按 E 放进去。",
-	"cloth":"洗衣房领的干净帆布。若答应捐布，等来人退开再开门。对准绿箱按 E 拿出帆布，再按 E 放进去，回屋关好前门。",
+	"dirty_sheet":"对准 04 号洗衣机按 E 拿出外套。\n再按 E 放进去。",
+	"cloth":"要捐布，等来人退开再开门。\n对准绿箱按 E 拿出帆布。\n再按 E 放进去，回屋关好前门。",
 	"returned_coat":"衣领上缝着我的名字。外头干了，两只袖子里还有水。",
-	"wedge":"周师傅捎来的橡胶门楔。后巷拉绳关门时用一枚，只能挡住几秒。",
-	"spiderbot":"对准车库充电座按 E 放下，按 R 遥控。开到底座旁松开方向键，机器狗会自动靠正充电。手机「载具与设备」可查电量、召回和装卸货物。对准机器狗按 E 收起，按左键换电池。睡前留在座上，至少充到 60%。停电时要接备用电源。",
-	"portable_power":"提手下写着「铃一响，就别出脚步声。」对准厨房备餐台的墙插，按 E 拿出电源，再按住 E 充到五格灯全亮。需要供电时接到厨房物资台。",
-	"tester":"测电笔。周师傅已备好后巷配电箱的测试接点；到场先按任务核对断路，再更换封装模块。",
-	"strap":"备用固定带。已收入背包，可按 B 查看或拿出；与帆布、线路模块分别收纳。",
-	"alley_module":"后巷断路检查完成后，对准配电箱按住 E 更换。模块从背包取用，不用先拿在手里。",
-	"repair_stock":"每扇门用一组。看清门框，按 E 开关门。前门关好后按住 R 安装。其余按住左键：后门、卷帘门先打开，车库内门先关好。合严后自动落锁。",
-	"well_bypass":"按铭牌上的 BP 编号选电源模块。对准插座按住 E 装好。看着黄把手旁的小窗，等它显示「到位」，再转红轮锁门。",
-	"well_toolbox":"沿绳索送到井口的工具箱。检修后把它带回一楼卫生间，对准储备箱按 E 存放。清晨撤离时还要带上它。",
-	"evac_toolbox":"从检修井带回的工具箱。按 G 放下，空手时按 E 接手。带伤独自过浅水桥时，蹲下靠近栏杆，按左键扶栏慢行。",
-	"hatch_brace":"拿起横杆，对准卫生间地板盖板按住 E 加固。要用一组维修材料，还得留一组装锁销。也可以不装，直接集合。",
-	"hatch_bar":"拿起横杆的人要对准盖板较低的一边，按住 E 插好锁销。按提示抽回手臂，再扣紧锁扣。",
-	"camera":"对准安装座按 E 拿出摄像头，再按 E 取景。按回车安装，Esc 取消。装好后可用手机或家用电脑查看画面。",
-	"medical_kit":"密封医疗用品。受伤时按护士图示卡处理；可预先存入一楼卫生间的应急储备。",
+	"wedge":"后巷拉绳关门时用一枚。\n老周给的是橡胶楔，只挡得住几秒。",
+	"spiderbot":"对准车库充电座按 E 放下，按 R 遥控。\n开回座旁松开方向键，自动靠正充电。\n睡前停回座上，至少充到 60%。停电接备用电源。\n对准机器狗按 E 收起，按左键换电池。\n手机「载具与设备」可查电量、召回、装卸货。",
+	"portable_power":"充电：对准厨房备餐台的墙插，按 E 拿出。\n按住 E，等五格灯全亮。\n供电：接到厨房物资台。\n提手下写着「铃一响，就别出脚步声。」",
+	"tester":"后巷配电箱里有周师傅留的测试接点。\n先确认断路，再换线路模块。",
+	"strap":"应急包里的备用固定带。\n和帆布、线路模块分开放。按 B 可拿出。",
+	"alley_module":"先完成后巷的断路检查。\n对准配电箱按住 E 更换。\n直接从背包取用，不必先拿出来。",
+	"repair_stock":"每扇门用一组。按 E 开关门，对准门框装配件。\n前门先关好，按住 R 安装。\n其余三扇按住左键安装：\n后门、卷帘门先开，车库内门先关。\n合严后自动落锁。",
+	"well_bypass":"看铭牌的 BP 编号，选同号模块。\n对准插座按住 E 装好。\n看黄把手旁的小窗。显示「到位」再转红轮锁门。",
+	"well_toolbox":"检修完带回一楼卫生间。\n对准储备箱按 E 存放。\n清晨撤离时记得取走。",
+	"evac_toolbox":"按 G 放下，空手按 E 接手。\n独自带伤过浅水桥，蹲下靠近栏杆，按左键扶栏慢行。",
+	"hatch_brace":"黄环横杆可加固卫生间的盖板。\n对准盖板按住 E，消耗一组维修材料。\n储备箱还得留一组装锁销。\n也可以不装，直接集合。",
+	"hatch_bar":"握住红把横杆，对准亮起的销座。\n按住 E 插销。储备箱里要有一组维修材料。",
+	"camera":"对准安装座按 E 拿出摄像头。\n再按 E 取景，按回车安装，Esc 取消。\n手机或家用电脑都能看画面。",
+	"medical_kit":"受伤时，照护士给的图示卡处理。\n可提前存到一楼卫生间的储备箱。",
 	"sealed_file":"槐荫里影像室的旧底片。蜡封完好。\n放到旧屋门外的木桌上，记得回头看看。",
-	"clinic_crate":"密封医疗用品箱。拿在手里，对准医院用品车按 E 放上车；箱子放稳后，再按住 E 握把推送。",
-	"medical_card":"护士随包交付的图示卡。保留原卡，处理伤口时核对步骤并记录伤情。",
+	"clinic_crate":"拿稳箱子，对准医院用品车按 E 放上车。\n箱子放稳后，按住 E 握把推车。",
+	"medical_card":"林护士特意指了指时间那一格。\n受伤时照图处理，记下受伤时间。",
+	"medical_record":"记录了受伤时间和包扎情况。\n到车站医务交接处，把这张卡交给医护人员。",
+	"contaminated_parcel":"家门口有两个垃圾桶，选一个。\n抬起桶盖，把包裹扔进去。\n按 G 放下，队友按 E 接手。",
+	"blueprint":"拿在手里，右键展开图纸。\n看清岔口两边各通到哪里。",
+	"plate_rubbing":"从井底铭牌拓下来的。\n带上原图，核对维护入口的段号。",
 	"dirty_canvas":"对准红筐按 E 放下帆布。",
 	"care_kit":"对准绿灯按 E 放下医疗包。夹在包上的敷料会一起放好。",
 	"care_dressing":"放在医疗包旁，拆开前保持密封。",
 	"care_water":"照料时对准伤者按 E 递水，也可以先放在台面上。",
-	"paper_map":"纸质街区简图已收入记录。手机没电时仍可查看，核对商铺与回家路线。"
+	"paper_map":"手机没电了也能用。\n在背包里点「展开纸质地图」，找商铺和回家的路。"
 }
 const TAKE_OUT=["sealed_file","parcel","dirty_sheet","returned_coat","repair_pliers","window_boards","flashlight","portable_power","repair_stock","camera","alley_module","tester","strap","wedge","cloth","clinic_crate","medical_kit","medical_card","blueprint","plate_rubbing","spiderbot","well_bypass","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water","well_toolbox","evac_toolbox"]
 # First-time handoffs which need an explicit equip choice on arrival. The
@@ -253,7 +257,12 @@ func draw_passive():
 func show_journal():
 	current={"key":"journal","count":1}; build()
 static func description(key: String,view: Dictionary) -> String:
-	if view.has("five_day") and STORY_DESCRIPTIONS.has(key): return STORY_DESCRIPTIONS[key]
+	if view.has("five_day") and STORY_DESCRIPTIONS.has(key):
+		var f: Dictionary=view.five_day
+		if key in ["blueprint","plate_rubbing"] and f.get("items",{}).get(key,false):
+			var section=str(f.get("codes",{}).get("section",""))
+			if not section.is_empty(): return "维护段 "+section+"\n"+STORY_DESCRIPTIONS[key]
+		return STORY_DESCRIPTIONS[key]
 	return DESCRIPTIONS.get(key,"可在背包中查看和使用，也可存入卫生间储备柜。")
 func take_out(key: String):
 	if c.modal_key!="item_intro" or not c.panel.visible: return
