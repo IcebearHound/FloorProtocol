@@ -4,6 +4,7 @@ const FieldInput=preload("res://scripts/field_mouse.gd")
 const Carton=preload("res://scripts/campaign/post_carton.gd")
 const Print=preload("res://scripts/campaign/parcel_print.gd")
 const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
+const Physical=preload("res://scripts/campaign/physical_items.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Market=preload("res://scripts/campaign/phone_market.gd")
 const SHIPPING=2
@@ -64,12 +65,12 @@ static func pending_amount(s: Dictionary,item: String) -> int:
 	return count
 static func order_stock(data: Dictionary,item: String) -> int:
 	var count=total_owned(data,item)+preload("res://scripts/campaign/fleet_load.gd").stock(data,item)
-	if item=="drone":
-		# Deploying or dropping an aircraft does not free a new pad slot.
+	if item in ["drone","powerbank"]:
+		# These devices cannot go in freight, so Fleet.stock skips their drops.
 		var ledger=data.get("physical_items",{})
-		count+=ledger.get("airlift",{}).size()
+		if item=="drone": count+=ledger.get("airlift",{}).size()
 		for drop in ledger.get("ground",{}).values():
-			if drop.item=="drone": count+=1
+			if drop.item==item and drop.get("region","home")=="home": count+=1
 	return count
 static func available(data: Dictionary,item: String,extra: int=1) -> bool:
 	if item not in GOODS: return false
@@ -128,12 +129,13 @@ static func claim(model,row: Dictionary) -> String:
 	if not operating(model.data): return "当前配送与驿站领取已停止。未领取的额外订单含运费退款。"
 	if row.is_empty() or row.status not in ["station","door","express"]: return "没有可以领取的订单；无需重复付款。"
 	var d=model.data; var equipment_credit=0; var granted=row.goods.duplicate()
+	var cp=d.get("checkpoint",{})
+	var opening=Physical.opening_rations(cp,model.wallet_actor)
 	for item in row.goods:
 		if item=="spiderbot" and d.spiderbot.get("owned",false):
 			equipment_credit=unit_price(row,"spiderbot"); granted.erase(item)
-		if item!="spiderbot" and total_owned(d,item)+int(row.goods[item])>12: return "共用库存已满，订单原样保留，腾出空间后再领取。"
-		var cp=d.get("checkpoint",{})
-		if item!="spiderbot" and cp.has("five_day") and total_owned(cp,item)+int(row.goods[item])>12: return "这批物资暂无法全部收妥，请先完成当前行动再来领取；货物继续为你保留。"
+		if item!="spiderbot" and order_stock(d,item)+int(row.goods[item])>12: return "共用库存已满，订单原样保留，腾出空间后再领取。"
+		if item!="spiderbot" and cp.has("five_day") and order_stock(cp,item)+int(opening.get(item,0))+int(row.goods[item])>12: return "这批物资暂无法全部收妥，请先完成当前行动再来领取；货物继续为你保留。"
 	if equipment_credit>0:
 		if not refund(model,row,equipment_credit,"已有设备抵扣 "): return "设备款未能退回，货物保留在原处。"
 		row["equipment_credit"]=equipment_credit
@@ -141,7 +143,7 @@ static func claim(model,row: Dictionary) -> String:
 		if item=="spiderbot": d.spiderbot.owned=true; d.spiderbot.packed=true
 		else: d.supplies[item]=int(d.supplies.get(item,0))+int(granted[item])
 	row.status="claimed"; mirror_checkpoint(model,0,granted)
-	var receipt=describe(granted)+" 已放进共用物资" if not granted.is_empty() else ""
+	var receipt=describe(granted)+(" 已放进共用物资" if model.wallet_actor.is_empty() else " 已放入你的背包") if not granted.is_empty() else ""
 	if equipment_credit>0: receipt+=(" · " if not receipt.is_empty() else "")+"已有机器狗，¥%s 已原路退回"%equipment_credit
 	return receipt
 # A teammate can collect the order. Both duplicate equipment credits and
@@ -193,9 +195,19 @@ static func mirror_checkpoint(model,funds_delta: int=0,goods: Dictionary={}):
 		if not cp.has("wallet_log"): cp.wallet_log=[]
 		cp.wallet_log.append(model.data.wallet_log[-1].duplicate(true))
 		if cp.wallet_log.size()>100: cp.wallet_log.pop_front()
+	# Live pickup reconciles against the signer before saving. Mirror only
+	# these goods to that same resident, not their whole post-checkpoint bag.
+	var signer=str(model.wallet_actor)
+	var personal=not goods.is_empty() and signer.length()==64
+	var kit=Physical.member_bag(cp,signer) if personal else {}
 	for item in goods:
-		if item=="spiderbot": cp.spiderbot.owned=true; cp.spiderbot.packed=true
-		else: cp.supplies[item]=int(cp.supplies.get(item,0))+int(goods[item])
+		if item=="spiderbot":
+			cp.spiderbot.owned=true; cp.spiderbot.packed=true
+			if personal: cp.spiderbot.inventory_holder=signer
+		else:
+			cp.supplies[item]=int(cp.supplies.get(item,0))+int(goods[item])
+			if personal: kit[item]=int(kit.get(item,0))+int(goods[item])
+	if personal and goods.has("drone"): Physical.AirPower.reconcile(cp.physical_items)
 	if cp.five_day.get("world",{}).has("actors"):
 		cp.five_day.world.actors.erase(ACTOR)
 		var hunts=cp.five_day.world.get("door_hunts",{})
@@ -459,7 +471,7 @@ func request(id: int,value: String,station: String):
 		c.model.record_activity(title,response,id,station)
 	# Commit saves before the network sync. Persist the recipient and new
 	# airframe serial in the same snapshot as the claimed parcel.
-	if verb in ["rush","pickup","door_claim"]: preload("res://scripts/campaign/physical_items.gd").reconcile(c,id)
+	if verb in ["rush","pickup","door_claim"]: Physical.reconcile(c,id)
 	w.commit()
 	if verb in ["express","rush"] and is_instance_valid(rush_box): refresh_express(state(d))
 	if c.panel.visible and c.modal_key in [PICKUP,"visitor",PACKAGE]: c.open_panel(c.modal_key)

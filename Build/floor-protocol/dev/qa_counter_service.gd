@@ -39,6 +39,13 @@ func _initialize():
 			data.supplies[item]=12
 			expect(not Rules.refusal(data,key,item,price,true).is_empty(),"full "+item)
 			data.supplies[item]=original
+	data.five_day.erase("delivery")
+	data.physical_items={"ground":{"1":{"region":"home","item":"water"},"2":{"region":"home","item":"powerbank"}}}
+	for item in ["water","powerbank"]:
+		data.supplies[item]=11
+		expect(not Rules.refusal(data,"shop",item,100000,true).is_empty(),"dropped "+item+" counts even before the first online order")
+		data.supplies[item]=0
+	data.erase("physical_items")
 	data.five_day.delivery={"cart":{"water":1},"orders":[{"status":"ordered","goods":{"water":2}}]}
 	data.supplies.water=9
 	expect(not Rules.refusal(data,"shop","water",500,true).is_empty(),"paid delivery and cart reserve their places")

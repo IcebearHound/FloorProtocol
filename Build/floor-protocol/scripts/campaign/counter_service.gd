@@ -64,8 +64,7 @@ static func refusal(data: Dictionary,key: String,item: String,cents: int,solo: b
 		if int(data.day)==1 and (FiveDay.active(data) or not Household.evening(data)): return "等店长试灯"
 	if int(data.supplies.get(item,0))>=12: return "库存已满"
 	if FiveDay.active(data) and item in Delivery.GOODS:
-		if data.five_day.has("delivery") and not Delivery.available(data,item):return "含待取货已满"
-		if Delivery.total_owned(data,item)>=12:return "含储备已满"
+		if not Delivery.available(data,item):return "含储备和待取货已满"
 	var cost=int(Catalog.DEFINITIONS[item].price)*100
 	if cents<cost: return "零钱不足"
 	var keep=0 if item=="flashlight" else reserve(data,solo)

@@ -253,6 +253,21 @@ static func bag(data: Dictionary,token: String) -> Dictionary:
 	var bags=_ledger(data).bags
 	if not bags.has(token): bags[token]={}
 	return bags[token]
+
+# A delivery can be the first thing a late joiner owns in a checkpoint.
+# Materialize the same opening balance as an ordinary first registration.
+static func opening_rations(data: Dictionary,owner: String) -> Dictionary:
+	if owner.is_empty() or data.get("physical_items",{}).get("bags",{}).has(owner): return {}
+	return STARTER_RATIONS if data.get("five_day",{}).get("starter_rations",false) and data.stage=="home" else {}
+
+static func member_bag(data: Dictionary,owner: String) -> Dictionary:
+	var opening=opening_rations(data,owner)
+	var kit=bag(data,owner)
+	for item in opening:
+		kit[item]=opening[item]
+		data.supplies[item]+=opening[item]
+	return kit
+
 static func errand_item(event: String,task_id: String) -> String:
 	if event=="D1-01" and task_id=="pliers": return "repair_pliers"
 	return REQUIRED.get(event+"/"+task_id,"")
@@ -407,15 +422,8 @@ static func reconcile(c,actor: int=0):
 	for id in c.member_tokens:
 		var owner=str(c.member_tokens[id])
 		ledger.members[str(id)]=owner
-		var new_bag=not ledger.bags.has(owner)
-		var kit=bag(data,owner)
+		var kit=member_bag(data,owner)
 		if data.has("five_day") and not owner.is_empty():
-			# An empty saved bag still belongs to a returning resident. Credit both
-			# balances before assigning the original household stock to the host.
-			if new_bag and data.five_day.get("starter_rations",false) and data.stage=="home":
-				for item in STARTER_RATIONS:
-					kit[item]=STARTER_RATIONS[item]
-					data.supplies[item]+=STARTER_RATIONS[item]
 			# A personal tool, never a team stock delta. Only the lender's
 			# copy is unavailable during the repair, including after reconnect.
 			var lent=loan.get("mode","")=="repairing" and loan.get("operator_token","")==owner

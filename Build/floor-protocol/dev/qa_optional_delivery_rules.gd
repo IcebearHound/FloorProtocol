@@ -8,6 +8,7 @@ class LocalDelivery extends "res://scripts/campaign/five_day_delivery.gd":
 	func phone_allowed(_id: int) -> bool: return true
 	func seeing_label(_id: int,key: String,_face: Label3D) -> bool: return key==PICKUP
 class Host extends RefCounted:
+	var active=false
 	var model
 	var game={"players":{1:{}}}
 	var panel={"visible":false}
@@ -104,12 +105,59 @@ func run():
 	var saved=JSON.parse_string(JSON.stringify(m.data)); check(m.valid(saved),"optional ledger serializes into a valid real campaign schema")
 	Delivery.state(m.data).orders[0].goods.battery=-1; check(not m.valid(m.data),"negative or malformed optional inventory cannot load")
 	refund_to_absent_buyer()
+	recipient_retry()
 	rebook()
 	var directory=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if directory.is_empty(): directory="res://qa"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
 	FileAccess.open(directory.path_join("optional-delivery-20261002-rules.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"scope":"rule and request guards; explicit event, visitor identity, reach and inventory fixtures, not a campaign walk"},"\t"))
 	print("OPTIONAL_DELIVERY_RULES ",checks," checks ",failures.size()," failures"); quit(0 if failures.is_empty() else 1)
+
+func recipient_retry():
+	var payer="b".repeat(64); var signer="c".repeat(64)
+	for late in [false,true]:
+		var m=model(); var host=Context.new(); host.model=m
+		host.game.authority=true; host.member_tokens[1]=payer
+		if not late: host.member_tokens[7]=signer
+		var wallet=Delivery.Accounts.ensure(m.data,payer); wallet.cents=800000
+		Delivery.Physical.reconcile(host,1); m._checkpoint()
+		host.member_tokens[7]=signer; host.game.players[7]={}
+		Delivery.Physical.reconcile(host,7)
+		var before=int(Delivery.Physical.owned(m.data,7).water)
+		var host_stock=int(Delivery.Physical.owned(m.data,1).get("battery",0))
+		m.begin_wallet(payer)
+		for item in ["spiderbot","drone","battery"]: Delivery.add(m,item)
+		Delivery.checkout(m,str(Delivery.state(m.data).revision)); m.end_wallet()
+		var orders=Delivery.state(m.data).orders
+		if orders.size()!=1: check(false,"paid mixed shipment"); return
+		var row=orders[0]; var balance=int(wallet.cents)
+		m.data.day=3; Delivery.arrive(m); row.station_examined=true
+		m.data.supplies.water+=1; Delivery.Physical.reconcile(host,7)
+		var world=World.new(); world.c=host
+		var module=LocalDelivery.new(); module.w=world; module.c=host
+		m.begin_wallet(signer)
+		module.request(7,"pickup:1",Delivery.PICKUP); module.request(7,"pickup:1",Delivery.PICKUP)
+		m.end_wallet()
+		check(row.status=="claimed" and Delivery.Physical.owned(m.data,7).get("battery")==1,"the actual signer receives the parcel exactly once")
+		if not m.restore_checkpoint(): check(false,"paid airframe and signer must form a valid retry: "+m.error); return
+		host.member_tokens.erase(7); host.member_tokens[13]=signer
+		Delivery.Physical.reclaim_story_items(host)
+		var kit=Delivery.Physical.owned(m.data,13)
+		check(kit.get("battery")==1 and kit.get("spiderbot")==1 and kit.get("drone")==1 and Delivery.Physical.AirPower.packed(m.data.physical_items,signer).size()==1,"retry binds mixed shipment to the signer, not their old peer number")
+		check(kit.water==before and Delivery.Physical.owned(m.data,1).get("battery",0)==host_stock,"starter stock once, no unrelated water copied across retry")
+		check(m.data.personal_wallets[payer].cents==balance and m.data.personal_wallets[signer].cents==Delivery.Accounts.INITIAL_CENTS and Delivery.state(m.data).orders[0].status=="claimed","payer and recipient stay distinct through retry")
+
+	var m=model(); var original=int(m.data.supplies.battery)
+	Delivery.add(m,"battery"); Delivery.checkout(m,str(Delivery.state(m.data).revision))
+	m.data.day=3; Delivery.arrive(m)
+	var row=Delivery.state(m.data).orders[0]
+	m.data.supplies.battery=11
+	m.data.physical_items={"bags":{},"members":{},"ground":{"1":{"item":"battery","region":"home","at":[0,0,0]}}}
+	Delivery.claim(m,row)
+	check(row.status=="station" and m.data.supplies.battery==11,"a battery on the floor still occupies the last slot at pickup")
+	m.data.supplies.battery=original
+	Delivery.claim(m,row)
+	check(row.status=="claimed" and m.data.supplies.battery==original+1,"the same paid shipment becomes collectible once there is space")
 
 func rebook():
 	var m=model(); var host=Context.new(); host.model=m

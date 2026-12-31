@@ -36,6 +36,7 @@ var age=0.
 var busy=0.
 var mark=""
 var balance=0
+var stock_revision=-1
 var in_bag=0
 var refusal=""
 var solo=false
@@ -139,6 +140,7 @@ func refresh():
 		c.close_panel(); return
 	var item=items[selected]
 	balance=c.social.cents()
+	stock_revision=int(c.public.get("revision",0))
 	solo=c.game.players.size()==1
 	in_bag=int(c.campaign_inventory.contents().get(item,0))
 	refusal=Rules.refusal(c.public,station,item,balance,solo)
@@ -175,7 +177,7 @@ func receive(text: String,kind: String) -> bool:
 
 func _process(delta: float):
 	if not is_visible_in_tree() or c.modal_key!=KEY:return
-	if c.social.cents()!=balance or (c.game.players.size()==1)!=solo or Carbon.seen(c.public,station)!=stored:refresh()
+	if stock_revision!=int(c.public.get("revision",0)) or c.social.cents()!=balance or (c.game.players.size()==1)!=solo or Carbon.seen(c.public,station)!=stored:refresh()
 	var turn=1. if reverse else 0.
 	if swivel!=turn:
 		swivel=move_toward(swivel,turn,delta*3.8)
