@@ -275,46 +275,75 @@ func visible(p,vehicle) -> bool:
 	ray.from=start; ray.to=end; ray.exclude=[p.get_rid(),vehicle.body.get_rid()]
 	return space.intersect_ray(ray).is_empty()
 
-func exit_for(p,vehicle,seat: int) -> Vector3:
+func exit_for(p,vehicle,seat: int,taken: Vector3=Vector3.INF) -> Vector3:
 	var at=vehicle.body.global_position
 	var face=Basis(Vector3.UP,vehicle.motion.yaw)
 	var avoid: Array[RID]=[p.get_rid(),vehicle.body.get_rid()]
 	var side=-1. if seat==0 else 1.
 	var seat_at=at+face.z*(.72 if seat==1 else .24) if vehicle.motor else at
 	var choices=[]
+	var half=vehicle.footprint.size.x*.5
+	var z=0.
 	if vehicle.car:
 		var hip=Round.Cars.hip(vehicle.code,seat)
 		side=-1. if hip.x<0. else 1.
-		var out=vehicle.footprint.size.x*.5+.591
-		seat_at=at+face*Vector3(hip.x,0.,hip.z)
+		z=hip.z
+		seat_at=at+face*Vector3(hip.x,0.,z)
+	if not vehicle.powered:
+		# No way to reposition. Try the door side first, including narrower
+		# gaps, then the other side and the ends of this same chassis.
+		for direction in [side,-side]:
+			for offset in [0.,.68,-.68,1.28,-1.28,1.86,-1.86]:
+				if absf(z+offset)>vehicle.footprint.size.z*.5+.67: continue
+				for width in [half+.591,half+.38]:
+					choices.append(Vector2(direction*width,z+offset))
+		for end in [vehicle.footprint.end.z+.61,vehicle.footprint.position.z-.61]:
+			for x in [0.,side*half,-side*half]:
+				choices.append(Vector2(x,end))
+		if not vehicle.motor:
+			choices.append(Vector2(0.,1.64))
+			choices.append(Vector2(0.,-1.64))
+	elif vehicle.car:
 		for offset in [0.,.65,-.65,1.24,-1.24]:
 			for direction in [side,-side]:
-				choices.append(Vector2(out*direction,hip.z+offset))
+				choices.append(Vector2((half+.591)*direction,z+offset))
 		choices.append(Vector2(0.,vehicle.footprint.end.z+.65))
 		choices.append(Vector2(0.,vehicle.footprint.position.z-.65))
 	else:
 		choices=[Vector2(side*.96,0),Vector2(-side*.96,0),Vector2(side*.96,-.59),Vector2(-side*.96,-.59),Vector2(side*.96,.59),Vector2(-side*.96,.59),Vector2(0,1.64),Vector2(0,-1.64)]
-		if not vehicle.motor:
-			# Prefer stepping clear of the pull, without losing the last safe exit.
-			var service=c.rides.service
-			var bed=service.capture_bay(c.rides,vehicle,service.open_bays(c.rides))
-			if bed>=0:
-				var centre=c.ORIGIN+Round.Power.BEDS[bed]
-				for offset in choices.duplicate():
-					var landing=at+face*Vector3(offset.x,0,offset.y)
-					if landing.distance_squared_to(centre)<.8*.8:
-						choices.erase(offset); choices.append(offset)
-	var q=c.residential_space.query(seat_at); q.exclude=avoid
+		if taken.is_finite():
+			choices.insert(2,Vector2(side*.96,.68))
+			choices.insert(3,Vector2(-side*.96,.68))
+	if not vehicle.motor:
+		# Prefer stepping clear of the pull, without losing the last safe exit.
+		var service=c.rides.service
+		var bed=service.capture_bay(c.rides,vehicle,service.open_bays(c.rides))
+		if bed>=0:
+			var centre=c.ORIGIN+Round.Power.BEDS[bed]
+			for offset in choices.duplicate():
+				var landing=at+face*Vector3(offset.x,0,offset.y)
+				if landing.distance_squared_to(centre)<.8*.8:
+					choices.erase(offset); choices.append(offset)
+	var q=c.residential_space.query(seat_at) if vehicle.powered else c.residential_space.standing_probe(p)
+	if not vehicle.powered: avoid=except(vehicle)
 	for local in choices:
 		var target=at+face*Vector3(local.x,0,local.y)
 		ray.exclude=avoid
 		var spot=ground(target)
 		if not spot.is_finite() or not c.residential_space.contains(c,spot): continue
 		spot+=Vector3.UP*.028
-		q.collision_mask=11; q.exclude=[p.get_rid()]; q.motion=Vector3.ZERO
-		q.transform.origin=spot+Vector3.UP*.89
-		if not space.intersect_shape(q,1).is_empty(): continue
-		q.exclude=avoid; q.collision_mask=9
+		if taken.is_finite() and spot.distance_squared_to(taken)<.59*.59: continue
+		q.collision_mask=11; q.exclude=[p.get_rid()]
+		if vehicle.powered:
+			q.motion=Vector3.ZERO; q.transform.origin=spot+Vector3.UP*.89
+			if not space.intersect_shape(q,1).is_empty(): continue
+			q.collision_mask=9
+		else:
+			if not c.residential_space.can_walk_away(c,q,spot): continue
+			# cast_motion ignores initial overlaps, including a thin closed leaf.
+			ray.from=seat_at+Vector3.UP; ray.to=spot+Vector3.UP
+			if not space.intersect_ray(ray).is_empty(): continue
+		q.exclude=avoid
 		q.transform.origin=seat_at+Vector3.UP*1.08; q.motion=spot-seat_at
 		var sweep=space.cast_motion(q)
 		if sweep.size()==2 and sweep[0]>=.999: return spot

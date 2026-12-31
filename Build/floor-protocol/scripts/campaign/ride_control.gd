@@ -528,10 +528,34 @@ func leave(id: int):
 func expired(v) -> bool:
 	return trials.leases.has(v.key) and trials.remaining(c,v.key)==0
 
+func wait_for_exit(id: int):
+	# A dry vehicle cannot move to clear the door. Keep the request live,
+	# but don't repeat a full search or the notification every physics tick.
+	var rec=riders[id]
+	if not rec.has("retry_exit"):
+		c.send_message(id,"车旁暂无安全落脚点，腾出位置后会自动下车。")
+	rec.retry_exit=rec.time+.25
+	var v=rec.v
+	v.parking=true
+	v.dismount[rec.seat]=true
+	# If only one landing is clear, the pillion may use it first, walk
+	# away and free it for the stranded driver without losing either stop.
+	if rec.seat==0 and v.motor and not v.car and v.seats[1]!=0: v.dismount[1]=true
+
+func next_exit(v) -> int:
+	var seat=-1
+	for i in v.seats.size():
+		if not v.dismount[i]: continue
+		var rec=riders.get(v.seats[i])
+		if rec==null or rec.time<rec.get("retry_exit",0.): continue
+		if v.car and v.passages[i].get("out",false): return i
+		if seat<0: seat=i
+	return seat
+
 func exits(v):
 	# Resolve one safe doorway at a time. The second person tests against
 	# the newly grounded first person, even when both pressed E together.
-	var seat=v.dismount.find(true)
+	var seat=next_exit(v)
 	if seat<0: return
 	var id=int(v.seats[seat])
 	if not riders.has(id) or not c.game.players.has(id): return
@@ -542,6 +566,9 @@ func exits(v):
 		var at=road.exit_for(p,v,seat)
 		if not at.is_finite():
 			if expired(v): drop(id,true)
+			elif not v.powered:
+				wait_for_exit(id)
+				return
 			else:
 				v.dismount[seat]=false; v.parking=v.dismount.has(true)
 				c.send_message(id,"车门被挡住了，挪到空地再下车。")
@@ -552,7 +579,7 @@ func exits(v):
 			v.cue("Unlock",-11.)
 		c.sync_state()
 	elif v.phases[seat]<=0.:
-		drop(id,not v.powered or expired(v)); c.sync_state()
+		drop(id,expired(v)); c.sync_state()
 
 func drop(id: int,forced: bool) -> bool:
 	if not riders.has(id): return false
@@ -564,11 +591,16 @@ func drop(id: int,forced: bool) -> bool:
 	for who in leaving:
 		if not c.game.players.has(who): continue
 		var p=c.game.players[who]
-		var dest=road.exit_for(p,v,riders[who].seat)
-		if not dest.is_finite() or (exits.has(id) and dest.distance_to(exits[id])<.59):
+		# A tandem pair is still seated during this search. Reserve the
+		# driver's spot while choosing a separate landing for the passenger.
+		var dest=road.exit_for(p,v,riders[who].seat,exits.get(id,Vector3.INF))
+		if not dest.is_finite():
 			if not forced:
+				if v.car: v.passages[rec.seat].erase("out")
+				if not v.powered:
+					wait_for_exit(id)
+					return false
 				if v.car:
-					v.passages[rec.seat].erase("out")
 					v.dismount[rec.seat]=false; v.parking=v.dismount.has(true)
 				else:
 					v.parking=false; v.dismount.fill(false)
@@ -593,7 +625,7 @@ func drop(id: int,forced: bool) -> bool:
 			if not p.local:
 				p.trail_revision+=1; p.trail_accepted_at=-1.
 			if p.local and is_instance_valid(gauge): gauge.hide()
-	if not v.car: v.dismount.fill(false)
+	if not v.car and (v.powered or rec.seat==0): v.dismount.fill(false)
 	v.parking=v.dismount.has(true)
 	if not v.motor and c.game.authority: service.align_board(self,v,service.open_bays(self))
 	v.display(false)
@@ -743,8 +775,11 @@ func tick(dt: float):
 				continue
 			sign_receipt(v)
 			if v.parking and absf(v.motion.speed)<.1:
-				var seat=0 if v.dismount[0] else 1
-				drop(v.seats[seat],not v.powered or expired(v)); c.sync_state()
+				var seat=next_exit(v)
+				if seat>=0:
+					var id=v.seats[seat]
+					var first=not riders[id].has("retry_exit")
+					if drop(id,expired(v)) or first: c.sync_state()
 		else:
 			v.interpolate(dt); v.display(false)
 	for id in riders:

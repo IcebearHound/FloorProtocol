@@ -219,7 +219,19 @@ func exercise_motorcycle():
 	c.perform(2,"ride_mount",v.key,str(v.generation)); await step(12)
 	check(v.seats==[1,2],"passenger can remount")
 	if v.seats==[1,2]: await exercise_impact(v)
+	# One pedestrian occupies the driver's usual side. Both seats would
+	# choose the same clear point unless the first landing is reserved.
+	var pedestrian=StaticBody3D.new()
+	pedestrian.collision_layer=2; pedestrian.collision_mask=0
+	var capsule=CollisionShape3D.new()
+	capsule.shape=CapsuleShape3D.new(); capsule.shape.radius=.27; capsule.shape.height=1.72
+	pedestrian.add_child(capsule); c.map.add_child(pedestrian)
+	pedestrian.global_position=v.frame*Vector3(-.96,.88,0.)
+	await step(3)
+	var first=rides.road.exit_for(p,v,0)
+	check(first.is_finite() and first.is_equal_approx(rides.road.exit_for(guest,v,1)),"pedestrian forces both seats to prefer the right exit")
 	tap_e(); await step(10)
+	pedestrian.free()
 	check(not p.traversing and not guest.traversing and p.position.distance_to(guest.position)>.6 and v.seats==[0,0],"driver parks and both avatars return to distinct ground positions")
 
 func exercise_impact(v):

@@ -93,6 +93,7 @@ func test_model():
 		else:
 			check(not fresh.has("paint") and Desk.add_private(data,token,key_car,[],paint)=="","duty vehicle never for sale")
 		c.sync_state()
+		if key_car=="elva": await dry_exit(v)
 		await on_road(v)
 		if not rides.riders.is_empty():
 			for who in rides.riders.keys(): rides.leave(who)
@@ -111,6 +112,51 @@ func test_model():
 			if other is Node: other.free()
 		if "--pump" in OS.get_cmdline_user_args() and rides.vehicles.has(key_car):
 			await pump(rides.vehicles[key_car])
+
+func exit_barrier(rails,centre: Vector3,span: Vector3):
+	var box=CollisionShape3D.new()
+	box.shape=BoxShape3D.new(); box.shape.size=span
+	box.position=centre; rails.add_child(box)
+	return box
+
+func dry_exit(v):
+	await to_door(p,v,-1.,Cars.hip(v.code,0).z)
+	tap_e(); await step(84)
+	if not check(v.seats[0]==1 and v.ready_to_move(),"driver seated before dry stop"): return
+	# Thin walls leave clear pavement behind them. Neither the initial
+	# search nor the last frame of a door animation may cross a wall.
+	var rails=StaticBody3D.new()
+	c.map.add_child(rails); rails.global_transform=v.frame
+	var hull=v.footprint
+	var side=Vector3(hull.size.x*.5+.12,0.,0.)
+	var centre=Vector3(0.,1.,hull.get_center().z)
+	var span=Vector3(.08,2.,hull.size.z+.5)
+	var left=exit_barrier(rails,centre-side,span)
+	exit_barrier(rails,centre+side,span)
+	for edge in [hull.position.z-.12,hull.end.z+.12]:
+		exit_barrier(rails,Vector3(0.,1.,edge),Vector3(hull.size.x+.5,2.,.08))
+	await step(3)
+	tap_e(); await step(4)
+	check(v.seats[0]==1 and not v.parking and not v.dismount[0],"powered driver can still reposition when boxed in")
+	var row=c.model.data.watch_round[v.key]
+	var fuel=rides.service.level(c,v)
+	Desk.Power.set_level(row,true,.000001,v.code)
+	v.travel_this_tick=1.
+	rides.service.burn(c,v,0.)
+	await step(22)
+	check(not v.powered and v.parking and v.dismount[0] and p.traversing and not rides.road.exit_for(p,v,0).is_finite(),"dry stop stays queued and never crosses a thin wall")
+	left.free(); await step(22)
+	check(v.passages.get(0,{}).get("out",false),"cleared driver side starts automatic exit")
+	left=exit_barrier(rails,centre-side,span)
+	await step(75)
+	check(v.parking and v.dismount[0] and v.seats[0]==1 and p.traversing,"a newly blocked door cannot teleport the driver back to pickup")
+	left.free(); await step(148)
+	var local=v.frame.affine_inverse()*p.global_position
+	check(not p.traversing and not v.occupied() and not v.parking and local.x<-hull.size.x*.5 and local.x>-side.x-.7 and c.residential_space.supported(c,p.global_position),"driver automatically reaches nearby supported ground on the clear side")
+	rails.free()
+	Desk.Power.set_level(row,true,fuel,v.code)
+	v.powered=true; c.sync_state()
+	await step(4)
 
 func pump(v):
 	var row=c.model.data.watch_round[v.key]
