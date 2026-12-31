@@ -4,13 +4,22 @@ extends "res://dev/qa_hallway_hud.gd"
 const Surface=preload("res://scripts/campaign/five_day_evacuation_hands.gd")
 var takes=[]
 var latch_reply=""
+var cabinet_only="--cabinet-only" in OS.get_cmdline_user_args()
 
 func drill():
 	if c.panel.visible: c.close_panel()
 	c.actions.finish()
 	var rig=c.wardrobe.cabinets.rig("cabinet_housea_side")
-	var inside=c.Layout.home_point(c,"EntryInside","HouseA")
 	var arm=p.arm_motion
+	if not cabinet_only: await try_lock(arm)
+	if not await phone_pull(rig,arm): return
+	for take in takes: verify(take)
+	takes.clear()
+	await opposite_faces(rig,arm)
+	for take in takes: verify(take)
+
+func try_lock(arm):
+	var inside=c.Layout.home_point(c,"EntryInside","HouseA")
 	var latch=c.door_pivot("home_door").get_node("Latch")
 	c.equip_owned_item(p.peer_id,"none")
 	await aim_at(inside,"home_door")
@@ -21,14 +30,24 @@ func drill():
 	await create_timer(.48).timeout
 	check(arm.contact.age<0. and not arm.hand.visible() and not arm.driver_hand.visible(),"both sleeves retired")
 	check(latch_keys_visible(),"bolt and peephole return with the hand at rest")
+
+func phone_pull(rig,arm) -> bool:
 	c.equip_owned_item(p.peer_id,"phone")
 	await aim_at(rig.exit_position()+rig.global_basis*Vector3(.50,0,.15),"cabinet_housea_side")
-	if not check(c.aim()=="cabinet_housea_side" and p.held_item.shows("phone"),"service door, right hand occupied"): return
+	if not check(c.aim()=="cabinet_housea_side" and p.held_item.shows("phone"),"service door, right hand occupied"): return false
 	check(c.icon_hints.is_visible_in_tree() and "[ E ] 检修柜" in c.prompt.text,"show the cabinet key before reaching")
-	var row=c.field_calm.lanes.feedback
-	check(c.notice_kind==c.actions.LATCH_NOTICE+"home_door" and c.notice_time>0. and not latch_reply.is_empty() and row.is_visible_in_tree() and row.signature==latch_reply,"looking away and taking out the phone keep the latch reply readable")
+	if not cabinet_only:
+		var row=c.field_calm.lanes.feedback
+		check(c.notice_kind==c.actions.LATCH_NOTICE+"home_door" and c.notice_time>0. and not latch_reply.is_empty() and row.is_visible_in_tree() and row.signature==latch_reply,"looking away and taking out the phone keep the latch reply readable")
 	await inspect(rig.get_node("RightDoor"),"cabinet")
 	check(arm.contact.left and arm.hand.visible() and arm.item_models.phone.visible,"left turns the knob while the right still holds the handset")
+	if cabinet_only:
+		# Natural withdrawal with the phone still in hand. The full route
+		# deliberately interrupts this same gesture on the release frame.
+		await create_timer(.67).timeout
+		check(arm.contact.age<0. and not arm.driver_hand.visible() and not arm.driver_hand.tailored and arm.hand.visible() and arm.item_models.phone.visible and rig.opening>.92,"left sleeve fully retired without stowing the right phone")
+		c.equip_owned_item(p.peer_id,"none")
+		return true
 	c.equip_owned_item(p.peer_id,"none")
 	await process_frame
 	await process_frame
@@ -40,10 +59,7 @@ func drill():
 	c._door_cue("home_door",c.session_clock_epoch,p.peer_id+1)
 	c._door_cue("garage_front",c.session_clock_epoch,0,false,true)
 	check(arm.contact.age<0.,"a stale cue or a teammate's door cannot take either hand")
-	for take in takes: verify(take)
-	takes.clear()
-	await opposite_faces(rig,arm)
-	for take in takes: verify(take)
+	return true
 
 func opposite_faces(rig,arm):
 	# Start from the previous accepted open cabinet. Re-close it before
@@ -58,6 +74,7 @@ func opposite_faces(rig,arm):
 	await inspect(hinge,"landline")
 	await create_timer(.43).timeout
 	check(arm.contact.age<0. and not arm.driver_hand.visible() and not arm.hand.visible() and rig.opening>.92,"withdraw completely while the louvres keep swinging")
+	if cabinet_only: return
 	var key="bedroom_door"
 	var pivot=c.door_pivot(key)
 	if not check(is_instance_valid(pivot) and pivot.has_node("ReturnSpring"),"indoor porcelain spindle"): return
@@ -85,8 +102,9 @@ func inspect(expected: Node3D,label: String):
 	var record=observe.bind(take)
 	RenderingServer.frame_post_draw.connect(record)
 	await tap(KEY_E)
+	var last="withdraw" if label=="landline" or (cabinet_only and label=="cabinet") else "release"
 	for i in 90:
-		if p.arm_motion.contact.age<0. or take.frames.has("withdraw" if label=="landline" else "release"): break
+		if p.arm_motion.contact.age<0. or take.frames.has(last): break
 		await process_frame
 	RenderingServer.frame_post_draw.disconnect(record)
 	check(take.frames.has("grip"),"contact window: "+label)
@@ -137,6 +155,7 @@ func observe(take: Dictionary):
 	if take.label=="landline" and take.frames.has("release"):
 		if not take.frames.has("half") and absf(take.part.rotation.y)>=.77: phase="half"
 		elif t>=.37: phase="withdraw"
+	elif cabinet_only and take.label=="cabinet" and t>=.37: phase="withdraw"
 	var palm=arm.driver_hand if action.left else arm.hand
 	var loaded=phase in ["grip","drive"] and not take.frames.has(phase)
 	var palette=submitted(take,palm,t,loaded)
@@ -144,8 +163,10 @@ func observe(take: Dictionary):
 	var label=take.label
 	var frame={"age":t,"curl":palm.curl,"pose":take.part.global_transform}
 	if label=="cabinet":
-		var row=c.field_calm.lanes.feedback
-		frame["old_latch"]=c.notice_kind==c.actions.LATCH_NOTICE+"home_door" or c.notice.text==latch_reply or (row.is_visible_in_tree() and row.signature==latch_reply)
+		frame["phone"]=arm.hand.visible() and arm.item_models.phone.visible
+		if not cabinet_only:
+			var row=c.field_calm.lanes.feedback
+			frame["old_latch"]=c.notice_kind==c.actions.LATCH_NOTICE+"home_door" or c.notice.text==latch_reply or (row.is_visible_in_tree() and row.signature==latch_reply)
 	take.frames[phase]=frame
 	if DisplayServer.get_name()!="headless": frame["photo"]=root.get_texture().get_image()
 	# Undo both camera projections independently of the fitter.
@@ -161,6 +182,7 @@ func observe(take: Dictionary):
 	var towards=(frame.eye.affine_inverse().origin-wrist.origin).normalized()
 	frame["wrist"]=wrist
 	frame["fore"]=local*palm.rig.get_bone_global_pose(palm.forearm)
+	frame["upper"]=local*palm.rig.get_bone_global_pose(palm.sleeve)
 	frame["back"]=normal.dot(towards)
 	frame["left"]=action.left and palm==arm.driver_hand and palm.visible() and local.basis.determinant()<0.
 	frame["empty"]=not arm.hand.visible()
@@ -271,8 +293,12 @@ func verify(take: Dictionary):
 				if not frames.has(phase): continue
 				check_sleeve(data,frames[phase],label+" "+phase)
 				verify_skin(data,frames[phase],hardware,label+" "+phase)
-	if not check(frames.size()==(6 if label=="landline" else 4) and frames.has_all(["reach","grip","drive","release"]),"reach, grip, drive and open before retreat: "+label): return
-	if label=="cabinet": check(not frames.values().any(func(frame): return frame.old_latch),"the door refusal is gone from reach through cabinet release")
+	var count=6 if label=="landline" else (5 if cabinet_only and label=="cabinet" else 4)
+	if not check(frames.size()==count and frames.has_all(["reach","grip","drive","release"]),"reach, grip, drive and open before retreat: "+label): return
+	if label=="cabinet":
+		if cabinet_only:
+			check(frames.has("withdraw") and frames.values().all(func(f): return f.phone),"right phone remains visible through the left sleeve's return")
+		else: check(not frames.values().any(func(frame): return frame.old_latch),"the door refusal is gone from reach through cabinet release")
 	check(frames.values().all(func(f): return f.left),"one reflected left rig at every phase: "+label)
 	check(frames.grip.back>.12 and frames.drive.back>.12 and frames.release.back>.0,"back of left hand stays towards the operator: "+label)
 	if label!="cabinet": check(frames.values().all(func(f): return f.empty),"right hand remains empty: "+label)
@@ -300,6 +326,7 @@ func check_sleeve(data: Array,frame: Dictionary,label: String):
 	var wrist=frame.wrist.origin
 	var axis=frame.fore.basis.orthonormalized()
 	var spans=[null,null,null,null]
+	var upper_reach=0.
 	var end=-INF
 	for i in vertices.size():
 		if vertices[i].y>-.004: continue
@@ -312,7 +339,10 @@ func check_sleeve(data: Array,frame: Dictionary,label: String):
 		if rel.y>.015 and rel.y<.034: band=0
 		elif rel.y>.052 and rel.y<.084: band=1
 		elif rel.y>.160 and rel.y<.212: band=2
-		elif rel.y>.251 and rel.y<.301: band=3
+		elif rel.y>.251 and rel.y<.301:
+			band=3
+			# How far past the elbow did the sampled cloth start in bind pose?
+			upper_reach=maxf(upper_reach,-vertices[i].y-.268)
 		if band>=0: spans[band]=AABB(rel,Vector3.ZERO) if spans[band]==null else spans[band].expand(rel)
 		if vertices[i].y<-.59:
 			var eye=frame.eye*point
@@ -321,7 +351,8 @@ func check_sleeve(data: Array,frame: Dictionary,label: String):
 	var widths=spans.map(func(b): return minf(b.size.x,b.size.z)*1000.)
 	var fore_mm=frame.fore.origin.distance_to(wrist)*1000.
 	var bend=axis.y.angle_to(frame.wrist.basis.y)
-	print("WALK_SLEEVE ",label," wrist_cuff_fore_elbow_mm=",widths," fore_mm=",fore_mm," wrist_angle=",rad_to_deg(bend)," back=",frame.back," hem_mm=",end*1000.)
+	var fold=axis.y.angle_to(frame.upper.basis.y)
+	print("WALK_SLEEVE ",label," wrist_cuff_fore_elbow_mm=",widths," fore_mm=",fore_mm," wrist_angle=",rad_to_deg(bend)," elbow_angle=",rad_to_deg(fold)," upper_in_band_mm=",upper_reach*1000.," back=",frame.back," hem_mm=",end*1000.)
 	check(widths[0]>51. and widths[1]>73. and widths[2]>86. and widths[3]>92. and widths.max()<151.,"deformed wrist, folded cuff, sleeve and elbow have volume: "+label)
 	check(fore_mm>300. and fore_mm<361. and bend<.88 and end<0.,"bounded arm with its upper seam outside the view: "+label)
 

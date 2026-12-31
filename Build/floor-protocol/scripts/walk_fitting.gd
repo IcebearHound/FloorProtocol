@@ -262,6 +262,14 @@ func sleeve(palm,plane: Vector3) -> bool:
 	var drop=(plane.dot(elbow.origin)+.069)/(.328*upper)
 	if drop>=1.: return false
 	var shoulder=(Vector3(.28,-.47,.05)-elbow.origin).normalized()
+	if clip==KNOB or clip==REVERSE:
+		# As the cap comes in, the shoulder target can fold the upper
+		# sleeve back across the forearm. Ease that turn from 54 to 65
+		# degrees, leaving the elbow, cuff and loaded pads in place.
+		var bend=direction.angle_to(shoulder)
+		if bend>.94:
+			var flex=.94+.19*tanh((bend-.94)/.19)
+			shoulder=direction.slerp(shoulder,flex/bend)
 	if -shoulder.dot(plane)<drop:
 		shoulder=shoulder.slide(plane).normalized()*sqrt(1.-drop*drop)-plane*drop
 	var local=elbow.basis.orthonormalized().inverse()*shoulder
