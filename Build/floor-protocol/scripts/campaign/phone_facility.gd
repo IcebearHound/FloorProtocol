@@ -1,7 +1,8 @@
 extends RefCounted
 ## Adapts the phone to the existing authoritative second-act systems.
 var c
-var refresh_clock=0.0
+const NO_TERMINAL="请捡回随身终端，或去安保室使用固定终端。"
+const NO_CHARGE="终端没电了。换电池，或去安保室接入固定终端。"
 var receiver: Control
 var station: Control
 const Dispatch=preload("res://scripts/campaign/dispatch_console.gd")
@@ -45,11 +46,18 @@ func break_away():
 	if is_instance_valid(station): leave_station()
 	if c.panel.visible and c.modal_key in ["handbook","item_intro"]: c.close_panel()
 
-func tick(delta: float):
+func tick(_delta: float):
 	var p=c.game.local_player
-	if is_instance_valid(station) and (not active() or not is_instance_valid(p) or not p.monitor or not c.game.monitoring.fixed(p) or p.captured or p.downed or p.death_until>c.game.state.get("elapsed",0)): leave_station()
-	if not active(): return
-	if not is_instance_valid(p): return
+	if is_instance_valid(station) and (not active() or not is_instance_valid(p) or not p.monitor or not p.stationary_monitor or not c.game.monitoring.can_operate(p)): leave_station()
+	if not active() or not is_instance_valid(p): return
+	# Only retire an actual receiver. The explanation shown when a player
+	# first opens the page without a terminal must remain readable.
+	if c.modal_key=="handbook" and c.handbook.page=="monitor" and is_instance_valid(receiver):
+		if not p.monitor or p.stationary_monitor or not c.game.monitoring.can_operate(p):
+			receiver=null
+			c.close_panel()
+			if not p.inventory.available("terminal",p): c.game.hud.notify(NO_TERMINAL,4)
+			elif p.battery<=0: c.game.hud.notify(NO_CHARGE,4)
 	if p.captured or p.death_until>c.game.state.get("elapsed",0):
 		if c.modal_key in ["handbook","item_intro"]: c.close_panel()
 		c.ui.hide(); return
@@ -63,10 +71,6 @@ func tick(delta: float):
 	c.handbook.quickbar.visible=c.campaign_inventory.slots.visible
 	c.handbook.stamina.visible=c.campaign_inventory.slots.visible
 	preload("res://scripts/campaign/pixel_status_bar.gd").update_stamina(c.handbook.stamina,p)
-	refresh_clock+=delta
-	if refresh_clock>=1 and c.modal_key=="handbook":
-		refresh_clock=0
-		if c.handbook.page=="monitor" and is_instance_valid(receiver) and p.battery<=0: c.handbook.open("monitor",false)
 func use_item(key: String):
 	var g=c.game; var p=g.local_player
 	if not p.inventory.available(key,p): return
@@ -89,7 +93,7 @@ func tasks(phone):
 
 func enter_station():
 	var g=c.game; var p=g.local_player
-	if not g.monitoring.fixed(p) or not p.monitor:
+	if not p.monitor or not p.stationary_monitor or not g.monitoring.can_operate(p):
 		p.monitor=false; p.stationary_monitor=false
 		return
 	station=Dispatch.new()
@@ -103,18 +107,17 @@ func leave_station():
 	var g=c.game; var p=g.local_player
 	if is_instance_valid(p):
 		p.monitor=false; p.stationary_monitor=false
-	if not c.panel.visible and g.hud.modal.is_empty():
-		g.ui_block=false
+	if not c.panel.visible and g.hud.modal.is_empty() and not g.hud.backpack.visible:
+		g.ui_block=g.campaign_loading.busy
 		if active(): g.pointer.resume_from_ui()
 	g.sound.ui("close")
 
 func terminal(phone):
 	var g=c.game; var p=g.local_player
 	receiver=null
-	if not p.inventory.available("terminal",p):
-		p.monitor=false; phone.line("请捡回随身终端，或去安保室使用固定终端。"); return
-	if p.battery<=0:
-		p.monitor=false; phone.line("终端没电了。换电池，或去安保室接入固定终端。"); return
+	p.monitor=false
+	if not p.inventory.available("terminal",p): phone.line(NO_TERMINAL); return
+	if p.battery<=0: phone.line(NO_CHARGE); return
 	p.monitor=true
 	receiver=Dispatch.new()
 	c.panel_body.add_child(receiver); receiver.setup(g,false)

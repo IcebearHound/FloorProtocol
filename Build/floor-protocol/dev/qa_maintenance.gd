@@ -138,6 +138,8 @@ func receivers() -> bool:
 	if not check(game.monitoring.DECKS==[1,1,3,1,1,2,2,3],"fixed and portable feeds cover the three registered floors"): return false
 	if not reach("security"): return false
 	var before=p.battery
+	var count=p.inventory.counts.terminal
+	p.inventory.counts.terminal=0
 	p.battery=0
 	await tap(KEY_E)
 	var fixed=c.phone_facility.station
@@ -156,7 +158,15 @@ func receivers() -> bool:
 	if not check(p.channel==3,"wheel changes the displayed feed"): return false
 	await tap(KEY_E)
 	if not check(not p.monitor and not game.ui_block,"disconnect releases controls"): return false
+	await tap(KEY_E)
+	if not check(p.monitor and is_instance_valid(c.phone_facility.station),"reconnect to desk without portable equipment"): return false
+	var desk=p.position
+	p.position=game.world.layout.SPAWN
+	c.phone_facility.tick(0.)
+	p.position=desk
+	p.inventory.counts.terminal=count
 	p.battery=before
+	if not check(not is_instance_valid(c.phone_facility.station) and not p.monitor and not p.stationary_monitor and not game.pointer.blocked(),"leaving desk releases station and pointer"): return false
 	c.handbook.open("terminal")
 	await floor_test.wait(.3)
 	var portable=c.phone_facility.receiver
@@ -166,7 +176,22 @@ func receivers() -> bool:
 	check(p.channel==3 and portable.radar.visible and game.state.radar_scans.has(3) and p.battery==before-10,"portable radar takes 10% only once")
 	await floor_test.shot("02a-scan")
 	await click(portable.actions[KEY_ESCAPE])
-	return check(not p.monitor and not c.panel.visible and not game.ui_block,"click receiver exit and resume play")
+	if not check(not p.monitor and not c.panel.visible and not game.ui_block,"click receiver exit and resume play"): return false
+	var charge=p.battery
+	var phone=c.phone_power.state(p.peer_id)
+	var phone_level=phone.level
+	for loss in ["terminal","battery","phone_battery","downed"]:
+		c.handbook.open("terminal")
+		if not check(p.monitor and c.panel.visible and is_instance_valid(c.phone_facility.receiver),"reconnect portable before "+loss): return false
+		match loss:
+			"terminal": p.inventory.counts.terminal=0
+			"battery": p.battery=0.
+			"phone_battery": phone.level=0.
+			"downed": p.downed=true
+		c.phone_facility.tick(0.)
+		p.inventory.counts.terminal=count; p.battery=charge; phone.level=phone_level; p.downed=false
+		if not check(not p.monitor and not c.panel.visible and not game.pointer.blocked(),"portable view and pointer released after "+loss): return false
+	return true
 
 func service_calls() -> bool:
 	# Only pre-seal shifts use note jobs. The new sixth console opens at
