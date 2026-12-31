@@ -1,7 +1,7 @@
 extends RefCounted
 const Fittings=preload("res://scripts/campaign/casting_surface.gd")
 
-static func attach(parent: Node3D) -> MeshInstance3D:
+static func attach(parent: Node3D,key: String="IntakePen") -> MeshInstance3D:
 	var metal=Fittings.new()
 	# The tip is the origin; the ferrule, collar and clip stay on one rigid
 	# barrel through pickup, writing and set-down, including a paused hold.
@@ -12,4 +12,4 @@ static func attach(parent: Node3D) -> MeshInstance3D:
 		metal.turn(Vector3.UP*y,[Vector2(.0064,0),Vector2(.0064,.002)],Fittings.LIGHT if y>.07 else Fittings.SHADE,Fittings.METAL,14)
 	metal.rod(Vector3.UP*.142,Vector3.UP*.151,.0042,Fittings.SHADE)
 	metal.tube([Vector3(.004,.135,0),Vector3(.009,.134,0),Vector3(.01,.093,0),Vector3(.008,.092,0)],.0017,Fittings.SHADE)
-	return metal.attach(parent,"IntakePen")
+	return metal.attach(parent,key)
