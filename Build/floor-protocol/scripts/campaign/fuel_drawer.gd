@@ -84,18 +84,29 @@ func mount(parent: Node3D,at: Vector3):
 	pan=slide.attach(base,"TransferPan")
 	pan.position=Vector3(0,STOW,HOME)
 	loadout=Node3D.new(); loadout.name="CounterKit"; pan.add_child(loadout)
+	base.hide()
+
+func stock_steps() -> Array:
+	var steps=[]
 	# Original metre-scale bodies. Both probes point along the pan, and
 	# the folded strap sits in front, clear of the pack's rubber feet.
 	for pair in [["portable_power",Vector3(-.264,0,-.052)],
 			["power_tester",Vector3(.014,.004,-.057)],
 			["fixed_strap",Vector3(-.277,.05,.133)],
 			["lighting_module",Vector3(.164,0,.072)]]:
-		var part=Assets.instantiate(pair[0])
-		part.name=pair[0]
-		if pair[0]=="portable_power": part.rotation.y=PI
-		if pair[0]=="lighting_module":
-			preload("res://scripts/campaign/alley_switchgear.gd").new().cartridge(part,false)
-		part.position=pair[1]; loadout.add_child(part)
+		steps.append(_item.bind(pair[0],pair[1]))
+	steps.append(_stops)
+	return steps
+
+func _item(key: String,at: Vector3):
+	var part=Assets.instantiate(key)
+	part.name=key
+	if key=="portable_power": part.rotation.y=PI
+	if key=="lighting_module":
+		preload("res://scripts/campaign/alley_switchgear.gd").new().cartridge(part,false)
+	part.position=at; loadout.add_child(part)
+
+func _stops():
 	# Both stops lie on the deck behind the spare, clear of the tester's
 	# leads. Keep the pull loops inside the back lip of the sliding tray.
 	for x in [.137,.198]:
@@ -104,7 +115,6 @@ func mount(parent: Node3D,at: Vector3):
 		stop.scale.z=.92; stop.position=Vector3(x,0.,-.116)
 		loadout.add_child(stop)
 		wedges.append(stop)
-	base.hide()
 
 func dismiss():
 	if is_instance_valid(duty):

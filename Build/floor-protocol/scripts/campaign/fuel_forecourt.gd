@@ -7,8 +7,9 @@ var caster_shade: MeshInstance3D
 const Iron=preload("res://scripts/campaign/forecourt_iron.gd")
 const Sheet=preload("res://scripts/campaign/forecourt_shift.gd")
 const Livery=preload("res://scripts/campaign/petrol_eaves.gd")
-var dispatch=preload("res://scripts/campaign/forecourt_dispatch.gd").new()
-var clock=preload("res://scripts/campaign/forecourt_clock.gd").new()
+var dispatch
+var clock
+var yard
 var life=preload("res://scripts/campaign/forecourt_dayshift.gd").new()
 var limit: StandardMaterial3D
 const Print=preload("res://scripts/campaign/forecourt_print.gd")
@@ -27,11 +28,16 @@ var last_position=Vector3.INF
 var last_opening=-1.
 var last_roll=-1.
 var last_pull=-1.
+const SOUNDS={
+	"contact":preload("res://assets/five-day/authored/forecourt-contact.wav"),
+	"casters":preload("res://assets/five-day/authored/forecourt-casters.wav"),
+	"mesh":preload("res://assets/five-day/authored/forecourt-mesh.wav")
+}
 
 func emitter(root: Node3D,at: Vector3,asset: String,volume: float) -> AudioStreamPlayer3D:
 	var node=AudioStreamPlayer3D.new()
 	node.bus="SFX"; node.unit_size=2.1; node.max_distance=22; node.volume_db=volume
-	node.stream=load("res://assets/five-day/authored/forecourt-"+asset+".wav")
+	node.stream=SOUNDS[asset]
 	root.add_child(node); node.position=at
 	return node
 
@@ -53,28 +59,38 @@ func lens(root: Node3D,at: Vector3,radius: float,length: float,glass: Color,fron
 func setup(fuel):
 	name="BayThree"
 	Livery.install(fuel.c.map)
-	var yard=preload("res://scripts/campaign/forecourt_yard.gd").new()
+	yard=preload("res://scripts/campaign/forecourt_yard.gd").new()
 	add_child(yard); yard.position=fuel.Space.offset(fuel.c,"B02")
 	yard.install()
 	fuel.w.root.add_child(life); life.position=yard.position
-	life.fit(yard)
-	yard.add_child(clock); clock.setup(self)
-	yard.add_child(dispatch); dispatch.setup(self)
-	assemble_station(fuel.Space.point(fuel.c,"B02",Vector3(-110.8,1.11,15.826)))
-	bogie.fit(fuel.cart.get_child(1),"fuel")
+	life.fit()
+
+func steps(fuel,parts) -> Array:
+	return yard.steps(parts)+life.steps(yard,parts)+[
+		_clock.bind(parts.clock),_dispatch.bind(parts.phone),
+		assemble_station.bind(fuel.Space.point(fuel.c,"B02",Vector3(-110.8,1.11,15.826))),
+		_wheels.bind(fuel.cart.get_child(1)),assemble_cart.bind(parts.battery),
+		assemble_gate.bind(fuel.GATE_AT,parts.cabinet,parts.handle),
+		assemble_bay.bind(fuel.GATE_AT+Vector3(0,0,Sheet.BAY.z-Sheet.GATE.z))]
+
+func _clock(frame):
+	clock=preload("res://scripts/campaign/forecourt_clock.gd").new()
+	yard.add_child(clock); clock.setup(self,frame)
+
+func _dispatch(handset):
+	dispatch=preload("res://scripts/campaign/forecourt_dispatch.gd").new()
+	yard.add_child(dispatch); dispatch.setup(self,handset)
+
+func _wheels(trolley):
+	bogie.fit(trolley,"fuel")
 	caster_shade=preload("res://scripts/campaign/forecourt_contact.gd").cart(bogie.chassis,true)
-	assemble_cart()
-	assemble_gate(fuel.GATE_AT)
-	assemble_bay(fuel.GATE_AT+Vector3(0,0,Sheet.BAY.z-Sheet.GATE.z))
 
 func assemble_station(at: Vector3):
 	# The shop owns the counter and the notice on the glass, even off shift.
 	light(self,at+Vector3(-.11,1.31,-.32),Color("fff0ca"),.15,1.8)
 
-func assemble_cart():
+func assemble_cart(hardware):
 	crate=mount(self,Vector3.ZERO)
-	var hardware=Iron.new()
-	hardware.crate()
 	hardware.attach(crate,"StandbyBattery")
 	cart_grip=mount(crate,Vector3(.095,.85,.283))
 	Print.mount(crate,Vector3(0,.626,-.013),Vector2(.367,.094),Print.LED,Print.CELL).rotation.x=-PI/2
@@ -87,7 +103,7 @@ func assemble_cart():
 	light(crate,Vector3(.02,1.64,.57),Color("fae3c6"),1.05,2.7)
 	casters=emitter(crate,Vector3(0,.16,.24),"casters",-19.)
 
-func assemble_gate(at: Vector3):
+func assemble_gate(at: Vector3,cabinet,yoke):
 	var frame=mount(self,at)
 	for x in [-Sheet.RAIL,Sheet.RAIL]:
 		plate(frame,Vector3(x,2.23,0),Vector3(.15,4.7,.226),CAST)
@@ -107,14 +123,10 @@ func assemble_gate(at: Vector3):
 	plate(lip,Vector3(0,-1.03,.018),Vector3(3.3,.14,.117),INK)
 	for i in 15:
 		plate(lip,Vector3(-1.5+i*.214,-1.031,.081),Vector3(.1,.122,.008),GOLD).rotation.z=-.39
-	var cabinet=Iron.new()
-	cabinet.switch_box()
 	cabinet.attach(frame,"SwitchBox")
 	interlock=Print.mount(frame,Vector3(1.448,1.55,.259),Vector2(.234,.089),Print.LED,Print.STAFF,0.,.52,15.)
 	limit=lens(frame,Vector3(1.61,1.55,.274),.027,.017,GOLD,true)
 	handle=mount(frame,Vector3(1.49,1.37,.257))
-	var yoke=Iron.new()
-	yoke.pull_handle()
 	yoke.attach(handle,"OrangeGrip")
 	slide_grip=mount(handle,Vector3(.046,0,.168))
 	light(frame,Vector3(1.39,1.83,.92),Color("ffe2b0"),.78,1.76)

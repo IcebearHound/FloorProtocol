@@ -5,12 +5,11 @@ const Delivery=preload("res://scripts/campaign/delivery_bodies.gd")
 const Contact=preload("res://scripts/campaign/forecourt_contact.gd")
 const Stock=preload("res://scripts/campaign/street_coachwork.gd")
 const Print=preload("res://scripts/campaign/forecourt_print.gd")
-var line=Stock.new()
+var line
 var shell_lights: Node3D
 const Sheet=preload("res://scripts/campaign/forecourt_shift.gd")
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 const Car=preload("res://scripts/campaign/parked_saloons.gd")
-const Kit=preload("res://scripts/campaign/forecourt_garage.gd")
 const MILK_BLUE=Color("426794")
 const SUNFLOWER=Color("eaa534")
 const FLOUR=Color("ece6d6")
@@ -58,49 +57,43 @@ func park(parent: Node3D,id: String,at: Vector3,colour: Color,number: String,bod
 	Stock.registration(frame,number,modern)
 	return frame
 
-func fit():
+func steps(parts) -> Array:
+	return [_saloons.bind(parts),_milk_van.bind(parts),_taxi.bind(parts)]
+
+func _saloons(parts):
 	name="Regulars"
+	line=parts.line
 	customers=mount(self,Vector3.ZERO)
 	customers.name="Afternoon"
-	var shell=Car.new()
-	var trim=Car.new()
-	if not line.scene:
-		shell.shell(); shell.cabin(); shell.wheels(trim); trim.fittings()
-	var feet=line.footprint() if line.scene else Vector3(.69,Car.REAR,Car.FRONT)
-	var shared=shell.bake() if not line.scene else null
-	var detail=Contact.car(trim.bake(),feet)
+	var shared=parts.shell.bake() if not line.scene else null
+	var detail=Contact.car(parts.trim.bake(),parts.feet)
 	var family=park(customers,"PackedForTheRoad",Sheet.FAMILY,OXBLOOD,"槐C·67N30",shared,detail)
-	var goods=Kit.new(); goods.luggage(); goods.attach(family,"RopedBags")
+	parts.bags.attach(family,"RopedBags")
 	collision(family,Vector3(0,1.489,-.22),Vector3(1.36,.52,1.28))
 	var ivory=park(customers,"Filling",Sheet.FILL,FLOUR,"槐A·3F929",shared,detail)
-	var fill=Kit.new(); fill.hose(); fill.attach(ivory,"FillerHose")
-	var van=Delivery.new()
-	van.cab(); van.refrigerator()
-	var hubs=Delivery.new()
-	var gear=Delivery.running_gear()
-	if gear.is_empty(): van.wheels(hubs)
-	hubs.near_cab(not gear.is_empty())
-	var hardware=Contact.car(hubs.bake(),Vector3(.69,Car.REAR,Car.FRONT))
-	var milk=park(customers,"MilkRound",Sheet.MILK,MILK_BLUE,"槐B·32M58",van.bake(),hardware)
-	Delivery.fit_wheels(milk,gear,1)
+	parts.hose.attach(ivory,"FillerHose")
+	_seat(family)
+	_seat(ivory)
+
+func _milk_van(parts):
+	var hardware=Contact.car(parts.hubs.bake(),Vector3(.69,Car.REAR,Car.FRONT))
+	var milk=park(customers,"MilkRound",Sheet.MILK,MILK_BLUE,"槐B·32M58",parts.van.bake(),hardware)
+	Delivery.fit_wheels(milk,parts.gear,1)
 	for side in [-1,1]:
 		Print.mount(milk,Vector3(.878*side,1.529,-1.),Vector2(1.68,.71),Print.BAYS,Print.MILK,side*PI*.5)
 	Print.mount(milk,Vector3(.441,1.278,-2.161),Vector2(.51,.145),Print.LANE,Print.COLD,PI)
+	_seat(milk)
+
+func _seat(frame: StaticBody3D):
 	# Stock parking anchors sit four millimetres above the level pad.
 	# Seat the complete optical assemblies, not the collisions or taxi.
-	for frame in [family,ivory,milk]:
-		for piece in frame.get_children():
-			if piece is Node3D and not piece is CollisionShape3D:
-				piece.position.y-=frame.position.y
-	var taxi=Car.new(); var bright=Car.new()
-	if not line.scene:
-		taxi.shell(); taxi.cabin(); taxi.wheels(bright,true); bright.fittings()
-	bright.contact_patch(true,feet)
-	cab=park(self,"Puncture",Sheet.CAB,SUNFLOWER,Sheet.PLATE,taxi.bake() if not line.scene else null,bright.bake())
-	var service=Kit.new()
-	service.taximeter()
-	service.missing_wheel(Stock.HUB if line.scene else Vector3(.692,.265,Car.FRONT),feet.y)
-	service.attach(cab,"ThreeWheels")
+	for piece in frame.get_children():
+		if piece is Node3D and not piece is CollisionShape3D:
+			piece.position.y-=frame.position.y
+
+func _taxi(parts):
+	cab=park(self,"Puncture",Sheet.CAB,SUNFLOWER,Sheet.PLATE,parts.taxi.bake() if not line.scene else null,parts.bright.bake())
+	parts.service.attach(cab,"ThreeWheels")
 	Stock.meter(cab,line.scene!=null,false)
 	for side in [-1,1]:
 		Print.mount(cab,Vector3(side*.823,.404,.299),Vector2(.428,.109),Print.LANE,Print.PASSENGER,side*PI*.5)

@@ -70,13 +70,16 @@ func look(body):
 			break
 	return motion
 
-func fit(yard):
+func fit():
 	name="StationLife"
 	add_child(fleet)
-	fleet.fit()
+
+func steps(yard,parts) -> Array:
+	return fleet.steps(parts)+[_rest.bind(yard,parts.seats),_air.bind(yard,parts.air),
+		_service.bind(yard,parts.fixture),_bicycle.bind(parts.cycle),_dairy.bind(parts)]
+
+func _rest(yard,rest):
 	var counter=Vector3(Sheet.TICKET.x,.125,Sheet.TICKET.z)
-	var rest=Waiting.new()
-	rest.rest_stop()
 	var seats=rest.mount(self,"WaitForTyres",1,0.)
 	seats.position=counter
 	Print.mount(seats,Vector3(-1.39,2.446,.659),Vector2(2.378,.339),Print.LED,Print.REST,0.,.08,37.)
@@ -112,10 +115,10 @@ func fit(yard):
 	Print.mount(ticket,Vector3(-.052,0,.018),Vector2(.394,.348),Print.WORK,Print.CLAIM,0.,.14,12.)
 	Print.mount(ticket,Vector3(.204,.001,.022),Vector2(.094,.079),Print.WORK,Print.STUB,0.,.1,10.)
 	ticket.rotation.x=-.39
+
+func _air(yard,rack):
 	# A mobile air unit against the outside rail. No solid across the
 	# northern walk or in front of the orange manual override.
-	var rack=Supplies.new()
-	rack.air_cart()
 	var air=rack.mount(self,"AirAndSpareTyres",1,0.)
 	air.position=Sheet.AIR
 	Print.mount(air,Vector3(0,1.45,1.02),Vector2(.819,.323),Print.LANE,Print.INFLATE,0.,.09,24.)
@@ -125,7 +128,8 @@ func fit(yard):
 		cones.bollard(p)
 		yard.solid(p+Vector3.UP*.271,Vector3(.236,.548,.236))
 	cones.mount(self,"ServiceCones",1,38.)
-	var apron=Supplies.new(); apron.protect()
+
+func _service(yard,apron):
 	var fixture=apron.bake()
 	for x in [Sheet.ISLAND_01,Sheet.ISLAND_02]:
 		var island=MeshInstance3D.new(); island.mesh=fixture
@@ -135,22 +139,26 @@ func fit(yard):
 		Street.detail(island,49.)
 		yard.solid(Vector3(x,.692,33.74),Vector3(.627,1.132,1.925))
 		for z in [31.444,36.036]: yard.solid(Vector3(x,.527,z),Vector3(1.611,.839,.154))
+
+func _bicycle(cycle):
 	regulars=mount(self,Vector3.ZERO)
 	regulars.name="MilkAndFuel"
-	var cycle=preload("res://scripts/campaign/forecourt_bicycle.gd").new()
-	cycle.assemble()
 	var bicycle=cycle.mount(regulars,"AfterTheMarket",1,34.)
 	bicycle.position=Sheet.BIKE
 	bicycle.rotation.y=-.141
+
+func _dairy(parts):
+	var full=parts.full.bake()
+	var empty=parts.empty.bake()
 	var crates=Supplies.new()
-	crates.trolley()
+	crates.trolley(empty,full)
 	var returns=crates.mount(regulars,"BottleReturns",1,42.)
 	returns.position=Vector3(Sheet.BOTTLES.x,0.,Sheet.BOTTLES.z)
 	preload("res://scripts/campaign/forecourt_contact.gd").cart(returns,false)
 	var low=Supplies.new()
-	low.crate(Vector3.ZERO,false)
-	low.crate(Vector3.UP*.29,false)
-	low.crate(Vector3.UP*.58,true)
+	low.stack(Vector3.ZERO,empty)
+	low.stack(Vector3.UP*.29,empty)
+	low.stack(Vector3.UP*.58,full)
 	low.mount(regulars,"MorningMilk",1,42.).position=Vector3(-118.69,.126,16.35)
 	var notice=mount(regulars,Vector3(-118.61,1.672,15.75))
 	plate(notice,Vector3.ZERO,Vector3(1.043,.715,.013),Color("36567c"))

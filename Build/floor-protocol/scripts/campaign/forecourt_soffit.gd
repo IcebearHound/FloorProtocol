@@ -80,10 +80,8 @@ func drains():
 				for j in 5:
 					box(cluster+Vector3(0,.013,(j-2)*.062),Vector3(.282,.004,.016),SHADE,ZINC)
 
-static func fit(parent: Node3D):
-	var trim=new()
-	trim.raceways(); trim.drains()
-	var parts=trim.attach(parent,"CanopyAndCatchpits")
+func fit(parent: Node3D):
+	var parts=attach(parent,"CanopyAndCatchpits")
 	parts.position=CENTRE
 	Street.detail(parts,69.)
 	for side in [-1,1]:

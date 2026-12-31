@@ -50,10 +50,10 @@ class Press extends "res://scripts/campaign/casting_surface.gd":
 		rod(Vector3(-.176,-.017,.117),Vector3(.176,-.017,.117),.026,Color.WHITE,COPPER,16)
 		rod(Vector3(-.108,-.017,.117),Vector3(.108,-.017,.117),.031,BELT,PAINT,16)
 
-func setup(stage):
+func setup(stage,frame):
 	name="Island01Clock"
 	position=Sheet.CLOCK; rotation.y=PI
-	var frame=Press.new(); frame.housing(); frame.attach(self,"PunchClock")
+	frame.attach(self,"PunchClock")
 	Print.mount(self,Vector3(0,1.842,.181),Vector2(1.21,.174),Print.WORK,Print.ROSTER)
 	hour_hand=mount(self,Vector3(0,2.536,.146))
 	minute_hand=mount(self,Vector3(0,2.536,.157))

@@ -174,7 +174,15 @@ func road_atlas():
 				box(at+turn_page*Vector3(-.008,.09-.017*j,.003),Vector3(.108 if j%4 else .066,.006,.001),BLUE if j%4 else RED,PAINT,turn_page)
 	tube([Vector3(-.186,.116,-.021),Vector3(-.12,.026,-.017),Vector3(.013,.034,-.012),Vector3(.145,-.121,-.02)],.006,BLUE,PAINT)
 
-func trolley():
+# Four empties and three full crates, but only two dies. Merge with the
+# existing finishes on each load; no per-crate nodes, surfaces or proxies.
+func stack(at: Vector3,die: ArrayMesh):
+	for i in die.get_surface_count():
+		use(PAINT if i==0 else GLAZE)
+		tool.append_from(die,i,Transform3D(Basis.IDENTITY,at))
+		count+=die.surface_get_array_len(i)
+
+func trolley(empty: ArrayMesh,full: ArrayMesh):
 	soft(Vector3(0,.152,0),Vector3(.704,.069,1.023),.069,BLUE)
 	for s in [-1,1]:
 		for z in [-.328,.327]:
@@ -184,8 +192,8 @@ func trolley():
 	tube([Vector3(-.264,.159,.457),Vector3(-.264,.938,.457),Vector3(.264,.938,.457),Vector3(.264,.159,.457)],.023,SHADE,ZINC)
 	rod(PUSH_RAIL-Vector3.RIGHT*.246,PUSH_RAIL+Vector3.RIGHT*.246,RAIL_RADIUS,INK)
 	for row in 2:
-		crate(load_base(row)-Vector3.UP*.29,false)
-		crate(load_base(row),true)
+		stack(load_base(row)-Vector3.UP*.29,empty)
+		stack(load_base(row),full)
 
 func bollard(at: Vector3):
 	soft(at+Vector3.UP*.024,Vector3(.43,.048,.43),.043,INK)

@@ -90,6 +90,12 @@ func canopy_name():
 	sign.letters.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var font=FontVariation.new()
 	font.base_font=Livery.TYPE; font.variation_embolden=.32
+	# Three identical returns: contour and tessellate the lettering once.
+	var die=TextMesh.new()
+	die.font=font; die.font_size=64
+	die.curve_step=4.; die.pixel_size=.667/64.
+	die.depth=.049; die.text="槐  荫  里"
+	var inset=Transform3D(Basis.IDENTITY,Vector3(2.023,.008,.018)-die.get_aabb().get_center())
 	var centre=Vector3(-110.7776,0,22.46695)+Livery.CANOPY
 	for side in [-1,0,1]:
 		var rot=Basis(Vector3.UP,side*PI*.5)
@@ -98,8 +104,7 @@ func canopy_name():
 		var nameplate=origin*Transform3D(Basis.IDENTITY,Vector3(-width+1.152,.059,.046))
 		sign.pose=nameplate*Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.733),Vector3.ZERO)
 		sign.crest()
-		sign.pose=nameplate
-		sign.glyph(Vector3(2.023,.008,.018),"槐  荫  里",font,.667,.049)
+		sign.letters.append_from(die,0,nameplate*inset)
 		sign.pose=origin*Transform3D(Basis.IDENTITY,Vector3(width-2.99,.052,.027))
 		sign.wing(1.)
 	var stamp=sign.mount(self,"StreetSideName",1,0.)
@@ -111,16 +116,19 @@ func install():
 	shell.name="BayRails"
 	shell.collision_layer=1; shell.collision_mask=0
 	add_child(shell)
+
+func steps(parts) -> Array:
+	return [_lanes,parts.inspection.attach.bind(self,"InspectionLane"),parts.drains.fit.bind(self),
+		canopy_name,parts.canopy.fit.bind(self),_islands]
+
+func _lanes():
 	var paint=Lines.new(); paint.paint()
 	paint.mount(self,"TrafficPaint",1,0.).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var wear=Lines.Rubber.new()
 	wear.apply()
 	wear.mount(self,"WheelScuffs",1,42.).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var yard=Fittings.new(); yard.service()
-	yard.attach(self,"InspectionLane")
-	preload("res://scripts/campaign/forecourt_apron.gd").fit(self)
-	canopy_name()
-	preload("res://scripts/campaign/forecourt_soffit.gd").fit(self)
+
+func _islands():
 	var gate=Sheet.GATE
 	var depth=gate.z-Sheet.REAR
 	for side in [-1,1]:

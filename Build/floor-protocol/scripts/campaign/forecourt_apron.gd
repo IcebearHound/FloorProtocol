@@ -129,12 +129,9 @@ func annex():
 	rod(pipe+Vector3.UP*.446,pipe+Vector3.UP*.498,.086,OXIDE,ZINC,12)
 	grate(Vector3(.495,0,.32),.536,10)
 
-static func fit(yard: Node3D):
-	var kit=new()
-	kit.grate(Vector3(-108.405,0,16.97),1.24,26)
-	kit.annex()
-	var metal=kit.attach(yard,"ApronDrainage")
-	var layer=kit.mount_mesh(yard,"ApronWear",ApronFilm.new().lay())
+func fit(yard: Node3D):
+	var metal=attach(yard,"ApronDrainage")
+	var layer=mount_mesh(yard,"ApronWear",ApronFilm.new().lay())
 	for part in [metal,layer]:
 		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.gi_mode=GeometryInstance3D.GI_MODE_DISABLED

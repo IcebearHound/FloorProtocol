@@ -1,4 +1,5 @@
 extends RefCounted
+const Castings=preload("res://scripts/campaign/forecourt_castings.gd")
 var charge_panel=preload("res://scripts/campaign/five_day_charge_panel.gd").new()
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 var passage=preload("res://scripts/campaign/forecourt_passage.gd").new()
@@ -28,7 +29,85 @@ var active_contacts=-1
 
 
 func setup(world):
-	w=world; c=w.c; charge_panel.setup(w); props=Node3D.new(); props.name="FuelEmergencyCollection"; w.root.add_child(props)
+	var parts=Castings.new()
+	parts.read_saloon()
+	parts.read_running_gear()
+	var rows=parts.jobs()
+	for i in rows.size(): Castings.form(i,rows)
+	for step in _base_steps(world): step.call()
+	for step in stage.steps(self,parts): step.call()
+
+static func _current(world,loading,ticket,story,map) -> bool:
+	return is_instance_valid(loading) and ticket==loading.generation and not loading.is_queued_for_deletion() \
+		and is_instance_valid(story) and not story.is_queued_for_deletion() and world.root==story \
+		and is_instance_valid(map) and not map.is_queued_for_deletion() and is_instance_valid(world.c) and world.c.map==map
+
+func setup_async(world,loading,ticket: int) -> bool:
+	var story=world.root
+	var map=world.c.map
+	if not _current(world,loading,ticket,story,map): return false
+	var tree=loading.get_tree()
+	var trace=preload("res://scripts/campaign/loading_trace.gd").new("fuel_setup")
+	var start=Time.get_ticks_usec()
+	var frame=start
+	var active=0
+	var peak=0
+	var slices=0
+	var parts=Castings.new()
+	# Choose the optional running gear first. While the tree gets its
+	# counter and targets, form the independent fixtures on private tools.
+	for phase in [&"models",&"counter",&"yard"]:
+		var steps: Array
+		var group=-1
+		match phase:
+			&"models":
+				steps=[parts.read_saloon,parts.read_running_gear]
+			&"counter":
+				var rows=parts.jobs()
+				var lanes=clampi(OS.get_processor_count()-1,1,3)
+				group=WorkerThreadPool.add_group_task(Castings.form.bind(rows),rows.size(),lanes,false,"B02 fittings")
+				steps=_base_steps(world)
+			&"yard":
+				steps=stage.steps(self,parts)
+		var index=0
+		var cancelled=false
+		while index<steps.size() or group>=0:
+			if not cancelled and index<steps.size() and Time.get_ticks_usec()-frame<loading.FRAME_BUDGET_US:
+				var step: Callable=steps[index]
+				step.call()
+				index+=1
+				if trace.enabled: trace.mark(str(phase,"-",index,"-",step.get_method()),2.)
+				continue
+			if group>=0 and (cancelled or index==steps.size()) and WorkerThreadPool.is_group_task_completed(group):
+				WorkerThreadPool.wait_for_group_task_completion(group)
+				if cancelled: return false
+				break
+			var elapsed=Time.get_ticks_usec()-frame
+			active+=elapsed
+			peak=maxi(peak,elapsed)
+			slices+=1
+			await tree.process_frame
+			if not _current(world,loading,ticket,story,map):
+				if group<0: return false
+				# No more scene writes. Reap the group without blocking
+				# the menu or depending on its old loading node.
+				cancelled=true
+			frame=Time.get_ticks_usec()
+			trace.last=frame
+	parts=null
+	if trace.enabled:
+		var tail=Time.get_ticks_usec()-frame
+		print("FUEL_ASSEMBLY main_ms=",(active+tail)/1000.," peak_ms=",maxi(peak,tail)/1000.,
+			" frames=",slices+1," wall_ms=",(Time.get_ticks_usec()-start)/1000.)
+	return _current(world,loading,ticket,story,map)
+
+func _base_steps(world) -> Array:
+	w=world; c=w.c
+	drawer=preload("res://scripts/campaign/fuel_drawer.gd").new()
+	return [charge_panel.setup.bind(w),_anchors,_cart,_gate,_shelf]+drawer.stock_steps()+[_forecourt]
+
+func _anchors():
+	props=Node3D.new(); props.name="FuelEmergencyCollection"; w.root.add_child(props)
 	original_staff=c.map.get_node("Buildings/GasStation/加油站值班员")
 	_stage_counter_display(c.map)
 	w.anchor("five_fuel_counter","加油站领取窗",Space.point(c,"B02",Vector3(-110.8,1.5,16.05)),Space.point(c,"B02",Shift.REGISTER))
@@ -44,7 +123,7 @@ func setup(world):
 	w.anchor("five_fuel_bay","三号位 · 黄出租",Space.point(c,"B02",Shift.CAB+Vector3.UP*1.4),Space.point(c,"B02",Shift.VERGE))
 	# A landmark, never a required standing mark or an E interaction.
 	c.targets.five_fuel_bay.collision_layer=0
-	passage.setup(world)
+	passage.setup(w)
 	w.anchor(Shift.CLAIM,"黄车司机 · 取车联",Space.point(c,"B02",Shift.TICKET),Space.point(c,"B02",Shift.WAIT))
 	c.targets[Shift.CLAIM].get_child(0).shape.size=Vector3(.69,.76,.38)
 	# Address the person or read his copy. Both go through the same
@@ -67,20 +146,28 @@ func setup(world):
 			c.targets[keys[i]].get_child(0).shape.size=Vector3(.59,.354,.105)
 	c.targets.five_fuel_gate.get_child(0).shape.size=Vector3(.48,.7,.3)
 	c.targets.five_fuel_cart.get_child(0).shape.size=Vector3(.58,.48,.24)
+
+func _cart():
 	cart=CharacterBody3D.new(); cart.name="SharedPowerCrate"; cart.collision_layer=1; cart.collision_mask=11; cart.floor_snap_length=.3; props.add_child(cart)
 	cart.set_meta("campaign_target","five_fuel_cart")
 	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.7,.8,.7); shape.position.y=.4; cart.add_child(shape)
 	var trolley=preload("res://scripts/campaign/five_day_assets.gd").instantiate("trolley"); cart.add_child(trolley)
+
+func _gate():
 	gate=AnimatableBody3D.new(); gate.name="InspectionIsolationGrid"; gate.sync_to_physics=false; gate.collision_layer=1; gate.collision_mask=2; props.add_child(gate)
-	var lib=preload("res://scripts/asset_library.gd").new()
+	var bounds: AABB
 	for i in 3:
-		var part=preload("res://assets/five-day/metal_gate.scn").instantiate(); var bounds=lib.bounds(part)
+		var part=preload("res://assets/five-day/metal_gate.scn").instantiate()
+		if i==0: bounds=preload("res://scripts/asset_library.gd").new().bounds(part)
 		part.scale=Vector3(1.1/bounds.size.x,2.2/bounds.size.y,1)
 		part.position=Vector3(-1.65+i*1.1,-1.1,0)-bounds.position*part.scale; gate.add_child(part)
 	var blocker=CollisionShape3D.new(); blocker.shape=BoxShape3D.new(); blocker.shape.size=Vector3(3.3,2.2,.12); gate.add_child(blocker)
 	gate_query.shape=blocker.shape; gate_query.collision_mask=2; gate_query.exclude=[gate.get_rid()]
-	drawer=preload("res://scripts/campaign/fuel_drawer.gd").new()
+
+func _shelf():
 	drawer.mount(props,Space.point(c,"B02",drawer.SILL))
+
+func _forecourt():
 	stage=preload("res://scripts/campaign/fuel_forecourt.gd").new()
 	props.add_child(stage); stage.setup(self)
 

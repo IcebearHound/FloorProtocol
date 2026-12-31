@@ -77,10 +77,10 @@ class Phone extends "res://scripts/campaign/casting_surface.gd":
 			if j==1:
 				for y in [2.265,2.625]: box(Vector3(x,y,.121),Vector3(.188,.037,.009),Color.WHITE)
 
-func setup(stage):
+func setup(stage,handset):
 	name="Island02Dispatch"
 	position=Sheet.CALL; rotation.y=PI
-	var handset=Phone.new(); handset.body(); handset.attach(self,"WorkOrder")
+	handset.attach(self,"WorkOrder")
 	var signboard=Phone.new(); signboard.price(); digits=signboard.attach(self,"DamagedRepeater")
 	led=StandardMaterial3D.new()
 	led.albedo_color=Color("fc7a33"); led.emission_enabled=true; led.emission=Color("ff5621")
