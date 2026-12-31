@@ -77,9 +77,9 @@ func drill():
 	check(is_zero_approx(latch.grip.rotation.z) and is_equal_approx(leaf.rotation.y,shut),"handle returns without moving the lock")
 	var hall=c.ORIGIN+c.targets.five_camera_console.get_meta("approach")
 	await aim_at(hall,"five_camera_console")
-	check(c.aim().is_empty() and service.hint("five_camera_console").is_empty() and "安装" not in c.prompt.text,"no early tasks over the stairs")
+	check(c.aim().is_empty() and service.hint("five_camera_console").is_empty() and "安装" not in c.prompt.text,"bare wall before the kit arrives")
 	check(c.targets.camera_yard.collision_layer==0 and service.hint("camera_room0").is_empty(),"unused sockets release the ray")
-	check(not c.targets.five_camera_console.visible and not is_instance_valid(service.channels),"no tester before the equipment arrives")
+	check(not c.targets.five_camera_console.visible and not is_instance_valid(service.monitor),"no dormant monitor")
 	await floor_test.shot("stairs")
 	game.set_physics_process(false); p.set_physics_process(false); c.set_physics_process(false)
 	var before=c.model.data.duplicate(true)
@@ -95,6 +95,10 @@ func drill():
 	await physics_frame; await physics_frame; await process_frame
 	await aim_at(hall,"five_camera_console")
 	check(c.aim()=="five_camera_console" and not c.prompt.visible and not c.icon_hints.sites.is_empty(),"coverage diagram replaces the console list")
+	var screen=service.monitor
+	if not check(is_instance_valid(screen) and screen.is_visible_in_tree(),"commissioning opens the wall terminal"): return
+	wall_fit(screen)
+	check(screen.status.text=="0 / 3" and screen.keycap.text=="Q" and not screen.preview.visible,"no footage before installation")
 	c.handbook.map_route_mode="pin"; c.handbook.tracked_event="D3-05"
 	await tap(KEY_Q)
 	check(c.handbook.tracked_place=="camera_"+marked and c.handbook.map_route_mode=="task" and c.handbook.tracked_event.is_empty(),"Q supersedes an old pin with first empty mount")
@@ -107,7 +111,7 @@ func drill():
 	await tap(KEY_Q)
 	await create_timer(.3).timeout
 	await floor_test.shot("coverage")
-	check(is_instance_valid(service.channels) and service.channels.is_visible_in_tree() and service.channels.multimesh.visible_instance_count==6,"rail tester shows three, two and one lights below installed, marked and empty sockets")
+	check(screen.status.text=="1 / 3" and screen.detail.text=="已标记：车库" and is_equal_approx(screen.progress,1./3.),"wall glass follows the marked socket and installation count")
 	var rows=c.icon_hints.sites
 	check(rows.size()==service.required().size() and rows[0][2] and rows[1][3],"installed, marked and vacant are distinct")
 	check(c.instrument.target=="camera_garage" and c.instrument.mode=="walk" and "车库" in c.objective.text,"diagram, objective and first turn agree")
@@ -122,11 +126,45 @@ func drill():
 	check(c.task_progress_bar.is_visible_in_tree() and c.instrument.jobs==jobs and c.instrument.target=="camera_garage","carry the same socket state on the compass")
 	await floor_test.shot("carry")
 	await aim_at(hall,"five_camera_console")
-	check(not c.task_progress_bar.visible and not c.icon_hints.drawn_sites.is_empty(),"looking back hands the strip to the tester")
+	check(not c.task_progress_bar.visible and not c.icon_hints.drawn_sites.is_empty(),"looking back hands the strip to the wall monitor")
 	for key in service.required(): c.public.cameras[key]={"online":true}
 	service.sync_sites()
-	check(service.channels.multimesh.visible_instance_count==9,"the last camera lights the last bank")
+	check(screen.status.text=="3 / 3" and screen.progress==1. and screen.keycap.text=="R" and screen.action.text=="查看监控","the last installation switches the glass to viewing")
 	check("[ Q ]" not in service.hint("five_camera_console") and "[ R ]" in service.hint("five_camera_console"),"no next action once fitted")
+	c.public.flags.terminal_unlocked=true
+	c.public.power=100.
+	for i in c.public.cameras.size()+1:
+		c.public.total_time+=1.1
+		c.update_cameras()
+		await process_frame
+		if c.optical_samples.has("garage"): break
+	service.sync_sites()
+	check(screen.preview.visible and screen.picture()==c.optical_views.garage.get_texture() and service.sessions.is_empty(),"the actual garage recorder supplies the preview without counting a viewing")
+	await floor_test.shot("wall-monitor")
+	f.world.watch_link={"posts":{"1":marked}}
+	service.sync_sites()
+	check(not screen.preview.visible and screen.picture()==null,"a shared watch never exposes an unassigned feed")
+	f.world.erase("watch_link")
+	service.sync_sites()
+	check(screen.preview.visible,"the sampled picture returns after the watch")
+	c.public.cameras.garage.online=false
+	service.sync_sites()
+	check(not screen.preview.visible and screen.picture()==null and screen.status.text=="3 / 3","signal loss clears the picture, not the installation")
+
+func wall_fit(screen):
+	var glass=screen.get_node("Glass")
+	var normal=glass.global_basis.z
+	var space=p.get_world_3d().direct_space_state
+	check(normal.dot((p.camera.global_position-glass.global_position).normalized())>.96,"glass faces the upstairs approach")
+	for x in [-.34,.34]:
+		for y in [-.41,.41]:
+			var corner=screen.to_global(Vector3(x,y,0))
+			var backing=space.intersect_ray(PhysicsRayQueryParameters3D.create(corner+normal*.1,corner-normal*.04,1))
+			check(not backing.is_empty() and backing.position.distance_to(corner)<.003 and backing.normal.dot(normal)>.99,"chassis seated on solid plaster: "+str(corner))
+	var old=c.ORIGIN+screen.Space.point(c,"A02",Vector3(-10.8,5,-24.2))
+	var probe=PhysicsRayQueryParameters3D.create(p.camera.global_position,old,4)
+	probe.collide_with_areas=true
+	check(space.intersect_ray(probe).get("collider")!=c.targets.five_camera_console,"the old handrail has no console target")
 
 func bathroom():
 	var key="bath_window"

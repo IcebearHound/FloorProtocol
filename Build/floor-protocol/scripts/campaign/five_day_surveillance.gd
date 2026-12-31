@@ -37,13 +37,13 @@ var watch_key=""
 var watch_action=""
 var watch_at=-1.0
 var archive_at=-1.0
-const Tester=preload("res://scripts/campaign/coverage_tester.gd")
+const Monitor=preload("res://scripts/campaign/coverage_tester.gd")
 var active_sites=null
 const Calls=preload("res://scripts/campaign/camera_calls.gd")
 var calls=Calls.new()
 var last_pin=""
 var power_unit: Node3D
-var channels: MultiMeshInstance3D
+var monitor: Monitor
 var suggested=""
 
 func setup(world):
@@ -71,10 +71,8 @@ func setup(world):
 		# Room preparation removes emission from housings. Keep the
 		# removable work ring legible even during a mains outage.
 		rings[key].set_surface_override_material(1,rings[key].mesh.surface_get_material(1))
-	# Stand on the original hallway floor outside the stairwell parapet.
-	w.anchor("five_camera_console","监控总机 · 住宅与街面",Space.point(c,"A02",Vector3(-10.8,5,-24.2)),Space.point(c,"A02",Vector3(-10.8,3.85,-25.35)))
-
-	active_sites=null; channels=null
+	Monitor.place(w)
+	active_sites=null; monitor=null
 	calls.bind(c,mounts)
 	sync_sites()
 
@@ -83,6 +81,7 @@ func restore():
 	flow=Flow.new()
 	sites_on_map={}
 	power_unit=null
+	monitor=null
 	calls.restore()
 	active_sites=null; suggested=""; mounts={}; rings={}; sessions={}; watch_key=""; watch_at=-1.0; archive_at=-1.0
 
@@ -215,9 +214,17 @@ func sync_sites():
 	calls.sync(c.public)
 	# Dormant sockets must not steal the ray from a light, door or parcel.
 	var active=c.public.get("cameras",{}).keys().filter(func(site):return mounts.has(site))
-	if installing(): active.append_array(required())
+	var fitting=installing()
+	var picture: Texture2D
+	if fitting:
+		var sites=required()
+		# Only the commissioning step previews the garage. A later story
+		# observation must always use the player's own monitor session.
+		if sites.all(func(site):return c.public.cameras.has(site)): picture=Monitor.garage_sample(c)
+		active.append_array(sites)
 	var pin=c.handbook.tracked_place if not active.is_empty() and c.handbook else ""
-	if active==active_sites and pin==last_pin: return
+	if active==active_sites and pin==last_pin:
+		if not is_instance_valid(monitor) or monitor.picture()==picture: return
 	last_pin=pin
 	active_sites=active
 	for site in mounts:
@@ -229,8 +236,12 @@ func sync_sites():
 		console.collision_layer=0 if active.is_empty() else 4
 		console.visible=not active.is_empty()
 		if console.visible:
-			if not is_instance_valid(channels): channels=Tester.new().fix_to(console)
-			Tester.show_channels(channels,coverage())
+			if not is_instance_valid(monitor):
+				monitor=Monitor.new()
+				monitor.mount_on(console)
+			monitor.show_channels(coverage(),fitting,picture)
+		elif is_instance_valid(monitor):
+			monitor.set_picture(null)
 
 func coverage() -> Array:
 	var result=[]
