@@ -64,20 +64,24 @@ func setup(owner):
 func state() -> Dictionary: return care.state().get("supplies",{})
 func prepare():
 	ensure()
-	# A player can retrieve the kit between sealing the reserve and the
-	# hatch incident. Move that one kit to the bedside; never keep a second
-	# inventory copy after laying it out or restoring an older care save.
+	# A withdrawn case may be in a bag or on the ground when the hatch
+	# closes. From here on, the bedside layout owns the sole original.
 	var c=care.c
-	var bags=c.model.data.get("physical_items",{}).get("bags",{})
+	var ledger=c.model.data.get("physical_items",{})
+	var ground=ledger.get("ground",{})
+	for key in ground.keys():
+		if ground[key].item!="medical_kit": continue
+		ground.erase(key)
+		ledger.ground_serial=int(ledger.get("ground_serial",0))+1
+	var bags=ledger.get("bags",{})
 	for token in bags:
 		if int(bags[token].get("medical_kit",0))<=0: continue
 		bags[token].erase("medical_kit")
-		if state().medical_kit.mode=="stock" and not care.state().consumed:
-			care.w.preparation.reserve.state().gear.medical_kit=true
-		for peer in c.game.players:
-			var player=c.game.players[peer]
-			if c.member_tokens.get(peer,"")==token and player.inventory.equipped=="medical_kit":
-				player.inventory.equipped="none"
+		Physical._clear_saved_hand(c.model.data,token,"medical_kit")
+	for player in c.game.players.values():
+		if player.inventory.equipped=="medical_kit": player.inventory.equipped="none"
+	var stock=state().medical_kit.mode=="stock" and not care.state().consumed
+	care.w.preparation.reserve.state().gear.medical_kit=stock and c.model.data.five_day.items.get("medical_kit",false)
 
 func ensure():
 	var s=care.state()

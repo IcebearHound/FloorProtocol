@@ -158,10 +158,18 @@ func run():
 		var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.15,.15,.15); area.add_child(shape)
 	await physics_frame; await physics_frame
 	w.c.model.data.physical_items.bags[token].medical_kit=1
+	w.c.model.data.members={token:{"personal_inventory":{"equipped":"medical_kit"}}}
 	w.preparation.reserve.state().gear.erase("medical_kit")
 	p.inventory.equipped="medical_kit"
 	care.supplies.prepare()
-	check(p.inventory.equipped=="none" and not w.c.model.data.physical_items.bags[token].has("medical_kit") and w.preparation.reserve.state().gear.medical_kit,"the one kit carried into care moves onto the reserve lid")
+	check(p.inventory.equipped=="none" and w.c.model.data.members[token].personal_inventory.equipped=="none" and not w.c.model.data.physical_items.bags[token].has("medical_kit") and w.preparation.reserve.state().gear.medical_kit,"the one kit carried into care moves onto the reserve lid and leaves both live and saved hands")
+	var ledger=w.c.model.data.physical_items
+	var dropped={"item":"medical_kit","region":"home","at":[0.,0.,1.]}
+	var other={"item":"medical_card","region":"home","at":[1.,0.,1.]}
+	ledger.ground_serial=2; ledger.ground={"1":other,"2":dropped}; ledger.bags[token].medical_kit=0
+	w.preparation.reserve.state().gear.erase("medical_kit")
+	care.supplies.prepare(); care.supplies.prepare()
+	check(ledger.ground=={"1":other} and ledger.ground_serial==3 and ledger.bags[token].medical_kit==0 and w.preparation.reserve.state().gear.medical_kit,"a withdrawn and dropped case moves to the lid once, invalidating its old pickup without moving the card")
 	check(Care.valid(s) and Supplies.valid(s.supplies),"fresh care layout valid and old semantic state retained")
 	check(s.supplies.values().all(func(row):return row.mode=="stock") and not care.supplies.ready(),"fresh kit and dressing stay at real stock until picked up")
 	check(not care.guard("surface",1).is_empty(),"one shelf action cannot claim pollution already separated")
@@ -173,6 +181,9 @@ func run():
 	check(s.dirty_separated and s.clean and s.supplies.dirty_canvas.mode=="dirty" and w.c.model.data.five_day.done.surface,"actual dirty placement completes surface outcome without extra confirmation")
 	reach(care,p,"five_care_kit",true)
 	check(s.supplies.medical_kit.holder==token and s.supplies.dressing.mode=="clipped" and Supplies.valid(s.supplies),"take both as one carried case, with only one holder")
+	ledger.ground_serial=4; ledger.ground["4"]=dropped
+	care.supplies.prepare()
+	check(ledger.ground=={"1":other} and ledger.ground_serial==5 and not w.preparation.reserve.state().gear.medical_kit and s.supplies.medical_kit.holder==token and s.supplies.dressing.mode=="clipped","an older duplicated ground record cannot refill the lid or displace a held bedside case")
 	var orphan=s.supplies.duplicate(true); orphan.medical_kit={"mode":"stock","holder":""}
 	check(not Supplies.valid(orphan),"clipped dressing requires the original case in hand")
 	reach(care,p,"five_care_dirty")
