@@ -26,6 +26,7 @@ var previous=-1.
 func cue(stream: AudioStream,at: Vector3,when: float,speed: float,gain: float,metres: float) -> AudioStreamPlayer3D:
 	var mouth=AudioStreamPlayer3D.new()
 	mouth.bus="SFX" if stream==GLASS else "Voice"
+	if stream!=GLASS: mouth.panning_strength=preload("res://scripts/player_hearing.gd").steady_pan()
 	mouth.stream=stream
 	mouth.position=at
 	mouth.volume_db=gain
@@ -43,6 +44,7 @@ func prepare(c):
 	# Give a turned-away listener a bearing without a floating arrow.
 	plea=AudioStreamPlayer3D.new()
 	plea.bus="Voice"; plea.stream=MOUTH
+	plea.panning_strength=preload("res://scripts/player_hearing.gd").steady_pan()
 	plea.unit_size=7.; plea.volume_db=-9.; plea.max_db=-9.
 	plea.position=Vector3.UP*2.47
 	add_child(plea)

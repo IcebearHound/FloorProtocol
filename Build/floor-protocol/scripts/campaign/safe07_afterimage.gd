@@ -76,6 +76,7 @@ func install(safe):
 	caption=safe.fittings.ink(grille,Vector3(-.045,0,.075),"传声",.051,"ffe7bd")
 	voice=AudioStreamPlayer3D.new(); grille.add_child(voice)
 	voice.stream=VOICE; voice.bus="Voice"; voice.unit_size=2.2; voice.max_distance=5.
+	voice.panning_strength=preload("res://scripts/player_hearing.gd").steady_pan()
 	voice.volume_db=-3.
 	var cloth=PlaneMesh.new()
 	cloth.size=Vector2(1.18,1.62); cloth.subdivide_width=48; cloth.subdivide_depth=68

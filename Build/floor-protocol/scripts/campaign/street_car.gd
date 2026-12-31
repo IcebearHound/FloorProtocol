@@ -106,6 +106,14 @@ func audio_setup():
 		# Elva can already have emitters from the original embedded bank.
 		if EXHAUST.has(key_name): player.stream=EXHAUST[key_name]
 		player.bus="SFX"; sound[key_name]=player
+	set_cabin_mix(false)
+
+func set_cabin_mix(aboard: bool):
+	if sound.is_empty(): return
+	# The occupant hears the whole chassis. Door and impact cues still
+	# point to their source, as do all the other cars in the street.
+	var pan=0. if aboard else Hearing.steady_pan()
+	for layer in LOOPS: sound[layer].panning_strength=pan
 
 func cap() -> Vector3:
 	return Cars.cap(code)

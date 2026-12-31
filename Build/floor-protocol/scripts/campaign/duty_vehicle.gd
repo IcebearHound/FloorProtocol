@@ -2,6 +2,7 @@ extends RefCounted
 ## One authoritative chassis and one rigid display assembly per purchase.
 ## Historic save data never contains nodes, peer IDs or wheel speeds.
 const Motion=preload("res://scripts/campaign/ride_motion.gd")
+const Hearing=preload("res://scripts/player_hearing.gd")
 const FLEET="res://assets/rides/community_set.scn"
 const HERITAGE="res://assets/rides/watch_round.scn"
 const REBOUND_TIME=.16
@@ -115,7 +116,11 @@ func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
 		engine.max_distance=32. if motor else 10.
 		engine.unit_size=3.5; engine.attenuation_filter_cutoff_hz=3500
 		body.add_child(engine)
+		set_cabin_mix(false)
 	relocate(initial)
+
+func set_cabin_mix(aboard: bool):
+	if is_instance_valid(engine): engine.panning_strength=0. if aboard else Hearing.steady_pan()
 
 # One draw for the painted corner brackets and the short chevron showing
 # the safe direction out of the garage. Stays put when the vehicle moves.

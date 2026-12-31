@@ -72,6 +72,7 @@ func _ready():
 	player=AudioStreamPlayer3D.new() if positional else AudioStreamPlayer.new()
 	player.bus=Pace.voice_bus(); player.pitch_scale=Pace.SPEECH_RATE; player.volume_db=-3; add_child(player)
 	if positional:
+		player.panning_strength=preload("res://scripts/player_hearing.gd").steady_pan()
 		player.attenuation_model=AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		player.unit_size=2.5; player.max_distance=18.0; player.global_position=voice_position
 	player.finished.connect(ended)

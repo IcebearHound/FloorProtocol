@@ -35,13 +35,16 @@ static func start(p,v,seat: int) -> Dictionary:
 		rec.mask=1048573; rec.fov=p.game.walking_fov
 		rec.cabin=Cabin.new()
 		rec.cabin.begin(p,rec)
+		v.set_cabin_mix(true)
 		if v.car:
 			rec.returning=false; rec.glance=false; rec.rearm=Input.is_action_pressed(Cabin.REAR)
 		p.arm_motion.conceal(); p.lamp.visible=false; p.pace.reset()
 	return rec
 
 static func restore(p,rec: Dictionary,at: Vector3):
-	if rec.get("cabin")!=null: rec.cabin.close(p,rec)
+	if rec.get("cabin")!=null:
+		rec.v.set_cabin_mix(false)
+		rec.cabin.close(p,rec)
 	p.global_position=at; p.target_pos=p.position; p.last_safe=at
 	p.velocity=Vector3.ZERO; p.traversing=false; p.collision_mask=9
 	p.grounded=true; p.motion_guard.air_since=-1; p.campaign_pose_history.clear()

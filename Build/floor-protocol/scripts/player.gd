@@ -3,6 +3,7 @@ const Reach=preload("res://scripts/interaction_reach.gd")
 const Focus=preload("res://scripts/interaction_focus.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const PadMotion=preload("res://scripts/pad_motion.gd")
+const Hearing=preload("res://scripts/player_hearing.gd")
 var step_floor_normal=Vector3.UP
 var step_supported=false
 var campaign_pose_history=PackedVector3Array()
@@ -41,6 +42,7 @@ var lift_riding=false
 var traversing=false
 var lift_offset=Vector3.ZERO
 var camera: Camera3D
+var hearing: Hearing
 var collider: CollisionShape3D
 var lamp: SpotLight3D
 var avatar: Node3D
@@ -206,6 +208,8 @@ func build():
 		camera.far=75
 		add_child(camera)
 		camera.current=true
+		hearing=Hearing.new()
+		add_child(hearing)
 		lamp=SpotLight3D.new()
 		lamp.position=Vector3(.15,-.14,-.10)
 		lamp.spot_range=19

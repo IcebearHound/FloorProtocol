@@ -53,7 +53,7 @@ func sector(dir: Vector2) -> int:
 
 func sounded(glyph: int,at: Vector3,gain: float):
 	if not listening(): return
-	var delta: Vector3=at-game.local_player.camera.global_position
+	var delta: Vector3=at-preload("res://scripts/player_hearing.gd").position_for(game.local_player)
 	var dir=Vector2(delta.x,delta.z)
 	if dir.length_squared()<.12: return
 	var distance=delta.length()

@@ -210,6 +210,7 @@ func set_voice_source(actor: Node3D):
 		voice.stop(); voice.queue_free(); voice=AudioStreamPlayer3D.new()
 		voice.bus="Voice"; voice.stream=BLIP; voice.volume_db=-29
 		voice.attenuation_model=AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		voice.panning_strength=preload("res://scripts/player_hearing.gd").steady_pan()
 		voice.unit_size=2.5; voice.max_distance=18.0; add_child(voice)
 	voice.global_position=actor.global_position+Vector3.UP*1.5
 	if voiced and is_instance_valid(qwen_voice) and not qwen_voice.positional:

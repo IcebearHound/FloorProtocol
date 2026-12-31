@@ -99,6 +99,7 @@ func fit(key: String,code: String):
 	Street.detail(contact,32.)
 	add_child(contact)
 	engine=source("Rolling",preload("res://assets/rides/patrol/coast.wav"),.45,4.,42.)
+	engine.panning_strength=preload("res://scripts/player_hearing.gd").steady_pan()
 	if van: return
 	siren=source("Wail",preload("res://assets/rides/patrol/wail.wav"),roof,8.,82.)
 	siren.pitch_scale=.935 if key=="aid" else 1.

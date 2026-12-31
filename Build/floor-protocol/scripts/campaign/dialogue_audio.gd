@@ -163,8 +163,7 @@ func audible(entry: Dictionary,origin: Dictionary={}) -> bool:
 	if origin.get("remote",false): return int(entry.get("actor",0)) in [0,c.game.multiplayer.get_unique_id()]
 	var listener=c.game.players.get(c.game.multiplayer.get_unique_id())
 	if not is_instance_valid(listener): return false
-	var camera=listener.get("camera")
-	var at=camera.global_position if is_instance_valid(camera) else listener.global_position+Vector3.UP*1.6
+	var at=preload("res://scripts/player_hearing.gd").position_for(listener)
 	if entry.get("source_key","")=="lift_control":
 		return absf(at.y-origin.at.y)<2.45 and at.distance_to(origin.at)<5.
 	return at.distance_to(origin.at)<=18.0

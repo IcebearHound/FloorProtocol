@@ -23,6 +23,7 @@ func setup(world):
 	_world=weakref(world); c=w.c; seen={}; previous_event=""; section=""
 	plan=JSON.parse_string(FileAccess.get_file_as_string(DIR+"speech-plan.json"))
 	speech=player("",-15,26); speech.bus="Voice"; speech.finished.connect(next_clip)
+	speech.panning_strength=preload("res://scripts/player_hearing.gd").steady_pan()
 	receiver=AudioStreamPlayer.new(); receiver.name="BroadcastMonitor"; receiver.bus="Voice"; receiver.volume_db=-3
 	w.root.add_child(receiver)
 	drip=player("evac-drips.wav",-27,15); drip.finished.connect(func():
