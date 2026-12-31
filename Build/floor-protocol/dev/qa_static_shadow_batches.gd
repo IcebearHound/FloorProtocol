@@ -25,6 +25,38 @@ func fixture():
 	var sources=[]
 	for i in 5: sources.append(make_source(buildings,"Wall"+str(i),Vector3(i+1,1,1)))
 	return {"map":map,"root":buildings,"sources":sources}
+func casters(host: Node) -> Array:
+	return host.get_children(true).filter(func(n): return n.get_meta("static_shadow_batch",false))
+
+func copied_props():
+	var f=fixture()
+	Batches.build(f.map)
+	var batch=casters(f.root)[0]
+	var watch=f.sources[0].get_child(0)
+	var copy=f.sources[0].duplicate()
+	root.add_child(copy)
+	check(copy.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON,"a prop copied from a batched street casts its own shadow")
+	copy.position.z+=2.
+	copy.hide()
+	copy.free() # same-frame removal used to call request() on a null batch
+	var room=f.root.duplicate()
+	root.add_child(room)
+	check(casters(room).is_empty() and room.get_child_count()==5,"a copied room does not inherit its source's shadow-only proxy")
+	var set_copy=f.sources[1].duplicate(Node.DUPLICATE_SCRIPTS)
+	root.add_child(set_copy)
+	await process_frame
+	await process_frame
+	check(room.get_children().all(func(n):return n.cast_shadow==1 and not n.has_node("StaticShadowWatch")),"copied meshes shed only the unbound guard")
+	check(set_copy.cast_shadow==1 and not set_copy.has_node("StaticShadowWatch"),"a copied bedroom set works without duplicating signals or groups")
+	set_copy.free()
+	room.free()
+	await process_frame
+	check(batch.visible and watch.enabled and not watch.batch.pending and f.sources.all(func(n):return n.cast_shadow==0),"copy removal leaves the original shadows intact")
+	f.sources[0].hide()
+	await process_frame
+	check(not batch.visible and f.sources[1].cast_shadow==1,"the real source can still retire the original batch")
+	f.map.free()
+
 func mixed(plus_normals: bool):
 	var f=fixture()
 	var expected=PackedVector3Array()
@@ -56,7 +88,7 @@ func mixed(plus_normals: bool):
 		n.mesh.shadow_mesh=shadow
 		for j in face: expected.append(n.transform*corners[j])
 	var report=Batches.build(f.map)
-	var list=f.root.get_children().filter(func(n):return n.get_meta("static_shadow_batch",false))
+	var list=casters(f.root)
 	check(list.size()==1 and report.triangles==10,"count every indexed and plain input triangle once")
 	if list.size()==1:
 		var b=list[0]
@@ -103,7 +135,7 @@ func residence():
 	check(report.sources==3 and report.batches==1,"slabs in one quadrant share a guarded shadow")
 	check(slabs.slice(3).all(func(n):return n.cast_shadow==1),"another storey, transparent glass and a second pass stay separate")
 	if report.batches==1:
-		var batch=block.get_child(-1)
+		var batch=casters(block)[0]
 		var expected=PackedVector3Array()
 		for node in slabs.slice(0,3):
 			expected.append_array(node.transform*node.mesh.get_faces())
@@ -145,7 +177,7 @@ func prepared_inputs():
 	var expected=PackedVector3Array()
 	for source in sources: expected.append_array(source.transform*source.mesh.get_faces())
 	report=Batches.build(map)
-	var batch=buildings.get_child(-1)
+	var batch=casters(buildings)[0]
 	check(report.batches==1 and report.prepared_meshes==3 and report.surface_reads==1 and batch.transform*batch.mesh.get_faces()==expected,"replacement mesh reads live data, transforms remain live on a cache hit")
 	map.free()
 
@@ -174,7 +206,7 @@ func prepared_plates():
 		for source in sources:
 			if source.visible: expected.append_array(source.transform*source.mesh.get_faces())
 		var report=Batches.build(map)
-		var batch=buildings.get_child(-1)
+		var batch=casters(buildings)[0]
 		check(report.batches==1 and batch.transform*batch.mesh.get_faces()==expected,"exact shadow faces: "+change)
 		if change=="none":
 			check(report.prepared_batches==1 and report.surface_reads==0 and batch.mesh==plate,"reuse packed plate without a readback")
@@ -191,7 +223,7 @@ func shared_guards():
 		extra.material_override=shared
 		f.sources.append(extra)
 	var report=Batches.build(f.map)
-	var batches=f.root.get_children().filter(func(n):return n.get_meta("static_shadow_batch",false))
+	var batches=casters(f.root)
 	check(report.batches==2 and report.sources==10,"two independent cells use one material")
 	check(batches.size()==2 and batches[0].get_active_material(0)==batches[1].get_active_material(0),"same cull mode shares one shadow material in this map")
 	root.remove_child(f.map)
@@ -207,6 +239,7 @@ func run():
 	prepared_inputs()
 	prepared_plates()
 	await shared_guards()
+	await copied_props()
 	mixed(false); mixed(true)
 	root.unfocusable=true; root.position=Vector2i(-12000,-12000)
 	var f=fixture(); var before=[]
@@ -216,7 +249,7 @@ func run():
 	var top=make_source(f.root,"Top",Vector3(3,3,1)); top.top_level=true
 	var report=Batches.build(f.map)
 	check(report.sources==5 and report.batches==1,"batch only opaque static sources; exclude door, glass and top-level mesh")
-	var batch=f.root.get_children().filter(func(node):return node.get_meta("static_shadow_batch",false))[0]
+	var batch=casters(f.root)[0]
 	var expected=PackedVector3Array()
 	for faces in before: expected.append_array(faces)
 	var actual=batch.transform*batch.mesh.get_faces()
@@ -238,7 +271,7 @@ func run():
 	cabinet.set_meta("hinge",true)
 	for source in f.sources: source.reparent(cabinet)
 	Batches.build(f.map)
-	var merged=cabinet.get_children().filter(func(node):return node.get_meta("static_shadow_batch",false))
+	var merged=casters(cabinet)
 	check(merged.size()==1,"fixed geometry beneath a known cabinet/hinge parent can share shadow submissions")
 	batch=merged[0]; cabinet.position.x=2; cabinet.rotation.y=.5; await process_frame
 	check(not batch.get_meta("disabled",false),"cabinet parent motion keeps shared shadows attached")
@@ -250,7 +283,7 @@ func run():
 		var primitive=BoxMesh.new(); primitive.material=StandardMaterial3D.new(); source.mesh=primitive
 		expected.append_array(source.transform*primitive.get_faces())
 	Batches.build(f.map)
-	batch=f.root.get_children().filter(func(node):return node.get_meta("static_shadow_batch",false))[0]
+	batch=casters(f.root)[0]
 	check(batch.transform*batch.mesh.get_faces()==expected,"procedural primitive geometry retains exact shadow triangles")
 	f.sources[0].mesh.size=Vector3(2,2,2); await process_frame
 	check(batch.get_meta("disabled",false),"editing a procedural mesh wakes its resource guard")
@@ -265,7 +298,7 @@ func run():
 		f.sources[i].mesh=primitive
 		expected.append_array(f.sources[i].transform*primitive.get_faces())
 	report=Batches.build(f.map)
-	var varied=f.root.get_children().filter(func(n): return n.get_meta("static_shadow_batch",false))
+	var varied=casters(f.root)
 	check(report.sources==5 and varied.size()==1 and varied[0].transform*varied[0].mesh.get_faces()==expected,"the box cache distinguishes size, subdivisions and reversed faces")
 	check(report.box_sizes==3 and report.surface_reads==3,"two winding templates and one subdivided input serve every box size")
 	f.map.free()
@@ -278,7 +311,7 @@ func run():
 		source.mesh.shadow_mesh=shadow
 		expected_shadow.append_array(source.transform*shadow.get_faces())
 	Batches.build(f.map)
-	batch=f.root.get_children().filter(func(node):return node.get_meta("static_shadow_batch",false))[0]
+	batch=casters(f.root)[0]
 	check(batch.transform*batch.mesh.get_faces()==expected_shadow,"imported custom shadow geometry is retained exactly")
 	check(batch.mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]==null,"vertex-only imported shadows preserve their normal-bias path")
 	f.map.free()
@@ -292,13 +325,13 @@ func run():
 	Batches.record_inputs(f.map)
 	report=Batches.build(f.map)
 	check(report.prepared_meshes==5 and report.surface_reads==0,"compressed custom shadows are recovered during capture, not on entry")
-	batch=f.root.get_children().filter(func(node):return node.get_meta("static_shadow_batch",false))[0]
+	batch=casters(f.root)[0]
 	check(batch.transform*batch.mesh.get_faces()==expected_shadow,"Godot 4.5 compressed vertex-only shadows recover exact GPU positions")
 	check(batch.mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]==null,"compressed shadow recovery preserves vertex-only shader input")
 	f.map.free()
 	for action in ["hide","remove","material","reparent"]:
 		f=fixture(); Batches.build(f.map)
-		batch=f.root.get_children().filter(func(node):return node.get_meta("static_shadow_batch",false))[0]
+		batch=casters(f.root)[0]
 		if action=="hide": f.sources[0].hide()
 		if action=="remove": f.sources[0].free()
 		if action=="material": f.sources[0].get_active_material(0).albedo_color=Color.RED; f.sources[0].get_active_material(0).emit_changed()
@@ -307,7 +340,7 @@ func run():
 		check(batch.get_meta("disabled",false) and not batch.visible,"source "+action+" invalidates stale merged shadow")
 		f.map.free()
 	f=fixture(); Batches.build(f.map)
-	batch=f.root.get_child(-1)
+	batch=casters(f.root)[0]
 	for source in f.sources: source.free()
 	await process_frame; await process_frame
 	check(not batch.visible and batch.get_meta("disabled",false),"coalesced validation survives removal of the final source")
@@ -318,7 +351,7 @@ func run():
 		for source in f.sources: expected.append_array(source.transform*source.mesh.get_faces())
 		var probe=Probe.new(); root.add_child(probe)
 		var complete=await Batches.apply_async(f.map,probe,probe.generation)
-		batch=f.root.get_children().filter(func(node):return node.get_meta("static_shadow_batch",false))[0]
+		batch=casters(f.root)[0]
 		check(complete and batch.transform*batch.mesh.get_faces()==expected,"sliced preparation retains the exact synchronous shadow geometry")
 		check(f.map.get_meta("static_shadow_batches").sources==5,"sliced preparation publishes readiness after all groups finish")
 		f.map.free()

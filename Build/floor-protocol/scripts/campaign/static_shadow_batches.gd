@@ -341,7 +341,9 @@ static func merge_group(key: Array,groups: Dictionary,inputs: Inputs) -> Array:
 	# Baked streets already contain @MeshInstance3D@… names. A second
 	# automatic batch name can shadow an imported sibling and its collider.
 	batch.name="StaticShadowBatch_%d"%nodes[0].get_index()
-	key[0].add_child(batch,true)
+	# The merged caster belongs only to this group. Duplicating a complete
+	# room must not also copy its frozen shadow and original source metadata.
+	key[0].add_child(batch,true,Node.INTERNAL_MODE_BACK)
 	var guards=[]
 	var validation=Watch.Batch.new()
 	validation.target=weakref(batch)

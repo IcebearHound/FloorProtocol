@@ -48,12 +48,24 @@ var source: WeakRef
 var parent: WeakRef
 var pose: Transform3D
 var batch: Batch
-var enabled=true
+# Only merge_group binds a guard. Duplicating a live prop also copies its
+# children and cast_shadow=OFF, but not this runtime group or its weak refs.
+var enabled=false
+func _ready():
+	var mesh=get_parent() as MeshInstance3D
+	if not batch or not source or source.get_ref()!=mesh:
+		# A detached prop must cast its own shadow; it cannot borrow the
+		# original wall's geometry or request work on that wall's batch.
+		if mesh and mesh.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		queue_free()
+		return
+	enabled=true
+	set_notify_transform(true)
 func deactivate():
 	enabled=false; set_notify_transform(false)
 func _exit_tree():
-	if enabled: batch.request()
-func _ready(): set_notify_transform(true)
+	if enabled and batch: batch.request()
 func _notification(what):
 	if not enabled: return
 	if what==NOTIFICATION_TRANSFORM_CHANGED or what==NOTIFICATION_VISIBILITY_CHANGED:

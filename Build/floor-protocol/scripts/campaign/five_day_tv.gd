@@ -68,7 +68,9 @@ func setup(world):
 	consenting_party.clear()
 	if c.game.authority: c.model.tv_lamps=[]
 	# Reuse the indexed A02 television mesh; the third bedroom lacked a set.
-	south_tv=c.map.get_node("Buildings/A02/TV_04").duplicate(0)
+	# Keep the source's shadow guard long enough to detach this copy from
+	# a prepared batch. Do not inherit groups or signal connections.
+	south_tv=c.map.get_node("Buildings/A02/TV_04").duplicate(Node.DUPLICATE_SCRIPTS)
 	south_tv.name="TV_FiveDaySouth"; w.root.add_child(south_tv)
 	south_tv.global_transform=c.map.get_node("Buildings/A02/TV_04").global_transform
 	south_tv.global_basis=Basis(Vector3.UP,PI)*south_tv.global_basis
