@@ -136,8 +136,10 @@ func initialize():
 	repair.c=c; repair.initialize()
 	if f.event=="D5-02" and not f.world.underground.get("notice_sent",false):
 		f.world.underground["notice_sent"]=true
-		var message="你们那房子底下有条检修道，能通地铁。旧图纸还在一楼车库工具柜，下层找找。先核对路线，等正式撤离消息。"
-		c.model.record_activity("社区值守 · 最后确认消息",message,0)
+		# Keep the activity hint for handoffs without the original SMS.
+		# Never file the same directions a second time on a normal crossing.
+		if not f.done.has("folder") and not f.get("messages",[]).any(func(msg): return msg.get("message_id","")=="D5-02/community_blue_folder"):
+			c.model.record_activity("社区值守 · 最后确认消息","地下检修道通地铁站。\n旧图纸在一楼车库红柜的下层抽屉。\n先核对路线，等接应通知再去车站。",0)
 
 func state() -> Dictionary: return c.model.data.five_day.world.get("underground",{})
 
@@ -197,7 +199,7 @@ func field_hint(key: String) -> String:
 		if not f.done.has("folder"): return ""
 		return "[ R ] 展开蓝图" if f.done.has("indicator") else "看看墙上两格小窗写着什么"
 	if key=="five_hatch" and f.done.has("indicator"):
-		if f.done.has("route"): return "[ E ] 确认锁扣"
+		if f.done.has("route"): return "[ E ] 确认锁扣" if f.world.underground.locks.size()==3 else "[ R ] 看锁扣位置"
 		return "[ E ] 对照入口   [ R ] 蓝图" if knows_route() else "[ E ] 对照蓝图"
 	if key in lock_anchors:
 		var index=lock_anchors.find(key)
@@ -296,7 +298,7 @@ func guard(task: String,id: int) -> String:
 	if task=="route":
 		var token=c.member_tokens.get(id,"")
 		if token not in s.get("traced",[]) and float(s.route_read.get(token,0))<5: return "展开蓝图，先点「5 活地板」，再点「1 去地铁」。"
-	if task=="lock" and s.locks.size()<3: return "还有没试过的锁扣。"
+	if task=="lock" and s.locks.size()<3: return w.Rules.Survey.lock_hint(s.locks)+"。"
 	return ""
 
 func tick(delta: float):

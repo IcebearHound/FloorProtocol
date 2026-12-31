@@ -243,7 +243,9 @@ func run():
 	intro.receipt_dismiss.pressed.emit()
 	check(c.requests.size()==1 and not c.panel.visible,"one stow acknowledges all items without a request")
 	c.public.five_day.world.cargo={"holder":1,"stored":false}
-	check(Intro.description("parcel",c.public).contains("按 B") and Intro.description("parcel",c.public).contains("收起后"),"parcel receipt explains re-equipping deliberately stowed cargo")
+	var parcel_note=Intro.description("parcel",c.public)
+	check("按 B" in parcel_note and "收起后" in parcel_note and "按 T" in parcel_note,"parcel receipt explains drawing deliberately stowed cargo from the bag")
+	check("空手时按 F" in Intro.description("flashlight",c.public),"the lamp does not require opening a bag with free hands")
 	await request_grip(c,"parcel")
 	c.public.five_day.world.erase("cargo")
 	c.close_panel(); c.public.physical_items.bags[token].dirty_sheet=1; c.public.physical_items.bags[token].laundry_ticket=1

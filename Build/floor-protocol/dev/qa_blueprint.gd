@@ -9,6 +9,36 @@ func tap(code: int):
 func diagram() -> Control:
 	return c.panel_body.find_child("MapPin1",true,false).get_parent()
 
+# An already open map receives the same public changes as a second
+# reader upstairs. No input, progress or task receipts are injected.
+func check_margin():
+	var sheet=preload("res://scripts/campaign/five_day_blueprint.gd").new()
+	sheet.note=Label.new(); sheet.add_child(sheet.note)
+	var route={"locks":[],"metro_power":false,"metro_latched":false}
+	var f={"event":"D5-02","done":{},"world":{"underground":route}}
+	sheet.chapter={"public":{"five_day":f}}
+	sheet.sync_marks(); sheet.update_note()
+	check("指示窗" in sheet.note.text and "断电" not in sheet.note.text,"the old drawing sends the reader to observe before stating a fault")
+	f.done.indicator=true; sheet.sync_marks(); sheet.update_note()
+	check("断电" in sheet.note.text and "断路器" in sheet.note.text,"the two flags explain what blocked the route")
+	f.done.route=true; sheet.sync_marks()
+	for missing in 3:
+		route.locks=[0,1,2]
+		route.locks.erase(missing)
+		check(sheet.sync_marks(),"a peer tested a different pair of catches")
+		sheet.update_note()
+		check(("0"+str(missing+1)) in sheet.note.text and ("靠墙" if missing==2 else "马桶旁") in sheet.note.text,"one numbered catch remains on the correct side")
+	f.event="D5-03"; f.done={"breaker":true}; route.metro_power=true
+	sheet.sync_marks(); sheet.update_note()
+	check("手轮" in sheet.note.text and "拓印" not in sheet.note.text,"power alone does not send the reader home")
+	f.done.crank=true; route.metro_latched=true; sheet.sync_marks(); sheet.update_note()
+	check("拓下" in sheet.note.text and "回卫生间" not in sheet.note.text,"latching is not a rubbing")
+	f.done.rubbing=true
+	check(sheet.sync_marks(),"the rubbing changes the note even when neither lamp changed")
+	sheet.update_note()
+	check("回卫生间" in sheet.note.text and "最后一个人" in sheet.note.text,"only a real rubbing starts the return")
+	sheet.free()
+
 func test_drawer() -> bool:
 	if not await walk_target("original lower tool cabinet",u.CABINET,point("blue_folder")): return false
 	var cabinet=c.wardrobe.cabinets.rig(u.CABINET)
@@ -97,6 +127,7 @@ func test_catches() -> bool:
 			check(u.state().locks.size()==1 and u.fittings.tests[2].pin.position.x>u.fittings.tests[2].x+.04,"old lock slides loose, duplicate inspection does not count twice")
 		if i==0:
 			check(u.state().locks.size()==2 and is_equal_approx(u.fittings.tests[0].pin.position.x,u.fittings.tests[0].x),"sound catch snaps back and holds")
+			check("02" in c.goal_text() and "马桶旁" in c.goal_text() and "确认锁扣" not in u.field_hint("five_hatch"),"guide the last real lock, not the empty centre of the lid")
 			await capture_endpoint("tested")
 	for tick in 72:
 		if u.fittings.response.playing: heard=true
@@ -106,6 +137,7 @@ func test_catches() -> bool:
 	return check(c.public.five_day.event=="D5-03" and u.state().locks.size()==3 and not game.ui_block,"all three fittings finish without another click in space")
 
 func route():
+	check_margin()
 	u=c.five_day.underground
 	var ref=c.five_day.refuge
 	for door in ref.DOORS:

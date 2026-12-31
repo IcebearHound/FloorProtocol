@@ -20,8 +20,23 @@ static func active(chapter) -> bool:
 	var f=chapter.public.get("five_day",{})
 	return f.get("event","")=="D5-03" or (f.get("event","")=="D5-02" and f.done.has("indicator"))
 
+# These are the numbers on the actual three tabs. A used tab is not
+# another objective, even if a different teammate tested it.
+static func lock_hint(tested: Array) -> String:
+	if tested.is_empty(): return "对准三处锁扣，逐个按 E 试扣"
+	if tested.size()==1:
+		if 2 in tested: return "还剩马桶旁的 01 和 02 号锁扣"
+		return "再试 %s 和 03 号锁扣"%("02" if 0 in tested else "01")
+	if tested.size()==2:
+		if 2 not in tested: return "只剩靠墙的 03 号锁座"
+		return "只剩马桶旁的 %s 号锁扣"%("02" if 0 in tested else "01")
+	return "对准盖板按 E 确认锁扣"
+
 static func note(chapter) -> String:
 	var f=chapter.public.five_day
+	if f.event=="D5-02":
+		if not f.done.has("route"): return "先到一楼卫生间，对照图纸确认活板门。"
+		return lock_hint(f.world.underground.locks)+"。"
 	if f.done.has("rubbing"): return "从原来的梯子回卫生间，等同伴上来再扣门。"
 	if f.done.has("crank"): return "闸门已锁。拓下手轮下面的路段编号。"
 	if f.done.has("breaker"): return "转动红色手轮，把闸门落到底。"

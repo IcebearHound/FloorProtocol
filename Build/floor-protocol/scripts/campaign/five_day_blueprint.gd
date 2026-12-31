@@ -16,11 +16,11 @@ const RUST=Color("fb915f")
 const SECTIONS=["去地铁","下梯","修闸门","两道门","活地板"]
 const SYMBOLS=["metro","ladder","tools","lock","hatch"]
 const NOTES=[
-	"从卫生间活板门下去，沿住宅支路走到岔口。北边是车站，南边是排水道。",
-	"开盖后沿梯子下去。上来时也走这架梯子，等最后一个人上来再扣门。",
-	"闸门右侧：先合上断路器，再转动红色手轮，让闸门完全落锁。拓下手轮下方的路段编号。",
-	"车站闸门和排水道栅栏各有一把锁。修好车站闸门，排水道那边仍然能进人。",
-	"站在卫生间门口看，马桶旁有两处固定点。靠墙的旧锁座也得试。"
+	"从卫生间活板门下去，沿住宅支路走到岔口。\n往北是车站，往南是排水道。",
+	"从卫生间下去，回来也走这架竖梯。\n等最后一个人上来再扣门。",
+	"闸门右侧有备用断路器。\n合闸后，转动红色手轮，让闸门落到底、锁紧。",
+	"车站闸门和排水道栅栏分开上锁。\n只锁车站这头，排水道那头还能进人。",
+	"站在卫生间门口看，马桶旁有两处固定点。\n靠墙的旧锁座也得试。"
 ]
 const PINS=[Vector2(847,126),Vector2(54,126),Vector2(269,126),Vector2(654,377),Vector2(260,342)]
 const HUB=Vector2(585,292)
@@ -42,6 +42,7 @@ var progress=-1.
 var locks=[]
 var power=false
 var latched=false
+var step=""
 var tracing=false
 
 func legend(c):
@@ -50,8 +51,7 @@ func legend(c):
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	var f=c.public.five_day
 	section=f.codes.section
-	var u=f.world.get("underground",{})
-	locks=u.get("locks",[]).duplicate(); power=u.get("metro_power",false); latched=u.get("metro_latched",false)
+	sync_marks()
 	var image=Image.new()
 	var svg='<svg xmlns="http://www.w3.org/2000/svg" width="380" height="264" viewBox="0 0 190 132"><g fill="none" stroke="#c9e2e6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+HATCH_VIEW_MARKS+'</g></svg>'
 	if image.load_svg_from_string(svg)==OK: hatch_view=ImageTexture.create_from_image(image)
@@ -93,16 +93,54 @@ func select(index: int,manual=true):
 	update_note()
 	queue_redraw()
 
+# The old drawing knows the route, not the present fault. Pencil in
+# observations only as the crew checks the windows and works the gate.
+static func margin_step(f: Dictionary) -> String:
+	if f.event=="D5-02":
+		if f.done.has("route"): return "locks"
+		return "inspect" if f.done.has("indicator") else "indicator"
+	if f.event=="D5-03":
+		if f.done.has("rubbing"): return "return"
+		if f.done.has("crank"): return "rubbing"
+		if f.done.has("breaker"): return "crank"
+		return "breaker"
+	return "wait" if f.event=="D5-04" else "route"
+
+# A partner can take the rubbing or test a catch while this sheet is
+# open. The indicator itself still follows the real circuit and latch.
+func sync_marks() -> bool:
+	var f=chapter.public.five_day
+	var s=f.world.get("underground",{})
+	var next=margin_step(f)
+	var observed=s.get("locks",[])
+	if step==next and locks==observed and power==s.get("metro_power",false) and latched==s.get("metro_latched",false): return false
+	power=s.get("metro_power",false); latched=s.get("metro_latched",false)
+	step=next; locks=observed.duplicate()
+	return true
+
 func update_note():
 	note.text=NOTES[selected]
-	if selected==4 and 2 in locks: note.text="03 的锁座锈穿了。先用横杆顶住，合上盖板后还得补上最后的锁销。"
-	if selected!=0: return
-	if not power:
-		var turn="向西走，岔口右转" if preload("res://scripts/campaign/campaign_space.gd").active(chapter) else "向东走，岔口左转"
-		note.text="从卫生间活板门下去，"+turn+"。车站闸门断电，卡在半空。\n到闸门右侧合上断路器，再转手轮落锁。原路返回，等接应通知。"
-	elif not latched: note.text="电通了。转动红色手轮，把闸门摇到底。\n别急着开门。拓下路段编号，回卫生间等正式的接应通知。"
-	elif chapter.public.five_day.event in ["D5-03","D5-04"]:
-		note.text="通往车站的铁门修好了，带拓印回屋等接应通知。排水道那边的栅栏还开着。"
+	if selected==4 and 2 in locks: note.text="03 号锁座锈穿了，就在靠墙那一侧。\n马桶旁是 01 和 02。"
+	if selected not in [0,2]: return
+	match step:
+		"indicator":
+			if selected==0: note.text="图上的入口在一楼卫生间。\n先看看墙上的两格指示窗。"
+		"inspect":
+			if selected==0: note.text="车站闸门断电了。备用断路器在闸门右侧。\n下梯前，先对照入口，试好三处锁扣。"
+		"locks":
+			if selected==0:
+				note.text=Survey.lock_hint(locks)+"。"
+				if locks.size()<2: note.text+="\n01、02 在马桶旁，03 靠墙。"
+		"breaker":
+			if selected==0:
+				var turn="向西走，岔口右转" if preload("res://scripts/campaign/campaign_space.gd").active(chapter) else "向东走，岔口左转"
+				note.text="从卫生间下梯，"+turn+"。\n合上车站闸门右侧的断路器。"
+		"crank": note.text="电通了。转动红色手轮，把闸门摇到底。\n锁紧后，撤离时才能从屋里升闸。"
+		"rubbing": note.text="闸门已锁。看手轮下方的铭牌。\n拓下路段编号，撤离时用它认路。"
+		"return": note.text="段号拓好了。沿原路爬回卫生间。\n等最后一个人上来再扣门。"
+		"wait": note.text="车站闸门修好了，等接应通知再开。\n排水道的栅栏有自己的锁。"
+		"route":
+			if selected==2: note.text="路段编号刻在车站闸门的手轮下方。\n用带回的拓印核对维护入口。"
 
 func _process(_delta):
 	if not is_instance_valid(chapter) or not is_visible_in_tree(): return
@@ -110,11 +148,8 @@ func _process(_delta):
 	# pauses the same route; other readers must trace their own.
 	var u=chapter.five_day.underground
 	var at=1. if u.traced() else clampf(u.read_seconds()/5.,0.,1.)
-	var s=chapter.public.five_day.world.get("underground",{})
-	var changed=power!=s.get("metro_power",false) or latched!=s.get("metro_latched",false)
-	if changed:
-		power=s.get("metro_power",false); latched=s.get("metro_latched",false)
-		update_note()
+	var changed=sync_marks()
+	if changed: update_note()
 	if at==progress and not changed: return
 	if progress>=0 and progress<1 and at>=1: chapter.game.sound.ui("confirm")
 	progress=at
@@ -162,6 +197,8 @@ func backing():
 	ink(Vector2(961,76),section,26,PAPER,Ink.INDEX)
 
 func diagram():
+	var inspected=step!="indicator"
+	var blocked=inspected and not latched and step!="route"
 	for path in PATHS.slice(0,4):
 		draw_polyline(PackedVector2Array(path),LINE,14,true)
 		draw_polyline(PackedVector2Array(path),NAVY,10,true)
@@ -172,7 +209,10 @@ func diagram():
 	ink(Vector2(313,274),"住宅支路   →   岔口",19)
 	ink(Vector2(224,217),"卫生间竖梯",18)
 	ink(Vector2(630,156),"通往车站的铁门",20,PAPER)
-	ink(Vector2(621,265),"已修好" if latched else "待锁紧" if power else "断电 · 不通",18,LINE if latched else RUST)
+	var condition="已修好" if latched else "待锁紧" if power else "断电 · 不通"
+	if not inspected: condition="待核对"
+	elif power and not latched and step=="route": condition="已通电"
+	ink(Vector2(621,265),condition,18,RUST if blocked else LINE)
 	ink(Vector2(793,250),"检修步道  →  核验区",19,PAPER)
 	ink(Vector2(625,359),"排水道铁栅栏",19)
 	ink(Vector2(829,402),"市政排水道",18)
@@ -181,8 +221,8 @@ func diagram():
 	# Stop the live trace at the fault. The faint remainder is the
 	# promised evacuation route, never an invitation to descend yet.
 	var limit=(GATE.x-START.x+HUB.y-GATE.y)/(994.-START.x+HUB.y-GATE.y)
-	trace(PATHS[0],progress if latched else minf(limit,progress),GOLD,5.)
-	if not latched and progress>=limit:
+	trace(PATHS[0],minf(limit,progress) if blocked else progress,GOLD,5.)
+	if blocked and progress>=limit:
 		draw_dashed_line(GATE+Vector2(31,0),Vector2(987,210),GOLD,3.,10.)
 	if selected!=0: trace(PATHS[selected],1.,Color("8de3d0"),5.)
 	for point in [HUB,START,Vector2(205,205)]:
@@ -193,10 +233,10 @@ func diagram():
 		draw_set_transform(at,0 if i==0 else PI/2)
 		rect(-12,-23,24,46,DARK)
 		for y in [-21,17]: rect(-17,y,34,4,PAPER)
-		rect(-3,-19,6,38,RUST if i==1 or not power else GOLD)
+		rect(-3,-19,6,38,RUST if i==1 or (inspected and not power) else GOLD)
 		draw_set_transform(Vector2.ZERO)
 	draw_polyline(PackedVector2Array([Vector2(972,195),Vector2(998,210),Vector2(972,225)]),GOLD,3.,true)
-	if not latched:
+	if blocked:
 		Survey.ring(self,GATE,Vector2(33,36),RUST,NAVY)
 		ink(Vector2(376,258),"合闸送电" if not power else "手轮落锁",19,GOLD)
 	if hatch_view: draw_texture_rect(hatch_view,Rect2(51,351,203,141),false)
@@ -209,10 +249,9 @@ func diagram():
 	ink(Vector2(291,465),"旧锁座  03",17,RUST if 2 in locks else LINE)
 	if progress>=1:
 		ink(Vector2(835,477),"✓  路线已描好",21,GOLD)
-	elif tracing:
-		ink(Vector2(831,477),"再点「1 去地铁」",20,GOLD)
-	else:
-		ink(Vector2(807,477),"先点「5 活地板」",20,GOLD)
+	elif step in ["indicator","inspect","locks"]:
+		if tracing: ink(Vector2(831,477),"再点「1 去地铁」",20,GOLD)
+		else: ink(Vector2(807,477),"先点「5 活地板」",20,GOLD)
 
 func _draw():
 	if tabs.is_empty(): return

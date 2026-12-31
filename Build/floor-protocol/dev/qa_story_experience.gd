@@ -106,6 +106,11 @@ func check_briefs():
 	check("直播" in Rules.action_words(tv,programme),"a new viewer can join the live programme")
 	tv.five_day.world.broadcast={"finished":true}
 	check("回放" in Rules.action_words(tv,programme) and "直播" not in Rules.action_words(tv,programme),"a late viewer gets the recording, not a dead live link")
+	var gate=view("D5-03")
+	check("脚步" not in Rules.field_title(gate) and "脚步" not in " ".join(Brief.story(gate.five_day)),"the unpowered gate does not warn about a sound yet")
+	gate.five_day.done.breaker=true
+	check("脚步" in Rules.field_title(gate) and "脚步" in Brief.story(gate.five_day)[0],"only the breaker earns the footstep title")
+	check(Rules.field_title({"five_day":{"event":"D5-03","branches":{"bypass_restored":true}}})==Rules.field_title(gate),"the restored gate keeps its earned notebook heading after the task list resets")
 	f=view("D5-05").five_day
 	f.done.wire=true
 	check("待命" not in Brief.story(f)[1],"an unheard radio cannot contradict the wire")

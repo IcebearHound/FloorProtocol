@@ -5,6 +5,7 @@ const VERSION=2
 const Porch=preload("res://scripts/campaign/porch_motion.gd")
 const Visit=preload("res://scripts/campaign/visit_line.gd")
 const Work=preload("res://scripts/campaign/five_day_workflow.gd")
+const Survey=preload("res://scripts/campaign/well_survey.gd")
 const Run=preload("res://scripts/campaign/last_supply_run.gd")
 const Tape=preload("res://scripts/campaign/night_line.gd")
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
@@ -591,6 +592,8 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 	if data.five_day.event=="D4-04" and task.id in Work.TRACES: return task.title
 	if data.five_day.event=="D5-01" and task.id=="broadcast" and data.five_day.get("world",{}).get("broadcast",{}).get("finished",false):
 		return "用电视或手机回放漏看的通告"
+	if data.five_day.event=="D5-02" and task.id=="lock":
+		return Survey.lock_hint(data.five_day.get("world",{}).get("underground",{}).get("locks",[]))
 	return ACTION_WORDS.get(str(data.five_day.event)+"/"+str(task.id),task.title)
 
 # The same real leaf can be shut during the repair or in an older save.
@@ -820,12 +823,17 @@ static func field_title(data: Dictionary) -> String:
 		return "老钱的照片"
 	if event.get("id","")=="D4-04" and data.five_day.done.has("signal"):
 		return "屋里还有谁" if data.five_day.done.has("close") else "赶在它们回来前"
+	if event.get("id","")=="D5-03":
+		# The sound plays when the breaker closes. Finished notebook
+		# pages retain the repair branch, not the live task receipts.
+		if data.five_day.get("done",{}).has("breaker") or data.five_day.get("branches",{}).get("bypass_restored",false): return "身后的脚步"
+		return "卡住的铁门"
 	const TITLES={
 		"D1-01":"断线","D1-02":"101 的委托","D1-03":"门外的人","D1-04":"第二通电话","D1-05":"最后一支手电",
 		"D2-01":"另一张面单","D2-02":"洗衣房","D2-03":"备用电源","D2-04":"后巷的三盏灯",
 		"D3-01":"蓝布边","D3-03":"趁热吃","D3-04":"最后过门的人","D3-05":"四道门","D3-06":"车库异响",
 		"D4-01":"三份证词","D4-02":"做足准备","D4-03":"枕边","D4-04":"楼下的警报",
-		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"身后的脚步","D5-04":"最后一间房",
+		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-04":"最后一间房",
 		"D5-05":"浴室里的广播","D5-06":"脚下的敲门声","D5-07":"等天亮",
 		"E-01":"清晨六点","E-02":"黄线那边"
 	}
@@ -1209,7 +1217,7 @@ static func enter(model,event_id: String):
 		"D3-05":
 			if "D3-04" in f.history: publish_story_sms(model,"D3-05/community_tomorrow_local_stock","社区值守","东门今晚不开了。守好自家的门。\n明早驿站能留货。等我们确认哪条路能走，再出门。")
 		"D5-02":
-			if "D5-01" in f.history: publish_story_sms(model,"D5-02/community_blue_folder","社区值守","你家地板下有条路通地铁站。\n图纸在车库红柜最底下。\n先看卫生间的入口能不能锁住。\n等接应通知，再开门。")
+			if "D5-01" in f.history: publish_story_sms(model,"D5-02/community_blue_folder","社区值守","你家地板下有条路通地铁站。\n图纸在车库红柜最底下。\n先试试卫生间活板门的锁扣。\n等接应通知再去车站。")
 	close_other_exits(model.data)
 	model._checkpoint()
 
@@ -1337,9 +1345,9 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D5-01/broadcast": evidence(model,"tv_baseline","国家应急广播 · "+f.codes.notice,"预计次日 00:30 在槐荫站接应。\n批次和集合地点，出发前另行通知。\n先核验，再确认列车开往 SAFE-07。\n请保持联络，继续收听 "+f.codes.frequency+" 正式频道。")
 		"D5-02/folder":
 			items.blueprint=true
-			evidence(model,"blueprint","车库里的检修图","路段编号："+f.codes.section+"\n从卫生间活地板下去，沿支路走到岔口。\n北　地铁分隔闸：铁门通车站。\n南　市政隔离栅：铁栅栏通排水道。\n锁住一边，另一边照样能进来。")
+			evidence(model,"blueprint","车库里的检修图","路段编号："+f.codes.section+"\n从卫生间活板门下去，沿支路走到岔口。\n北　地铁分隔闸，通车站。\n南　市政隔离栅，通排水道。\n锁了车站这头，排水道那头还能进人。")
 		"D5-02/indicator":
-			evidence(model,"bypass_indicator","卫生间墙上的指示窗","「失电」「未锁」　去车站的铁门卡住了。\n备用断路器在车站闸门右侧。\n接电后，转红轮把门摇到底，锁紧。\n这样撤离时才能从屋里把门升起来。")
+			evidence(model,"bypass_indicator","卫生间墙上的指示窗","「失电」「未锁」　车站闸门卡住了。\n备用断路器在闸门右侧。\n红轮摇到底，等门锁紧。\n撤离时才能从屋里升闸。")
 			var echo="灯丝亮了两下。地板也在跳。"
 			if f.world.get("backwash","")=="wet": echo="负一层门里的那个人，又在敲了。这回隔的是脚下这层木板。"
 			elif f.world.get("procession",{}).get("claimed",false): echo="我停下，屋里的脚步没停。这回它们都走进了墙里。"

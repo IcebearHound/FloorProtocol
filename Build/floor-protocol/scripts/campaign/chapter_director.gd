@@ -3094,8 +3094,7 @@ func direct_goal() -> String:
 			if f.done.has("indicator") and not f.done.has("route"):
 				return "对准卫生间盖板，按 E 核对入口" if five_day.underground.knows_route() else "对准盖板按 R，沿图找去车站的路"
 			if f.done.has("route") and f.world.has("underground"):
-				var left=3-f.world.underground.locks.size()
-				return "再试一处锁扣" if left==1 else "确认锁扣" if left==0 else "试试地板上的锁扣  ·  %s / 3"%(3-left)
+				return State.FiveDay.Survey.lock_hint(f.world.underground.locks)
 		if public.five_day.event=="D3-04" and not public.five_day.done.has("arrive") and not public.five_day.done.has("survivor") and is_instance_valid(game.local_player) and is_instance_valid(targets.get("five_camp_survivor")):
 			if game.local_player.global_position.distance_to(targets.five_camp_survivor.global_position)<8. and not public.five_day.holds.has("survivor"): return "有人摔倒了，拉她一把？"
 		if public.five_day.event=="D3-03" and five_day.pizza.seated(game.multiplayer.get_unique_id()): return "趁热吃"

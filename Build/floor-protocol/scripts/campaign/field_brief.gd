@@ -234,15 +234,17 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if facts.has("five_cut_shadow"): return ["清晨的电视声","剪了红线，影子跟回了家。\n北巷的画面却始终没回来。"]
 			return ["清晨的电视声","北巷的画面断了一夜。\n天刚亮，电视里响起了提示音。"]
 		"D5-02":
-			if d.has("route"): return ["守住入口","下去修闸前，先试试锁扣。\n排水道那头还能进人。"]
+			if d.has("route"):
+				if 2 in f.get("world",{}).get("underground",{}).get("locks",[]): return ["旧锁座松了","靠墙那根锁销一推就滑出来。"]
+				return ["守住入口","排水道那头还通着。\n只隔着脚下这块板。"]
 			if d.has("indicator"): return ["认清岔路","车站那边的铁门断电卡住了。\n看清图上的两条岔路。"]
 			if d.has("folder"): return ["找到入口","图上通往地铁站的检修道，\n就从卫生间的地板下起头。"]
 			return ["寻找地下退路","街上走不通。社区说家里\n有条检修道，能通到地铁。"]
 		"D5-03":
-			if d.has("rubbing"): return ["原路撤回","带上拓印，沿原路爬回卫生间。\n等同伴都上来，扣好活板门。"]
-			if d.has("crank"): return ["记下路段编号","手轮下方有块铭牌。\n把编号拓下来，撤离时用得上。"]
-			if d.has("breaker"): return ["把闸门落到底","身后有脚步声。先别松手。\n转动红色手轮，直到闸门锁紧。"]
-			return ["去车站闸门","从卫生间活板门下去，到岔口往北走。\n断路器就在闸门右侧。"]
+			if d.has("rubbing"): return ["回屋等通知","段号有了。\n接应的批次还没报。"]
+			if d.has("crank"): return ["带走段号","撤离时还得过岔口。\n别只凭记忆选路。"]
+			if d.has("breaker"): return ["水里的脚步声","闸门还悬在半空。\n人停了，水里却又响了两步。"]
+			return ["卡住的铁门","想从屋里升起这道闸，\n得先下去，把它锁上。"]
 		"D5-04":
 			if d.has("bar"): return ["守住避难间","黄环横杆顶住了旧锁座。\n还差卫生间这道门。"]
 			if d.has("cache"):
