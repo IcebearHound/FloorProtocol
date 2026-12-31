@@ -3936,7 +3936,11 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 	if public.stage=="facility" and active: enter_facility()
 	if failure and modal_key!="failure": open_panel("failure")
 	elif old_stage!=public.stage or old_day!=int(public.day): close_panel()
-	elif changed and panel.visible and not get_viewport().gui_is_dragging() and modal_key not in ["handbook","pause"]: open_panel(modal_key)
+	elif changed and panel.visible and not get_viewport().gui_is_dragging() and modal_key not in ["handbook","pause"]:
+		# The lifted handset follows the live circuit itself. Remounting on
+		# the answer packet would turn this call into an unsolicited replay.
+		if modal_key=="five_evac_record" and five_day.evacuation.record_key=="five_evac_phone": return
+		open_panel(modal_key)
 
 # Residential play returns before the facility input loop. Carry the same
 # covered-view state with the pose instead of counting a parked view as eyes.

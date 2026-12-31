@@ -2,6 +2,8 @@ extends RefCounted
 ## Wait outside the doors and use the actual passenger controls on board.
 const Line=preload("res://scripts/campaign/night_junction.gd")
 const Walk=preload("res://dev/qa_night_walk.gd")
+const Movie=preload("res://scripts/campaign/safe07_film.gd")
+const REEL_TIMEOUT=65.
 var issued=-1
 var station=-1
 var walker
@@ -15,6 +17,52 @@ static func key(c,code: int):
 	for held in [true,false]:
 		var press=preload("res://dev/pointer_phone_input.gd").field_event(code,held)
 		c.game._input(press)
+
+# Both multiplayer routes cross the same boundary. The first snapshot is
+# authoritative even while the local shutters are still closed.
+static func reception(relay) -> bool:
+	var c=relay.c
+	var game=relay.game
+	var p=relay.p
+	var loader=game.campaign_loading
+	var ride=c.public.five_day.world.evacuation
+	if not relay.check(ride.arrived and ride.manifest.size()==2 and Line.projected(ride.junction,ride.manifest),"all original tickets and both film receipts"): return false
+	var rows=c.public.get("safe07",{}).get("live",{})
+	var assigned=game.players.size()==2 and game.players.keys().all(func(id):return rows.has(str(id)))
+	if not relay.check(assigned and rows.size()==2 and rows.has(str(p.peer_id)) and rows.values()[0].bed!=rows.values()[1].bed,"first reception packet includes both bed assignments"): return false
+	var started=Time.get_ticks_msec()
+	var reel={"phase":-1,"last":0.,"skipped":false}
+	var released=func():
+		var film=loader.arrival_film
+		if is_instance_valid(film):
+			reel.phase=film.phase
+			reel.skipped=film.skipped
+			if film.has_picture(): reel.last=maxf(reel.last,film.position_s)
+		return not loader.busy and game.phase=="playing" and c.active and c.public.stage=="intake" and game.players.size()==2
+	var ready=await relay.wait_for(released,"controls back after the local intake film",REEL_TIMEOUT)
+	var lens=relay.e.journey.lens
+	print("INTAKE_RELAY ",relay.side," wall_ms=",Time.get_ticks_msec()-started," scale=",Engine.time_scale," reel=",reel,
+		" phase=",game.phase," roster=",game.players.keys()," busy=",loader.busy," lens=",is_instance_valid(lens),
+		" street=",is_instance_valid(loader.departing_street)," heat=",is_instance_valid(loader.departing_heat),
+		" rail/traversing/mask/camera=",[p.rail_phase,p.traversing,p.collision_mask,p.camera.current] if is_instance_valid(p) else [],
+		" spectator=",game.spectator.active," pointer=",game.pointer.gameplay()," blocked=",game.ui_block)
+	if not ready: return false
+	if DisplayServer.get_name()!="headless":
+		if not relay.check(not reel.skipped and reel.last>Movie.LENGTH-.8,"intake print reaches its final shot before release"): return false
+	if not relay.check(is_instance_valid(p) and p==game.local_player and p.rail_phase=="" and not p.traversing and not is_instance_valid(lens) and p.collision_mask==9 and p.camera.current,"free walking camera, no film over reception"): return false
+	if not relay.check(not is_instance_valid(loader.arrival_film) and not is_instance_valid(loader.departing_street) and not is_instance_valid(loader.departing_heat) and game.pointer.gameplay() and not game.ui_block,"old street and projector retired, input unlocked"): return false
+	if not relay.check(c.public.safe07.live.size()==2 and game.players.has(1) and game.players.values().all(func(person):return person.health>0 and not person.downed) and not game.spectator.active,"two living residents, both beds present"): return false
+	# Prove ordinary movement before either route can reset a pose or leave.
+	var spawn=p.global_position
+	Input.action_press("forward")
+	var walked=await relay.wait_for(func():return is_instance_valid(p) and spawn.z-p.global_position.z>.18,"walk out of reception spawn using local input",4.)
+	Input.action_release("forward")
+	if not walked: return false
+	# A headless host has no local reel. Its usual 30 s exit rendezvous
+	# must not start while a rendered peer is still watching the 48.75 s print.
+	relay.write(relay.side+"-intake-walk")
+	var other=("guest-" if relay.host else "host-")+"intake-walk"
+	return await relay.wait_for(func():return relay.marked(other),"both residents walking after their own screening",REEL_TIMEOUT+5.)
 
 static func visit_doctor(c,step: Callable,photo: Callable=Callable()) -> bool:
 	var e=c.five_day.evacuation
@@ -147,6 +195,20 @@ func release():
 func steer(stick: Vector2):
 	Walk.keys(stick)
 	walking=true
+
+# Sample the stick at the same fixed step as the passenger. At 5x one
+# rendered frame spans several steps and can cross a whole kiln waypoint.
+# The relay still owns the real-time deadline and the peer abort signal.
+func follow(relay,goal: Callable,label: String,seconds: float) -> bool:
+	var drive=func():
+		if goal.call(): release()
+		else: advance(relay.c)
+	relay.physics_frame.connect(drive)
+	var reached=await relay.wait_for(goal,label,seconds)
+	relay.physics_frame.disconnect(drive)
+	release()
+	if not reached and is_instance_valid(relay.p): relay.report(label)
+	return reached
 
 func enter_branch(c,journey,row: Dictionary,r: Dictionary):
 	if station!=row.serial:
