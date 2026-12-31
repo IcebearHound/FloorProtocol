@@ -131,7 +131,7 @@ func sync():
 	entry.placeholder_text="输入消息…" if available else "可保存草稿"
 	giver.disabled=not available
 	if gift.visible:
-		var changes=[available,a.c.social.cents(),a.c.game.players.size()]
+		var changes=[available,a.c.social.cents(),a.c.game.players.size(),a.c.social.local_pair(peer)]
 		if gift_state!=changes:
 			gift_state=changes
 			gift.get_meta("refresh").call()

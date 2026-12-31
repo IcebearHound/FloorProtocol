@@ -19,6 +19,8 @@ var session=-1
 var local_pose=""
 var error=""
 var stowed_items={}
+var payment_bindings={}
+var payment_seats={}
 var wallet_generation=-1
 var wallet_identity=""
 var wallet_baseline_id=0
@@ -48,7 +50,48 @@ func cents() -> int:
 	return int(own.get("cents",Accounts.INITIAL_CENTS))
 func money() -> float: return cents()/100.0
 func formatted() -> String: return Accounts.money(cents())
+
+# Peer numbers can be reused. Bind both ends of a payment to this seating,
+# without sending another resident's reconnect identity to the client.
+func sync_payment_seats():
+	var changed=false
+	var current={}
+	for id in c.game.players:
+		var owner=token(id)
+		if owner.is_empty(): continue
+		var player=c.game.players[id]
+		current[id]=[owner,c.boot_generation,player.get_instance_id() if player is Object else 0]
+	for id in payment_bindings:
+		if current.has(id) and payment_bindings[id]==current[id]: continue
+		payment_seats.erase(id); stamps.erase(id)
+		views.erase(id); stowed_items.erase(id); seen.erase(id)
+		for key in requests.keys():
+			if id in [requests[key].from,requests[key].payer]: requests.erase(key)
+		changed=true
+	for id in current:
+		if payment_seats.has(id): continue
+		payment_seats[id]=Crypto.new().generate_random_bytes(12).hex_encode()
+		changed=true
+	# The team gift is split among the people shown when composing it.
+	if changed: payment_seats[0]=Crypto.new().generate_random_bytes(12).hex_encode()
+	payment_bindings=current
+
+func payment_pair(sender: int,target: int) -> String:
+	var seats=payment_seats if c.game.authority else own.get("payment_seats",{})
+	if not seats.has(sender) or not seats.has(target): return ""
+	return seats[sender]+":"+seats[target]
+
+func local_pair(target: int) -> String:
+	return payment_pair(c.game.multiplayer.get_unique_id(),target)
+
+static func payment_target(action: String,value: String) -> int:
+	var first=value.get_slice("|",0)
+	if action=="collect": first=first.get_slice(",",2)
+	return int(first) if first.is_valid_int() else -1
+
 func request(action: String,value: String=""):
+	if action in ["packet","transfer","collect"]:
+		value+="|"+local_pair(payment_target(action,value))
 	if c.game.authority: perform(c.game.multiplayer.get_unique_id(),action,value)
 	else: _request.rpc_id(1,action,value)
 @rpc("any_peer","call_remote","reliable")
@@ -59,6 +102,7 @@ func fail(id: int,message: String):
 	if id==c.game.multiplayer.get_unique_id(): error=message; revision+=1
 func perform(id: int,action: String,value: String,from_owner: bool=false):
 	if not c.enabled or not c.game.authority or c.game.phase!="playing" or not c.game.players.has(id) or token(id).is_empty() or value.length()>256: return
+	sync_payment_seats()
 	var a=account(id)
 	if action=="pose":
 		if value not in ["","reading","camera","friend","receive","pay"]: return
@@ -101,6 +145,10 @@ func perform(id: int,action: String,value: String,from_owner: bool=false):
 		return
 	if not c.phone_power.online(id): fail(id,"巨信需要联网，请连接 Wi-Fi 或购买蜂窝时长包。"); return
 	var parts=value.split("|")
+	if action in ["packet","transfer","collect"]:
+		if parts[-1].is_empty() or parts[-1]!=payment_pair(id,payment_target(action,value)):
+			fail(id,"队友已变更，请重新核对收付款人。"); return
+		parts.remove_at(parts.size()-1)
 	if action in ["trade","borrow","repay","packet","unpack"]:
 		if not c.active or c.game.players[id].captured: return
 		var d=c.model.data
@@ -152,11 +200,17 @@ func perform(id: int,action: String,value: String,from_owner: bool=false):
 		if action=="approve" and float(item.expires)>float(c.public.get("total_time",0)): send_money(id,int(item.from),int(item.cents))
 		commit()
 func send_money(sender: int,target: int,amount: int) -> bool:
-	if sender==target or not c.game.players.has(target) or token(target).is_empty() or not c.phone_power.online(target) or amount<=0 or amount>100000000:
+	if sender==target or not c.game.players.has(target) or token(target).is_empty() or token(sender)==token(target) or not c.phone_power.online(target) or amount<=0 or amount>100000000:
 		fail(sender,"收款人离线或转账金额无效。"); return false
-	if account(target).cents+amount>100000000 or wallet_marker(account(target))>=Accounts.MAX_SERIAL: fail(sender,"对方钱包已满。"); return false
+	# Prepare the receiving entry with the same rules as a real credit. An
+	# exhausted legacy journal can reject a deposit even with room for cash.
+	var destination=account(target)
+	var incoming=destination.duplicate()
+	incoming.ledger=destination.ledger.duplicate()
+	var book={"day":c.model.data.get("day",1),"personal_wallets":{token(target):incoming}}
+	if not Accounts.credit(book,token(target),amount,"收到 "+player_name(sender)+" 的转账"): fail(sender,"对方钱包暂时无法收款。"); return false
 	if not Accounts.credit(c.model.data,token(sender),-amount,"转账给 "+player_name(target)): fail(sender,"个人钱包余额不足。"); return false
-	Accounts.credit(c.model.data,token(target),amount,"收到 "+player_name(sender)+" 的转账")
+	destination.merge(incoming,true)
 	c.send_message(sender,"已转账 "+Accounts.money(amount)); c.send_message(target,"收到 "+player_name(sender)+" 转账 "+Accounts.money(amount)); return true
 func player_name(id: int) -> String: return str(c.game.roster.get(id,{}).get("name","玩家 "+str(id)))
 func payload(id: int,kind: String="") -> String:
@@ -181,9 +235,11 @@ func wallet_view(id: int) -> Dictionary:
 	return wallet
 func publish():
 	if not c.game.authority: return
+	sync_payment_seats()
 	for id in c.game.players:
 		var a=wallet_view(id)
 		if a.is_empty(): continue
+		a["payment_seats"]=payment_seats
 		var inbound=requests.values().filter(func(item): return item.payer==id)
 		var signature=hash([a,views,inbound])
 		if stamps.get(id)==signature: continue
@@ -257,7 +313,7 @@ func scan_sample(lens: Camera3D,region: Rect2) -> Dictionary:
 		closest=rank
 		best={"state":state,"center":center/extent,"size":size.size/extent}
 		if state=="read":
-			best.result={"peer":int(id),"kind":kind,"payload":code,"name":player_name(int(id))}
+			best.result={"peer":int(id),"kind":kind,"payload":code,"name":player_name(int(id)),"payment_pair":local_pair(int(id))}
 	return best
 
 func obstructed(lens: Camera3D,at: Vector3) -> bool:

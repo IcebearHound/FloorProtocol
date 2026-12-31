@@ -19,7 +19,9 @@ static func composer(apps,right: Control,row: Control):
 	var target=0 if group else int(apps.contact.trim_prefix("peer:"))
 	var tray=VBoxContainer.new()
 	tray.name="GiftSheet"; tray.hide(); right.add_child(tray)
-	var toggle=red(apps,row,"",func(): tray.visible=not tray.visible)
+	var toggle=red(apps,row,"",func():
+		if not tray.visible: tray.set_meta("pair",c.social.local_pair(target))
+		tray.visible=not tray.visible)
 	toggle.name="GivePacket"; toggle.size_flags_horizontal=Control.SIZE_SHRINK_END
 	toggle.custom_minimum_size=Vector2(44,46)
 	toggle.icon=apps.Glass.glyph("packet")
@@ -42,6 +44,9 @@ static func composer(apps,right: Control,row: Control):
 	var button=red(apps,actions,"塞钱进红包",func():
 		var count=c.game.players.size()-1 if group else 1
 		var total=Bank.amount(entry.text)
+		var pair=c.social.local_pair(target)
+		if pair.is_empty() or pair!=tray.get_meta("pair",""):
+			tray.get_meta("refresh").call(); return
 		if count<=0 or not apps.phone.online() or (not group and not c.game.players.has(target)): return
 		if total<count or total>100000000 or total>c.social.cents(): return
 		var nonce=Crypto.new().generate_random_bytes(12).hex_encode()
@@ -66,6 +71,10 @@ static func composer(apps,right: Control,row: Control):
 			elif value<count: detail.text="每人至少 ¥0.01，共需 "+Cash.money(count)
 			elif not enough: detail.text="零钱不足，还差 "+Cash.money(value-c.social.cents())
 			else: detail.text="共发 "+Cash.money(value)+"   ·   发出后剩余 "+Cash.money(c.social.cents()-value)
+		var pair=c.social.local_pair(target)
+		if pair.is_empty() or pair!=tray.get_meta("pair",""):
+			button.disabled=true
+			detail.text="队友已变更，请收起红包重新核对。"
 		detail.add_theme_color_override("font_color",apps.Glass.DANGER if button.disabled and not entry.text.is_empty() else apps.MUTED)
 	entry.text_changed.connect(func(_words): refresh.call())
 	tray.visibility_changed.connect(refresh)

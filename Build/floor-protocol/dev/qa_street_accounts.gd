@@ -22,9 +22,81 @@ class Party:
 	func token(id): return c.member_tokens[id]
 	func player_name(id): return "P"+str(id)
 
+class Resident:
+	var downed=false
+	var captured=false
+
+class LocalPeer:
+	func get_unique_id(): return 1
+
+class Phone:
+	var blocked=false
+	func custody_hint(_id): return "手机不在手边" if blocked else ""
+	func online(_id): return true
+
+class PaymentRoom extends Room:
+	var enabled=true
+	var active=true
+	var paused=false
+	var failure=false
+	var boot_generation=1
+	var public={"total_time":5,"seed":4193}
+	var phone_power=Phone.new()
+	func _init():
+		game={"authority":true,"phase":"playing","players":{1:Resident.new(),2:Resident.new()},"multiplayer":LocalPeer.new(),"roster":{1:{"name":"同名"},2:{"name":"同名"}}}
+		member_tokens={1:"1".repeat(64),2:"2".repeat(64)}
+		model=State.new(); model.begin(4193)
+
+class Desk extends "res://scripts/campaign/phone_social.gd":
+	# Exercise the real QR, payment and approval handlers without a network or a save.
+	func commit(): publish()
+	func publish(): sync_payment_seats()
+
 func expect(value: bool,name: String):
 	checks+=1
 	if not value: failures.append(name); push_error(name)
+
+func switched_payment_party(changed: int,mode: String):
+	var desk=Desk.new(); var room=PaymentRoom.new(); desk.c=room
+	desk.publish()
+	var old=desk.payment_pair(1,2); var group=desk.payment_pair(1,0)
+	desk.views[2]={"kind":"pay","pose":"pay","nonce":"123abc123abc"}
+	desk.stowed_items[2]="flashlight"
+	var code=desk.payload(2)
+	desk.request("collect",code+"|750"); desk.request("collect",code+"|750")
+	expect(desk.requests.size()==1 and desk.requests.has(1),"one pending collection")
+	var key=4 if mode=="moved" else changed
+	if mode=="moved":
+		room.member_tokens[key]=room.member_tokens[changed]; room.member_tokens.erase(changed)
+		room.game.players.erase(changed)
+	elif mode=="reused":
+		room.member_tokens[key]="3".repeat(64)
+	room.game.players[key]=Resident.new()
+	var sender=key if changed==1 else 1
+	var target=key if changed==2 else 2
+	var label=mode+" peer "+str(changed)
+	desk.perform(target,"approve","1",true)
+	expect(desk.requests.is_empty() and desk.payment_pair(sender,target)!=old,"old collection expires on "+label)
+	if changed==2:
+		expect(desk.verify_code(code,"pay")==0 and not desk.stowed_items.has(2),"reused phone cannot inherit a QR or stowed gear: "+label)
+	var transfer="%d|175|1234567890abcdef00000000|"%target
+	desk.perform(sender,"transfer",transfer+old,true)
+	desk.perform(sender,"packet",transfer+old,true)
+	desk.perform(sender,"packet","0|175|1234567890abcdef00000000|"+group,true)
+	var data=room.model.data
+	expect(not data.has("gifts") and data.personal_wallets.values().all(func(a): return a.cents==Cash.INITIAL_CENTS and a.ledger.is_empty()),"neither account moves money from a stale form: "+label)
+	var current=transfer+desk.payment_pair(sender,target)
+	room.phone_power.blocked=true
+	desk.perform(sender,"transfer",current,true)
+	expect(desk.account(sender).cents==Cash.INITIAL_CENTS,"an up-to-date form still requires the phone")
+	room.phone_power.blocked=false
+	desk.account(target).serial=9223372036854775808.0
+	desk.perform(sender,"transfer",current,true)
+	expect(desk.account(sender).cents==Cash.INITIAL_CENTS and desk.account(target).ledger.is_empty(),"a failed deposit never debits the sender")
+	desk.account(target).serial=0
+	desk.perform(sender,"transfer",current,true); desk.perform(sender,"transfer",current,true)
+	expect(desk.account(sender).cents==Cash.INITIAL_CENTS-175 and desk.account(target).cents==Cash.INITIAL_CENTS+175,"a new transfer settles exactly once: "+label)
+	desk.free()
 
 func earnings_and_training():
 	var model=State.new()
@@ -112,6 +184,8 @@ func mutual_aid():
 	expect(Round.payout(d,"board")==239,"legacy advance is not paid twice")
 
 func _initialize():
+	for changed in [1,2]:
+		for mode in ["moved","reused","rejoined"]: switched_payment_party(changed,mode)
 	earnings_and_training()
 	mutual_aid()
 	for count in range(1,9):

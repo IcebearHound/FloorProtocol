@@ -15,6 +15,7 @@ const CODES={
 	"pay":["付款码","对方扫码后，由你确认付款",Color("e8ac9f")]
 }
 var transfer_peer=0
+var transfer_pair=""
 var transfer_kind="receive"
 var scanned_code=""
 var amount: LineEdit
@@ -150,6 +151,7 @@ func transfer_to(peer: int):
 	if not phone.online() or not phone.c.game.players.has(peer): return
 	code_scroll=c_scroll().scroll_vertical
 	transfer_peer=peer; transfer_kind="receive"
+	transfer_pair=phone.c.social.local_pair(peer)
 	redraw()
 
 func back():
@@ -626,7 +628,9 @@ func scanned(result: Dictionary):
 		queries.erase("contacts")
 		last_contact="peer:"+str(result.peer)
 		tab="contacts"; transfer_peer=0
-	else: transfer_peer=int(result.peer); transfer_kind=result.kind; scanned_code=result.payload; tab="wallet"
+	else:
+		transfer_peer=int(result.peer); transfer_kind=result.kind; scanned_code=result.payload; tab="wallet"
+		transfer_pair=str(result.get("payment_pair",""))
 	showing_code=false; world_show=false; phone.open("juxin",false)
 func transfer_page():
 	var a=phone.apps; var c=phone.c
@@ -685,6 +689,8 @@ func refresh_amount():
 	else: error_label.text="对方确认后，收款 "+Finance.Cash.money(value)
 
 func submit_transfer():
+	if transfer_pair.is_empty() or transfer_pair!=phone.c.social.local_pair(transfer_peer):
+		transfer_error("联系人状态有变，请重新选择。"); return
 	var value=Finance.Bank.amount(amount.text)
 	if value<=0: transfer_error("请输入有效金额，最多两位小数。"); return
 	if value>100000000: transfer_error("单笔金额不能超过 ¥1,000,000。"); return
@@ -707,7 +713,7 @@ func confirm_transfer(peer: int,recipient: String,value: int):
 	close_tools()
 	if peer!=transfer_peer or not is_instance_valid(amount) or value!=Finance.Bank.amount(amount.text): return
 	var c=phone.c
-	if not phone.online() or not c.game.players.has(peer) or recipient!=c.social.player_name(peer):
+	if not phone.online() or not c.game.players.has(peer) or recipient!=c.social.player_name(peer) or transfer_pair.is_empty() or transfer_pair!=c.social.local_pair(peer):
 		transfer_error("联系人状态有变，请重新核对。"); return
 	if transfer_kind=="receive":
 		if value>c.social.cents(): transfer_error("零钱余额不足。"); return
