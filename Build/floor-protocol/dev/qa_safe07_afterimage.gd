@@ -69,7 +69,7 @@ func capture_endpoint(tag: String="endpoint"):
 		check(food.scale.x*food.scale.x<.43 and before==c.public.evidence,"tap draws a reply without choosing either branch")
 		await step(57)
 	if tag in ["lift-descending","lift-extra"] and DisplayServer.get_name()!="headless":
-		var mirror=c.safe07.transfer.mirror
+		var mirror=c.safe07.transfer.cabin.mirror
 		check(is_instance_valid(mirror.camera) and mirror.camera.cull_mask==(1 if tag=="lift-extra" else 5),"look back into the same car before and after the phantom relay")
 		check(c.public.safe07_dispatch.aboard==1 and p.avatar.visible and (p.camera.cull_mask&4)==0,"one real occupant, no change to the original eye")
 	await super.capture_endpoint(tag)

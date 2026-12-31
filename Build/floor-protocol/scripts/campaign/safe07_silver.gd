@@ -75,29 +75,30 @@ func wire():
 	camera.near=.065; camera.far=4.34; camera.fov=83.
 	camera.cull_mask=WORLD
 	feed.add_child(camera); camera.current=true
-	camera.global_position=to_global(Vector3(0,0,.112))
 	film.set_shader_parameter("reflected",feed.get_texture())
 	film.set_shader_parameter("wired",true)
 
-func reflect_car(c,clock: float,passed: bool,light_level: float):
+func reflect_car(c,clock: float,passed: bool,light_level: float) -> bool:
 	var p=c.game.local_player
-	if not is_instance_valid(p) or not p.camera.current or DisplayServer.get_name()=="headless": return
+	if not is_instance_valid(p) or not p.camera.current or DisplayServer.get_name()=="headless": return false
 	var at=p.camera.global_position
 	var to_lens=global_position-at
-	if to_lens.length_squared()>18. or to_lens.z>-.1 or -p.camera.global_basis.z.dot(to_lens.normalized())<.31: return
+	if to_lens.length_squared()>18. or global_basis.z.dot(to_lens)>-.1 or -p.camera.global_basis.z.dot(to_lens.normalized())<.31: return false
 	var frame=floori(clock*HZ)
 	var mask=layers(c.public,c.game.multiplayer.get_unique_id(),passed)
 	if not is_instance_valid(feed): wire()
-	if frame==sample_at and camera.cull_mask==mask: return
+	if frame==sample_at and camera.cull_mask==mask: return true
 	sample_at=frame
-	if mask==WORLD and not missing:
+	if mask==WORLD and not missing and c.active:
 		c.game.sound.spatial("other_glass",pane.global_position,-14.)
 	missing=mask==WORLD
 	# Keep the doors and a neighbour in view beside the reflected face.
 	# Moving across the cab changes the angle, not the boarding ledger.
 	var centre=get_parent().to_global(Vector3(0,1.28,-1.53))
 	var focus=centre.lerp(at-Vector3.UP*.18,.59)
-	camera.look_at(focus)
+	# The SubViewport does not inherit the car's transform across stops.
+	camera.look_at_from_position(to_global(Vector3(0,0,.112)),focus)
 	camera.cull_mask=mask
 	film.set_shader_parameter("exposure",light_level)
 	feed.render_target_update_mode=SubViewport.UPDATE_ONCE
+	return true

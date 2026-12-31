@@ -13,18 +13,13 @@ var prior=-1.
 var prior_close=-100.
 var engine: AudioStreamPlayer3D
 var well: OmniLight3D
-var mirror=preload("res://scripts/campaign/safe07_silver.gd").new()
 
 func install(c):
 	name="TransferLift"
 	position=Hall.LIFT
 	build_frame(c.game.world,true)
-	cabin.build_car(true)
-	cabin.add_child(mirror); mirror.build()
-	Clearance.fit(cabin,Vector3(1.165,1.687,-3.175),.446)
 	Clearance.fit(self,Vector3(-1.612,1.915,.172),.331)
 	motor(0.,false)
-	backing.hide()
 	# A destination for route finding, never an E button through the doors.
 	var goal=mount(self,CAB_OFFSET)
 	goal.name="CarFloor"; goal.set_meta("title","七号梯")
@@ -162,5 +157,5 @@ func follow(c) -> bool:
 	# The extra relay registers one band. The landing still reads the depth;
 	# the public roster and the boarding lock never gain an extra seat.
 	inbound("S-"+str(c.public.code) if ghost else message,call.aboard,call.party,ghost,dim,depth,message)
-	if ready: mirror.reflect_car(c,clock,ghost,dim)
+	if ready: cabin.mirror.reflect_car(c,clock,ghost,dim)
 	return false

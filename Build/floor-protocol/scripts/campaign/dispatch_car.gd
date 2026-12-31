@@ -1,5 +1,5 @@
 extends "res://scripts/campaign/field_hardware.gd"
-## The cabin lives in the 07 map. The host samples bodies, never an E press
+## One car runs from intake to B1. The host samples bodies, never an E press
 ## or a client occupancy bit. Both door motors follow the same shift clock.
 const FILE_TIME=1.0
 const TRAVEL=10.
@@ -84,6 +84,7 @@ static func board(g):
 			s.erase("lift_full_at")
 			g.task_complete("乘电梯抵达站台")
 
+var mirror=preload("res://scripts/campaign/safe07_silver.gd").new()
 var shutter: Node3D
 var glow: OmniLight3D
 var destination: MeshInstance3D
@@ -111,7 +112,6 @@ func install(world,badge_frames: Array[Node3D],chapter):
 	shutter.hide()
 	for child in shutter.get_children():
 		if child is CollisionObject3D: child.collision_layer=0
-	build_car(false)
 	# Only the morning witness recognizes the duplicated registration.
 	# This is a bad *display*, never a spare place in the host manifest.
 	if chapter.public.get("evidence",{}).has("morning_return"):
@@ -138,7 +138,7 @@ func detach():
 	car_body.collision_layer=0
 	shutter=null
 
-func build_car(upper: bool):
+func build_car(stop_index: int):
 	name="TransferCar"
 	car_body=StaticBody3D.new(); add_child(car_body)
 	car_body.collision_layer=1; car_body.collision_mask=2
@@ -149,7 +149,39 @@ func build_car(upper: bool):
 	solid(Vector3(0,1.4,-3.257),Vector3(3.38,2.8,.16))
 	solid(Vector3(0,-.098,-1.83),Vector3(3.34,.19,2.94))
 	solid(Vector3(0,2.733,-1.78),Vector3(3.34,.18,3.))
-	fit_interior(upper)
+	fit_well()
+	fit_interior(stop_index)
+	add_child(mirror); mirror.build()
+	Clearance.fit(self,Vector3(1.165,1.687,-3.175),.446)
+
+# A narrow wired inspection pane on either side. Passing floor lights
+# move up the well, not across the player's camera.
+var shaft_marks: Array[MeshInstance3D]=[]
+var shaft_glow: OmniLight3D
+
+func fit_well():
+	for side in [-1,1]:
+		var rim=mount(self,Vector3(1.498*side,1.805,-1.763),-side*PI*.5)
+		plate(rim,Vector3.ZERO,Vector3(1.193,.83,.053),TRIM)
+		plate(rim,Vector3(0,0,.029),Vector3(1.106,.731,.013),INK)
+		var line=plate(rim,Vector3(0,0,.042),Vector3(1.071,.075,.009),PAPER)
+		lit(line,Color("ffd7a2"))
+		line.hide()
+		shaft_marks.append(line)
+		for j in 10:
+			plate(rim,Vector3((j-4.5)*.103,0,.061),Vector3(.019,.728,.028),CAST)
+		for y in [-.301,.301]:
+			plate(rim,Vector3(0,y,.068),Vector3(1.126,.027,.041),TRIM)
+	shaft_glow=light(self,Vector3(1.239,1.87,-1.77),Color("ffc785"),0.,2.9)
+
+func pass_level(level: float):
+	var position_y=fposmod(level,1.)-.5
+	var energy=1.-smoothstep(.218,.306,absf(position_y))
+	shaft_glow.light_energy=.38*energy
+	for bar in shaft_marks:
+		bar.visible=energy>.001
+		bar.position.y=position_y
+		bar.material_override.emission_energy_multiplier=energy*1.17
 
 static func tread(host: Node3D,at: Vector3,width: float,yaw: float) -> StandardMaterial3D:
 	# The point faces +Z when flat; the doors of the car are at its +Z end.
@@ -157,7 +189,7 @@ static func tread(host: Node3D,at: Vector3,width: float,yaw: float) -> StandardM
 	var arrow=Press.face(host,at,Vector2(width,width*.43),READER,Rect2i(772,351,759,319),axes,.28)
 	return arrow.material_override as StandardMaterial3D
 
-func fit_interior(upper: bool):
+func fit_interior(stop_index: int):
 	var b=preload("res://scripts/campaign/residential_mesh.gd").new()
 	# A recessed light well over enamel panels, kick plates and a continuous
 	# safety rail. The light is off behind the shutter during the first echo.
@@ -202,7 +234,7 @@ func fit_interior(upper: bool):
 	car_lights=lit(plate(self,Vector3(0,2.61,-1.8),Vector3(1.622,.046,2.795),PAPER),Color("fff0cd"))
 	glow=light(self,Vector3(0,2.084,-1.85),Color("ffe7be"),0.,4.)
 	glow.light_specular=.28
-	destination=Press.face(self,Vector3(0,1.958,-3.115),Vector2(.851,.268),"service03",Press.office(FACILITY if upper else PLATFORM),Basis.IDENTITY,.29)
+	destination=Press.face(self,Vector3(0,1.958,-3.115),Vector2(.851,.268),"service03",Press.office(stop_index),Basis.IDENTITY,.29)
 	Press.face(self,Vector3(0,1.633,-3.115),Vector2(1.423,.36),PANELS,GLASS,Basis.IDENTITY,.24)
 	channel=Vfd.fit(self,Vector3(0,1.633,-3.108),Vector2(1.015,.216),"",Clearance.VFD)
 	Press.face(self,Vector3(0,2.402,-3.148),Vector2(1.277,.19),PANELS,Rect2i(2,1070,1250,181),Basis.IDENTITY,.33)

@@ -3,11 +3,32 @@ extends "res://dev/qa_reception.gd"
 ## No teleport after starting the chosen fixture. The two short starts
 ## isolate the film handoff and a cold restart with the lift already called.
 var review_folder=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
+var lift_fittings=[]
 
 # This intake starts without a prior evacuation injury. The full campaign
 # checks for a named incoming patient instead; never fabricate one here.
 func safe07_chart_matches(record: Dictionary,shown: Dictionary) -> bool:
 	return record.is_empty() and shown.get("record")==false and shown.get("chart")=="到站常规检查"
+
+func capture_endpoint(tag: String="endpoint"):
+	if tag in ["lift-descending","lift-brake","lift-open"]:
+		var car=c.safe07.transfer.cabin if tag=="lift-descending" else c.facility_story.landing.cabin
+		var parts=[car,car.car_body,car.get_node_or_null("Carriage"),car.mirror.pane,car.get_node_or_null("Clearance")]
+		if tag=="lift-descending": lift_fittings=parts
+		var intact=parts.all(func(part):return is_instance_valid(part) and part.is_visible_in_tree())
+		check(intact and parts==lift_fittings,"same cabin, body, mirror and badge: "+tag)
+	await super.capture_endpoint(tag)
+	if tag=="lift-open" and DisplayServer.get_name()!="headless":
+		var dock=c.facility_story.landing
+		var glass=dock.cabin.mirror
+		var view=Vector2(p.yaw,p.pitch)
+		await aim(dock.cabin.channel)
+		await super.capture_endpoint("lift-b1-interior")
+		var aligned=is_instance_valid(glass.camera) and glass.camera.global_position.distance_to(glass.global_position)<.15
+		check(aligned and glass.camera.cull_mask==5,"live mirror faces into the turned B1 cabin")
+		check(p.avatar.visible and (p.camera.cull_mask&4)==0,"the passenger is visible only to the mirror")
+		p.yaw=view.x; p.pitch=view.y
+		await step(3)
 
 func run():
 	root.unfocusable=true

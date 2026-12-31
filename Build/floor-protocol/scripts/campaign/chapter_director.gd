@@ -4177,6 +4177,7 @@ func clear_optics():
 
 func enter_facility():
 	var by_lift=map_kind=="intake" and public.has("safe07_dispatch")
+	var arriving_car=safe07.transfer.cabin if by_lift else null
 	var departure={}
 	if by_lift:
 		# Lower-floor play does not tick the intake's transcript clock.
@@ -4240,7 +4241,8 @@ func enter_facility():
 		game.state["campaign_mode"]=true
 		game.state["intake_arrival"]={"count":game.players.size()}
 	if is_instance_valid(facility_story): facility_story.dispose()
-	facility_story=load("res://scripts/campaign/facility_story.gd").new(); facility_story.game=game; facility_story.chapter=self; add_child(facility_story); facility_story.setup()
+	facility_story=load("res://scripts/campaign/facility_story.gd").new(); facility_story.game=game; facility_story.chapter=self; add_child(facility_story)
+	facility_story.setup(arriving_car)
 	if not game.authority: return
 	if not model.data.has("facility_snapshot"):
 		facility_story.checkpoint()

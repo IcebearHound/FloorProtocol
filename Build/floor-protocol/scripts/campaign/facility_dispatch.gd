@@ -17,6 +17,7 @@ const Fault=preload("res://scripts/campaign/safe07_fault.gd")
 var fault=Fault.new()
 var echo_time=-1.
 var serving_arrival=false
+var mirror_body: Node3D
 var chapter
 var sign: Vfd
 var status=""
@@ -38,12 +39,12 @@ var contact: Dictionary
 var old_contact: Vector3
 var old_aperture: BoxShape3D
 
-func build(c):
+func build(c,arriving_car: Car=null):
 	chapter=c
 	name="LiftDispatch"
 	position=Car.LANDING; rotation.y=PI
 	var world=c.game.world
-	build_frame(world,false)
+	build_frame(world,false,arriving_car)
 	# Flush face over the existing interactive call box, never a second ray.
 	var panel=mount(self,Vector3(-2.35,1.29,.193))
 	plate(panel,Vector3(0,0,-.006),Vector3(1.026,1.356,.08),INK)
@@ -95,6 +96,7 @@ func build(c):
 	set_process(true)
 
 func detach():
+	update_mirror(false)
 	intake.standby()
 	if not contact.is_empty():
 		contact.position=old_contact
@@ -210,6 +212,22 @@ func reveal(t: float):
 	rear.light_energy=.82*(1.-smoothstep(1.11,1.16,t))+.14*(1.-gone)
 	cabin.car_lights.emission_energy_multiplier=.22*(1.-gone)
 
+# In the facility the local body normally stays hidden. Only lend it to
+# the same mirror layer used upstairs while the glass is in view.
+func update_mirror(live: bool,ghost: bool=false,intensity: float=1.):
+	var glass=cabin.mirror
+	var p=chapter.game.local_player
+	var observer=live and is_instance_valid(p) and not p.hidden and not p.captured
+	if observer and glass.reflect_car(chapter,chapter.game.state.elapsed,ghost,intensity):
+		if not p.avatar.visible and not (p.camera.cull_mask & glass.BODY):
+			mirror_body=p.avatar
+			chapter.mesh_layers(mirror_body,glass.BODY)
+			mirror_body.show()
+	elif is_instance_valid(mirror_body):
+		mirror_body.hide()
+		chapter.mesh_layers(mirror_body,glass.WORLD)
+		mirror_body=null
+
 func sync_car(s):
 	var owner=chapter.game.players.get(s.get("case_carrier",0))
 	var feed=0.
@@ -220,6 +238,8 @@ func sync_car(s):
 		var color=Clearance.VFD if (i+1)<=feed*6. else GOLD if working else INK
 		slot[i].emission=color; slot[i].albedo_color=color
 	cabin.motor(chapter.game,stop,backing,leaves)
+	if Car.called(s) or is_instance_valid(mirror_body):
+		update_mirror(Car.called(s) and not backing.visible,false,cabin.glow.light_energy)
 
 # Stop on 07 with everyone still in the car. The light curtain remains
 # live until the last body is beyond both the sill and the closing slab.
@@ -256,6 +276,7 @@ func discharge(s: Dictionary,clock: float) -> bool:
 				sound.spatial("door_pound",Car.THRESHOLD,-8.)
 	if clock>=0.:
 		serving_arrival=false
+		update_mirror(false)
 		motor(0.,false)
 		backing.show()
 		Press.change(cabin.destination,"service03",Press.office(Car.PLATFORM),.29)
@@ -280,6 +301,7 @@ func discharge(s: Dictionary,clock: float) -> bool:
 	var repeated="S-"+str(chapter.public.code)
 	var direction="B1   到 站" if s.elapsed<UNSEAL else "请 出 梯" if closing<0. else "07"
 	inbound(repeated if extra else direction,count,count,extra,energy,7.,"B1   /   核验层")
+	update_mirror(closing<Car.CLOSE,extra,energy)
 	signal_car("B1    /    核 验 层",Clearance.VFD if not extra else GOLD)
 	sign.text="乘员超数" if extra else "到 站"
 	sign.modulate=STOP if extra else Clearance.VFD
@@ -296,6 +318,7 @@ func discharge(s: Dictionary,clock: float) -> bool:
 func _process(_delta):
 	var game=chapter.game; var s=game.state
 	if game.phase!="playing" or game.subway.active() or not s.get("campaign_mode",false) or not is_instance_valid(game.local_player):
+		if is_instance_valid(mirror_body): update_mirror(false)
 		intake.standby()
 		return
 	if not is_instance_valid(placard): post_rules(s.rules)

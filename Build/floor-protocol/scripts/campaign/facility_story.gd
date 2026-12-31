@@ -30,7 +30,7 @@ const TARGETS={
 	"campaign_neighbor":"neighbor"
 }
 
-func setup():
+func setup(arriving_car=null):
 	if DisplayServer.get_name()!="headless":
 		preload("res://scripts/campaign/night_uniform.gd").prepare()
 	scene=load("res://scenes/campaign_facilities.tscn").instantiate(); game.world.add_child(scene)
@@ -38,7 +38,7 @@ func setup():
 		var prop=scene.get_node(key)
 		prop.global_transform=game.world.layout.frames[TARGETS[key]].global_transform*prop.transform
 	landing=preload("res://scripts/campaign/facility_dispatch.gd").new()
-	scene.add_child(landing); landing.build(chapter)
+	scene.add_child(landing); landing.build(chapter,arriving_car)
 	custody=preload("res://scripts/campaign/facility_custody.gd").new()
 	scene.add_child(custody); custody.build(chapter,scene)
 	medical=game.world.terminals.medical_station.cabinet
