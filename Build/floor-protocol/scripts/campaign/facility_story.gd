@@ -9,6 +9,7 @@ var medical: Node3D
 var transfer_print: Node3D
 var save_clock=0.0
 var task_pending=false
+var injury_pending=false
 const Review=preload("res://scripts/campaign/review_book.gd")
 var leaves={}
 var cooldown=0.
@@ -239,6 +240,7 @@ func return_parked_fuses(s: Dictionary) -> bool:
 	return s.team_fuses!=carried
 
 func checkpoint() -> bool:
+	injury_pending=false
 	if not can_write_rolling_checkpoint(): return false
 	# A failed disk write must not become a synchronous retry every tick.
 	var saving_task=task_pending
@@ -480,6 +482,6 @@ func _process(delta: float):
 		cooldown=maxf(0.,cooldown-delta)
 		var mark=Review.section(game.state)
 		var fresh=shelf_due(game.state,mark) and can_write_rolling_checkpoint()
-		if save_clock>=45 or (fresh and cooldown<=0.):
+		if injury_pending or save_clock>=45 or (fresh and cooldown<=0.):
 			save_clock=0
 			cooldown=0. if checkpoint() else 5.

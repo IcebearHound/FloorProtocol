@@ -66,12 +66,21 @@ func run():
 	await game.campaign_loading.begin(true)
 	await place()
 	check(c.enabled and not c.active and game.guidance.campaign_facility(),"real facility after SAFE-07")
-	v.down(ally); await frames(22)
-	check(v.can_reach(p,ally) and v.view.strip.mode=="choice","body reached on the floor")
-	await shot("choice")
-	v.tick(72.); c.facility_story.checkpoint()
 	var token=c.member_tokens[2]
 	var saved=game.campaign_loading.resume_reader()
+	ally.supplies.battery=1; ally.battery=20.
+	var spent=game.state.supplies_used
+	check(c.facility_story.checkpoint(),"both awake before the hit")
+	game.expedition.action(ally,"use_supply","battery")
+	v.down(ally); await frames(22)
+	check(v.can_reach(p,ally) and v.view.strip.mode=="choice","body reached on the floor")
+	if saved.load_game():
+		var snap=bytes_to_var(Marshalls.base64_to_raw(saved.data.facility_snapshot))
+		var row=saved.data.facility_players[token]
+		check(row.downed and row.counts.battery==0 and snap.supplies_used==spent+1,"knockdown, bag and spent cell share one playable save")
+	else: check(false,"loaded the post-contact save")
+	await shot("choice")
+	v.tick(72.); c.facility_story.checkpoint()
 	check(saved.load_game() and saved.data.facility_players[token].rescue_left>44. and saved.data.facility_players[token].rescue_left<=48.,"rolling checkpoint retains seconds")
 	v.tick(48.); await frames(8)
 	c.facility_story.restore_member(2,token)

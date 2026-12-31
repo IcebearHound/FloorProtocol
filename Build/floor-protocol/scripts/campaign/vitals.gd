@@ -61,7 +61,8 @@ static func valid(data: Dictionary) -> bool:
 	return true
 func damage(p,amount: float,visitor: String="",hit: Dictionary={}) -> bool:
 	if not _damage(p,amount,visitor,hit): return false
-	c.model.save_game()
+	if c.active: c.model.save_game()
+	elif not p.downed: save_vital_change(true)
 	return true
 
 # Blood loss is not another attack: don't interrupt the wrap or replay the bite.
@@ -185,8 +186,11 @@ func down(p,hit: Dictionary={}):
 	else: c.game.director.drop_case(p)
 	cancel(p.peer_id)
 	if not c.enabled: return
-	remember(p); c.remember_member(p.peer_id)
-	if c.active: c.sync_state()
+	remember(p)
+	if c.active:
+		c.remember_member(p.peer_id)
+		c.sync_state()
+	else: save_vital_change(true)
 func heal(p,item: String) -> String:
 	var catalog=c.campaign_inventory.Catalog
 	if p.downed: return "倒地后无法用药，等同伴唤回你。"
@@ -386,13 +390,15 @@ func recover(id: int,patient):
 	else:
 		for peer in c.game.room_peers(): c._progression_view.rpc_id(peer,c.public)
 
-func save_vital_change():
+func save_vital_change(after_hit: bool=false):
 	if not c.enabled: return
 	var facility=c.facility_story
 	if not c.active and c.model.data.get("stage","")=="facility" and is_instance_valid(facility):
-		# The shared device debit and the newly playable patient belong to
-		# the same save. The rolling authority writes them once, together.
-		if facility.can_write_rolling_checkpoint(): facility.checkpoint()
+		if not facility.can_write_rolling_checkpoint(): return
+		# The caller still owes the attacker's recoil. Commit all contacts
+		# together after physics; a rescue or device debit commits immediately.
+		if after_hit: facility.injury_pending=true
+		else: facility.checkpoint()
 	else:
 		c.model.save_game()
 
