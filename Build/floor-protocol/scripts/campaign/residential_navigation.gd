@@ -3,6 +3,7 @@ extends RefCounted
 var points=[]
 var links=[]
 var route=[]
+var leg_start=Vector3.ZERO
 var selected=""
 var last_goal=Vector3.INF
 var map_id=0

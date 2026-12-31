@@ -41,6 +41,8 @@ func available() -> bool:
 	if is_instance_valid(chapter):
 		var player=chapter.game.local_player
 		if is_instance_valid(player) and (player.hidden or player.lost): return false
+		if chapter.safe07.enabled():
+			return chapter.objective_hud.visible and not chapter.game.pointer.blocked()
 		if chapter.five_day.enabled() and chapter.five_day.seventh.in_scene(): return false
 		var f=chapter.public.get("five_day",{})
 		if f.get("event","")=="D2-03" and f.get("world",{}).get("fuel",{}).has("road"): return false
@@ -62,13 +64,21 @@ func _process(_delta):
 	dash_top=INF
 	marker_labels.clear()
 	if not visible:
-		if is_instance_valid(chapter) and chapter.active and chapter.Layout.active(chapter): chapter.instrument.clear_leg()
+		if is_instance_valid(chapter) and chapter.active and chapter.handbook.markers==self and (chapter.Layout.active(chapter) or chapter.safe07.enabled()):
+			chapter.instrument.clear_leg()
 		return
+	overlays.clear()
+	update_guides(chapter.game.get_viewport().get_camera_3d())
+	while marker_shapes.size()>marker_labels.size(): marker_shapes.pop_back().queue_free()
+	queue_redraw()
+
+func update_guides(camera: Camera3D):
 	reserve_panel(chapter.objective_hud)
 	var lanes=chapter.field_calm.lanes
-	overlays.clear()
 	if is_instance_valid(lanes.hints): overlays=lanes.occupied(self,true,true)
-	var camera=chapter.game.get_viewport().get_camera_3d()
+	if chapter.safe07.enabled():
+		reception(camera)
+		return
 	if camera and is_instance_valid(chapter.game.local_player):
 		# Taking the rod means stepping off the pedal. Guide the free
 		# partner to it without hiding explicit teammate pins.
@@ -236,8 +246,22 @@ func _process(_delta):
 			var pin=chapter.map_pins[id]
 			var point=chapter.handbook.map_pin_position(pin)
 			if point.is_finite(): marker(point+Vector3.UP*.55,"我的标点" if own else str(pin.get("name","队友"))+" 标点",Color("8bc9ff"),camera,Vector2.ZERO,"pin")
-	while marker_shapes.size()>marker_labels.size(): marker_shapes.pop_back().queue_free()
-	queue_redraw()
+
+func reception(camera: Camera3D):
+	var route=chapter.handbook.navigation_route()
+	var dial=chapter.instrument
+	if not camera or route.status!="ready":
+		dial.clear_leg()
+		return
+	var p=chapter.game.local_player
+	var here: Vector3=p.global_position
+	var focused=here.distance_squared_to(route.final_goal)<21.16 and chapter.presentation_aim()==route.key and not chapter.prompt.text.is_empty()
+	var via="" if route.title in chapter.objective.text else route.title
+	dial.lead(p,route.key,route.next,route.distance,via,false,focused)
+	if focused: return
+	trail.trace(self,camera,route,here,next_leg(route.path,here))
+	marker(route.final_goal,route.title,AMBER,camera,Vector2.ZERO,Signs.symbol(route.key),false,Guide.BEYOND_TURN if trail.badge.is_finite() else Guide.DIRECT)
+	trail.place(self)
 
 func guide_turn(camera: Camera3D,here: Vector3,lead: Vector3,path: PackedVector3Array):
 	if not camera.is_position_behind(lead):

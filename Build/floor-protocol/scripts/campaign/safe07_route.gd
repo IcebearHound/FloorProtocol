@@ -75,6 +75,7 @@ static func waypoint(nav,c,key: String,start: Vector3,goal: Vector3) -> Vector3:
 		end=stop(goal.x,goal.z+1.63)
 	if nav.selected!=key or end!=nav.last_goal or now-nav.last_plan_at>365:
 		nav.selected=key; nav.last_goal=end; nav.last_plan_at=now
+		nav.leg_start=start
 		nav.plan(c,start,end)
 		# Keep long straight runs straight. Never cut a corner at the bed,
 		# counter or vestibule to shave a few centimetres off the bearing.
@@ -83,6 +84,6 @@ static func waypoint(nav,c,key: String,start: Vector3,goal: Vector3) -> Vector3:
 				nav.route=nav.route.slice(i)
 				break
 	while not nav.route.is_empty() and start.distance_to(nav.route.front())<.425:
-		nav.route.pop_front()
+		nav.leg_start=nav.route.pop_front()
 	if start.distance_to(end)<.94 or nav.route.is_empty(): return goal
 	return nav.route.front()

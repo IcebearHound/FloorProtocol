@@ -12,7 +12,6 @@ const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const NUM=preload("res://assets/fonts/Oswald-Variable.ttf")
 const Ink=preload("res://scripts/campaign/field_ink.gd")
 const Bearing=preload("res://scripts/travel_bearing.gd")
-const Pin=preload("res://scripts/shift_strip.gd")
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Brief=preload("res://scripts/facility_brief.gd")
 const Fault=preload("res://scripts/campaign/safe07_fault.gd")
@@ -138,25 +137,6 @@ static func mode(guide,job: Dictionary) -> String:
 	if job.key in ["reception","archive","order_console_5","exit","dossier"]: return "正门电梯"
 	return "泵房维护道" if guide.prefer_maintenance else "正门电梯"
 
-static func landmark(h,g,p,job,ink):
-	# Bare route cells are not objects. Pin only the visible face of a
-	# doorway or an actual usable target, never a floating point in a wall.
-	var guide=g.guidance
-	var door=guide.turns.threshold
-	if p.task_hold or h.interaction_indicator.visible or p.hidden or p.captured: return
-	if door=="" and (guide.routed or p.position.distance_squared_to(job.pos)>36.): return
-	var target=guide.waypoint if not door.is_empty() else job.pos
-	var screen=Pin.projection(p.camera,target,h.canvas.scale,false,h.canvas.position)
-	if screen==Vector2.INF: return
-	var key=door if not door.is_empty() else job.key
-	if not guide.can_aim(p.position,key): return
-	var c=h.canvas
-	Ink.shade(c,Rect2(screen-Vector2(8,12),Vector2(16,10)))
-	for d in [-1.,1.]:
-		var point=screen+Vector2(d*8,-7.)
-		c.draw_line(point,screen,Color("071014"),4.5,true)
-		c.draw_line(point,screen,ink,2.4,true)
-
 static func route(h,guide,p,job,ink):
 	var c=h.canvas
 	var door=guide.turns.threshold
@@ -279,4 +259,3 @@ static func draw(h,objective: String):
 			keycap(h,Vector2(142,156),"["); keycap(h,Vector2(169,156),"]")
 			h.text(Vector2(201,173),"切换目标",15,DIM)
 	Frame.dock(c)
-	landmark(h,g,p,job,ink)

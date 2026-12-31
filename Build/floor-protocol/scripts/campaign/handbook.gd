@@ -460,7 +460,9 @@ func corridor_hits(path: PackedVector3Array, frame: Node3D, bounds: AABB, depart
 
 func navigation_route() -> Dictionary:
 	var empty={"path":PackedVector3Array(),"status":"empty","title":"选择任务或点击地图标点"}
-	if not c.active or not c.Layout.active(c) or not is_instance_valid(c.map) or not is_instance_valid(c.game.local_player): return empty
+	if not c.active or not is_instance_valid(c.map) or not is_instance_valid(c.game.local_player): return empty
+	if c.safe07.enabled(): return reception_route(c.game.local_player)
+	if not c.Layout.active(c): return empty
 	# Don't steer a handheld map across the void to the district navmesh.
 	if c.five_day.enabled() and c.five_day.fuel.passage.inside(c.game.local_player.global_position):
 		empty.title="三号位 · 黄出租"
@@ -537,6 +539,35 @@ func navigation_route() -> Dictionary:
 	map_route_cache=output
 	return output
 
+# The same personal stop and corridor graph as the phone plan. A street
+# pin has no meaning on this sheet. Never extend the walk onto a counter.
+func reception_route(p) -> Dictionary:
+	var step=c.safe_guidance()
+	var key=str(step.key)
+	var empty={"status":"empty","path":PackedVector3Array(),"title":step.place,"key":key}
+	if not is_instance_valid(c.targets.get(key)): return empty
+	if c.public.get("safe07",{}).get("activities",{}).has(str(p.peer_id)): return empty
+	var target: Vector3=c.targets[key].global_position
+	var here: Vector3=p.global_position
+	if key=="transfer_lift":
+		var lift=c.safe07.transfer
+		if lift.aboard(here-lift.global_position,c.public.safe07_dispatch.has("full_at")): return empty
+	var next=c.map.to_global(navigation.waypoint(c,key,c.map.to_local(here),c.map.to_local(target)))
+	var path=PackedVector3Array()
+	var distance=0.
+	if not navigation.route.is_empty() and not next.is_equal_approx(target):
+		path.append(c.map.to_global(navigation.leg_start))
+		var previous=here
+		for stop in navigation.route:
+			var point=c.map.to_global(stop)
+			path.append(point)
+			distance+=previous.distance_to(point)
+			previous=point
+	else:
+		distance=here.distance_to(target)
+	return {"status":"ready","key":key,"title":step.place,"path":path,"distance":distance,
+		"next":next,"goal":path[-1] if not path.is_empty() else target,"final_goal":target,"pin":false}
+
 func tick():
 	phone.tick()
 	var p=c.game.local_player
@@ -544,19 +575,15 @@ func tick():
 	preload("res://scripts/campaign/pixel_status_bar.gd").update_stamina(stamina,p)
 	stamina.visible=c.camera_install.key.is_empty() and not c.panel.visible and c.actions.talking.is_empty()
 	quickbar.visible=stamina.visible and not p.hidden and not c.rides.riders.has(p.peer_id)
-	if c.Layout.active(c): return
-	if c.public.stage=="intake" and c.public.get("safe07",{}).get("activities",{}).has(str(p.peer_id)):
-		c.instrument.clear_leg()
-		return
-	var step=safe_destination()
-	var key=destination() if step.is_empty() else str(step.key)
+	if c.Layout.active(c) or c.safe07.enabled(): return # world_markers owns the walking dial
+	var key=destination()
 	if not c.targets.has(key) or c.panel.visible or not c.actions.talking.is_empty() or p.hidden:
 		c.instrument.clear_leg()
 		return
 	var target=c.targets[key].global_position
 	var goal=target
-	if c.map_kind in ["home","intake"]: goal=c.ORIGIN+navigation.waypoint(c,key,p.position-c.ORIGIN,goal-c.ORIGIN)
-	var place=str(c.targets[key].get_meta("title",key)).split("/")[0] if step.is_empty() else str(step.place)
+	if c.map_kind=="home": goal=c.ORIGIN+navigation.waypoint(c,key,p.position-c.ORIGIN,goal-c.ORIGIN)
+	var place=str(c.targets[key].get_meta("title",key)).split("/")[0]
 	var rise=target.y-p.position.y
 	if absf(rise)>2.5: place=("上楼" if rise>0 else "下楼")+"  ·  "+place
 	elif place in c.objective.text: place=""

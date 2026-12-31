@@ -80,7 +80,7 @@ const TARGETS={
 	"five_evac_bridge":"route","five_evac_steps":"stairs","five_hatch":"hatch",
 	"reception":"register","campaign_manifest":"register","dossier":"archive","campaign_service":"tools",
 	"facility_dense":"archive","facility_hub":"cctv","emf":"sensor",
-	"rescue":"person","campaign_neighbor":"person","supply_campaign":"parcel","exit":"lift","charge":"power",
+	"rescue":"person","campaign_neighbor":"person","supply_campaign":"parcel","exit":"lift","transfer_lift":"lift","charge":"power",
 	"relay_pump":"water","valve":"water","medical_station":"medical","safe_meal_table":"meal",
 	"morning_log":"lock","alarm":"phone","compound_gate":"gate","garage_front":"garage","pipe":"radio","sleep":"bed",
 	"safe_room_left":"door","safe_room_right":"door","pizza_entry_0":"pizza","pizza_entry_1":"pizza"

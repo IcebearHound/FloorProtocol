@@ -30,10 +30,18 @@ func safe_intake_route():
 	if not check(shown.shell.size()+shown.partitions.size()>=100 and shown.shell==actual.shell and shown.partitions==actual.partitions and shown.fittings==actual.fittings and shown.rooms==actual.rooms,"displayed walls, fittings and room index match the active P sheet"): return
 	var route=plan.itinerary.route
 	if not check(not route.is_empty() and route.back().distance_to(preload("res://scripts/campaign/safe07_route.gd").APPROACH.register)<.01,"arrival route ends on the public side of the registration counter"): return
+	var stop=c.map.to_global(route.back())
+	var marks=c.handbook.markers
+	check(not marks.is_visible_in_tree() and not game.hud.facility_markers.is_visible_in_tree(),"the plan owns the screen without either walking layer")
 	check(plan.pass_view.bed==-1,"no bed highlighted before registration")
 	await capture_endpoint("reception-map")
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(5)
 	if not check(not c.panel.visible and not game.ui_block,"map dismiss restores field control"): return
+	var leg=c.handbook.navigation_route()
+	if not check(leg.status=="ready" and leg.key=="register" and leg.path.size()>=2,"first walking route belongs to this resident"): return
+	check(leg.path[-1].is_equal_approx(stop) and leg.final_goal.is_equal_approx(c.targets.register.global_position),"paint ends by the desk; the pin stays on the actual counter")
+	check(marks.is_visible_in_tree() and marks.trail.badge.is_finite() and marks.trail.caption=="前往接待台" and c.instrument.meters==roundi(leg.distance),"registration trail and dial share walking metres")
+	await capture_endpoint("reception-guidance")
 	await super.safe_intake_route()
 	check(played,"post-meal fork was exercised at the actual table")
 
@@ -52,6 +60,8 @@ func safe07_observe(tag: String,phase: String,id: int,token: String) -> Dictiona
 	# Capture transient service state before screenshot encoding can outlast it.
 	if phase in c.safe07.DURATIONS:
 		var dial=c.instrument
+		var marks=c.handbook.markers
+		check(not marks.trail.badge.is_finite() and marks.marker_labels.is_empty(),"no walking cue over active service: "+phase)
 		check(dial.mode=="service" and dial.service==phase and dial.progress>0 and dial.progress<100 and not dial.needle.visible and not dial.via.visible,"action replaces directions on dial: "+phase)
 	if phase=="eat":
 		var place=c.safe07.service_view.setting

@@ -18,6 +18,8 @@ const DOOR_CLEAR=7.8
 var steps=PackedVector3Array()
 var remaining=PackedFloat32Array()
 var start=0
+# Ground path for the current needle, from its last body-width sweep.
+var walk=PackedVector3Array()
 var turning=false
 var gates=[]
 var threshold=""
@@ -39,6 +41,7 @@ func clear():
 	remaining.clear()
 	gates.clear()
 	start=0
+	walk.clear()
 	turning=false
 	threshold=""
 	passage=""
@@ -150,6 +153,7 @@ func steer(guide,p,now: float) -> bool:
 	threshold=""
 	passage=""
 	turning=false
+	walk.clear()
 	var distance=INF
 	for i in range(start,mini(steps.size(),start+17)):
 		var sq=here.distance_squared_to(steps[i])
@@ -158,15 +162,20 @@ func steer(guide,p,now: float) -> bool:
 	var bend=landing_turn(here)
 	if bend.is_finite():
 		turning=true
+		walk=PackedVector3Array([here,bend])
 		guide.waypoint=bend+Vector3.UP*1.25
 		guide.routed=true
 		return true
 	var space=game.get_world_3d().direct_space_state
 	var end=mini(steps.size()-1,start+13)
+	var stop=steps.size()
 	for gate in gates:
-		if gate.index>end: break
 		var door=game.world.doors[gate.key]
 		if gate.index<start or (door.opened and door.amount>=.70): continue
+		# Stop the painted preview here even when the shutter is beyond
+		# steering range. The full route remains available to the floor plan.
+		stop=gate.index
+		if gate.index>end: break
 		var panel: Vector3=game.world.targets[gate.key].position
 		var point=door.root.global_position
 		var reach=here.distance_to(point)
@@ -175,6 +184,7 @@ func steer(guide,p,now: float) -> bool:
 		if reach<=RANGE and (reach<=.85 or walkable(space,p.position,point.move_toward(here,.76))) and guide.can_aim(p.position,gate.key):
 			threshold=gate.key
 			passage=gate.name
+			walk=PackedVector3Array([here,Levels.seated(point).move_toward(here,.76)])
 			guide.waypoint=panel
 			guide.routed=true
 			return true
@@ -186,6 +196,10 @@ func steer(guide,p,now: float) -> bool:
 		var cell=steps[i]
 		if here.distance_squared_to(cell)>RANGE*RANGE: continue
 		if i!=start+1 and not walkable(space,p.position,cell): continue
+		# Skip exactly the same cells as the needle. Never paint a new
+		# diagonal shortcut across a landing rail or the end of a desk.
+		walk=PackedVector3Array([here])
+		walk.append_array(steps.slice(i,maxi(i+1,stop)))
 		guide.waypoint=cell+Vector3.UP*1.25
 		guide.routed=true
 		return true

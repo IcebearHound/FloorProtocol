@@ -34,7 +34,11 @@ static func draw(h,objective: String,aim=null):
 	if not job.is_empty() and not g.world.targets.has(job.key):
 		# A dropped fuse has a live ledger position, not a station Area3D.
 		if not job.key.begins_with("loose_") or guide.destination(job.key).is_empty(): job={}
-	navigator(h.canvas,p,guide,job,objective,s,aim)
+	navigator(h.canvas,p,guide,job,objective,s)
+	# A strip drawn on its own has no shared world marker layer.
+	if not is_instance_valid(h.get("facility_markers")) and not job.is_empty():
+		var routed=guide.routed and guide.route_at>0.
+		pin(h.canvas,p,job,guide.waypoint if routed else job.pos,routed,ALERT if job.key=="rescue" else JADE,aim)
 	var pursuit=preload("res://scripts/exposure_hunt.gd").seconds(s,p.peer_id)
 	if p.exposure>0. or pursuit>0:
 		Frame.dock(h.canvas,Frame.NW)
@@ -129,7 +133,7 @@ static func pin(c: Control,p,job: Dictionary,waypoint: Vector3,routed: bool,ink:
 	c.draw_circle(at,14.,ink,false,1.6,true)
 	Signs.stamp(c,at,"route" if routed else Signs.symbol(job.key),18,ink)
 
-static func navigator(c: Control,p,guide,job: Dictionary,objective: String,s: Dictionary,aim):
+static func navigator(c: Control,p,guide,job: Dictionary,objective: String,s: Dictionary):
 	var key=str(job.get("key",""))
 	var urgent=key=="rescue"
 	var optional=job.get("optional",false)
@@ -174,7 +178,6 @@ static func navigator(c: Control,p,guide,job: Dictionary,objective: String,s: Di
 		text(c,375,142,"m",15,ink)
 	dial(c,direction,ink)
 	Frame.dock(c)
-	if not key.is_empty(): pin(c,p,job,guide.waypoint if routed else job.pos,routed,ink,aim)
 
 static func exposure(c: CanvasItem,value: float,pursuit:=0):
 	var ink=ALERT if value>=65. or pursuit>0 else AMBER if value>=20. else DIM

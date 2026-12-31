@@ -6,9 +6,16 @@ var gates=[]
 var frames=0
 var reverse=0
 var recorded=false
+var paint_seen=false
+var door_seen=false
 
 func advance():
 	await super.advance()
+	var marks=game.hud.facility_markers
+	if marks.is_visible_in_tree():
+		if marks.trail.badge.is_finite() and not marks.trail.strokes.is_empty(): paint_seen=true
+		for label in marks.marker_labels:
+			if not guide.turns.threshold.is_empty() and label.text.begins_with(guide.turns.passage): door_seen=true
 	if not guide.routed or game.ui_block or p.velocity.length()<1.85: return
 	var h: Vector3=guide.waypoint-p.position
 	var moving=Vector2(p.velocity.x,p.velocity.z).normalized()
@@ -81,4 +88,5 @@ func drill():
 	var done=await reach_power(false)
 	print("NEEDLE_RUN ",done," reverse=",reverse," of ",frames," frames; ",gates,"; ",meters," m")
 	check(done and gates.size()>=3 and frames>=200,"followed live needle to both tubes and calibrated power")
+	check(paint_seen and door_seen,"07 painted a visible walking leg and marked a shutter before interaction")
 	check(reverse<=frames*.01,"bearing remains forward while travelling its route")

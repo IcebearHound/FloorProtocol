@@ -85,6 +85,7 @@ func trace(hud,camera: Camera3D,route: Dictionary,here: Vector3,index: int,stree
 	if route.get("pin",false): destination="我的标点"
 	if not route.get("detour",{}).is_empty(): destination=route.detour.title
 	caption=destination if route.has("recover") or destination.begins_with("前往") else "前往"+destination
+	if route.has("caption"): caption=route.caption
 	instruction=next_turn(points)
 	if instruction.is_empty() and not street.is_empty() and street!=destination:
 		instruction=street+"  ·  "+metres(here.distance_to(points[1]))

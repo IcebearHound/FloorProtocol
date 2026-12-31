@@ -18,6 +18,7 @@ var tasks=preload("res://scripts/task_transition.gd").new()
 var achievements=preload("res://scripts/achievement_layer.gd").new()
 var game: Node
 var canvas: Frame
+var facility_markers
 var pursuit_key: String = ""
 var font: Font
 var menu_controls: Control
@@ -63,6 +64,10 @@ func _ready():
 	add_child(survival_overlay)
 	font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 	theme=preload("res://assets/ui/registry/night_registry.tres")
+	# Project in viewport pixels, underneath the separately fitted dial.
+	facility_markers=preload("res://scripts/facility_markers.gd").new()
+	facility_markers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(facility_markers)
 	canvas=Frame.new()
 	canvas.size=Frame.REFERENCE
 	canvas.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -148,6 +153,7 @@ func show_menu():
 	if is_instance_valid(game.menu_stage): game.menu_stage.present(self)
 
 func show_game():
+	facility_markers.chapter=game.campaign
 	journal_leaf=""
 	journal_prints.clear()
 	tasks.clear()
