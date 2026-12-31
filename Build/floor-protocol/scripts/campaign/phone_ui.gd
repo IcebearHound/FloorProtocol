@@ -99,9 +99,10 @@ func dispose():
 	device=null; camera_app=null; backdrop=null; c=null
 
 func signature() -> int:
-	# The map updates its own route. Only rebuild when switching between
-	# the handset and the paper copy, not on every change of position.
-	if c.handbook.page=="map": return int(needs_phone("map"))
+	# Only switching to paper or entering/leaving the two-stamp errand
+	# changes the sheet. Preserve a live search and pan across route updates.
+	if c.handbook.page=="map":
+		return hash([needs_phone("map"),c.public.get("five_day",{}).get("event","")=="D1-05"])
 	if c.handbook.page=="pocket": return int(can_open_unpowered("map"))
 	if c.handbook.page in ["achievements","video"]: return int(c.phone_power.level()>0)
 	if c.handbook.page=="debug" and c.developer_tools.section=="任务":
@@ -386,6 +387,9 @@ func track_kit(page: String,digital: bool):
 func back_in_page() -> bool:
 	var page=c.handbook.page
 	if page=="inventory" and (cancel_inventory_drag() or exit_inspection()): return true
+	if page=="map":
+		var chart=c.panel_body.get_node_or_null("NeighborhoodMap")
+		if chart and chart.close_directory(): return true
 	if page in ["inventory","map"] and not kit_trail.is_empty():
 		open(kit_trail.back()); return true
 	if page=="juxin": return juxin.close_tools()

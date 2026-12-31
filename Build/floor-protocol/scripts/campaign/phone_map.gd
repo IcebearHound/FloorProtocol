@@ -62,6 +62,17 @@ func update_route():
 		frame_route()
 	refresh_readback()
 
+func stamping() -> bool:
+	return not stop_points.is_empty() and chapter.public.five_day.event=="D1-05" and not chapter.public.five_day.done.has("map")
+
+func target_floor(at: Vector3,lower: bool) -> String:
+	if (at.y<-.5)!=lower: return "地下" if at.y<-.5 else "地面"
+	# All above-ground storeys share one drawing. Use the destination's
+	# walkable height, not the first bend or a sign mounted on the wall.
+	if not lower and origin_position.is_finite() and origin_position.y>=-.5 and absf(at.y-origin_position.y)>2.5:
+		return "楼上" if at.y>origin_position.y else "楼下"
+	return ""
+
 func route_readback() -> Dictionary:
 	var lower=below()
 	var status=str(live_route.get("status","empty"))
@@ -80,9 +91,10 @@ func route_readback() -> Dictionary:
 	elif status=="unreachable": notes.append("无可行步行路线")
 	var goal: Vector3=live_route.get("final_goal",live_route.get("goal",Vector3.INF))
 	if goal.is_finite():
-		var target_lower=chapter.map.to_local(goal).y<-.5
-		if target_lower!=lower: notes.append("目标在地下" if target_lower else "目标在地面")
+		var floor_hint=target_floor(chapter.map.to_local(goal),lower)
+		if not floor_hint.is_empty(): notes.append("目标在"+floor_hint)
 	return {
+		"stamping":stamping(),
 		"layer":"地下通道" if lower else "地面层","origin":origin_name,"meters_from":origin_position.round(),
 		"title":title,"shortcut":live_route.get("shortcut",""),
 		"distance":distance,"note":" · ".join(notes),
@@ -432,7 +444,7 @@ func frame_route():
 	var target_key=str(live_route.get("key",""))
 	var survey=Survey.active(chapter) and chapter.handbook.map_route_mode=="task" and chapter.handbook.tracked_place.is_empty() and chapter.handbook.tracked_job.is_empty()
 	var dealer=target_key==Motors.DESK or target_key.begins_with(Motors.BAY)
-	if not dealer and not stop_points.is_empty() and not chapter.public.five_day.done.has("map"):
+	if not dealer and stamping():
 		layer=0
 		for point in stop_points.values(): bounds=bounds.expand(point)
 	else:
@@ -466,9 +478,8 @@ func frame_route():
 	persist(); refresh_readback()
 
 func draw_stops():
-	if stop_points.is_empty() or below(): return
+	if not stamping() or below(): return
 	var f=chapter.public.five_day
-	if f.event!="D1-05" or f.done.has("map"): return
 	for key in stop_points:
 		var original=badges.size()
 		var marked=key in f.world.get("map_places",[])
@@ -517,16 +528,18 @@ func _gui_input(event):
 			if event.pressed: zoom_at(1.25 if event.button_index==MOUSE_BUTTON_WHEEL_UP else .8,event.position); chapter.game.sound.ui("adjust")
 			accept_event()
 		elif event.button_index==MOUSE_BUTTON_RIGHT and event.pressed:
+			dragging=false
 			var committed=chapter.request_map_pin(Vector2.ZERO,true)
 			update_route()
-			chapter.game.sound.ui(("cancel" if committed else "error") if committed is bool else "tab")
+			if committed is bool:
+				if committed: chapter.game.sound.ui("cancel")
+			else: chapter.game.sound.ui("tab")
 			accept_event()
 		elif event.button_index==MOUSE_BUTTON_LEFT:
-			if event.pressed: dragging=true; travel=0
+			if event.pressed: dragging=event.position.y>HEADER; travel=0
 			else:
-				if dragging and travel<6 and event.position.y>HEADER:
+				if dragging and travel<6 and not event.canceled and event.position.y>HEADER and Rect2(Vector2.ZERO,size).has_point(event.position):
 					var committed=chapter.request_map_pin(pin_location(event.position),false,1 if below() else 0)
-					if not committed is bool or committed: chapter.handbook.map_route_mode="pin"
 					update_route()
 					if committed is bool:
 						if committed: chapter.game.sound.ui("confirm")
@@ -611,17 +624,19 @@ func _draw():
 	draw_stops()
 	if not external_readback: occupied_labels.append(Rect2(0,size.y-68,size.x,40))
 	Survey.draw(self,font,lower,here)
-	var key=chapter.handbook.destination()
+	var key=str(live_route.get("key",""))
 	var goal=Vector3.INF
-	if chapter.handbook.map_route_mode!="pin" and is_instance_valid(chapter.targets.get(key)):
-		goal=chapter.map.to_local(live_route.goal if live_route.has("recover") and key==live_route.key else chapter.targets[key].global_position)
+	if live_route.has("goal") and not live_route.get("pin",false) and is_instance_valid(chapter.targets.get(key)):
+		goal=chapter.map.to_local(live_route.goal if live_route.has("recover") else chapter.targets[key].global_position)
+		goal.y=chapter.map.to_local(live_route.get("final_goal",live_route.goal)).y
 	var point=screen_point(Vector2(goal.x,goal.z)) if goal.is_finite() else Vector2.INF
-	var close_goal=goal.is_finite() and (goal.y<-.5)==(local.y<-.5) and point.distance_to(here)<24
+	var floor_hint=target_floor(goal,lower) if goal.is_finite() else ""
+	var close_goal=goal.is_finite() and floor_hint.is_empty() and (goal.y<-.5)==(local.y<-.5) and point.distance_to(here)<24
 	var annotated=Survey.active(chapter) and (goal.y<-.5)==lower and key in ["five_bypass_indicator","five_well_call","five_well_door","five_well_control","home_door"]
 	if goal.is_finite() and not close_goal and not annotated:
 		# Flattening the floors can put the destination directly under the player.
 		# Keep the real point, but give the floor callout its own space.
-		var title="目标" if (goal.y<-.5)==lower else ("目标 · 地下" if goal.y<-.5 else "目标 · 地面")
+		var title="目标" if floor_hint.is_empty() else "目标 · "+floor_hint
 		var lead=Vector2.ZERO
 		if apron and key==live_route.get("key","") and key.begins_with("five_fuel_"):
 			title="领取窗" if key=="five_fuel_counter" else live_route.title

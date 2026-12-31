@@ -7,7 +7,12 @@ var page="home"
 var fridge_station="fridge"
 var tracked_job=""
 var tracked_place=""
-var map_route_mode="task"
+# Local route choices outrank an older in-flight pin request.
+var pending_pins=0
+var map_route_mode="task":
+	set(value):
+		map_route_mode=value
+		pending_pins=0
 var approach_intent: Array=[]
 var map_route_cache={}
 var map_route_signature=[]
@@ -19,7 +24,8 @@ var tracked_event=""
 var map_zoom=1.0
 var map_frame_request=false
 var map_focus_request=Vector3.INF
-var map_center=Vector2(10,-2.5)
+const MAP_CENTER=Vector2(10,-2.5)
+var map_center=MAP_CENTER
 var navigation=preload("res://scripts/campaign/residential_navigation.gd").new()
 var phone=preload("res://scripts/campaign/phone_ui.gd").new()
 var quickbar: Label
@@ -182,6 +188,26 @@ func unscoped_destination() -> String:
 		# is the community landline and must never be an automatic fallback.
 		return ""
 	return ""
+
+func reset_map_tracking():
+	tracked_place=""; tracked_event=""; tracked_job=""
+	map_route_mode="task"
+	clear_approach_intent()
+	map_frame_request=false; map_focus_request=Vector3.INF
+	map_zoom=1.; map_center=MAP_CENTER
+	map_route_cache={}; map_route_signature=[]
+
+func map_pin_update(previous: Dictionary,pin: Dictionary):
+	# A published baseline or a teammate's edit isn't our confirmation.
+	if previous==pin: return
+	if pin.is_empty():
+		if map_route_mode=="pin":
+			# A second click can already be on its way after a withdrawal.
+			var waiting=pending_pins
+			map_route_mode="task"
+			pending_pins=waiting
+	elif pending_pins>0:
+		map_route_mode="pin"
 
 func map_pin_position(pin) -> Vector3:
 	if not pin is Dictionary: return Vector3.INF

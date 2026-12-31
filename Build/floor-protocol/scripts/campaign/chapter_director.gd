@@ -379,7 +379,7 @@ func _boot(view: Dictionary):
 			preload("res://scripts/campaign/physical_items.gd").reconcile(self)
 		view=model.public_view()
 	civic_view.reset()
-	map_pins.clear(); pin_times.clear()
+	reset_map_pins()
 	if not prepared_start: spiderbot.reset()
 	if view.has("spiderbot"): view.spiderbot.operator=0
 	if not prepared_start: companions.reset()
@@ -507,7 +507,7 @@ func stop(closing: bool=false):
 	vitals.reset_actions()
 	nutrition_view.reset(); nutrition_cooldowns.clear()
 	civic_view.reset()
-	map_pins.clear(); pin_times.clear()
+	reset_map_pins()
 	if _spiderbot!=null: _spiderbot.reset()
 	companions.reset()
 	elevator.c=self; elevator.reset()
@@ -1121,7 +1121,9 @@ func message(text: String,duration: float=7,kind: String=""):
 	if kind=="map_pin_rejected":
 		# Local requests dispatch their one error cue in request_map_pin; the
 		# remote reliable notice dispatches the same semantic cue on arrival.
-		if not game.authority: game.sound.ui("error")
+		if not game.authority:
+			handbook.pending_pins=maxi(0,handbook.pending_pins-1)
+			game.sound.ui("error")
 	elif actions.talking.is_empty(): game.sound.ui_notice(text)
 	if is_instance_valid(notice): notice.text=text
 	notice_kind=kind
@@ -1368,11 +1370,27 @@ func inventory_text() -> String:
 	for k in public.supplies: parts.append(item_name(k)+" ×"+str(public.supplies[k]))
 	return "共用物资："+" · ".join(parts)+"\n本人生命 %s / 门框固定 %s / 保管箱 B-07"%[roundi(game.local_player.health),public.reinforcement]
 
+func reset_map_pins():
+	map_pins.clear(); pin_times.clear()
+	if _handbook!=null: _handbook.reset_map_tracking()
+
+func allow_map_placement(id: int) -> bool:
+	var now=Time.get_ticks_msec()
+	if now-int(pin_times.get(id,-1000))<200: return false
+	pin_times[id]=now
+	return true
+
 func request_map_pin(at: Vector2,remove: bool=false,pin_layer: int=0):
 	if game.authority:
 		var committed=place_map_pin(game.multiplayer.get_unique_id(),at,remove,pin_layer)
-		if not committed: game.sound.ui("error")
+		if committed: handbook.map_route_mode="task" if remove else "pin"
+		else: game.sound.ui("error")
 		return committed
+	# Don't queue a rapid duplicate the host would silently discard.
+	if not remove and not allow_map_placement(game.multiplayer.get_unique_id()):
+		game.sound.ui("error")
+		return false
+	handbook.pending_pins=0 if remove else handbook.pending_pins+1
 	_map_pin.rpc_id(1,at,remove,pin_layer)
 	return null
 
@@ -1382,18 +1400,23 @@ func _map_pin(at: Vector2,remove: bool,pin_layer: int=0):
 
 func place_map_pin(id: int,at: Vector2,remove: bool=false,pin_layer: int=0) -> bool:
 	if not game.authority or not active or game.phase!="playing" or not Layout.active(self) or not game.players.has(id): return false
-	var now=Time.get_ticks_msec()
-	if now-int(pin_times.get(id,-1000))<200: return false
-	pin_times[id]=now
 	if remove:
+		# A withdrawal needs no placement query. Allow immediate right-click
+		# undo but never rebroadcast repeated removals of a missing pin.
+		if not map_pins.has(str(id)) and not map_pins.has(id): return true
 		map_pins.erase(str(id)); map_pins.erase(id)
 	else:
+		if not allow_map_placement(id): return false
 		var area=residential_space.bounds(self)
 		if not at.is_finite() or not Rect2(area.position.x-2,area.position.z,area.size.x+4,area.size.z+2).has_point(at): return reject_map_pin(id,"标点未更新：位置超出地图范围。原标点已保留。")
 		if pin_layer not in [0,1]: return reject_map_pin(id,"标点未更新：请选择地面或地下层。原标点已保留。")
 		var landing=map_pin_landing(at,pin_layer)
 		if not landing.is_finite(): return reject_map_pin(id,"标点未更新：所选楼层没有可站立的落脚点，或导航尚未就绪。请换个位置或稍后重试；原标点已保留。")
-		map_pins[str(id)]={"x":landing.x,"y":landing.y,"z":landing.z,"layer":pin_layer,"name":str(game.roster.get(id,{}).get("name","队友")).left(24)}
+		# Even re-selecting an identical, parked pin must differ from a
+		# periodic baseline. Keep the existing RPC and old 2D rows readable.
+		var serial=int(map_pins.get(str(id),map_pins.get(id,{})).get("serial",0))+1
+		map_pins.erase(id)
+		map_pins[str(id)]={"x":landing.x,"y":landing.y,"z":landing.z,"layer":pin_layer,"name":str(game.roster.get(id,{}).get("name","队友")).left(24),"serial":serial}
 	for peer in game.room_peers(): _map_pin_view.rpc_id(peer,map_pins)
 	if not remove and pin_layer==0 and five_day.enabled(): five_day.record_map_pin(id,at)
 	return true
@@ -1442,7 +1465,11 @@ func map_pin_landing(at: Vector2,pin_layer: int) -> Vector3:
 
 @rpc("authority","call_remote","reliable")
 func _map_pin_view(pins: Dictionary):
-	if active: map_pins=pins.duplicate(true)
+	if not active: return
+	var id=game.multiplayer.get_unique_id()
+	var previous=map_pins.get(str(id),map_pins.get(id,{}))
+	map_pins=pins.duplicate(true)
+	handbook.map_pin_update(previous,map_pins.get(str(id),map_pins.get(id,{})))
 
 func request(action: String,value: String="",station: String=""):
 	if action=="five_reserve" and (value.begins_with("take:") or value.begins_with("gear_take:")):

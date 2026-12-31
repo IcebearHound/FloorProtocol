@@ -30,6 +30,9 @@ func check_paper_map():
 		await process_frame
 		ui.tick()
 	check(c.handbook.page=="map" and is_instance_valid(sheet) and visible_map()==sheet and battery.level==0.,"paper map stays open across power and UI updates")
+	var guide=c.panel_body.find_child("MapControlsHelp",true,false)
+	guide.button_pressed=true
+	check(ui.back_in_page() and not guide.button_pressed and visible_map()==sheet,"the offline guide closes without folding the paper map")
 	ui.open("camera",false)
 	check(c.handbook.page=="home" and not ui.camera_app.live,"the paper map does not power other apps")
 	battery.level=60.; ui.lock.unlocked=true; ui.open("map",false)
@@ -44,18 +47,51 @@ func snap(tag: String):
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_webp(output.path_join("street-"+tag+".webp"),true,.95)
 
-func click_mark(at: Vector2,icon: Vector2=Vector2.INF):
+func pin_edge(pixel: Vector2,button: int,pressed: bool):
+	var event=InputEventMouseButton.new()
+	event.button_index=button; event.pressed=pressed; event.position=pixel
+	phone_map._gui_input(event)
+
+func check_pin_flow(pixel: Vector2):
+	var book=c.handbook
+	if not c.map_pins.has("1"): return
+	check(book.map_route_mode=="pin","confirmed local click selects its route")
+	var packet=c.map_pins.duplicate(true)
+	packet["21"]={"x":5.,"z":7.,"name":"小林"}
+	book.map_route_mode="task"; book.pending_pins=1
+	c._map_pin_view(packet)
+	check(book.map_route_mode=="task" and book.pending_pins==1,"a peer's update does not confirm my pending click")
+	packet["1"].serial+=1
+	c._map_pin_view(packet)
+	check(book.map_route_mode=="pin" and book.pending_pins==0,"reselecting the same coordinates is a distinct confirmation")
+	book.pending_pins=1; book.map_route_mode="task"
+	packet["1"].serial+=1
+	c._map_pin_view(packet)
+	check(book.map_route_mode=="task","late approval cannot override a newer task choice")
+	book.map_route_mode="pin"
+	pin_edge(pixel,MOUSE_BUTTON_LEFT,true)
+	pin_edge(pixel,MOUSE_BUTTON_RIGHT,true)
+	pin_edge(pixel,MOUSE_BUTTON_RIGHT,false)
+	check(not phone_map.dragging,"the withdrawal cancels an outstanding left press before release")
+	pin_edge(pixel,MOUSE_BUTTON_LEFT,false)
+	check(not c.map_pins.has("1") and c.map_pins.has("21") and book.map_route_mode=="task" and not phone_map.dragging,"immediate withdrawal restores the task and cancels the held left button, not a peer's mark")
+	book.tracked_place="shop"; book.tracked_event="D1-05"; book.map_route_mode="pin"
+	book.map_frame_request=true; book.map_focus_request=Vector3.ZERO; book.pending_pins=1
+	c.reset_map_pins()
+	check(c.map_pins.is_empty() and book.map_route_mode=="task" and book.tracked_place.is_empty() and book.tracked_event.is_empty() and not book.map_frame_request and not book.map_focus_request.is_finite() and not book.pending_pins,"new session inherits neither an old place nor a pending confirmation")
+
+func click_mark(at: Vector2,icon: Vector2=Vector2.INF,withdraw: bool=false):
 	# Respect the actual host pin cooldown instead of editing its timestamp.
 	var until=Time.get_ticks_msec()+230
 	while Time.get_ticks_msec()<until: await create_timer(.03).timeout
 	var pixel=icon if icon.is_finite() else phone_map.screen_point(at)
-	check(Rect2(Vector2.ZERO,phone_map.size).has_point(pixel) and pixel.y>23,"native map click lies inside drawable map")
-	var event=InputEventMouseButton.new(); event.button_index=MOUSE_BUTTON_LEFT; event.position=pixel; event.pressed=true
-	phone_map._gui_input(event)
-	event=InputEventMouseButton.new(); event.button_index=MOUSE_BUTTON_LEFT; event.position=pixel; event.pressed=false
-	phone_map._gui_input(event); await frames(2)
+	check(Rect2(Vector2.ZERO,phone_map.size).has_point(pixel) and pixel.y>phone_map.HEADER,"native map click lies inside drawable map")
+	pin_edge(pixel,MOUSE_BUTTON_LEFT,true)
+	pin_edge(pixel,MOUSE_BUTTON_LEFT,false)
 	var pin=c.map_pins.get("1",{})
 	check(not pin.is_empty() and Vector2(pin.get("x",999),pin.get("z",999)).distance_to(at)<.02,"native GUI commits selected coordinate to host marker")
+	if withdraw: check_pin_flow(pixel)
+	await frames(2)
 	c.five_day.interaction.tick(.11); publish(); await frames(2)
 func run():
 	output=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
@@ -115,7 +151,7 @@ func run():
 				empty=candidate; break
 		if empty.is_finite(): break
 	check(empty.is_finite(),"fixture identifies genuine non-home non-shop map ground")
-	await click_mark(empty)
+	await click_mark(empty,Vector2.INF,true)
 	check(f.world.get("map_places",[]).is_empty() and not f.done.has("map"),"arbitrary ground marker records no destination evidence")
 	check(c.Layout.contains_home(c,c.map.to_global(Vector3(home_at.x,.6,home_at.y))),"home GUI coordinate lies inside actual House footprint")
 	await click_mark(home_at)
@@ -139,6 +175,8 @@ func run():
 	check(card.home and card.shop,"second stamp is backed by the confirmed shop pin")
 	check(["home","shop"].all(func(place):return place in f.world.get("map_places",[])) and f.world.map_places.size()==2,"actual convenience-store GUI mark records both required locations")
 	check(f.done.has("map"),"host automatic completes map objective only after both real markers")
+	phone_map.refresh_readback()
+	check(c.panel_body.find_child("MapCurrentTask",true,false).is_visible_in_tree(),"the task shortcut returns on stamp completion without moving, changing route or reopening the map")
 	await click_mark(home_at)
 	check(f.world.map_places.size()==2,"repeated real map click does not duplicate completed destination evidence")
 	c.remember_members(); check(c.model.valid(c.model.data),"actual map evidence is save-valid")

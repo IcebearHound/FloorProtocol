@@ -109,7 +109,7 @@ func route_panel(phone,rail: VBoxContainer,chart):
 	jump.custom_minimum_size.y=46
 	jump.add_theme_constant_override("icon_max_width",25)
 	var update=func(row: Dictionary):
-		var stamping=is_instance_valid(chart.errand) and not c.public.five_day.done.has("map")
+		var stamping=row.stamping
 		var mobile=chart.live_route.get("mobile",false)
 		var link=phone.map_handoff(row.shortcut)
 		card.get_parent().visible=not stamping
@@ -140,6 +140,15 @@ func route_panel(phone,rail: VBoxContainer,chart):
 		distance.add_theme_color_override("font_color",Glass.MUTED if staged else Glass.APRICOT)
 	chart.readback_changed.connect(update)
 	update.call(chart.route_readback())
+
+func close_directory() -> bool:
+	for id in ["MapFindPlace","MapControlsHelp"]:
+		var tab=find_child(id,true,false) as Button
+		if tab and tab.button_pressed:
+			tab.button_pressed=false
+			tab.grab_focus()
+			return true
+	return false
 
 func directory(apps,rail: VBoxContainer,chart):
 	var tabs=apps.row(rail)

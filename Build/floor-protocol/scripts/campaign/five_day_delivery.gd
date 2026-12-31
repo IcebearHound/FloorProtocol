@@ -608,13 +608,17 @@ func visuals():
 	var visit=s.visit; var actor=c.public.five_day.world.actors.get(ACTOR,{})
 	refresh_express(s)
 	var door=not visit.is_empty() and s.orders.any(func(row):return int(row.id)==int(visit.order) and row.status=="door")
-	c.targets[PICKUP].collision_layer=4 if operating(c.public) and not station.is_empty() else 0
+	var pickup_open=operating(c.public) and not station.is_empty()
+	c.targets[PICKUP].collision_layer=4 if pickup_open else 0
+	if not pickup_open and c.handbook.tracked_place==PICKUP:
+		c.handbook.tracked_place=""; c.handbook.tracked_event=""
+		c.handbook.clear_approach_intent()
 	c.targets[PACKAGE].collision_layer=4 if operating(c.public) and door else 0
 	parcel.visible=operating(c.public) and door
 	if parcel.visible:
 		var row=s.orders.filter(func(row):return int(row.id)==int(visit.order))[0]
 		label.text=row.number
-	station_parcel.visible=operating(c.public) and not station.is_empty()
+	station_parcel.visible=pickup_open
 	if station_parcel.visible: station_label.text=station[0].number
 	# During a streamed load the desk arrives after the delivery anchors.
 	if not is_instance_valid(reader): reader=c.map.get_node_or_null("Dispatch/Counter/Readout")
@@ -666,7 +670,9 @@ func order_actions(apps,row: Dictionary,body: Control):
 		apps.text(body,"已到家门口  ·  对准急送箱按 E 取件",16,apps.ACCENT)
 	elif row.status=="station":
 		var choices=apps.row(body)
-		var track=apps.action(choices,"导航自提",func():c.handbook.tracked_place=PICKUP; c.handbook.map_route_mode="task"; apps.phone.open("map",false),"map")
+		var track=apps.action(choices,"导航自提",func():
+			if operating(c.public) and order(c.public,int(row.id)).get("status","")=="station":
+				apps.track_place(PICKUP),"map")
 		track.accessibility_name="地图追踪自提 "+row.number
 		var send=apps.action(choices,"预约送货",c.request.bind("five_delivery","dispatch:"+str(row.id),"phone"))
 		send.accessibility_name="原站点预约送货 "+row.number

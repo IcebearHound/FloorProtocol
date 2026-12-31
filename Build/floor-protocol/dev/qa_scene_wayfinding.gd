@@ -28,6 +28,47 @@ func chart_fits(view,expected: Rect2) -> bool:
 		var skin=b.get_theme_stylebox("normal")
 		return b.is_visible_in_tree() and not b.get_global_rect().intersects(expected) and skin is StyleBoxTexture and skin.texture is AtlasTexture)
 
+func check_storeys(view):
+	var previous=view.live_route
+	var origin=view.origin_position
+	view.origin_position=Vector3(2.,.15,3.)
+	view.live_route={"goal":c.map.to_global(view.origin_position),"final_goal":c.map.to_global(view.origin_position+Vector3.UP*4.)}
+	check("目标在楼上" in view.route_readback().note,"a lift leg directly below the destination still identifies the upper floor")
+	view.origin_position+=Vector3.UP*8.
+	check("目标在楼下" in view.route_readback().note,"same map pixel on a lower floor is not arrival")
+	view.origin_position=origin; view.live_route=previous
+
+func check_pickup():
+	var book=c.handbook
+	var delivery=c.five_day.delivery
+	var f=c.public.five_day
+	var former=f.get("delivery")
+	f.delivery=delivery.initial()
+	var order={"number":"HY230001","id":1,"status":"station"}
+	f.delivery.orders=[order,{"number":"HY230002","id":2,"status":"station"}]
+	var receipt=VBoxContainer.new()
+	delivery.order_actions(book.phone.apps,order,receipt)
+	var buttons=receipt.find_children("*","Button",true,false)
+	if not check(not buttons.is_empty(),"real pickup action available"):
+		receipt.free()
+		if former==null: f.erase("delivery")
+		else: f.delivery=former
+		return
+	var button=buttons.front()
+	book.tracked_event=f.event
+	button.pressed.emit()
+	check(book.tracked_event.is_empty() and book.destination()==delivery.PICKUP,"station navigation supersedes a story-bound waypoint")
+	order.status="claimed"; delivery.visuals()
+	check(book.tracked_place==delivery.PICKUP,"another station order remains")
+	f.delivery.orders[1].status="queued"; delivery.visuals()
+	check(book.tracked_place.is_empty(),"clear pickup when the last order leaves the counter")
+	button.pressed.emit()
+	check(book.tracked_place.is_empty(),"a stale receipt cannot restore completed pickup")
+	receipt.free()
+	if former==null: f.erase("delivery")
+	else: f.delivery=former
+	delivery.visuals()
+
 func drill():
 	game.set_physics_process(false); p.set_physics_process(false); c.set_physics_process(false)
 	for kind in Signs.PATHS:
@@ -65,6 +106,7 @@ func drill():
 	await snap("district")
 	var view=current_map()
 	if not check(is_instance_valid(view),"actual phone map"): return
+	check_storeys(view)
 	print("STREET ",c.public.day," ",c.public.five_day.event," ",view.size," ",view.badges.map(func(m):return m.title))
 	check(layout_ok(view),"district labels and symbols do not overlap")
 	check(view.badges.filter(func(m):return m.kind=="gate").size()==4,"all four live gates marked")
@@ -101,8 +143,13 @@ func drill():
 	query.text="北门"; query.text_changed.emit(query.text)
 	await click(c.panel_body.find_child("MapControlsHelp",true,false))
 	check(not query.is_visible_in_tree() and not results.is_visible_in_tree() and chart_fits(view,bounds),"help replaces only the directory")
+	await tap(KEY_ESCAPE)
+	if not check(view.is_visible_in_tree() and results.is_visible_in_tree() and not query.is_visible_in_tree(),"Esc closes the gesture guide, not the map"): return
 	await click(c.panel_body.find_child("MapFindPlace",true,false))
 	check(query.text=="北门" and query.is_visible_in_tree(),"returning to search keeps the query")
+	await tap(KEY_ESCAPE)
+	if not check(view.is_visible_in_tree() and not query.is_visible_in_tree() and results.is_visible_in_tree(),"Esc in the search field restores the map directory"): return
+	await click(c.panel_body.find_child("MapFindPlace",true,false))
 	var gates=query.get_parent().find_children("*","Button",true,false).filter(func(b):return b.is_visible_in_tree())
 	check(gates.size()==1 and gates[0].icon==Signs.icon("gate") and "北门" in c.handbook.marker_title("compound_G-N"),"north-gate search, sign and route agree")
 	query.text="驿站"; query.text_changed.emit(query.text)
@@ -122,6 +169,7 @@ func drill():
 	await click(c.panel_body.find_child("MapLocate",true,false))
 	await click(c.panel_body.find_child("MapFitRoute",true,false))
 	check(view.badges.any(func(mark):return mark.kind=="flag"),"route control restores destination after a manual move")
+	check_pickup()
 	c.close_panel()
 	c.map_pins["21"]={"x":-45.,"z":70.,"name":"小林"}
 	await snap("pin")
