@@ -1026,12 +1026,34 @@ func _apply_round_start():
 		request_action("repair_digit","1")
 		request_action("extra","emf")
 
+# Exclusive scenes must not swallow a controller's neutral samples or
+# leave its synthetic E / Shift down. A real key can take over the slot.
+func _discard_field_input(event: InputEvent):
+	if event.has_meta(&"field_pad") or event.has_meta(&"field_mouse"): return
+	var skip=KEY_NONE
+	if event is InputEventKey and event.pressed:
+		skip=event.physical_keycode if event.physical_keycode else event.keycode
+	if not field_mouse.active.is_empty(): field_mouse.clear(skip)
+	if field_pad: field_pad.discard(event,skip)
+
 func _input(event):
-	if phase=="playing" and is_instance_valid(campaign) and campaign.active and campaign.sharing_robot_feed():
-		get_viewport().set_input_as_handled()
-		return
 	if not pointer.owns_focus():
 		# Returning alone still lets background events reach GUI and player nodes.
+		if field_pad: field_pad.blur()
+		_discard_field_input(event)
+		get_viewport().set_input_as_handled()
+		return
+	if not field_pad and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		# Don't load a texture and a pointer scene on the first idle-stick
+		# sample. A controller needs an intentional edge, like mouse capture.
+		var neutral=not event.pressed if event is InputEventJoypadButton else absf(event.axis_value)<.32
+		if neutral or not is_instance_valid(hud):
+			get_viewport().set_input_as_handled()
+			return
+		field_pad=load("res://scripts/field_pad.gd").new()
+		field_pad.name="FieldPad"; add_child(field_pad); field_pad.setup(self)
+	if phase=="playing" and is_instance_valid(campaign) and campaign.active and campaign.sharing_robot_feed():
+		_discard_field_input(event)
 		get_viewport().set_input_as_handled()
 		return
 	# A modal, hit or seat may have taken over since the press.
@@ -1047,11 +1069,13 @@ func _input(event):
 			get_viewport().set_input_as_handled()
 			return
 	if phase=="playing" and is_instance_valid(campaign) and campaign.active and campaign.diner_input(event):
+		_discard_field_input(event)
 		get_viewport().set_input_as_handled()
 		return
 	if phase=="playing" and is_instance_valid(local_player) and local_player.restrained() and not local_player.lost and not ui_block and not (is_instance_valid(campaign) and campaign.paused):
 		var menu=event.is_action("pause") or event.is_action("fullscreen") or event is InputEventJoypadButton and event.button_index==JOY_BUTTON_START
 		if not menu:
+			_discard_field_input(event)
 			if local_player.submerged: campaign.five_day.air.input(campaign,event)
 			get_viewport().set_input_as_handled()
 			return
@@ -1060,18 +1084,10 @@ func _input(event):
 	if not ui_block and is_instance_valid(local_player) and local_player.slap_stunned():
 		var locked_key=event is InputEventKey and event.pressed and event.physical_keycode!=KEY_F1 and not event.is_action("pause") and not event.is_action("fullscreen")
 		var locked_pad=event is InputEventJoypadButton and event.pressed and event.button_index!=JOY_BUTTON_START
-		if locked_key or locked_pad or event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed):
+		if locked_key or locked_pad or event is InputEventJoypadMotion or event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed):
+			_discard_field_input(event)
 			get_viewport().set_input_as_handled()
 			return
-	if not field_pad and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
-		# Don't load a texture and a pointer scene on the first idle-stick
-		# sample. A controller needs an intentional edge, like mouse capture.
-		var neutral=not event.pressed if event is InputEventJoypadButton else absf(event.axis_value)<.32
-		if neutral or not is_instance_valid(hud):
-			get_viewport().set_input_as_handled()
-			return
-		field_pad=load("res://scripts/field_pad.gd").new()
-		field_pad.name="FieldPad"; add_child(field_pad); field_pad.setup(self)
 	if field_pad and field_pad.input(event):
 		get_viewport().set_input_as_handled()
 		return

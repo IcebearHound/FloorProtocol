@@ -55,6 +55,28 @@ func travel(target: Control,description: String) -> bool:
 	print("PAD_TRAVEL nearest=",best," at=",pad.desk.point," mode=",pad.mode)
 	return check(false,"could not reach "+description)
 
+# A hit can take the whole input route between two samples. Release the
+# original controls inside the hold and start a *different* trigger there.
+func interrupt_motion(player):
+	edge(JOY_BUTTON_LEFT_STICK,true)
+	axis(JOY_AXIS_LEFT_Y,-.83)
+	Input.flush_buffered_events()
+	check(Input.is_action_pressed("sprint") and pad.left.y<-.8,"hold sprint and movement before impact")
+	var remaining=player.impact.left
+	player.impact.left=.25
+	edge(JOY_BUTTON_LEFT_STICK,false)
+	axis(JOY_AXIS_LEFT_Y,0.)
+	axis(JOY_AXIS_TRIGGER_RIGHT,.91)
+	Input.flush_buffered_events()
+	player.impact.left=remaining
+	axis(JOY_AXIS_TRIGGER_RIGHT,.74)
+	Input.flush_buffered_events()
+	check(pad.held.is_empty() and pad.down.is_empty() and pad.left==Vector2.ZERO and not Input.is_action_pressed("sprint") and not Input.is_action_pressed("interact"),"impact consumes a new pull, not the old releases")
+	axis(JOY_AXIS_TRIGGER_RIGHT,0.)
+	axis(JOY_AXIS_LEFT_Y,-.74)
+	check(pad.mode=="field" and pad.left.y<-.7,"a neutral sample received during impact already rearmed the stick")
+	axis(JOY_AXIS_LEFT_Y,0.)
+
 func shift() -> bool:
 	var desk=game.menu_stage
 	if not await until(func():return desk.room_interactive(),"the interactive duty room",40.): return false
@@ -92,6 +114,7 @@ func shift() -> bool:
 	if not await until(func():return chapter.active and game.phase=="playing" and not game.campaign_loading.busy and not game.campaign_loading.foreground_claimed,"new resident enters the house",240.): return false
 	if not await until(func():return pad.mode=="field" and game.pointer.gameplay(),"sticks live without a requested desktop capture"): return false
 	var player=game.local_player
+	interrupt_motion(player)
 	await shot("first")
 	var yaw=player.yaw
 	axis(JOY_AXIS_RIGHT_X,.68)

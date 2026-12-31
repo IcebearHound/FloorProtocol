@@ -17,12 +17,12 @@ func load_settings(config: ConfigFile):
 func write_settings(config: ConfigFile):
 	for i in 2: config.set_value("control","thumb_"+str(i),keys[i])
 
-func clear():
+func clear(skip:=KEY_NONE):
 	mapped_secondary=false
 	var release=active.values()
 	active.clear()
 	for code in KEYS:
-		if code in release: send(code,false)
+		if code in release and code!=skip: send(code,false)
 
 func send(code: int,down: bool):
 	var event=InputEventKey.new()

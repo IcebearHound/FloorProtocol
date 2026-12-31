@@ -44,6 +44,7 @@ class Chapter extends RefCounted:
 	var public={"five_day":{"event":"D2-03"}}
 	var handbook={"page":"home","phone":{"camera_app":null}}
 	var rides=Rides.new()
+	var dialogue_audio={"replay":{"active":false}}
 	var effort=[]
 	func request(kind,value,_target):
 		if kind=="five_hatch_escape": effort.append(value)
@@ -109,11 +110,31 @@ func tick():
 
 func handoff(code: int,action: String):
 	check(Input.is_physical_key_pressed(code) and Input.is_action_pressed(action),action+" starts")
+	var before=game.taps.count(code)
 	keyboard(code,true)
+	check(game.taps.count(code)==before,action+" transfers without a second press")
 	check(not Axes.active and Input.is_physical_key_pressed(code) and Input.is_action_pressed(action),action+" stays down through takeover")
 	keyboard(code,false)
 	check(not Input.is_physical_key_pressed(code) and not Input.is_action_pressed(action),action+" ends on real key-up")
 	Input.action_release(action)
+
+func native_holds():
+	# The keyboard or mouse can also own a slot *before* the controller.
+	keyboard(KEY_E,true)
+	var before=game.taps.count(KEY_E)
+	axis(JOY_AXIS_TRIGGER_RIGHT,.86)
+	pad.connection(PORT,false); Input.flush_buffered_events()
+	check(game.taps.count(KEY_E)==before and Input.is_action_pressed("interact") and Input.is_physical_key_pressed(KEY_E),"disconnect leaves a pre-existing physical E alone")
+	keyboard(KEY_E,false)
+	check(not Input.is_action_pressed("interact"),"only the real key-up ends that action")
+	var mouse=InputEventMouseButton.new()
+	mouse.button_index=MOUSE_BUTTON_MIDDLE; mouse.pressed=true
+	Input.parse_input_event(mouse); Input.flush_buffered_events()
+	axis(JOY_AXIS_TRIGGER_LEFT,.82)
+	pad.connection(PORT,false); Input.flush_buffered_events()
+	check(Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE),"unplug does not drop a real middle button")
+	mouse.pressed=false
+	Input.parse_input_event(mouse); Input.flush_buffered_events()
 
 func exercise(driver):
 	var keys={"jump":KEY_SPACE,"interact":KEY_E,"sprint":KEY_SHIFT,"shoulder_check":KEY_ALT}
@@ -224,6 +245,7 @@ func exercise(driver):
 	check(Input.is_action_pressed("interact"),"a new hold is live before unplugging")
 	pad.connection(PORT,false); Input.flush_buffered_events()
 	check(not Axes.active and not Input.is_action_pressed("interact"),"unplug ends hold")
+	native_holds()
 	game.free()
 
 func run():

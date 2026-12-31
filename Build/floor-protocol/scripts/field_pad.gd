@@ -109,6 +109,21 @@ func draining(event: InputEventJoypadMotion) -> bool:
 		if pending.is_empty(): parked.erase(event.device)
 	return true
 
+# A private sequence receives raw events, not field bindings. End the
+# previous hold without turning its release into a click. Keep draining
+# stick/trigger tails even while another handler owns the whole screen.
+func discard(event: InputEvent,skip: int):
+	if event.device==DEVICE: return
+	if event is InputEventMouseButton and event.pressed and event.button_index in FIELD_BUTTONS.values():
+		skip=FIELD_BUTTONS.find_key(event.button_index)
+	if pad>=0: stop(skip)
+	if not event is InputEventJoypadMotion or draining(event): return
+	var trigger=event.axis in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]
+	var threshold=TRIGGER_UP if trigger else Thumb.LOOK_DEAD
+	if (event.axis_value if trigger else absf(event.axis_value))<=threshold: return
+	if not parked.has(event.device): parked[event.device]={}
+	parked[event.device][event.axis]=threshold
+
 func stop(skip=0):
 	rumble.stop()
 	if pad<0: return
@@ -226,7 +241,9 @@ func input(event: InputEvent) -> bool:
 			# before the chapter can recheck the target, or capturing the mouse.
 			if event.physical_keycode==KEY_Z and mode=="field" and not receiver.opened and on_route() and game.campaign.active and game.campaign.slap.suggested:
 				return false
-			stop(event.physical_keycode)
+			var transfer=mode=="field" and code in held.values()
+			stop(code)
+			if transfer: return true
 		elif event is InputEventMouseButton and event.pressed:
 			return _mouse_takeover(event,FIELD_BUTTONS.find_key(event.button_index) if event.button_index in FIELD_BUTTONS.values() else 0)
 		elif event is InputEventMouseMotion and event.screen_relative.length_squared()>=2. and Time.get_ticks_msec()-activated>100:
@@ -411,6 +428,11 @@ func close_remote():
 func bind(k: int,code: int):
 	if not code: return
 	var shared=code in held.values()
+	# Synthetic and physical presses share Godot's native slot. Do not
+	# take ownership of an existing hold or release it on unplug.
+	if not shared:
+		if code>0 and Input.is_physical_key_pressed(code): return
+		if code in FIELD_BUTTONS and Input.is_mouse_button_pressed(FIELD_BUTTONS[code]): return
 	held[k]=code
 	if not shared: send(code,true)
 

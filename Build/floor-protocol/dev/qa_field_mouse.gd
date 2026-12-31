@@ -126,6 +126,14 @@ func drill():
 	await key_event(KEY_SHIFT,false)
 	check(not Input.is_action_pressed("sprint"),"no action left down")
 	await button(nose,true)
+	var before_hit=p.impact.left
+	p.impact.left=.4
+	await key_event(KEY_SHIFT,true)
+	p.impact.left=before_hit
+	await button(nose,false)
+	check(Input.is_action_pressed("sprint") and driver.active.is_empty(),"an impact can discard the thumb hold without dropping a real Shift")
+	await key_event(KEY_SHIFT,false)
+	await button(nose,true)
 	await tap(KEY_ESCAPE)
 	await button(nose,false)
 	check(c.modal_key=="pause" and not Input.is_action_pressed("sprint") and driver.active.is_empty(),"pause cannot strand a held thumb binding")
