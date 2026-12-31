@@ -12,7 +12,7 @@ func aim(target: Node3D):
 		"Interact_pipe": await capture_endpoint("receiver")
 		"five_evac_cargo":
 			if not c.public.five_day.done.has("open"): await capture_endpoint("take-kit")
-		"five_evac_view": await capture_endpoint("gate-ocular")
+		"five_evac_view": await capture_endpoint("gate-port")
 		"five_evac_support":
 			await capture_endpoint("rail")
 			var point=target.global_position-c.ORIGIN-c.five_day.evacuation.bridge

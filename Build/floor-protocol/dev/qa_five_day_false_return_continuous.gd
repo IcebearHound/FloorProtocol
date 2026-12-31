@@ -39,9 +39,11 @@ func route():
 	if not c.public.five_day.done.has("wire") and not await refuge_device("wire"): return
 	if not await physical("descend"): return
 	var brace=c.five_day.underground.brace
+	await step(36)
 	if c.public.five_day.branches.get("extra_bar",false):
-		if not check(brace.body.visible and brace.body.position.is_equal_approx(brace.STOCK) and brace.body.collision_layer==0,"the paid brace parks clear of the open ladder"): return
-	elif not check(not brace.body.visible and brace.body.collision_layer==0,"no spare on a skipped installation"): return
+		var dock=brace.Struggle.spare_dock(c.targets.five_final_bar.position)
+		if not check(brace.body.visible and brace.body.position.is_equal_approx(dock) and brace.body.collision_layer==0,"paid brace parks in the second socket clear of the open ladder"): return
+	elif not check(brace.body.visible and brace.body.position.is_equal_approx(brace.STOCK) and brace.body.collision_layer==0,"unused spare stays at the case, never across the lid"): return
 	if not check(c.handbook.destination()=="five_false_platform" and c.goal_text().contains("白线外"),"choosing inspection points at the platform rather than a device upstairs"): return
 	if not await rail(false): return
 	for at in [Vector3(-2.15,-10.07639,-27.93884),Vector3(-2.15,-9.305532,-30.5)]:
@@ -108,7 +110,7 @@ func finish_platform():
 	if not check(c.five_day.false_platform.can_close() and "关好盖板" in c.five_day.hint("five_hatch"),"the same lid now closes instead of starting another descent"): return
 	if not await physical("back"): return
 	if c.public.five_day.branches.get("extra_bar",false):
-		var brace=c.five_day.underground.brace
+		await step(36)
 		if not check(brace.body.position.is_equal_approx(brace.SEATED) and brace.body.collision_layer==1,"sealing the hatch reinstates the spare"): return
 	if not check(not is_instance_valid(c.five_day.false_platform.cues.rig),"return releases the platform light and sound sources"): return
 	if not check(c.handbook.destination()=="pipe","returning from inspection points at the independent radio"): return

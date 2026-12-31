@@ -11,8 +11,9 @@ var views=[]
 var pulse=0.0
 var status: Label
 var channels={}
+var opening=false
 func setup(evac):
-	_evac=weakref(evac); sessions={}; rigs={}; views=[]
+	_evac=weakref(evac); sessions={}; rigs={}; views=[]; opening=false; pulse=0.
 	var compact=e.Space.active(e.c)
 	if not compact:
 		preload("res://scripts/campaign/line_fittings.gd").gate_camera_rail(e.props,RAIL_FACE,SOCKET)
@@ -27,15 +28,34 @@ func setup(evac):
 			bracket=goal+Vector3(-1.6,.94,-3.05 if key=="municipal" else 3.05)
 		var rig=Mount.build(e.props,bracket,e.props.to_global(goal),Vector3.RIGHT)
 		rigs[key]={"model":rig,"goal":goal}
+static func available(f: Dictionary) -> bool:
+	return f.event=="E-01" and not f.done.has("open")
+
+func lift_cap():
+	if opening or not available(e.c.public.five_day): return
+	opening=true
+	e.c.game.sound.spatial("locker_tap",e.w.underground.port.global_position,-17)
+
+# Only live, in-range sessions hold the lid for other people. Never save
+# this pose or send a clearance pulse for the time spent raising the cap.
+func watchers() -> Array:
+	var peers=[]
+	for id in sessions:
+		if fresh(id): peers.append(id)
+	return peers
+
 func request(id: int,action: String):
 	if action=="stop": sessions.erase(id); return
-	var event=e.c.model.data.five_day.event
-	if event!="E-01" or action!="pulse": return
+	if action!="pulse" or not available(e.c.model.data.five_day): return
 	if e.w.request_context(id,"hatch_observation").is_empty(): return
 	sessions[id]={"token":e.c.member_tokens.get(id,""),"at":float(e.c.model.data.total_time),"action":action}
-func observing(id: int,action: String="pulse") -> bool:
+
+func fresh(id: int) -> bool:
 	var row=sessions.get(id,{})
-	if row.get("action","")!=action or row.get("token","")!=e.c.member_tokens.get(id,"!") or float(e.c.model.data.total_time)-float(row.get("at",-10))>=.65: return false
+	return row.get("token","")==e.c.member_tokens.get(id,"!") and float(e.c.model.data.total_time)-float(row.get("at",-10))<.65
+
+func observing(id: int,action: String="pulse") -> bool:
+	if not fresh(id) or sessions[id].action!=action: return false
 	return not e.w.request_context(id,"hatch_observation").is_empty() and e.w.underground.state().get("metro_power",false)
 func panel():
 	views=[]; channels={}
@@ -64,9 +84,35 @@ func panel():
 	foot.add_child(back)
 	e.c.field_panel.has_dock=true
 	e.c.request("five_evac_observe","pulse","")
+func looking() -> bool:
+	return e.c.modal_key=="five_evac_record" and e.record_key=="five_evac_view" and e.c.panel.visible
+
+func local_tick(delta: float):
+	var c=e.c
+	var port=e.w.underground.port
+	if not e.active(c.public) or not available(c.public.five_day):
+		opening=false
+		if looking(): c.close_panel()
+		port.swing(false,delta)
+		return
+	if opening and (c.game.ui_block or c.aim()!="five_evac_view"):
+		opening=false
+	var raised=opening or looking()
+	if not raised and c.game.players.size()>1:
+		var peers=watchers() if c.game.authority else c.public.get("hatch_watchers",[])
+		for id in peers:
+			if int(id)!=c.game.multiplayer.get_unique_id():
+				raised=true
+				break
+	port.swing(raised,delta)
+	if opening and port.travel==1.:
+		opening=false
+		e.record_key="five_evac_view"
+		c.open_panel("five_evac_record")
+
 func visuals():
 	var c=e.c
-	var watching=c.modal_key=="five_evac_record" and e.record_key=="five_evac_view" and c.panel.visible and e.active(c.public) and c.public.five_day.event=="E-01" and not c.paused and not c.failure
+	var watching=looking() and e.active(c.public) and available(c.public.five_day) and not c.paused and not c.failure
 	for viewport in views:
 		if is_instance_valid(viewport): viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if watching else SubViewport.UPDATE_DISABLED
 	if not watching: return
@@ -78,8 +124,7 @@ func visuals():
 		var watched=float(f.world.evacuation.observations.get(token,{}).get("clear",0))
 		for key in channels:
 			channels[key].sync(float(gates[key])<.01,watched/3.,f.done.has("observe"))
-		if f.done.has("open"): status.text="车站铁门已开，沿检修梯下去。"
-		elif not f.done.has("radio"): status.text="先回蓝牌收音机旁，抄下清晨的通行信息。"
+		if not f.done.has("radio"): status.text="先回蓝牌收音机旁，抄下清晨的通行信息。"
 		elif gates.municipal>=.01 or gates.metro>=.01: status.text="等栅栏和铁门都落到底。"
 		elif f.done.has("observe"):
 			var cargo=f.world.evacuation.route.cargo

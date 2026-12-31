@@ -106,7 +106,10 @@ func run():
 	var pending=c.public
 	c.public=pending.duplicate(true); c.public.five_day.event="D5-02"
 	h.visuals()
-	check(not h.rod.visible and not h.pin_visual.visible and not c.targets.five_final_pin.collision_layer,"no final brace or active pin during the earlier survey")
+	check(h.rod.visible and h.rod.position==c.targets.five_final_bar.position and h.fittings.stem.visible,"red bar waits in its rack during the earlier survey")
+	check(h.pin_visual.visible and h.rod_supports.visible and h.rod_rack.visible and not c.targets.five_final_pin.collision_layer and not c.targets.five_final_bar.collision_layer,"installed hardware does not steal early input")
+	var shoes=h.fittings.pads
+	check(shoes.all(func(row):return row.shoe.is_visible_in_tree() and cover.is_ancestor_of(row.shoe) and row.lamp.emission_energy_multiplier==0.) and h.fittings.latch.is_visible_in_tree(),"unlit pedals and closed catch stay on the wood")
 	var probes=[]
 	for part in [h.rod,h.sliding_pin,h.handle,h.fittings.stem]:
 		var probe=Probe.new(); part.add_child(probe); probe.force_update_transform()
@@ -198,6 +201,12 @@ func run():
 		var bad=old.duplicate(true); bad.bar_bend=value; check(not Hatch.valid(bad),"validator rejects invalid optional bend: "+str(value))
 	var bad_strain=old.duplicate(true); bad_strain.lock_strain=1.1
 	check(not Hatch.valid(bad_strain),"validator rejects impossible lock strain")
+	var at_rest=h.rod.position
+	c.public.five_day.event="E-01"; c.public.five_day.done={"open":true}
+	h.visuals(.18)
+	check(h.rod.visible and h.rod.position!=at_rest and h.rod.position!=pickup.position,"unlock lifts the same bent bar toward the rack")
+	h.visuals(.4)
+	check(h.rod.position.is_equal_approx(pickup.position) and h.pin_visual.visible and h.fittings.latch.is_visible_in_tree(),"fitted sockets and latch stay after stow")
 	var attached_pin=h.pin_visual
 	h.restore()
 	check(loaded_lock_pin.transform==lock_pin_rest,"runtime reset returns the corroded pin to its unloaded pose")

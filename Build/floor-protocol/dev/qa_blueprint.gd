@@ -78,6 +78,13 @@ func test_map() -> bool:
 
 func test_catches() -> bool:
 	if not await walk("hatch",point("hatch")): return false
+	var h=c.five_day.hatch_struggle
+	var port=u.port
+	var fixed=[port,port.cap,h.pin_visual,h.fittings.latch,h.rod_supports,h.rod_rack]
+	for row in h.fittings.pads: fixed.append(row.shoe)
+	for lock in u.lock_fittings: fixed.append(lock.get_node("LockNumber"))
+	if not check(fixed.all(func(part): return part.is_visible_in_tree()) and port.travel==0.,"IDs, closed port, sockets, lever and shoes exist before inspecting the blueprint route"): return false
+	if not check(c.targets.five_evac_view.collision_layer==0 and h.edges.all(func(key): return c.targets[key].collision_layer==0),"dormant port and pedals do not intercept survey rays"): return false
 	await aim(c.targets.five_hatch); tap(KEY_E); await step(12)
 	if not check(c.public.five_day.done.has("route"),"entrance verified against the route"): return false
 	await capture_endpoint("lid")
@@ -95,6 +102,7 @@ func test_catches() -> bool:
 		if u.fittings.response.playing: heard=true
 		await step()
 	check(heard,"third fitting elicits an answer below the floor")
+	check(fixed.all(func(part): return is_instance_valid(part) and part.is_visible_in_tree()),"the same fittings remain after all three catches")
 	return check(c.public.five_day.event=="D5-03" and u.state().locks.size()==3 and not game.ui_block,"all three fittings finish without another click in space")
 
 func route():

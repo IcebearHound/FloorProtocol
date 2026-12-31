@@ -3623,6 +3623,7 @@ func network_view(view: Dictionary) -> Dictionary:
 		result["slot_watch"]=five_day.carbon.watch
 		result["inbreath"]=five_day.air.snapshot(event)
 		if event=="D5-04": result["bath_assault"]=five_day.refuge.breach.snapshot()
+		if event=="E-01": result["hatch_watchers"]=five_day.evacuation.observation.watchers()
 		if not five_day.clinks.throwing.is_empty(): result["bottle_cast"]=five_day.clinks.throwing
 	result["window_transfer_active"]=_spiderbot!=null and not _spiderbot.window_transfer.is_empty()
 	session_clock_sequence+=1

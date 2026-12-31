@@ -36,6 +36,12 @@ static func apply_cover(cover: Node3D,key: String,refit: bool=false) -> bool:
 		meshes.append(mesh)
 	if meshes.is_empty(): return false
 	var width=minf(cover_bounds.size.x,cover_bounds.size.z)*(.82 if cover.get_meta("cover_type","")=="floorboard" else .74)
+	var center=Vector2(cover_bounds.get_center().x,cover_bounds.get_center().z)
+	if key=="A02_Bathroom":
+		# Reserve the strip between the two bars and the front pedal. The
+		# original warning must still be readable with every fitting in place.
+		width=.354
+		center+=Vector2(.052,.182)
 	var size=Vector2(width,width*float(STENCIL.get_height())/STENCIL.get_width())
 	var variant=VARIANTS.get(key,[0.0,Color(.86,.81,.73)])
 	var angle=deg_to_rad(float(variant[0]))
@@ -46,7 +52,7 @@ static func apply_cover(cover: Node3D,key: String,refit: bool=false) -> bool:
 		material.set_shader_parameter("stencil",STENCIL)
 		material.set_shader_parameter("mesh_to_cover",frame)
 		material.set_shader_parameter("normal_to_cover",frame.basis.inverse().transposed())
-		material.set_shader_parameter("paint_center",Vector2(cover_bounds.get_center().x,cover_bounds.get_center().z))
+		material.set_shader_parameter("paint_center",center)
 		material.set_shader_parameter("paint_size",size)
 		material.set_shader_parameter("paint_rotation",Vector2(cos(angle),sin(angle)))
 		material.set_shader_parameter("surface_floor",cover_bounds.end.y-maxf(.006,cover_bounds.size.y*.35))

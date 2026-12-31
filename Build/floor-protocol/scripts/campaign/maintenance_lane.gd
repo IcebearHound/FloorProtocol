@@ -1,7 +1,6 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## One real gate and two enamel paddles. The player has to turn back, then
 ## match the rubbing to the junction. Only the host certifies either action.
-const Enamel=preload("res://scripts/campaign/refuge_enamel.gd")
 const Physical=preload("res://scripts/campaign/physical_items.gd")
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 const CLACK=preload("res://assets/five-day/authored/east-bolt.wav")
@@ -30,9 +29,6 @@ var rejected=-1
 var until=0.
 var done=false
 var handle_lamp
-var scope: Node3D
-var ports=[]
-var scope_lamp: OmniLight3D
 var gate_mark: Node3D
 var relays=[]
 const STRIKES=[.52,1.37,2.15]
@@ -93,56 +89,11 @@ func build(owner,steps: Vector3,sign: Vector3):
 	switch=sound(junction,CLACK)
 	build_panel()
 	build_bridge()
-	build_viewfinder(c.targets.five_evac_view.position)
 	var box=e.route.case
 	var bounds: AABB=box.get_meta("box_bounds")
 	var top=bounds.get_center(); top.y=bounds.end.y
 	var base=mount(box,top); base.scale=Vector3.ONE/box.scale
 	handle_lamp=light(base,Vector3(0,.223,0),Color("f2ca8b"),.041,.68)
-
-func build_viewfinder(spot: Vector3):
-	# Both the engraved pair and the ray face the in-room standing point.
-	var target=e.c.targets.five_evac_view
-	var facing: Vector3=target.get_meta("approach")-spot
-	scope=mount(self,spot,atan2(facing.x,facing.z))
-	scope.name="TwinGateScope"
-	var frame=mount(scope,Vector3.ZERO)
-	frame.name="Eyepieces"
-	frame.rotation.x=-.88
-	var pick=target.get_child(0)
-	pick.shape.size=Vector3(.408,.222,.197)
-	pick.transform=Transform3D(scope.basis*frame.basis,scope.basis*frame.basis*Vector3(0,0,.026))
-	# Use the closed wooden surface even when reusing a partly open map.
-	var cover=e.w.underground.cover
-	var plank: MeshInstance3D=cover.get_node("WoodenPanelThickness")
-	var top=(plank.transform*plank.mesh.get_aabb()).end.y
-	var base=scope.to_local(cover.get_parent().to_global(cover.position+Vector3.UP*(top*cover.scale.y))).y
-	var foot=Castings.new()
-	foot.soft(Vector3(0,base+.009,0),Vector3(.182,.018,.113),.018,Color.WHITE,Castings.IRON)
-	for side in [-1,1]:
-		for end in [-1,1]: foot.stud(Vector3(.066*side,base+.018,.033*end),.69,Basis.IDENTITY)
-	foot.rod(Vector3(0,base+.017,0),Vector3(0,-.087,0),.027,Color.WHITE,Castings.ZINC,16)
-	for at in [base+.018,-.124]:
-		foot.turn(Vector3(0,at,0),[Vector2(.038,0),Vector2(.038,.023),Vector2(.031,.031),Vector2(.026,.031)],Color.WHITE,Castings.IRON,20)
-	foot.rod(Vector3(0,-.087,0),Vector3(0,-.043,-.062),.024,Color.WHITE,Castings.ZINC,16)
-	foot.turn(Vector3(0,-.043,-.062),[Vector2(0,-.079),Vector2(.024,-.079),Vector2(.024,.079),Vector2(0,.079)],Color.WHITE,Castings.COPPER,20,Castings.AXLE)
-	foot.attach(scope,"FoldingStand")
-	var head=Castings.new()
-	head.casting(Vector3(0,0,-.018),Vector3(.384,.192,.088),.032,Castings.RUBBER)
-	head.casting(Vector3(0,0,.025),Vector3(.379,.187,.042),.029,Castings.ZINC)
-	head.casting(Vector3(0,0,.045),Vector3(.363,.172,.016),.024,Castings.IRON,Color("a7bdda"))
-	for i in 2:
-		var side=2*i-1
-		var at=Vector3(.089*side,.022,.053)
-		head.turn(at,[Vector2(.061,0),Vector2(.061,.008),Vector2(.056,.014),Vector2(.049,.014)],Color.WHITE,Castings.COPPER,32,Castings.FACE)
-		head.turn(at,[Vector2(.053,.012),Vector2(.05,.024),Vector2(.055,.044),Vector2(.051,.049),Vector2(.041,.049),Vector2(.038,.044),Vector2(.038,.014)],Color.WHITE,Castings.RUBBER,32,Castings.FACE)
-		head.stud(Vector3(.159*side,.056,.053),.51)
-		var glass=tube(frame,at+Vector3(0,0,.026),.039,.009,Color("1e253a"))
-		glass.rotation.x=PI*.5
-		ports.append(lit(glass,GOLD if i==0 else Color("4daaff")))
-		Enamel.fit(frame,"Municipal" if i==0 else "Metro",Enamel.GATES,Vector3(.088*side,-.058,.054),Basis.IDENTITY,Vector2(.16,.0335),Enamel.PORTS[i])
-	head.attach(frame,"OcularCasting")
-	scope_lamp=light(frame,Vector3(0,.07,.24),Color("bbd8ff"),.063,.76)
 
 func build_panel():
 	plate(panel,Vector3.ZERO,Vector3(1.14,.78,.083),INK)
@@ -301,7 +252,7 @@ func next_step() -> Dictionary:
 	var point=p.global_position-c.ORIGIN
 	if s.cargo.mode=="ground" and not s.cargo.crossed:
 		return {"key":"five_evac_cargo","title":e.route.pickup_title(s.cargo)}
-	if not f.done.has("observe"): return {"key":"five_evac_view","title":"左键查看盖板上的双筒观察镜"}
+	if not f.done.has("observe"): return {"key":"five_evac_view","title":"左键掀开活地板上的铜盖，查看双闸"}
 	if not f.done.has("open"): return {"key":"five_hatch","title":"只开通往车站的铁门"}
 	if point.y> -6: return {"key":"five_hatch","title":"等同伴下完梯子" if not p.traversing and c.access.shafts.has(e.w.underground.SHAFT) else "沿检修梯下去"}
 	if not f.done.has("steps"):
@@ -335,7 +286,7 @@ func next_step() -> Dictionary:
 
 func before_open(f: Dictionary) -> String:
 	if not f.done.has("radio"): return "先在蓝牌收音机旁抄下清晨的通行信息"
-	if not f.done.has("observe"): return "对准盖板上的双筒观察镜按左键，查看双闸"
+	if not f.done.has("observe"): return "对准活地板上的铜盖，按左键查看双闸"
 	var cargo=f.world.evacuation.route.cargo
 	if cargo.mode!="held": return "先"+e.route.pickup_title(cargo)
 	return "[ E ] 只开车站铁门"
@@ -343,7 +294,7 @@ func before_open(f: Dictionary) -> String:
 func hint(key: String) -> String:
 	var c=e.c; var f=c.public.five_day
 	if f.event!="E-01": return ""
-	if key=="five_evac_view": return "[ 左键 ] 查看双闸" if not f.done.has("observe") else "[ 左键 ] 再看双闸"
+	if key=="five_evac_view": return "[ 左键 ] 掀开观察口铜盖" if not f.done.has("observe") else "[ 左键 ] 再看双闸"
 	if key=="five_hatch" and not f.done.has("open"): return before_open(f)
 	if key=="five_evac_sign":
 		if f.done.has("sign"): return "%s 已接通 · 往右走，到岔口左转"%f.codes.section
@@ -368,12 +319,7 @@ func sync(f: Dictionary,s: Dictionary):
 		for i in 2: pads[i].label.text=codes[i]
 		transfer.text="铭牌拓印   /   "+stamp
 	var active=f.event=="E-01"
-	scope.visible=active and not f.done.has("open")
 	handle_lamp.visible=active and f.done.has("radio") and s.route.cargo.mode=="ground"
-	if scope.visible:
-		var ready=f.done.has("radio") and not f.done.has("observe")
-		scope_lamp.visible=ready and s.route.cargo.mode=="held"
-		for lens in ports: lens.emission_energy_multiplier=.82 if scope_lamp.visible else .27 if ready else .09
 	header.visible=active and s.route.gate_secured
 	gate_mark.visible=not active
 	var right=0 if pads[0].label.text==stamp else 1

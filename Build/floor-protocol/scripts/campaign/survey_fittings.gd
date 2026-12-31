@@ -1,5 +1,6 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## Drawer, mechanical telltales and the three pieces on the original moving lid.
+const Enamel=preload("res://scripts/campaign/refuge_enamel.gd")
 const FOLD=preload("res://assets/five-day/authored/linen-fold.wav")
 const PIN=preload("res://assets/five-day/authored/forecourt-contact.wav")
 const RUST=preload("res://assets/five-day/authored/alley-chain.wav")
@@ -51,15 +52,16 @@ func build(u,cabinet):
 	response.pitch_scale=.78
 	for i in u.lock_fittings.size():
 		var base=u.lock_fittings[i]
-		var tab=mount(base,Vector3(0,0,.008))
-		plate(tab,Vector3(0,-.054,0),Vector3(.133,.054,.014),INK)
-		var face=plate(tab,Vector3(0,-.054,.009),Vector3(.121,.046,.008),GOLD)
-		var mat=lit(face,Color("ffad43"))
-		var label=print_on(tab,Vector3(0,-.054,.014),"0"+str(i+1),.033,INK)
+		# Keep the blueprint ID legible even after the test. A separate
+		# telltale in the casting signals tight / slipped without relabelling it.
+		Enamel.fit(base,"LockNumber",Enamel.HATCH,Vector3(0,-.050,.001),Basis.IDENTITY,Vector2(.100,.059),Enamel.LOCKS[i])
+		var lamp=plate(base,Vector3(0,-.015,.004),Vector3(.045,.007,.004),GOLD)
+		var mat=lit(lamp,GOLD)
+		mat.emission_energy_multiplier=0.
 		var pin=base.get_node("SlidingPin")
 		var grip=base.get_node("ReleaseHandle")
 		var sfx=sound(base,Vector3.ZERO,RUST if i==2 else PIN,-12)
-		tests.append({"tab":tab,"ink":mat,"nameplate":label,"pin":pin,"grip":grip,"sound":sfx,
+		tests.append({"ink":mat,"pin":pin,"grip":grip,"sound":sfx,
 			"x":pin.position.x,"hinge":grip.rotation.x,"checked":false})
 
 func make_indicator(u):
@@ -101,14 +103,16 @@ func sync(u,s):
 		toggle(windows[0],s.metro_power,"有电" if s.metro_power else "失电")
 		toggle(windows[1],s.metro_latched,"闭锁" if s.metro_latched else "未锁")
 	hatch_light.light_energy=.61 if here and found else .26 if f.event=="D5-03" else 0.
+	var testing=(here and f.done.has("route")) or f.event=="D5-03"
 	for i in tests.size():
 		var t=tests[i]
-		t.tab.visible=here and f.done.has("route") or f.event=="D5-03"
-		if t.checked==(i in s.locks): continue
-		t.checked=not t.checked
-		var color=(Color("fc6132") if i==2 else GREEN) if t.checked else GOLD
-		t.ink.albedo_color=color; t.ink.emission=color; t.ink.emission_energy_multiplier=.3 if t.checked else .77
-		t.nameplate.text=("锈" if i==2 else "紧") if t.checked else "0"+str(i+1)
+		var checked=i in s.locks
+		var energy=(.3 if checked else .77) if testing else 0.
+		if t.ink.emission_energy_multiplier!=energy: t.ink.emission_energy_multiplier=energy
+		if t.checked==checked: continue
+		t.checked=checked
+		var color=(Color("fc6132") if i==2 else GREEN) if checked else GOLD
+		t.ink.albedo_color=color; t.ink.emission=color
 		var x=t.x+(.052 if t.checked and i==2 else 0.)
 		if t.checked and initialized:
 			t.sound.play()

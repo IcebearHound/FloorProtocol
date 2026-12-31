@@ -3831,11 +3831,16 @@ func dawn_evacuation_route():
 			if not check(not c.five_day.underground.tools_line.body.visible and not c.public.five_day.world.reserve.gear.has("well_tools"),"dawn custody exposes only one original tool case"): return
 		if not c.public.five_day.done.has("observe"):
 			if not await walk("real double-gate hatch observation end",point("hatch_observation")): return
-			var scope=evacuation.lane.scope
-			var ocular=scope.get_node("Eyepieces")
-			if not check(scope.is_visible_in_tree() and ocular.has_node("Municipal") and ocular.has_node("Metro") and ocular.global_basis.z.dot(ocular.global_position.direction_to(p.camera.global_position))>.9,"both enamel eyepieces face the in-room observation point"): return
-			await aim(c.targets.five_evac_view); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
-			if not check(c.modal_key=="five_evac_record" and evacuation.observation.views.size()==2,"normal 左键 opens two independent physical gate optics"): return
+			var sight=c.five_day.underground.port
+			var target=c.targets.five_evac_view
+			if not check(sight.is_visible_in_tree() and sight.get_parent()==c.five_day.underground.cover and sight.cap.has_node("InspectionEye") and sight.travel==0.,"dawn uses the closed port on the original wood"): return
+			if not check(target.global_position.distance_to(sight.global_position)<.05,"ray sits directly on the copper lid"): return
+			await aim(target)
+			if not check(c.aim()=="five_evac_view","port is reachable past the installed bars"): return
+			key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(5)
+			if not check(sight.travel>0. and sight.travel<1. and evacuation.observation.views.is_empty(),"cap rises in the room before the optical session starts"): return
+			await step(20)
+			if not check(c.modal_key=="five_evac_record" and evacuation.observation.views.size()==2 and sight.cap.rotation.x>PI*.5,"raised cap opens two independent gate views"): return
 			await step(48)
 			var channels=evacuation.observation.channels
 			for gate in ["municipal","metro"]:
@@ -3852,16 +3857,26 @@ func dawn_evacuation_route():
 			await step(318)
 			if not check(c.public.five_day.world.underground.gates.municipal<.01 and c.public.five_day.world.underground.gates.metro<.01,"actual municipal gate closes while metro gate remains independently latched"): return
 			if not check(c.public.five_day.done.has("observe"),"actual twin-gate optical session certifies current clearance"): return
-			if not check(evacuation.observation.status.text.contains("通路净空"),"scope confirms when the real three-second inspection completes"): return
-			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+			if not check(evacuation.observation.status.text.contains("通路净空"),"the sight glass confirms the real three-second inspection"): return
+			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(21)
+			if not check(sight.travel==0. and sight.is_visible_in_tree() and evacuation.observation.views.is_empty(),"Esc closes only the dust cap"): return
 		if not c.public.five_day.done.has("open"):
 			if not check(c.targets.five_evac_cargo.collision_layer==0 and evacuation.route.carrying(c.public,1),"own carried case leaves the real hatch ray available"): return
 			if not await physical("open"): return
 			await step(185)
 			if not check(c.public.five_day.world.underground.gates.metro>.99 and c.public.five_day.world.underground.gates.municipal<.01,"controlled metro opening preserves municipal isolation"): return
-			if not check(not evacuation.lane.scope.is_visible_in_tree() and c.targets.five_evac_view.collision_layer==0,"open hatch folds away both the optical assembly and its ray"): return
+			var hatch=c.five_day.hatch_struggle
+			var lid=c.five_day.underground.cover
+			var glass=c.five_day.underground.port
+			if not check(glass.is_visible_in_tree() and glass.travel==0. and c.targets.five_evac_view.collision_layer==0,"unlocked hatch retains the sealed glass without its ray"): return
+			if not check(hatch.rod.position.is_equal_approx(c.targets.five_final_bar.position) and hatch.rod_rack.is_visible_in_tree(),"red bar returned to its socket"): return
+			var fixed_pose=glass.transform
+			var shoe=hatch.fittings.pads[0].shoe
+			var shoe_pose=lid.global_transform.affine_inverse()*shoe.global_transform
 			await aim(c.targets.five_hatch); key(KEY_E); key(KEY_E,false); await step(3)
 			if not check(c.access.riders.has(1),"normal E engages actual original bathroom ladder"): return
+			await step(25)
+			if not check(absf(lid.rotation.z)>.25 and glass.transform.is_equal_approx(fixed_pose) and (lid.global_transform.affine_inverse()*shoe.global_transform).is_equal_approx(shoe_pose),"port and pedal ride the opening original leaf"): return
 			Input.action_press("back")
 			for i in 1500:
 				if not c.access.riders.has(1) or c.failure: break

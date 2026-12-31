@@ -310,7 +310,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("radio") and cargo.get("mode","")=="ground":
 				return ["带上 07 号工具箱","储备箱旁边那只，盖上有块黄牌。\n过桥时还要把它带到对岸。"]
 			if d.has("observe"): return ["去地铁站","排水道已经封住了。\n只开昨晚修好的车站铁门。"]
-			if d.has("radio"): return ["看看闸后有没有人","对准盖板上的双筒观察镜。\n左边是排水道，右边是车站。"]
+			if d.has("radio"): return ["看看闸后有没有人","按左键掀开活地板上的圆铜盖。\n左边是排水道，右边是车站。"]
 			return ["确认出发批次","六点了。昨夜只更正了时间，\n还得听清这次让谁走。"]
 		"E-02":
 			var trip=f.get("world",{}).get("evacuation",{})

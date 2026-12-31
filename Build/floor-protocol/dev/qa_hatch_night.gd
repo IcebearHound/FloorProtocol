@@ -114,6 +114,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			if not check(h.fittings.lip.boards.all(func(row):return row.board.mesh==row.original and not row.front.visible),"latch restores the unsplit painted leaf and its thickness"): return false
 			if not check(not w.wound_visuals.grip.visible and h.escape.poses.is_empty(),"release restores the camera and frees the injured arm"): return false
 			if not check(not h.fittings.visible and not c.interaction_indicator.escape_cue.is_visible_in_tree(),"dawn clears the rescue cues and fitting lights"): return false
+			if not check(h.fittings.latch.is_visible_in_tree() and is_zero_approx(h.fittings.latch.rotation.x) and h.fittings.pads.all(func(row):return row.shoe.is_visible_in_tree() and row.lamp.emission_energy_multiplier==0.),"the real handle stays down and all three pedals remain in place"): return false
 			if not check(not c.hatch_meter.is_visible_in_tree() and c.campaign_inventory.slots.visible and c.handbook.quickbar.visible and c.crosshair.visible,"no pressure meter after latching and field controls return"): return false
 			if not check(h.state().latched and int(w.preparation.reserve.state().goods.parts)==before,"latch never spends a second pin"): return false
 	return true

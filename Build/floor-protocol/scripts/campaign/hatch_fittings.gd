@@ -13,6 +13,7 @@ var pads=[]
 var plate_mount: Node3D
 var lip=preload("res://scripts/campaign/hatch_lip.gd").new()
 var split: Node3D
+var fracture: Node3D
 var latch: Node3D
 var catch_handle: Node3D
 var pin_light: StandardMaterial3D
@@ -37,8 +38,11 @@ func speaker(at: Vector3,db: float) -> AudioStreamPlayer3D:
 
 func build(h):
 	h.w.root.add_child(self); position=h.at; hide()
-	plate_mount=mount(self,Vector3.ZERO)
-	align_treadles(h.pin_visual)
+	# Physical hardware is independent of the struggle's FX node. Derive
+	# its rest frame once on the fitted pin, so the authored ladder clips,
+	# breach, and settling knocks also move the pedals and the catch.
+	plate_mount=mount(h.pin_visual,Vector3(.10,-.17,.004))
+	plate_mount.rotation.x=PI/2
 	plate_mount.add_child(lip)
 	lip.fit(h.w.underground.cover)
 	for i in h.edges.size():
@@ -57,26 +61,26 @@ func build(h):
 		pads.append({"shoe":shoe,"lamp":light_strip})
 	# The sleeve comes from below the loose edge, not a mark on top of it.
 	split=mount(plate_mount,Vector3(-.30,.067,.512))
-	var fracture=mount(lip,Vector3(-.30,-.029,.544))
+	fracture=mount(lip,Vector3(-.30,-.029,.544))
 	for i in 7:
 		var offset=.15-.05*i
 		var chip=plate(fracture,Vector3(offset,-.016,0),Vector3(.043,.016,.042 if i%2==0 else .022),Color("351c14"))
 		chip.rotation=Vector3(-.12*(i%3),.08*i,0)
 		var rim=plate(fracture,Vector3(offset,.008,.004),Vector3(.047,.014,.008),Color("825032"))
 		rim.rotation.z=.13*(i%3)
-	# Recessed until the pin snaps home. The visible red crosspiece is
-	# also the grip target; its two exposed bands show the lever travel.
-	var seat=mount(lip,Vector3(-.27,.009,.31))
+	# The captive crosspiece springs up when the pin takes load. Leave
+	# clearance to lock 02 at the left end, even with the lever down.
+	var seat=mount(lip,Vector3(-.203,.009,.31))
 	plate(seat,Vector3.ZERO,Vector3(.108,.018,.138),INK)
 	for side in [-1,1]:
 		plate(seat,Vector3(.04*side,.022,0),Vector3(.018,.039,.067),TRIM)
-	latch=mount(lip,Vector3(-.27,.042,.31))
+	latch=mount(lip,Vector3(-.203,.042,.31))
 	plate(latch,Vector3.ZERO,Vector3(.109,.032,.032),CAST)
 	plate(latch,Vector3(0,0,.052),Vector3(.044,.035,.107),TRIM)
 	var crosspiece=plate(latch,Vector3(0,0,.102),Vector3(.226,.045,.048),RED)
 	catch_handle=mount(crosspiece,Vector3(-.063,0,0))
 	for side in [-1,1]:
-		lit(plate(crosspiece,Vector3(.089*side,0,0),Vector3(.016,.047,.05),PAPER),GOLD)
+		plate(crosspiece,Vector3(.089*side,0,0),Vector3(.016,.047,.05),PAPER)
 		plate(crosspiece,Vector3(.114*side,0,0),Vector3(.009,.052,.054),CAST)
 	pin_light=lit(plate(plate_mount,Vector3(-.1,.012,-.236),Vector3(.206,.012,.021),GOLD),GOLD)
 	for x in [-.192,-.008]:
@@ -89,23 +93,27 @@ func build(h):
 	strike.stream=THUD
 	click=speaker(Vector3.UP*.1,-7.)
 	tug=speaker(Vector3.UP*.42,-6.); tug.stream=PULL
+	rest()
 
-func align_treadles(pin: Node3D):
-	var seat=pin.global_transform
-	plate_mount.global_basis=seat.basis.orthonormalized()*Basis(Vector3.RIGHT,PI/2)
-	plate_mount.global_position=seat.origin+plate_mount.global_basis*Vector3(.1,.004,.17)
+func rest():
+	cancel_breach()
+	hide() # Rack and struggle lighting only; the fittings stay on the wood.
+	split.hide(); fracture.hide()
+	latch.rotation.x=0.
+	pin_light.emission_energy_multiplier=0.
+	for row in pads:
+		row.shoe.rotation.x=-.4
+		row.lamp.emission_energy_multiplier=0.
 
 # The last gameplay tick freezes before the lid can break free. Play its
 # kick and rebound locally once, even when the failure panel is refreshed.
 func break_free(h):
 	if breach!=null: return
 	var lid: Node3D=h.w.underground.cover
-	var pin: Node3D=h.pin_visual
 	click.stream=BOLT; click.pitch_scale=.65; click.play()
 	strike.pitch_scale=.57; strike.play()
 	var swing=func(angle: float):
 		lid.rotation.z=angle
-		align_treadles(pin)
 	breach=create_tween()
 	breach.tween_method(swing,lid.rotation.z,-1.24,.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	breach.tween_method(swing,-1.24,-.97,.23).set_trans(Tween.TRANS_SINE)
@@ -117,7 +125,7 @@ func cancel_breach():
 
 func fit_grip(h,bent: bool):
 	stem.visible=h.rod.visible
-	stem.position=h.rod.position+Vector3.UP*(h.bar_mesh.last_bend if bent else 0.)
+	stem.position=h.rod.position+h.rod.basis.x.normalized()*(h.bar_mesh.last_bend if bent else 0.)
 	stem.rotation.z=h.rod.rotation.z
 
 func sound_load(seconds: float,settling: bool):
@@ -162,7 +170,6 @@ func sync(h,f: Dictionary,s: Dictionary):
 	# the opposite edge in the floor. The seated bar stops the full swing.
 	var swing=(.048+.048*pressure+knock)*(1.-contact) if stage<3 else 0.
 	h.w.underground.cover.rotation.z-=swing
-	align_treadles(h.pin_visual)
 	var latch_work=h.fraction("latch") if stage==4 else 0.
 	var angle=(.16+.10*pressure)*(1.-contact)+.09*pressure
 	if stage==3:
@@ -179,6 +186,7 @@ func sync(h,f: Dictionary,s: Dictionary):
 		last_reach=-1.
 		if stage==4: angle=.26*(1.-smoothstep(0.,.91,latch_work))
 	lip.lift(maxf(0.,angle))
+	fracture.visible=lip.bent
 	var pulse=.72+.28*sin(now*5.6)
 	glow.position=Vector3(-.23,.46,.74) if stage==3 else Vector3(-.18,.89,.23)
 	glow.light_color=Color("b2ceff") if stage==3 else Color("ffd5aa")
@@ -200,5 +208,5 @@ func sync(h,f: Dictionary,s: Dictionary):
 		row.lamp.emission_energy_multiplier=2.4*pulse if waiting else 1.2 if down else .22
 	pin_light.emission=GREEN if stage>=3 else GOLD
 	pin_light.emission_energy_multiplier=3.*pulse if stage==2 else .12
-	latch.visible=stage==4
-	latch.rotation.x=-1.12*(1.-latch_work)
+	var lift=smoothstep(.0,.32,float(s.get("load_seconds",2.))) if stage==3 else 1. if stage==4 else 0.
+	latch.rotation.x=-1.12*lift*(1.-latch_work)

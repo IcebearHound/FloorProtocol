@@ -11,11 +11,12 @@ var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
 var c
+var travel=Struggle.BarTravel.new()
 var body: StaticBody3D
 var locator: OmniLight3D
 func state() -> Dictionary: return c.model.data.five_day.world.get("hatch_brace",{})
 func setup(world):
-	_world=weakref(world); c=w.c
+	_world=weakref(world); c=w.c; travel.amount=-1.
 	body=StaticBody3D.new(); w.root.add_child(body); body.name="OptionalHatchBrace"; body.collision_layer=0
 	var model=preload("res://scripts/asset_library.gd").new().instantiate("urban/pipe"); w.root.add_child(model); model.global_transform=Transform3D.IDENTITY
 	w.underground.well.fitted(model,body,Vector3(.075,1.25,.075),Vector3(-.0375,-.625,-.0375)); model.free()
@@ -53,23 +54,27 @@ func tick():
 	var p=c.game.players.get(int(s.holder))
 	if not is_instance_valid(p) or p.downed or s.token!=c.member_tokens.get(int(s.holder),"!"):
 		s.mode="ready"; s.holder=0; s.token=""; c.model.data.five_day.holds.erase("bar")
-func visuals():
+func visuals(delta: float=0.):
 	if not is_instance_valid(body): return
-	var f=c.public.five_day; var s=f.world.get("hatch_brace",{}); var mode=s.get("mode","")
-	var stowed=mode in ["ready","installed"] and Struggle.dawn_braces_stowed(f)
-	# A spare left in storage must not overlap the red emergency bar.
-	body.visible=mode in ["ready","installed"]
+	var f=c.public.five_day; var s=f.world.get("hatch_brace",{}); var mode=s.get("mode","ready")
+	# Unused stock stays by the case. A fitted bar goes in the nearby
+	# spare socket during a climb, not back across the room to the case.
+	body.visible=mode!="carried"
 	locator.visible=available(f)
-	# The optional fitting stays paid for. While the crew is below, park
-	# it at the case; closing the lid seats it again without another part.
-	var seated=mode=="installed" and not stowed and not w.underground.hatch_open(f) and w.refuge.breach.view().get("runners",{}).is_empty()
-	var progress=clampf(float(f.holds.get("bar",{}).get("progress",0))/3,0,1) if f.event=="D5-04" else 0.0
-	if mode=="carried" and progress>0:
-		body.visible=true; body.position=SEATED+Vector3.UP*.3*(1-progress); body.rotation.z=PI/2
+	var seated=false
+	if mode=="installed":
+		var parked=Struggle.dawn_braces_stowed(f) or w.underground.hatch_open(f) or not w.refuge.breach.view().get("runners",{}).is_empty()
+		# Keep the longer spare in front of the red bar as both turn upright.
+		travel.place(body,SEATED,Struggle.spare_dock(c.targets.five_final_bar.position),parked,delta,.19)
+		seated=travel.amount==0.
 	else:
-		body.position=Struggle.spare_dock(c.targets.five_final_bar.position) if stowed else SEATED if seated else STOCK
-		body.rotation.z=PI/2 if seated else 0.0
-	# A parked tool uses the same nonblocking stock convention as before.
+		travel.amount=-1.
+		var hold=f.holds.get("bar",{})
+		var progress=clampf(float(hold.get("progress",0))/3,0,1) if f.event=="D5-04" and hold.get("engaged",true) else 0.
+		if mode=="carried" and progress>0:
+			body.visible=true; body.position=SEATED+Vector3.UP*.3*(1-progress); body.rotation.z=PI/2
+		else:
+			body.position=STOCK; body.rotation.z=0.
 	body.collision_layer=1 if seated else 0
 	c.targets[KEY].collision_layer=4 if available(f) else 0
 func restore(): body=null; locator=null

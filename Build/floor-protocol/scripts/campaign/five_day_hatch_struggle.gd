@@ -20,6 +20,25 @@ var peers=[]
 var waiting=[]
 var wait_until=0
 const BAR_SEAT=Vector3(0,.1,-.124)
+# Both removed bars land on the two sockets beside the hatch. Ease the
+# movement only when a live player opens or reseals it; a loaded scene
+# starts in the saved pose. Mid-swing reversals keep the same path.
+class BarTravel:
+	var amount=-1.
+	func place(bar: Node3D,seat: Vector3,dock: Vector3,parked: bool,delta: float,forward_clearance: float=0.):
+		var goal=1. if parked else 0.
+		amount=goal if amount<0. else move_toward(amount,goal,delta/.46)
+		var swing=smoothstep(.0,1.,amount)
+		var angle=swing*PI*.5
+		var pos=seat.lerp(dock,swing)
+		# Lift before turning upright so neither end cuts through the floor.
+		var lift=sin(PI*swing)
+		pos.y=lerpf(seat.y,dock.y,sin(angle))+.18*lift
+		pos.z+=forward_clearance*lift
+		bar.position=pos
+		bar.rotation.z=PI*.5-angle
+
+var travel=BarTravel.new()
 var rod: Node3D
 var rod_supports: Node3D
 var rod_rack: Node3D
@@ -60,7 +79,7 @@ func required() -> int:
 	var f=c.model.data.five_day if c.game.authority else c.public.five_day
 	return w.Rules.required_pressers(participants().size(),f.branches.get("extra_bar",false))
 func setup(world):
-	fittings_parked=false
+	fittings_parked=false; travel.amount=-1.
 	_world=weakref(world); c=w.c; pressers={}; local_edge=""; peers=participants()
 	escape.setup(self)
 	at=c.map.get_node("Entrances/A02_Bathroom").get_meta("shaft_center")
@@ -220,7 +239,6 @@ func mount_final_pin(point: Vector3):
 	seat.y=leaf_top-(Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3.ZERO)*base.transform*base.mesh.get_aabb()).position.y
 	cover.add_child(pin_visual)
 	pin_visual.position=seat; pin_visual.rotation.x=-PI/2
-	pin_visual.hide()
 func build_rod_supports():
 	# These two sockets are installed on the stationary rim, not the sprung
 	# leaf. Their feet land beyond the opening; the top cantilevers to the pipe.
@@ -240,7 +258,6 @@ func build_rod_supports():
 			support_piece(socket,"Collar",Vector3(-.008,.080,side_z*.037),Vector3(.053,.022,.012),base.material_override)
 			var screw=MeshInstance3D.new(); screw.mesh=bolt.mesh; screw.material_override=bolt.material_override
 			socket.add_child(screw); screw.position=Vector3(.081,.010,side_z*.028)
-	rod_supports.hide()
 func build_rod_rack():
 	# One empty socket for each original bar; the two stems are a clear
 	# 18 cm apart and share existing solid floor behind the hatch.
@@ -251,7 +268,6 @@ func build_rod_rack():
 	add_rack_socket(rod_rack,steel)
 	var spare=Node3D.new(); spare.name="SpareSocket"; rod_rack.add_child(spare); spare.position.x=-.18
 	add_rack_socket(spare,steel)
-	rod_rack.hide()
 func add_rack_socket(mount: Node3D,steel: Material):
 	support_piece(mount,"FloorPlate",Vector3(0,.0075,0),Vector3(.115,.015,.115),steel)
 	var boot=MeshInstance3D.new(); boot.name="RodSocket"; boot.mesh=CylinderMesh.new()
@@ -487,11 +503,11 @@ func hint(key: String) -> String:
 	if s.get("stop",false):
 		return "[ 按住 E ] 踩住卸力" if f.pressure>=12 else "止挡已卡住 · 松开 E" if key==local_edge else ""
 	return "[ 按住 E ] 压住踏片"
-func visuals():
+func visuals(delta: float=0.):
 	if not is_instance_valid(rod): return
 	var f=c.public.five_day; var s=f.world.get("hatch_struggle",{}); var active=f.event=="D5-06"
-	# Hide and reset the unused hardware once. Earlier survey tasks still
-	# slide their own pin. A saved brace, even after dawn, remains live.
+	# Park the red bar upright from the first visit. Leave the earlier
+	# survey in charge of its own pin; no idle transform writes.
 	var unused=not active and s.is_empty()
 	if unused and fittings_parked and escape.poses.is_empty(): return
 	fittings_parked=unused
@@ -511,47 +527,43 @@ func visuals():
 		c.targets[key].collision_layer=4 if active and (needs_feet or slipping or key==local_edge) else 0
 	c.targets.five_final_bar.collision_layer=4 if active and f.done.has("press") and not f.done.has("bar") else 0
 	c.targets.five_final_pin.collision_layer=4 if active and f.done.has("bar") and not f.done.has("release") else 0
-	rod.visible=active or s.get("latched",false); rod.position=c.targets.five_final_bar.position; rod.rotation.z=0
-	pin_visual.visible=active or s.get("latched",false)
-	rod_supports.visible=pin_visual.visible
-	# “latched” records the completed night action. The real morning open
-	# removes the brace from the opening even on a resumed/newly joined view.
-	var stowed: bool=s.get("latched",false) and dawn_braces_stowed(f)
-	rod_rack.visible=active or stowed
-	rod_rack.get_node("SpareSocket").visible=stowed and f.world.get("hatch_brace",{}).get("mode","") in ["installed","ready"]
-	if not stowed and s.get("bar","") in ["installed","wedged"]: rod.position=at+BAR_SEAT; rod.rotation.z=PI/2
-	elif s.get("bar","")=="carried" and c.game.players.has(int(s.holder)):
-		var insertion=fraction("pin")
-		rod.visible=insertion>0.
-		if rod.visible:
-			var raised=1.-smoothstep(0.,.83,insertion)
-			rod.position=at+BAR_SEAT+Vector3(.02,.33,-.06)*raised
-			rod.rotation.z=PI/2-.27*raised
+	var stock: Vector3=c.targets.five_final_bar.position
 	var seated=s.get("bar","") in ["installed","wedged"]
+	var stowed: bool=s.get("latched",false) and dawn_braces_stowed(f)
+	var carrying=s.get("bar","")=="carried"
+	var inserted=s.get("pin_spent",false) and not stowed
+	var insertion=1.0 if inserted else fraction("pin") if active else 0.0
+	rod.visible=not carrying or insertion>0.
+	if seated:
+		travel.place(rod,at+BAR_SEAT,stock,stowed,delta)
+	elif carrying and rod.visible:
+		var raised=1.-smoothstep(0.,.83,insertion)
+		rod.position=at+BAR_SEAT+Vector3(.02,.33,-.06)*raised
+		rod.rotation.z=PI/2-.27*raised
+	else:
+		travel.amount=-1.
+		rod.position=stock; rod.rotation.z=0.
 	var impact=impact_weight(float(s.get("load_seconds",0)),1.25) if active and seated else settling_impact(float(s.get("settle_seconds",7))) if f.event=="D5-07" and seated else 0.0
 	bar_mesh.apply(float(s.get("bar_bend",.085 if s.get("latched",false) else 0))+.005*impact if seated else 0)
 	var strain=float(s.get("lock_strain",.3 if s.get("latched",false) else 0))
-	var inserted=s.get("pin_spent",false)
-	var insertion=1.0 if inserted else fraction("pin") if active else 0.0
 	if sliding_pin:
 		sliding_pin.transform=sliding_pose; sliding_pin.position.x+=.075*(1-insertion)
 		sliding_pin.rotation.z+=strain*.06+impact*.012 if inserted else 0
 	if handle:
 		handle.transform=handle_pose
-		var latched=1.0 if s.get("latched",false) else fraction("latch") if active else 0.0
+		var latched=1.0 if s.get("latched",false) and not stowed else fraction("latch") if active else 0.0
 		handle.rotate_object_local(Vector3.RIGHT,-.55*latched)
 	if old_lock:
 		# The earlier inspection owns axial travel. Only twist the loose pin under load.
 		old_lock.rotation.z=old_lock_pose.basis.get_euler().z+strain*.18
 	for p in c.game.players.values():
 		if not s.get("grabbed",false): escape.release(p)
-	fittings.fit_grip(self,seated and not stowed)
+	fittings.fit_grip(self,seated)
 	if active:
 		w.underground.cover.transform=cover_pose
 		fittings.sync(self,f,s)
 	elif fittings.visible:
-		fittings.cancel_breach()
-		fittings.hide()
+		fittings.rest()
 	if f.event=="D5-07" and s.get("latched",false):
 		fittings.sound_load(float(s.get("settle_seconds",7)),true)
 		w.underground.cover.transform=cover_pose

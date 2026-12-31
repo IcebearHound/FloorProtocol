@@ -40,9 +40,12 @@ func bedroom() -> bool:
 		if not await walk_line("optics",point("hatch_observation")):return false
 		if not await focus_on("five_evac_view"):return false
 		await take(MOUSE_BUTTON_LEFT)
-		if not check(evac.observation.views.size()==2,"two live optics"):return false
+		if not await wait_for(func():return evac.observation.views.size()==2 and c.five_day.underground.port.travel==1.,"raised cap and two live optics",4.):return false
 		for lens in evac.observation.views:
 			if not check(lens.use_occlusion_culling==root.use_occlusion_culling,"gate camera tests its own view through the city"):return false
+	else:
+		if not await wait_for(func():return c.five_day.underground.port.travel==1.,"partner holds the same inspection cover open",12.):return false
+		if not check(evac.observation.views.is_empty(),"watching the cover does not open a second feed"):return false
 	if not await wait_for(func():return done("observe"),"real gates cleared",22.): return false
 	if host:
 		await take(KEY_ESCAPE)
