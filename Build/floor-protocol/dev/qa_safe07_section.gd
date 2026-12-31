@@ -181,6 +181,12 @@ func overlapping_contact(ally):
 	s.monsters=[guard]; s.mimic=p.position; s.mimic_active=true
 	var combat=g.campaign.survival
 	var aid=g.campaign.vitals
+	var remaining=s.remaining
+	s.remaining=180.
+	ally.exposure=20.
+	g._tick_players(1.)
+	q.check(is_equal_approx(ally.exposure,18.1),"a patrol on the ordinary floor does not stop exposure decay in the repeated bay")
+	q.check(g.sound.music_selection().track!="tense" and not g.sound.ambient_threat(ally).is_finite(),"the relay hears the helper's quiet bay, not the guard and gaze next to the body")
 	q.check(Passage.viewer(g)==ally and not aid.can_reach(ally,p),"the spectator feed cannot put the patient on the helper's walk")
 	q.check(g.director.choose_target()==null and g.monsters.select_target(guard)==null,"no public hunt locks onto a repeated room")
 	q.check(not combat.wants_attack(ally) and not combat.melee(ally) and guard.mode=="windup","no counter through the overlapping archive")
@@ -194,8 +200,13 @@ func overlapping_contact(ally):
 	s.imprints.walks.clear()
 	d.spans.sync(g)
 	q.check(aid.can_reach(ally,p) and g.director.can_pursue(ally) and g.monsters.select_target(guard)==ally and combat.counter_target(ally,guard),"ordinary contact resumes at the same public coordinates")
+	s.mimic_active=false
+	g._tick_players(1.)
+	q.check(is_equal_approx(ally.exposure,18.1) and g.sound.music_selection().track=="tense" and g.sound.ambient_threat(ally)==guard.pos,"public guard stops decay and restores tension on the same relay")
+	s.monsters=[]; s.mimic_active=true
+	q.check(g.sound.music_selection().track=="tense" and g.sound.ambient_threat(ally)==s.mimic,"the gaze alone can drive the public mix")
 	ally.position=prior; ally.target_yaw=0.; p.position=home
-	s.monsters=[]; s.mimic=mimic; s.mimic_active=false
+	s.remaining=remaining; s.mimic=mimic; s.mimic_active=false
 	Passage.enter(s,ally,Passage.RETURN)
 	d.spans.sync(g)
 

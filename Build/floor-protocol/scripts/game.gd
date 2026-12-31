@@ -1740,14 +1740,13 @@ func _tick_players(delta):
 		if state.rules.has("crouch") and gate and not p.gate_inside and not p.crouching:
 			violate(p,25,"红框门记录到未按低姿通行。")
 		p.gate_inside=gate
-		var distance=monsters.nearest_distance(p.position)
 		if breaking!="":
 			if p.current_violation!=breaking:
 				state.violations+=1
 				log_event("身份破绽",p.name_tag+"："+breaking)
 			p.exposure=minf(100,p.exposure+delta*13)
 			if not state.get("campaign_mode",false) and int(state.elapsed*2)!=int((state.elapsed-delta)*2): notify_player(id,breaking,1.2)
-		elif distance>7 and p.exposure<65:
+		elif p.exposure<65 and (not monsters.on_patrol_floor(p) or monsters.nearest_distance(p.position)>7):
 			p.exposure=maxf(0,p.exposure-delta*1.9)
 		p.current_violation=breaking
 		if RosterClock.step(self,p,delta): continue

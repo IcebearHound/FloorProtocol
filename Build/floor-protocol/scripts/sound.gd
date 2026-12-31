@@ -2,6 +2,7 @@ extends Node
 signal skill_check_cue(kind: String)
 const Hearing=preload("res://scripts/nearby_sounds.gd")
 const Listener=preload("res://scripts/player_hearing.gd")
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const Wall=preload("res://scripts/through_wall.gd")
 var wall: Wall
 const Echo=preload("res://scripts/seventh_echo.gd")
@@ -357,6 +358,19 @@ func conceal_breath(delta: float):
 		own_breath.stop()
 		finish_effect_voice(own_breath)
 
+# The ambient bed and heartbeat follow the watched colleague. A public
+# patrol at the same coordinates as a repeated room is not in that room.
+func ambient_threat(player) -> Vector3:
+	if not game.monsters.on_patrol_floor(player): return Vector3.INF
+	var nearest=game.state.mimic if game.state.get("mimic_active",false) else Vector3.INF
+	var distance=player.position.distance_squared_to(nearest)
+	for m in game.state.get("monsters",[]):
+		var gap=player.position.distance_squared_to(m.pos)
+		if gap<distance:
+			distance=gap
+			nearest=m.pos
+	return nearest
+
 func _process(delta):
 	clock+=delta
 	if is_instance_valid(own_breath) and game: conceal_breath(delta)
@@ -379,18 +393,13 @@ func _process(delta):
 		if EastSignal.running(game.campaign.public.get("five_day",{})): bed=-62.
 		drone.volume_db=lerpf(drone.volume_db,bed-12.*hush,minf(delta,1.))
 		return
-	var player=game.local_player
+	var player=Passage.viewer(game)
 	movement_audio()
 	var zone=game.world.layout.at(player.position).id
 	var pitch=.68 if zone=="pump" else .8 if zone=="power" else .9 if zone in ["medical","ward"] else .73 if zone in ["dense","holding"] else 1.0
 	drone.pitch_scale=lerpf(drone.pitch_scale,pitch,minf(1,delta*.8))
-	var w=Vector3(0,0,-23)
-	var closest=INF
-	for m in game.state.get("monsters",[]):
-		if player.position.distance_to(m.pos)<closest:
-			closest=player.position.distance_to(m.pos); w=m.pos
+	var w=ambient_threat(player)
 	var distance=player.position.distance_to(w)
-	if game.state.get("mimic_active",false): distance=minf(distance,player.position.distance_to(game.state.mimic))
 	drone.volume_db=lerpf(drone.volume_db,-26+clampf((12-distance)*.32,0,3),delta)
 	ambient_clock-=delta
 	if ambient_clock<=0:
@@ -486,8 +495,10 @@ func music_selection() -> Dictionary:
 		selection.merge(chapter_music(c.public),true)
 		selection.context="chapter:"+str(c.public.get("stage","home"))
 	elif game.phase=="playing" and is_instance_valid(game.local_player):
-		var p=game.local_player
-		var tense=p.exposure>=55 or p.captured or game.monsters.nearest_distance(p.position)<7 or (game.state.get("mimic_active",false) and p.position.distance_to(game.state.mimic)<8)
+		var p=Passage.viewer(game)
+		var tense=p.exposure>=55 or p.captured
+		if not tense and game.monsters.on_patrol_floor(p):
+			tense=game.monsters.nearest_distance(p.position)<7 or (game.state.get("mimic_active",false) and p.position.distance_to(game.state.mimic)<8)
 		var area=game.world.layout.at(p.position).id
 		var metro=is_instance_valid(game.subway) and game.subway.enabled and p.position.z>28
 		selection.metro=metro
