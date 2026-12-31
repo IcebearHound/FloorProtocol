@@ -44,6 +44,8 @@ func can_pickup(id: int=0) -> bool:
  if id==0: id=c.game.multiplayer.get_unique_id()
  var source=str(state(id).get("source",""))
  return docked(id) and c.game.players.has(id) and c.targets.has(source) and is_instance_valid(c.targets[source]) and c.Reach.accessible(c.game.players[id],c.targets[source],PICKUP_RANGE)
+func away_from_dock() -> bool:
+ return docked() and not can_pickup()
 func level() -> float: return float(state().get("level",100))
 func ensure(id: int) -> Dictionary:
  var token=str(c.member_tokens.get(id,""))
@@ -328,11 +330,12 @@ func _process(delta: float):
   world_map=c.map; world=preload("res://scripts/campaign/phone_chargers.gd").new(); world.power=self; c.add_child(world)
   if is_instance_valid(c.map) and c.map_kind=="home": world.build()
  var phone=c.handbook.phone
- if docked() and (phone.camera_app.live or phone.juxin.world_show or c.modal_key=="handbook" and c.panel.visible and c.handbook.page not in ["inventory","fridge"]):
+ var screen_open=c.modal_key=="handbook" and c.panel.visible and phone.needs_phone(c.handbook.page)
+ if docked() and (phone.camera_app.live or phone.juxin.world_show or screen_open):
   phone.juxin.world_show=false; phone.juxin.showing_code=false; c.close_panel()
- var panel_open=c.modal_key=="handbook" and c.panel.visible
- var watching=panel_open and (c.handbook.page in ["monitor","spiderbot"] or c.handbook.page=="drone" and is_instance_valid(c.aircraft.screen.hud) and c.aircraft.screen.hud.live)
- var next="scan" if phone.camera_app.live and phone.camera_app.scanning else "thermal" if phone.camera_app.live and phone.camera_app.thermal else "camera" if phone.camera_app.live else "monitor" if watching else "screen" if panel_open and c.handbook.page not in ["inventory","fridge"] else "standby"
+  screen_open=false
+ var watching=screen_open and (c.handbook.page in ["monitor","spiderbot"] or c.handbook.page=="drone" and is_instance_valid(c.aircraft.screen.hud) and c.aircraft.screen.hud.live)
+ var next="scan" if phone.camera_app.live and phone.camera_app.scanning else "thermal" if phone.camera_app.live and phone.camera_app.thermal else "camera" if phone.camera_app.live else "monitor" if watching else "screen" if screen_open else "standby"
  if c.active and c.map_kind=="home" and c.public.get("five_day",{}).get("event","")=="D5-01" and c.five_day.tv.cinema.mobile: next="monitor"
  if next!=mode: mode=next; request("mode",mode)
  if c.game.authority:

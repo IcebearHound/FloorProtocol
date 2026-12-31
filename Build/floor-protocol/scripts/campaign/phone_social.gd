@@ -196,7 +196,7 @@ func _view(wallet: Dictionary,presentation: Dictionary,inbound: Array):
 	if not local_pose.is_empty() and not str(views.get(id,{}).get("pose","")).is_empty() and str(next.get("pose","")).is_empty() and not next.get("owner_stowed",false):
 		var phone=c.handbook.phone
 		phone.juxin.world_show=false; phone.juxin.showing_code=false; phone.juxin.transfer_peer=0
-		if c.panel.visible and c.modal_key=="handbook" and c.handbook.page not in ["inventory","fridge"]: c.close_panel()
+		if c.panel.visible and c.modal_key=="handbook" and phone.needs_phone(c.handbook.page): c.close_panel()
 		local_pose=""
 	# Capture the first current account on receipt, not on the next render.
 	# Several wallet payloads may arrive before the HUD gets its first tick.
@@ -279,7 +279,7 @@ func _process(delta: float):
 	var phone=c.handbook.phone
 	if phone.juxin.world_show and not c.phone_power.online():
 		phone.juxin.world_show=false; phone.juxin.showing_code=false
-	var next="camera" if phone.camera_app.live else "reading" if c.panel.visible and c.modal_key=="handbook" and c.handbook.page not in ["inventory","fridge"] else ""
+	var next="camera" if phone.camera_app.live else "reading" if c.panel.visible and c.modal_key=="handbook" and phone.needs_phone(c.handbook.page) else ""
 	if phone.juxin.showing_code and (c.panel.visible or phone.juxin.world_show): next=phone.juxin.code_kind
 	if next!=local_pose: local_pose=next; request("pose",next)
 	clock+=delta

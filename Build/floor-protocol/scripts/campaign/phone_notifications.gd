@@ -139,6 +139,7 @@ func quick_open_input(event: InputEvent) -> bool:
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if code!=KEY_TAB or not event.pressed or event.ctrl_pressed or event.alt_pressed or event.meta_pressed or event.shift_pressed: return false
 	var c=services.c
+	if c.phone_power.away_from_dock(): return false # Tab belongs to the physical kit, not the preview.
 	if not c.game.pointer.focused or c.game.phase!="playing" or c.paused or c.failure or c.life_view.sleeping or c.actions.mandatory() or c.dialogue_audio.replay.active: return false
 	if is_instance_valid(c.game.speech) and c.game.speech.is_open(): return false
 	if not c.ui.visible: return false

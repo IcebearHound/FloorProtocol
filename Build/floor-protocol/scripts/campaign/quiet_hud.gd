@@ -242,8 +242,9 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 			phone="Tab 取回手机"
 			phone_hint=Action.cue(&"phone","Tab",phone,"取回手机")
 		else:
-			phone="手机留在"+power.dock_location()
-			phone_hint=Action.cue(&"phone","",phone,phone)
+			var location=power.dock_location()
+			phone="Tab 随身物品 · 手机在"+location
+			phone_hint=Action.cue(&"phone","Tab",phone,"随身物品 · "+location)
 	var pushing=inv.c.active and is_instance_valid(player) and is_instance_valid(player.equipment) and player.equipment.push.active
 	var walk=inv.c.public.get("five_day",{}).get("world",{}).get("rain",{}) if inv.c.active and not expanded and free_hint else {}
 	var warning=Rain.hint(walk,diner)

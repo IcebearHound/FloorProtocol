@@ -9,6 +9,7 @@ const WIDE_APPS=["drone","map","news","records","monitor","spiderbot","gallery",
 const DOCK=["juxin","shop","map","video","camera"]
 const QUICK=["notifications","achievements","settings"]
 const InventorySkin=preload("res://scripts/campaign/inventory_skin.gd")
+const POCKET_PATCHES=preload("res://assets/fieldwork/pocket_pair.png")
 const INSPECTION_HEIGHT=222.0
 static var backpack_preview_scene: PackedScene
 static var backpack_preview_bounds=AABB()
@@ -99,7 +100,9 @@ func dispose():
 func signature() -> int:
 	# The map updates its own route. Only rebuild when switching between
 	# the handset and the paper copy, not on every change of position.
-	if c.handbook.page in ["map","achievements","video"]: return int(c.phone_power.level()>0)
+	if c.handbook.page=="map": return int(needs_phone("map"))
+	if c.handbook.page=="pocket": return int(can_open_unpowered("map"))
+	if c.handbook.page in ["achievements","video"]: return int(c.phone_power.level()>0)
 	if c.handbook.page=="debug" and c.developer_tools.section=="任务":
 		return hash([c.session_clock_epoch,c.public.get("five_day",{}).get("event","")])
 	if c.handbook.page=="terminal": return hash(HomeLink.readout(c))
@@ -352,16 +355,26 @@ func reset_layout(reset_theme: bool=true):
 
 func can_open_unpowered(page: String) -> bool:
 	if page=="map": return c.five_day.enabled() and c.public.five_day.items.get("paper_map",false)
-	return page in ["home","inventory","fridge"]
+	return page in ["home","inventory","fridge","pocket"]
+
+# The bag and paper copy share the handbook panel, not the phone's
+# custody, lock, power draw or networked reading pose.
+func needs_phone(page: String) -> bool:
+	if page in ["pocket","inventory","fridge"]: return false
+	if page=="map" and (c.phone_power.docked() or c.phone_power.level()<=0):
+		return not can_open_unpowered("map")
+	return true
 
 func open(page: String,sound: bool=true):
 	response_profile={}; response_mark=Time.get_ticks_usec() if OS.get_environment("FLOOR_PROTOCOL_RESPONSE_PROBE")=="1" else 0
-	if page not in ["inventory","fridge"] and c.phone_power.dropped():
+	var digital=needs_phone(page)
+	if not digital: pickup_page=""
+	if digital and c.phone_power.dropped():
 		var quiet=c.campaign_inventory.quiet_hud
 		if quiet and is_instance_valid(quiet.finder): quiet.finder.recall()
 		elif sound: c.message("手机已放下。对准它按 E 捡起。")
 		return
-	if page not in ["inventory","fridge"] and c.phone_power.docked():
+	if digital and c.phone_power.docked():
 		if not c.phone_power.can_pickup():
 			if sound: c.message("手机在充电座上，请靠近后按 E 或 TAB 拿起。")
 			return
@@ -385,7 +398,7 @@ func open(page: String,sound: bool=true):
 	if page not in ["juxin","scan"]:
 		juxin.showing_code=false; juxin.world_show=false; juxin.unavailable_code=""
 		if page not in ["lock","setup"] and not juxin.linked(page): juxin.book.reset()
-	page=lock.gate(page)
+	if digital: page=lock.gate(page)
 	trace_response("access_gate")
 	if page!="records" or apps.records_tab!=apps.line_page.TAB: apps.line_page.confirm=""
 	if c.phone_power.level()<=0 and not can_open_unpowered(page): page="home"
@@ -393,7 +406,7 @@ func open(page: String,sound: bool=true):
 	if c.panel.visible and (is_instance_valid(c.wardrobe.cabinets.rig(c.modal_key)) or c.Layout.base_key(c.modal_key)=="fridge"): c.close_panel()
 	# The rider rig owns both hands until dismount. Use the screen without
 	# replacing the item to be restored when the player steps off.
-	if page not in ["inventory","fridge"] and is_instance_valid(c.game.local_player) and c.game.local_player.inventory.equipped!="phone" and not c.rides.riders.has(c.game.local_player.peer_id):
+	if digital and is_instance_valid(c.game.local_player) and c.game.local_player.inventory.equipped!="phone" and not c.rides.riders.has(c.game.local_player.peer_id):
 		if c.active:
 			var p=c.game.local_player
 			var held=p.inventory.equipped
@@ -446,13 +459,14 @@ func open(page: String,sound: bool=true):
 	c.panel.material=null
 	c.ui.show(); backdrop.present(c.active and page in ["monitor","spiderbot","drone"],c.panel,c.game.campaign_loading,page=="inventory")
 	trace_response("clear_and_show")
-	var bag=page in ["inventory","fridge"]
-	var paper_map=page=="map" and c.phone_power.level()<=0
+	var bag=not digital and page!="map"
+	var paper_map=page=="map" and not digital
 	var screen=c.panel.get_parent().size
 	if screen.x<100: screen=Vector2(1440,900)
 	var atlas=page=="tasks" and c.phone_facility.route_tasks_active()
 	var wide=page in WIDE_APPS or atlas
 	var desired=Vector2(1096,646 if page=="inventory" else 730) if bag else screen-Vector2(64,48) if wide else Vector2(540,820)
+	if page=="pocket": desired=Vector2(480,362)
 	if atlas: desired=desired.min(Vector2(1448,858))
 	if page=="spiderbot": desired=screen-Vector2(32,32)
 	if page=="network": desired=network.panel_size()
@@ -475,7 +489,7 @@ func open(page: String,sound: bool=true):
 		c.panel.add_theme_stylebox_override("panel",deck.box(deck.Night,17,Color(deck.Mint,.19)))
 	trace_response("skin_only")
 	c.panel.modulate=Color.WHITE
-	if not bag and not paper_map: settings.apply_screen()
+	if digital: settings.apply_screen()
 	trace_response("brightness")
 	if page=="drone" and c.active and c.map_kind=="home" and c.five_day.enabled():
 		c.aircraft.screen.show(c.aircraft)
@@ -490,9 +504,11 @@ func open(page: String,sound: bool=true):
 	var top=HBoxContainer.new(); top.name="PhoneAppHeader"; top.add_theme_constant_override("separation",10)
 	if bag: InventorySkin.apply(top)
 	c.panel_body.add_child(top)
-	if page!="home":
+	if page not in ["home","pocket"]:
+		var to_pocket=page in ["inventory","map"] and c.phone_power.away_from_dock()
 		var back=button("",func():
 			if page=="inventory" and exit_inspection(): return
+			if to_pocket: open("pocket"); return
 			if page=="arcline" and c.panel_body.get_node("ArcGallery").back(): return
 			if page=="achievements" and c.panel_body.get_node("PhoneAchievements").shrink_print(): return
 			if page=="shop" and is_instance_valid(apps.market_shelf) and apps.market_shelf.back(): return
@@ -501,11 +517,13 @@ func open(page: String,sound: bool=true):
 			if juxin.linked(page): juxin.return_from_app(); return
 			open("home"),42)
 		var destination="返回巨信" if juxin.linked(page) else "主屏幕"
+		if to_pocket: destination="随身物品"
 		if page=="settings" and not settings.section.is_empty() or page=="news" and news.selected>=0: destination="返回"
 		back.name="PhoneBack"; back.set_meta("ui_cue","cancel")
 		UI.decorate(back,"back",destination,true); apps.Glass.circle(back,"back"); top.add_child(back)
 	var caption=app_title(page)
-	if bag: caption="随身背包"
+	if page=="pocket": caption="随身物品"
+	elif bag: caption="随身背包"
 	elif page=="news": caption="槐荫日报   /   第 %d 天"%int(c.public.get("day",1))+("" if online() else "   ·   离线")
 	elif page=="settings": caption=settings.TITLES.get(settings.section,"设置")
 	elif page=="home": caption="槐荫里" if not c.phone_facility.active() else "SAFE-07"
@@ -555,6 +573,7 @@ func open(page: String,sound: bool=true):
 		wide_status=preload("res://scripts/campaign/phone_status.gd").new(); wide_status.phone=self; wide_status.light=true; top.add_child(wide_status)
 	var close_button=button("",c.close_panel,42); apps.Glass.circle(close_button,"close")
 	close_button.tooltip_text="收起背包" if bag else "收起纸质地图" if paper_map else "收起手机"
+	if page=="pocket": close_button.tooltip_text="收起随身物品"
 	top.add_child(close_button)
 	if page in ["lock","setup"]:
 		# There is no page behind the passcode until the phone is unlocked.
@@ -568,6 +587,7 @@ func open(page: String,sound: bool=true):
 		"settings": settings.page()
 		"achievements": preload("res://scripts/campaign/phone_achievements.gd").new().mount(apps,top)
 		"home": home()
+		"pocket": pocket()
 		"setup","lock": lock.page()
 		"juxin": juxin.page()
 		"stocks": exchange.show(apps)
@@ -632,11 +652,42 @@ func open(page: String,sound: bool=true):
 	elif sound and (not was_open or previous_page!=page): c.game.sound.ui("tab" if was_open else "open")
 	trace_response("signature_and_sound"); response_mark=0
 
+func pocket():
+	var choices=apps.row(c.panel_body)
+	choices.alignment=BoxContainer.ALIGNMENT_CENTER
+	choices.add_theme_constant_override("separation",28)
+	var has_map=can_open_unpowered("map")
+	var side=POCKET_PATCHES.get_height()
+	var tints={"normal":Color("e1e6f0"),"hover":Color.WHITE,"pressed":Color("f4bd83"),"disabled":Color("ffffff50")}
+	for index in 2:
+		var key="inventory" if index==0 else "map"
+		var patch=AtlasTexture.new()
+		patch.atlas=POCKET_PATCHES
+		patch.region=Rect2(side*index,0,side,side)
+		patch.filter_clip=true
+		var entry=Button.new()
+		entry.name="Open_"+key
+		entry.accessibility_name="背包" if index==0 else "纸质街区简图"
+		entry.custom_minimum_size=Vector2(164,164)
+		entry.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		entry.disabled=key=="map" and not has_map
+		entry.mouse_default_cursor_shape=Control.CURSOR_ARROW if entry.disabled else Control.CURSOR_POINTING_HAND
+		for state in tints:
+			var face=StyleBoxTexture.new()
+			face.texture=patch
+			face.modulate_color=tints[state]
+			entry.add_theme_stylebox_override(state,face)
+		entry.pressed.connect(open.bind(key))
+		choices.add_child(entry)
+	var hint="手机在"+c.phone_power.dock_location()
+	if not has_map: hint+="，取回后可查看电子地图。"
+	apps.text(c.panel_body,hint,17,apps.MUTED).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+
 func map_page():
 	if c.active and c.public.stage in c.SafeGuide.STAGES:
 		preload("res://scripts/campaign/safe07_plan.gd").new().page(apps)
 		return
-	if c.five_day.enabled() and c.phone_power.level()>0: c.five_day.phone.actions(apps,c.panel_body,"phone_map")
+	if c.five_day.enabled() and needs_phone("map"): c.five_day.phone.actions(apps,c.panel_body,"phone_map")
 	var map=load("res://scripts/campaign/phone_map.gd").new()
 	map.chapter=c
 	if c.Layout.active(c):
@@ -663,7 +714,7 @@ func legacy_map_sidebar(sidebar: Control):
 	apps.text(sidebar,"滚轮缩放 · 拖动平移\n左键标点 · 右键取消\n标点全队共享",15,apps.MUTED)
 
 func map_handoff(code: String) -> Dictionary:
-	if code.is_empty() or c.phone_power.level()<=0 or not c.five_day.enabled() or code.get_slice("/",0)!=c.public.five_day.event: return {}
+	if code.is_empty() or not needs_phone("map") or not c.five_day.enabled() or code.get_slice("/",0)!=c.public.five_day.event: return {}
 	var task=c.State.FiveDay.find_task(c.public,code.get_slice("/",1))
 	if task.is_empty() or not c.State.FiveDay.available(c.public,task): return {}
 	var link=c.five_day.phone.app_action(apps,c.public.five_day,task)
@@ -708,7 +759,7 @@ func app_title(page: String) -> String:
 	if c.active and c.public.stage in c.SafeGuide.STAGES:
 		if page=="tasks": return "接待单"
 		if page=="map": return "交接区平面图"
-	if page=="map" and c.five_day.enabled() and c.phone_power.level()<=0: return "纸质街区简图"
+	if page=="map" and not needs_phone(page): return "纸质街区简图"
 	if page=="home": return ""
 	if page=="setup": return "欢迎"
 	if page=="lock": return "锁定屏幕"
@@ -1309,7 +1360,7 @@ func cellular_online() -> bool: return c.phone_power.cellular_online()
 func online() -> bool:
 	return c.phone_power.online()
 func reserves_header(page: String) -> bool:
-	return page in WIDE_APPS or page in ["call","terminal","inventory","fridge"] or (page=="tasks" and c.phone_facility.route_tasks_active())
+	return page in WIDE_APPS or page in ["call","terminal","inventory","fridge","pocket"] or (page=="tasks" and c.phone_facility.route_tasks_active())
 func device_online(page: String) -> bool:
 	if page=="monitor" and c.phone_facility.active(): return true # Local receiver, not a home camera
 	if page=="spiderbot": return c.spiderbot.local_link()
@@ -1379,7 +1430,7 @@ func tick():
 				content_signature=version
 			return
 	if c.game.get_viewport().gui_is_dragging(): return
-	if content_signature!=signature() and c.handbook.page in ["shop","inventory","fridge","tasks","records","call","terminal","notifications","home","map"]:
+	if content_signature!=signature() and c.handbook.page in ["shop","inventory","fridge","tasks","records","call","terminal","notifications","home","map","pocket"]:
 		if c.handbook.page=="records" and c.phone_power.level()>0:
 			var desk=c.panel_body.get_node_or_null("RecordDesk")
 			if desk and not desk.track.is_empty(): return

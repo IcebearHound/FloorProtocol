@@ -159,7 +159,7 @@ func navigate_current_task():
 	c.handbook.tracked_place=""; c.handbook.tracked_event=""; c.handbook.map_route_mode="task"
 	c.handbook.select_current_approach()
 	c.handbook.map_frame_request=c.Layout.active(c) and not c.handbook.destination().is_empty()
-	phone.open("tasks" if c.five_day.enabled() and c.handbook.destination().is_empty() else "map",false)
+	phone.open("tasks" if c.five_day.enabled() and phone.needs_phone("map") and c.handbook.destination().is_empty() else "map",false)
 
 func tasks():
 	if c.five_day.enabled(): c.five_day.phone.render(self,"tasks"); return

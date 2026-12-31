@@ -72,10 +72,9 @@ func run():
 	var pad_pose=p.global_transform
 	p.global_position=home.to_global(Vector3(-3.38,3.83,-.9)); p.target_pos=p.position
 	await snap("left")
-	check(c.phone_power.docked() and c.handbook.quickbar.text.contains("卧室 1 床头") and not c.handbook.quickbar.text.contains("Tab"),"the remote HUD names the physical dock instead of promising remote pickup")
+	check(c.phone_power.away_from_dock() and c.handbook.quickbar.text.contains("卧室 1 床头") and c.handbook.quickbar.text.contains("Tab 随身物品") and not c.handbook.quickbar.text.contains("取回手机"),"remote HUD offers the kit, not remote pickup")
 	check(c.goal_text().contains("取回手机") and c.handbook.destination()=="charger_0","an unavailable phone task routes to the correct charger")
-	await keypress(KEY_TAB)
-	check(c.phone_power.docked() and not c.panel.visible,"Tab from across the room cannot take a phone")
+	await remote_kit(c,p)
 	p.global_transform=pad_pose; p.target_pos=p.position; p.camera.look_at(charger.global_position)
 	await process_frame
 	await keypress(KEY_E)
@@ -148,6 +147,57 @@ func run():
 		await process_frame
 		quit(1)
 	else: game.request_quit()
+
+func remote_kit(c,p):
+	var phone=c.handbook.phone
+	var held=p.inventory.equipped
+	await keypress(KEY_TAB)
+	await snap("pocket-before-map")
+	var sheet=c.panel_body.find_child("Open_map",true,false)
+	check(c.panel.visible and c.handbook.page=="pocket" and is_instance_valid(sheet) and sheet.disabled,"before the paper copy, Tab offers the bag but no electronic map")
+	await click_entry(c,"Open_inventory")
+	check(c.handbook.page=="inventory" and is_instance_valid(phone.inventory_view) and phone.inventory_view.is_visible_in_tree(),"Tab → bag works away from the charger")
+	await click_entry(c,"PhoneBack")
+	check(c.handbook.page=="pocket" and c.panel.visible,"back from the bag returns to the kit")
+	await keypress(KEY_TAB)
+	check(not game.ui_block and not c.panel.visible,"second Tab puts the kit away")
+	# Stage the same paper-copy flag awarded at the shop, not a powered handset.
+	c.model.data.five_day.items.paper_map=true
+	c.public=c.model.public_view()
+	await keypress(KEY_TAB)
+	await snap("pocket")
+	await click_entry(c,"Open_map")
+	await snap("pocket-map")
+	check(c.handbook.page=="map" and c.panel.visible and c.panel_body.has_node("NeighborhoodMap") and not is_instance_valid(phone.wide_status),"the paper map stays open through charging ticks without phone controls")
+	check(c.phone_power.state().source=="charger_0" and c.phone_power.mode=="standby" and c.social.local_pose.is_empty() and not phone.device.raised,"the map does not wake or equip the phone")
+	await click_entry(c,"MapSwitchLayer")
+	var layer=c.panel_body.find_child("MapDisplayedLayer",true,false)
+	check(is_instance_valid(layer) and layer.text=="地下通道","paper map tools remain interactive")
+	await click_entry(c,"PhoneBack")
+	check(c.handbook.page=="pocket" and c.panel.visible,"back from the paper map returns to the kit")
+	c.handbook.open("camera")
+	check(c.handbook.page=="pocket" and not phone.camera_app.live,"no camera access from across the room")
+	await keypress(KEY_ESCAPE)
+	await keypress(KEY_B)
+	check(c.handbook.page=="inventory" and c.panel.visible,"direct B still opens the bag")
+	await keypress(KEY_B)
+	check(not game.ui_block and not c.panel.visible and p.inventory.equipped==held and not phone.device.raised and c.social.local_pose.is_empty(),"kit leaves the hands and input unchanged")
+	check(c.phone_power.state().source=="charger_0" and c.phone_power.mode=="standby" and phone.pickup_page.is_empty(),"no phone pickup or screen mode while away")
+	c.model.data.five_day.items.erase("paper_map")
+	c.public=c.model.public_view()
+
+func click_entry(c,id: String):
+	for i in 4: await process_frame
+	var entry=c.panel_body.find_child(id,true,false)
+	var ready=is_instance_valid(entry) and entry.is_visible_in_tree() and not entry.disabled and c.panel_body.get_parent().get_global_rect().encloses(entry.get_global_rect())
+	check(ready,"reachable control: "+id)
+	if not ready: return
+	var at=entry.get_global_transform_with_canvas()*(entry.size*.5)
+	for pressed in [true,false]:
+		var event=InputEventMouseButton.new(); event.position=at; event.global_position=at; event.pressed=pressed; event.button_index=MOUSE_BUTTON_LEFT
+		root.push_input(event,true)
+		await process_frame
+	await process_frame
 
 func keypress(code: Key):
 	for pressed in [true,false]:

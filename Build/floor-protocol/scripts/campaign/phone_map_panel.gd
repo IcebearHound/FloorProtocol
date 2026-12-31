@@ -113,7 +113,7 @@ func route_panel(phone,rail: VBoxContainer,chart):
 		var mobile=chart.live_route.get("mobile",false)
 		var link=phone.map_handoff(row.shortcut)
 		card.get_parent().visible=not stamping
-		actions.visible=not stamping and (not mobile or c.phone_power.level()>0)
+		actions.visible=not stamping and (not mobile or phone.needs_phone("map"))
 		origin.text="我的位置  ·  "+row.origin
 		face(primary,"打开任务" if mobile else "导航当前任务")
 		primary.custom_minimum_size=Vector2(136,46) if mobile else Vector2(0,48)
