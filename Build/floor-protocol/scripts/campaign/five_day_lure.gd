@@ -176,8 +176,7 @@ func resume_actor(body: CharacterBody3D,state: Dictionary):
 			state.phase="lure_down"; state["lure_leg"]=0 if int(state.room)==0 else 1
 	elif source=="bot":
 		if body.position.y>1.2: state.phase="lure_down"; state["lure_leg"]=0 if int(state.room)==0 else 1
-		elif Space.legacy(c,"A02",body.position).z> -18.7: state.phase="lure_follow"
-		else: state.phase="lure_exit"; state["lure_leg"]=0
+		else: resume_exit(state,EXIT,body.position)
 	elif source=="wreck": state.phase="lure_wreck"
 	else: state.phase="lure_return"
 
@@ -248,6 +247,9 @@ static func descent(room: int,lower: Vector3) -> Array:
 # different floor can never be reached from directly underneath it.
 static func descent_entry(route: Array,at: Vector3) -> int:
 	if at.y>=3.45: return 0
+	return next_leg(route,at)
+
+static func next_leg(route: Array,at: Vector3) -> int:
 	var next=1; var best=INF
 	for i in range(1,route.size()):
 		var foot=Geometry3D.get_closest_point_to_segment(at,route[i-1],route[i])
@@ -255,6 +257,16 @@ static func descent_entry(route: Array,at: Vector3) -> int:
 		if gap<=best:
 			best=gap; next=i
 	return next
+
+# Losing sight of a person near the shutter must not skip the last leg:
+# only a real crossing records crossed_at for the live camera and replay.
+static func resume_exit(state: Dictionary,route: Array,at: Vector3):
+	if at.z>route[-1].z-1.5 and state.get("crossed_exit",false):
+		state.phase="lure_follow"
+		return
+	state.phase="lure_exit"
+	if at.z>route[-1].z-1.5: state["lure_leg"]=route.size()-1
+	else: state["lure_leg"]=0 if at.x>=route[0].x else next_leg(route,at)
 
 func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float) -> bool:
 	if not active(): return false
@@ -298,6 +310,10 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float) -> b
 				state.phase="lure_follow"; state.crossed_exit=true
 				state["crossed_at"]=float(c.model.data.total_time)
 	elif state.phase=="lure_follow":
+		if not state.get("crossed_exit",false):
+			# Repair an interrupted pre-marker chase in an existing save.
+			resume_exit(state,EXIT,body.position)
+			return true
 		var bot=c.spiderbot.actor
 		if is_instance_valid(bot) and c.model.data.five_day.world.preparation.get("bot_alarm",false) and body.global_position.distance_to(bot.global_position)<w.preparation.robot.ALARM_RADIUS:
 			body.travel_speed=1.3
@@ -466,7 +482,11 @@ func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 		if c.public.spiderbot.battery<=0: return "机器狗没电了。带电池靠近机身，按左键更换。"
 		return restart
 	if f.done.has("handoff"):
-		if f.done.has("outside"): return "都出来了。把机器狗开进北巷。"
+		if f.done.has("outside"):
+			if c.public.spiderbot.get("destroyed",false): return "机器狗的画面断了，准备关门。"
+			if w.preparation.robot.lost_tail(f): return "队尾听不见了。接管机器狗，沿原路开回一点。"
+			if f.done.has("distance"): return "机器狗留在巷尾，保持鸣笛。"
+			return "都出来了。把机器狗开进北巷。"
 		if c.channel!="yard": return "切回侧院，盯着车库出口。"
 		if is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0: return "单击走出车库的人影，别漏掉最后一个。"
 		return "盯着出口，也可以逐个单击走出来的人影。"

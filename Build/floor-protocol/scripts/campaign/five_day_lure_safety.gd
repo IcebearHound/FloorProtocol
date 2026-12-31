@@ -75,4 +75,5 @@ func tick(delta: float):
 		if not close.is_empty():
 			for key in close: f.world.actors[key]["escape_until"]=now+3
 			s["escape_cooldown"]=now+12; s["escape_count"]=int(s.get("escape_count",0))+1
-			c.send_message(0,"它们停了一下。趁现在，往北巷开！","activity")
+			var cue="它们停了一下。趁现在，往北巷开！" if f.done.has("outside") else "先别开走。看侧院监控，等最后一个出来。"
+			c.send_message(0,cue,"activity")

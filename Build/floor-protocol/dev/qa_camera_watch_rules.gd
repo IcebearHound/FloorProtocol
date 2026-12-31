@@ -135,6 +135,22 @@ func test_lure_recovery():
 		var landing=lure.descent_entry(route,Vector3(4.,2.15,-19.3))
 		check(route[landing]==Vector3(4.,2.15,-20.),"an interrupted chase rejoins the middle landing")
 		check(lure.descent_entry(route,lower+Vector3(-1,0,0))==route.size()-1,"garage return goes to the speaker, never the upper floor")
+	var exit_path=[Vector3(-13.6,.57,-25.6),Vector3(-15.6,.15,-25.6),Vector3(-16.5,.15,-22.8),Vector3(-16.5,.15,-17.2)]
+	var actor={"phase":"lure_chase","crossed_exit":false,"position":[-16.5,.15,-18.]}
+	lure.resume_exit(actor,exit_path,Vector3(-16.5,.15,-18.))
+	check(actor.phase=="lure_exit" and actor.lure_leg==3 and not actor.crossed_exit and not actor.has("crossed_at"),"near the shutter a lost chase still owes a real crossing")
+	lure.resume_exit(actor,exit_path,Vector3(-16.,.15,-24.))
+	check(actor.phase=="lure_exit" and actor.lure_leg==2,"returning to the garage resumes the outbound leg without reversing across a wall")
+	actor.crossed_exit=true; actor.crossed_at=11.
+	lure.resume_exit(actor,exit_path,exit_path[-1])
+	check(actor.phase=="lure_follow" and actor.crossed_at==11.,"a witnessed exit remains valid after a later chase")
+	var course=preload("res://scripts/campaign/five_day_robot_practice.gd").new()
+	var chase={"world":{"actors":{"intruder_0":actor,"lure_flank_0":{"phase":"flank_wait","position":[60,0,0]}}}}
+	var origin=Vector3(-16.5,.15,-18.)
+	check(course.tail_gap(chase,origin+Vector3.LEFT*16)==course.ALARM_RADIUS,"exactly at the hearing boundary the pilot must return, flankers do not count")
+	var turns=[Vector3(-20,0,-17),Vector3(-28,0,-17),Vector3(-28,0,-5),Vector3(-44,0,-5)]
+	check(course.rejoin_leg(Vector3(-28,0,-12),turns,3)==1 and course.rejoin_leg(Vector3(-24,0,-17),turns,3)==0,"manual retreat points to the next bend, not through buildings")
+	check(course.rejoin_leg(turns[2],turns,0)==0,"the dial cannot invent recorded turns")
 	var s={"source":"fixed","epoch":7,"clear_views":["room0"],"heard_lower":true,"bot_sound_seconds":1.6,"pilot":9}
 	var prep={"alarm_on":true,"bot_alarm":true,"alarm_energy":0.,"watch":{"D4-04":2}}
 	var f={"event":"D4-04","failed":false,"world":{"lure":s,"preparation":prep},"done":{"fixed":true,"watch":true,"clear":true,"bot":true}}

@@ -102,11 +102,34 @@ func recorded(s: Dictionary) -> int:
 	if not s.get("lure_tested",false): return 0
 	return clampi(int(s.get("escape_index",0)),0,w.lure.AWAY.size())
 
-func can_follow(f: Dictionary) -> bool:
+# Only the original pursuers following the siren can drop out of earshot.
+# Flankers are approaching on their own and must not stop the recorded ride.
+static func tail_gap(f: Dictionary,at: Vector3) -> float:
+	var gap=0.
+	var actors=f.world.get("actors",{})
+	for key in actors:
+		var actor=actors[key]
+		if actor.get("phase","")!="lure_follow" or not str(key).begins_with("intruder_"): continue
+		var pos=actor.position
+		gap=maxf(gap,at.distance_squared_to(Vector3(pos[0],pos[1],pos[2])))
+	return sqrt(gap)
+
+func lost_tail(f: Dictionary) -> bool:
+	return f.done.has("outside") and is_instance_valid(c.spiderbot.actor) and tail_gap(f,c.spiderbot.actor.position)>=ALARM_RADIUS
+
+# A manual retreat may cross several earlier turns. Keep earned progress
+# intact but resume from the actual leg instead of drawing through the block.
+static func rejoin_leg(at: Vector3,points: Array,earned: int) -> int:
+	if earned<=0: return 0
+	var leg=passed_bends(at,points,0)
+	return mini(earned,leg-1) if leg>0 else earned
+
+func can_follow(f: Dictionary,gap: float=-1.) -> bool:
 	if f.event!="D4-04" or not f.done.has("outside") or f.done.has("distance"): return false
 	var prep=f.world.preparation
 	var pursuit=f.world.lure
-	return pursuit.get("source","")=="bot" and prep.get("bot_alarm",false) and int(pursuit.get("away_index",0))<recorded(prep)
+	if pursuit.get("source","")!="bot" or not prep.get("bot_alarm",false) or int(pursuit.get("away_index",0))>=recorded(prep): return false
+	return gap<ALARM_RADIUS if gap>=0. else not lost_tail(f)
 
 # Assistance exists only in a live operator session. It never sets a
 # checkpoint: tick() observes the same physical crossings as a manual drive.
@@ -143,16 +166,23 @@ func toggle_return(id: int,s: Dictionary):
 func toggle_follow(id: int,f: Dictionary):
 	var spider=c.spiderbot
 	if not spider.controls(id) or disengage() or not can_follow(f): return
-	spider.sessions[id].pilot={"next":int(f.world.lure.get("away_index",0)),"best":INF,"stall":0.0,"north":true}
+	var next=rejoin_leg(spider.actor.position,[ROUTE[-1]]+w.lure.AWAY,int(f.world.lure.get("away_index",0)))
+	spider.sessions[id].pilot={"next":next,"best":INF,"stall":0.0,"north":true}
 	spider.mix_inputs()
 
 func assist(delta: float,entry: Dictionary,_id: int,bot: Node3D) -> Vector3:
 	var f=c.model.data.five_day; var s=f.world.get("preparation",{})
 	var pilot=entry.pilot; var north=pilot.get("north",false)
 	var route: Array
+	var pace=1.
 	if north:
-		if not can_follow(f):
+		var gap=tail_gap(f,bot.position)
+		if not can_follow(f,gap):
 			entry.erase("pilot"); return Vector3.ZERO
+		# Ease off before the same strict radius used by lure_follow. A
+		# deliberate stop for the last walker is not a blocked steering leg.
+		pace=clampf((ALARM_RADIUS-1.-gap)/3.,0.,1.)
+		if pace<.15: return Vector3.ZERO
 		route=w.lure.AWAY.slice(0,recorded(s))
 	else:
 		if f.event!="D4-02" or not (going_home(s) or s.get("cargo",false)) or s.get("bot_alarm",false):
@@ -179,7 +209,7 @@ func assist(delta: float,entry: Dictionary,_id: int,bot: Node3D) -> Vector3:
 		entry.erase("pilot")
 		c.send_message(0,"前方有障碍，机器狗已停止沿路线行驶。" if north else "回充路线受阻，已停车。接管后可再按 E。")
 		return Vector3.ZERO
-	return Vector3(0,-1.0 if absf(angle)<.12 else 0.0,clampf(angle*5.0,-1,1))
+	return Vector3(0,-pace if absf(angle)<.12 else 0.0,clampf(angle*5.0,-1,1))
 
 func setup(world):
 	w=world; c=w.c
@@ -455,7 +485,12 @@ func navigation() -> Dictionary:
 		return {"mode":"stay","title":"按 R 恢复鸣笛","alarm":false}
 	if (night and f.done.has("outside")) or (not night and s.get("lure_tested",false)):
 		var i=int(state.get("away_index" if night else "escape_index",0))
-		if night and i>=w.lure.AWAY.size() and at_lane_end(bot.position): return {"mode":"stay","title":"留在巷尾","alarm":sounding}
+		if night:
+			var gap=tail_gap(f,bot.position)
+			if gap>=ALARM_RADIUS: return {"mode":"stay","title":"沿原路开回","detail":"队尾听不见鸣笛","alarm":true}
+			if gap>=ALARM_RADIUS-2.: return {"mode":"stay","title":"等队尾跟上","alarm":true,"auto":auto,"night":true}
+			if i>=w.lure.AWAY.size() and at_lane_end(bot.position): return {"mode":"stay","title":"留在巷尾","alarm":sounding}
+			i=rejoin_leg(bot.position,[ROUTE[-1]]+w.lure.AWAY,i)
 		guide.recorded=recorded(s)
 		var title="沿路线行驶" if auto else "北巷" if night else "录制夜间路线"
 		return waypoint(guide,title,w.lure.AWAY,i)

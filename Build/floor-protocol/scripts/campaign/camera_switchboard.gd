@@ -385,7 +385,7 @@ func can_drive() -> bool:
 	var f=c.public.five_day
 	if f.event!="D4-04" or not f.done.has("clear") or f.done.has("signal"): return false
 	if f.done.has("distance") or (f.done.has("bot") and not f.done.has("outside")):
-		if preload("res://scripts/campaign/five_day_workflow.gd").relay_recovery(f).is_empty(): return false
+		if preload("res://scripts/campaign/five_day_workflow.gd").relay_recovery(f).is_empty() and not c.five_day.preparation.robot.lost_tail(f): return false
 	if not c.public.spiderbot.get("inputs",{}).is_empty(): return false
 	if is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0: return false
 	return c.five_day.preparation.robot.link_ready() and c.spiderbot.usable(c.game.multiplayer.get_unique_id())
