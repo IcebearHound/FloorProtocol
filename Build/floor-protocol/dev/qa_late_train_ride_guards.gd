@@ -62,7 +62,7 @@ func run():
 	check(Ride.valid({}),"legacy evacuation save remains accepted")
 	check(Ride.valid({"seats":{token:0,other:1},"ride_seconds":5,"card_return":{"token":token,"from":other,"returned":true}}),"returned card preserves original patient and donor")
 	check(not Ride.valid({"seats":{token:0,other:0}}),"duplicate seat rejected")
-	check(not Ride.valid({"seats":{token:8}}),"ninth seat rejected")
+	check(not Ride.valid({"seats":{token:Ride.PLACES}}),"out-of-carriage slot rejected")
 	check(not Ride.valid({"ride_seconds":4,"card_return":{"token":token,"from":"medic","returned":true}}),"premature card return rejected")
 	var distant="distant".sha256_text()
 	check(Ride.nearest_donor({token:0,distant:1,other:2},token,[token,distant,other],[{"point":Vector3.ZERO},{"point":Vector3(4,0,0)},{"point":Vector3(.8,0,0)}])==other,"actual closest seated passenger returns patient card regardless of manifest order")
@@ -104,6 +104,8 @@ func run():
 			check(absf(seat.point.x-(mesh.transform*mesh.get_aabb()).get_center().x)>.7,"elbow and card clear the divider: "+seat.source)
 		measured.append(seat)
 	check(measured.size()==8,"all eight actual native seats have usable horizontal cushions")
+	measured=Ride.places(measured)
+	check(measured.size()==32,"four long benches of six and four short benches of two")
 	for i in measured.size():
 		check(measured.all(func(seat):return seat==measured[i] or seat.point.distance_to(measured[i].point)>.65),"actual seat spacing clears passenger body: "+str(i))
 	var evacuation=Evacuation.new(); root.add_child(evacuation.train_frame)
@@ -144,7 +146,7 @@ func run():
 	check(aisle.move(Vector2(0.,-.65),Vector2(12.,0.)).x==10.,"open aisle reaches but never crosses the end wall")
 	s.ride_seconds=2.5; s.card_return.returned=false
 	for i in 7:
-		aisle.accept(evacuation,42,Vector2.RIGHT,0.,false)
+		aisle.accept(evacuation,42,Vector2(.35,0.),0.)
 		aisle.tick(evacuation,s,.08)
 	ride.visuals()
 	check(replacement.avatar.locomotion=="walk" and is_equal_approx(replacement.camera.position.y,1.64) and not paper.visible and not s.card_return.returned,"movement during the exchange stands up without prematurely advancing the story")
@@ -166,8 +168,8 @@ func run():
 	s.ride_seconds=9.
 	ride.visuals()
 	check(replacement.position.is_equal_approx(held+Vector3.RIGHT*(Ride.Departure.displacement(9.)-Ride.Departure.displacement(6.))),"stale input stops; the passenger travels only with the train")
-	check(ride.can_sit(replacement,s),"the assigned seat stays available")
-	aisle.accept(evacuation,43,Vector2.ZERO,0.,true)
+	check(ride.action(replacement,s)==0,"the vacated place is still in reach")
+	aisle.accept(evacuation,43,Vector2.ZERO,0.,0)
 	for i in 6: aisle.tick(evacuation,s,.08)
 	ride.visuals()
 	check(replacement.position==ride.point(0,9.) and replacement.avatar.locomotion=="seated" and not paper.visible,"sit back down without replaying the exchange")
@@ -184,6 +186,71 @@ func run():
 	check(not replacement.traversing and replacement.collision_mask==9 and replacement.camera.position.y==0,"arrival releases saved collision mask and original camera transform")
 	medical_card.place("care",frame,Vector3.ZERO); ride.visuals()
 	check(medical_card.record_label.visible and medical_card.paper.visible,"inactive train presentation cannot hide shared hospital/Day5 printed record face")
+	consultation(evacuation,center,replacement,original,token,other)
 	ride.restore(); original.queue_free(); replacement.queue_free(); evacuation.staff[0].free(); evacuation.train_frame.queue_free(); frame.queue_free()
 	print("LATE_TRAIN_RIDE_GUARDS ",checks," checks ",failures," failures")
 	quit(0 if failures==0 else 1)
+
+func consultation(e,center: Vector3,hurt,peer,token: String,other: String):
+	var ride=e.ride
+	var aisle=ride.aisle
+	aisle.benches.clear(); aisle.poles.clear()
+	center.y=ride.seats[0].point.y
+	aisle.center=center
+	var s=e.state()
+	s.arrived=false; s.ride_seconds=0.
+	hurt.position=center+Vector3(.16,-.03,.73)
+	peer.position=center+Vector3(-.23,-.03,.44)
+	hurt.yaw=.84; hurt.pitch=-.53
+	var before=hurt.position
+	ride.board(s)
+	ride.visuals()
+	check(s.walkers.size()==2 and hurt.position.is_equal_approx(before) and hurt.yaw==.84 and hurt.pitch==-.53 and hurt.avatar.locomotion=="idle","boarding preserves both walkers and the live view")
+	check(not ride.card.visible and s.card_return.from=="medic" and Ride.valid(JSON.parse_string(JSON.stringify(s))),"original paper stays away while the consultation is pending")
+	var doctor=e.staff[1]
+	var from=doctor.global_position
+	s.ride_seconds=Ride.Departure.CLOSE_SECONDS
+	for i in 160: Ride.Visit.tick(ride,s,.1)
+	ride.visuals()
+	var place=s.card_return.place
+	var facing=ride.point(place,s.ride_seconds)-doctor.global_position
+	facing.y=0.
+	check(doctor.global_position.distance_to(from)>3. and doctor.global_basis.z.dot(facing.normalized())>.99 and not ride.card.visible,"doctor walks in and turns to the selected cushion; waiting alone cannot return the card")
+	var invalid=JSON.parse_string(JSON.stringify(s))
+	invalid.card_return.place=-1
+	check(not Ride.valid(invalid),"invalid invitation cannot start a handoff")
+	# Both players request the same cushion in the same host tick. The
+	# first in the host roster wins; never auto-sit the other one.
+	var lip=aisle.start(ride.seats[place].point)
+	for who in [token,other]:
+		s.walkers[who].x=lip.x; s.walkers[who].z=lip.y
+	aisle.accept(e,peer.peer_id,Vector2.ZERO,0.,place)
+	aisle.accept(e,hurt.peer_id,Vector2.ZERO,0.,place)
+	for i in 6: aisle.tick(e,s,.08)
+	check(not s.walkers.has(other) and s.seats[other]==place and s.walkers.has(token) and ride.action(hurt,s)==aisle.NONE,"one owner only; a blocked key cannot choose a neighbouring place")
+	Ride.Visit.tick(ride,s,.1)
+	check(s.card_return.place!=place and s.card_return.has("visit") and not s.card_return.returned,"doctor offers a different vacant cushion, never the companion's seat")
+	aisle.accept(e,peer.peer_id,Vector2.ZERO,0.,aisle.STAND_UP)
+	aisle.tick(e,s,.08)
+	check(not aisle.vacant(s,place,token),"a rising passenger still occupies the cushion")
+	for i in 5: aisle.tick(e,s,.08)
+	for index in ride.seats.size():
+		lip=aisle.start(ride.seats[index].point)
+		s.walkers[token].x=lip.x; s.walkers[token].z=lip.y
+		check(ride.action(hurt,s)==index,"walk up to place "+str(index))
+		aisle.accept(e,hurt.peer_id,Vector2.ZERO,0.,index)
+		for i in 6: aisle.tick(e,s,.08)
+		check(ride.action(hurt,s)==aisle.STAND_UP and s.seats[token]==index and Ride.valid(s),"sit and preserve unique slots "+str(index))
+		aisle.accept(e,hurt.peer_id,Vector2.ZERO,0.,aisle.STAND_UP)
+		for i in 6: aisle.tick(e,s,.08)
+		check(s.walkers[token].rise==1. and not s.card_return.get("stowed",false),"stand without losing a pending visit "+str(index))
+	place=s.card_return.place
+	lip=aisle.start(ride.seats[place].point)
+	s.walkers[token].x=lip.x; s.walkers[token].z=lip.y
+	for i in 200: Ride.Visit.tick(ride,s,.1)
+	aisle.accept(e,hurt.peer_id,Vector2.ZERO,0.,place)
+	aisle.tick(e,s,.08); Ride.Visit.tick(ride,s,.08)
+	check(s.card_return.has("visit"),"no paper during the turn and descent")
+	for i in 5: aisle.tick(e,s,.08)
+	Ride.Visit.tick(ride,s,.08); ride.visuals()
+	check(not s.card_return.has("visit") and not s.card_return.returned and ride.card.visible and s.walkers.has(other),"only the seated patient starts the real exchange; their companion is still free to walk")

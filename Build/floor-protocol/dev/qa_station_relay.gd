@@ -92,7 +92,9 @@ func play_scene():
 		mark_player(c.ready_peers.keys()[0],car+Vector3(-.75,.04,0))
 		mark_player(1,car+Vector3(.42,.04,0))
 	if not await wait_for(func():return e.ride.active(c.public),"party boards automatically",155.): return
-	if not check(s().manifest.size()==2 and s().seats.size()==2 and same_call(),"actual pair assigned two seats, no extra seat"): return
+	if not check(s().manifest.size()==2 and s().walkers.size()==2 and same_call(),"both people remain on foot as the doors close"): return
+	if not check(await preload("res://dev/qa_night_trip.gd").visit_doctor(c,step),"only the injured passenger takes the indicated seat"): return
+	if not check(s().walkers.size()==1 and not s().walkers.has(s().card_return.token),"the companion remains free to walk"): return
 	var index=e.ride.slot(c.public,p.peer_id)
 	if not await wait_for(func():return s().ride_seconds>=6.,"card reaches patient",12.): return
 	var received=is_instance_valid(e.ride.receiver) and e.ride.receiver.is_visible_in_tree()

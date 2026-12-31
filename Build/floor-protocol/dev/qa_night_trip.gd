@@ -16,6 +16,79 @@ static func key(c,code: int):
 		var press=preload("res://dev/pointer_phone_input.gd").field_event(code,held)
 		c.game._input(press)
 
+static func visit_doctor(c,step: Callable,photo: Callable=Callable()) -> bool:
+	var e=c.five_day.evacuation
+	var ride=e.ride
+	var p=c.game.local_player
+	var token=e.identity(c.public,p.peer_id)
+	var seen=false
+	var asked=c.public.five_day.world.evacuation.card_return.visit.time>=ride.Visit.ASK
+	var pressed=false
+	var crossed=false
+	for tick in 1800:
+		var s=c.public.five_day.world.evacuation
+		var ret=s.card_return
+		if not ret.has("visit"):
+			Walk.keys(Vector2.ZERO)
+			return ret.token!=token or (ride.slot(c.public,p.peer_id)==ret.place and not s.walkers.has(token))
+		if ret.token!=token:
+			await step.call()
+			continue
+		if s.ride_seconds>e.Departure.CLOSE_SECONDS or ride.card.visible: break
+		var doctor=e.staff[1]
+		var target=ride.point(ret.place,s.ride_seconds)
+		var hint=ride.prompt(p,s)
+		var row=s.walkers.get(token,{})
+		if ret.visit.time<ride.Visit.FACE:
+			var delta=doctor.global_position-p.position
+			p.yaw=atan2(-delta.x,-delta.z)
+			if "林医生" in hint and "手指还能动吗" in hint: asked=true
+		elif not seen:
+			if not asked: break
+			var forward=target-doctor.global_position
+			forward.y=0.
+			if doctor.global_basis.z.normalized().dot(forward.normalized())<.98:
+				await step.call()
+				continue
+			seen=true
+			if photo.is_valid(): await photo.call("train-doctor")
+		elif row.is_empty():
+			if s.seats[token]!=ret.place: key(c,KEY_E)
+		elif row.rise>=1. and not row.down and not pressed:
+			# Come through the gap between the two centre posts, then
+			# follow the open lane. Use normal stride and the actual E key.
+			var at=Vector2(row.x,row.z)
+			var lip=ride.aisle.start(ride.seats[ret.place].point)
+			var goal=lip
+			if not crossed:
+				if at.y<-.39: crossed=true
+				elif absf(at.x)>.18: goal=Vector2(0.,.56)
+				else: goal=Vector2(0.,-.55)
+			var distance=at.distance_to(goal)
+			if crossed and distance<.24 and ride.action(p,s)==ret.place:
+				Walk.keys(Vector2.ZERO)
+				if "林医生" not in hint: break
+				key(c,KEY_E)
+				pressed=true
+			else:
+				var toward=at.direction_to(goal)
+				p.yaw=atan2(-toward.x,-toward.y)
+				Walk.keys(Vector2.UP*(.68 if distance<.6 else 1.))
+		await step.call()
+	Walk.keys(Vector2.ZERO)
+	return false
+
+# Arrival-only fixtures start past the consultation. Live boarding tests
+# above walk to the indicated place; these fixtures do not run its clock.
+static func after_consultation(s: Dictionary):
+	var ret=s.card_return
+	var prior=s.seats.find_key(ret.place)
+	if prior!=null: s.seats[prior]=s.seats[ret.token]
+	s.seats[ret.token]=ret.place
+	ret.erase("visit")
+	ret.returned=true
+	s.walkers.clear()
+
 static func pass_impostors(c,save_picture: Callable=Callable(),step: Callable=Callable(),saved: Dictionary={}) -> bool:
 	var e=c.five_day.evacuation
 	var seen=-1

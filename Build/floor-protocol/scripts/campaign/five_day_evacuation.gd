@@ -298,8 +298,9 @@ func input(event: InputEvent) -> bool:
 	if not active(c.public): return false
 	var code=FieldInput.pressed(event)
 	if code==KEY_NONE: return false
-	if code==KEY_E and ride.active(c.public) and ride.can_sit(c.game.local_player,c.public.five_day.world.evacuation):
-		ride.aisle.sit_request=.24
+	if code==KEY_E and ride.active(c.public) and c.public.five_day.world.evacuation.ride_seconds<Departure.DURATION:
+		var choice=ride.action(c.game.local_player,c.public.five_day.world.evacuation)
+		if choice!=ride.Aisle.NONE: ride.aisle.interact(choice)
 		return true
 	if transfer.input(code): return true
 	if c.aim()=="pipe" and code in [KEY_E,MOUSE_BUTTON_LEFT]:
@@ -327,6 +328,8 @@ func restore_passenger(id: int):
 	if token.is_empty(): return
 	if not s.manifest.has(token):
 		s.manifest[token]=true
+		if not s.has("walkers"): s.walkers={}
+		s.walkers[token]=ride.aisle.standing(ride.aisle.center+Vector3(0.,0.,.54),p.yaw)
 		# sync_state() follows immediately: a late rider needs their own
 		# unclaimed siding before that first snapshot, not on the next tick.
 		if s.has("junction"):
@@ -469,9 +472,9 @@ func guard(event: String,task: String,id: int) -> String:
 	if task=="answer" and Call.phase(f,c.model.data.total_time)!="reply": return "挂断来电，用登记号码回拨社区。"
 	if task in ["board","arrive"]:
 		if not Checks.boarding_cleared(f): return "交完伤情卡，到 07 号门等车。"
-		if ride.seats.size()<8: return "请等车内座位准备好。"
+		if ride.seats.size()!=ride.PLACES: return "请等车内座位准备好。"
 		if not all_aboard(): return "等全队和伤者进入车厢后再出发。"
-		if task=="board" and not route.boarding_ready(): return "把工具箱带进车厢，坐下后会自动收好。"
+		if task=="board" and not route.boarding_ready(): return "把工具箱带进车厢，关门后会自动收好。"
 		if task=="arrive" and (not s.boarded or float(s.ride_seconds)<35): return "列车还在转运途中。"
 	return ""
 func effect(event: String,task: String,id: int):
@@ -486,7 +489,7 @@ func effect(event: String,task: String,id: int):
 		"board":
 			s.boarded=true; s.departed=true
 			for peer in c.game.players: s.manifest[c.member_tokens.get(peer,"")]=true
-			ride.prepare(); route.stow()
+			ride.board(s); route.stow()
 		"arrive": s.arrived=true; journey.clear(); release_passengers()
 	if task in ["batch","route","answer","terminal","train"]:
 		var source={"batch":"five_evac_receiver","route":"five_evac_entrance","answer":"five_evac_phone","terminal":"five_evac_terminal","train":"five_evac_train"}[task]
@@ -539,7 +542,9 @@ func tick(delta: float):
 			return
 		if not all_aboard(): return
 		ride.aisle.tick(self,s,dt)
-		s.ride_seconds=minf(35,float(s.ride_seconds)+dt)
+		ride.Visit.tick(ride,s,dt)
+		var limit=Departure.CLOSE_SECONDS if s.card_return.has("visit") else Departure.DURATION
+		s.ride_seconds=minf(limit,float(s.ride_seconds)+dt)
 		Departure.announce(c.model,s)
 		if float(s.ride_seconds)>=5: s.card_return.returned=true
 		transit_pulse-=dt
@@ -573,7 +578,7 @@ func visuals(delta: float=0):
 	observation.visuals()
 	receiver.visuals()
 	var station=w.false_platform.architecture
-	# Once everybody is seated, lower the tread into the platform pocket
+	# Once everybody is aboard, lower the tread into the platform pocket
 	# during the last part of the closing bell. It must clear the train
 	# before any horizontal travel. The compact stop has a fixed slab.
 	var selecting=visible and journey.choosing(c.public.five_day)
@@ -638,7 +643,7 @@ func visuals(delta: float=0):
 		if body.collision_layer!=layers[body]: body.collision_layer=layers[body]
 	if visible and s.get("boarded",false) and not sound_boarded:
 		sound_boarded=true; c.game.sound.spatial("metro_chime",train_frame.to_global(entry),-17)
-	if visible and s.get("boarded",false) and float(s.get("ride_seconds",0))>=Departure.CLOSE_SECONDS and not sound_departed:
+	if visible and s.get("boarded",false) and float(s.get("ride_seconds",0))>Departure.CLOSE_SECONDS and not sound_departed:
 		sound_departed=true; c.game.sound.spatial("metro_depart",train_frame.to_global(entry),-20)
 	if visible:
 		signs.five_evac_inside.visible=not s.get("boarded",false) and door_open>.05

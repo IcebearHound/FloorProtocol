@@ -114,6 +114,7 @@ func place_at_gate(c):
 	ride.ride_seconds=e.Departure.DURATION
 	e.sound_boarded=true; e.sound_departed=true
 	for key in ["train","medical","board"]: e.effect("E-02",key,1)
+	preload("res://dev/qa_night_trip.gd").after_consultation(ride)
 	e.initialize()
 	var j=ride.junction
 	while Line.train(j)!=Line.SAFE: j.wave+=1

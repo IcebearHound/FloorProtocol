@@ -672,6 +672,7 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 			if not trip.get("waiting",[]).is_empty(): return "等已登车的同伴重连"
 			if not trip.get("junction",{}).get("film",{}).is_empty(): return "全员已过闸，等待接应"
 			if float(trip.get("ride_seconds",0))<preload("res://scripts/campaign/five_day_train_departure.gd").DURATION:
+				if trip.get("card_return",{}).has("visit"): return "请伤员坐到林医生面前的座位"
 				return "坐稳，收好伤情卡，等车停靠" if trip.get("card_return",{}).get("returned",false) else "坐稳，等伤情卡传回来"
 	if data.five_day.event=="D1-01":
 		var passage=repair_passage(data)

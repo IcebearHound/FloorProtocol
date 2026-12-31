@@ -9,8 +9,10 @@ const SILL=1.78
 const EXIT_HALF=.68-RADIUS # B10 boarding cut, less shoulder clearance
 const POST_CLEARANCE=.30
 const WALK=2.65
-const STAND=.38
-const RETURN=.94
+const STAND=.46
+const NONE=-2
+const STAND_UP=-1
+const REACH=.52
 var center:=Vector3.ZERO
 var floor_area:=Rect2()
 var stop_area:=Rect2()
@@ -21,9 +23,9 @@ var controls:={}
 var display:={}
 var last_axis:=Vector2.ZERO
 var sending:=0.
-var boarding:=true
-var held:=Vector2.ZERO
-var sit_request:=0.
+var request:=NONE
+var repeat_for:=0.
+var release_walk:=false
 
 func fit(e) -> void:
 	center=e.interior.get_center()
@@ -67,8 +69,66 @@ func fit(e) -> void:
 func start(seat: Vector3) -> Vector2:
 	return Vector2(seat.x-center.x,signf(seat.z-center.z)*.65)
 
-func near_seat(row: Dictionary,seat: Vector3) -> bool:
-	return not row.is_empty() and row.rise>=1. and not row.down and Vector2(row.x,row.z).distance_to(start(seat))<=RETURN
+func reset() -> void:
+	controls.clear()
+	display.clear()
+	last_axis=Vector2.ZERO
+	sending=0.
+	request=NONE
+	repeat_for=0.
+	release_walk=false
+
+func standing(feet_at: Vector3,yaw: float) -> Dictionary:
+	var at:=bound(Vector2(feet_at.x-center.x,feet_at.z-center.z))
+	at=clear_posts(clear_benches(at))
+	return {"x":at.x,"z":at.y,"rise":1.,"down":false,"pace":0.,"yaw":yaw}
+
+# An upright walker's last berth is only an anchor for old saves and
+# reconnects. Both ends of a sit/stand transition still occupy the seat.
+static func owner_of(s: Dictionary,index: int) -> String:
+	# JSON saves can carry integral seat indices as floats.
+	for token in s.seats:
+		if int(s.seats[token])==index: return token
+	return ""
+
+static func vacant(s: Dictionary,index: int,except: String) -> bool:
+	var owner:=owner_of(s,index)
+	if owner.is_empty() or owner==except: return true
+	var row: Dictionary=s.get("walkers",{}).get(owner,{})
+	return row.get("rise",0.)>=1. and not row.down
+
+func reachable(row: Dictionary,seat: Dictionary) -> bool:
+	if row.is_empty() or row.rise<1. or row.down: return false
+	var at:=Vector2(row.x,row.z)
+	var lip:=start(seat.point)
+	# A single step in front of this cushion, never across the aisle or
+	# through a divider from the next section of the bench.
+	if at.distance_to(lip)>REACH: return false
+	if seat.has("section") and absf(at.x+center.x-seat.section)>seat.half: return false
+	return true
+
+func action(s: Dictionary,token: String,seats: Array,yaw: float) -> int:
+	if not s.get("seats",{}).has(token) or not s.get("waiting",[]).is_empty() or s.ride_seconds>=Departure.DURATION: return NONE
+	var row: Dictionary=s.get("walkers",{}).get(token,{})
+	if row.is_empty(): return STAND_UP
+	if row.down or row.rise<1.: return NONE
+	var best:=INF
+	var choice:=NONE
+	var facing:=Vector2.UP.rotated(-yaw)
+	for i in seats.size():
+		var point: Vector3=seats[i].point
+		if not reachable(row,seats[i]): continue
+		var to_seat:=Vector2(point.x-center.x-row.x,point.z-center.z-row.z)
+		var score:=to_seat.length_squared()-.36*facing.dot(to_seat.normalized())
+		if score<best: best=score; choice=i
+	# Don't silently redirect a tap on an occupied cushion to its neighbour.
+	return choice if choice>=0 and vacant(s,choice,token) else NONE
+
+func interact(choice: int) -> void:
+	request=choice
+	repeat_for=.24
+	sending=0.
+	if choice>=0: release_walk=true
 
 func local_tick(e,dt: float) -> void:
 	var c=e.c
@@ -79,29 +139,25 @@ func local_tick(e,dt: float) -> void:
 	if s.ride_seconds>=Departure.DURATION or not p.rail_phase.is_empty(): return
 	var enabled: bool=c.game.pointer.gameplay() and not c.game.ui_block and not p.downed and not p.captured and not p.revive_target
 	var axis:=Pad.walk() if enabled else Vector2.ZERO
-	if boarding:
-		# Don't interpret the last step across the threshold as standing up.
-		held=axis if s.ride_seconds<.25 else Vector2.ZERO
-		boarding=false
-	if not held.is_zero_approx():
-		if s.ride_seconds>=.4 or axis.length()<.15 or axis.dot(held)<.5*held.length_squared(): held=Vector2.ZERO
-		else: axis=Vector2.ZERO
 	if axis.length()<.15: axis=Vector2.ZERO
-	# A return key tap must survive a lost movement packet. Stop repeating
-	# once the host starts the descent, or if we walk away from the seat.
+	if release_walk:
+		var row: Dictionary=s.get("walkers",{}).get(e.identity(c.public,p.peer_id),{})
+		if axis.is_zero_approx() or (repeat_for<=0. and row.get("rise",0.)>=1. and not row.down): release_walk=false
+		else: axis=Vector2.ZERO
+	# Repeat the exact intent (not a toggle) over the unreliable stride
+	# channel. A late sit packet cannot make a seated passenger stand up.
 	if not enabled or not s.get("waiting",[]).is_empty():
 		axis=Vector2.ZERO
-		sit_request=0.
-	if sit_request>0. and not e.ride.can_sit(p,s): sit_request=0.
-	var return_now:=sit_request>0.
-	sit_request=maxf(0.,sit_request-dt)
+		request=NONE
+	if repeat_for<=0. or (request!=NONE and request!=e.ride.action(p,s)): request=NONE
+	repeat_for=maxf(0.,repeat_for-dt)
 	if c.game.authority:
-		accept(e,p.peer_id,axis,p.yaw,return_now)
-		sit_request=0.
+		accept(e,p.peer_id,axis,p.yaw,request)
+		request=NONE
 		return
 	sending-=dt
-	if axis!=last_axis or (sending<=0. and (return_now or not axis.is_zero_approx())):
-		c._carriage_stride.rpc_id(1,c.session_clock_epoch,axis,p.yaw,return_now)
+	if axis!=last_axis or (sending<=0. and (request!=NONE or not axis.is_zero_approx())):
+		c._carriage_stride.rpc_id(1,c.session_clock_epoch,axis,p.yaw,request)
 		last_axis=axis
 		sending=.05
 	# Smooth the 10 Hz campaign snapshots in carriage space. Predict only
@@ -117,15 +173,17 @@ func local_tick(e,dt: float) -> void:
 	for token in display.keys():
 		if not s.get("walkers",{}).has(token): display.erase(token)
 
-func accept(e,id: int,axis: Vector2,yaw: float,back: bool) -> void:
+func accept(e,id: int,axis: Vector2,yaw: float,choice: int=NONE) -> void:
 	var c=e.c
 	if not axis.is_finite() or not is_finite(yaw) or not e.ride.active(c.model.data): return
 	var p=c.game.players.get(id)
 	var token: String=c.member_tokens.get(id,"")
 	var s: Dictionary=e.state()
 	if not is_instance_valid(p) or p.downed or p.captured or p.revive_target or not s.manifest.has(token) or s.ride_seconds>=Departure.DURATION: return
+	if not s.get("waiting",[]).is_empty() or choice<NONE or choice>=e.ride.seats.size(): return
 	var previous: Dictionary=controls.get(token,{})
-	controls[token]={"peer":id,"axis":axis.limit_length(1.).rotated(-yaw),"age":0.,"back":back or previous.get("back",false)}
+	if choice==NONE and previous.get("peer",-1)==id: choice=previous.request
+	controls[token]={"peer":id,"axis":axis.limit_length(1.).rotated(-yaw),"age":0.,"request":choice}
 
 func tick(e,s: Dictionary,dt: float) -> void:
 	for id in e.c.game.players:
@@ -136,28 +194,34 @@ func tick(e,s: Dictionary,dt: float) -> void:
 		var p=e.c.game.players[id]
 		var packet: Dictionary=controls.get(token,{})
 		var axis:=Vector2.ZERO
-		var back:=false
+		var choice:=NONE
 		if packet.get("peer",-1)==id and not p.downed and not p.captured and not p.revive_target:
 			packet.age+=dt
 			if packet.age<=.24:
 				axis=packet.axis
-				back=packet.back
-			packet.back=false
+				choice=packet.request
+			packet.request=NONE
 		var row: Dictionary=s.get("walkers",{}).get(token,{})
 		if row.is_empty():
-			if axis.length()<.15: continue
+			if axis.length()<.15 and choice!=STAND_UP: continue
 			if not s.has("walkers"): s.walkers={}
 			var from:=start(seat)
 			row={"x":from.x,"z":from.y,"rise":0.,"down":false,"pace":0.,"yaw":p.yaw}
 			s.walkers[token]=row
-			if token==s.card_return.token or (token==s.card_return.from and s.ride_seconds<Handoff.RELEASE):
+			if not s.card_return.has("visit") and (token==s.card_return.token or (token==s.card_return.from and s.ride_seconds<Handoff.RELEASE)):
 				s.card_return.stowed=true
-		if back and near_seat(row,seat): row.down=true
+		elif choice>=0 and reachable(row,e.ride.seats[choice]) and vacant(s,choice,token):
+			# Recheck and claim atomically on the host. Only a fully upright
+			# passenger can exchange an unused anchor without moving anyone.
+			var previous:=owner_of(s,choice)
+			if not previous.is_empty(): s.seats[previous]=index
+			s.seats[token]=choice
+			row.down=true
 		row.rise=move_toward(row.rise,0. if row.down else 1.,dt/STAND)
 		if row.rise<=0.:
 			s.walkers.erase(token)
 			continue
-		row.yaw=p.yaw
+		if not row.down: row.yaw=p.yaw
 		row.pace=0.
 		if row.rise<1.: continue
 		var before:=Vector2(row.x,row.z)
@@ -177,6 +241,11 @@ func at_stop(point: Vector2,opened: bool,delta:=Vector2.ZERO) -> Vector2:
 	const MIRROR=Vector2(-1.,1.)
 	var at: Vector2=(point-stop_origin)*MIRROR
 	at=constrain(at,stop_area,opened)
+	at=clear_posts(clear_benches(at))
+	if not delta.is_zero_approx(): at=stride(at,delta*MIRROR,stop_area,opened)
+	return stop_origin+at*MIRROR
+
+func clear_benches(at: Vector2) -> Vector2:
 	# Restored saves and interpolated network snapshots can already be
 	# inside a seat. Use the nearer free edge, never the back of the seat.
 	for box in benches:
@@ -185,9 +254,7 @@ func at_stop(point: Vector2,opened: bool,delta:=Vector2.ZERO) -> Vector2:
 		var end_x:=box.position.x-.001 if at.x<box.get_center().x else box.end.x+.001
 		if absf(at.x-end_x)<absf(at.y-lip): at.x=end_x
 		else: at.y=lip
-	at=clear_posts(at)
-	if not delta.is_zero_approx(): at=stride(at,delta*MIRROR,stop_area,opened)
-	return stop_origin+at*MIRROR
+	return at
 
 func constrain(at: Vector2,area: Rect2,opened: bool) -> Vector2:
 	var limit:=area.end

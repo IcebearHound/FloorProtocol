@@ -3439,7 +3439,10 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if game.local_player.traversing and not panel.visible:
 		var transfer=public.get("five_day",{}).get("world",{}).get("evacuation",{})
 		if public.stage=="home" and transfer.get("boarded",false) and not transfer.get("arrived",false):
-			prompt.text="[ E ] 坐回原位" if five_day.evacuation.ride.can_sit(game.local_player,transfer) else ""
+			prompt.text=five_day.evacuation.ride.prompt(game.local_player,transfer)
+			if transfer.get("ride_seconds",0.)<five_day.evacuation.Departure.DURATION:
+				if is_instance_valid(interaction_indicator): interaction_indicator.reset()
+				return
 		else: prompt.text="[ W ] 上行  [ S ] 下行"
 	if trace: trace.mark("prompt/rest")
 	update_interaction_indicator(key,receipt)
@@ -3915,10 +3918,10 @@ func _drone_command(epoch: int,motion: Vector3,pan: Vector2,boost: bool):
 	if active and ready_peers.has(id): aircraft.steer(id,epoch,motion,pan,boost)
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
-func _carriage_stride(epoch: int,axis: Vector2,yaw: float,sit: bool):
+func _carriage_stride(epoch: int,axis: Vector2,yaw: float,choice: int):
 	var id=multiplayer.get_remote_sender_id()
 	if not game.authority or not active or paused or failure or epoch!=session_clock_epoch or not ready_peers.has(id): return
-	if _five_day!=null: five_day.evacuation.ride.aisle.accept(five_day.evacuation,id,axis,yaw,sit)
+	if _five_day!=null: five_day.evacuation.ride.aisle.accept(five_day.evacuation,id,axis,yaw,choice)
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func _night_stride(epoch: int,serial: int,axis: Vector2,gaze: Vector2,sprint: bool):

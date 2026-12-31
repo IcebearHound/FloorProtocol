@@ -649,6 +649,7 @@ func freight():
 	print("PLUS_DEPARTURE ",s.boarded," secs=",s.ride_seconds," ground=",s.route.cargo.mode," aim=",c.aim()," note=",c.notice.text)
 	if not check(s.boarded and s.manifest.size()==1 and s.manifest.has(carrier) and s.route.cargo.mode=="packed" and e.route.case==item,"the real manifest stays at one and the real case travels"): return
 	if not check(not is_instance_valid(w.air.other.stage),"no parcel suit at medical handover"): return
+	if not check(await preload("res://dev/qa_night_trip.gd").visit_doctor(c,step),"the real patient sits down for the doctor"): return
 	# Seek between the scripted medical scene and the end of the
 	# in-aisle observation. Restore the actual moving seat, not a proxy.
 	s.ride_seconds=28.8

@@ -1991,9 +1991,11 @@ func train_ride_assertions(with_card: bool=false) -> bool:
 	var gear=e.keepsake
 	if not check(is_instance_valid(gear.umbrella) and gear.umbrella.get_parent()==e.train_frame and gear.umbrella.is_visible_in_tree(),"the red umbrella moves with the occupied train, not the decoy on the platform"): return false
 	if with_card and not check(not gear.lamp.emission_enabled and e.door_open==0.,"release lamp is out once both real leaves have closed"): return false
-	var ok=check(ride.seats.size()==8 and s.get("seats",{}).size()==s.manifest.size(),"actual original carriage assigns an existing cushion to each boarded identity")
+	var ok=check(ride.seats.size()==ride.PLACES and s.get("seats",{}).size()==s.manifest.size(),"all long and short cushions available to the manifest")
 	for id in game.players:
 		var passenger=game.players[id]; var index=ride.slot(c.public,int(id))
+		var token=e.identity(c.public,id)
+		if token!=s.card_return.token and s.get("walkers",{}).has(token): continue
 		var placed=index>=0 and index<ride.seats.size() and passenger.position.distance_to(ride.point(index,float(s.ride_seconds)))<.08
 		ok=check(placed and passenger.avatar.locomotion=="seated" and passenger.traversing,"actual boarded passenger remains seated on original moving cushion: "+str(id)) and ok
 	if with_card:
@@ -4001,10 +4003,14 @@ func dawn_evacuation_route():
 			for i in 1080:
 				if c.public.five_day.world.evacuation.boarded: break
 				await step()
-			if not check(c.public.five_day.world.evacuation.boarded,"actual carriage occupancy starts departure without confirmation"): return
+			if not check(c.public.five_day.world.evacuation.boarded,"actual carriage occupancy closes the doors without confirmation"): return
 			if not textbox_after_action("board"): return
-			if not await train_ride_assertions(): return
+			var boarding=c.public.five_day.world.evacuation
+			if not check(boarding.walkers.size()==boarding.manifest.size() and boarding.walkers.values().all(func(row): return row.rise==1. and not row.down),"doors close with every passenger on foot"): return
 			await capture_endpoint("train-boarded")
+		if c.public.five_day.world.evacuation.get("card_return",{}).has("visit"):
+			if not check(await preload("res://dev/qa_night_trip.gd").visit_doctor(c,step,capture_endpoint),"walk to the berth Dr Lin faces and press E to sit"): return
+			if not await train_ride_assertions(): return
 		var cabin_inspect=OS.get_environment("FLOOR_PROTOCOL_QA_CARRIAGE")=="1"
 		var cabin_phases=[2.5,12.,33.]
 		var card_captured=false

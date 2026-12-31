@@ -37,6 +37,7 @@ func setup_trip():
 	# Both seeds 0 and 1 lead to the ward and kiln. Use the actual
 	# manifest order, not an assumption about ENet player insertion.
 	s.junction.seed=s.manifest.keys().find(c.member_tokens[1])
+	Trip.after_consultation(s)
 	s.ride_seconds=34.25
 	e.initialize()
 	for id in game.players: e.restore_passenger(id)
