@@ -8,12 +8,27 @@ var lobby: Node3D
 var bench: MeshInstance3D
 var issue: MeshInstance3D
 var support_mm={}
+var support_y_m={}
 var exposure={}
+
+# get_faces() snaps the 1.07025003 m liner and 1.07034993 m bases
+# to the same 0.1 mm grid point. Read the submitted triangles on
+# both sides of the gap, preserving the original draw coordinates.
+func draw_triangles(part: MeshInstance3D) -> PackedVector3Array:
+	var faces=PackedVector3Array()
+	for surface in part.mesh.get_surface_count():
+		var arrays=part.mesh.surface_get_arrays(surface)
+		var vertices: PackedVector3Array=part.transform*arrays[Mesh.ARRAY_VERTEX]
+		var indices=arrays[Mesh.ARRAY_INDEX]
+		if indices==null: faces.append_array(vertices)
+		else:
+			for index in indices: faces.append(vertices[index])
+	return faces
 
 # Probe the actual facing triangles, including the pressed tray and
 # removable liner. Do not use collision height as the tabletop.
 func shelf_top(mesh: MeshInstance3D,x: float,z: float,start: float) -> float:
-	var faces: PackedVector3Array=mesh.transform*mesh.mesh.get_faces()
+	var faces=draw_triangles(mesh)
 	# Avoid the centre vertex of a pressed panel's triangle fan.
 	var ray=Vector3(x+.0013,start,z+.0007)
 	var height=-1.
@@ -27,14 +42,14 @@ func shelf_top(mesh: MeshInstance3D,x: float,z: float,start: float) -> float:
 
 func seat_gap(label: String,part: MeshInstance3D,below: MeshInstance3D,centre: Vector2,half: Vector2,y: float):
 	var edge=INF
-	var faces: PackedVector3Array=part.transform*part.mesh.get_faces()
-	for v in faces:
+	for v in draw_triangles(part):
 		if v.y<y or absf(v.x-centre.x)>half.x or absf(v.z-centre.y)>half.y: continue
 		edge=minf(edge,v.y)
 	if not check(is_finite(edge),"geometry "+label): return
 	var floor_y=shelf_top(below,centre.x,centre.y,edge+.003)
 	var mm=1000.*(edge-floor_y)
 	support_mm[label]=mm
+	support_y_m[label]={"bottom":edge,"surface":floor_y}
 	check(mm>=-.1 and mm<=.55,"seated "+label+" mm="+str(mm))
 
 func supports():
@@ -99,7 +114,7 @@ func drill():
 	c.model.data=saved
 	c.public=c.model.public_view(); c.update_stage(); c.civic_view.update(c)
 	check(issue.visible and not lobby.get_node("ClosedRx").visible,"issue returns with open hatch")
-	var report={"shots":shots,"support_mm":support_mm,"optics":exposure,"checks":floor_test.checks,"failed":floor_test.failed}
+	var report={"shots":shots,"support_mm":support_mm,"support_y_m":support_y_m,"optics":exposure,"checks":floor_test.checks,"failed":floor_test.failed}
 	FileAccess.open(dir.path_join("clinic-pharmacy.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"  "))
 	if floor_test.failed==0: print("CLINIC_PHARMACY_OK shots=",shots.size())
 	else: print("CLINIC_PHARMACY_FAILED ",floor_test.failed)
