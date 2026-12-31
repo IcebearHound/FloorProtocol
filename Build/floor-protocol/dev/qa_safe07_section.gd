@@ -492,27 +492,50 @@ func check_runoff(flow,id: int):
 	q.check(flow.skin.get_shader_parameter("front_m")<front,"first flood front travels uphill")
 	q.check(flow.skin.get_shader_parameter("advance_m")>before and flow.skin.get_shader_parameter("volume")>.99,"sample offset moves crests toward smaller, higher stations")
 
+func split_risers():
+	# A shared save can contain two trapped players and a bystander.
+	var prior={"imprints":{"water":{"leg":1,"high":0,"empty":2,"stage":1,"at":2.,"count":1,"stilled":4.}}}
+	var owners={"first":{"walk":1},"second":{"walk":1},"outside":{"walk":-1}}
+	Address.split_water(prior,owners)
+	owners.first.riser.stage=0
+	q.check(owners.second.riser.stage==1 and not owners.outside.has("riser") and not prior.imprints.has("water"),"old trapped players retain separate strokes; a bystander still owes a descent")
+	g.roster[975]={"name":"双梯验收","role":3,"skin":p.skin}
+	g._spawn_player(975)
+	var ally=g.players[975]
+	s.imprints={}
+	p.position=L.seated(L.corner(L.WELLS[Passage.MAIN],1.484,0.,4.91))
+	ally.position=L.seated(L.corner(L.WELLS[Passage.WEST],1.484,-L.RISE,4.91))
+	p.velocity=Vector3.FORWARD; ally.velocity=p.velocity
+	d.folds.tick(g)
+	q.check(Passage.lane(s,p)==Passage.MAIN and Passage.lane(s,ally)==Passage.WEST,"simultaneous A / W descents on different storeys")
+	Passage.leave(s,975)
+	q.check(Passage.water(s.imprints,975).is_empty() and Passage.lane(s,p)==Passage.MAIN,"a recycled peer ID has no first descent")
+	g.players.erase(975); g.roster.erase(975); ally.free()
+	s.imprints={}
+
 func continuations():
-	for id in [Passage.MAIN,Passage.WEST]:
+	split_risers()
+	for run in [Vector2i(Passage.MAIN,1),Vector2i(Passage.WEST,1),Vector2i(Passage.MAIN,2),Vector2i(Passage.WEST,2)]:
+		var id=run.x
 		var well=L.WELLS[id]
 		var at=L.seated(L.corner(well,1.484,0.,4.91))+Vector3.UP*.06
+		var shift=Vector3.UP*L.datum(run.y)
 		var way=Vector3.FORWARD
-		s.imprints={}; s.elapsed+=5.
-		var below=at+Vector3.DOWN*L.RISE
-		q.face_at(below,below+way+Vector3.UP*1.64)
-		p.grounded=true; p.velocity=way
+		s.imprints={"until":s.elapsed+30.}; s.elapsed+=5.
+		q.face_at(at+shift,at+shift+way+Vector3.UP*1.64)
+		p.grounded=true; p.velocity=-way
 		d.folds.tick(g)
-		q.check(not s.imprints.has("extra"),"B2 → B3 shares the stair footprint, not its interlock")
-		q.face_at(at,at+way+Vector3.UP*1.64)
-		p.velocity=-way; d.folds.tick(g)
-		q.check(not s.imprints.has("extra"),"ascent does not repeat a landing")
+		q.check(Passage.water(s.imprints,p.peer_id).is_empty(),"ascent does not spend the first descent")
 		var initial=p.position_revision
 		var look=p.yaw
 		p.velocity=way
 		d.folds.tick(g); d.spans.sync(g)
-		if not q.check(Passage.lane(s,p)==id and d.isolated(g),"enter on first descent "+L.LETTERS[id]): return
+		if not q.check(Passage.lane(s,p)==id and d.isolated(g),"first descent during another cue: %s from B%d"%[L.LETTERS[id],run.y]): return
+		var w=Passage.water(s.imprints,p.peer_id)
+		var revision=initial+int(run.y==2)
 		s.elapsed+=.52; d.folds.tick(g)
-		q.check(p.position==at and p.velocity==way and p.yaw==look and p.position_revision==initial and not s.imprints.has("seams"),"continuous stair entry, no correction")
+		q.check(w.upper==run.y and p.position.is_equal_approx(at) and p.velocity==way and is_equal_approx(p.yaw,look),"enter on the matching tread with the same gait")
+		q.check(p.position_revision==revision and s.imprints.has("seams")==(run.y==2),"only the stacked entrance changes datum")
 		for n in [1,4,31,-1,-14,0]:
 			var landing=L.corner(well,0.,-L.RISE*n,7.527)
 			q.face_at(landing,landing+way)
@@ -521,11 +544,10 @@ func continuations():
 			floor_in_section(landing,id)
 			if n==0: rail_turn(well,landing.y,"cycle "+L.LETTERS[id])
 			d.folds.tick(g)
-			q.check(p.position==landing and p.position_revision==initial and d.isolated(g),"additional landing in either direction "+str(n))
-		q.check(s.imprints.has("folded") and s.imprints.water.count==6,"one count per distinct landing")
+			q.check(p.position==landing and p.position_revision==revision and d.isolated(g),"additional landing in either direction "+str(n))
+		q.check(w.has("folded") and w.count==6,"one count per distinct landing")
 		q.face_at(at,at+way)
 		d.spans.sync(g)
-		var w=s.imprints.water
 		var invalid=3-w.high-w.empty
 		s.elapsed+=173.
 		p.velocity=Vector3.ZERO; d.folds.tick(g)
@@ -550,20 +572,29 @@ func continuations():
 		q.check(flow.skin.get_shader_parameter("bore_m")==.0 and flow.skin.get_shader_parameter("channel_m")>Course.RISE,"shutoff flattens the wave without draining the stair")
 		var disk=s.duplicate(true)
 		Resume.resume(disk)
-		q.check(disk.imprints.water.stilled==w.touch and not w.has("restored"),"the valve closing time survives resume")
-		q.check(disk.imprints.water.stage==1 and not disk.imprints.has("walks") and not disk.imprints.has("seams"),"physical valve, not operator, persists")
+		q.check(not disk.imprints.has("risers") and not disk.imprints.has("walks") and not disk.imprints.has("seams"),"never restore peer IDs from the world snapshot")
 		resume_walk(disk,id)
-		w=s.imprints.water
+		var stroke=w.touch
+		w=Passage.water(s.imprints,p.peer_id)
+		q.check(w.stage==1 and w.stilled==stroke and w.upper==run.y and not w.has("restored"),"private first stroke and return floor survive resume")
 		turn_cock(id,w.empty)
+		var original=p.position+shift
 		s.elapsed+=.69
 		d.folds.display(g,d)
 		q.check(flow.skin.get_shader_parameter("advance_m")<held and flow.skin.get_shader_parameter("volume")<.8,"restored stair drains downhill")
 		s.elapsed+=.81
 		d.spans.release(g); d.spans.sync(g)
-		q.check(w.has("restored") and not d.caught(s,p),"manual release on the two working branches")
-		s.elapsed+=5.; q.face_at(at,at+way)
-		p.velocity=way; d.folds.tick(g); s.elapsed+=.38; d.folds.tick(g)
-		q.check(p.position==at and Passage.lane(s,p)<0 and p.collision_mask==9,"clear in both directions only after release")
+		q.check(w.has("restored") and not d.caught(s,p) and p.position.is_equal_approx(original) and supported(original),"manual release on the original public landing")
+		var solved=JSON.parse_string(JSON.stringify(q.c.facility_story.player_record(p)))
+		q.check(preload("res://scripts/campaign/facility_record.gd").valid_riser(solved.riser,-1),"completed valve is readable after JSON storage")
+		Passage.leave(s,p.peer_id)
+		Passage.restore_water(s,p.peer_id,solved)
+		for stair in [Passage.MAIN,Passage.WEST]:
+			for floor_no in [1,2]:
+				var start=at+Vector3(L.WELLS[stair].x-well.x,L.datum(floor_no),0.)
+				s.elapsed+=5.; q.face_at(start,start+way)
+				p.velocity=way; d.folds.tick(g)
+				q.check(p.position==start and Passage.lane(s,p)<0 and p.collision_mask==9,"one solution clears both wells on both floors")
 		d.folds.display(g,d)
 		q.check(not flow.surveyed.visible and flow.skin.get_shader_parameter("volume")==.0 and bank.valves.all(func(v):return v.gauge.visible and not v.fish[0].visible),"water recedes and the empty glass refills")
 	for i in [2,3]:
@@ -627,7 +658,7 @@ func return_dossier():
 	var expected=L.public_pin(point) if L.private_floor(point) else Car.safe_landing(point)
 	if lane==Passage.RETURN: expected=Vector3(-19.519,0.,.518)
 	elif lane in [Passage.PRINT,Passage.STAFF]: expected=Vector3(-27.,-8.4,-17.5)
-	elif lane in [Passage.MAIN,Passage.WEST]: expected=L.corner(L.WELLS[lane],0.,-L.HALF,1.531)
+	elif lane in [Passage.MAIN,Passage.WEST]: expected=L.corner(L.WELLS[lane],0.,-L.HALF,1.531)+Passage.offset(Passage.water(s.imprints,p.peer_id))
 	var shift=s.duplicate(true)
 	shift.case_carrier=p.peer_id; shift.case_ground=false
 	g.state=shift

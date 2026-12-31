@@ -24,7 +24,8 @@ const VERSION = "0.24.0"
 # HY-07 uses a sorted physical door register, stacked flights and a three-stop F1.
 # The 07 relief contact, personal wristbands and B4 shears need matching peers.
 # Protocol 139: the residential pose includes whether the field of view is covered.
-const NETWORK_PROTOCOL = 139
+# Protocol 140: each visitor owns a stair interlock and return floor.
+const NETWORK_PROTOCOL = 140
 const Sliding=preload("res://scripts/sliding_door.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
@@ -724,6 +725,7 @@ func _peer_disconnected(id):
 		director.drop_case(players[id])
 		expedition.exit_hiding(players[id])
 		storage.park_shift(players[id])
+		Passage.leave(state,id)
 		players[id].queue_free()
 		players.erase(id)
 	connection_tokens.erase(id)

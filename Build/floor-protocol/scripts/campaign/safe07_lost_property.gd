@@ -7,17 +7,17 @@ const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const Lift=preload("res://scripts/campaign/safe07_freight.gd")
 const PITCH=.628
 
-static func case_stop(at: Vector3,lane: int=-1) -> Vector3:
+static func case_stop(at: Vector3,lane: int=-1,water: Dictionary={}) -> Vector3:
 	if lane==Passage.RETURN: return Vector3(-19.519,0.,.518)
 	if lane in [Passage.PRINT,Passage.STAFF]: return Vector3(-27.,L.datum(3),-17.5)
-	if lane in [Passage.MAIN,Passage.WEST]: return L.corner(L.WELLS[lane],.0,-L.HALF,1.531)
+	if lane in [Passage.MAIN,Passage.WEST]: return L.corner(L.WELLS[lane],.0,-L.HALF,1.531)+Passage.offset(water)
 	if L.private_floor(at): return L.public_pin(at)
 	return Lift.safe_landing(at)
 
-static func address(at: Vector3,lane: int=-1) -> String:
+static func address(at: Vector3,lane: int=-1,water: Dictionary={}) -> String:
 	if lane==Passage.RETURN: return "B1 交档厅，退号入口"
 	if lane in [Passage.PRINT,Passage.STAFF]: return "B3 机务通道，07-乙检修门前"
-	if lane in [Passage.MAIN,Passage.WEST]: return L.LETTERS[lane]+" 梯，手轮平台"
+	if lane in [Passage.MAIN,Passage.WEST]: return L.LETTERS[lane]+" 梯，"+("B2 和 B3 之间的平台" if water.get("upper",1)==2 else "手轮平台")
 	var point=Vector2(at.x,at.z)
 	if L.off_hook(at): return "B3 机务通道，电话交换室外"
 	if L.number(at)==1 and L.QUEUE.has_point(point): return "B1 交档厅，退号入口"
@@ -53,7 +53,11 @@ static func collect(s: Dictionary,record: Dictionary,region: Rect2,first: Vector
 		if row.region!="facility": continue
 		var at=point(row)
 		if row.has("walk"):
-			if int(row.walk)==lane: loose.append(row)
+			# A retry may move the same visitor to the other well. Never
+			# sweep up a partner's items just because both used A.
+			if row.has("riser"):
+				if lane in [Passage.MAIN,Passage.WEST] and row.riser==record.get("serial"): loose.append(row)
+			elif int(row.walk)==lane: loose.append(row)
 		elif absf(at.y-first.y)<.62 and region.has_point(Vector2(at.x,at.z)): loose.append(row)
 		elif absf(at.z-first.z)<2. and absf(at.y-first.y)<.72: taken.append(at)
 	record["returned"]=loose.size()
@@ -71,5 +75,6 @@ static func collect(s: Dictionary,record: Dictionary,region: Rect2,first: Vector
 		var pos=slots[i%slots.size()]
 		loose[i].at=[pos.x,pos.y,pos.z]
 		loose[i].erase("walk")
+		loose[i].erase("riser")
 	s.ground_serial=int(s.get("ground_serial",0))+1
 	return loose.size()

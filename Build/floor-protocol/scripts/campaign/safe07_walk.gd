@@ -9,7 +9,7 @@ const STAFF=3
 const PRINT=4
 const TAGS=["valve","valve","refund","sounding","negative"]
 const CLOSED=["restored","restored","released","restored","clear"]
-const BOOKS=["water","water","refund","sounding","negative"]
+const BOOKS=["risers","risers","refund","sounding","negative"]
 const BITS=31<<20
 const ACTORS=BITS<<5
 const VIEW=31<<14
@@ -35,8 +35,45 @@ static func enter(s: Dictionary,p,id: int):
 	if not book.has("walks"): book["walks"]={}
 	book.walks[p.peer_id]=id
 
-static func finished(s: Dictionary,id: int) -> bool:
-	return s.imprints[BOOKS[id]].has(CLOSED[id])
+# A / W share one first descent per visitor. Peer IDs are session-only:
+# the private member record carries the valve state through a reconnect.
+static func water(book: Dictionary,peer: int) -> Dictionary:
+	return book.get("risers",{}).get(peer,{})
+
+static func bind_water(book: Dictionary,peer: int,w: Dictionary):
+	if not book.has("risers"): book["risers"]={}
+	book.risers[peer]=w
+
+static func remember_water(s: Dictionary,peer: int,owner: Dictionary):
+	var w=water(s.get("imprints",{}),peer)
+	if not w.is_empty(): owner["riser"]=w.duplicate()
+
+static func restore_water(s: Dictionary,peer: int,owner: Dictionary):
+	if not owner.has("riser"): return
+	if not s.has("imprints"): s["imprints"]={}
+	var w=owner.riser.duplicate()
+	# Member rows pass through JSON, unlike the binary world snapshot.
+	for key in ["leg","upper","serial","high","empty","stage","count","tap","landing"]:
+		if w.has(key): w[key]=int(w[key])
+	bind_water(s.imprints,peer,w)
+
+static func leave(s: Dictionary,peer: int):
+	var book=s.get("imprints",{})
+	book.get("risers",{}).erase(peer)
+	book.get("seams",{}).erase(peer)
+	if book.get("walks",{}).get(peer,-1) in [MAIN,WEST]: book.walks.erase(peer)
+
+static func record(book: Dictionary,id: int,peer: int) -> Dictionary:
+	if id in [MAIN,WEST]:
+		var w=water(book,peer)
+		return w if w.get("leg",-1)==id else {}
+	return book.get(BOOKS[id],{})
+
+static func finished(s: Dictionary,id: int,peer: int) -> bool:
+	return record(s.imprints,id,peer).has(CLOSED[id])
+
+static func offset(w: Dictionary) -> Vector3:
+	return Vector3.UP*L.datum(int(w.get("upper",1)))
 
 static func mask(id: int) -> int:
 	return 1<<(20+id)

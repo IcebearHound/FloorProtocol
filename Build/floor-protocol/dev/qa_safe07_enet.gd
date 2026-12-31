@@ -19,7 +19,7 @@ class Transfer extends Probe:
 	const Line=preload("res://scripts/campaign/safe07_circuit.gd")
 	const Windows=preload("res://scripts/campaign/safe07_refund.gd")
 	const Contact=preload("res://scripts/campaign/safe07_contact.gd")
-	const GUEST_START=Vector3(40.484,0.,-20.68)
+	const GUEST_START=Vector3(40.484,-4.2,-20.68)
 	const EAST=Vector3(39.,-2.1,-26.46)
 	const PHONE="door_b3_25"
 	var port:int
@@ -162,6 +162,9 @@ class Transfer extends Probe:
 		# A guest gets a new state dictionary on every snapshot.
 		return game.state.get("imprints",{}).get(tag,{})
 
+	func water() -> Dictionary:
+		return Depth.Passage.water(game.state.get("imprints",{}),game.local_player.peer_id)
+
 	func reported(tag: String) -> bool:
 		var received=await wait_for(func():return acknowledgments.has(tag),41.)
 		var ok=received and acknowledgments[tag]
@@ -176,12 +179,15 @@ class Transfer extends Probe:
 		s.monsters=[]; s.rules=[]; s.night_phase="calm"; s.mimic_active=false
 		if not await wait_for(func():return not c.facility_story.landing.fault.quiet(s),25.):
 			check(false,"trip ends before examining the gauges"); return
-		stage(1,EAST+Vector3.LEFT*.51,.0)
+		stage(1,GUEST_START+Vector3.UP*4.2,.0)
 		stage(other,GUEST_START,.0)
 		descend.rpc_id(other)
 		if not await reported("reflected"): return
 		check(marks("notices").has("valve") and Depth.File.transcript(s,1).has("measure:print:valve"),"host can reread the guest's sheet without facing it")
-		check(depth.isolated(game) and marks("water").get("stage",-1)==0,"both peers held by the same unsolved riser")
+		check(water().is_empty() and not depth.isolated(game),"guest entry does not spend host's first descent")
+		if not await walk(EAST+Vector3.RIGHT*1.484) or not await walk(EAST+Vector3.LEFT*.51): return
+		var guest=Depth.Passage.water(s.imprints,other)
+		check(depth.isolated(game) and water().get("upper")==1 and guest.get("upper")==2,"same well, two different return floors")
 		var budget=s.remaining
 		var clock=s.elapsed
 		if not await operate(true): return
@@ -189,14 +195,20 @@ class Transfer extends Probe:
 		if not c.facility_story.checkpoint(): check(false,"rolling checkpoint at a half-open interlock"); return
 		var copy=bytes_to_var(Marshalls.base64_to_raw(c.model.data.facility_snapshot))
 		Depth.resume(copy)
-		check(copy.imprints.water.stage==1 and copy.imprints.water.has("stilled") and copy.imprints.get("notices",{}).has("valve") and not copy.imprints.has("walks") and not copy.imprints.has("seams"),"checkpoint restores valve position without replaying remote movement")
+		check(not copy.imprints.has("risers") and not copy.imprints.has("walks") and not copy.imprints.has("seams"),"the world does not restore transient peers")
 		for id in [1,other]:
 			var row=c.model.data.facility_players[c.member_tokens[id]]
 			check(row.get("walk",-1)==Depth.Passage.MAIN and row.get("section_revision")==copy.section_revision,"owner row records the correct stair "+str(id))
+			Depth.Passage.restore_water(copy,id+1,JSON.parse_string(JSON.stringify(row)))
+			var resumed=Depth.Passage.water(copy.imprints,id+1)
+			check(resumed.get("stage")==int(id==1) and resumed.has("stilled")== (id==1),"only the host's first stroke follows its owner to a new peer")
+		check(guest.stage==0 and guest.count>=2 and water().count==0,"turns and landings are not shared")
 		complete_stroke.rpc_id(other)
 		if not await reported("equalised"): return
-		check(marks("water").has("restored") and not depth.isolated(game),"guest frees both players on host")
-		check(await wait_for(func():return marks("walks").is_empty(),4.),"both players regain the public stair before leaving")
+		check(guest.has("restored") and water().stage==1 and depth.caught(s,game.local_player) and not depth.isolated(game),"guest returns without freeing host")
+		if not await operate(false): return
+		check(await wait_for(func():return marks("walks").is_empty(),4.),"both players regain the public stair after their own solutions")
+		check(absf(game.players[other].position.y+6.3)<.15 and absf(game.local_player.position.y+2.1)<.15,"each leaves at their original landing")
 		if not failures.is_empty(): return
 		await returns()
 		if failures.is_empty(): await exchange()
@@ -210,15 +222,16 @@ class Transfer extends Probe:
 		var initial=p.position_revision
 		look(0.)
 		Input.action_press("forward")
-		var crossed=await wait_for(func():return p.position.z< -25.2 and marks("water").has("leg"),8.)
+		var crossed=await wait_for(func():return p.position.z< -25.2 and water().has("leg"),8.)
 		Input.action_release("forward")
-		check(crossed and p.position_revision==initial and cos(p.yaw)>.87 and game.world.depth.caught(game.state,p),"guest descends without a camera turn or revision")
+		check(crossed and p.position_revision==initial+1 and cos(p.yaw)>.87 and game.world.depth.caught(game.state,p),"one B2 datum change without a camera turn")
+		initial=p.position_revision
 		if crossed:
 			var turn=Vector3.RIGHT*1.484
 			var bottom=Vector3(39.,-4.2,-20.52)
 			for at in [EAST+turn,EAST-turn,bottom-turn,bottom+turn,EAST+turn+Vector3.DOWN*4.2]:
 				check(await walk(at),"guest physically turns onto the next flight "+str(at))
-			check(p.position_revision==initial and game.world.depth.caught(game.state,p) and marks("water").get("count",0)>=2,"thirty-six descending steps, no correction or release")
+			check(p.position_revision==initial and game.world.depth.caught(game.state,p) and water().get("count",0)>=2,"thirty-six descending steps, no correction or release")
 			for at in [bottom+turn,bottom-turn,EAST-turn,EAST+Vector3.RIGHT*.51]:
 				check(await walk(at),"guest climbs to original handwheel "+str(at))
 			check(p.position_revision==initial,"reverse travel on the same stair chart")
@@ -231,7 +244,7 @@ class Transfer extends Probe:
 	func operate(rising: bool) -> bool:
 		var folds=game.world.depth.folds
 		var stage_before=0 if rising else 1
-		if not await wait_for(func():return marks("water").get("stage",-1)==stage_before and folds.flows[0].skin.get_shader_parameter("volume")>.9 and game.world.depth.spans.view==0):
+		if not await wait_for(func():return water().get("stage",-1)==stage_before and folds.flows[0].skin.get_shader_parameter("volume")>.9 and game.world.depth.spans.view==0):
 			check(false,"water covers the stair before the valve stroke"); return false
 		await get_tree().process_frame
 		var seen=[]
@@ -240,7 +253,7 @@ class Transfer extends Probe:
 			if chosen: seen.append(row.key)
 		if seen.size()!=1:
 			check(false,"one distinct column on each peer"); return false
-		return await pull(seen[0],func():return marks("water").get("stage",-1)==stage_before+1)
+		return await pull(seen[0],func():return water().get("stage",-1)==stage_before+1)
 
 	func pull(key: String,finished: Callable) -> bool:
 		var p=game.local_player
@@ -257,7 +270,9 @@ class Transfer extends Probe:
 
 	@rpc("authority","call_remote","reliable")
 	func complete_stroke():
-		var complete=await operate(false)
+		var complete=await operate(true)
+		if complete: complete=await operate(false)
+		if complete: complete=await wait_for(func():return marks("walks").get(game.local_player.peer_id,-1)<0 and absf(game.local_player.position.y+6.3)<.15,4.)
 		check(complete and not game.world.depth.caught(game.state,game.local_player),"guest sees all gauges refill and route released")
 		ack.rpc_id(1,"equalised",failures.is_empty())
 

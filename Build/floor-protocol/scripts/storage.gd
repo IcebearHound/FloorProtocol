@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const ITEMS=["battery","aid","lure","detector","tool","fuse"]
 const CAPACITY=24
 var game
@@ -143,7 +144,9 @@ func park_shift(p):
 		game.notify_player(1,"离线同伴的录音原带已转到你的背包。",4.)
 	var token=str(game.connection_tokens.get(p.peer_id,""))
 	if token.is_empty(): return
-	shift_bags[token.sha256_text()]={"inventory":p.inventory.snapshot(),"battery":p.battery}
+	var bag={"inventory":p.inventory.snapshot(),"battery":p.battery}
+	Passage.remember_water(game.state,p.peer_id,bag)
+	shift_bags[token.sha256_text()]=bag
 
 func resume_shift(p):
 	if shift_bags.is_empty() or p.peer_id==1 or not independent_shift(): return
@@ -156,6 +159,7 @@ func resume_shift(p):
 	p.inventory.restore(saved.inventory,game.state.elapsed)
 	if not p.inventory.available(p.inventory.equipped,p): p.inventory.equipped="none"
 	p.battery=saved.battery
+	Passage.restore_water(game.state,p.peer_id,saved)
 
 func give_shift_fuses(quantity: int) -> bool:
 	var host=game.players.get(1)

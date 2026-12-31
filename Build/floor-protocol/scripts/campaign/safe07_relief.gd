@@ -1,7 +1,6 @@
 extends RefCounted
-## A and W are connected to the same riser. Only the panel on the
-## offending landing is energised. The wet branch is chosen once per
-## shift, not on each return or when the current operator disconnects.
+## Shared fittings, personal readings. The host advances only the visitor's own valve.
+const Walk=preload("res://scripts/campaign/safe07_walk.gd")
 const L=preload("res://scripts/campaign/safe07_levels.gd")
 const Hands=preload("res://scripts/campaign/physical_items.gd")
 const HOLD=.66
@@ -16,16 +15,26 @@ const HOT=Color("ff5626")
 var banks=[]
 var indices={}
 
-static func open(b: Dictionary,seed_value: int,leg: int,clock: float):
-	var high=posmod(seed_value,3)
-	var low=posmod(high+1+(absi(floori(seed_value/3.))%2),3)
-	b["water"]={"leg":leg,"high":high,"empty":low,"at":clock,"count":0,"stage":0}
+static func open(b: Dictionary,peer: int,seed_value: int,leg: int,upper: int,clock: float) -> Dictionary:
+	var w=Walk.water(b,peer)
+	if w.is_empty():
+		var high=posmod(seed_value,3)
+		var low=posmod(high+1+(absi(floori(seed_value/3.))%2),3)
+		b["riser_serial"]=b.get("riser_serial",0)+1
+		w={"serial":b.riser_serial,"high":high,"empty":low,"at":clock,"count":0,"stage":0}
+		Walk.bind_water(b,peer,w)
+	# A refuge retry can lead back via the other well. Keep the strokes,
+	# but bind the return trip to the run the visitor actually took.
+	w["leg"]=leg
+	w["upper"]=upper
+	w["landing"]=1
+	return w
 
-static func engaged(b: Dictionary) -> bool:
-	return b.has("water") and not b.water.has("restored")
-
-static func inside(b: Dictionary,pos: Vector3) -> bool:
-	return engaged(b) and L.flight(pos).get("tag",-1)==b.water.leg and absf(pos.y+L.HALF)<1.06
+static func inside(s: Dictionary,p) -> bool:
+	var id=Walk.lane(s,p)
+	if id not in [Walk.MAIN,Walk.WEST]: return false
+	var w=Walk.water(s.imprints,p.peer_id)
+	return w.get("leg",-1)==id and not w.has("restored") and L.flight(p.position).get("tag",-1)==id and absf(p.position.y+L.HALF)<1.06
 
 func mount(map: Node3D,world):
 	var fill=Water.lens(Water.COLUMN)
@@ -84,10 +93,10 @@ func hold(game,p,key: String,delta: float) -> bool:
 	var s=game.state
 	var book=s.get("imprints",{})
 	var id=indices[key]
-	if not inside(book,p.position) or book.get("walks",{}).get(p.peer_id,-1)!=id.x or id.x!=book.water.leg or p.focus_blocked or p.station_latched or p.monitor or p.downed:
+	if not inside(s,p) or Walk.lane(s,p)!=id.x or p.focus_blocked or p.station_latched or p.monitor or p.downed:
 		p.hold_progress=.0
 		return true
-	var w=book.water
+	var w=Walk.water(book,p.peer_id)
 	if s.elapsed-w.get("touch",-INF)<.43 or not game._near(p,key,REACH) or not Hands.aimed(p,game.world.targets[key].area,REACH+.39):
 		p.hold_progress=.0
 		return true
@@ -103,12 +112,10 @@ func hold(game,p,key: String,delta: float) -> bool:
 	elif w.stage==1 and id.y==w.empty:
 		w.stage=2
 		w["restored"]=s.elapsed
-		for member in game.players.values():
-			if book.get("walks",{}).get(member.peer_id,-1)==id.x:
-				member.safe_until=maxf(member.safe_until,s.elapsed+5.)
-				game.notify_player(member.peer_id,"三根管子齐平了。水顺着台阶退下去了。",3.8)
-		book["until"]=maxf(book.get("until",.0),s.elapsed+3.4)
-		game.log_event("回水联锁","水准点回到 −08.40 米。交接单在这一段多记了 %d 级台阶。"%(12*w.count))
+		p.safe_until=maxf(p.safe_until,s.elapsed+5.)
+		game.notify_player(p.peer_id,"三根管子齐平了。水顺着台阶退下去了。",3.8)
+		var mark="−12.60" if w.upper==2 else "−08.40"
+		game.log_event("回水联锁","水准点回到 %s 米。交接单在这一段多记了 %d 级台阶。"%[mark,L.TREADS*w.count])
 	else:
 		w.stage=0
 		w.erase("stilled")
@@ -116,9 +123,8 @@ func hold(game,p,key: String,delta: float) -> bool:
 		game.notify_player(p.peer_id,"阀门弹回去了。看玻璃管和上面的检修图。",3.4)
 	return true
 
-func display(game):
+func display(game,viewer,w: Dictionary):
 	var s=game.state
-	var w=s.get("imprints",{}).get("water",{})
 	var t=float(s.elapsed)
 	for i in banks.size():
 		var bank=banks[i]
@@ -151,9 +157,8 @@ func display(game):
 			if in_use and k==w.get("tap",-1):
 				travel=(smoothstep(.0,.317,thump)-smoothstep(.374,.696,thump))*2.69
 			if shut: travel=3.65*smoothstep(0.,.45,thump)
-			for member in game.players.values():
-				if active and member.hold_key==branch.key:
-					travel=maxf(travel,smoothstep(.0,HOLD,member.hold_progress)*2.689)
+			if active and viewer.hold_key==branch.key:
+				travel=maxf(travel,smoothstep(.0,HOLD,viewer.hold_progress)*2.689)
 			branch.wheel.rotation.z=-travel
 			for j in 3:
 				var glint=branch.fish[j]

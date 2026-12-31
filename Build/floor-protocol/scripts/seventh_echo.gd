@@ -303,7 +303,7 @@ func advance(g,selection: Dictionary,delta: float):
 	selection.level=spec[1]
 	if spec[0] in Section.THEMES:
 		selection["hy07"]=true
-		selection.level+=Section.adjustment(g.state,cue,g.local_player.position,Section.Walk.lane(g.state,g.local_player))
+		selection.level+=Section.adjustment(g.state,cue,g.local_player.position,Section.Walk.lane(g.state,g.local_player),g.local_player.peer_id)
 	if fresh and cue!=previous and cooldown<=0. and spec[2]!="" and not g.ui_block:
 		selection.cut=spec[2]
 		cooldown=7.

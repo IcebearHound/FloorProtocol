@@ -40,10 +40,10 @@ func tick(game):
 	records.tick(game)
 	contact.tick(game)
 	exchange.circuit.tick(game)
-	if s.imprints.get("water",{}).has("restored") and not s.imprints.water.has("returned"):
-		var id=s.imprints.water.leg
-		var stop=Returns.case_stop(Vector3.ZERO,id)+Vector3.UP*.025
-		Returns.collect(s,s.imprints.water,Rect2(),stop,1,id)
+	for w in s.imprints.get("risers",{}).values():
+		if w.has("restored") and not w.has("returned"):
+			var stop=Returns.case_stop(Vector3.ZERO,w.leg,w)+Vector3.UP*.025
+			Returns.collect(s,w,Rect2(),stop,1,w.leg)
 	if s.imprints.get("negative",{}).has("clear") and not s.imprints.negative.has("returned"):
 		Returns.collect(s,s.imprints.negative,Rect2(),Passage.INLET+Vector3(1.16,.025,2.976),4,Passage.PRINT)
 	spans.release(game)
@@ -55,8 +55,8 @@ func tick(game):
 func enclosure(s: Dictionary,p) -> String:
 	var b=s.get("imprints",{})
 	var id=Passage.lane(s,p)
-	if id>=0 and b.has(Passage.BOOKS[id]):
-		if not Passage.finished(s,id) or not Passage.common(id,p.position): return Passage.TAGS[id]
+	if id>=0 and not Passage.record(b,id,p.peer_id).is_empty():
+		if not Passage.finished(s,id,p.peer_id) or not Passage.common(id,p.position): return Passage.TAGS[id]
 		return ""
 	if exchange.circuit.inside(b,p.position): return "ring"
 	return ""
@@ -69,7 +69,7 @@ func reading(s: Dictionary,p) -> Array:
 	var tag=enclosure(s,p)
 	var id=Passage.lane(s,p)
 	if id>=0 and not tag.is_empty():
-		var guide=Passage.guide(id,p.position,Passage.finished(s,id))
+		var guide=Passage.guide(id,p.position,Passage.finished(s,id,p.peer_id))
 		if not guide.is_empty(): return guide
 	var row=[]
 	match tag:
@@ -77,7 +77,9 @@ func reading(s: Dictionary,p) -> Array:
 		"negative": row=contact.reading(marks)
 		"sounding": row=sounding.reading(marks,p)
 		"refund": row=refund.reading(marks)
-		"valve": row=["中间平台  /  "+Levels.LETTERS[marks.water.leg],"回水联锁  ·  水位未齐" if marks.water.stage==0 else "回水联锁  ·  倒灌已止"]
+		"valve":
+			var w=Passage.water(marks,p.peer_id)
+			row=["中间平台  /  "+Levels.LETTERS[id],"回水联锁  ·  水位未齐" if w.stage==0 else "回水联锁  ·  倒灌已止"]
 		_: return []
 	if marks.get("notices",{}).has(tag): row.append(true)
 	return row
@@ -109,11 +111,11 @@ static func resume(s: Dictionary):
 	# Never replay motion or connect a new occupant to an old peer ID.
 	s.erase("shafts")
 	var marks=s.get("imprints",{})
-	if marks.has("extra") and not marks.has("water") and not marks.has("examined"): marks.erase("extra")
+	marks.erase("risers") # Rebound from the private member rows, never by old peer ID.
 	marks.erase("seams")
 	marks.erase("walks")
 	if marks.has("refund"): marks.refund.erase("reels")
-	if marks.has("water"): marks.water.erase("landings")
+	if marks.has("water"): marks.water.erase("landings") # Pre-personal saves.
 	if marks.has("negative"): marks.negative.erase("aisle")
 	if marks.has("sounding"): marks.sounding["readers"]={}
 	marks.erase("crossing"); marks.erase("revision")

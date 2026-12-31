@@ -158,6 +158,7 @@ func player_record(p) -> Dictionary:
 	# Registration is durable for this transfer; a half-read carriage is not.
 	if game.subway.active() and game.subway.Pulse.signed_in(game.state.metro,p):
 		record["platform_signed"]=true
+	Passage.remember_water(game.state,p.peer_id,record)
 	var lane=Passage.lane(game.state,p)
 	if lane>=0: record["walk"]=lane
 	if lane==Passage.STAFF:
@@ -374,11 +375,13 @@ func remap_peers(saved: Dictionary,explicit_mapping: Dictionary={}):
 				if chapter.member_tokens[id]==old[old_id] and game.players.has(id): mapping[int(old_id)]=id
 	var carrier=int(saved.get("case_carrier",0))
 	var lane=-1
+	var water={}
 	if carrier!=0 and not mapping.has(carrier):
 		saved.case_ground=true
 		var token=old.get(str(carrier),"")
 		var carrier_record=chapter.model.data.get("facility_players",{}).get(token,{})
 		lane=int(carrier_record.get("walk",-1))
+		water=carrier_record.get("riser",{})
 		var xyz=carrier_record.get("position",[])
 		if xyz.size()==3:
 			saved.case_pos=Vector3(xyz[0],xyz[1],xyz[2])
@@ -387,7 +390,7 @@ func remap_peers(saved: Dictionary,explicit_mapping: Dictionary={}):
 	# Remapping may have just turned a missing carrier into a ground
 	# dossier. Resolve its stop after, not before, restoring that position.
 	if saved.get("case_ground",false) and saved.get("case_pos") is Vector3 and saved.get("metro",{}).get("stage","floor")=="floor":
-		saved.case_pos=preload("res://scripts/campaign/safe07_lost_property.gd").case_stop(saved.case_pos,lane)
+		saved.case_pos=preload("res://scripts/campaign/safe07_lost_property.gd").case_stop(saved.case_pos,lane,water)
 		saved.case_pos=Address.outside_locker(game,saved.case_pos)
 	for key in ["case_carrier","case_last_owner","mimic_target","mimic_execution_target","noise_owner"]:
 		if saved.has(key): saved[key]=mapping.get(int(saved[key]),0)
@@ -462,6 +465,7 @@ func restore() -> bool:
 	# A single peer rejoining a running shift must not reset anyone's grip.
 	saved["grip"]={}
 	preload("res://scripts/campaign/safe07_vertical.gd").resume(saved)
+	Address.split_water(saved,chapter.model.data.get("facility_players",{}))
 	remap_peers(saved)
 	game.state=saved
 	project_bands()

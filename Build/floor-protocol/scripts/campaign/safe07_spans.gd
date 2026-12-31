@@ -2,6 +2,7 @@ extends RefCounted
 ## A bounded union of occupied neighbourhoods. Only remote, unoccupied
 ## pieces move. The client builds its own sightline; the host also keeps
 ## collision ahead of every accepted movement sample.
+const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const W=preload("res://scripts/campaign/safe07_walk.gd")
 const Span=preload("res://scripts/campaign/safe07_extension.gd")
 const Display=preload("res://scripts/campaign/section_display.gd")
@@ -119,20 +120,23 @@ func release(game):
 	for peer in walks.keys():
 		var id=walks[peer]
 		var p=game.players.get(peer)
-		if not p or p.captured or p.dev_flying or p.dev_noclip or not book.has(W.BOOKS[id]):
+		var row=W.record(book,id,peer)
+		if not p or p.captured or p.dev_flying or p.dev_noclip or row.is_empty():
 			walks.erase(peer)
-			for table in ["landings","reels","aisle","readers"]:
-				book.get(W.BOOKS[id],{}).get(table,{}).erase(peer)
+			for table in ["reels","aisle","readers"]:
+				row.get(table,{}).erase(peer)
 			continue
 		p.safe_until=maxf(p.safe_until,s.elapsed+2.4)
-		if not W.finished(s,id) or not W.common(id,p.position): continue
+		if not row.has(W.CLOSED[id]) or not W.common(id,p.position): continue
 		if not p.local and not W.common(id,p.last_safe): continue
 		if id==W.RETURN and s.elapsed-book.refund.released<Span.Refund.CUT: continue
 		if id==W.STAFF and s.elapsed-book.sounding.restored<Span.Staff.CUT: continue
 		# Settle the return light on the original machine. A walker can
 		# leave immediately; don't hold movement for an animation.
-		var age=s.elapsed-book[W.BOOKS[id]][W.CLOSED[id]]
+		var age=s.elapsed-row[W.CLOSED[id]]
 		if age<1.32 and p.velocity.length_squared()<.12: continue
+		if id in [W.MAIN,W.WEST] and W.offset(row)!=Vector3.ZERO:
+			Seam.relocate(game,p,p.position+W.offset(row))
 		walks.erase(peer)
 	if walks.is_empty(): book.erase("walks")
 
@@ -293,10 +297,11 @@ func display(game):
 			mist.background_energy_multiplier=supply.air.background_energy_multiplier
 			mist.fog_light_energy=lerpf(.11,.47,span_feed)
 	var s=game.state
-	var row=s.get("imprints",{}).get(W.BOOKS[view],{})
 	var now=s.elapsed
 	var person=W.viewer(game)
-	if not row.has("at") or not is_instance_valid(person): return
+	if not is_instance_valid(person): return
+	var row=W.record(s.get("imprints",{}),view,person.peer_id)
+	if not row.has("at"): return
 	var t=now-row.at
 	var age=now-row.get(W.CLOSED[view],INF)
 	var at=person.position

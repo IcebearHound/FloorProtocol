@@ -764,16 +764,15 @@ func exhibit(key: String,lane: int):
 		book.ring={"at":t-8.,"lines":sample,"sent":sample,"turns":1,"strike":t-1.5,"reply":t-1.5}
 		if key=="phone_voucher": book.ring.closed=t-1.75
 	if lane in [Passage.MAIN,Passage.WEST]:
-		book.flight=lane
 		var age={"west_break":.46,"west_surge":.97,"a_bend":5.32}.get(key,7.)
-		Manifold.open(book,4,lane,t-age)
+		var w=Manifold.open(book,p.peer_id,4,lane,1,t-age)
 		if key in ["west_held","west_drain"]:
-			book.water.stage=1
-			book.water.touch=t-2.
-			book.water.stilled=book.water.touch
+			w.stage=1
+			w.touch=t-2.
+			w.stilled=w.touch
 		if key=="west_drain":
-			book.water.stage=2
-			book.water.restored=t-.693
+			w.stage=2
+			w.restored=t-.693
 	if lane>=0: Passage.enter(s,p,lane)
 
 func sightlines():

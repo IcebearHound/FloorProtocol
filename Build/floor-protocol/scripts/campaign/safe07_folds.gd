@@ -30,29 +30,33 @@ func fit(map: Node3D,world):
 static func leg(at: Vector3) -> int:
 	return L.flight(at).get("tag",-1)
 
-static func entry(p,id: int) -> bool:
-	# Cross a whole tread, not a floor-number boundary; a person on
-	# the second descent below us shares X and Z but not our water.
-	var uv=L.local(L.WELLS[id],p.position)
-	if uv.x<.2 or uv.y<L.MID or uv.y>L.EDGE-.84: return false
+static func entry(p,id: int) -> int:
+	# Resolve the top of the actual run, not the nearest floor. The two
+	# stacked switchbacks have identical X/Z. Ignore ascents and landings.
+	var well=L.WELLS[id]
+	var uv=L.local(well,p.position)
+	if absf(uv.x)<.2 or uv.y<=L.MID or uv.y>=L.EDGE: return 0
+	var down=-p.velocity.z*well.sign if uv.x>0. else p.velocity.z*well.sign
+	if down<=.025 or (uv.x>0. and uv.y>L.EDGE-.84): return 0
 	var y=p.position.y+L.drop(uv)
-	return y>-.43 and y<1.37 and p.velocity.z<-.025
+	var upper=1+roundi(-y/L.RISE)
+	if upper<well.first or upper>=well.last: return 0
+	var height=y-L.datum(upper)
+	return upper if height>-.43 and height<1.37 else 0
 
-func landing(game,p,b: Dictionary,id: int):
+func landing(game,p,w: Dictionary,id: int):
 	var at=p.position
-	var w=b.water
 	var uv=L.local(L.WELLS[id],at)
 	if uv.y>L.MID+.025 and uv.y<L.EDGE-.025: return
 	var index=roundi(Walk.phase(id,at))
 	if absf(at.y+index*L.HALF)>.28: return
-	if not w.has("landings"): w["landings"]={}
-	if w.landings.get(p.peer_id,1)==index: return
-	w.landings[p.peer_id]=index
+	if w.get("landing",1)==index: return
+	w["landing"]=index
 	w.count+=1
 	var now=game.state.elapsed
 	w["crossed"]=now
-	if not b.has("folded"):
-		b["folded"]=now
+	if not w.has("folded"):
+		w["folded"]=now
 		game.log_event("水准复测",L.LETTERS[id]+" 梯  /  上行 −08.40，下行 −08.40。两块牌子写着同一个数。")
 		game.notify_player(p.peer_id,"又是这扇门。回头看，水正沿着台阶往上爬。",3.7)
 	elif w.count==3:
@@ -64,18 +68,25 @@ func tick(game):
 	Seam.clear(b,game)
 	for p in game.players.values():
 		if not Seam.member(game,p): continue
-		var id=Walk.lane(s,p)
-		if id<0: id=leg(p.position)
-		if id!=0 and id!=1: continue
-		if not b.has("water") and not b.has("extra") and (not p.focus_blocked or p.monitor):
-			if entry(p,id) and s.elapsed>=b.get("until",.0) and Cues.calm(s,p):
-				b["flight"]=id
-				Water.open(b,s.seed,id,s.elapsed)
-				Cues.enter(s,p,"extra",4.29)
-		if Water.engaged(b) and id==b.water.leg and (Walk.lane(s,p)==id or Walk.common(id,p.position)):
+		var lane=Walk.lane(s,p)
+		var id=lane if lane>=0 else leg(p.position)
+		if id not in [Walk.MAIN,Walk.WEST]: continue
+		var w=Walk.water(b,p.peer_id)
+		if w.has("restored"): continue
+		if lane<0:
+			var upper=entry(p,id)
+			if not upper: continue
+			# This is a crossing, not an ambient cue. Another visitor's
+			# cooldown or a pursuit must never let the first descent slip by.
+			w=Water.open(b,p.peer_id,s.seed,id,upper,s.elapsed)
 			Walk.enter(s,p,id)
-			p.safe_until=maxf(p.safe_until,s.elapsed+2.13)
-			landing(game,p,b,id)
+			# Both runs use the same continuous section and real handwheels.
+			# Shift only the vertical datum, preserving look, gait and speed.
+			if upper!=1: Seam.relocate(game,p,p.position-Walk.offset(w))
+			p.safe_until=maxf(p.safe_until,s.elapsed+4.29)
+		if w.get("leg",-1)!=id: continue
+		p.safe_until=maxf(p.safe_until,s.elapsed+2.13)
+		landing(game,p,w,id)
 	if s.get("elevator_called",false) or s.elapsed<b.get("until",.0): return
 	for p in game.players.values():
 		if not Cues.awake(s,p): continue
@@ -100,23 +111,24 @@ func tick(game):
 func display(game,_depth):
 	var b=game.state.get("imprints",{})
 	var now=game.state.elapsed
-	manifold.display(game)
-	for flow in flows: flow.display(now,b.get("water",{}))
-	if b.has("extra") and b.get("flight",-1) in [0,1]:
+	var p=Walk.viewer(game)
+	var state=Walk.water(b,p.peer_id) if is_instance_valid(p) else {}
+	if not state.is_empty() and not state.has("restored") and Walk.lane(game.state,p)!=state.leg: state={}
+	manifold.display(game,p,state)
+	for flow in flows: flow.display(now,state)
+	if not state.is_empty():
 		var sound=game.world.imprint
-		var id=b.flight
+		var id=state.leg
 		var at=manifold.banks[id].sheet.global_position+Vector3.UP*1.1
 		var foot=L.corner(L.WELLS[id],-1.484,-L.RISE+L.HALF/6.+Flow.CHANNEL_DEPTH,L.EDGE-L.RUN/6.)
-		sound.play(game,b.extra+.34,"lung_wash",foot,-8.)
-		sound.play(game,b.extra,"case_clasp",at,-7.)
-		sound.play(game,b.extra+.427,"step_wet",at-Vector3.UP,-6.)
-		sound.play(game,b.extra+1.217,"desk_knock",at,-9.)
-		var state=b.get("water",{})
+		sound.play(game,state.at+.34,"lung_wash",foot,-8.)
+		sound.play(game,state.at,"case_clasp",at,-7.)
+		sound.play(game,state.at+.427,"step_wet",at-Vector3.UP,-6.)
+		sound.play(game,state.at+1.217,"desk_knock",at,-9.)
 		# Each barred door gives back the last footfall, followed by a
 		# single answering knock on the side of the original platform.
-		var p=Walk.viewer(game)
-		if is_instance_valid(p) and Walk.lane(game.state,p)==id and state.has("crossed"):
-			var landing_no=state.get("landings",{}).get(p.peer_id,1)
+		if Walk.lane(game.state,p)==id and state.has("crossed"):
+			var landing_no=state.get("landing",1)
 			var behind=L.corner(L.WELLS[id],-.22,-landing_no*L.HALF+1.32,8.872 if landing_no%2==0 else .103)
 			sound.play(game,state.crossed+.34,"step_wet",behind,-8.)
 			sound.play(game,state.crossed+.89,"door_knock",behind+(Vector3.UP if landing_no>1 else Vector3.DOWN),-6.)

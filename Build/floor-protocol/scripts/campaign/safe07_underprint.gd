@@ -173,7 +173,7 @@ static func tick(game):
 	game.log_event("西干管 07-乙","第二声从墙的这一面传来。检修终点后面还有两跑楼梯。")
 
 # Phone archive; never publish the name of the hidden floor before entry.
-static func transcript(s: Dictionary,day: int) -> Dictionary:
+static func transcript(s: Dictionary,day: int,peer: int=1) -> Dictionary:
 	var out={}
 	var file=s.get("section_file",{})
 	var marks=s.get("imprints",{})
@@ -200,9 +200,9 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 			var message="23:17　07-乙 呼叫 05 总机。\n来电标高：−18.90 米。\n第五席没了，01 窗的纸上还留着它的号码。"
 			if marks.get("refund",{}).has("claimed"): message+="\n04 窗的存根，签收也是这一分钟。"
 			out["measure:patchlog"]={"source":"夜班转接单 · 23:17","text":message,"day":day,"cutting":"patchlog"}
-	if marks.has("folded"):
+	var loop=preload("res://scripts/campaign/safe07_walk.gd").water(marks,peer)
+	if loop.has("folded"):
 		out["measure:step"]={"source":"平台复测","text":"两跑，每跑十二级。\n中间平台抄了两次表，都是 −08.40 米。\n又走了一层。两块表还是 −08.40 米。\n脚下的水正顺着台阶往上流。","day":day}
-	var loop=marks.get("water",{})
 	if not loop.is_empty():
 		var note="我往下走，水却从鞋尖往鞋跟爬。\n手轮上方钉着一张检修图。"
 		if loop.stage==1: note="关掉倒灌那路，水停在台阶边。\n另两只表的刻度还是对不上。"

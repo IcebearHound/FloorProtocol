@@ -136,7 +136,7 @@ func delivered(entry: Dictionary):
 func facts() -> Dictionary:
 	var result=c.public.get("evidence",{}).duplicate(true)
 	if not c.active:
-		result.merge(preload("res://scripts/campaign/safe07_underprint.gd").transcript(c.game.state,int(c.public.get("day",1))))
+		result.merge(preload("res://scripts/campaign/safe07_underprint.gd").transcript(c.game.state,int(c.public.get("day",1)),multiplayer.get_unique_id()))
 		var sheet=preload("res://scripts/campaign/backline_sheet.gd")
 		if sheet.route(c.game.state): result["measure:pulse"]=sheet.report(c.game.state,int(c.public.get("day",1)))
 		for key in c.game.state.get("rules",[]): result["rule:"+str(key)]={"source":c.game.RULES[key][0],"text":c.game.RULES[key][1],"day":c.public.get("day",1)}

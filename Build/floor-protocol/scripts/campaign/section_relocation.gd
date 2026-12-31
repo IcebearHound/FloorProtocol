@@ -46,8 +46,23 @@ static func in_loop(id: int) -> Vector3:
 		W.STAFF: return G.LIP+Vector3(.0,-G.HALF,-4.74)
 		_: return W.INLET+Vector3(W.GLASS*.5,.0,3.)
 
-static func valid_lane(id: int,book: Dictionary) -> bool:
-	return id>=0 and id<W.BOOKS.size() and book.has(W.BOOKS[id]) and (id>W.WEST or book.water.leg==id)
+# In pre-personal checkpoints the water was shared. Keep completed access
+# for the recorded party, and give each trapped owner an independent copy
+# of the current stroke. A future late joiner gets no inherited clearance.
+static func split_water(s: Dictionary,people: Dictionary):
+	var book=s.get("imprints",{})
+	if not book.has("water"): return
+	var old_water=book.water
+	for owner in people.values():
+		if owner.is_empty() or owner.has("riser"): continue
+		if not old_water.has("restored") and owner.get("walk",-1)!=old_water.leg: continue
+		var w=old_water.duplicate()
+		book["riser_serial"]=book.get("riser_serial",0)+1
+		w["serial"]=book.riser_serial
+		w["upper"]=1
+		if book.has("folded"): w["folded"]=book.folded
+		owner["riser"]=w
+	for key in ["water","extra","flight","folded"]: book.erase(key)
 
 static func relocate(s: Dictionary):
 	if s.get("section_revision",0)>=V: return
@@ -77,7 +92,10 @@ static func relocate(s: Dictionary):
 		if row.region!="facility": continue
 		var at=old(Vector3(row.at[0],row.at[1],row.at[2]))
 		var lane=int(row.get("walk",-1))
-		if valid_lane(lane,book) and not W.finished(s,lane): at=in_loop(lane)
+		var mark={}
+		if lane in [W.MAIN,W.WEST]: mark=book.get("water",{})
+		elif lane>=0 and lane<W.BOOKS.size(): mark=book.get(W.BOOKS[lane],{})
+		if not mark.is_empty() and mark.get("leg",lane)==lane and not mark.has(W.CLOSED[lane]): at=in_loop(lane)
 		else: row.erase("walk")
 		var slot=deposits.get(at,0)
 		deposits[at]=slot+1
@@ -106,6 +124,7 @@ static func outside_locker(game,at: Vector3) -> Vector3:
 
 static func restore(game,p,record: Dictionary):
 	var s=game.state
+	W.restore_water(s,p.peer_id,record)
 	var book=s.get("imprints",{})
 	var lane=int(record.get("walk",-1))
 	var prior=record.get("section_revision",0)<V
@@ -117,7 +136,7 @@ static func restore(game,p,record: Dictionary):
 		p.hide_return=rig.exit_position() if prior and is_instance_valid(rig) else retained(record,p.hide_return)
 		p.position=p.hide_return
 		return
-	if valid_lane(lane,book):
+	if lane>=0 and lane<W.BOOKS.size() and not W.record(book,lane,p.peer_id).is_empty():
 		if prior: p.position=in_loop(lane)
 		W.enter(s,p,lane)
 		return

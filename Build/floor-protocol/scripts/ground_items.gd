@@ -366,7 +366,7 @@ func transact(p,action: String,value: String):
 			if p.inventory.equipped==item: p.inventory.equipped="none"
 			return
 		var lane=-1 if story() else Passage.lane(game.state,p)
-		if lane>=0 and Passage.finished(game.state,lane):
+		if lane>=0 and Passage.finished(game.state,lane,p.peer_id):
 			notify(id,"走回原路再放，别把东西留在这里。"); return
 		if not story() and lane<0 and Levels.on_site(game.state) and Levels.in_freight(p.position):
 			notify(id,"轿厢里放不稳。走出货梯再放。")
@@ -376,6 +376,8 @@ func transact(p,action: String,value: String):
 			notify(id,"这里放不下，换个空位。"); return
 		var row={"at":at,"region":region(),"item":item,"yaw":wrapf(p.yaw,-PI,PI)}
 		if lane>=0: row["walk"]=lane
+		if lane in [Passage.MAIN,Passage.WEST]:
+			row["riser"]=Passage.water(game.state.imprints,p.peer_id).serial
 		if not remove(p,row):
 			if item in ["phone","powerbank"] and c.phone_power.state(id).get("source","")=="bank":
 				notify(id,"手机正在用充电宝充电，暂时不能放下。")

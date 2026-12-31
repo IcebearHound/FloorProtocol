@@ -230,7 +230,7 @@ static func facility(g,key: String) -> Dictionary:
 			elif s.elapsed-book.negative.dark<contact.DEVELOP: status="正在显影"
 	elif key.begins_with("bleed_"):
 		var relief=preload("res://scripts/campaign/safe07_relief.gd")
-		if p.station_latched or not relief.inside(s.get("imprints",{}),p.position): return {}
+		if p.station_latched or not relief.inside(s,p): return {}
 		duration=relief.HOLD
 		if not g._near(p,key): status="走到手轮正面"
 	elif key==stub.FOURTH:

@@ -140,6 +140,20 @@ static func stock(counts: Variant) -> bool:
 		if not number(count) or count<0 or count!=floor(count): return false
 	return true
 
+static func valid_riser(w: Variant,lane: int) -> bool:
+	if not w is Dictionary: return false
+	# JSON reopens integral fields as floats. Validate before indexing the
+	# bank or converting to the live, integer-valued record.
+	for key in ["serial","leg","upper","stage","high","empty","count"]:
+		if not number(w.get(key)) or w[key]!=floor(w[key]): return false
+	if not number(w.get("at")) or w.serial<1 or w.count<0: return false
+	for key in ["touch","tap","stilled","restored","recoil","crossed","landing","folded","returned"]:
+		if w.has(key) and not number(w[key]): return false
+	if int(w.leg) not in [0,1] or int(w.upper) not in [1,2] or int(w.stage) not in [0,1,2]: return false
+	if lane in [0,1] and lane!=w.leg: return false
+	if int(w.high) not in [0,1,2] or int(w.empty) not in [0,1,2] or w.high==w.empty: return false
+	return w.has("restored")==(w.stage==2)
+
 static func party(data: Dictionary) -> bool:
 	var peers=data.get("facility_peers",{})
 	var people=data.get("facility_players",{})
@@ -156,6 +170,7 @@ static func party(data: Dictionary) -> bool:
 			if row.has(key) and not row[key] is String: return false
 		for key in NUMBERS+["pursuit_end","section_revision","walk"]:
 			if row.has(key) and not number(row[key]): return false
+		if row.has("riser") and not valid_riser(row.riser,int(row.get("walk",-1))): return false
 		if not row.get("steps",{}) is Dictionary or not row.get("shelter",{}) is Dictionary: return false
 		if row.has("steps") and (not number(row.steps.get("steps")) or not number(row.steps.get("landings")) or not row.steps.has("arm")): return false
 		if row.has("shelter"):

@@ -47,7 +47,7 @@ static func swell(t: float,duration: float) -> float:
 	if t<-.16 or t>=duration: return .0
 	return smoothstep(-.16,.0,t)*(1.-smoothstep(duration*.49,duration,t))
 
-static func adjustment(state: Dictionary,key: String,at: Vector3,lane: int=-1) -> float:
+static func adjustment(state: Dictionary,key: String,at: Vector3,lane: int=-1,peer: int=1) -> float:
 	var deck=L.number(at)
 	var here=Vector2(at.x,at.z)
 	var clock=state.elapsed
@@ -64,7 +64,7 @@ static func adjustment(state: Dictionary,key: String,at: Vector3,lane: int=-1) -
 			retreat=maxf(retreat,swell(clock-book.get("drawers",INF),1.59))
 			retreat=maxf(retreat,swell(clock-state.get("double_entry",{}).get("echo_at",INF),3.48))
 		"sounding":
-			var water=book.get("water",{})
+			var water=Walk.water(book,peer)
 			if deck==3 and lane<0 and PUMP.has_point(here):
 				return -11.*maxf(swell(clock-book.get("inversion",INF)-1.48,2.808),swell(clock-book.get("discharge",INF),3.189))
 			if lane==Walk.STAFF or (deck==4 and L.SHAFT.has_point(here)):
@@ -72,7 +72,7 @@ static func adjustment(state: Dictionary,key: String,at: Vector3,lane: int=-1) -
 				return -13.*maxf(swell(clock-staff.get("at",INF),1.66),swell(clock-staff.get("restored",INF),3.09))
 			if lane<0 and L.in_freight(at):
 				retreat=swell(clock-file.get("fourth_lamp",INF)-.358,2.45)
-			retreat=maxf(retreat,swell(clock-water.get("crossed",book.get("extra",INF)),1.87))
+			retreat=maxf(retreat,swell(clock-water.get("crossed",water.get("at",INF)),1.87))
 			retreat=maxf(retreat,swell(clock-water.get("touch",INF),1.36))
 			retreat=maxf(retreat,swell(clock-water.get("restored",INF),2.475))
 			retreat=maxf(retreat,swell(clock-book.get("ahead",INF)-1.37,1.83))
