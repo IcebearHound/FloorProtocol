@@ -74,9 +74,11 @@ func run():
 	check(not h.guard("latch",1).is_empty(),"latch uses same ready participant pressure requirement")
 	c.game.authority=false; c.public={"five_day":{"branches":{},"world":{"hatch_struggle":{"active_peers":[1,2,3]}}}}
 	check(h.participants()==[1,2,3] and h.required()==1,"client uses synchronized readiness for physical edge hint requirement")
-	var legacy=h.state().duplicate(true); legacy.erase("active_peers")
+	var legacy=h.state().duplicate(true); legacy.erase("active_peers"); legacy.erase("pad_actors")
 	check(Hatch.valid(legacy),"old production hatch saves remain valid without runtime readiness field")
-	var bad=legacy.duplicate(true); bad.active_peers=[1,1]
+	var bad=legacy.duplicate(true); bad.pad_actors=[1,1,0]
+	check(not Hatch.valid(bad),"one actor cannot provide two accepted footprints")
+	bad=legacy.duplicate(true); bad.active_peers=[1,1]
 	check(not Hatch.valid(bad),"production validator rejects duplicate active readiness identities")
 	bad.active_peers=[1,-2]
 	check(not Hatch.valid(bad),"production validator rejects invalid readiness identity")

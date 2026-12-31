@@ -79,7 +79,10 @@ func setup(world):
 		for shape in c.targets[key].get_children():
 			if shape is CollisionShape3D:
 				shape.shape.size=Vector3(.24,.36,.29) if i==1 else Vector3(.29,.36,.23)
-	w.anchor("five_final_bar","红把横杆",at+Vector3(.35,.65,-1.05),at+Vector3(0,.10,-.80))
+	w.anchor("five_final_bar","盖板旁的杆架 · 红把横杆",at+Vector3(.35,.65,-1.05),at+Vector3(0,.10,-.80))
+	# A narrow column includes the grip and its upward travel. The socket
+	# beside it is not a second red bar, nor is it part of this target.
+	c.targets.five_final_bar.get_child(0).shape.size=Vector3(.188,.80,.188)
 	w.anchor("five_final_pin","横杆销座",at+Vector3(-.10,.22,-.17),at+Vector3(.65,.10,.10))
 	mount_final_pin(at+Vector3(-.10,0,-.17))
 	sliding_pin=pin_visual.get_node_or_null("SlidingPin"); handle=pin_visual.get_node_or_null("ReleaseHandle")
@@ -103,29 +106,98 @@ func holding_for_crew() -> bool:
 	return not local_edge.is_empty() and Input.is_physical_key_pressed(KEY_E) and participants().size()>1
 
 func goal() -> String:
+	return next_step().get("title","")
+
+func closest_pad(peer: int,free: Array) -> int:
+	var best=-1; var distance=INF
+	var here: Vector3=c.game.players[peer].global_position
+	for i in free:
+		var d=here.distance_squared_to(c.targets[edges[i]].global_position)
+		if d<distance:
+			best=i; distance=d
+	return best
+
+# Keep accepted feet first. The remaining ready players split the open pads
+# and the handle in stable peer order. Advice only: anyone can take over.
+func roles(s: Dictionary,crew: Array,need: int,operator_id: int) -> Dictionary:
+	var jobs={}; var free=[]; var runners=[]
+	var required_feet=maxi(0,need-int(s.get("stop",false)))
+	var owners=s.get("pad_actors",[0,0,0])
+	for i in edges.size():
+		if not (int(s.get("pressed_pads",0)) & (1<<i)):
+			free.append(i); continue
+		var owner=int(owners[i])
+		if owner!=operator_id and owner in crew and jobs.size()<required_feet: jobs[owner]=i
+	var order=crew.duplicate(); order.sort()
+	for id in order:
+		if id==operator_id or jobs.has(id): continue
+		var p=c.game.players[id]
+		if p.downed or p.hidden or p.traversing: continue
+		if jobs.size()<required_feet and not free.is_empty():
+			var index=closest_pad(id,free)
+			jobs[id]=index; free.erase(index)
+		else: runners.append(id)
+	return {"feet":jobs,"runners":runners}
+
+func next_step() -> Dictionary:
 	var f=c.public.five_day
+	if f.event!="D5-06" or not is_instance_valid(c.game.local_player) or edges.is_empty(): return {}
 	var s=f.world.get("hatch_struggle",{})
-	var team=participants().size()>1
-	var peer=c.game.local_player.peer_id
-	if s.get("grabbed",false):
-		if int(f.injury.get("actor",0))==peer: return "抽回手臂"
-		if escape.aid_key:
-			return "撑住垫片，留意盖板" if escape.aid_key==MOUSE_BUTTON_LEFT else "拉住同伴，留意盖板"
-		if holding_for_crew() and needed(s,required()+1)>0: return "踩住别松，等同伴挣脱"
-		if needed(s,required())>0: return "踩住黄踏片，稳住盖板"
-		return "松开踏片，去拉同伴" if holding_for_crew() else "靠近销座，拉住同伴"
-	if not f.done.has("press") or not team and not s.get("stop",false):
-		if not team: return "踩住黄踏片"
-		return "各压一块黄踏片  ·  %d 人"%required() if required()>1 else "一人踩住黄踏片"
-	if team:
-		if holding_for_crew(): return "踩稳，等同伴落锁" if s.get("released",false) else "压住别松，让同伴操作"
-		if needed(s,required())>0 and int(f.injury.get("actor",0))!=peer and int(s.get("holder",0))!=peer:
-			return "还差 %d 人压住亮着的踏片"%needed(s,required())
-	if not f.done.has("bar"): return "拔出箱边的红把横杆"
+	var p=c.game.local_player; var peer=p.peer_id
+	var crew=participants(); var team=crew.size()>1
+	var stuck=s.get("grabbed",false)
+	var patient=int(f.injury.get("actor",0))
+	var holder=int(s.get("holder",0))
+	if stuck and patient==peer:
+		var hold=s.get("escape",{}).get("mode","")=="hold"
+		return {"key":"","title":"按住 E 抽回手臂" if hold else "按住箭头所示的方向键 · H 切换辅助"}
+	var need=required()
+	var short=needed(s,need)
+	var down=holding_for_crew()
+	if not team:
+		var slip=s.get("stop",false) and not f.done.has("pin") and float(f.pressure)>=70 and w.local_hold not in ["pin","bar"]
+		if not s.get("stop",false) or not f.done.has("press") or slip:
+			var pad=local_edge if local_edge in edges else edges[closest_pad(peer,range(edges.size()))]
+			return {"key":pad,"title":"回踩黄踏片，先卸力" if slip else "踩住黄踏片，等止挡卡住"}
+	elif peer in crew:
+		var plan=roles(s,crew,need,patient if stuck else holder)
+		if down:
+			if not f.done.has("press") or short>0 or plan.feet.has(peer):
+				var keep="踩住别松，让同伴操作"
+				if stuck: keep="踩住别松，等同伴挣脱"
+				elif short>0: keep="踩住别松 · 还差 %d 人"%short
+				return {"key":"","title":keep}
+			var lift="人数够了，松开 E 腾手"
+			if stuck: lift="松开 E，去拉同伴"
+			elif holder==peer: lift="松开 E，去压销座"
+			elif holder==0 and not plan.runners.is_empty() and plan.runners[0]==peer:
+				lift="松开 E，去扳红扣" if s.get("released",false) else "松开 E，去拔红杆"
+			return {"key":"","title":lift}
+		if plan.feet.has(peer) and short>0:
+			var press="踩住黄踏片 · 留一人装杆" if need==1 else "分开踩稳 %d 块黄踏片"%need
+			if need>short: press="踩住另一块黄踏片"
+			elif stuck or s.get("released",false): press="踩住黄踏片，稳住盖板"
+			return {"key":edges[plan.feet[peer]],"title":press}
+		if stuck:
+			if escape.aid_key: return {"key":"","title":"撑稳垫片" if escape.aid_key==MOUSE_BUTTON_LEFT else "拉住同伴，别松手"}
+			return {"key":"five_final_pin","title":"靠近销座，拉住同伴"}
+		if holder==0:
+			var task="latch" if s.get("released",false) else "bar"
+			var operator_id=int(f.holds.get(task,{}).get("actor",0))
+			if operator_id not in plan.runners and not plan.runners.is_empty(): operator_id=plan.runners[0]
+			if peer!=operator_id: return {"key":"","title":"让开锁扣，留意黄踏片" if task=="latch" else "让开杆架，留意黄踏片"}
+		elif holder!=peer: return {"key":"","title":"让持杆人插销，留意黄踏片"}
+	if not f.done.has("pin") and int(f.world.get("reserve",{}).get("goods",{}).get("parts",0))<1:
+		return {"key":"five_lower_stock","title":"锁销缺料 · 把维修材料存回储备箱"}
+	if not f.done.has("bar"):
+		var grab="从盖板旁的杆架拔出红杆"
+		if short>0 or not f.done.has("press"): grab="等踏片压稳，再拔红杆"
+		elif not local_edge.is_empty(): grab="松开 E，去盖板旁拔红杆"
+		return {"key":"five_final_bar","title":grab}
 	if not f.done.has("pin"):
-		return "压住踏片，让同伴插销" if s.get("holder",0)!=peer else "把横杆压进亮着的销座"
-	if not f.done.has("release"): return "抓住同伴，拉他一把" if int(f.injury.get("actor",0))!=peer else "抽回手臂"
-	return "扳下红色锁扣"
+		return {"key":"five_final_pin","title":"把红杆压进亮起的销座" if p.inventory.equipped=="hatch_bar" else "按 B 拿出红杆，再压进销座"}
+	if not f.done.has("release"): return {"key":"five_final_pin","title":"靠近销座，拉住同伴"}
+	return {"key":"five_hatch","title":"等踏片压稳，再扳红扣" if short>0 else "扳下盖板上的红色锁扣"}
 
 # Visual receipt only. The authority still checks token, distance and
 # freshness through live() on every request rather than trusting a save.
@@ -196,7 +268,12 @@ func support_piece(parent: Node3D,label: String,point: Vector3,dimensions: Vecto
 	part.mesh.size=dimensions; part.material_override=material
 	parent.add_child(part); part.position=point
 func initialize():
-	if c.model.data.five_day.event!="D5-06" or not state().is_empty(): return
+	if c.model.data.five_day.event!="D5-06": return
+	if not state().is_empty():
+		# Saved receipts cannot bind newly connected feet.
+		if pressers.is_empty():
+			state().erase("pad_actors"); state().erase("pressed_pads")
+		return
 	c.model.data.five_day.world.hatch_struggle={"stop":false,"bar":"stock","holder":0,"token":"","grabbed":false,"released":false,"latched":false,"pin_spent":false,"grab_started":0.0,"release_seconds":0.0,"bar_bend":0.0,"lock_strain":0.0,"load_seconds":0.0,"settle_seconds":0.0}
 	peers=participants(); state()["active_peers"]=peers.duplicate(); c.remember_members(); c.model._checkpoint()
 func usable(id: int,key: String) -> bool:
@@ -239,7 +316,7 @@ func guard(task: String,id: int) -> String:
 	if task=="bar" and not context(id,{}).pressure_held: return "有人压住盖板才能拔杆。"
 	if task=="pin":
 		if s.bar!="carried" or s.holder!=id or s.token!=c.member_tokens.get(id,"!"): return "让拿横杆的人来插销。"
-		if int(w.preparation.reserve.state().goods.get("parts",0))<1: return "储备中缺少最终固定销材料。"
+		if int(w.preparation.reserve.state().goods.get("parts",0))<1: return "锁销还缺一组维修材料。先从背包拿出材料，对准储备箱按 E 存入。"
 	if task=="release":
 		if not s.grabbed: return "伤者已经脱离抓握。"
 		if not s.get("escape",{}).get("ready",false): return "伤者按现场方向借力挣脱；H 可切换持续按住辅助。队友在肩侧持续拉扶或用垫片撑开抓握。"
@@ -321,6 +398,10 @@ func local_tick(delta: float):
 	escape.local_tick(delta)
 	if c.public.five_day.event!="D5-06": local_edge=""; return
 	if local_edge.is_empty(): return
+	if pad_taken(local_edge):
+		# Simultaneous key-downs can precede the first shared mask. Only the
+		# accepted foot keeps sending pulses; the other player is free to move.
+		lift_foot(); return
 	if participants().size()>1:
 		if not planted(): lift_foot(); return
 	elif not Input.is_physical_key_pressed(KEY_E) or not c.game.pointer.gameplay() or c.game.ui_block or c.presentation_aim()!=local_edge:
@@ -340,14 +421,15 @@ func tick(delta: float=0.0):
 	if c.game.authority: update_load(delta)
 	if c.model.data.five_day.event!="D5-06" or state().is_empty(): return
 	refresh_crew()
-	var pads=0
+	var pads=0; var actors=[0,0,0]
 	for id in pressers.keys():
 		if not live(int(id)):
 			pressers.erase(id)
 			continue
-		pads|=1<<edges.find(pressers[id].key)
+		var index=edges.find(pressers[id].key)
+		pads|=1<<index; actors[index]=int(id)
 	var s=state()
-	s["pressed_pads"]=pads
+	s["pressed_pads"]=pads; s["pad_actors"]=actors
 	if s.grabbed and not s.has("escape"):
 		var patient=escape.patient_id()
 		if patient>0: escape.start(patient)
@@ -384,16 +466,26 @@ static func settling_impact(seconds: float) -> float:
 # A taken pad is not a second source of pressure. Keep the current
 # player's own hold live as it crosses the server acknowledgement.
 func pad_taken(key: String) -> bool:
-	if key==local_edge or key not in edges: return false
-	var mask=int(c.public.five_day.world.get("hatch_struggle",{}).get("pressed_pads",0))
-	return (mask & (1<<edges.find(key)))!=0
+	var i=edges.find(key)
+	if i<0: return false
+	var s=c.public.five_day.world.get("hatch_struggle",{})
+	if not (int(s.get("pressed_pads",0)) & (1<<i)): return false
+	return key!=local_edge or s.has("pad_actors") and int(s.pad_actors[i])!=c.game.local_player.peer_id
 
 func hint(key: String) -> String:
 	if key=="five_final_pin" and not escape.hint().is_empty(): return escape.hint()
-	if c.public.five_day.event!="D5-06" or key not in edges or pad_taken(key): return ""
 	var f=c.public.five_day
-	if f.world.get("hatch_struggle",{}).get("stop",false):
-		return "[ 按住 E ] 踩住卸力" if f.pressure>=12 else ""
+	if f.event!="D5-06": return ""
+	var s=f.world.get("hatch_struggle",{})
+	if key=="five_final_bar" and needed(s,required())>0:
+		return "先让同伴踩住黄踏片" if participants().size()>1 else "先踩住黄踏片，等止挡卡住"
+	if key=="five_final_pin" and s.get("bar")=="carried":
+		if int(s.holder)!=c.game.local_player.peer_id: return "让持杆人对准亮起的销座"
+		if int(f.world.get("reserve",{}).get("goods",{}).get("parts",0))<1: return "储备箱缺一组维修材料"
+	if key=="five_hatch" and s.get("released",false) and needed(s,required())>0: return "压稳踏片再落闩"
+	if key not in edges or pad_taken(key): return ""
+	if s.get("stop",false):
+		return "[ 按住 E ] 踩住卸力" if f.pressure>=12 else "止挡已卡住 · 松开 E" if key==local_edge else ""
 	return "[ 按住 E ] 压住踏片"
 func visuals():
 	if not is_instance_valid(rod): return
@@ -483,6 +575,14 @@ static func valid(s: Variant) -> bool:
 	if s is Dictionary and s.has("pressed_pads"):
 		var pads=s.pressed_pads
 		if not (pads is int or pads is float) or not is_finite(pads) or pads<0 or pads>7 or pads!=floor(pads): return false
+	if s is Dictionary and s.has("pad_actors"):
+		if not s.pad_actors is Array or s.pad_actors.size()!=3: return false
+		var owners=[]
+		for actor in s.pad_actors:
+			if not (actor is int or actor is float) or not is_finite(actor) or actor<0 or actor!=floor(actor): return false
+			if actor==0: continue
+			if actor in owners: return false
+			owners.append(actor)
 	if s is Dictionary and s.has("active_peers"):
 		if not s.active_peers is Array or s.active_peers.size()>8: return false
 		var seen=[]

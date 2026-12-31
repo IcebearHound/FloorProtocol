@@ -12,6 +12,7 @@ var w:
 	get: return _world.get_ref() if _world else null
 var c
 var body: StaticBody3D
+var locator: OmniLight3D
 func state() -> Dictionary: return c.model.data.five_day.world.get("hatch_brace",{})
 func setup(world):
 	_world=weakref(world); c=w.c
@@ -23,7 +24,7 @@ func setup(world):
 	c.targets[KEY].get_child(0).shape.size=Vector3(.16,1.20,.16)
 	var grip=preload("res://scripts/campaign/hatch_sleeve.gd").new()
 	grip.fit(body,true)
-	grip.light(grip,Vector3(-.11,0,.14),Color("ffce95"),.18,1.)
+	locator=grip.light(grip,Vector3(-.11,0,.14),Color("ffce95"),.18,1.)
 func initialize():
 	if c.model.data.five_day.event=="D5-04" and state().is_empty():
 		c.model.data.five_day.world.hatch_brace={"mode":"ready","holder":0,"token":""}
@@ -57,7 +58,8 @@ func visuals():
 	var f=c.public.five_day; var s=f.world.get("hatch_brace",{}); var mode=s.get("mode","")
 	var stowed=mode in ["ready","installed"] and Struggle.dawn_braces_stowed(f)
 	# A spare left in storage must not overlap the red emergency bar.
-	body.visible=mode=="installed" or stowed or (mode=="ready" and f.event=="D5-04")
+	body.visible=mode in ["ready","installed"]
+	locator.visible=available(f)
 	# The optional fitting stays paid for. While the crew is below, park
 	# it at the case; closing the lid seats it again without another part.
 	var seated=mode=="installed" and not stowed and not w.underground.hatch_open(f)
@@ -70,7 +72,7 @@ func visuals():
 	# A parked tool uses the same nonblocking stock convention as before.
 	body.collision_layer=1 if seated else 0
 	c.targets[KEY].collision_layer=4 if available(f) else 0
-func restore(): body=null
+func restore(): body=null; locator=null
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or s.get("mode") not in ["ready","carried","installed"] or not s.get("token") is String: return false
 	var n=s.get("holder")

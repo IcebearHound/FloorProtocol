@@ -104,7 +104,7 @@ func item(box,row: Dictionary,index: int):
 	var at=ORIGIN+Vector2(index%4,floori(index/4.))*PITCH
 	var slot=Button.new(); slots.append(slot); add_child(slot); slot.position=at; slot.size=PITCH-Vector2(4,4)
 	var tint=OCHRE if row.missing else MINT if row.goal>0 else ASH
-	var grab=row.stock>0 and row.key!="radio"
+	var grab=row.stock>int(row.get("reserved",0)) and row.key!="radio"
 	var put=row.mine>0 and (goods or not row.stock)
 	var cell=row.key=="radio" and row.stock and not c.public.five_day.world.reserve.radio_cell
 	var primary=grab or put or cell

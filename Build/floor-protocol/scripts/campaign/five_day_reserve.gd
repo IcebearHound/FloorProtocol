@@ -96,12 +96,19 @@ func amount(view: Dictionary={}) -> int:
 	for n in goods.values(): count+=int(n)
 	return count
 
+# The pin is installed from the shared box, never from a player's bag.
+# Only reserve this one unit after lockdown. A shim can still use surplus.
+static func earmarked(f: Dictionary,item: String) -> int:
+	if item!="parts" or f.event not in ["D5-05","D5-06"]: return 0
+	return 0 if f.world.get("hatch_struggle",{}).get("pin_spent",false) else 1
+
 func transfer(item: String,deposit: bool,count: int=1):
 	if item not in GOODS: return
 	var from=c.model.data.supplies if deposit else state().goods
 	var to=state().goods if deposit else c.model.data.supplies
 	var quantity=mini(count,int(from.get(item,0)))
 	if deposit: quantity=mini(quantity,CAPACITY-amount())
+	else: quantity=mini(quantity,int(from.get(item,0))-earmarked(c.model.data.five_day,item))
 	if quantity<=0: return
 	from[item]=int(from.get(item,0))-quantity; to[item]=int(to.get(item,0))+quantity
 
@@ -138,6 +145,8 @@ func request(id: int,value: String):
 		transfer(key,true,count)
 	elif value.begins_with("take:"):
 		if key not in GOODS or int(s.goods.get(key,0))<=0: c.send_message(id,"柜里已经没有这件物品了。"); return
+		if int(s.goods[key])<=earmarked(data.five_day,key):
+			c.send_message(id,"最后一组维修材料留给活地板锁销，插销时会用上。"); return
 		transfer(key,false)
 	elif value.begins_with("gear_take:"):
 		if key not in gear_names() or not s.gear.get(key,false): return
@@ -189,7 +198,8 @@ func manifest(view: Dictionary,id: int) -> Array:
 	var rows=[]; var free=CAPACITY
 	for n in s.goods.values(): free-=int(n)
 	for key in GOODS:
-		var goal=int(needs.get(key,0)) if ready else 0
+		var reserved=earmarked(f,key)
+		var goal=int(needs.get(key,0)) if ready else reserved
 		var stock=int(s.goods.get(key,0)); var mine=int(owned.get(key,0)); var gap=maxi(0,goal-stock)
 		var count=mini(free,mini(mine,gap)); free-=count
 		var info={"bread":"口粮","water":"饮用与照料","battery":"手电与警报","parts":"门窗修补" if int(view.day)<5 else "井口加固"}[key]
@@ -198,8 +208,9 @@ func manifest(view: Dictionary,id: int) -> Array:
 			elif free==0: info="柜满，先腾空位"
 			elif int(view.supplies.get(key,0))>mine: info="同伴携带"
 			else: info={"bread":"餐馆 / 便利店","water":"饮水机 / 便利店","parts":"驿站 / 便利店"}[key] if int(view.day)<5 else "还差 %d"%gap
+		elif reserved>0: info="锁销预留 1 组"
 		elif goal>0: info="已备齐"
-		rows.append({"key":key,"title":GOODS[key],"item":key,"stock":stock,"goal":goal,"mine":mine,"amount":count,"info":info,"missing":gap>0})
+		rows.append({"key":key,"title":GOODS[key],"item":key,"stock":stock,"reserved":reserved,"goal":goal,"mine":mine,"amount":count,"info":info,"missing":gap>0})
 	var names=gear_names(view)
 	for key in names:
 		var item="well_toolbox" if key=="well_tools" else key

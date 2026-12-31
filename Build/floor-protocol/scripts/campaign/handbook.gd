@@ -68,7 +68,7 @@ func destination() -> String:
 		var mount=c.five_day.preparation.surveillance.socket()
 		if not mount.is_empty(): return mount
 	if not c.Layout.active(c): return key
-	if key=="pipe" and c.public.get("five_day",{}).get("event","")=="D5-05": return key # shared refuge in A02
+	if key in ["pipe","bath","bath_door"] and c.public.get("five_day",{}).get("event","") in ["D5-04","D5-05","D5-06","D5-07","E-01"]: return key # one shared refuge in A02
 	var house=c.Layout.assignment(c,c.game.multiplayer.get_unique_id()).house
 	if key=="bed":
 		var room=int(c.Layout.assignment(c,c.game.multiplayer.get_unique_id()).slot)%3
@@ -104,6 +104,9 @@ func unscoped_destination() -> String:
 	if tracked_place=="five_fixed_alarm" and preload("res://scripts/campaign/camera_watch_shift.gd").remote_alarm(c.public.get("five_day",{})):
 		tracked_place=""; tracked_event=""; clear_approach_intent()
 	if waiting_for_departure(): return ""
+	# The latch takes priority over an old street waypoint, never deleting it.
+	if c.public.get("five_day",{}).get("event","")=="D5-06":
+		return c.five_day.hatch_struggle.next_step().get("key","")
 	if c.public.get("five_day",{}).get("event","")=="E-02" and is_instance_valid(c.targets.get("five_evac_cargo")):
 		var desk=c.five_day.evacuation.transfer
 		if is_instance_valid(desk) and not desk.recover_case().is_empty(): return "five_evac_cargo"
@@ -202,7 +205,7 @@ func marker_title(key: String) -> String:
 		return "玄关柜" if c.public.five_day.world.get("emergency_boards",{}).get("mode","")=="cabinet" else "应急板"
 	if Signs.SHAFTS.has(key): return Signs.SHAFTS[key]+" · 下行"
 	if key=="five_fixed_alarm" and c.public.get("five_day",{}).get("event","")=="D5-04": return "一楼警报器 · 外墙喇叭开关"
-	if key=="pipe" and c.public.get("five_day",{}).get("event","")=="D5-05": return "电池收音机"
+	if key=="pipe" and c.public.get("five_day",{}).get("event","") in ["D5-05","D5-07","E-01"]: return "蓝牌 · 电池收音机"
 	return str(c.targets[key].get_meta("title","任务目的地")).get_slice("/",0)
 
 # A pinned job keeps its real station identity. A loose required item changes
@@ -239,7 +242,7 @@ func navigation_destination() -> Dictionary:
 		var home=c.Layout.home_point(c,"EntryInside" if inside else "Visitor")
 		return {"key":"home_door","pin":false,"goal":home,"title":marker_title("home_door")}
 	# Keep the player's pin, but don't let it mask the timed escape route.
-	if map_route_mode=="pin" and not c.State.FiveDay.Work.sealing(c.public.get("five_day",{})):
+	if map_route_mode=="pin" and c.public.get("five_day",{}).get("event","")!="D5-06" and not c.State.FiveDay.Work.sealing(c.public.get("five_day",{})):
 		var own=c.game.multiplayer.get_unique_id()
 		var pin=c.map_pins.get(str(own),c.map_pins.get(own,{}))
 		if pin is Dictionary and pin.is_empty(): return {"title":"点击地图设置标点"}
@@ -250,6 +253,7 @@ func navigation_destination() -> Dictionary:
 	if key.is_empty():
 		if waiting_for_departure(): return {"title":"留在屋里，等他们走远"}
 		if c.State.FiveDay.Work.alarm_empty(c.public.get("five_day",{})): return {"title":c.direct_goal()}
+		if c.five_day.enabled() and c.public.five_day.event in ["D5-06","D5-07"]: return {"title":c.direct_goal()}
 		if c.five_day.enabled() and c.public.five_day.event=="D4-02" and c.task_focus.current(c).get("id","")=="rest":
 			return {"title":c.direct_goal()}
 		if c.five_day.enabled() and c.public.five_day.event=="D1-02":

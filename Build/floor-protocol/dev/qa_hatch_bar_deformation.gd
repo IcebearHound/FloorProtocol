@@ -47,6 +47,7 @@ class World extends RefCounted:
 	var preparation={"reserve":Reserve.new()}
 	func anchor(key,title,at,approach):
 		var node=Area3D.new(); node.name=key; node.position=at; node.set_meta("title",title); node.set_meta("approach",approach); root.add_child(node); c.targets[key]=node
+		var sensor=CollisionShape3D.new(); sensor.shape=BoxShape3D.new(); node.add_child(sensor)
 var c=Context.new()
 var w=World.new()
 var h=Hatch.new()
@@ -120,6 +121,9 @@ func run():
 	var fixed_seats=h.rod_supports
 	var fixed_seat_pose=fixed_seats.transform
 	check(fixed_seats.visible and fixed_seats.get_parent()==w.root and fixed_seats.get_child_count()==2 and fixed_seats.find_children("*","CollisionObject3D",true,false).is_empty(),"two stationary original-frame sockets do not add collision or move with cover")
+	var pickup=c.targets.five_final_bar
+	var reach=pickup.get_child(0).shape.size
+	check(pickup.position.is_equal_approx(h.rod.position) and reach.x*.5<.18 and reach.y*.5>.18+.12,"the red sleeve stays inside the pickup column while lifting, clear of the spare")
 	var stock=root_vertices(); var ends=end_vertices(stock)
 	check(stock.size()>source_vertices.size() and stock.any(func(v): return absf(v.y)<.1),"original two-ring pipe receives real mid-span geometry")
 	check(ends.size()>0 and stock.all(func(v): return absf(v.y)<=.5501 and absf(v.x)<=.0326 and absf(v.z)<=.0326),"original exported offset is centered into actual 1.1m fitted rod")

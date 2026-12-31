@@ -93,6 +93,17 @@ func run():
 			check(r.guard().is_empty(),"D5-04 installed extra bar preserves documented one-part final-pin minimum")
 			s.goods.parts=0; check(not r.guard().is_empty(),"D5-04 extra bar cannot waive final repair part"); s.goods.parts=2; f.branches.extra_bar=false
 		check(r.guard().is_empty(),event+" restored prerequisite fixtures pass after missing-key guard probes")
+	var night=fixture("D5-05")
+	var box=night.reserve; var night_data=night.context.model.data
+	var pocket=night_data.supplies.parts
+	box.transfer("parts",false,2)
+	check(box.state().goods.parts==1 and night_data.supplies.parts==pocket+1,"after lockdown a stack withdrawal leaves exactly one real pin")
+	night_data.five_day.event="D5-06"
+	box.transfer("parts",false)
+	check(box.state().goods.parts==1 and night_data.supplies.parts==pocket+1,"a late request cannot take the last pin during the struggle")
+	night_data.five_day.world.hatch_struggle={"pin_spent":true}
+	box.transfer("parts",false)
+	check(box.state().goods.parts==0 and night_data.supplies.parts==pocket+2,"surplus stock is free once the pin has seated")
 	var legacy={"goods":{"bread":2,"water":2,"battery":3,"parts":6},"gear":{"medical_kit":true,"portable_power":true},"radio_cell":true}
 	check(Reserve.valid(legacy) and Reserve.valid(JSON.parse_string(JSON.stringify(legacy))),"unchanged older reserve format remains valid in memory and JSON numeric round-trip")
 	for bad in [-1,0.5,97]:

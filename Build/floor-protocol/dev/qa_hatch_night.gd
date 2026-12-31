@@ -39,6 +39,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if not ok: return false
 	match task_id:
 		"press":
+			if not check(h.next_step().key=="five_final_bar" and c.handbook.destination()=="five_final_bar","a seated stop frees the solo player to take the red handle"): return false
 			var boxes=[c.targets.five_hatch]
 			for key in h.edges:
 				var pad=c.targets[key]
@@ -76,6 +77,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await step(3)
 			if not check(float(c.public.five_day.pressure)<peak-3. and h.state().stop,"stepping back onto the same pad unloads it without another task"): return false
 		"bar":
+			if not check(h.next_step().key=="five_final_pin" and c.handbook.destination()=="five_final_pin","the operator's pointer follows the bar to the pin"): return false
 			if not check(not c.panel.visible and p.inventory.equipped=="hatch_bar" and h.state().holder==p.peer_id,"pulling the red handle puts the original rod directly into the operator's hand"): return false
 			if not check(int(w.preparation.reserve.state().goods.parts)==before,"retrieval consumes no pin"): return false
 		"pin":
@@ -156,12 +158,17 @@ func team_pads(h) -> bool:
 	h.tick(0.)
 	var s=h.state()
 	var ok=check(h.participants().size()==8 and s.pressed_pads==7 and h.count()==4,"three different live pads plus the installed stop; eight ready roles")
+	ok=check(s.pad_actors==[2,3,4],"each accepted foot has one replicated owner") and ok
+	var plan=h.roles(s,h.participants(),3,0)
+	ok=check(plan.feet=={2:0,3:1} and 4 in plan.runners and 1 in plan.runners,"two held pads plus the stop leave an extra foot free to move") and ok
 	h.request(3,h.edges[0])
 	ok=check(h.pressers.get(3,{}).get("key","")==h.edges[1],"a second identity cannot take an occupied pad") and ok
 	c.member_tokens[3]="different-operator"
 	h.tick(0.)
 	h.fittings.sync(h,f,s)
 	var pads=h.fittings.pads
+	var slots=h.roles(s,h.participants(),3,1)
+	ok=check(s.pad_actors==[2,0,4] and slots.feet=={2:0,4:2} and not slots.feet.has(1),"a replaced token frees its pad, never sending the operator back to it") and ok
 	ok=check(s.pressed_pads==5 and h.count()==3 and pads[1].shoe.rotation.x<-.3 and is_zero_approx(pads[0].shoe.rotation.x) and is_zero_approx(pads[2].shoe.rotation.x),"only the released treadle rises on identity change") and ok
 	for id in range(2,9):
 		game.players[id].queue_free()

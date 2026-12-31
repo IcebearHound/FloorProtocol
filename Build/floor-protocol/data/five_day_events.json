@@ -2521,7 +2521,7 @@
         {
           "id": "bar",
           "station": "hatch_tools",
-          "title": "拔出箱边的红把横杆",
+          "title": "从盖板旁的杆架拔出红把横杆",
           "needs": [
             "press"
           ],

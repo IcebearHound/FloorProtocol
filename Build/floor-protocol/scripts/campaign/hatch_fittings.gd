@@ -1,6 +1,8 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## Three treadles on the actual leaf. The lamp and shoe travel with the
 ## hinge, the rack stays on the floor, and the bar keeps its imported mesh.
+const Enamel=preload("res://scripts/campaign/refuge_enamel.gd")
+const TREAD=preload("res://assets/fieldwork/refuge/treadle.png")
 const RED=Color("bd3b23")
 const BOLT=preload("res://assets/five-day/authored/east-bolt.wav")
 const CLACK=preload("res://assets/five-day/authored/forecourt-contact.wav")
@@ -42,12 +44,16 @@ func build(h):
 	for i in h.edges.size():
 		var spot=h.c.targets[h.edges[i]].position-h.at
 		var bracket=mount(lip if spot.z>lip.CUT else plate_mount,Vector3(spot.x,0,spot.z),[0.,PI/2,PI][i])
-		plate(bracket,Vector3(0,.01,0),Vector3(.225,.02,.143),INK)
+		var base=Castings.new()
+		base.soft(Vector3(0,.01,0),Vector3(.225,.02,.143),.016,Color.WHITE,Castings.RUBBER)
+		base.rod(Vector3(-.11,.021,-.055),Vector3(.11,.021,-.055),.009,Color.WHITE,Castings.ZINC,12)
+		base.attach(bracket,"TreadleHinge")
 		var shoe=mount(bracket,Vector3(0,.021,-.055))
-		plate(shoe,Vector3(0,0,.058),Vector3(.185,.022,.122),PAINT)
-		for j in 4:
-			plate(shoe,Vector3(-.059+.038*j,.012,.058),Vector3(.017,.006,.082),INK).rotation.y=-.32
-		var light_strip=lit(plate(shoe,Vector3(0,.015,.11),Vector3(.162,.006,.013),GOLD),GOLD)
+		var shell=Castings.new()
+		shell.soft(Vector3(0,0,.058),Vector3(.19,.022,.123),.013,Color.WHITE,Castings.IRON)
+		shell.attach(shoe,"Shoe")
+		Enamel.fit(shoe,"StepHere",TREAD,Vector3(0,.012,.058),Basis(Vector3.RIGHT,Vector3.FORWARD,Vector3.UP),Vector2(.187,.123))
+		var light_strip=lit(plate(shoe,Vector3(0,.004,.12),Vector3(.156,.011,.006),GOLD),GOLD)
 		pads.append({"shoe":shoe,"lamp":light_strip})
 	# The sleeve comes from below the loose edge, not a mark on top of it.
 	split=mount(plate_mount,Vector3(-.30,.067,.512))
@@ -190,7 +196,7 @@ func sync(h,f: Dictionary,s: Dictionary):
 		var travel=(1. if down else 0.) if team else contact
 		var waiting=not down and (stage==0 or short or not team and stage in [1,2] and f.pressure>=12)
 		row.shoe.rotation.x=-.4*(1.-travel)
-		row.lamp.emission=GOLD if waiting else GREEN
+		row.lamp.emission=GOLD if waiting else Color("80ccff")
 		row.lamp.emission_energy_multiplier=2.4*pulse if waiting else 1.2 if down else .22
 	pin_light.emission=GREEN if stage>=3 else GOLD
 	pin_light.emission_energy_multiplier=3.*pulse if stage==2 else .12
