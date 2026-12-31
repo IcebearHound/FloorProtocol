@@ -85,6 +85,34 @@ func drill():
 	await tap(KEY_B); await floor_test.wait(.25)
 	await tap(KEY_H)
 	check(not game.ui_block and p.supplies.aid==1,"no expenditure at full health")
+	neighbor_aid()
+
+func neighbor_aid():
+	var key="campaign_neighbor"
+	c.model.data.saved_neighbors=[0,1]
+	c.public=c.model.public_view()
+	s.campaign_neighbors=c.public.saved_neighbors.duplicate()
+	s.campaign_help=false
+	if not reach(key): return
+	var box=s.containers.supply_campaign
+	# Two neighbors' worth of time, but only the units that fit. Check
+	# existing deposits, full, almost full, support ceiling and normal.
+	for row in [[12,0,12],[8,10,8],[8,9,9],[9,0,10],[1,0,3]]:
+		s.campaign_help=false
+		box.items={"aid":row[0],"battery":row[1],"lure":3,"tool":3}
+		var remaining=s.remaining
+		var revision=box.revision
+		var kits=row[2]-row[0]
+		var jobs=[]
+		guide.campaign_alternatives(jobs,s)
+		var offers=jobs.filter(func(job):return job.key==key)
+		check(offers.size()==1 and (("不补药" if kits==0 else "%d 包"%kits) in offers[0].hint),"the crew sees the current delivery "+str(row))
+		floor_test.held(key,6.2)
+		check(s.campaign_help and s.remaining==remaining+90. and box.items.aid==row[2] and box.revision==revision+int(kits>0),"a long hold cannot repeat the call or displace existing stock "+str(row))
+	var disk=c.State.new()
+	if not check(disk.load_game(c.model.save_path),"reopen the neighbor checkpoint"): return
+	var saved=bytes_to_var(Marshalls.base64_to_raw(disk.data.facility_snapshot))
+	check(saved.campaign_help and saved.remaining==s.remaining and saved.containers.supply_campaign==box,"one persisted grant, revision and time bonus")
 
 func open_kit(needed: bool):
 	await tap(KEY_B)

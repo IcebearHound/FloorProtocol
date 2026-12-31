@@ -146,7 +146,9 @@ func campaign_alternatives(out: Array,s: Dictionary):
 	if not out.any(func(job): return job.key=="supply_campaign") and stock.values().any(func(amount): return int(amount)>0):
 		add_task(out,"supply_campaign","B-07 · 取回寄存物资",true)
 	if not s.get("campaign_help",false) and not s.get("campaign_neighbors",[]).is_empty():
-		add_task(out,"campaign_neighbor","同车邻居 · 联系后方支援",true,"请邻居争取接应时间，补充 B-07 的急救用品。")
+		var kits=Care.support_kits(stock,s.campaign_neighbors.size())
+		var help="延长接应时间，B-07 可补 %d 包急救用品。"%kits if kits>0 else "这次只能延长接应时间，B-07 不补药。"
+		add_task(out,"campaign_neighbor","同车邻居 · 联系后方支援",true,help)
 
 
 func catalogue() -> Array:

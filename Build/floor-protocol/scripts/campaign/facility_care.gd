@@ -7,6 +7,13 @@ const DOSE=50
 const PACK=40
 const Physical=preload("res://scripts/campaign/physical_items.gd")
 
+# A call can top B-07 up to ten packs. It cannot evict an employee's
+# deposit, even if that deposit already exceeds the support allowance.
+static func support_kits(stock: Dictionary,neighbors: int) -> int:
+	var space=preload("res://scripts/storage.gd").CAPACITY
+	for count in stock.values(): space-=int(count)
+	return maxi(0,mini(neighbors,mini(space,10-int(stock.get("aid",0)))))
+
 static func needed(p) -> bool:
 	return not p.downed and (p.health<p.max_health() or p.exposure>=10.)
 

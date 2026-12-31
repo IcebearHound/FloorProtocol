@@ -116,12 +116,18 @@ func hold(p,key: String,delta: float) -> bool:
 			game.broadcast_sound("record",game.world.targets.campaign_manifest.position)
 			game.broadcast(finding,3.8)
 	elif key=="campaign_neighbor":
-		if game.state.get("campaign_help",false): game.notify_player(p.peer_id,"邻居已经完成这次支援，物资留在 B-07。",4); return true
 		if chapter.public.saved_neighbors.is_empty(): game.notify_player(p.peer_id,"这里没有你曾接纳的熟人。转运原件仍在 B1 交档厅的 02 复核窗。",5); return true
-		game.state.campaign_help=true; game.state.remaining+=60+15*chapter.public.saved_neighbors.size()
+		var neighbors=chapter.public.saved_neighbors.size()
+		var seconds=60+15*neighbors
+		var drawer=game.state.containers.supply_campaign
+		var kits=preload("res://scripts/campaign/facility_care.gd").support_kits(drawer.items,neighbors)
+		if kits>0:
+			drawer.items["aid"]=int(drawer.items.get("aid",0))+kits
+			drawer["revision"]=int(drawer.get("revision",0))+1
+		game.state.campaign_help=true; game.state.remaining+=seconds
 		game.task_complete("联系邻居支援",p.peer_id)
-		game.state.containers.supply_campaign.items.aid=mini(10,game.state.containers.supply_campaign.items.aid+chapter.public.saved_neighbors.size())
-		game.broadcast("邻居接通了后方，接应会多等一会儿。急救用品已放进 B-07。",8)
+		var delivery="B-07 补了 %d 包急救用品。"%kits if kits>0 else "B-07 没有新增药包。"
+		game.broadcast("邻居接通了后方，接应会多等 %d 秒。"%seconds+delivery,8)
 	elif key=="campaign_service":
 		if not route_ready(): game.notify_player(p.peer_id,"维护路线需要：恢复主配电、完成泵房隔离与泄压并重启旁路、在 B1 的 02 复核窗核对转运名单。",8); return true
 		for ally in game.players.values():
