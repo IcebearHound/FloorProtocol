@@ -141,31 +141,6 @@ func handholds():
 			box(Vector3(door,-.021,1.478*side),Vector3(1.716,.017,.319),STEEL,METAL)
 			for j in 4: box(Vector3(door,-.01,(1.373+.057*j)*side),Vector3(1.68,.005,.018),RUBBER)
 
-static func well_rim(parent: Node3D,center: Vector3):
-	# The square pavement cut formerly left open corners around a round lid.
-	# Each strip stops outside the .98 m swept diameter of the original hinge.
-	var b=new()
-	b.locate(center)
-	b.use(PAINT)
-	for j in 40:
-		var a=TAU*j/40.
-		var d=Vector3(cos(a),0,sin(a))
-		b.point(d*.553/maxf(absf(d.x),absf(d.z))+Vector3.UP*.006,Vector3.UP,RUBBER)
-	for j in 40:
-		var a=TAU*j/40.
-		var d=Vector3(cos(a),0,sin(a))
-		b.point(d*.495+Vector3.UP*.006,Vector3.UP,RUBBER)
-	b.join(0,40)
-	for side in [-1,1]:
-		for axis in 2:
-			var rot=Basis(Vector3.UP,axis*PI/2)
-			b.box(rot*Vector3(0,-.022,side*.54),Vector3(1.155-.18*axis,.066,.087),RUBBER,PAINT,rot)
-			b.box(rot*Vector3(0,.013,side*.542),Vector3(1.135-.131*axis,.012,.065),STEEL,METAL,rot)
-			for j in 7:
-				var p=rot*Vector3((j-3)*.15,.016,.542*side)
-				b.rod(p,p+Vector3.UP*.01,.015,INK,METAL,6)
-	b.mount(parent,"DrainCollar")
-
 static func crossing(body: Node3D,width: float,height: float,metro: bool):
 	var b=new()
 	var tint=ENAMEL if metro else CLAY

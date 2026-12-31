@@ -1,10 +1,15 @@
 extends RefCounted
-## Reuse authored sewer, shaft and lift pieces. Original map surfaces are restored
-## when the five-day world is torn down; no source resource is overwritten.
+## The shaft, moving car and map cuts use the same service-well datum.
+## All original map surfaces are restored when the five-day world is torn down.
 const Cut=preload("res://scripts/campaign/vent_geometry_cut.gd")
 const Library=preload("res://scripts/asset_library.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Sewer=preload("res://scripts/campaign/huaiyin_sewer_layout.gd")
+const Hoist=preload("res://scripts/campaign/service_hoist.gd")
+const Car=preload("res://scripts/campaign/brake_car.gd")
+const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
+const Metro=preload("res://scripts/campaign/huaiyin_metro_layout.gd")
+const LID_CLEAR_DROP=Car.HEIGHT+Hoist.LID_DEPTH+.021
 var CENTER:
 	get: return Space.point(c,"A02",Vector3(-20.4,.175,-27.93884))
 var BANK:
@@ -12,7 +17,7 @@ var BANK:
 var BOTTOM:
 	get: return BANK+.025
 var PARKED:
-	get: return CENTER.y-2.55
+	get: return CENTER.y-Hoist.PARK_DROP
 var c
 var root: Node3D
 var cabin: AnimatableBody3D
@@ -23,6 +28,7 @@ var depth: Node3D
 var shutter=preload("res://scripts/campaign/five_day_well_shutter.gd").new()
 var original_surfaces=[]
 var original_shapes=[]
+var original_batches={}
 var original_cap: Node3D
 var cap_position=Vector3.ZERO
 
@@ -85,18 +91,35 @@ func maintenance_path(start: Vector3,destination: Vector3) -> PackedVector3Array
 	var lane=-26.4
 	return PackedVector3Array([start,c.ORIGIN+Vector3(a.x,BANK+.04,lane),c.ORIGIN+Vector3(b.x,BANK+.04,lane),destination])
 
+func bore(low: float,high: float) -> AABB:
+	return AABB(c.ORIGIN+Vector3(CENTER.x-Hoist.HALF,low,CENTER.z-Hoist.HALF),Vector3(Hoist.BORE,high-low,Hoist.BORE))
+
 func setup_steps(world) -> Array:
 	c=world.c
 	root=Node3D.new(); root.name="ServiceMaintenanceWell"; world.root.add_child(root)
 	var steps=[]
-	if not Space.active(c): steps.append(extend_legacy_branch)
-	var opening=AABB(c.ORIGIN+Vector3(CENTER.x-.54,-.4,CENTER.z-.54),Vector3(1.08,1.0,1.08))
-	for mesh in c.map.get_node("Ground").find_children("*","MeshInstance3D",true,false):
-		if mesh.mesh and (mesh.global_transform*mesh.mesh.get_aabb()).intersects(opening): steps.append(replace_cut.bind(mesh,opening))
-	for mesh in c.map.get_node("Buildings/A02").find_children("*","MeshInstance3D",true,false):
-		if mesh.mesh and (mesh.global_transform*mesh.mesh.get_aabb()).intersects(opening): steps.append(replace_cut.bind(mesh,opening))
+	var vault=bore(BANK+Hoist.HEAD,CENTER.y)
+	if Space.active(c):
+		queue_cuts(steps,c.map.get_node("Underground/CompactV8Passages"),vault)
+	else:
+		steps.append(extend_legacy_branch.bind(vault))
+	var opening=bore(-.4,.6)
+	var ground=c.map.get_node("Ground")
+	queue_cuts(steps,ground,opening)
+	queue_cuts(steps,c.map.get_node("Buildings/A02"),opening)
+	# Ground tiles below LevelPaving are instanced, not MeshInstance3Ds.
+	# Cover both the full GL batch and the Forward+ spatial cells.
+	for node in ground.find_children("*","MultiMeshInstance3D",true,false):
+		var path=str(node.get_meta("spatial_chunk_source",str(c.map.get_path_to(node))))
+		if not path.contains("Ground_") or not node.multimesh or not node.multimesh.mesh: continue
+		if (node.global_transform*node.get_aabb()).intersects(opening): steps.append(cut_batch.bind(node,opening))
 	steps.append(cut_paving.bind(opening)); steps.append(build_shaft); steps.append(build_cabin); steps.append(finish_setup)
 	return steps
+
+func queue_cuts(steps: Array,group: Node,opening: AABB):
+	for mesh in group.find_children("*","MeshInstance3D",true,false):
+		if mesh.mesh and (mesh.global_transform*mesh.mesh.get_aabb()).intersects(opening):
+			steps.append(replace_cut.bind(mesh,opening))
 
 func setup(world):
 	for step in setup_steps(world): step.call()
@@ -112,25 +135,8 @@ func setup_async(world,loading,ticket: int) -> bool:
 	return ticket==loading.generation
 
 func build_shaft():
-	# The existing outdoor shaft supplies lining, cover and authored materials.
-	var source_shaft=c.map.get_node("AccessShafts/H")
-	var source_at=c.map.get_node("Entrances/H").get_meta("shaft_center")
-	var offset=CENTER-source_at
-	for child in source_shaft.get_children():
-		if str(child.name).begins_with("ShaftLining") or str(child.name)=="CoverHinge":
-			var copy=child.duplicate(); root.add_child(copy); copy.global_transform=child.global_transform; copy.position+=offset
-			if str(child.name)=="CoverHinge":
-				cover=copy
-				# Fit the reused lid to this single-person shaft. Its source cap
-				# is wider and otherwise protrudes across the pedestrian bypass.
-				var bounds=Library.new().bounds(cover,cover.transform.affine_inverse())
-				var factor=.98/maxf(bounds.size.x,bounds.size.z)
-				for part in cover.get_children():
-					if part is Node3D: part.position-=Vector3(bounds.position.x,bounds.position.y,bounds.get_center().z)
-				cover.scale*=factor
-				cover.position=CENTER+Vector3(0,.015,-.49); cover.rotation.y=-PI/2; cover.rotation.z=0.0
-				# Fitting changes child offsets; reproject in this smaller lid's frame.
-				preload("res://scripts/campaign/huaiyin_manhole_paint.gd").apply_cover(cover,"ServiceWell",true)
+	build_landing()
+	cover=Hoist.build(self)
 
 # The recut branch and the original corridor share a single wall skin.
 # Never edit the imported material: some pieces also carry concrete.
@@ -159,16 +165,17 @@ func line_gallery():
 
 func finish_setup():
 	line_gallery()
-	preload("res://scripts/campaign/line_fittings.gd").well_rim(root,CENTER)
-	var light=OmniLight3D.new(); root.add_child(light); light.position=Vector3(CENTER.x,BOTTOM+2.5,CENTER.z); light.light_energy=.9; light.omni_range=5
+	var light=OmniLight3D.new(); root.add_child(light)
+	light.position=Vector3(CENTER.x,BANK+Hoist.HEAD+.06,CENTER.z+.91)
+	light.light_color=Color("ffdcab"); light.light_energy=.9; light.omni_range=5
 
-func extend_legacy_branch():
+func extend_legacy_branch(vault: AABB):
 	var branch=c.map.get_node("Underground/HouseBathroomBranches")
 	original_cap=branch.get_node("ServiceEndWall_3"); cap_position=original_cap.position
 	original_cap.position.x=-22.45
 	for extension in preload("res://scripts/campaign/huaiyin_underground_grades.gd").well_extension(c.map,root,branch):
 		for node in extension.find_children("*","Node",true,false): node.owner=null
-		cut_mesh(extension,AABB(c.ORIGIN+CENTER+Vector3(-.54,BOTTOM-CENTER.y+2.4,-.54),Vector3(1.08,CENTER.y-BOTTOM,1.08)))
+		cut_mesh(extension,vault)
 
 func collision_for(mesh: MeshInstance3D):
 	var body=StaticBody3D.new(); body.collision_layer=1; body.collision_mask=2; mesh.add_child(body)
@@ -222,18 +229,64 @@ func replace_cut(mesh: MeshInstance3D,box: AABB):
 func body_shape(parent: Node3D,at: Vector3,size: Vector3):
 	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=size; shape.position=at; parent.add_child(shape)
 
+func cut_batch(node: MultiMeshInstance3D,hole: AABB):
+	# Like the station cut, split just the affected axis-aligned tile(s).
+	# Work on a private batch: the packed scene can back another live map.
+	var source=node.multimesh
+	var frame=Frame.relative(c.map,node)
+	var inverse=frame.affine_inverse()
+	var tile=source.mesh.get_aabb()
+	hole.position-=c.ORIGIN
+	var opening=Rect2(hole.position.x,hole.position.z,hole.size.x,hole.size.z)
+	var pieces: Array[Transform3D]=[]
+	var indices=PackedInt32Array()
+	var changed=false
+	var shown=0
+	for i in source.instance_count:
+		var at=source.get_instance_transform(i)
+		var world=frame*at
+		var bounds=world*tile
+		var rect=Rect2(bounds.position.x,bounds.position.z,bounds.size.x,bounds.size.z)
+		if not bounds.intersects(hole) or not rect.has_area():
+			pieces.append(at); indices.append(i)
+		else:
+			changed=true
+			for part in Metro.subtract(rect,opening):
+				var scale_xz=Vector3(part.size.x/rect.size.x,1.,part.size.y/rect.size.y)
+				var center=Vector3(part.get_center().x,bounds.get_center().y,part.get_center().y)
+				var basis=Basis.from_scale(scale_xz)*world.basis
+				pieces.append(inverse*Transform3D(basis,center-basis*tile.get_center()))
+				indices.append(i)
+		if i<source.visible_instance_count: shown=pieces.size()
+	if not changed: return
+	var batch=MultiMesh.new()
+	batch.transform_format=source.transform_format; batch.mesh=source.mesh
+	batch.custom_aabb=source.custom_aabb
+	batch.use_colors=source.use_colors; batch.use_custom_data=source.use_custom_data
+	batch.instance_count=pieces.size()
+	if source.visible_instance_count>=0: batch.visible_instance_count=shown
+	for i in pieces.size():
+		batch.set_instance_transform(i,pieces[i])
+		if batch.use_colors: batch.set_instance_color(i,source.get_instance_color(indices[i]))
+		if batch.use_custom_data: batch.set_instance_custom_data(i,source.get_instance_custom_data(indices[i]))
+	original_batches[node]={"mesh":source}
+	# As with the metro cut, indices into the uncut city grid only apply
+	# to the original resource, not the split replacement tiles.
+	if node.has_meta("source_instance_indices"):
+		original_batches[node].indices=node.get_meta("source_instance_indices")
+		node.remove_meta("source_instance_indices")
+	node.multimesh=batch
+
 func cut_paving(hole: AABB):
 	if not c.map.has_node("Ground/PavingCollision"): return
 	for shape in c.map.get_node("Ground/PavingCollision").get_children():
-		if not shape is CollisionShape3D or not shape.shape is BoxShape3D: continue
+		if not shape is CollisionShape3D or shape.disabled or not shape.shape is BoxShape3D: continue
 		var bounds=shape.global_transform*AABB(-shape.shape.size*.5,shape.shape.size)
 		if not bounds.intersects(hole): continue
 		original_shapes.append({"node":shape,"disabled":shape.disabled}); shape.disabled=true
 		var b=Rect2(Vector2(bounds.position.x,bounds.position.z),Vector2(bounds.size.x,bounds.size.z))
-		var h=b.intersection(Rect2(Vector2(hole.position.x,hole.position.z),Vector2(hole.size.x,hole.size.z)))
-		var pieces=[Rect2(b.position,Vector2(h.position.x-b.position.x,b.size.y)),Rect2(Vector2(h.end.x,b.position.y),Vector2(b.end.x-h.end.x,b.size.y)),Rect2(Vector2(h.position.x,b.position.y),Vector2(h.size.x,h.position.y-b.position.y)),Rect2(Vector2(h.position.x,h.end.y),Vector2(h.size.x,b.end.y-h.end.y))]
-		for rect in pieces:
-			if rect.size.x<.001 or rect.size.y<.001: continue
+		var opening=Rect2(hole.position.x,hole.position.z,hole.size.x,hole.size.z)
+		for rect in Metro.subtract(b,opening):
 			var body=StaticBody3D.new(); root.add_child(body)
 			body_shape(body,Vector3(rect.get_center().x,bounds.get_center().y,rect.get_center().y)-c.ORIGIN,Vector3(rect.size.x,bounds.size.y,rect.size.y))
 
@@ -247,38 +300,27 @@ func fit_instance(model: Node3D,parent: Node3D,frame: Transform3D,size: Vector3,
 	var stretch=size/box.size; model.transform=Transform3D(Basis.from_scale(stretch),at-box.position*stretch)*model.transform
 	return model
 
-func build_landing(asset: Node3D):
+func build_landing():
 	var deck=StaticBody3D.new(); deck.name="MaintenanceLanding"; root.add_child(deck)
-	if not Space.active(c):
-		# The bottom slice of the cabin includes its wall lips. Its walking
-		# face sat 57 mm below the box. Seat one plate on the actual shoulders.
-		var size=Vector3(2.2,.06,2*Sewer.SHOULDER)
-		var plate=MeshInstance3D.new(); plate.name="SteelDeck"; deck.add_child(plate)
-		var block=BoxMesh.new(); block.size=size
-		var steel=StandardMaterial3D.new()
-		steel.albedo_texture=preload("res://assets/fieldwork/old_zinc.png")
-		steel.uv1_triplanar=true; steel.uv1_scale=Vector3.ONE*.6; steel.roughness=.72
-		block.material=steel; plate.mesh=block; plate.position=Vector3(CENTER.x,BANK-.03,CENTER.z)
-		body_shape(deck,plate.position,size)
-		return
-	var landing=asset.find_child("cabin",true,false).duplicate(); root.add_child(landing); landing.global_transform=asset.find_child("cabin",true,false).global_transform
-	var landing_bounds=Library.new().bounds(landing,landing.get_parent().global_transform)
-	var slab=landing_bounds; slab.size.y=.06; Cut.cut(self,landing,slab,true,false)
-	if is_instance_valid(landing):
-		fitted(landing,deck,Vector3(2.2,.06,2.4),Vector3(CENTER.x-1.1,BANK-.06,CENTER.z-1.2))
-		body_shape(deck,Vector3(CENTER.x,BANK-.03,CENTER.z),Vector3(2.2,.06,2.4)); landing.free()
+	# In the compact alcove steel sits 2 mm above the concrete. In the
+	# arched gallery it spans the open channel flush with both shoulders.
+	var compact=Space.active(c)
+	var size=Vector3(2.2,.06,2.4 if compact else 2*Sewer.SHOULDER)
+	var plate=MeshInstance3D.new(); plate.name="SteelDeck"; deck.add_child(plate)
+	var block=BoxMesh.new(); block.size=size
+	var steel=StandardMaterial3D.new()
+	steel.albedo_texture=preload("res://assets/fieldwork/old_zinc.png")
+	steel.uv1_triplanar=true; steel.uv1_scale=Vector3.ONE*.6; steel.roughness=.72
+	block.material=steel; plate.mesh=block
+	plate.position=Vector3(CENTER.x,BANK-.03+(.002 if compact else 0.),CENTER.z)
+	body_shape(deck,plate.position,size)
 
 func build_cabin():
-	var asset=Library.new().instantiate("neighborhood/elevator"); root.add_child(asset)
 	cabin=AnimatableBody3D.new(); cabin.name="SinglePersonCabin"; cabin.sync_to_physics=false; cabin.collision_layer=1; cabin.collision_mask=2; root.add_child(cabin)
-	# Source parts are normalized in their asset coordinate space, not map space.
-	asset.global_transform=Transform3D.IDENTITY
-	build_landing(asset)
-	fitted(asset.find_child("cabin",true,false),cabin,Vector3(.96,2.3,.96),Vector3(-.48,-.012,-.48))
-	for row in [[Vector3(0,-.025,0),Vector3(.96,.05,.96)],[Vector3(-.455,1.13,0),Vector3(.05,2.3,.96)],[Vector3(.455,1.13,0),Vector3(.05,2.3,.96)],[Vector3(0,1.13,-.455),Vector3(.96,2.3,.05)],[Vector3(0,2.275,0),Vector3(.96,.05,.96)]]: body_shape(cabin,row[0],row[1])
-	door=shutter.construct(self,asset.find_child("door",true,false))
+	Car.new().shell(self)
+	door=shutter.construct(self)
 	depth=preload("res://scripts/campaign/well_depth.gd").new(); cabin.add_child(depth); depth.build(self)
-	cabin.position=Vector3(CENTER.x,PARKED,CENTER.z); asset.free()
+	cabin.position=Vector3(CENTER.x,PARKED,CENTER.z)
 
 func pose(height: float,opening: float):
 	# The shutter can move while the cage is parked. Don't dirty the
@@ -291,8 +333,9 @@ func pose(height: float,opening: float):
 	if depth.previous_drop==drop: return
 	handwheel.rotation.z=-drop*PI
 	depth.sync(drop)
-	# Lid stays up while the cabin intersects ground, then closes over the hole.
-	var fraction=clampf((2.55-drop)/.25,0,1)
+	# Clear the underside and reinforcing ribs before starting the swing.
+	# Reversing travel at any point retraces the same safe arc.
+	var fraction=1.-smoothstep(LID_CLEAR_DROP,Hoist.PARK_DROP,drop)
 	cover.rotation.z=float(cover.get_meta("open_angle"))*fraction
 
 func restore():
@@ -306,6 +349,12 @@ func restore():
 		for body in stored.layers:
 			if is_instance_valid(body): body.collision_layer=stored.layers[body]
 	if is_instance_valid(original_cap): original_cap.position=cap_position
+	for batch in original_batches:
+		if not is_instance_valid(batch): continue
+		var original=original_batches[batch]
+		batch.multimesh=original.mesh
+		if original.has("indices"): batch.set_meta("source_instance_indices",original.indices)
+	original_batches.clear()
 	for stored in original_shapes:
 		if is_instance_valid(stored.node): stored.node.disabled=stored.disabled
 	original_surfaces=[]; original_shapes=[]; original_cap=null; cabin=null; door=null; cover=null; handwheel=null; depth=null; root=null; shutter.release()

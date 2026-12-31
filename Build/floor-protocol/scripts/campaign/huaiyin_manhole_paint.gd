@@ -10,7 +10,8 @@ const VARIANTS={
 	"P":[-2.0,Color(.91,.86,.77)],
 	"A02_Bathroom":[2.0,Color(.77,.72,.64)],
 	"A03_Bathroom":[-3.0,Color(.82,.78,.71)],
-	"ServiceWell":[3.0,Color(.85,.78,.68)]
+	# The lift's rear hinge maps local X to +Z. Read from the boarding side.
+	"ServiceWell":[93.0,Color(.85,.78,.68)]
 }
 
 static func apply(map: Node3D) -> int:

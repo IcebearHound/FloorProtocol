@@ -1,5 +1,5 @@
 extends RefCounted
-## Uses the imported solid steel leaf and the original cabin opening.
+## Each pressed link shares one closed steel section and its rolled hem.
 ## The articulated leaves disappear into a real overhead receiver, not the garden.
 const WIDTH=.86
 const RISE=1.97
@@ -9,14 +9,13 @@ const PANEL_DEPTH=.033
 const TRACK_Z=.455
 const CASE_CENTER=Vector3(0,2.105,.333)
 const CASE_SIZE=Vector3(.948,.24,.219)
-const Cut=preload("res://scripts/campaign/vent_geometry_cut.gd")
 
 var door: AnimatableBody3D
 var barrier: CollisionShape3D
 var slats: Array[Node3D]=[]
 var last_open=-1.0
 
-func construct(builder,leaf: MeshInstance3D) -> AnimatableBody3D:
+func construct(builder) -> AnimatableBody3D:
 	door=AnimatableBody3D.new()
 	door.name="ManualCabinDoor"; door.sync_to_physics=false; door.collision_layer=1; door.collision_mask=2
 	builder.cabin.add_child(door)
@@ -38,29 +37,12 @@ func construct(builder,leaf: MeshInstance3D) -> AnimatableBody3D:
 	var trim=Car.new()
 	trim.portal()
 	trim.attach(door,"TwinGuides")
-	var master: MeshInstance3D=builder.fitted(leaf,door,Vector3(WIDTH,RISE,PANEL_DEPTH),Vector3(-WIDTH*.5,0,-PANEL_DEPTH*.5))
-	var enamel=rail_material.duplicate()
-	preload("res://scripts/campaign/casting_surface.gd").coat(enamel,Car.JADE)
-	enamel.albedo_color=Color("90aca8")
-	var hardware=preload("res://scripts/campaign/field_hardware.gd").new()
-	door.add_child(hardware)
 	for i in SLAT_COUNT:
 		var pivot=Node3D.new()
 		pivot.name="LinkedSteelSlat%02d"%i
 		door.add_child(pivot)
-		var slat: MeshInstance3D=master.duplicate()
-		pivot.add_child(slat)
-		var y=i*PITCH
-		var cut_min=door.to_global(Vector3(-WIDTH*.5-.02,y,-PANEL_DEPTH*.5-.02))
-		Cut.cut(builder,slat,AABB(cut_min,Vector3(WIDTH+.04,PITCH,PANEL_DEPTH+.04)),true,false)
-		if is_instance_valid(slat):
-			slat.position.y-=y+.5*PITCH
-			slat.material_override=enamel
-		Car.hardware(pivot,i)
-		if i==14:
-			hardware.print_on(pivot,Vector3(0,0,.025),"07    /    检修专用    ·    限乘 1 人",.039)
+		Car.hardware(pivot,i,Vector3(WIDTH,PITCH,PANEL_DEPTH))
 		slats.append(pivot)
-	master.free()
 	barrier=CollisionShape3D.new()
 	barrier.name="MovingLinkedSteelCurtain"
 	barrier.shape=BoxShape3D.new()

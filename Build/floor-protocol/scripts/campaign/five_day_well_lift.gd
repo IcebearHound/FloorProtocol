@@ -71,10 +71,19 @@ func hint() -> String:
 func call_hint() -> String:
 	return "空舱上升中，退后" if c.public.five_day.world.get("well_lift",{}).get("resetting",false) else "[ 左键 ] 叫回空舱"
 
-func sweep_clear(from_height: float,to_height: float) -> bool:
+func sweep_clear(from_height: float,to_height: float,operator_id: int=0) -> bool:
+	var low=minf(from_height,to_height)
+	var high=maxf(from_height,to_height)
+	var swing=high>geometry.PARKED and low<geometry.CENTER.y-geometry.LID_CLEAR_DROP
 	for p in c.game.players.values():
+		if p.peer_id==operator_id: continue
 		var at=p.global_position-c.ORIGIN-geometry.CENTER
-		if absf(at.x)<.78 and absf(at.z)<.78 and p.global_position.y+1.8>c.ORIGIN.y+minf(from_height,to_height)-.08 and p.global_position.y<c.ORIGIN.y+maxf(from_height,to_height)+2.4: return false
+		if absf(at.x)<.78 and absf(at.z)<.78 and p.global_position.y+1.8>c.ORIGIN.y+low-.08 and p.global_position.y<c.ORIGIN.y+high+2.4: return false
+		# A peer can stand on the lid while the car is still entirely below
+		# grade. Check the folding leaf separately, in both directions.
+		if swing and at.y+1.8>-.05 and at.y<geometry.Hoist.BORE:
+			var edge=(Vector2(at.x,at.z).abs()-Vector2.ONE*geometry.Hoist.HALF).max(Vector2.ZERO)
+			if edge.length_squared()<.28*.28: return false
 	return true
 
 func request(id: int,action: String):
@@ -142,7 +151,8 @@ func tick(delta: float):
 		var next=move_toward(s.height,geometry.PARKED,dt*1.2)
 		if s.door<.01 and sweep_clear(s.height,next): s.height=next
 	elif s.riding and not drive.is_empty() and float(c.model.data.total_time)-float(drive.at)<.3 and drive.token==s.token and s.door<.01:
-		s.height=clampf(s.height+int(drive.axis)*dt*1.2,geometry.BOTTOM,geometry.CENTER.y)
+		var next=clampf(s.height+int(drive.axis)*dt*1.2,geometry.BOTTOM,geometry.CENTER.y)
+		if sweep_clear(s.height,next,id): s.height=next
 	if s.riding and c.game.players.has(id): place(c.game.players[id],s)
 	if s.riding and before<geometry.CENTER.y-.001 and s.height>=geometry.CENTER.y-.001 and w.underground.repair.state().get("latched",false): w.underground.repair.state()["surfaced"]=true
 

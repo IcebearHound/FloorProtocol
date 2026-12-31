@@ -46,6 +46,66 @@ func place_cage(height: float,opening: float):
 	lift.visuals()
 	await frames()
 
+func check_hatch(well,space):
+	var center=c.ORIGIN+well.CENTER
+	for x in [-.46,.46]:
+		for z in [-.46,.46]:
+			var at=center+Vector3(x,0,z)
+			var ray=PhysicsRayQueryParameters3D.create(at+Vector3.UP*.13,at-Vector3.UP*.12,1)
+			var hit=space.intersect_ray(ray)
+			check(not hit.is_empty() and well.cover.is_ancestor_of(hit.collider) and absf(hit.position.y-at.y)<.006,"closed deck supports corner "+str(Vector2(x,z)))
+
+func check_paving_batches(well):
+	# Physics alone misses a second visual floor in the full or partitioned
+	# ground batches. Check all site tiles, not just the ones the cutter saw.
+	var span=AABB(c.ORIGIN+well.CENTER-Vector3(.48,.56,.48),Vector3(.96,.68,.99))
+	var intrusions=[]
+	for node in c.map.get_node("Ground").find_children("*","MultiMeshInstance3D",true,false):
+		var path=str(node.get_meta("spatial_chunk_source",str(c.map.get_path_to(node))))
+		if not path.contains("Ground_") or not node.multimesh or not node.multimesh.mesh: continue
+		var batch=node.multimesh
+		var tile=batch.mesh.get_aabb()
+		for i in batch.instance_count:
+			if (node.global_transform*batch.get_instance_transform(i)*tile).intersects(span):
+				intrusions.append([node.get_path(),i])
+	check(intrusions.is_empty(),"no instanced paving through the car: "+str(intrusions))
+
+func check_travel(well,space):
+	# Bound real closed-car vertices (not the passenger capsule) including
+	# the folded hems, pull, tilted gauge housing and running shoes.
+	var bounds=AABB(Vector3.ZERO,Vector3.ZERO)
+	var inverse=well.cabin.global_transform.affine_inverse()
+	for part in well.cabin.find_children("*","MeshInstance3D",true,false):
+		if not part.mesh or not part.is_visible_in_tree(): continue
+		var frame=inverse*part.global_transform
+		for s in part.mesh.get_surface_count():
+			for point in part.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				bounds=bounds.expand(frame*point)
+	check(bounds.size.x>=.959 and bounds.size.y>2.32 and bounds.end.z>.50,"swept volume includes the full car and projecting pull")
+	var p=game.local_player
+	var before=p.position
+	var lift=c.five_day.underground.lift
+	p.position=c.ORIGIN+well.CENTER+Vector3(.51,0,.51)
+	check(not lift.sweep_clear(well.PARKED,well.PARKED+.02),"peer on a corner blocks the lid before the roof reaches grade")
+	p.position=before
+	var q=PhysicsShapeQueryParameters3D.new()
+	q.shape=BoxShape3D.new(); q.collision_mask=1
+	q.exclude=[well.cabin.get_rid(),well.door.get_rid()]
+	var travel=well.CENTER.y-well.BOTTOM
+	q.shape.size=bounds.size+Vector3.UP*travel
+	q.transform.origin=c.ORIGIN+well.CENTER+bounds.get_center()-Vector3.UP*travel*.5
+	var hits=space.intersect_shape(q,8)
+	check(hits.is_empty(),"entire car clears ground, fixed rails, vault and landing: "+str(hits.map(func(hit): return hit.collider.get_path())))
+	q.shape.size=bounds.size
+	for drop in [1.64,2.30,2.365,2.405,2.46,2.51,2.55,2.46,2.365]:
+		await place_cage(well.CENTER.y-drop,0)
+		q.transform.origin=well.cabin.global_position+bounds.get_center()
+		check(space.intersect_shape(q,2).is_empty(),"car and folding deck separated at "+str(drop))
+		if drop==1.64:
+			await scene_capture("well-eye-crossing",well.cabin.global_position+Vector3.UP*1.64,well.handwheel.global_position)
+			await scene_capture("well-rim-crossing",c.ORIGIN+well.CENTER+Vector3(1.06,1.43,1.5),c.ORIGIN+well.CENTER)
+		if drop==2.55: check_hatch(well,space)
+
 func scene_capture(label: String,at: Vector3,look: Vector3):
 	var dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if DisplayServer.get_name()=="headless" or dir.is_empty(): return
@@ -91,7 +151,7 @@ func run():
 		door_query.transform.origin=c.ORIGIN+well.CENTER+Vector3(-fraction*1.02,1.125,.455)
 		for contact in space.intersect_shape(door_query,16):
 			if well.cover.is_ancestor_of(contact.collider): cover_clear=false
-	check(cover_clear,"reused manhole lid clears complete manual door slide")
+	check(cover_clear,"upright inspection deck stays behind the shutter")
 	q.transform.origin=c.ORIGIN+well.CENTER+Vector3(0,.9,0)
 	check(space.intersect_shape(q,2).is_empty(),"one player's capsule fits inside real maintenance cabin")
 	check(sqrt(2)*(.86-.52)<.52,"cabin floor cannot fit two standing player capsules side by side or diagonally")
@@ -105,6 +165,8 @@ func run():
 	var hit=KinematicCollision3D.new()
 	check(p.test_move(p.global_transform,Vector3(0,0,1.2),hit) and hit.get_collider()==well.door,"closed manual door physically retains passenger")
 	p.position=c.ORIGIN+Vector3(-18,.1,-18)
+	check_paving_batches(well)
+	await check_travel(well,space)
 	for height in [.175,-1.0,-3.0,-5.0,-8.0,well.BOTTOM]:
 		await place_cage(height,0)
 		q.transform.origin=c.ORIGIN+Vector3(well.CENTER.x,height+.9,well.CENTER.z)
@@ -121,7 +183,11 @@ func run():
 	check(await walk_to(c.ORIGIN+Vector3(well.CENTER.x,well.BOTTOM,well.CENTER.z+1.15)),"passenger exits lower cabin into real sewer extension")
 	check(await walk_to(c.ORIGIN+Vector3(-12,well.BOTTOM,well.CENTER.z+1.15)),"extended branch connects to original house branch by actual walking")
 	await scene_capture("well-underground",c.ORIGIN+Vector3(-17,-7.8,-25.8),c.ORIGIN+Vector3(well.CENTER.x,-8.5,well.CENTER.z))
+	var bank=c.ORIGIN+Vector3(well.CENTER.x,well.BANK,well.CENTER.z)
+	await scene_capture("well-vault-return",bank+Vector3(1.27,1.61,1.94),bank+Vector3(0,2.56,0))
+	var batches=well.original_batches.duplicate()
 	well.restore(); await frames()
+	for node in batches: check(node.multimesh==batches[node].mesh,"teardown restores "+str(node.get_path()))
 	check(c.map.get_node("Underground/HouseBathroomBranches/ServiceEndWall_3").position.x==well.cap_position.x,"teardown restores original branch end cap")
 	print("FIVE_DAY_WELL_GEOMETRY ",checks," checks ",failures.size()," failures")
 	game.return_menu(); game.queue_free(); await frames(); quit(0 if failures.is_empty() else 1)
