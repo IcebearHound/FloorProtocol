@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cdleexxen5cvv"
-path="res://.godot/imported/after_hours.png-03d9309549eab61771b4bdc92ef66d29.ctex"
+path.bptc="res://.godot/imported/after_hours.png-03d9309549eab61771b4bdc92ef66d29.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/clinic_2013/after_hours.png"
-dest_files=["res://.godot/imported/after_hours.png-03d9309549eab61771b4bdc92ef66d29.ctex"]
+dest_files=["res://.godot/imported/after_hours.png-03d9309549eab61771b4bdc92ef66d29.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

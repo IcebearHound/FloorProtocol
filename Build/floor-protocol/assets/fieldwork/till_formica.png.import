@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dk7t7ff5fxypw"
-path="res://.godot/imported/till_formica.png-0f01eeabe97d159b81fe4de82a4b283a.ctex"
+path.bptc="res://.godot/imported/till_formica.png-0f01eeabe97d159b81fe4de82a4b283a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/fieldwork/till_formica.png"
-dest_files=["res://.godot/imported/till_formica.png-0f01eeabe97d159b81fe4de82a4b283a.ctex"]
+dest_files=["res://.godot/imported/till_formica.png-0f01eeabe97d159b81fe4de82a4b283a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2ttj83l1eouq"
-path="res://.godot/imported/china_ware.png-0ef3c4b8e7b322720553c0e8e920037c.ctex"
+path.bptc="res://.godot/imported/china_ware.png-0ef3c4b8e7b322720553c0e8e920037c.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/fieldwork/china_ware.png"
-dest_files=["res://.godot/imported/china_ware.png-0ef3c4b8e7b322720553c0e8e920037c.ctex"]
+dest_files=["res://.godot/imported/china_ware.png-0ef3c4b8e7b322720553c0e8e920037c.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
