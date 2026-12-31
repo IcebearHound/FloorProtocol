@@ -93,11 +93,48 @@ func run():
 	host.begin(17)
 	check(host.hand_writer==null and host.deposit.is_empty() and reads(slot,8),"new game drains and clears its last receipt")
 	road_snapshot(host)
+	floor_snapshot(host)
 	for link in host.deposit_changed.get_connections(): host.deposit_changed.disconnect(link.callable)
 	for suffix in ["",".bak",".other"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(slot+suffix))
 	print("HAND_DEPOSIT ",checks," checks; ",failures," failures")
 	quit(0 if failures==0 else 1)
+
+func floor_snapshot(host):
+	host.begin(703)
+	host.transition("facility")
+	check(host.save_game(),"an actual first visit can start at the facility entrance")
+	var world={"campaign_mode":true,"monsters":[],"containers":{},"elapsed":24.}
+	host.data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(world))
+	check(host.save_game(),"legacy floor without a runtime table remains readable")
+	var floor_bytes=FileAccess.get_file_as_bytes(slot)
+	world.metro={"stage":"docked","verified":{},"escort":0,"actors":[{"id":0},{"id":1}]}
+	host.data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(world))
+	host.data.facility_runtime=Marshalls.raw_to_base64(var_to_bytes({"rng_state":57,"metro_truth":{0:false,1:true}}))
+	var cache={}
+	if not host.save_game() or not host.load_entry(cache) or host.loaded_backup:
+		check(false,"a valid train and its private identity resume together")
+		return
+	var primary=FileAccess.get_file_as_bytes(slot)
+	var good=host.data.facility_snapshot
+	host.data.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes({"campaign_mode":true}))
+	check(not host.save_game() and not host.deposit.ok,"a malformed nested world cannot replace the primary")
+	host.data.facility_snapshot=good
+	host.data.facility_runtime=Marshalls.raw_to_base64(var_to_bytes({"rng_state":57,"metro_truth":{1:true}}))
+	host.save_hand()
+	host.finish_hand()
+	check(not host.deposit.ok and primary==FileAccess.get_file_as_bytes(slot) and floor_bytes==FileAccess.get_file_as_bytes(slot+".bak"),"missing escort truth cannot rotate the playable pair")
+	var broken=FileAccess.open(slot,FileAccess.WRITE)
+	if not broken: check(false,"prepare damaged primary"); return
+	broken.store_string(JSON.stringify(host.data,"",true,true)); broken.close()
+	if not host.load_entry(cache) or not host.loaded_backup:
+		check(false,"changed bytes invalidate the preview; use the readable floor backup")
+		return
+	var record=State.Review.Facility.read(host.data)
+	check(not record.is_empty() and record.world.elapsed==24. and not record.world.has("metro"),"the recovered world is the original floor, not a new lobby")
+	check(host.save_game() and FileAccess.get_file_as_bytes(slot+".bak")==floor_bytes,"bad primary never rotates over its rescue")
+	host.data.facility_players={"host":{"counts":{"fuse":1},"position":[0.,null,0.]}}
+	check(not host.save_game(),"a broken player position cannot replace a good world")
 
 func road_snapshot(host):
 	host.FiveDay.enter(host,"D2-03")

@@ -575,7 +575,6 @@ func _stock_view(stock: Variant) -> Variant:
 # checking and any legacy decoding on the owner, not the background writer.
 func _ready_to_write(leaf: SaveLeaf) -> bool:
 	var snapshot=leaf.snapshot
-	if snapshot.get("stage","") in STAGES and snapshot.stage!="home": return true
 	var probe=snapshot.duplicate(false)
 	probe.supplies=_stock_view(snapshot.get("supplies"))
 	var ledger=snapshot.get("physical_items")
@@ -698,6 +697,9 @@ func load_game(path: String="") -> bool:
 
 func valid(value: Variant) -> bool:
 	if not value is Dictionary or value.get("schema",0)!=SCHEMA or value.get("stage","") not in STAGES: return false
+	# Validate the embedded world before choosing the primary over its backup,
+	# and before either the synchronous or the hand writer can rotate the pair.
+	if value.stage=="facility" and not Review.Facility.valid(value): return false
 	if not preload("res://scripts/campaign/physical_items.gd").valid(value): return false
 	if not Accounts.valid(value) or not preload("res://scripts/campaign/neighborhood_bank.gd").valid(value): return false
 	if not preload("res://scripts/campaign/watch_round.gd").valid(value): return false

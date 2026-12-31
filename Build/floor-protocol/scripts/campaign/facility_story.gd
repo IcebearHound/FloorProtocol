@@ -134,7 +134,7 @@ func hold(p,key: String,delta: float) -> bool:
 # Only durable, token-owned records survive a process restart. In-flight UI
 # commands and input packets are intentionally never restored.
 const PLAYER_FIELDS=["downed","rescue_left","health","hurt_until","battery","exposure","exposure_spent","yaw","pitch","stamina","captured","hidden","hide_key","hide_yaw","hide_pressure","hide_check_after","hide_witnessed","safe_until","coffee_until","death_until","death_started","death_actor","death_style","death_serial","flashlight","crouching"]
-const VECTOR_FIELDS=["position","hide_return","last_safe","death_source"]
+const VECTOR_FIELDS=Review.Facility.VECTORS
 
 func can_record_rolling_party() -> bool:
 	# The rolling world snapshot and its identity rows must stay coherent,
@@ -425,11 +425,10 @@ func _restore_door_poses():
 		SlidingDoor.tick(leaf,0.)
 
 func restore() -> bool:
-	if not game.authority or not chapter.model.data.has("facility_snapshot"): return false
-	var bytes=Marshalls.base64_to_raw(chapter.model.data.facility_snapshot)
-	if bytes.size()>262144: return false
-	var saved=bytes_to_var(bytes)
-	if not saved is Dictionary or not game.ground.valid(saved) or not saved.get("campaign_mode",false) or not saved.has("monsters") or not saved.has("containers"): return false
+	if not game.authority: return false
+	var record=Review.Facility.read(chapter.model.data)
+	if record.is_empty(): return false
+	var saved=record.world
 	# A saved carrier may not have joined this session. Keep the recovered
 	# drawer and parked bag together even if a member save precedes a tick.
 	if return_parked_fuses(saved):
@@ -446,12 +445,11 @@ func restore() -> bool:
 	landing.sync_car(saved)
 	preload("res://scripts/campaign/double_entry.gd").begin(saved,chapter.public.code)
 	_restore_door_poses()
-	var runtime=bytes_to_var(Marshalls.base64_to_raw(chapter.model.data.get("facility_runtime",""))) if chapter.model.data.has("facility_runtime") else {}
-	if runtime is Dictionary:
-		game.subway.truth=runtime.get("metro_truth",{}).duplicate(true)
-		if runtime.has("rng_state"): game.rng.state=runtime.rng_state
-		game.director.automatic=runtime.get("director_automatic",not game.subway.active())
-		game.monsters.automatic=runtime.get("monsters_automatic",not game.subway.active())
+	var runtime=record.runtime
+	game.subway.truth=runtime.get("metro_truth",{}).duplicate(true)
+	if runtime.has("rng_state"): game.rng.state=runtime.rng_state
+	game.director.automatic=runtime.get("director_automatic",not game.subway.active())
+	game.monsters.automatic=runtime.get("monsters_automatic",not game.subway.active())
 	var metro=saved.get("metro",{})
 	if metro.get("stage","floor")!="floor" and not metro.has("escort"):
 		# Upgrade an in-progress campaign transfer in place. Train observations

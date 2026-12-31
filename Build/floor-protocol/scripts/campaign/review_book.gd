@@ -3,6 +3,7 @@ extends RefCounted
 ## A read-only investigation and a writable re-examination share no primary.
 const Files=preload("res://scripts/shift_archive.gd")
 const Leaf=preload("res://scripts/campaign/save_leaf.gd")
+const Facility=preload("res://scripts/campaign/facility_record.gd")
 const TITLES={"night":"第五夜 · 有线广播","desk":"图外负四层 · 落印前","platform":"末班车 · 检票前","route":"西干管 · 两区取证后","entry":"设施入口 · 下楼前"}
 const ORDER=["night","desk","platform"]
 const STALE="卷宗变了。请合上，重新取卷。"
@@ -62,19 +63,9 @@ static func keep(model,mark: String,bytes: PackedByteArray,improved=false) -> bo
 	return leaf.committed
 
 static func physical(data: Dictionary) -> Dictionary:
-	if data.get("stage")!="facility" or not data.get("facility_snapshot") is String or data.facility_snapshot.length()>349528: return {}
-	var raw=Marshalls.base64_to_raw(data.facility_snapshot)
-	if raw.is_empty() or raw.size()>262144: return {}
-	var s=bytes_to_var(raw)
-	if not s is Dictionary or not s.get("campaign_mode",false) or not s.has_all(["monsters","containers"]) or not load("res://scripts/ground_items.gd").valid(s): return {}
-	if not data.get("facility_runtime") is String or data.facility_runtime.is_empty() or data.facility_runtime.length()>349528: return {}
-	var runtime=bytes_to_var(Marshalls.base64_to_raw(data.facility_runtime))
-	if not runtime is Dictionary or not runtime.has("rng_state"): return {}
-	if section(s)=="platform":
-		if not runtime.get("metro_truth") is Dictionary or runtime.metro_truth.is_empty(): return {}
-		for actor in s.metro.actors:
-			if not runtime.metro_truth.has(actor.get("id")): return {}
-	return s
+	var record=Facility.read(data)
+	if record.is_empty() or not record.runtime.has("rng_state"): return {}
+	return record.world
 
 static func matches(data: Dictionary,mark: String) -> bool:
 	if data.is_empty() or data.get("five_day",{}).get("failed",false): return false

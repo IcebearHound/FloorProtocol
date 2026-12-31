@@ -271,6 +271,7 @@ func start(resume: bool=false, recover_facility_entry: bool=false, local_facilit
 	trace.mark("start_round")
 	enabled=true
 	_boot(model.public_view())
+	if not enabled: return
 	trace.mark("boot")
 	_send_boot()
 	if resume: attach_member(1,game.reconnect_token)
@@ -4147,7 +4148,14 @@ func enter_facility():
 		game.state["intake_arrival"]={"count":game.players.size()}
 	if is_instance_valid(facility_story): facility_story.dispose()
 	facility_story=load("res://scripts/campaign/facility_story.gd").new(); facility_story.game=game; facility_story.chapter=self; add_child(facility_story); facility_story.setup()
-	if not facility_story.restore() and game.authority: facility_story.checkpoint()
+	if not game.authority: return
+	if not model.data.has("facility_snapshot"):
+		facility_story.checkpoint()
+	elif not facility_story.restore():
+		# Never checkpoint the just-built, empty scene over a rejected resume.
+		enabled=false
+		game.return_menu()
+		game.hud.notify("设施存档读取失败，已保留原进度。",8)
 
 func facility_hold(p,key: String,delta: float) -> bool:
 	return facility_story.hold(p,key,delta) if enabled and not active and is_instance_valid(facility_story) else false
