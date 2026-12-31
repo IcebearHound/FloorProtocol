@@ -205,7 +205,9 @@ static func objective(g,s: Dictionary) -> String:
 	if s.get("case_ground",false): return "找回档案 · "+g.director.room_name(s.case_pos)
 	if s.get("archive_done",false) and g.objectives_done(): return "护送档案至电梯"
 	if not s.get("reception_done",false): return "核验访客 · %s / %s" % [s.get("visitor_index",0),s.get("visitor_required",2)]
-	if not s.get("power_done",false): return "搜集保险丝 · %s / 2" % s.get("team_fuses",0) if not s.get("fuses_installed",false) else "校准备用回路"
+	if not s.get("power_done",false):
+		if s.get("fuses_installed",false): return "校准备用回路"
+		return "搜集保险丝 · %d / 2"%mini(2,int(s.get("team_fuses",0))+int(s.get("fuses_inserted",0)))
 	if s.get("orders_done",0)<s.get("orders_required",0): return "检修工单 · %s / %s" % [s.orders_done,s.orders_required]
 	if not g.world.wing.complete(): return "封闭翼区 · 恢复三处中继 %s / 3" % s.get("wing_relays",{}).values().count(true)
 	return "封存出楼档案"

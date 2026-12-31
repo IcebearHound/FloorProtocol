@@ -31,7 +31,9 @@ static func draw(h,objective: String,aim=null):
 	if blocked: return
 	var guide=g.guidance
 	var job: Dictionary=guide.current()
-	if not job.is_empty() and not g.world.targets.has(job.key): job={}
+	if not job.is_empty() and not g.world.targets.has(job.key):
+		# A dropped fuse has a live ledger position, not a station Area3D.
+		if not job.key.begins_with("loose_") or guide.destination(job.key).is_empty(): job={}
 	navigator(h.canvas,p,guide,job,objective,s,aim)
 	var pursuit=preload("res://scripts/exposure_hunt.gd").seconds(s,p.peer_id)
 	if p.exposure>0. or pursuit>0:
@@ -146,6 +148,7 @@ static func navigator(c: Control,p,guide,job: Dictionary,objective: String,s: Di
 		label="取"+label
 		note="已备 %d/2"%mini(2,int(s.get("team_fuses",0))+int(s.get("fuses_inserted",0)))
 	var brief=Brief.for_job(job,s)
+	if key.begins_with("loose_fuse_"): brief[1]=job.hint
 	Frame.dock(c,Frame.NW)
 	plate(c,Rect2(40,32,364,124))
 	c.draw_rect(Rect2(40,32,3,124),ink)

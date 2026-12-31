@@ -272,6 +272,13 @@ func drop_and_recover(key: String):
 		check(row.get("tape","")==originals.back() and bag.tape_ids==[originals.front()] and s.tapes==archive,"dropping_last_original_keeps_all_team_evidence")
 	else:
 		check(s.team_fuses==fuses-1,"ground_fuse_is_not_a_carried_fuse")
+		game.guidance.refresh()
+		var pin="loose_fuse_"+id
+		var power=preload("res://scripts/shift_log.gd").checklist(game)[1]
+		check(power[5]==pin and power[2]==fuses-1,"independent_shift_checklist_points_to_the_missing_fuse")
+		game.guidance.track(pin)
+		var mark=game.guidance.destination(pin)
+		check(mark.get("pickup")==id and game.guidance.current().get("pos")==Ground.position(row)+Vector3.UP*.09,"loose_fuse_guidance_uses_the_physical_ground_record")
 	pose(p.position,Ground.position(row)+Vector3.UP*.09)
 	check(game.ground.target(p)==id and p.aim_target()=="","loose_item_wins_reticle_"+key)
 	game.request_action("ground_take",id)
@@ -280,6 +287,9 @@ func drop_and_recover(key: String):
 	await tap(KEY_E)
 	settle()
 	game.request_action("ground_take",id)
+	if key=="fuse":
+		game.guidance.refresh()
+		check(game.guidance.destination("loose_fuse_"+id).is_empty() and preload("res://scripts/shift_log.gd").checklist(game)[1][5]=="power","recovered_fuse_retires_the_pin_and_restores_the_breaker_stop")
 	check(not s.ground.has(id) and bag.amount(key,p)==amount and bag.tape_ids==originals and s.tapes==archive and s.team_fuses==fuses and receipt("take",key),"recovered_once_without_changing_originals_"+key)
 
 func quest_items():

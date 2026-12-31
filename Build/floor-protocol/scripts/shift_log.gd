@@ -138,7 +138,7 @@ static func checklist(g) -> Array:
 	# jobs and dropped case. Never offer a completed or missing stop.
 	for entry in g.guidance.entries:
 		var key=entry.key
-		if power.is_empty() and (key=="power" or s.get("containers",{}).get(key,{}).get("items",{}).get("fuse",0)>0): power=key
+		if power.is_empty() and (key=="power" or key.begins_with("loose_fuse_") or s.get("containers",{}).get(key,{}).get("items",{}).get("fuse",0)>0): power=key
 		if wing.is_empty() and not entry.optional and (key.begins_with("relay_") or key.begins_with("facility_")): wing=key
 		if key in ["archive","dossier","exit"]: archive=key
 	var fuses=2 if s.get("fuses_installed",false) else mini(2,int(s.team_fuses)+int(s.get("fuses_inserted",0)))

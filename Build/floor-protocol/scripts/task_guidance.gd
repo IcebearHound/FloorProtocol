@@ -177,7 +177,9 @@ func catalogue() -> Array:
 	else:
 		if s.get("campaign_mode",false): campaign_alternatives(out,s)
 		if not s.power_done:
-			if not s.fuses_installed and s.team_fuses+int(s.get("fuses_inserted",0))<2:
+			var ready=s.team_fuses+int(s.get("fuses_inserted",0))
+			if not s.fuses_installed and ready<2:
+				loose(out,s,"fuse",ready)
 				for key in s.get("containers",{}):
 					if s.containers[key].items.get("fuse",0)>0: add_task(out,key,"保险丝 · "+game.world.layout.at(game.world.targets[key].position).title)
 			else: add_task(out,"power","安装保险丝 / 校准主配电")
