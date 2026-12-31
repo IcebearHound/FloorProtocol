@@ -189,8 +189,9 @@ func relay(game,record: Dictionary):
 	cue.light_energy=.26+.142*length+.531*lean
 
 func display(game):
-	if not is_instance_valid(game.local_player): return
-	var here=game.local_player.position
+	var p=Line.Walk.viewer(game)
+	if not is_instance_valid(p): return
+	var here=p.position
 	var section=Line.room_index(here)
 	# Keep the exterior in view on the whole approach from the stairs.
 	var visible_section=section if section>0 else 0 if plant.visible and here.distance_squared_to(L.EXCHANGE)<599. else -1

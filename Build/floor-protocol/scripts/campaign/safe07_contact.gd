@@ -198,7 +198,7 @@ func display(game):
 	var black=smoothstep(.132,.284,develop)-smoothstep(1.1,2.533,cleared)
 	if settled and cleared>3.3: return
 	settled=cleared>3.3
-	var person=game.local_player
+	var person=Walk.viewer(game)
 	var audio=game.world.imprint
 	for lamp in lamps: lamp["anomaly"]=1.-.976*black
 	var mode=2 if record.has("clear") else 1 if record.has("dark") else 0

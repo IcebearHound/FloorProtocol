@@ -19,6 +19,14 @@ const INLET=Vector3(-36.,-12.6,-7.)
 const BLOCKS=5
 const QUEUE=Vector3(-42.,0.,-1.)
 
+# Presentation only. Tasks, support and saved coordinates always belong
+# to the player who entered the walk, never to the observing camera.
+static func viewer(game):
+	var relay=game.get("spectator")
+	if is_instance_valid(relay) and relay.active and relay.target_id and relay.camera.current:
+		return game.players.get(relay.target_id,game.local_player)
+	return game.local_player
+
 static func lane(s: Dictionary,p) -> int:
 	return s.get("imprints",{}).get("walks",{}).get(p.peer_id,-1)
 

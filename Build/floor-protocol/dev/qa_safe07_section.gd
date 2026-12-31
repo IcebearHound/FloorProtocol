@@ -38,6 +38,7 @@ func inspect(probe):
 	s.mimic_active=false; s.monsters=[]; s.rules=[]
 	s.elapsed=21.; s.imprints={}; s.section_file={}
 	s.shafts=[Car.parked()]
+	observer_projection()
 	var plan=g.world.layout
 	for i in 4:
 		q.check(is_equal_approx(plan.floors[i].global_position.y,L.datum(i+1)),"actual slab B"+str(i+1))
@@ -109,6 +110,61 @@ func wall_case():
 	s.elapsed=clock; s.imprints={}; s.section_file={}
 	p.safe_until=safe; s.phase_until=calm
 	sheet.display(g)
+
+func observer_projection():
+	var relay=g.spectator
+	var home=p.position
+	var seconds=p.rescue_left
+	var env=p.camera.environment
+	var fov=g.walking_fov
+	var authority=g.authority
+	g.roster[975]={"name":"观战验收","role":3,"skin":p.skin}
+	g._spawn_player(975)
+	var ally=g.players[975]
+	var id=Passage.RETURN
+	var centre=Vector2i(id,19)
+	ally.position=Refund.place(19)+Refund.MARK
+	s.imprints={"refund":{"at":s.elapsed-3.,"step":0}}
+	Passage.enter(s,ally,id)
+	p.downed=true; p.rescue_left=0.
+	g.walking_fov=g.VIEW_MAX
+	d.spans.sync(g)
+	relay._process(0.)
+	d.refund.display(g)
+	q.check(relay.target_id==975 and relay.camera.current and not p.hearing.is_current() and relay.camera.fov==g.VIEW_MAX,"remote camera takes sight and sound together")
+	q.check(d.spans.eye==relay.camera and p.camera.environment==env,"remote fog stays off the unattended player's camera")
+	q.check(relay.camera.cull_mask==Passage.view(id) and relay.lamp.light_cull_mask==Passage.view(id) and d.spans.view==id and d.refund.room.visible and d.refund.rails[0].visible,"04 relay sees only the target's extended room")
+	var near_bay=d.spans.pieces.get(centre)
+	var distant=d.spans.pieces.get(centre+Vector2i(0,6))
+	q.check(near_bay and near_bay.visible and near_bay.get_child(0).get_node("Structure").collision_layer==Passage.mask(id) and distant and distant.visible and distant.get_child(0).get_node("Structure").collision_layer==0,"host keeps real support; the optical horizon adds none")
+	g.authority=false
+	d.spans.sync(g)
+	q.check(d.spans.last.is_empty() and d.spans.pieces.has(centre) and near_bay and near_bay.get_child(0).get_node("Structure").collision_layer==0 and p.collision_mask==9 and p.position==home,"a watching client has an image, not a second physical walk")
+	# The same bay changes from optical to occupied. Releasing the feed
+	# must not tear down either the local support or its viewing distance.
+	p.position=ally.position
+	Passage.enter(s,p,id)
+	d.spans.sync(g)
+	var tickets=d.spans.drift
+	p.downed=false; p.rescue_left=seconds
+	relay._process(0.)
+	q.check(d.spans.eye==p.camera and d.spans.drift==tickets and relay.camera.environment==null,"same-walk handoff keeps its moving ticket field")
+	q.check(not relay.active and not relay.ribbon.visible and p.hearing.is_current() and p.camera.current and not relay.lamp.visible,"rescue returns the listener and removes the overlay immediately")
+	q.check(d.spans.view==id and near_bay and d.spans.pieces.get(centre)==near_bay and near_bay.visible and near_bay.get_child(0).get_node("Structure").collision_layer==Passage.mask(id),"same-walk rescue keeps the occupied bay and reactivates its support")
+	g.authority=authority; p.position=home
+	s.imprints.walks.erase(p.peer_id)
+	d.spans.sync(g)
+	p.captured=true; relay._process(0.)
+	g.players.erase(975); g.roster.erase(975)
+	relay._process(0.)
+	q.check(relay.target_id==0 and p.camera.current and p.hearing.is_current() and p.camera.environment==env and not relay.lamp.visible and d.spans.view<0,"last peer disappears before the next snapshot; drop the remote haze and beam")
+	var cutaway=Camera3D.new(); g.add_child(cutaway); cutaway.make_current()
+	p.captured=false; relay._process(0.)
+	q.check(cutaway.current,"leaving an empty feed does not steal a new scripted camera")
+	p.camera.make_current(); cutaway.free()
+	ally.free(); s.imprints={}
+	d.spans.sync(g); d.refund.display(g)
+	g.walking_fov=fov
 
 func correspondence():
 	var relay=g.world.imprint.copies

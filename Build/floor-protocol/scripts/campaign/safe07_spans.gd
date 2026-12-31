@@ -12,6 +12,8 @@ var pieces={}
 var last={}
 var occupied=false
 var view=-1
+var watching=0
+var horizon=Vector2i(-1,0)
 var beams=[]
 var seen={}
 var deposits=-2
@@ -61,6 +63,14 @@ func arrange(game,centres: Dictionary):
 		var reach=centres[key]
 		for i in range(key.y-reach,key.y+reach+1):
 			needed[Vector2i(key.x,i)]=true
+	# An observer may see farther than the host's two collision bays,
+	# or have no physical bays at all on a client. Keep the old union
+	# of real supports intact; extra spans are scenery only.
+	if horizon.x>=0:
+		var radius=Span.RADII[horizon.x]
+		for i in range(horizon.y-radius,horizon.y+radius+1):
+			var key=Vector2i(horizon.x,i)
+			if not needed.has(key): needed[key]=false
 	var spare={}
 	var models={}
 	for key in pieces.keys():
@@ -97,6 +107,10 @@ func arrange(game,centres: Dictionary):
 	for key in pieces:
 		var part=pieces[key]
 		part.visible=key.x==view
+		# This may also be a reused visual bay becoming real support.
+		var body=part.get_child(0).get_node("Structure")
+		var layer=W.mask(key.x) if needed[key] else 0
+		if body.collision_layer!=layer: body.collision_layer=layer
 
 func release(game):
 	var s=game.state
@@ -129,7 +143,6 @@ func sync(game):
 		return
 	occupied=active
 	var centres={}
-	var local=-1
 	var s=game.state
 	for p in game.players.values():
 		var id=W.lane(s,p) if active else -1
@@ -140,14 +153,26 @@ func sync(game):
 		if p.collision_mask!=W.mask(id):
 			p.collision_mask=W.mask(id)
 			p.collision_layer=W.peers(p)
-		if p.local: local=id
 		if not game.authority and not p.local: continue
 		var centre=Span.index(id,p.position)
 		var key=Vector2i(id,centre)
 		centres[key]=maxi(centres.get(key,0),Span.RADII[id] if p.local else 2)
-	if last!=centres or view!=local:
-		if view!=local: atmosphere(game,local)
-		last=centres; view=local
+	project(game,centres)
+
+# A cycle, disconnect or rescue can arrive after the last fixed tick.
+# Refresh only the presentation, retaining every physical centre.
+func observe(game):
+	if occupied and watching!=game.spectator.target_id: project(game,last)
+
+func project(game,centres: Dictionary):
+	var person=W.viewer(game)
+	var lane=W.lane(game.state,person) if occupied and is_instance_valid(person) else -1
+	watching=person.peer_id if is_instance_valid(person) and not person.local else 0
+	var next=Vector2i(lane,Span.index(lane,person.position)) if watching and lane>=0 else Vector2i(-1,0)
+	var lens=game.spectator.camera if watching else person.camera if lane>=0 else null
+	if view!=lane or (lane>=0 and eye!=lens): atmosphere(game,lane,lens)
+	if last!=centres or view!=lane or horizon!=next:
+		last=centres; view=lane; horizon=next
 		arrange(game,centres)
 		for light in beams: light.visible=view>=0
 	witnesses(game)
@@ -159,7 +184,7 @@ func witnesses(game):
 	if occupied:
 		for p in game.players.values():
 			var id=W.lane(game.state,p)
-			if not p.local and id>=0: desired[p.avatar]=id
+			if id>=0 and (not p.local or watching): desired[p.avatar]=id
 	# A party can be completely outside a puzzle before it is solved.
 	# Never reveal its loose objects against an overlapping public floor.
 	deposits=game.ground.rendered
@@ -183,14 +208,21 @@ func witnesses(game):
 			Layers.set_mask(item,mask)
 		seen[rig]={"id":desired[rig],"view":view,"meshes":original}
 
-func atmosphere(game,id: int):
+func atmosphere(game,id: int,lens: Camera3D):
 	if is_instance_valid(eye) and eye.environment==mist: eye.environment=prior
+	eye=lens if id>=0 else null
+	if eye:
+		prior=game.local_player.camera.environment
+		# A same-walk handoff changes the lens, not the loaded room.
+		if view==id:
+			eye.environment=mist if mist else prior
+			return
+		eye.environment=prior
+	mist=null
 	if drift:
 		drift.free()
 		drift=null
 	if id<0: return
-	eye=game.local_player.camera
-	prior=eye.environment
 	var env=prior if prior else eye.get_world_3d().environment
 	if env:
 		# The isolated camera sees a bank of density before the furthest
@@ -263,10 +295,11 @@ func display(game):
 	var s=game.state
 	var row=s.get("imprints",{}).get(W.BOOKS[view],{})
 	var now=s.elapsed
-	if not row.has("at") or not is_instance_valid(game.local_player): return
+	var person=W.viewer(game)
+	if not row.has("at") or not is_instance_valid(person): return
 	var t=now-row.at
 	var age=now-row.get(W.CLOSED[view],INF)
-	var at=game.local_player.position
+	var at=person.position
 	ticket_drift(at,row,now)
 	var origin=Span.origin(view)
 	var axis=Span.AXES[view]

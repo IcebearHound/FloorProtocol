@@ -155,8 +155,8 @@ func listen(game,p,entry: Dictionary):
 			game.notify_player(person.peer_id,"沿原路回到 04 窗。刚才……谁又盖了一次章？",4.2)
 
 func display(game):
-	if not is_instance_valid(game.local_player): return
-	var p=game.local_player
+	var p=Walk.viewer(game)
+	if not is_instance_valid(p): return
 	var here=p.position
 	var book=game.state.get("imprints",{})
 	var info=book.get("refund",{})

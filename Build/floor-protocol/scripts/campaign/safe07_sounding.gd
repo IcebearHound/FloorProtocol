@@ -167,8 +167,8 @@ func lights(id,steps: int):
 	nosings.visible_instance_count=n
 
 func display(game):
-	if not is_instance_valid(game.local_player): return
-	var p=game.local_player
+	var p=Walk.viewer(game)
+	if not is_instance_valid(p): return
 	var s=game.state
 	var clock=s.elapsed
 	var dial=s.get("imprints",{}).get("sounding",{})

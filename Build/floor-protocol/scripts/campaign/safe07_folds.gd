@@ -114,7 +114,7 @@ func display(game,_depth):
 		var state=b.get("water",{})
 		# Each barred door gives back the last footfall, followed by a
 		# single answering knock on the side of the original platform.
-		var p=game.local_player
+		var p=Walk.viewer(game)
 		if is_instance_valid(p) and Walk.lane(game.state,p)==id and state.has("crossed"):
 			var landing_no=state.get("landings",{}).get(p.peer_id,1)
 			var behind=L.corner(L.WELLS[id],-.22,-landing_no*L.HALF+1.32,8.872 if landing_no%2==0 else .103)

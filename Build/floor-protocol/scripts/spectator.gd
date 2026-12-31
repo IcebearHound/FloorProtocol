@@ -1,4 +1,5 @@
 extends Node
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 
 var game
 var camera: Camera3D
@@ -7,6 +8,10 @@ var target_id=0
 var active=false
 var ribbon
 var remote_feed=false
+
+# Pick the subject before the facility builds this frame's visible rooms.
+func _ready():
+	process_priority=-1
 
 func observing(p) -> bool:
 	return p.fully_dead() or p.rail_phase=="safe"
@@ -56,13 +61,22 @@ func input(event: InputEvent) -> bool:
 		if Rect2(920,795,90,60).has_point(point): cycle(1); return true
 	return false
 
+func return_view():
+	var p=game.local_player
+	lamp.visible=false
+	if camera.current:
+		if is_instance_valid(p):
+			p.camera.make_current()
+			p.hearing.sync_view()
+		else: camera.current=false
+	if game.world.depth: game.world.depth.spans.observe(game)
+	camera.environment=null
+
 func stop():
 	if not active: return
 	restore_target(); target_id=0; active=false
-	camera.current=false; lamp.visible=false
-	if is_instance_valid(game.local_player): game.local_player.camera.make_current()
+	return_view()
 	if ribbon: ribbon.hide()
-	camera.environment=null
 	if remote_feed:
 		if is_instance_valid(game.local_player) and not game.campaign.active: game.local_player.avatar.hide()
 		game.pointer.resume_from_ui()
@@ -74,7 +88,7 @@ func _process(_delta):
 	if game.phase!="playing" or not is_instance_valid(p) or not (p.captured or observing(p)) or game.campaign_loading.busy:
 		stop(); return
 	if not camera:
-		camera=Camera3D.new(); camera.near=.06; camera.far=90; camera.fov=79; add_child(camera)
+		camera=Camera3D.new(); camera.near=.06; camera.far=90; add_child(camera)
 		lamp=SpotLight3D.new(); lamp.light_energy=2.65; lamp.spot_range=19; lamp.spot_angle=38; lamp.shadow_enabled=true
 		lamp.light_color=Color("e4e3c7"); camera.add_child(lamp)
 	if not active:
@@ -95,14 +109,22 @@ func _process(_delta):
 		if not game.campaign.active: p.avatar.visible=target_id!=0
 		ribbon.present(self)
 	if target_id==0:
-		camera.current=false; lamp.visible=false; p.camera.make_current(); return
+		return_view(); return
 	var target=game.players[target_id]
-	camera.environment=p.camera.environment
+	if not camera.current:
+		camera.make_current()
+		p.hearing.sync_view()
+	var lane=-1
+	if game.world.depth and not game.campaign.active and not game.subway.active():
+		game.world.depth.spans.observe(game)
+		lane=Passage.lane(game.state,target)
+	if lane<0: camera.environment=p.camera.environment
+	camera.fov=65. if target.hidden else game.walking_fov
 	camera.far=p.camera.far
 	camera.global_position=target.global_position+Vector3(0,.4 if target.downed else 1.35 if target.hidden else 1.04 if target.crouching else 1.64,0)
 	camera.global_rotation=Vector3(0 if target.hidden else target.pitch,target.hide_yaw if target.hidden else target.rotation.y,0)
-	camera.cull_mask=1048571 if target.hidden else 1048573 # Never render the captive's viewmodel.
-	camera.make_current()
+	camera.cull_mask=Passage.view(lane) if lane>=0 else 1048571 if target.hidden else 1048573
+	lamp.light_cull_mask=Passage.view(lane) if lane>=0 else 1
 	target.avatar.visible=false
 	lamp.visible=target.effective_flashlight()
 
@@ -112,11 +134,12 @@ func draw(h):
 	h.rect(Rect2(field.position,Vector2(field.size.x,75.-field.position.y)),Color(.008,.015,.013,.92))
 	h.rect(Rect2(field.position.x,781,field.size.x,field.end.y-781.),Color(.008,.015,.013,.94))
 	h.text(Vector2(55,45),"身份待核验  /  同事随身影像",22,ink,true)
-	var label="暂无可观战同事 · 等待应急复核" if target_id==0 else game.players[target_id].name_tag
+	var subject=game.players.get(target_id)
+	var label=subject.name_tag if is_instance_valid(subject) else "暂无可观战同事 · 等待应急复核"
 	h.text(Vector2(545,820),label.left(22),23,ink)
 	h.text(Vector2(458,832),"◀",25,dim); h.text(Vector2(947,832),"▶",25,dim)
 	h.text(Vector2(475,865),"← / → 切换同事    ·    获救后恢复自己的视角",16,dim)
 	h.text(Vector2(55,101),"请同事前往西侧待核验室门外，长按 E 复核。",16,dim)
-	if target_id!=0 and game.players[target_id].hidden:
+	if is_instance_valid(subject) and subject.hidden:
 		h.rect(Rect2(field.position.x,75,field.size.x,255),Color(.008,.013,.01,.99)); h.rect(Rect2(field.position.x,568,field.size.x,213),Color(.008,.013,.01,.99))
 		h.rect(Rect2(0,330,180,238),Color(.008,.013,.01,.98)); h.rect(Rect2(1260,330,180,238),Color(.008,.013,.01,.98))
