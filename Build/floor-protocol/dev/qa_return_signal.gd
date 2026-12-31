@@ -7,12 +7,14 @@ func drill():
 	var phone=c.handbook.phone
 	var settings=phone.settings
 	var before=c.social.cents()
-	await tap(KEY_TAB); await create_timer(.72).timeout
-	if not check(c.handbook.page=="home" and is_instance_valid(intro.overlay),"guided action on home"): return
 	if "--prepaid" in OS.get_cmdline_user_args():
+		# A manual launcher request must still let us buy before diagnosis.
+		phone.open("home"); await create_timer(.72).timeout
+		if not check(c.handbook.page=="home" and is_instance_valid(intro.overlay),"guided action on home"): return
 		await prepay(settings,before)
 		return
-	await click(intro.overlay.target); await create_timer(.65).timeout
+	await tap(KEY_TAB); await create_timer(.72).timeout
+	if not check(c.handbook.page=="settings" and settings.section=="network","Tab goes directly to the broken link"): return
 	if not check(is_instance_valid(settings.circuit) and intro.current(c.public)=="data_pack","real connection test"): return
 	var pad=settings.probe
 	check(pad.is_visible_in_tree() and settings.circuit.local and not settings.circuit.online and not settings.circuit.mobile,"fault between access point and ISP")

@@ -2131,7 +2131,6 @@ func dispatch_input(event: InputEvent) -> bool:
 	if event.is_action_pressed("terminal"):
 		if modal_key=="handbook": close_panel()
 		elif phone_power.away_from_dock(): handbook.open("pocket")
-		elif not panel.visible and five_day.enabled() and preload("res://scripts/campaign/camera_watch_flow.gd").open(self): return true
 		else: handbook.open()
 		return true
 	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode if event.physical_keycode else event.keycode)==KEY_Q and game.pointer.gameplay() and not game.ui_block:

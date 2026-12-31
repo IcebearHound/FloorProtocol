@@ -373,11 +373,11 @@ func next_step() -> Dictionary:
 		var dock=c.phone_power.needed_dock()
 		if not dock.is_empty(): return {"key":dock,"title":"取回手机，看看门外"}
 		if not c.phone_power.wireless_enabled() and not c.phone_power.online():
-			return {"key":"","title":"手机没电了，先充电" if c.phone_power.level()<=0 else "打开手机的无线网络"}
+			return {"key":"","title":"手机没电了，先充电" if c.phone_power.level()<=0 else "打开手机的无线网络","phone":"settings"}
 		var choices=approaches(s)
 		if choices.is_empty(): return {"key":"pantry","title":"检查监控供电"}
-		if choices.size()>1: return {"key":"","title":"用监控确认门前或侧院"}
-		return {"key":"","title":"看%s监控，等人走远"%("侧院" if choices.front()=="yard" else "门前")}
+		var instruction="用监控确认门前或侧院" if choices.size()>1 else "看%s监控，等人走远"%("侧院" if choices.front()=="yard" else "门前")
+		return {"key":"","title":instruction,"phone":"monitor","channel":choices.front()}
 	if not f.done.has("cache"): return {"key":"five_lower_stock","title":"到一楼卫生间，把东西装箱"}
 	var bar=f.world.get("hatch_brace",{})
 	if bar.get("mode","")=="carried" and bar.holder==c.game.local_player.peer_id:

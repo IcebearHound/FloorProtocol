@@ -49,6 +49,8 @@ static func unchecked(c) -> Array:
 	var prep=f.get("world",{}).get("preparation",{})
 	if f.event=="D4-03":
 		if not f.done.has("record") or f.done.has("live") or pending(f,c.game.players.size()): return []
+	elif f.event=="D4-04":
+		if not prep.get("alarm_on",false) or f.done.has("clear") or pending(f,c.game.players.size()): return []
 	elif f.event=="D4-02" and not prep.get("watch",{}).has(f.event):
 		if f.done.has("power") and c.game.players.size()==1 and "garage" not in prep.get("viewed",[]): return ["garage"]
 		return []
@@ -59,7 +61,6 @@ static func unchecked(c) -> Array:
 		# Once garage is real, backing out never blocks the reserve.
 		var required=c.five_day.preparation.surveillance.required()
 		return patrol(c,required.filter(func(k): return k not in prep.get("viewed",[])))
-	if f.event=="D4-04" and (not prep.get("alarm_on",false) or f.done.has("clear")): return []
 	var visited=f.world.intrusion.viewed if f.event=="D4-03" else f.world.lure.clear_views
 	var remaining=[]
 	for room in f.world.intrusion.rooms:

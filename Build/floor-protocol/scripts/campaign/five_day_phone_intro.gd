@@ -162,12 +162,15 @@ func tick(phone):
 			render(phone)
 		else: phone.open.call_deferred(c.handbook.page,false)
 
-func navigate(phone,key: String):
+func prepare_page(phone,key: String) -> String:
 	match key:
-		"wifi_check": phone.settings.navigate("network")
-		"network_check": phone.settings.navigate("network")
-		"data_pack": phone.apps.store_section="蜂窝时长"; phone.open("shop")
-		"repair_sms": phone.apps.contact=CONTACT; phone.open("messages")
+		"wifi_check","network_check": return phone.settings.prepare("network")
+		"data_pack": phone.apps.store_section="蜂窝时长"; return "shop"
+		"repair_sms": phone.apps.contact=CONTACT; return "messages"
+	return "home"
+
+func navigate(phone,key: String):
+	phone.open(prepare_page(phone,key))
 
 func shortcut(phone,parent: Control):
 	var key=current(phone.c.public)

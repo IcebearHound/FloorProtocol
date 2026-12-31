@@ -47,10 +47,13 @@ func pin_debug():
 	var tile=phone.c.panel_body.find_child("DebugApp",true,false)
 	if tile: tile.grab_focus.call_deferred()
 
-func navigate(value: String,focus_title: String=""):
+func prepare(value: String,focus_title: String="") -> String:
 	if section=="security" and value!="security": phone.lock.security.reset()
 	phone.c.panel_body.get_parent().scroll_vertical=0
-	section=value; target_title=focus_title; version_taps.reset(); phone.open("settings")
+	section=value; target_title=focus_title; version_taps.reset()
+	return "settings"
+func navigate(value: String,focus_title: String=""):
+	phone.open(prepare(value,focus_title))
 	if not focus_title.is_empty(): reveal_setting(focus_title)
 func reveal_setting(title: String):
 	var body=phone.c.panel_body

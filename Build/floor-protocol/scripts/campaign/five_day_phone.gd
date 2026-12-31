@@ -13,6 +13,63 @@ var work_session=[]
 var medical_card_expanded=false
 var medical_archive_seed=-1
 
+# The HUD chooses the job (including the local pilot's share of parallel
+# work). Only a job that actually uses the handset displaces the launcher.
+func entry_page(phone) -> String:
+	var chapter=phone.c
+	var f=chapter.public.five_day
+	if f.failed or chapter.failure or chapter.paused: return "home"
+	if f.event=="D5-04":
+		var step=chapter.five_day.refuge.next_step()
+		match step.get("phone",""):
+			"settings": return phone.settings.prepare("network")
+			"monitor": return monitor_page(phone,step.channel)
+		return "home"
+	var task=chapter.task_focus.current(chapter) if f.event in Workflow.WORK_EVENTS else Rules.primary(Rules.available_rows(chapter.public))
+	if task.is_empty() or task.has("group"): return "home"
+	# The ringing receiver and free reservation are native Home controls.
+	if f.event+"/"+task.id in ["D1-04/incoming","D2-04/call","D4-02/order"]: return "home"
+	if f.event=="D4-01" and task.id=="camera": return monitor_page(phone,"entry",true)
+	if f.event=="D4-02" and task.id=="cameras": return "terminal"
+	if f.event=="D4-02" and task.id in ["fetch","lure"]:
+		var bot=chapter.public.get("spiderbot",{})
+		if not bot.get("paired",false) or bot.get("packed",true) or bot.get("destroyed",false): return "home"
+		return "spiderbot"
+	if Rules.guide_station(f,task) not in STATIONS: return "home"
+	return task_page(phone,f,task)
+
+func monitor_page(phone,lens: String,recorded: bool=false) -> String:
+	var chapter=phone.c
+	if not lens.is_empty() and chapter.public.cameras.has(lens):
+		if not recorded or phone.device_online("monitor"):
+			chapter.channel=lens
+			return "monitor"
+	if recorded:
+		phone.apps.records_tab="回拨与资料"
+		return "records"
+	return "terminal" if chapter.public.cameras.is_empty() else "monitor"
+
+func task_page(phone,f: Dictionary,task: Dictionary) -> String:
+	if f.event=="D4-02" and task.id=="cache": return monitor_page(phone,"garage")
+	if f.event=="D4-04":
+		if task.station=="spider_lure": return "spiderbot"
+		if task.station in ["fixed_alarm","outdoor_monitor"]: return monitor_page(phone,"yard")
+	if task.station=="bedroom_monitor" or (task.id=="record" and Flow.Shift.needs_record(f)):
+		return monitor_page(phone,Flow.destination(phone.c),task.id=="record")
+	if f.event=="D1-01":
+		var intro=phone.c.five_day.phone_intro
+		if task.id=="network": return intro.prepare_page(phone,"network_check")
+		if task.id in intro.STEPS: return intro.prepare_page(phone,task.id)
+	if f.event=="D1-02" and task.id=="sms":
+		phone.apps.contact="npc:张阿姨 · 通讯录"
+		return "messages"
+	if task.station=="phone_shop":
+		if phone.online(): phone.apps.store_section="商城"
+		return "shop"
+	if task.station=="phone_map": return "map"
+	phone.apps.records_tab="回拨与资料"
+	return "records"
+
 func render(apps,page: String):
 	c=apps.c
 	var f=c.public.five_day
@@ -259,39 +316,25 @@ func next_sheet(apps,f: Dictionary):
 # The map and errand sheet are two entrances to the same app. Only
 # the destination handles read receipts, sending and purchase decisions.
 func app_action(apps,f: Dictionary,task: Dictionary) -> Dictionary:
+	var go=func(): apps.phone.open(task_page(apps.phone,f,task))
 	if f.event=="D4-04" and task.id=="fixed":
-		return {"title":"打开警报控制","go":Flow.open_alarm.bind(apps.c)}
+		return {"title":"打开警报控制","go":go}
 	if task.id=="record" and Flow.Shift.needs_record(f):
 		var title="回看车库录像" if f.world.intrusion.inner_broken else "查看车库入口"
-		return {"title":title,"go":func():
-			if Flow.open(apps.c): return
-			# The saved clip is local. Keep the phone lock and power checks.
-			apps.records_tab="回拨与资料"
-			apps.phone.open("records")}
+		return {"title":title,"go":go}
 	if task.id in ["watch","live","clear"] and f.event in ["D4-02","D4-03","D4-04"]:
 		var lens=Flow.destination(apps.c)
 		if not lens.is_empty():
-			return {"title":"看"+Flow.Posts.LABELS[lens],"go":func():
-				if not Flow.open(apps.c): apps.phone.open("terminal")}
+			return {"title":"看"+Flow.Posts.LABELS[lens],"go":go}
 	var intro=apps.c.five_day.phone_intro
 	if f.event=="D1-01" and task.id in intro.STEPS:
-		return {"title":{"wifi_check":"网络设置","data_pack":"选择流量包","repair_sms":"写短信"}[task.id],"go":intro.navigate.bind(apps.phone,str(task.id))}
+		return {"title":{"wifi_check":"网络设置","data_pack":"选择流量包","repair_sms":"写短信"}[task.id],"go":go}
 	if f.event=="D1-01" and task.id=="network":
-		return {"title":"查看 House Wi-Fi","go":apps.phone.settings.navigate.bind("network")}
+		return {"title":"查看 House Wi-Fi","go":go}
 	if f.event=="D1-02" and task.id=="sms":
-		return {"title":"打开会话","go":func():
-			apps.contact="npc:张阿姨 · 通讯录"
-			apps.phone.open("messages")}
-	if (f.event=="D1-04" and task.id=="checkout") or (f.event=="D4-02" and task.id=="order"):
-		return {"title":"打开商店","go":func():
-			if apps.phone.online(): apps.store_section="商城"
-			apps.phone.open("shop")}
-	if task.station=="phone":
-		return {"title":"打开回拨与资料","go":func():
-			apps.records_tab="回拨与资料"
-			apps.phone.open("records")}
-	var dest={"phone_shop":"shop","phone_map":"map","bedroom_monitor":"terminal"}[task.station]
-	return {"title":"打开"+{"shop":"商店","map":"地图","terminal":"监控"}[dest],"go":apps.phone.open.bind(dest)}
+		return {"title":"打开会话","go":go}
+	var titles={"phone":"回拨与资料","phone_shop":"商店","phone_map":"地图","bedroom_monitor":"监控"}
+	return {"title":"打开"+titles[task.station],"go":go}
 
 func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool):
 	if f.event=="E-02" and task.id=="arrive":
@@ -348,15 +391,10 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 		if tv.live() and tv.can_receive(): button.call("看应急直播",tv.watch_phone)
 		else: button.call("电视回放",tv.open_record)
 	elif f.event=="D4-02" and task.id=="cache" and Rules.guide_station(f,task)=="phone":
-		button.call("看车库出口",func():
-			c.channel="garage"
-			apps.phone.open("monitor"))
+		button.call("看车库出口",func(): apps.phone.open(task_page(apps.phone,f,task)))
 	elif f.event=="D4-04" and task.station in ["spider_lure","fixed_alarm","outdoor_monitor"]:
-		var yard=task.station=="outdoor_monitor"
-		var monitor=yard or task.station=="fixed_alarm"
-		button.call("打开侧院监控" if yard else "打开固定警报控制" if monitor else "遥控机器狗",func():
-			if yard: c.channel="yard"
-			apps.phone.open("monitor" if monitor else "spiderbot"))
+		var labels={"outdoor_monitor":"打开侧院监控","fixed_alarm":"打开固定警报控制","spider_lure":"遥控机器狗"}
+		button.call(labels[task.station],func(): apps.phone.open(task_page(apps.phone,f,task)))
 	elif task.station in STATIONS:
 		var link=app_action(apps,f,task)
 		button.call(link.title,link.go)

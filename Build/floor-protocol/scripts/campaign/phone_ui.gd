@@ -322,7 +322,7 @@ func closed(teardown: bool=false):
 		if not teardown: c.game.request_action("inventory_bag","close")
 func select_phone():
 	# Explicit phone selection (bag or belt) is not a temporary interruption.
-	open("home")
+	open("story")
 	return_gear=""
 
 func stow_for_item(key: String):
@@ -383,6 +383,11 @@ func open(page: String,sound: bool=true):
 		c.phone_power.request("pickup")
 		if c.phone_power.docked(): return # Guests wait for the authoritative pickup.
 		pickup_page=""
+	# A queued pickup or PIN challenge keeps the intent, not an old task.
+	# Only a fresh raise resolves it; Home, notifications and redraws name a page.
+	if digital: page=lock.gate(page)
+	if page=="story":
+		page=c.five_day.phone.entry_page(self) if c.active and c.five_day.enabled() and c.phone_power.level()>0 else "home"
 	if page=="terminal" and c.phone_facility.active(): page="monitor"
 	elif page=="monitor" and c.active and (c.public.get("cameras",{}).is_empty() or not c.public.flags.get("terminal_unlocked",false)): page="terminal"
 	if page in ["messages","wallet","character","upgrades"]:
@@ -398,7 +403,6 @@ func open(page: String,sound: bool=true):
 	if page not in ["juxin","scan"]:
 		juxin.showing_code=false; juxin.world_show=false; juxin.unavailable_code=""
 		if page not in ["lock","setup"] and not juxin.linked(page): juxin.book.reset()
-	if digital: page=lock.gate(page)
 	trace_response("access_gate")
 	if page!="records" or apps.records_tab!=apps.line_page.TAB: apps.line_page.confirm=""
 	if c.phone_power.level()<=0 and not can_open_unpowered(page): page="home"

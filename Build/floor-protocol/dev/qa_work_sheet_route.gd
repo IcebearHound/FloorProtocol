@@ -19,6 +19,7 @@ func worksheet(task_id: String) -> bool:
 	if not await acknowledge_items(): return false
 	if not c.panel.visible: key(KEY_TAB); key(KEY_TAB,false); await step(6)
 	if not await ready_phone(): return false
+	if not await phone_back_home(): return false
 	var apps=c.panel_body.find_children("*","Button",true,false)
 	var entry=apps.filter(func(b): return b.text=="邻里互助")
 	if not check(entry.size()==1,"daily work sheet uses the actual phone home"): return false

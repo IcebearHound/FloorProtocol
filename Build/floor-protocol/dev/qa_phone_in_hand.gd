@@ -28,10 +28,13 @@ func drill():
 	await tap(KEY_TAB); await create_timer(.64).timeout
 	RenderingServer.frame_post_draw.disconnect(inspect_glass)
 	c.panel_body.child_entered_tree.disconnect(watch)
-	check(launcher_builds==1,"first Tab builds one launcher, not a stack of redraws")
+	check(launcher_builds==1,"first Tab builds one screen without a launcher flash")
 	print("PHONE_GLASS frames=",sample_count," lifting=",moving_count," max_drift=",drift)
 	check(moving_count>0 and sample_count>moving_count and drift<.75,"native UI stays registered to the glass on every rendered lift frame")
 	if not check(c.panel.visible and phone.device.raised,"Tab raises the handset"): return
+	if not check(c.handbook.page=="settings" and phone.settings.section=="network","the first raise shows the network problem"): return
+	await click(phone.device.get_node("PhoneHomeGesture")); await create_timer(.23).timeout
+	if not check(c.handbook.page=="home","a manual Home survives the active phone task"): return
 	await floor_test.shot("launcher")
 	var records=c.panel_body.find_children("*","Button",true,false).filter(func(b):return b.text=="记录与核验")
 	if check(records.size()==1,"launcher retains the archive"):

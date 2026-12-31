@@ -22,7 +22,10 @@ func route():
 		await step(42)
 		if not check(p.inventory.equipped=="none","stow the previous item before taking out the phone"): return
 	if p.inventory.equipped!="phone":
-		key(KEY_TAB); key(KEY_TAB,false); await step(39)
+		# Prepare the locked glass without opening the unread story thread.
+		if current_endpoint()=="D1-02": c.handbook.open("home")
+		else: key(KEY_TAB); key(KEY_TAB,false)
+		await step(39)
 		if not check(c.panel.visible and c.modal_key=="handbook","raise from a pocket"): return
 		if not await ready_phone(): return
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false)

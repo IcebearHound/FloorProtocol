@@ -21,6 +21,7 @@ func check(ok: bool,title: String):
 		failures+=1; print("FAIL ",title)
 
 func _initialize():
+	test_phone_entry()
 	line.rng.seed=1157
 	var ids=[4273,14,81,5221,7,9,133,72]
 	var housing={}
@@ -123,6 +124,48 @@ func _initialize():
 	check(line.board.phase=="fault","doing nothing triggers the host deadline")
 	print("WATCH RELAY ",checks," assertions, ",failures," failures")
 	quit(1 if failures else 0)
+
+func test_phone_entry():
+	var model=State.new()
+	model.begin_five_day(72)
+	var data=model.data; var f=data.five_day
+	data.cameras={"garage":{},"yard":{},"room0":{},"room1":{}}
+	data.housing={"1":{"slot":0,"room":0}}
+	data.spiderbot={"paired":true,"packed":true,"inputs":{}}
+	var chapter={"public":data,"paused":false,"failure":false,"channel":"yard",
+		"game":{"players":{1:{}},"local_player":null,"multiplayer":OfflineMultiplayerPeer.new()},
+		"handbook":{"tracked_place":"","tracked_event":""},
+		"task_focus":preload("res://scripts/campaign/task_focus.gd").new()}
+	var phone={"c":chapter}
+	var story=preload("res://scripts/campaign/five_day_phone.gd").new()
+	f.event="D4-02"
+	f.world={"preparation":{"viewed":[]}}
+	for step in ["route","order","pickup","food","water","windows","board_west_front","board_south","board_west","board_north_room","cameras","power","alarm"]:
+		f.done[step]=true
+	check(story.entry_page(phone)=="home","a packed robot must be deployed in person")
+	data.spiderbot.packed=false
+	check(story.entry_page(phone)=="spiderbot","daylight fetch comes before checking the garage")
+	f.done.fetch=true
+	check(story.entry_page(phone)=="monitor" and chapter.channel=="garage","the supply check needs the garage")
+	f.world.preparation.viewed.append("garage")
+	check(story.entry_page(phone)=="home","packing the box is a physical job")
+	f.event="D4-04"; f.done={"fixed":true}
+	f.world={"preparation":{"alarm_on":true},"intrusion":{"rooms":[0,1]},"lure":{"clear_views":["room0"]}}
+	check(story.entry_page(phone)=="monitor" and chapter.channel=="room1","solo alarm returns to the unchecked bedroom")
+	f.done["clear"]=true
+	check(story.entry_page(phone)=="spiderbot" and data.spiderbot.inputs.is_empty(),"opening the feed does not take control")
+	f.done.bot=true
+	check(story.entry_page(phone)=="monitor" and chapter.channel=="yard" and f.world.preparation.alarm_on,"handoff opens the yard without silencing the alarm")
+	f.done.handoff=true; chapter.channel="garage"
+	check(story.entry_page(phone)=="monitor" and chapter.channel=="yard","reopening follows the exit")
+	f.done.outside=true
+	check(story.entry_page(phone)=="spiderbot","pilot returns to the north lane")
+	f.world.lure.pilot=9; chapter.task_focus.reset()
+	check(story.entry_page(phone)=="home","the free partner has doors to close")
+	f.done.distance=true; f.done.close=true
+	check(story.entry_page(phone)=="spiderbot","the last transmission still belongs on the console")
+	f.done.signal=true
+	check(story.entry_page(phone)=="home","repairs never reopen the lost feed")
 
 func pulse(seconds: float,skip=""):
 	for step in ceili(seconds/.2):

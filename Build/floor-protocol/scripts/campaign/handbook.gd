@@ -33,7 +33,7 @@ func setup(chapter,screen: Control):
 	stamina.max_value=140; screen.add_child(stamina)
 	markers=preload("res://scripts/campaign/world_markers.gd").new(); markers.chapter=c; markers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); screen.add_child(markers)
 
-func open(selected: String="home",sound: bool=true):
+func open(selected: String="story",sound: bool=true):
 	if c.actions.mandatory(): return
 	phone.open(selected,sound)
 

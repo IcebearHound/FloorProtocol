@@ -265,7 +265,7 @@ func command(verb: String,value: String):
 		"phone":
 			if not can_read(): return
 			c.close_panel()
-			c.handbook.open("home")
+			c.handbook.open()
 		"track","pack":
 			if not can_read() or page.sheet().id!=c.public.five_day.event: return
 			for work in Pages.options(c):

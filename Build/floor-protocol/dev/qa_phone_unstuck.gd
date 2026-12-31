@@ -4,7 +4,7 @@ func settings() -> bool:
 	key(KEY_TAB); key(KEY_TAB,false); await step(8)
 	if not check(c.panel.visible and c.modal_key=="handbook","TAB opens phone"): return false
 	if not await ready_phone(): return false
-	if c.handbook.page!="home" and not await fuel_map_click("PhoneBack",true): return false
+	if not await phone_back_home(): return false
 	if not await fuel_map_click("设置"): return false
 	return check(c.handbook.page=="settings","settings home")
 
