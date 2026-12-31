@@ -52,12 +52,13 @@ func fit(lid: Vector3,home: Node3D):
 	fixtures.mount(self,"FeedAndReturn",1,10.)
 	for key in ["Soap_powder","Soap_powder_01","Paper_rolls","Paper_rolls_02","Paper_rolls_03",
 		"Softener","Softener_01","Softener_02","Toilet_paper","Toilet_paper_001",
-		"Washing_machine_d","Basket","Basket_Tapa","Dirty _clothes"]:
+		"Washing_machine_d","Washing_machine_02","Basket","Basket_Tapa","Dirty _clothes"]:
 		var mesh=home.get_node_or_null(key)
 		if is_instance_valid(mesh) and mesh.visible:
 			originals.append(mesh)
 			mesh.hide()
 	preload("res://scripts/campaign/laundry_furniture.gd").new().build(self)
+	preload("res://scripts/campaign/laundry_top_loader.gd").new().build(self)
 	offsets.clear()
 	tiles=null; lime=null; fascia=null; fixtures=null
 

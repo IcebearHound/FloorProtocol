@@ -22,6 +22,14 @@ func route():
 	check(not care.rest.overlay.visible and not care.rest.sleeping() and p.camera.position.y>1.4,"dawn returns the player to standing")
 
 func inspect_bench(care) -> bool:
+	var loader=c.five_day.refuge_radio.washroom.get_node("TopLoader")
+	var shell=c.map.get_node("Buildings/A02/Washing_machine_02")
+	var lid=c.map.get_node("Buildings/A02/Washing_machine_d_02")
+	var badge=loader.get_node("SwallowBadge")
+	var old=shell.global_transform*shell.mesh.get_aabb()
+	var deck=loader.to_global(Vector3(0,1.196,.0598))
+	if not check(not shell.visible and shell.has_node("AssetCollision") and loader.is_visible_in_tree() and lid.is_visible_in_tree(),"only the solid washer skin is replaced; retain original collision and lid"): return false
+	if not check(badge.global_basis.z.dot(Vector3.RIGHT)>.99 and absf(badge.global_position.x-old.end.x)<.012 and deck.distance_to(c.ORIGIN+Vector3(care.surface.x,care.lamp_support.end.y,care.surface.z))<.002,"washer and badge face the aisle under the original treatment plane"): return false
 	var stock=c.five_day.preparation.reserve.locker
 	var label=stock.get_node("InventoryPlate")
 	if not check(is_equal_approx(stock.to_local(c.targets.five_lower_stock.global_position).x,label.position.x),"stock aim is on the clear enamel, not on a supply"): return false
