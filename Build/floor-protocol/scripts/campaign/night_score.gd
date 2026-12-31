@@ -5,6 +5,7 @@ const Trial=preload("res://scripts/campaign/night_trial.gd")
 const Signals=Trial.Signals
 const Capsize=Trial.Capsize
 const HORN=.48
+const RECOVERY=.24
 # Edge memory belongs to this lens. Keep only scalars, never a reference
 # to a host room that could change before the next presentation tick.
 var level=.0
@@ -17,7 +18,10 @@ static func dip(age: float,hold: float) -> float:
 
 static func adjustment(row: Dictionary,r: Dictionary,downed: bool) -> float:
 	if downed: return -9.
-	return lerpf(pressure(row,r),-8.,smoothstep(.0,.24,row.hurt))
+	# Only blend while the bruise fades. During the hold keep the exact
+	# ceiling, without interpolating from a changing room pressure.
+	if row.hurt>=RECOVERY: return -8.
+	return lerpf(pressure(row,r),-8.,smoothstep(.0,RECOVERY,row.hurt))
 
 static func pressure(row: Dictionary,r: Dictionary) -> float:
 	# The gate can be open while the porter, orderly or last rack still
