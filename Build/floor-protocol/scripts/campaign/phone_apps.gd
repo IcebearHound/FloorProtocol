@@ -120,15 +120,8 @@ func track_place(key: String,sound: bool=false):
 	c.handbook.map_frame_request=c.Layout.active(c)
 	phone.open("map",sound)
 
-func map_search(parent: Control=null,include_navigation: bool=true):
-	if parent==null: parent=c.panel_body
-	var search=LineEdit.new(); search.name="MapPlaceQuery"; search.placeholder_text="搜索地点"; Glass.search(search); parent.add_child(search)
-	var list=ScrollContainer.new(); list.custom_minimum_size.y=272
-	list.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	parent.add_child(list)
-	var places=HFlowContainer.new(); places.add_theme_constant_override("h_separation",8); places.add_theme_constant_override("v_separation",6)
-	places.size_flags_horizontal=Control.SIZE_EXPAND_FILL; list.add_child(places)
-	var locations=[["保安亭","records","门卫 保安室"],["快递站","parcel_desk","槐荫驿站 快递"],["便利店","shop","六一二"],["医院","hospital_pharmacy","药房"],["回家","home_door","A 栋住所"]]
+func map_locations() -> Array:
+	var locations=[["保安亭","records","门卫 保安室"],["快递站","parcel_desk","槐荫驿站 快递"],["便利店","shop","六一二便利店"],["医院","hospital_pharmacy","槐荫社区医院 药房"],["回家","home_door","A 栋住所 A栋住所 家门"]]
 	if c.Layout.active(c):
 		locations.append_array([
 			["邻里餐馆","diner_service","饭店 餐厅"],["洗衣店","laundry_service","自助洗衣房"],["加油站","gas_service","加油"],
@@ -139,8 +132,17 @@ func map_search(parent: Control=null,include_navigation: bool=true):
 		])
 		for gate in Signs.GATES: locations.append([Signs.GATES[gate],"compound_"+gate,"小区"+Signs.GATES[gate]])
 		for shaft in Signs.SHAFTS: locations.append([Signs.SHAFTS[shaft],shaft,"梯道 地下通道 下行"])
-	for place in locations:
-		if not is_instance_valid(c.targets.get(place[1])): continue
+	return locations.filter(func(place): return is_instance_valid(c.targets.get(place[1])))
+
+func map_search(parent: Control=null,include_navigation: bool=true):
+	if parent==null: parent=c.panel_body
+	var search=LineEdit.new(); search.name="MapPlaceQuery"; search.placeholder_text="搜索地点"; Glass.search(search); parent.add_child(search)
+	var list=ScrollContainer.new(); list.custom_minimum_size.y=272
+	list.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(list)
+	var places=HFlowContainer.new(); places.add_theme_constant_override("h_separation",8); places.add_theme_constant_override("v_separation",6)
+	places.size_flags_horizontal=Control.SIZE_EXPAND_FILL; list.add_child(places)
+	for place in map_locations():
 		var button=action(places,place[0],track_place.bind(place[1]))
 		Signs.decorate(button,"apartment" if place[1]=="lift_call_0" else Signs.symbol(place[1]),19)
 		button.custom_minimum_size.x=116; button.add_theme_font_size_override("font_size",16)

@@ -19,6 +19,15 @@ func layout_ok(view) -> bool:
 			if view.occupied_labels[i].intersects(view.occupied_labels[j]): return false
 	return true
 
+func chart_fits(view,expected: Rect2) -> bool:
+	var frame=c.panel_body.get_parent().get_global_rect()
+	var tools=c.panel_body.find_child("MapTools",true,false)
+	if not tools or not frame.encloses(tools.get_global_rect()): return false
+	if not view.get_global_rect().is_equal_approx(expected) or not frame.encloses(expected): return false
+	return tools.get_child_count()==6 and tools.get_children().all(func(b):
+		var skin=b.get_theme_stylebox("normal")
+		return b.is_visible_in_tree() and not b.get_global_rect().intersects(expected) and skin is StyleBoxTexture and skin.texture is AtlasTexture)
+
 func drill():
 	game.set_physics_process(false); p.set_physics_process(false); c.set_physics_process(false)
 	for kind in Signs.PATHS:
@@ -68,16 +77,32 @@ func drill():
 	view.reset_view()
 	await click(c.panel_body.find_child("MapSwitchLayer",true,false))
 	await snap("passages")
+	check(view.get_node("MapDisplayedLayer").text=="地下通道" and c.panel_body.find_child("MapSwitchLayer",true,false).text=="看地面","layer caption and return key agree")
 	check(view.below() and view.badges.any(func(m):return m.kind=="metro") and view.badges.any(func(m):return m.kind=="ladder"),"station and access shafts on lower layer")
 	check(layout_ok(view),"passage labels and symbols do not overlap")
 	await click(c.panel_body.find_child("MapLocate",true,false))
 	await snap("local")
 	check(not view.below() and view.zoom>=3,"locate returns to player floor and enlarges details")
-	view.reset_view()
+	await click(c.panel_body.find_child("MapOverview",true,false))
+	var bounds=view.get_global_rect()
+	var smaller=c.panel_body.find_child("MapZoomOut",true,false)
+	check(view.zoom==1 and smaller.disabled and chart_fits(view,bounds),"overview fits the chart and six tools without scrolling")
+	await click(c.panel_body.find_child("MapZoomIn",true,false))
+	check(not smaller.disabled and view.zoom>1,"zoom buttons follow the camera limits")
+	await click(smaller)
 	await click(c.panel_body.find_child("MapFindPlace",true,false))
 	await snap("directory")
 	var query=c.panel_body.find_child("MapPlaceQuery",true,false)
+	var results=c.panel_body.find_child("MapPlaceList",true,false)
+	check(query.is_visible_in_tree() and results.is_visible_in_tree() and chart_fits(view,bounds),"the directory scrolls without moving the chart")
+	query.text="没有这条街"; query.text_changed.emit(query.text)
+	await process_frame
+	check(not results.visible and query.get_parent().get_node("MapNoResults").is_visible_in_tree() and chart_fits(view,bounds),"an empty search leaves navigation in place")
 	query.text="北门"; query.text_changed.emit(query.text)
+	await click(c.panel_body.find_child("MapControlsHelp",true,false))
+	check(not query.is_visible_in_tree() and not results.is_visible_in_tree() and chart_fits(view,bounds),"help replaces only the directory")
+	await click(c.panel_body.find_child("MapFindPlace",true,false))
+	check(query.text=="北门" and query.is_visible_in_tree(),"returning to search keeps the query")
 	var gates=query.get_parent().find_children("*","Button",true,false).filter(func(b):return b.is_visible_in_tree())
 	check(gates.size()==1 and gates[0].icon==Signs.icon("gate") and "北门" in c.handbook.marker_title("compound_G-N"),"north-gate search, sign and route agree")
 	query.text="驿站"; query.text_changed.emit(query.text)

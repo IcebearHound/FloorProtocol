@@ -3,10 +3,10 @@ extends "res://scripts/campaign/legacy_phone_map.gd"
 static var atlas: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://assets/huaiyin-v6-cartography.json"))
 const Print=preload("res://scripts/campaign/survey_sheet.gd")
 const Forecourt=preload("res://scripts/campaign/forecourt_plan.gd")
-const HEADER=36.
+const HEADER=40.
 const PAPER=Color("f9f3e7")
-const INK=Color("25383c")
-const DEST=Color("b34523")
+const INK=Color("1c304b")
+const DEST=Color("bd4120")
 const Apartment=preload("res://scripts/campaign/huaiyin_apartment.gd")
 const Lodges=preload("res://scripts/campaign/park_lodges.gd")
 const Motors=preload("res://scripts/campaign/arc_catalog.gd")
@@ -26,6 +26,9 @@ var redraw_clock=0.0
 var surfaces=[]
 var underground=[]
 var layer=-1
+var displayed_layer: Label
+var origin_position=Vector3.INF
+var origin_name=""
 var occupied_labels=[]
 var sheet_bounds=Rect2()
 var fit_on_open=false
@@ -39,10 +42,18 @@ var external_readback=false
 var live_route={}
 var last_readback={}
 signal readback_changed(row: Dictionary)
+signal zoom_changed(value: float)
+
+func refresh_origin():
+	var at=chart_position(chapter.game.local_player)
+	if at==origin_position: return
+	origin_position=at
+	origin_name=location(at)
 
 func update_route():
 	route_points.clear()
 	if not chapter.Layout.active(chapter): return
+	refresh_origin()
 	live_route=chapter.handbook.navigation_route()
 	if live_route.status=="ready":
 		for point in live_route.path: route_points.append(chapter.map.to_local(point))
@@ -69,7 +80,12 @@ func route_readback() -> Dictionary:
 	if goal.is_finite():
 		var target_lower=chapter.map.to_local(goal).y<-.5
 		if target_lower!=lower: notes.append("目标在地下" if target_lower else "目标在地面")
-	return {"layer":"地下通道" if lower else "地面层","title":title,"shortcut":live_route.get("shortcut",""),"distance":distance,"note":" · ".join(notes),"symbol":"phone" if live_route.get("mobile",false) else Signs.symbol(str(live_route.get("key","")))}
+	return {
+		"layer":"地下通道" if lower else "地面层","origin":origin_name,"meters_from":origin_position.round(),
+		"title":title,"shortcut":live_route.get("shortcut",""),
+		"distance":distance,"note":" · ".join(notes),
+		"symbol":"phone" if live_route.get("mobile",false) else Signs.symbol(str(live_route.get("key","")))
+	}
 
 func refresh_readback():
 	if not chapter.Layout.active(chapter): return
@@ -84,6 +100,8 @@ func refresh_readback():
 		errand.stamp(story.world.get("map_places",[]))
 	if row==last_readback: return
 	last_readback=row
+	displayed_layer.text=row.layer
+	displayed_layer.add_theme_color_override("font_color",Color("98dfff") if below() else Color("ffcc89"))
 	readback_changed.emit(row)
 
 func vacant(box: Rect2) -> bool:
@@ -111,7 +129,7 @@ func map_label(font,at: Vector2,value: String,color: Color=INK,radius: float=12)
 # real location. Only the two stamped errands snap to their own captions.
 func badge(at: Vector2,kind: String,caption: String,show_name: bool=true,radius: float=12,force_color: Color=Color.TRANSPARENT,hollow: bool=false,lead: Vector2=Vector2.ZERO):
 	if not Rect2(Vector2.ZERO,size).has_point(at) or at.y<HEADER: return
-	var ink=Signs.ink(kind) if force_color==Color.TRANSPARENT else force_color
+	var ink=Print.site_color(kind) if force_color==Color.TRANSPARENT else force_color
 	var span=Vector2.ONE*(radius+2)
 	var shifts=[Vector2.ZERO,Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2(-1,-1),Vector2(1,1),Vector2(-1,1),Vector2(1,-1)]
 	if lead!=Vector2.ZERO: shifts.push_front(lead)
@@ -165,7 +183,7 @@ func draw_badges(font):
 	for mark in badges:
 		var point=mark.point
 		if mark.caption: mark.label_rect=map_label(font,point,mark.title,INK,mark.radius+2)
-		var hot=point.distance_to(pointer)<=mark.radius+3 or (mark.has("stop") and mark.get("label_rect",Rect2()).has_point(pointer))
+		var hot=point.distance_to(pointer)<=mark.radius+3 or mark.get("label_rect",Rect2()).has_point(pointer)
 		if hot:
 			hover_name=mark.title+("  ·  点击标记" if mark.has("stop") else "")
 			draw_circle(point,mark.radius+5,Color(mark.ink,.28),true,-1,true)
@@ -261,29 +279,31 @@ func heading(at: Vector2,ahead: Vector2,tint: Color):
 
 func draw_sight(here: Vector2,ahead: Vector2):
 	var wing=ahead.orthogonal()*17.
-	draw_colored_polygon([here,here+ahead*39+wing,here+ahead*46,here+ahead*39-wing],Color("16839459"))
+	draw_colored_polygon([here,here+ahead*39+wing,here+ahead*46,here+ahead*39-wing],Color("1978ea55"))
 
 func draw_key(font,lower: bool):
-	draw_rect(Rect2(0,0,size.x,HEADER),INK)
-	Signs.stamp(self,Vector2(20,18),"north",20,PAPER)
-	draw_string(font,Vector2(36,24),"北    /    槐荫里    "+("地下通道" if lower else "地面层"),HORIZONTAL_ALIGNMENT_LEFT,-1,16,PAPER)
+	draw_rect(Rect2(0,0,size.x,HEADER),Color("102641") if lower else INK)
+	Signs.stamp(self,Vector2(20,20),"north",21,PAPER)
+	draw_string(font,Vector2(36,26),"北   /   槐荫里",HORIZONTAL_ALIGNMENT_LEFT,-1,16,PAPER)
+	var x=240.
+	var limit=size.x-78.
 	if not hover_name.is_empty():
-		draw_string(font,Vector2(240,24),hover_name,HORIZONTAL_ALIGNMENT_LEFT,maxf(1,size.x-310),16,Color("ffd28d"))
-	elif size.x>=640:
-		var keys=[["heading","你"],["flag","目标"],["pin","标点"],["ladder","出入口"]]
-		var x=246.
-		for item in keys:
-			if item[0]=="heading": heading(Vector2(x,18),Vector2.UP,Color("8feaff"))
-			else: Signs.stamp(self,Vector2(x,18),item[0],18,Color("ffe1ae") if item[0]=="flag" else PAPER)
-			draw_string(font,Vector2(x+15,24),item[1],HORIZONTAL_ALIGNMENT_LEFT,-1,15,PAPER)
-			x+=47+item[1].length()*15
-		if not lower and x+265<size.x and camera_layer():
+		draw_string(font,Vector2(x,26),hover_name,HORIZONTAL_ALIGNMENT_LEFT,maxf(1,limit-x),16,Color("ffd28d"))
+	else:
+		for item in [["heading","你"],["flag","目标"],["pin","标点"],["ladder","出入口"]]:
+			var width=font.get_string_size(item[1],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+			if x+16+width>limit: break
+			if item[0]=="heading": heading(Vector2(x,20),Vector2.UP,Color("8feaff"))
+			else: Signs.stamp(self,Vector2(x,20),item[0],18,Color("ffbc91") if item[0]=="flag" else PAPER)
+			draw_string(font,Vector2(x+16,26),item[1],HORIZONTAL_ALIGNMENT_LEFT,-1,15,PAPER)
+			x+=48+width
+		if not lower and x+185<limit and camera_layer():
 			for state in [true,false]:
-				draw_circle(Vector2(x,18),9,PAPER,state,-1 if state else 1.5,true)
-				Signs.stamp(self,Vector2(x,18),"cctv",14,INK if state else PAPER)
-				draw_string(font,Vector2(x+14,24),"已装监控" if state else "安装点",HORIZONTAL_ALIGNMENT_LEFT,-1,15,PAPER)
-				x+=99
-	draw_string(font,Vector2(size.x-60,24),"×%.1f"%zoom,HORIZONTAL_ALIGNMENT_LEFT,-1,16,PAPER)
+				draw_circle(Vector2(x,20),9,PAPER,state,-1 if state else 1.5,true)
+				Signs.stamp(self,Vector2(x,20),"cctv",14,INK if state else PAPER)
+				draw_string(font,Vector2(x+16,26),"已装监控" if state else "安装点",HORIZONTAL_ALIGNMENT_LEFT,-1,15,PAPER)
+				x+=104
+	draw_string(font,Vector2(size.x-64,26),"×%.1f"%zoom,HORIZONTAL_ALIGNMENT_RIGHT,49,16,PAPER)
 	Print.ruler(self,font,factor(),lower)
 
 func below() -> bool:
@@ -294,6 +314,15 @@ func _ready():
 	clip_contents=true; mouse_filter=Control.MOUSE_FILTER_STOP; mouse_force_pass_scroll_events=false
 	zoom=chapter.handbook.map_zoom; center=chapter.handbook.map_center
 	if not chapter.Layout.active(chapter): return
+	displayed_layer=Label.new()
+	displayed_layer.name="MapDisplayedLayer"
+	displayed_layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	displayed_layer.add_theme_font_size_override("font_size",16)
+	displayed_layer.position=Vector2(143,0)
+	displayed_layer.size=Vector2(80,HEADER)
+	displayed_layer.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	add_child(displayed_layer)
+	refresh_origin()
 	fit_on_open=chapter.handbook.map_frame_request
 	chapter.handbook.map_frame_request=false
 	if below() and zoom<2 and not fit_on_open: locate()
@@ -347,6 +376,7 @@ func screen_point(at: Vector2) -> Vector2: return chart_center()+(at-center)*fac
 func map_point(at: Vector2) -> Vector2: return center+(at-chart_center())/factor()
 func persist():
 	fit_on_open=false
+	if not is_equal_approx(chapter.handbook.map_zoom,zoom): zoom_changed.emit(zoom)
 	chapter.handbook.map_zoom=zoom; chapter.handbook.map_center=center; queue_redraw()
 func zoom_at(amount: float,point: Vector2):
 	var next=clampf(zoom*amount,1,8)
@@ -477,6 +507,7 @@ func _gui_input(event):
 			accept_event()
 		elif event.button_index==MOUSE_BUTTON_RIGHT and event.pressed:
 			var committed=chapter.request_map_pin(Vector2.ZERO,true)
+			update_route()
 			chapter.game.sound.ui(("cancel" if committed else "error") if committed is bool else "tab")
 			accept_event()
 		elif event.button_index==MOUSE_BUTTON_LEFT:

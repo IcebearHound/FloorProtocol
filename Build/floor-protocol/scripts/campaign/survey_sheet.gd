@@ -3,12 +3,22 @@ extends RefCounted
 const LINEN=preload("res://assets/fieldwork/folded_linen.png")
 const CYANOTYPE=preload("res://assets/fieldwork/blue_stock.png")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
-const PIGMENTS={"road":"fcf6e5","paving":"c8bdab","park":"a6b99a","passage":"b6dbe0"}
-const INK=Color("213e42")
+const PIGMENTS={"road":"fffaf0","paving":"d3c7b8","park":"b9cde0","passage":"b6dbe0"}
+const INK=Color("203957")
 const PAPER=Color("fff7df")
 const ORANGE=Color("bb462a")
 static var streets: ArrayMesh
 static var tunnels: ArrayMesh
+
+# Keep the survey's inks local: in-world signs use the same silhouettes,
+# but must not change colour when the player opens the phone.
+static func site_color(kind: String) -> Color:
+	match kind:
+		"medical": return Color("ab364a")
+		"park","camp","motors": return Color("535597")
+		"meal","shop","pizza","fuel","laundry","parcel": return Color("98502d")
+		"gate","bus","metro","stairs","ladder","lift": return Color("245d99")
+		_: return INK
 
 # One indexed print per layer; pan, zoom and heading never triangulate
 # the 1,141 surveyed passage triangles a second time.
@@ -59,7 +69,7 @@ static func draw_ground(view: Control,lower: bool,unit: float,zero: Vector2,buil
 		var rect=Rect2(zero+Vector2(b.bounds_min[0],b.bounds_min[2])*unit,Vector2(b.bounds_size[0],b.bounds_size[2])*unit)
 		if not rect.has_area() or not frame.intersects(rect): continue
 		var landmark=Signs.SITES.has(b.id)
-		var block=Signs.ink(Signs.SITES[b.id]) if landmark else Color("82786b")
+		var block=site_color(Signs.SITES[b.id]) if landmark else Color("82786b")
 		var lift=clampf(unit*.77,1.4,5.) if landmark else clampf(unit*.48,1.,3.)
 		view.draw_rect(Rect2(rect.position+Vector2(lift,lift),rect.size),Color(INK,.24 if landmark else .15))
 		view.draw_rect(rect,block.lerp(PAPER,.69 if landmark else .77))
