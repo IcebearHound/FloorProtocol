@@ -11,10 +11,11 @@ const BAY="arc_bay_"
 const APP="arcline"
 const COUNTER="arc_order"
 const ACTION="arc_sale"
-const ADDRESS="槐荫里 · 东南广场"
-const PLAZA=Vector3(86.5,0,83.6)
+const Corner=preload("res://scripts/campaign/arc_corner.gd")
+const ADDRESS="槐荫里 · 东南十字路口"
+const PLAZA=Corner.PLAZA
 const RISE=5.62
-const SITE={"id":"ArcMotors","title":"弧光 4S 店","bounds_min":[75.6,0,76.4],"bounds_size":[21.8,5.6,14.4]}
+const SITE={"id":"ArcMotors","title":"弧光 4S 店","bounds_min":[PLAZA.x-10.9,0,PLAZA.z-7.2],"bounds_size":[21.8,16.2,14.4]}
 ## A positive retail list, not the contents of the street vehicle folder.
 ## Service vehicles have neither a price, nor a plinth, nor an order path.
 const PRICE={
@@ -120,4 +121,7 @@ static func valid(wallet: Dictionary,fleet: Dictionary) -> bool:
 		if not Cash.integer(order.get("completed")) or order.completed<0 or order.completed>order.terms: return false
 		if not Cash.integer(order.get("day")) or order.day<1 or order.day>4: return false
 		if order.get("channel") not in ["desk","app"]: return false
+		if not Round.Paint.valid(order.get("paint",{})): return false
+		if order.has("after_sale") and (not Cash.integer(order.after_sale) or order.after_sale<0 or order.after_sale>100000000): return false
+		if order.has("early") and (order.early!=true or order.terms==0 or order.completed!=order.terms): return false
 	return true

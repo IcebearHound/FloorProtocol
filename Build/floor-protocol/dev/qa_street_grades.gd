@@ -162,7 +162,9 @@ func outer_joins():
 	line("B07 mailbox return",Vector3(-46,.15,64.76),Vector3(-46,-.16,66.76))
 	for x in [-5.25,14.75]: line("Bus stop to service alley",Vector3(x,.15,64.76),Vector3(x,-.16,67.26))
 	line("Former southeast entrance",Vector3(78,.15,62.26),Vector3(78,0,64.76))
-	line("Retired stair cut",Vector3(78,0,64.76),Vector3(78,0,75.1))
+	line("T04 entrance recess",Vector3(78,0,64.76),Vector3(78,0,73.6))
+	line("4S west entrance",Vector3(46.06,.15,73.415),Vector3(48.56,0,73.415))
+	line("4S collection",Vector3(52.25,0,79.85),Vector3(52.25,0,93.26))
 	line("Plaza through T12/T13",Vector3(73.5,0,64.76),Vector3(73.5,0,121.76),285)
 	line("T12 rear garden",Vector3(73.5,0,121.76),Vector3(73.5,-.16,123.36))
 	check(not map.has_node("Underground/MetroLayoutStudy/OldEntranceInfill"),"old subway entrance is part of one plaza surface")
@@ -271,7 +273,8 @@ func inspect_grades():
 	line("B06 pizza sill",Vector3(60,.02765,-61.83),Vector3(60,.02765,-61.64),20)
 	line("B06 pizza",Vector3(60,.02765,-61.64),Vector3(60,.15,-58.46))
 	line("B06 walk joint",Vector3(56.8,.15,-58.46),Vector3(68.3,.15,-58.46),188)
-	line("T04 south frontage",Vector3(59.06,.15,62.26),Vector3(59.06,.0012,64.74))
+	line("T04 south frontage",Vector3(85.5,.15,62.26),Vector3(85.5,.0012,64.74))
+	line("4S front walk",Vector3(59.65,.15,62.26),Vector3(59.65,.0012,64.74))
 	line("T05-06 brick walk",Vector3(72,.15,-58.46),Vector3(72,-.16,-61.64))
 	line("T16 west frontage",Vector3(-68.54,.0012,17.5),Vector3(-66.06,.15,17.5))
 	line("T16 north frontage",Vector3(-76,.15,2.43),Vector3(-76,.0019,3.98))
@@ -377,7 +380,8 @@ func travel():
 	for route in [
 		[Vector3(23.794,.155,41.44),Vector3(23.794,.51,35.34)],
 		[Vector3(-53.24,.155,44),Vector3(-51.25,0,44)],
-		[Vector3(78,.15,61),Vector3(78,0,76)],
+		[Vector3(78,.15,61),Vector3(78,0,72.75)],
+		[Vector3(73.5,.15,61),Vector3(73.5,0,76)],
 		[Vector3(73.5,0,91),Vector3(73.5,0,103)],
 		[Vector3(60.6,.15,52),Vector3(60.6,0,40)],
 		[Vector3(83,0,30.65),Vector3(93,0,30.65)],

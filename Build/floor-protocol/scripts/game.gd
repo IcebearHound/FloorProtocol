@@ -20,7 +20,7 @@ const VERSION = "0.24.0"
 # All peers need the snack keys, bite models and shared boost rules.
 # HY-07 uses a sorted physical door register, stacked flights and a three-stop F1.
 # The 07 relief contact, personal wristbands and B4 shears need matching peers.
-const NETWORK_PROTOCOL = 137
+const NETWORK_PROTOCOL = 138
 const Sliding=preload("res://scripts/sliding_door.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")

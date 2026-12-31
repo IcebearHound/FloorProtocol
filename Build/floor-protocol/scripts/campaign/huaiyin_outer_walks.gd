@@ -96,9 +96,9 @@ static func lawn_at(p: Vector3) -> bool:
 
 static func south(map: Node3D,brick):
 	var ground=map.get_node("Ground")
-	# T07, the relocated T04 and T11 have identical nine-metre recesses,
+	# T07 and T11 have identical nine-metre recesses,
 	# not a rectangular facade. Keep each recess level with its door.
-	for w in [-89.56,48.56,99.]:
+	for w in [-89.56,99.]:
 		brick.along_z(w,w+21,62.26,64.76,WALK,0)
 		brick.along_z(w,w+9,64.76,73.76,0,0)
 	brick.patch(-91.16,-89.56,62.26,64.76,WALK,WALK,0,BASE)
@@ -109,26 +109,33 @@ static func south(map: Node3D,brick):
 	brick.patch(-68.56,-66.06,62.26,64.76,WALK,WALK,WALK,0)
 	brick.along_x(-68.56,-66.06,64.76,91.76,0,WALK)
 	brick.patch(-68.56,-66.06,91.76,93.26,0,WALK,WALK,BASE)
+	# Flush retail frontage on both streets. Keep the fourth delivery
+	# space level all the way to its outside edge before falling to soil.
 	brick.patch(46.06,48.56,62.26,64.76,WALK,WALK,0,WALK)
-	brick.along_x(46.06,48.56,64.76,91.76,WALK,0)
-	brick.patch(46.06,48.56,91.76,93.26,WALK,0,BASE,WALK)
-	brick.along_z(48.56,53.4,91.76,93.26,0,BASE)
-	brick.patch(53.4,55,91.76,93.26,0,0,0,BASE)
-	brick.along_z(55,69.56,91.76,93.26,0,0)
+	brick.along_z(48.56,69.56,62.26,64.76,WALK,0)
+	brick.along_x(46.06,48.56,64.76,93.26,WALK,0)
+	brick.along_z(48.56,69.56,64.76,93.26,0,0)
+	brick.patch(46.06,48.56,93.26,94.76,WALK,0,BASE,WALK)
+	brick.along_z(48.56,53.4,93.26,94.76,0,BASE)
+	brick.patch(53.4,55,93.26,94.76,0,0,0,BASE)
 
 	# This is the retired southeast station site. Refit the plaza itself
 	# rather than spanning its old stair cut with a second overlapping box.
 	map.get_node("Underground/MetroLayoutStudy/OldEntranceInfill").free()
 	var plaza=Paving.new()
 	plaza.along_z(69.56,99,62.26,64.76,WALK,0)
-	plaza.along_z(69.56,99,64.76,91.76,0,0)
+	# T04 carries its own foundation; retain the nine metre entrance
+	# recess and the level through route centred on x=73.5.
+	plaza.along_z(69.56,75,64.76,91.76,0,0)
+	plaza.along_z(75,84,64.76,73.76,0,0)
+	plaza.along_z(96,99,64.76,91.76,0,0)
 	plaza.along_z(69.56,96,91.76,93.26,0,0)
 	plaza.patch(96,99,91.76,93.26,0,0,BASE,0)
 	refit(ground,"MetroEntrancePlaza",plaza)
 
 	# T12/T13 flank the service passage. Close the old 30 cm soil slots
 	# on both sides and carry the surface through to the back garden.
-	brick.along_x(53.4,55,93.26,98.0765,BASE,0)
+	brick.along_x(53.4,55,94.76,98.0765,BASE,0)
 	brick.along_z(55,72,93.26,98.0765,0,0)
 	brick.along_z(75,96,93.26,94.76,0,0)
 	brick.along_z(75,84,94.76,103.76,0,0)
@@ -193,7 +200,7 @@ static func ends(ground: Node3D,grades: Node3D,tile: Material,asphalt: Material)
 	shoulders.along_x(-68.56,-66.06,93.26,105.19,BASE,WALK)
 	shoulders.along_x(-55.2,-52.7,66.76,105.19,WALK,BASE)
 	shoulders.along_x(33.25,35.2,83.36,105.19,BASE,WALK)
-	shoulders.along_x(46.06,48.56,93.26,105.19,WALK,BASE)
+	shoulders.along_x(46.06,48.56,94.76,105.19,WALK,BASE)
 	shoulders.along_x(46.06,49,-96.53,-83.12,WALK,BASE)
 	shoulders.build(grades,"Shoulders",tile)
 	road.build(grades,"RoadEnds",asphalt)

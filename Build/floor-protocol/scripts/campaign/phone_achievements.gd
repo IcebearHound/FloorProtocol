@@ -13,6 +13,7 @@ var tally: Label
 var back: Button
 var scroll: ScrollContainer
 var grid: GridContainer
+var motors: MotorTicket
 var tabs=[]
 var rows=[]
 var detail: PanelContainer
@@ -23,6 +24,35 @@ var print_title: Label
 var condition: Label
 var note: Label
 var date: Label
+
+# The seventh section is a full-width claim ticket, not an orphaned tab
+# in a new row. The printed stub stays blank for the owner's live tally.
+class MotorTicket extends Button:
+	const PRINT=preload("res://assets/achievements/after_keys.webp")
+	var selected=false
+	var tally=""
+
+	func _init():
+		custom_minimum_size.y=68
+		texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		var clear=StyleBoxEmpty.new()
+		for state in ["normal","pressed","hover","hover_pressed","focus","disabled"]:
+			add_theme_stylebox_override(state,clear)
+
+	func _draw():
+		var face=Rect2(0,362 if selected else 0,2172,362)
+		var scale_to_fit=minf(size.x/face.size.x,size.y/face.size.y)
+		var span=face.size*scale_to_fit
+		var at=(size-span)*.5
+		var ink=Color.WHITE
+		if is_pressed(): ink=Color(.81,.85,.97)
+		elif is_hovered() or has_focus(): ink=Color(1.16,1.16,1.16)
+		draw_texture_rect_region(PRINT,Rect2(at,span),face,ink)
+		var font=get_theme_font("font")
+		var pen=at+span*Vector2(.78,.5)
+		pen.y+=(font.get_ascent(19)-font.get_descent(19))*.5
+		draw_string(font,pen.round(),tally,HORIZONTAL_ALIGNMENT_CENTER,span.x*.21,19,Color("ffdd8c") if selected else Color.WHITE)
 
 class Stamp extends Button:
 	var mark=""
@@ -63,6 +93,13 @@ func mount(apps,header: HBoxContainer):
 	grid.add_theme_constant_override("v_separation",6)
 	add_child(grid)
 	for i in ledger.SECTIONS.size():
+		if ledger.FIRST[i]=="just_looking":
+			motors=MotorTicket.new()
+			motors.name="StampSection"+str(i)
+			motors.pressed.connect(turn.bind(i))
+			add_child(motors)
+			tabs.append(motors)
+			continue
 		var tab=apps.action(grid,"",turn.bind(i))
 		tab.name="StampSection"+str(i)
 		tab.autowrap_mode=TextServer.AUTOWRAP_OFF
@@ -163,6 +200,7 @@ func shrink_print() -> bool:
 func set_enlarged(value: bool):
 	spread.vertical=value
 	grid.visible=not value
+	motors.visible=not value
 	print_title.visible=value
 	picture.custom_minimum_size=Vector2(0,366) if value else Vector2(108,108)
 	picture.size_flags_vertical=SIZE_SHRINK_CENTER
@@ -188,6 +226,13 @@ func refresh():
 	if ledger.unsaved: tally.text="未写入磁盘   %d / %d"%[ledger.unlocked.size(),ledger.ids.size()]
 	for i in tabs.size():
 		var tab=tabs[i]
+		if tab==motors:
+			motors.selected=page==i
+			motors.tally="%d / %d"%[ledger.tally(i),ledger.count(i)]
+			motors.accessibility_name=ledger.SECTIONS[i]+"  "+motors.tally
+			motors.accessibility_description="已选中" if page==i else ""
+			motors.queue_redraw()
+			continue
 		tab.text="%s  %d/%d"%[ledger.SECTIONS[i],ledger.tally(i),ledger.count(i)]
 		tab.theme_type_variation=&"PhoneTab" if page==i else &"PhoneQuiet"
 		tab.add_theme_color_override("font_color",GOLD if page==i else Glass.MUTED)

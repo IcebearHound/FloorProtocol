@@ -25,6 +25,7 @@ var face=FontVariation.new()
 var readout=[]
 var energy=""
 var charge=0.
+var trial=false
 var low=false
 var service_hint=""
 var trip=false
@@ -63,7 +64,15 @@ func present(rec: Dictionary):
 	low=value<=Round.Power.WARNING
 	energy=("油 " if vehicle.motor else "电 ")+Round.Power.reading(value,vehicle.motor,vehicle.code)
 	service_hint=""
-	if not passenger:
+	trial=c.rides.trials.leases.has(vehicle.key)
+	if trial:
+		var seconds=c.rides.trials.remaining(c,vehicle.key)
+		energy="试驾 %d:%02d"%[seconds/60,seconds%60]
+		charge=float(seconds)/c.rides.trials.DRIVE
+		low=seconds<=15
+		if vehicle.shutter_brake: service_hint="卷帘上升中 · 等待通行"
+		elif low: service_hint="即将到时 · 减速还车"
+	elif not passenger:
 		if vehicle.motor and c.rides.service.in_lane(c,vehicle) and value<100.:
 			service_hint="%s 下车 · 按住 %s 加油"%[exit_key(),Caps.label("R")]
 		elif vehicle.shutter_brake:
@@ -145,8 +154,9 @@ func controls() -> String:
 	if rear: return "松开 %s 返回前方"%Caps.label("Alt")
 	if not view_tip.is_empty(): return view_tip
 	var request_stop=passenger and vehicle.seats[0]!=0
-	if inside: return "%s 跟车   %s 回正   %s %s"%[Caps.label("C"),Caps.label("G"),exit_key(),"靠停下车" if request_stop else "下车"]
-	var leave=exit_key()+(" 请求停车下车" if request_stop else " 下车")
+	var action="还车" if trial else "下车"
+	if inside: return "%s 跟车   %s 回正   %s %s"%[Caps.label("C"),Caps.label("G"),exit_key(),"靠停下车" if request_stop else action]
+	var leave=exit_key()+" "+("请求停车下车" if request_stop else action)
 	var view=Caps.label("C")+" 视角"
 	if passenger: return ("右摇杆" if Caps.active else "鼠标")+" 环顾    "+view+"    "+Caps.label("Tab")+" 手机    "+leave
 	if inspecting: return "%s 回正    按住 %s 回望    %s    %s"%[Caps.label("G"),Caps.label("Alt"),view,leave]
@@ -163,7 +173,14 @@ func fuel():
 	strike(start,start+Vector2(159,0),Color(TEXT,.42),3.)
 	if charge>0.: draw_line(start,start+Vector2(159.*charge,0),tone,3.,true)
 
+func trial_title() -> String:
+	if (tutorial or inspecting) and not rear and view_tip.is_empty(): return "单人试驾"
+	return "单人试驾   "+exit_key()+" 还车"
+
 func seats():
+	if trial:
+		label_at(-118.,-36.,trial_title(),15,AMBER)
+		return
 	var v=vehicle
 	var caption="%s   %d / %d 座"%[Round.Cars.place(v.code,place),v.seats.size()-v.seats.count(0),v.seats.size()]
 	label_at(-157.,-36.,caption,15,DIM)
@@ -212,6 +229,7 @@ func draw_ride():
 	var fast=absf(m.speed)>m.CRUISE[int(motor)]+.3
 	var ink=HOT if fill>=m.WARNING or m.cut>0. else AMBER if fast else ICE
 	var state="后座" if passenger else ("双载" if motor and vehicle.seats[1]>0 else "摩托" if motor else "平衡车")
+	if trial: state=trial_title()
 	var stage="R" if m.speed<-.05 else "P" if absf(m.speed)<.12 else "D"
 	dial(minf(1.,absf(m.speed)/m.SPRINT[int(motor)]),stage,"高速" if fast else "自稳" if absf(m.speed)<3. else "巡航",ink)
 	label_at(-118.,-63.,state+"    "+trip_title() if trip else state,17)

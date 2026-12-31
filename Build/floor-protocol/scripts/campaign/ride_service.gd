@@ -143,7 +143,7 @@ func charge(rides,dt: float):
 		for i in slots.size(): station.present(i,open[i],rate>0.,slots[i],float(data.total_time))
 
 func in_lane(c,v) -> bool:
-	return v.motor and Power.near_pump(v.frame*v.cap()-c.ORIGIN,v.car)
+	return v.motor and not preload("res://scripts/campaign/watch_round.gd").demonstrator(v.key) and Power.near_pump(v.frame*v.cap()-c.ORIGIN,v.car)
 
 func can_fill(rides,p,v) -> bool:
 	var c=rides.c

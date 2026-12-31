@@ -56,6 +56,8 @@ func restore_position(chapter,pos: Vector3,fallback: Vector3) -> Vector3:
 	var called=transfer!=null and chapter.public.has("safe07_dispatch")
 	if transfer!=null:
 		pos=chapter.map.to_global(transfer.restore_point(chapter.map.to_local(pos),called))
+	elif chapter.map_kind=="home" and chapter.map.has_node("Buildings/ArcMotors"):
+		pos=chapter.ORIGIN+preload("res://scripts/campaign/arc_corner.gd").restore_visitor(pos-chapter.ORIGIN)
 	if clear_position(chapter,pos): return pos
 	# Nearby supported positions preserve a valid saved floor without leaving
 	# players embedded in new furniture or suspended over the removed terrace.

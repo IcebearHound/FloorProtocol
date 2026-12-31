@@ -26,7 +26,7 @@ func _initialize():
 	for page in Book.SECTIONS.size():
 		check(book.first(page)==total and book.count(page) in range(1,Book.PER_PAGE+1),"valid page "+str(page))
 		total+=book.count(page)
-	check(total==book.ids.size() and total==35 and book.ids[22]=="home","old numbers preserved; all six pages covered")
+	check(total==book.ids.size() and total==41 and book.ids[22]=="home" and book.ids[34]=="passage","old numbers preserved; all seven pages covered")
 	for i in total:
 		var id=book.ids[i]
 		var page=book.page_for(i)
@@ -54,6 +54,7 @@ func _initialize():
 	proof()
 	street()
 	after_hours()
+	sales()
 	chase()
 	outcomes()
 	for id in book.ids:
@@ -82,6 +83,26 @@ func _initialize():
 	check(migrated.unlocked==recovered.unlocked and migrated.best==recovered.best,"ignore retired stamps without losing the rest of an existing book")
 	print("NIGHT_ACHIEVEMENTS ",checks," checks; failures=",errors)
 	quit(0 if errors.is_empty() else 1)
+
+func sales():
+	var car={"sku":"elva","terms":24,"completed":0}
+	var bike={"sku":"motorcycle","terms":12,"completed":0,"after_sale":19999}
+	var wallet={"garage":[],"auto_orders":{"elva":car}}
+	book.motors(wallet)
+	check(book.tally(6)==0,"a quote without a registration gives no key")
+	wallet.garage.append("elva")
+	book.motors(wallet)
+	check(book.tally(6)==1 and book.unlocked.has("just_looking"),"old contract does not invent a low balance")
+	wallet.garage.append("motorcycle"); wallet.auto_orders.motorcycle=bike
+	book.motors(wallet)
+	check(book.unlocked.has_all(["six_wheels","twice_due","fuel_money"]),"two live bills and a small balance")
+	car.completed=24
+	book.motors(wallet)
+	check(not book.unlocked.has("outpace"),"ordinary last period is not early settlement")
+	bike.completed=12; bike.early=true
+	wallet.garage.append("elva_2"); wallet.auto_orders.elva_2={"sku":"elva","terms":0,"completed":0}
+	book.motors(wallet); book.motors(wallet)
+	check(book.tally(6)==6,"paid in full and settled early")
 
 func proof():
 	var f=model.data.five_day

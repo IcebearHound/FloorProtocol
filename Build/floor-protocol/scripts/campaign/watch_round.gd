@@ -140,7 +140,11 @@ static func starter(data: Dictionary,players: int):
 		var at=Power.OLD_BOARD if key=="motorcycle_2" else INFO[model].bay
 		data.watch_round[key]=registered(key,parking(at,yaw(key)))
 
+static func demonstrator(key: String) -> bool:
+	return "_demo" in key
+
 static func available(data: Dictionary,key: String) -> bool:
+	if demonstrator(key): return false # No patrol, garage or dispatch for a test drive.
 	return (INFO.has(kind(key)) or not Cars.path_for(kind(key)).is_empty()) and data.has("five_day") and int(data.get("day",0)) in [1,2,3,4]
 
 static func assignment(data: Dictionary,key: String) -> bool:

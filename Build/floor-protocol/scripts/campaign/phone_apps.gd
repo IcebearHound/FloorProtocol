@@ -125,7 +125,7 @@ func map_locations() -> Array:
 	if c.Layout.active(c):
 		locations.append_array([
 			["邻里餐馆","diner_service","饭店 餐厅"],["洗衣店","laundry_service","自助洗衣房"],["加油站","gas_service","加油"],
-			["弧光 4S 店","arc_advisor","汽车 车行 4S店 车店 买车 摩托 跑车 交付 展厅 东南广场 林岚 McLaren Elva BWC Spagatti Frack"],
+			["弧光 4S 店","arc_advisor","汽车 车行 4S店 车店 买车 摩托 跑车 交付 展厅 试驾 选漆 车漆 分期 东南广场 十字路口 东南街角 林岚 McLaren Elva BWC Spagatti Frack"],
 			["园艺值班室","civic_park","中心花园 园艺管理员 公园"],["设备间","power_home","配电箱"],["公交站","transport","槐荫里站"],
 			["公寓","lift_call_0","槐荫公寓 电梯"],["宠物寄养","pet_keeper","宠物照护 寄养员 阿岚 领养 寄养屋 小黑 斑斑 阿牧"],["小满披萨","pizza_entry_0","披萨店 披萨店入口"],
 			["水塔","civic_water","供水 设备管理员"],["A04 照相馆","civic_abandoned","照相馆 旧屋 看护人 空置旧宅 底片"]

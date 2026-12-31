@@ -18,6 +18,7 @@ var c
 var road=preload("res://scripts/campaign/ride_space.gd").new()
 var vehicles={}
 var service=preload("res://scripts/campaign/ride_service.gd").new()
+var trials=preload("res://scripts/campaign/arc_trials.gd").new()
 var riders={}
 var gauge
 var timer=0.
@@ -38,6 +39,7 @@ func reset():
 		if is_instance_valid(v.pad): v.pad.free()
 		if is_instance_valid(v.body): v.body.free()
 	vehicles.clear()
+	trials.leases.clear()
 
 func ready() -> bool:
 	return is_instance_valid(c) and c.active and c.map_kind=="home" and is_instance_valid(c.map) and c.Layout.active(c) and c.five_day.enabled() and int(c.public.day)<5
@@ -52,9 +54,13 @@ func create(key: String,at: Transform3D):
 	if not car: kit.free()
 	vehicles[key]=v
 	v.powered=service.level(c,v)>0.
-	var data=c.model.data if c.game.authority else c.public
-	repaint(v,data.watch_round[key].get("paint",{}))
+	repaint(v,coat(key))
 	return v
+
+func coat(key: String) -> Dictionary:
+	if trials.leases.has(key): return trials.leases[key].paint
+	var data=c.model.data if c.game.authority else c.public
+	return data.watch_round[key].get("paint",{})
 
 func repaint(v,paint: Dictionary):
 	var code=Paint.encode(paint)
@@ -64,9 +70,13 @@ func repaint(v,paint: Dictionary):
 
 func retire(key: String):
 	var v=vehicles[key]
+	var lease=trials.leases.get(key)
+	if lease and not lease.started and lease.driver==c.game.multiplayer.get_unique_id():
+		trials.finish_pickup(c,v)
 	if is_instance_valid(v.pad): v.pad.free()
 	if is_instance_valid(v.body): v.body.free()
 	vehicles.erase(key)
+	trials.leases.erase(key)
 
 # Caller supplies a district-local point, never the raw world coordinates.
 func delivery_at(model: String,local_position: Vector3,yaw: float) -> Transform3D:
@@ -93,7 +103,7 @@ func reconcile():
 			repaint(vehicles[key],fleet[key].get("paint",{}))
 			continue
 		if fleet[key].park.is_empty(): continue
-		var at=road.restore(key,fleet[key].park)
+		var at=road.restore(key,preload("res://scripts/campaign/arc_corner.gd").restore_park(fleet[key]))
 		if not at.origin.is_finite(): continue
 		var v=create(key,at)
 		park_record(v)
@@ -105,12 +115,14 @@ func snapshot() -> Dictionary:
 		var row=v.snapshot()
 		row.append(service.level(c,v))
 		row.append(v.locate_until)
-		if service.busy(key) or v.car or v.shutter_brake: row.append(service.session.duplicate() if service.busy(key) else {})
-		if v.car: row.append(v.packet())
-		# Keep slot 17 reserved for cars even when a two-wheeler is waiting.
-		if v.shutter_brake:
-			if not v.car: row.append(null)
-			row.append(true)
+		var trial=trials.leases.get(key)
+		var extended=v.shutter_brake or trial!=null
+		if service.busy(key) or v.car or extended: row.append(service.session.duplicate() if service.busy(key) else {})
+		# [17] car cabin, [18] shutter brake, [19] optional showroom lease.
+		# Two-wheelers keep a null cabin only if later fields are present.
+		if v.car or extended: row.append(v.packet() if v.car else null)
+		if extended: row.append(v.shutter_brake)
+		if trial!=null: row.append(trial.duplicate(true))
 		out[key]=row
 	return out
 
@@ -134,6 +146,22 @@ func receive_motion(at: float,rows: Array):
 		if rec==null or rec.seat!=0 or rec.v.generation!=row[1]: continue
 		rec.v.playback.push(at,Transform3D(Basis(row[3]),row[2]),row[4],row[5])
 
+# Apply the lease before the first create(), including for a peer joining
+# mid-drive: a demonstration car has no corresponding watch_round row.
+func receive_vehicle(key: String,row: Array,at: float):
+	if row.size()>19: trials.leases[key]=row[19]
+	var v=vehicles.get(key)
+	if v==null: v=create(key,row[0])
+	v.receive(row,at)
+	if row.size()>14 and c.public.watch_round.has(key):
+		Power.set_level(c.public.watch_round[key],v.motor,row[14],v.code)
+		v.powered=row[14]>0.
+	if row.size()>15: v.locate_until=row[15]
+	if row.size()>16 and not row[16].is_empty(): service.session=row[16]
+	v.shutter_brake=row.size()>18 and row[18]
+	repaint(v,coat(key))
+	return v
+
 func receive(positions: Dictionary):
 	if c.game.authority: return
 	var rows=c.public.get("ride_frames",{})
@@ -146,17 +174,7 @@ func receive(positions: Dictionary):
 	var occupied={}
 	var at=float(c.public.session_clock.elapsed)
 	for key in rows:
-		var row=rows[key]
-		var v=vehicles.get(key)
-		if v==null: v=create(key,row[0])
-		v.receive(row,at)
-		if row.size()>14 and c.public.watch_round.has(key):
-			Power.set_level(c.public.watch_round[key],v.motor,row[14],v.code)
-			v.powered=row[14]>0.
-		if row.size()>15: v.locate_until=row[15]
-		if row.size()>16 and not row[16].is_empty(): service.session=row[16]
-		v.shutter_brake=row.size()>18 and row[18]
-		repaint(v,c.public.watch_round[key].get("paint",{}))
+		var v=receive_vehicle(key,rows[key],at)
 		for i in v.seats.size():
 			var id=int(v.seats[i])
 			if id>0 and c.game.players.has(id): occupied[id]=[v,i]
@@ -192,6 +210,7 @@ func transact(id: int,action: String,key: String,detail: String):
 		garage(id,action,key,detail)
 		return
 	if action=="ride_find":
+		if trials.leases.has(key): return
 		var target=vehicles.get(key)
 		if target==null or target.occupied() or detail!=str(target.generation) or service.busy(key): return
 		if not c.phone_power.carried(id) or not c.phone_power.voice_online(id): return
@@ -240,6 +259,7 @@ func transact(id: int,action: String,key: String,detail: String):
 	if seat<0: return
 	if seat==0:
 		dispatch+=1; v.generation=dispatch
+		if trials.leases.has(key): trials.start(c,key)
 	v.locate_until=0.
 	v.seats[seat]=id
 	if v.car: v.begin(seat,p.global_position)
@@ -366,12 +386,14 @@ func local_manager(key: String) -> bool:
 # An owner may drive their private car and invite the team aboard.
 # A public car can change drivers without evicting the other seats.
 func may_drive(p,v) -> bool:
+	if trials.leases.has(v.key): return trials.can_start(c,v.key,p.peer_id)
 	if not v.car: return true
 	if c.game.authority:
 		return Round.can_manage(c.model.data,c.member_tokens.get(p.peer_id,""),v.key)
 	return local_manager(v.key)
 
 func seat_for(p,v) -> int:
+	if trials.leases.has(v.key): return 0 if v.seats[0]==0 and may_drive(p,v) else -1
 	if not v.car: return v.seats.find(0)
 	if v.seats[0]==0 and may_drive(p,v): return 0
 	if v.seats[0]==0: return -1
@@ -414,6 +436,7 @@ func nearest(p,field: bool=false):
 	return best
 
 func blocked(p,v) -> String:
+	if trials.leases.has(v.key) and seat_for(p,v)<0: return "试驾专车 · 仅限预约人单独驾驶"
 	if service.busy(v.key) or service.session.get("actor")==p.peer_id: return "等油枪归位后再上车"
 	if service.level(c,v)<=0.:
 		if not v.motor: return "已耗尽 · 请用「载具与设备」召回充电" if service.charging_bay(self,v)<0 else "电量耗尽 · 等待无线充电"
@@ -475,6 +498,8 @@ func hint(p) -> String:
 		return "平衡车  %d%% · %s"%[Power.percent(level),power]+("   [ E ] 上车" if level>0. else "")
 	var why=blocked(p,v)
 	if not why.is_empty(): return why
+	if trials.leases.has(v.key):
+		return "[ E ] 试驾 "+trials.Catalog.title(trials.leases[v.key].sku)+"  ·  限时 %d 分钟，离车即还"%(trials.DRIVE/60)
 	if v.car:
 		var seat=seat_for(p,v)
 		var status=Power.reading(service.level(c,v),true,v.code)
@@ -488,6 +513,7 @@ func attach(p,v,seat: int):
 	var rec=Rider.start(p,v,seat)
 	riders[p.peer_id]=rec
 	if p.local:
+		if seat==0 and v.motor: trials.finish_pickup(c,v)
 		if not v.car: rec.patrol=Round.street_route(v.key,c.ORIGIN)
 		p.update_avatar_shadows()
 		timer=0.
@@ -497,9 +523,14 @@ func attach(p,v,seat: int):
 	Rider.place(p,rec,0.)
 
 func leave(id: int):
-	if not riders.has(id): return
-	drop(id,true)
+	var key=trials.for_driver(id)
+	if not riders.has(id) and key.is_empty(): return
+	if riders.has(id): drop(id,true)
+	if not key.is_empty(): retire(key)
 	if c.active and c.game.authority: c.sync_state()
+
+func expired(v) -> bool:
+	return trials.leases.has(v.key) and trials.remaining(c,v.key)==0
 
 func exits(v):
 	# Resolve one safe doorway at a time. The second person tests against
@@ -514,8 +545,10 @@ func exits(v):
 		if v.phases[seat]<1.: return
 		var at=road.exit_for(p,v,seat)
 		if not at.is_finite():
-			v.dismount[seat]=false; v.parking=v.dismount.has(true)
-			c.send_message(id,"车门被挡住了，挪到空地再下车。")
+			if expired(v): drop(id,true)
+			else:
+				v.dismount[seat]=false; v.parking=v.dismount.has(true)
+				c.send_message(id,"车门被挡住了，挪到空地再下车。")
 		else:
 			passage.at=v.frame.affine_inverse()*at
 			passage.side=-1. if passage.at.x<0. else 1.
@@ -523,7 +556,7 @@ func exits(v):
 			v.cue("Unlock",-11.)
 		c.sync_state()
 	elif v.phases[seat]<=0.:
-		drop(id,not v.powered); c.sync_state()
+		drop(id,not v.powered or expired(v)); c.sync_state()
 
 func drop(id: int,forced: bool) -> bool:
 	if not riders.has(id): return false
@@ -668,6 +701,7 @@ func tick(dt: float):
 		if not vehicles.is_empty() or is_instance_valid(service.station): reset()
 		return
 	if vehicles.is_empty() and not is_instance_valid(service.station): return
+	if c.game.authority and not trials.leases.is_empty(): trials.update(self)
 	service.update(self,dt)
 	var data=c.model.data if c.game.authority else c.public
 	for key in vehicles:
@@ -714,7 +748,7 @@ func tick(dt: float):
 			sign_receipt(v)
 			if v.parking and absf(v.motion.speed)<.1:
 				var seat=0 if v.dismount[0] else 1
-				drop(v.seats[seat],not v.powered); c.sync_state()
+				drop(v.seats[seat],not v.powered or expired(v)); c.sync_state()
 		else:
 			v.interpolate(dt); v.display(false)
 	for id in riders:

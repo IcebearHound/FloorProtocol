@@ -2,6 +2,10 @@ extends RefCounted
 ## Rubber die in a 100-unit circle. Reuse the same mark on the original,
 ## the index and the short receipt. No font fallback for pictograms.
 ## Load only the print being inspected. Sealed files reveal no illustration.
+const MOTORS=preload("res://assets/achievements/key_stamps.webp")
+const DIES=["just_looking","cash_keys","six_wheels","fuel_money","twice_due","outpace"]
+const CUTS=[Rect2(83,90,398,385),Rect2(580,117,342,357),Rect2(1024,136,449,317),
+	Rect2(100,580,356,374),Rect2(561,574,382,377),Rect2(1006,591,475,356)]
 static func picture(ledger,id: String) -> Texture2D:
 	if ledger.sealed(id): return null
 	return load("res://assets/achievements/"+id+".webp")
@@ -11,6 +15,12 @@ static func stamp(c: Control,id: String,at: Vector2,radius: float,ink: Color,tur
 	c.draw_circle(Vector2.ZERO,48,ink,false,3.5,true)
 	c.draw_arc(Vector2.ZERO,41.,-.36,PI-.57,56,ink,1.8,true)
 	c.draw_arc(Vector2.ZERO,41.,PI-.36,TAU-.57,56,ink,1.8,true)
+	if id in DIES:
+		var cut=CUTS[DIES.find(id)]
+		var span=cut.size*(63./maxf(cut.size.x,cut.size.y))
+		c.draw_texture_rect_region(MOTORS,Rect2(-span*.5,span),cut,ink)
+		c.draw_set_transform(Vector2.ZERO)
+		return
 	var line=func(coords: Array):
 		var points=PackedVector2Array()
 		for i in range(0,coords.size(),2): points.append(Vector2(coords[i],coords[i+1]))

@@ -3,13 +3,15 @@ extends RefCounted
 const NAVIGATION="res://assets/huaiyin-v6-navigation-pizza.res"
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
 const Paving=preload("res://scripts/campaign/huaiyin_paving.gd")
+const Corner=preload("res://scripts/campaign/arc_corner.gd")
 static func apply(map: Node3D):
 	if map.get_meta("layout_revision","")!="huaiyin-v6" or map.has_meta("pizza_layout_revision"): return
 	var pizza=map.get_node("Buildings/B06"); var tower=map.get_node("Buildings/T04")
 	var frontage=Frame.relative(map,pizza.get_node("building_01_001"))*pizza.get_node("building_01_001").mesh.get_aabb()
 	var shift=Vector3(0,0,-60.96-frontage.end.z)
 	pizza.position+=shift
-	var tower_shift=Vector3(0,0,152.72); tower.position+=tower_shift
+	var tower_shift=Vector3(0,0,152.72)+Corner.TOWER_OFFSET; tower.position+=tower_shift
+	Corner.clear_frontage(map)
 	# The original tree stood in front of the south-facing entrance. Its
 	# foliage would overhang the road at the new street frontage; retain it
 	# in the western side garden with the matching planter.

@@ -8,8 +8,8 @@ const Leaf=preload("res://scripts/campaign/save_leaf.gd")
 const Visit=preload("res://scripts/campaign/visit_line.gd")
 const Fare=preload("res://scripts/campaign/river_fare.gd")
 const Meter=preload("res://scripts/campaign/meter_record.gd")
-const SECTIONS=["夜班杂事","别回头","来访登记","末班交接","街头巷尾","余音未散"]
-const FIRST=["cup","line","callback","brake","leaves","dry"]
+const SECTIONS=["夜班杂事","别回头","来访登记","末班交接","街头巷尾","余音未散","提车以后"]
+const FIRST=["cup","line","callback","brake","leaves","dry","just_looking"]
 const PER_PAGE=6
 # Stable key → title, exact condition, marginal note, optional hint and cover.
 const ENTRIES={
@@ -52,7 +52,14 @@ const ENTRIES={
 	"rites":["三晚一席","在同一卷里走完喜门、白门和戏门，\n留下红绸、热饭与断线的记录。","席签上的「当值人」被划掉了。\n底下写着「明晚照旧」。","第二、三、四晚睡前，去楼梯转角看看。","第七席"],
 	"ferry":["第四位乘客","第四天封好西卧的窗，取走铁皮船吐出的\n004 号返程票。","三个小人站了起来。\n第四个人正低头读票。","第四天，西卧。钉好窗板别急着走。","发条声"],
 	"sideband":["串台了","在避难处调准三个频点，听完夹在电台里的电话。","我把音量拧到零。\n听筒里的人也改成了耳语。","第五晚，等正式通知时，\n在收音机的杂音里找三段人声。","杂音"],
-	"passage":["这站我下","把西卧的返程票带到槐荫里站，\n在柜台接电话时交还。","票上多了三个孔。第四个圆点，\n是从孔里朝这边看的瞳仁。","带着那张船票去搭地铁。\n柜台电话响起时，还有另一种回答。","票根"]
+	"passage":["这站我下","把西卧的返程票带到槐荫里站，\n在柜台接电话时交还。","票上多了三个孔。第四个圆点，\n是从孔里朝这边看的瞳仁。","带着那张船票去搭地铁。\n柜台电话响起时，还有另一种回答。","票根"],
+
+	"just_looking":["我就看看","在弧光 4S 店或手机上买下第一辆车。","来时说这话的人，走时问了两遍：\n「备用钥匙呢？」"],
+	"cash_keys":["不分了，就这期","在弧光一次付清整辆车的价款。","我把分期表锁进了抽屉。\n那张纸自己又往外爬了两寸。"],
+	"six_wheels":["六轮驱动","在同一卷里从弧光买下汽车和摩托车。","两把钥匙挂在一起。\n每晚，它们轮流叫我下楼。"],
+	"fuel_money":["油钱呢？","在弧光付完首付，零钱还不到 200 元。","我问加油站收不收分期。\n他把油枪递给我，说，按秒算。","提车时，还记得给油箱留一份吗？","零钱包"],
+	"twice_due":["负负得正？","在同一卷里同时有两笔未结清的弧光车款。","两个数字倒是对齐了。\n下面画了一条横线，旁边是加号。"],
+	"outpace":["跑赢尾款","还剩至少两期时，在手机上提前结清一笔车款。","后视镜里，追了我一路的那张账单\n在红灯前停住了。","后视镜里跟着你的东西，\n可以在手机的「我的车」里甩掉。","尾款"]
 }
 const FACTS={"line":"five_dead_line","mirror":"lift_reflection","landing":"duty_fourth",
 	"callback":"five_repair_callback","aunt":"five_aunt_callback","brake":"line_brake","breakfast":"morning_echo",
@@ -146,6 +153,25 @@ func commit(quiet=false):
 	if not quiet:
 		for id in pending: earned.emit(id)
 	pending.clear()
+
+# Only the owner's confirmed wallet is visible here, never ride_frames
+# or the shared fleet. The delivery receipt survives resprays and reloads.
+func motors(wallet: Dictionary,quiet=false):
+	var wheels=0
+	var open_bills=0
+	for unit in wallet.get("auto_orders",{}):
+		if not unit in wallet.get("garage",[]): continue
+		var order=wallet.auto_orders[unit]
+		mark("just_looking")
+		wheels|=1 if order.sku=="motorcycle" else 2
+		if order.terms==0: mark("cash_keys")
+		else:
+			if order.get("after_sale",20000)<20000: mark("fuel_money")
+			if order.completed<order.terms: open_bills+=1
+			elif order.get("early",false): mark("outpace")
+	if wheels==3: mark("six_wheels")
+	if open_bills>=2: mark("twice_due")
+	commit(quiet)
 
 func desk(prop: String,lit: bool):
 	if prop=="cup" and cups<3:

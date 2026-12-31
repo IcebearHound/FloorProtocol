@@ -1,6 +1,6 @@
 extends "res://scripts/campaign/legacy_phone_map.gd"
 ## Geometry is baked from the playable scene; no per-frame scene scans.
-static var atlas: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://assets/huaiyin-v6-cartography.json"))
+static var atlas: Dictionary=preload("res://scripts/campaign/arc_corner.gd").street_plan()
 const Print=preload("res://scripts/campaign/survey_sheet.gd")
 const Survey=preload("res://scripts/campaign/well_survey.gd")
 const Forecourt=preload("res://scripts/campaign/forecourt_plan.gd")
@@ -506,6 +506,7 @@ static func location(at: Vector3) -> String:
 	if at.y>=-.5:
 		if absf(at.x-Motors.PLAZA.x)<10.9 and absf(at.z-Motors.PLAZA.z)<7.2:
 			return "弧光 4S 店 · %dF"%clampi(roundi(at.y/Motors.RISE)+1,1,3)
+		if Motors.Corner.COURT.has_point(Vector2(at.x,at.z)): return "弧光 4S 店 · 西侧交车区"
 		for lodge in Lodges.SITES:
 			var roof=Rect2(lodge.bounds_min[0],lodge.bounds_min[2],lodge.bounds_size[0],lodge.bounds_size[2])
 			# Include the apron where the dogs wait, not the lane between houses.

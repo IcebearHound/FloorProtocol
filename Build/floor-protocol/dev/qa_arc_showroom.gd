@@ -5,10 +5,16 @@ const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Motors=preload("res://scripts/campaign/arc_catalog.gd")
 const Plates=preload("res://scripts/campaign/arc_prints.gd")
 const Sales=preload("res://scripts/campaign/arc_sales.gd")
+const Corner=Motors.Corner
+const StreetMap=preload("res://scripts/campaign/phone_map.gd")
 const Bank=preload("res://scripts/campaign/neighborhood_bank.gd")
+const CAR_FINISH={"body":"2946c6","finish":"satin","rim":"c68e54","rim_finish":"matte"}
+const BIKE_FINISH={"body":"9d2150","finish":"pearl","rim":"97a4ba","rim_finish":"metallic"}
+const STAMP_BOOK=6
 var hall
 var handset
 var cash
+var stamps
 var tour_only=false
 var reached_end=false
 
@@ -44,18 +50,18 @@ func look_at_showroom(view: Vector3):
 func click_button(label: String) -> bool:
 	# The handset rises from below the screen. A button already exists
 	# during that animation but a real pointer cannot hit it there.
-	var b: Button
+	var b: BaseButton
 	var at=Vector2.INF
 	var settled=0
 	for i in 60:
 		await process_frame
-		b=c.panel_body.find_child(label,true,false) as Button
+		b=c.panel_body.find_child(label,true,false) as BaseButton
 		if not is_instance_valid(b) or not b.is_visible_in_tree() or b.disabled: continue
 		var center=b.get_global_transform_with_canvas()*(b.size*.5)
 		settled=settled+1 if center.distance_to(at)<.2 and root.get_visible_rect().has_point(center) else 0
 		at=center
 		if settled>=2: break
-	if not check(b is Button and b.is_visible_in_tree() and not b.disabled,"visible enabled "+label):
+	if not check(b is BaseButton and b.is_visible_in_tree() and not b.disabled,"visible enabled "+label):
 		await photo("failed-"+label)
 		return false
 	var point=InputEventMouseMotion.new()
@@ -95,16 +101,45 @@ func showroom_route():
 	var d=c.model.data
 	var f=d.five_day
 	cash=c.social.account(1)
+	stamps=game.hud.achievements.ledger
 	hall=c.map.get_node_or_null("Buildings/ArcMotors")
 	if not check(is_instance_valid(hall) and c.targets.has(Motors.DESK),"street, doors and advisor bound"): return
+	check(hall.has_node("SideEast") and hall.has_node("SideWest") and hall.has_node("CornerWest") and hall.has_node("GlassAwning") and hall.has_node("WestEntry/SideAwning"),"two street windows and two glass canopies")
+	check(hall.position.is_equal_approx(Vector3(59.65,0,72.24)) and not hall.has_node("AdWest") and not hall.has_node("Tower"),"showroom faces J4 without obstructions")
+	var tower=c.map.get_node("Buildings/T04")
+	check(tower.position.distance_to(Vector3(85.5,0,78.26))<.01 and tower.find_children("*","StaticBody3D",true,false).size()>0,"T04 retains the original building and collision on the former lot")
+	for key in ["FEATURE-41","FEATURE-43"]:
+		var tree=c.map.get_node_or_null("Decoration/"+key)
+		check(not tree or tree.position.z>89.,"tree clear of both doors, windows and delivery spaces: "+key)
+	check(StreetMap.location(hall.position)=="弧光 4S 店 · 1F" and StreetMap.location(Corner.bay_at(0)).ends_with("西侧交车区") and not StreetMap.location(tower.position).contains("弧光"),"map names the corner, west court and relocated building correctly")
+	check(c.map.get_node("Navigation").navigation_mesh.has_meta("arc_corner"),"J4 surface installed with the district navigation mesh")
+	check(Corner.restore_visitor(Corner.OLD_HALL).is_equal_approx(Motors.PLAZA) and Corner.restore_visitor(Vector3(79,0,71))==Vector3(79,0,71),"old visitors leave the sealed tower; T04 entrance remains a valid saved position")
+	check_access()
+	for i in Corner.BAYS.size():
+		var old={"private":true,"park":[Corner.OLD_BAYS[i],0.,69.6,0.]}
+		var moved=Corner.restore_park(old)
+		check(Motors.Round.decode(moved).is_equal_approx(Corner.bay_at(i)) and moved[3]==Corner.YAW,"untouched older delivery migrates to space "+str(i+1))
+		old.park[2]+=1.
+		check(Corner.restore_park(old)==old.park,"player's own parking position is not a delivery")
+	var roof=hall
+	for level in ["Gallery2","Gallery3"]:
+		if not hall.has_node(level): continue
+		roof=hall.get_node(level)
+		check(roof.has_node("GlassBridge") and roof.has_node("StairGlass") and roof.has_node("Panorama") and roof.has_node("SideWest"),"walk-on glass, stairs and two glass street fronts: "+level)
+	check(roof.has_node("RoofLantern"),"daylight above the transverse aisle")
+	check(stamps.tally(STAMP_BOOK)==0,"new profile: no sales stamps")
 	if DisplayServer.get_name()!="headless" and not orders_only:
 		root.size=Vector2i(1440,900)
 		await process_frame
 		var initial=hall.to_local(p.global_position)
 		var look=Vector2(p.yaw,p.pitch)
-		await pose_at(Vector3(5.6,.045,23.639),Vector3(0,6.1 if hall.has_node("Gallery2") else 2.45,6.52))
+		await pose_at(Vector3(1.8,.19,20.5),Vector3(0,6.65 if hall.has_node("Gallery2") else 2.45,6.52))
 		await photo("day-front",true)
-		await pose_at(Vector3(.18,.042,8.04),Vector3(0,1.49,-3.51))
+		await pose_at(Vector3(19.02,.04,15.41),Vector3(2.03,6.37 if hall.has_node("Gallery2") else 2.4,1.68))
+		await photo("day-corner",true)
+		await pose_at(Vector3(22.56,.195,-2.96),Vector3(10.67,5.32 if hall.has_node("Gallery2") else 2.4,-1.1))
+		await photo("day-west",true)
+		await pose_at(Vector3(.18,.126,8.04),Vector3(0,1.49,-3.51))
 		await photo("day-door",true)
 		await pose_at(Vector3(-.69,.042,3.936),Vector3(4.914,1.077,2.))
 		await photo("day-jade",true)
@@ -134,6 +169,12 @@ func visit_showroom():
 	if not await click_button("Open_arcline"): return
 	await photo("02-phone")
 	if not check(gallery()!=null,"standalone app"): return
+	var pocket={"ArcLocate":"到店导航","ArcList":"全部车型","ArcPaint":"选车漆"}
+	for part in pocket:
+		var label=pocket[part]
+		var button=c.panel_body.find_child(part,true,false)
+		check(button and button.accessibility_name==label and button.texture==button.POCKET and button.region==button.POCKET_RECTS[label],"unbroken printed label and transparent corners: "+label)
+	check(not c.panel_body.find_child("ArcTrial",true,false),"mobile trial is navigation only")
 	check(gallery().lineup==hall.inventory,"same offer in phone, peer projection and showroom")
 	check(c.network_view(c.public).arc_stock==gallery().lineup,"only installed offers projected to peers")
 	check(Motors.stock(1,["elva","jade","motorcycle"]).is_empty(),"a base-game room cannot advertise local optional models")
@@ -160,13 +201,24 @@ func visit_showroom():
 	await photo("04-bike")
 	if not await click_button("ArcLocate"): return
 	await step(15)
-	check(c.handbook.page=="map" and c.handbook.tracked_place==Motors.DESK,"navigation to the dealer")
+	check(c.handbook.page=="map" and c.handbook.tracked_place==Motors.DESK and hall.selected=="motorcycle","navigation takes the current selection to the dealer")
+	check_route("north entrance",hall.to_global(Vector3(0,.11,9.32)))
 	await photo("05-map")
 	c.close_panel()
 	c.campaign_inventory.equip("none")
-	await pose_at(Vector3(3.87,.04,22.65),Vector3(0,6.22 if hall.has_node("Gallery2") else 2.49,6.6))
+	await pose_at(Vector3(3.87,.195,20.52),Vector3(0,6.54 if hall.has_node("Gallery2") else 2.49,6.6))
 	await photo("06-exterior",true)
-	await pose_at(Vector3(0,.03,10.47),Vector3(0,1.45,-3.8))
+	await pose_at(Vector3(21.56,.04,17.54),Vector3(1.2,6.68 if hall.has_node("Gallery2") else 2.4,2.))
+	await photo("night-corner",true)
+	await pose_at(Vector3(20.14,.04,-9.62),Vector3(9.57,3.42,-3.42))
+	await photo("night-west",true)
+	await pose_at(Vector3(13.62,.196,-1.175),Vector3(0,1.45,-1.54))
+	check(c.targets[Motors.DESK].get_meta("approach")==hall.Interior.WEST_WALK,"arriving from the west uses the nearer entrance")
+	if not await walk_line("automatic west door into 4S",hall.to_global(Vector3(9.28,.032,-1.175))): return
+	check(hall.side_slide>.98 and hall.slide<.08,"delivery exit opens separately")
+	if not await walk_line("unobstructed aisle from the west door",hall.to_global(Vector3(0,.032,-1.55))): return
+	check(c.targets[Motors.DESK].get_meta("approach")==hall.Interior.DESK_WALK,"inside route advances to the advisor")
+	await pose_at(Vector3(0,.195,10.47),Vector3(0,1.45,-3.8))
 	if not await walk_line("automatic door into 4S",hall.to_global(Vector3(0,.032,5.14))): return
 	check(hall.slide>1.1,"automatic doors open for a walking visitor")
 	await pose_at(Vector3(0,.039,6.859),Vector3(0,1.54,-3.61))
@@ -181,17 +233,44 @@ func visit_showroom():
 		await pose_at(Vector3(-4.22,.038,5.99),Vector3(-9.58,1.78,5.1))
 		if not await stairs(1): return
 
+func check_access():
+	var nav=c.map.get_node("Navigation").neighborhood_map
+	var desk=Motors.PLAZA+Vector3(0,.03,1.96)
+	var start=Vector3(40.63,.03,56.83)
+	var legs=[[start,desk,"intersection to advisor"],[start,Vector3(79,0,72.8),"T04 entrance"],[Vector3(73.5,0,64.76),Vector3(73.5,0,104),"service alley"]]
+	for i in Corner.BAYS.size():
+		var target=c.targets[Motors.BAY+str(i+1)]
+		legs.append([desk,target.global_position-c.ORIGIN-Vector3.UP,"desk to bay "+str(i+1)])
+	for leg in legs:
+		var path=NavigationServer3D.map_get_path(nav,c.ORIGIN+leg[0],c.ORIGIN+leg[1],true)
+		if not check(not path.is_empty() and path[0].distance_to(c.ORIGIN+leg[0])<.65 and path[-1].distance_to(c.ORIGIN+leg[1])<.65,"street navigation: "+leg[2]): continue
+		var blocked=false
+		for j in range(1,path.size()):
+			var count=maxi(1,ceili(path[j-1].distance_to(path[j])/.2))
+			for n in count:
+				var v=path[j-1].lerp(path[j],float(n)/count)-c.ORIGIN
+				if v.x>75 and v.x<96 and v.z>64.76 and v.z<91.76 and (v.x>84 or v.z>73.76): blocked=true
+		check(not blocked,"T04 is not a shortcut: "+leg[2])
+
+func check_route(title: String,target: Vector3):
+	var route=c.handbook.navigation_route()
+	if not check(route.status=="ready" and not route.path.is_empty(),"connected route to "+title+": "+route.status): return
+	check(route.path[-1].distance_to(target)<.65,"route ends at "+title)
+
 func visit_counter():
 	await pose_at(Vector3(2.02,.033,2.67),Vector3(5.64,.78,2.13))
 	if not await hit_e("arc_car_jade"): return
 	await photo("11-display")
 	if not check(gallery().channel=="exhibit" and gallery().sku=="jade" and not c.panel_body.find_child("ArcConfirm",true,false),"viewing a car is not signing an order"): return
+	check(not c.panel_body.find_child("ArcTrial",true,false) and gallery().coat()==Motors.paint("jade"),"display starts with edition paint and cannot dispatch a vehicle")
 	if not await click_button("ArcTerm24"): return
 	if not await click_button("ArcReserve"): return
 	var original=cash.cents
 	if not tour_only:
 		c.request(Motors.ACTION,"jade",Sales.quote(c,"desk","buy",24,298000,cash))
 		check(cash.cents==original,"counter order out of reach is refused")
+		c.request(Motors.ACTION,"jade",Sales.quote(c,"desk","trial",0,0,cash))
+		check(c.rides.trials.leases.is_empty(),"a plinth is not the advisor")
 	await pose_at(Vector3(0,.038,-1.654),Vector3(0,1.45,-4.54))
 	await photo("12-advisor",true)
 	if not await hit_e(Motors.DESK): return
@@ -200,8 +279,11 @@ func visit_counter():
 	check(c.panel_body.find_child("ArcReview",true,false).disabled,"full-price payment unaffordable in a new save")
 	if not await click_button("ArcTerm24"): return
 	await photo("13-order")
+	if not await select_paint(false): return
+	if not tour_only and not await demonstrate(): return
 	if not await click_button("ArcReview"): return
 	await photo("14-review")
+	check(gallery().quote==Sales.quote(c,"desk","buy",24,298000,cash,CAR_FINISH),"the signed quote binds both colours and finishes")
 	if not check(cash.cents==original,"quote does not deduct funds"): return
 	if tour_only:
 		c.close_panel()
@@ -221,6 +303,11 @@ func stairs(index: int) -> bool:
 	if not await walk_line("walk past rear bumper",hall.to_global(Vector3(-8.144,upper+.03,-.066))): return false
 	await look_at_showroom(Vector3(2.19,upper+1.62,-.22))
 	await photo("gallery-"+str(index+1),true)
+	if index==2:
+		await look_at_showroom(Vector3(-2.67,upper+3.48,-.89))
+		await photo("skylight",true)
+		await look_at_showroom(Vector3(-4.51,upper-.383,1.68))
+		await photo("glass-aisle",true)
 	var listing=Motors.stock(index).front()
 	if not await hit_e("arc_card_"+listing): return false
 	if not check(gallery().sku==listing,"the upstairs price stand selects its own car"): return false
@@ -234,14 +321,237 @@ func stairs(index: int) -> bool:
 	if not await walk_line("walk down from level "+str(index+1),hall.to_global(Vector3(-9.68,h+.03,5.67))): return false
 	return true
 
+func check_coat(actor: Node3D,chosen: Dictionary,bike: bool) -> bool:
+	if DisplayServer.get_name()=="headless": return true
+	if not is_instance_valid(actor): return false
+	var body=Motors.Round.Paint.pigment(chosen,false)
+	var rim=Motors.Round.Paint.pigment(chosen,true)
+	var shell_ok=false
+	var wheel_ok=false
+	for part in actor.find_children("*","MeshInstance3D",true,false):
+		if not part.mesh or part.mesh.get_surface_count()==0 or not part.get_active_material(0) is ShaderMaterial: continue
+		if bike:
+			var value=part.get_instance_shader_parameter("tint")
+			if value is Vector4:
+				if value.is_equal_approx(body): shell_ok=true
+				if value.is_equal_approx(rim): wheel_ok=true
+		else:
+			var shell=part.get_instance_shader_parameter("body_coat")
+			var wheel=part.get_instance_shader_parameter("rim_coat")
+			if shell is Vector4 and shell.is_equal_approx(body): shell_ok=true
+			if wheel is Vector4 and wheel.is_equal_approx(rim): wheel_ok=true
+		if shell_ok and wheel_ok: return true
+	return false
+
+func select_paint(bike: bool) -> bool:
+	var expected=BIKE_FINISH if bike else CAR_FINISH
+	if not await click_button("ArcPaint"): return false
+	var folio=gallery()
+	if not bike:
+		if not await click_button("ArcFactory"): return false
+		check(folio.atelier.draft.is_empty(),"factory paint is distinct from the alternate Elva")
+		if not await click_button("ArcReset"): return false
+		check(folio.atelier.draft==Motors.paint("jade"),"restore the display's own finish")
+		if not await click_button("ArcTint_2946c6"): return false
+		if not await click_button("ArcFinish_satin"): return false
+	else:
+		var field=folio.atelier.field
+		check(field.get_global_rect().end.y+2<=folio.atelier.surfaces[2].get_global_rect().position.y,"phone colour field stays clear of the factory paint button")
+		field.grab_focus()
+		field.text="#9D2"; field.text_changed.emit(field.text)
+		await step(3)
+		check(folio.atelier.apply_key.disabled,"partial paint code cannot be accepted")
+		field.text="#9D2150"; field.text_changed.emit(field.text)
+		await step(3)
+		field.release_focus()
+		if not check(not folio.atelier.apply_key.disabled and folio.atelier.draft.get("body")=="9d2150","phone accepts custom uppercase body colour"): return false
+	if not await click_button("ArcRim"): return false
+	if not await click_button("ArcTint_"+expected.rim): return false
+	if not await click_button("ArcFinish_"+expected.rim_finish): return false
+	if not check(folio.atelier.draft==expected and check_coat(folio.booth.actor,expected,bike),"independent body and wheel materials on "+folio.sku+" preview"): return false
+	if DisplayServer.get_name()!="headless":
+		var turntable=folio.booth
+		var yaw=turntable.yaw
+		var drag=InputEventMouseMotion.new()
+		drag.position=turntable.get_global_transform_with_canvas()*(turntable.size*.5)
+		drag.global_position=drag.position
+		root.push_input(drag,true)
+		for down in [true,false]:
+			var touch=InputEventMouseButton.new()
+			touch.button_index=MOUSE_BUTTON_LEFT
+			touch.position=drag.position; touch.global_position=drag.position; touch.pressed=down
+			root.push_input(touch,true)
+			if down:
+				drag.relative=Vector2(26,4); drag.position+=drag.relative; drag.global_position=drag.position
+				drag.button_mask=MOUSE_BUTTON_MASK_LEFT
+				root.push_input(drag,true)
+		await step(4)
+		check(not is_equal_approx(yaw,turntable.yaw),"real pointer rotates the preview")
+	await photo("mobile-paint" if bike else "advisor-paint")
+	if not await click_button("ArcApply"): return false
+	return check(folio.coat()==expected and not folio.atelier and folio.page=="browse","selecting paint returns to the current offer")
+
+func advisor() -> bool:
+	await pose_at(Vector3(0,.038,-1.654),Vector3(0,1.45,-4.54))
+	return await hit_e(Motors.DESK)
+
+func demonstrate() -> bool:
+	var offers=c.rides.trials
+	var d=c.model.data
+	var marker=c.social.wallet_marker(cash)
+	var fleet=d.watch_round.keys()
+	var money=cash.cents
+	var detail=Sales.quote(c,"desk","trial",0,0,cash)
+	for model in Motors.Cars.DUTY:
+		c.request(Motors.ACTION,model,detail)
+		check(offers.leases.is_empty(),"no demonstration of duty vehicle "+model)
+	c.request(Motors.ACTION,"elva",Sales.quote(c,"app","trial",0,0,cash))
+	c.request(Motors.ACTION,"motorcycle",detail+":BAD.car..")
+	c.request(Motors.ACTION,"jade",Sales.quote(c,"desk","buy",24,298000,cash)+":ffffff.missing..")
+	if not check(offers.leases.is_empty() and money==cash.cents and d.watch_round.keys()==fleet,"no remote test drive or malformed paint accepted"): return false
+	# The customer can withdraw a reservation. The collection clock runs
+	# even without an occupied vehicle, and is not the driving clock.
+	if not await click_button("ArcTrial"): return false
+	var first=offers.for_driver(1)
+	if not check(not first.is_empty() and gallery()==null,"trial dispatches a car without a payment sheet"): return false
+	c.request(Motors.ACTION,"motorcycle",detail)
+	check(offers.leases.size()==1 and offers.for_driver(1)==first,"one test drive per driver")
+	handset.open("arcline",false)
+	await step(12)
+	if not await ready_phone(): return false
+	var bay=offers.leases[first].bay
+	if not await click_button("ArcLocate"): return false
+	check(c.handbook.page=="map" and c.handbook.tracked_place==Motors.BAY+str(bay),"after booking the phone leads to the test car")
+	check_route("trial pickup",c.targets[Motors.BAY+str(bay)].global_position-Vector3.UP)
+	await photo("pickup-map")
+	c.close_panel()
+	c.campaign_inventory.equip("none")
+	if not await advisor(): return false
+	if not await click_button("ArcTrial"): return false
+	if not check(offers.leases.is_empty() and not c.rides.vehicles.has(first),"advisor cancels an unclaimed car"): return false
+	check(c.handbook.tracked_place.is_empty(),"cancelled reservation also removes its pickup pin")
+	c.request(Motors.ACTION,"jade",Sales.quote(c,"desk","trial",0,0,cash,{}))
+	var idle=offers.for_driver(1)
+	if not check(not idle.is_empty() and offers.leases[idle].paint.is_empty() and offers.remaining(c,idle)==offers.PICKUP,"explicit factory paint, full collection time"): return false
+	offers.leases[idle].until=d.total_time-.01
+	await step(4)
+	if not check(offers.leases.is_empty() and not c.rides.vehicles.has(idle),"unclaimed demonstrator expires without any rider"): return false
+	if not await drive_sample(false): return false
+	if not await advisor(): return false
+	if not await click_button("ArcPick_motorcycle"): return false
+	if not await drive_sample(true): return false
+	if not await advisor(): return false
+	if not await click_button("ArcPick_jade"): return false
+	check(cash.cents==money and c.social.wallet_marker(cash)==marker and cash.get("auto_orders",{}).is_empty() and d.watch_round.keys()==fleet and stamps.tally(STAMP_BOOK)==0,"neither drive creates a payment, title, debt or achievement")
+	return check(gallery().coat()==CAR_FINISH and gallery().terms==24,"trial retains the chosen body, rims and payment plan")
+
+func drive_sample(bike: bool) -> bool:
+	var sku="motorcycle" if bike else "jade"
+	var chosen={} if bike else CAR_FINISH
+	var rides=c.rides
+	var book=rides.trials
+	if not await click_button("ArcTrial"): return false
+	var unit=book.for_driver(1)
+	if not check(not unit.is_empty() and rides.vehicles.has(unit),"advisor dispatched "+sku): return false
+	var lease=book.leases[unit]
+	var v=rides.vehicles[unit]
+	var data=c.model.data
+	var rows=rides.snapshot()
+	if not check(rows.has(unit) and rows[unit].size()==20 and rows[unit][19]==lease and rows[unit][18]==false and not lease.has("token") and (rows[unit][17]==null)==bike,"late peer sees separate lease, brake and correct cabin frame"): return false
+	check(lease.sku==sku and lease.paint==chosen and lease.bay>0 and v.code==Motors.model(sku),"test vehicle matches selected edition and bay")
+	check(not data.watch_round.has(unit) and unit not in cash.get("garage",[]) and not Motors.Round.assignment(data,unit),"trial is not a registration or paid patrol")
+	check(not rides.may_drive({"peer_id":2},v) and rides.seat_for({"peer_id":2},v)<0 and rides.seat_for(p,v)==0,"only requester can enter the driver seat")
+	var locator=v.locate_until
+	c.request("ride_find",unit,str(v.generation))
+	c.request("ride_paint",unit,v.paint_code+":ababab.matte..")
+	c.request("ride_order",unit,"store")
+	if not check(rides.vehicles.has(unit) and v.paint_code==Motors.Round.Paint.encode(chosen) and v.locate_until==locator,"no find, respray or garage commands on trial chassis"): return false
+	if not bike: check(check_coat(v.model,chosen,false),"custom trial finish rendered on road car")
+	var at=hall.to_local(v.frame.origin)
+	check((v.frame.origin-c.ORIGIN).distance_to(Corner.bay_at(lease.bay-1))<.28 and absf(angle_difference(v.motion.yaw,Corner.YAW))<.01,"trial faces the west street")
+	var pin=Motors.BAY+str(lease.bay)
+	if not bike:
+		handset.open("arcline",false)
+		await step(12)
+		if not await ready_phone() or not await click_button("ArcLocate"): return false
+		if not check(c.handbook.tracked_place==pin,"pickup directions active before taking the wheel"): return false
+		c.close_panel()
+		c.campaign_inventory.equip("none")
+		# Closing the phone starts the real put-away animation. Our jump to
+		# the pickup space takes no time, unlike walking out of the showroom.
+		for i in 90:
+			if not p.inventory.busy(p): break
+			await step()
+		if not check(not p.inventory.busy(p),"phone put away before trying the door"): return false
+	await pose_at(at+Vector3(0,.04,-1.27 if bike else -1.716),at+Vector3.UP*.83)
+	await photo("pickup-"+sku)
+	if not check(rides.nearest(p)==v and rides.blocked(p,v).is_empty(),"actual reachable test vehicle: "+rides.hint(p)): return false
+	key(KEY_E); key(KEY_E,false)
+	await step(82 if not bike else 38)
+	if not check(v.seats[0]==1 and lease.started and book.remaining(c,unit)>book.PICKUP and (bike or v.ready_to_move()),"E starts a fresh driving clock on "+sku): return false
+	check(c.handbook.tracked_place!=pin and c.notice_kind!="arc:trial","driving no longer directs the customer back to the pickup space")
+	check(rides.seat_for({"peer_id":2},v)<0,"no pillion or front passenger on a solo test")
+	check_snapshot(rides,unit)
+	var origin=v.frame.origin
+	# Actually clear the apron and cross the kerb at low speed. A wheel
+	# turning against a bollard does not count as an accessible pickup.
+	for i in 270:
+		if v.frame.origin.x-c.ORIGIN.x<43.27: break
+		if absf(v.motion.speed)<3.75: Input.action_press("forward")
+		elif absf(v.motion.speed)>4.55: Input.action_release("forward")
+		await step()
+	Input.action_release("forward")
+	print("ARC_ROAD ",sku," start=",origin-c.ORIGIN," end=",v.frame.origin-c.ORIGIN," speed=",v.motion.speed)
+	if not check(origin.x-v.frame.origin.x>8.6 and absf(v.motion.speed)>.12,"drive the actual "+sku+" across the pavement onto the west street"): return false
+	if DisplayServer.get_name()!="headless":
+		check(rides.gauge.visible and rides.gauge.energy.begins_with("试驾") and not rides.gauge.trip,"driving timer, no patrol HUD")
+		await photo("trial-"+sku)
+	if bike:
+		lease.until=data.total_time-.001
+		await step(1)
+		check(v.parking or not rides.riders.has(1),"expiry initiates a controlled stop")
+	else:
+		key(KEY_ESCAPE); key(KEY_ESCAPE,false)
+	for i in 225:
+		await step()
+		if not book.leases.has(unit): break
+	return check(not rides.riders.has(1) and not p.traversing and not rides.vehicles.has(unit) and not book.leases.has(unit) and p.global_position.is_finite(),"driver grounded before return of "+sku)
+
+func check_snapshot(rides,unit: String):
+	# Exercise the real receiver. No second game process and no
+	# registration for a demonstrator, even on a mid-drive join.
+	var remote=rides.get_script().new()
+	var lane=Node3D.new()
+	lane.visible=false
+	c.map.add_child(lane)
+	remote.c={"map":lane,"ORIGIN":c.ORIGIN,"game":{"authority":false},"public":{"watch_round":{},"total_time":c.model.data.total_time}}
+	var source=rides.vehicles[unit]
+	var waiting=source.shutter_brake
+	var demo=rides.trials.leases.has(unit)
+	if not demo: remote.c.public.watch_round[unit]=c.model.data.watch_round[unit].duplicate(true)
+	for i in 3:
+		source.shutter_brake=i==1
+		var row=rides.snapshot()[unit]
+		var length=20 if demo else 19 if i==1 else 18 if source.car else 16
+		if not check(row.size()==length and (length<18 or (row[17]!=null)==source.car) and (length<19 or row[18]==(i==1)),"protocol 138 cabin and brake: "+unit+" frame "+str(i)): break
+		var v=remote.receive_vehicle(unit,row,i*.05)
+		check(v.shutter_brake==(i==1) and v.paint_code==source.paint_code and v.seats==source.seats,"receiver preserves seats, brake and paint")
+		if demo:
+			check(remote.trials.leases.get(unit)==rides.trials.leases[unit] and v.seats[0]==1 and not is_instance_valid(v.pad),"mid-drive lease restores driver and clock, no garage marker")
+		else: check(remote.trials.leases.is_empty(),"no lease inferred from shutter brake or short frame")
+	source.shutter_brake=waiting
+	if remote.vehicles.has(unit): remote.retire(unit)
+	check(remote.vehicles.is_empty() and remote.trials.leases.is_empty(),"retiring the client copy clears the lease")
+	lane.free()
+
 func purchase(original: int):
-	for i in Sales.Pavilion.BAYS.size():
-		var point=Motors.PLAZA-Vector3(Sales.Pavilion.BAYS[i],0,Sales.Pavilion.DELIVERY)
+	for i in Corner.BAYS.size():
+		var point=Corner.bay_at(i)
 		var blocked=[]
 		for item in Motors.installed():
 			var kind=Motors.model(item)
 			if item=="jade": continue
-			if not c.rides.delivery_at(kind,point,0.).origin.is_finite(): blocked.append(kind)
+			if not c.rides.delivery_at(kind,point,Corner.YAW).origin.is_finite(): blocked.append(kind)
 		check(blocked.is_empty(),"clear handover bay %02d, blocked models: "%(i+1)+str(blocked))
 	var stale=gallery().quote
 	if not await click_button("ArcConfirm"): return
@@ -251,21 +561,24 @@ func purchase(original: int):
 	await photo("15-keys")
 	var d=c.model.data
 	var first_size=d.watch_round.size()
-	check(d.watch_round[key_car].get("paint",{})==Motors.paint("jade") and key_car in cash.garage,"private car registered with its actual paint")
-	if not check(gallery().bay>0 and c.rides.vehicles.has(key_car),"new car delivered in front of dealership"): return
+	check(d.watch_round[key_car].get("paint",{})==CAR_FINISH and cash.auto_orders[key_car].paint==CAR_FINISH and key_car in cash.garage,"signed body and wheel colours saved with the registration")
+	check(stamps.tally(STAMP_BOOK)==1 and stamps.unlocked.has("just_looking"),"first paid receipt, not the test drive, awards the first key")
+	if not check(gallery().bay>0 and c.rides.vehicles.has(key_car),"new car delivered in the west court"): return
 	var vehicle=c.rides.vehicles[key_car]
+	check_snapshot(c.rides,key_car)
+	check(check_coat(vehicle.model,CAR_FINISH,false),"delivered private car wears the previewed paint")
 	var point=hall.to_local(vehicle.frame.origin)
-	var bay_point=Vector3(Sales.Pavilion.BAYS[gallery().bay-1],0,Sales.Pavilion.DELIVERY)
-	check(point.distance_to(bay_point)<.28,"real chassis matches the receipt bay")
+	var bay_point=Corner.bay_at(gallery().bay-1)
+	check((vehicle.frame.origin-c.ORIGIN).distance_to(bay_point)<.28 and absf(angle_difference(vehicle.motion.yaw,Corner.YAW))<.01,"real chassis matches the receipt bay")
 	check(vehicle.frame.origin.distance_to(Motors.Round.decode(d.watch_round[key_car].park)+c.ORIGIN)<.004,"chassis matches the parked position on disk")
 	c.request(Motors.ACTION,"jade",stale)
 	check(cash.cents==original-298000 and d.watch_round.size()==first_size,"replaying a signed quote cannot purchase a duplicate")
 	if not await click_button("ArcDone"): return
-	await pose_at(point+Vector3(3.73,.04,4.19),point+Vector3.UP*.83)
+	await pose_at(point+Vector3(4.7,.14,-3.55),point+Vector3.UP*.83)
 	await photo("16-delivery",true)
 	# The receipt promises a usable car, not a second showroom model.
 	# Take the actual driver's seat and leave the car parked in its bay.
-	await pose_at(point+Vector3(1.716,.04,0),point+Vector3.UP*.83)
+	await pose_at(point+Vector3(0,.04,-1.716),point+Vector3.UP*.83)
 	if not check(c.rides.nearest(p)==vehicle and c.rides.blocked(p,vehicle).is_empty(),"driver can approach the delivered car: "+c.rides.hint(p)): return
 	key(KEY_E); key(KEY_E,false)
 	await step(82)
@@ -280,6 +593,7 @@ func purchase(original: int):
 	if not await click_button("ArcList"): return
 	if not await click_button("ArcPick_motorcycle"): return
 	if not await click_button("ArcTerm12"): return
+	if not await select_paint(true): return
 	if not await click_button("ArcReview"): return
 	await photo("17-mobile-sign")
 	if not await click_button("ArcConfirm"): return
@@ -287,10 +601,14 @@ func purchase(original: int):
 	print("ARC_BUY sku=motorcycle page=",gallery().page," warning=",gallery().warning," bay=",gallery().bay," unit=",bike," funds=",cash.cents)
 	if not check(gallery().page=="receipt" and cash.cents==original-298000-68990 and c.rides.vehicles.has(bike),"mobile motorcycle order delivered for ¥689.90"): return
 	check(not bike in Bank.assets(d,cash),"financed motorcycle cannot secure a second loan")
+	check_snapshot(c.rides,bike)
+	check(cash.auto_orders[bike].paint==BIKE_FINISH and d.watch_round[bike].paint==BIKE_FINISH and check_coat(c.rides.vehicles[bike].model,BIKE_FINISH,true),"phone order delivered with custom body and wheels")
+	check(stamps.tally(STAMP_BOOK)==4 and stamps.unlocked.has("six_wheels") and stamps.unlocked.has("twice_due") and stamps.unlocked.has("fuel_money"),"two loans, six wheels, less than ¥200 left after the second deposit")
 	await photo("18-mobile-keys")
 	var bay_key=Motors.BAY+str(gallery().bay)
 	if not await click_button("ArcDone"): return
 	check(c.handbook.page=="map" and c.handbook.tracked_place==bay_key and c.targets.has(bay_key),"pickup navigation points at the numbered bay")
+	check_route("phone delivery",c.targets[bay_key].global_position-Vector3.UP)
 	handset.open("arcline",false)
 	await step(12)
 	if not await click_button("ArcGarage"): return
@@ -298,6 +616,7 @@ func purchase(original: int):
 	if not await click_button("ArcPeriod_"+bike): return
 	if not await click_button("ArcConfirm"): return
 	check(cash.auto_orders[bike].completed==0 and cash.cents==original-366990,"insufficient funds do not advance an instalment")
+	check(not stamps.unlocked.has("outpace"),"rejected payment cannot earn early settlement")
 	for model in Motors.Cars.DUTY:
 		var previous=cash.cents
 		c.request(Motors.ACTION,model,Sales.quote(c,"app","buy",12,100,cash))
@@ -315,13 +634,15 @@ func purchase(original: int):
 	if not await click_button("ArcSettle_"+bike): return
 	if not await click_button("ArcConfirm"): return
 	check(Motors.due(cash.auto_orders[bike])==0 and cash.cents==credit-620910 and bike in Bank.assets(d,cash),"early settlement clears the last cent and releases collateral")
+	check(stamps.unlocked.has("outpace") and stamps.tally(STAMP_BOOK)==5,"early settlement earns the rear-view stamp")
 	await photo("20-cleared")
 	c.close_panel()
 	var restored=c.model.get_script().new()
 	if not check(restored.load_game(c.model.save_path) and not restored.loaded_backup,"read committed isolated save, not its backup"): return
 	var token=c.member_tokens[1]
 	var owner=restored.data.personal_wallets[token]
-	check(owner.auto_orders==cash.auto_orders and owner.cents==cash.cents and restored.data.watch_round[key_car].paint.body=="23847b","save restores both contracts, owner, paint and balance")
+	check(owner.auto_orders==cash.auto_orders and owner.cents==cash.cents and restored.data.watch_round[key_car].paint==CAR_FINISH and restored.data.watch_round[bike].paint==BIKE_FINISH,"save restores both contracts, owner, paint and balance")
+	for key_name in restored.data.watch_round: check("_demo" not in key_name,"temporary chassis absent after reload")
 	if not check(restored.data.get("checkpoint",{}).has("five_day"),"a real retry checkpoint exists"): return
 	# Distinguish a real rollback from the restore method declining to act.
 	owner.cents=0
@@ -348,6 +669,7 @@ func extra_deliveries(d: Dictionary,token: String):
 	if not await click_button("ArcConfirm"): return
 	var car=gallery().unit
 	if not check(gallery().page=="receipt" and cash.cents==before-Motors.cost(sku) and not Motors.owed(cash,car) and c.rides.vehicles.has(car),"full purchase of "+sku+" delivered without financing"): return
+	check(stamps.unlocked.has("cash_keys") and stamps.tally(STAMP_BOOK)==6,"full-price keys finish all six sales stamps")
 	var marker=c.social.wallet_marker(cash)
 	var expected=cash.cents
 	for proposal in [[12,1],[6,68990]]:
@@ -373,4 +695,34 @@ func extra_deliveries(d: Dictionary,token: String):
 	check(c.rides.vehicles.has(ordered.front()) and not c.rides.vehicles.has(ordered.back()) and d.watch_round[ordered.back()].park.is_empty(),"when all four bays are occupied, only the next order goes into storage")
 	check(cash.cents==expected-137980 and Motors.valid(cash,d.watch_round),"private serials and financed contracts remain distinct")
 	c.close_panel()
+	if not await advisor(): return
+	if not await click_button("ArcTrial"): return
+	if not check(c.rides.trials.leases.is_empty() and gallery()!=null and "空位" in gallery().warning and cash.cents==expected-137980,"full handover court declines a trial instead of storing a car"): return
+	c.close_panel()
+	if not await read_stamps(): return
 	reached_end=true
+
+func read_stamps() -> bool:
+	var read=stamps.get_script().new()
+	read.open("--development" in game.boot_args)
+	if not check(read.tally(STAMP_BOOK)==6 and read.unlocked==stamps.unlocked,"new local stamp ledger restores every award from disk"): return false
+	handset.open("achievements",false)
+	await step(15)
+	if not await ready_phone(): return false
+	var album=c.panel_body.find_child("PhoneAchievements",true,false)
+	if not check(album!=null and album.ledger==stamps,"phone uses the current player's stamp collection"): return false
+	if not await click_button("StampSection6"): return false
+	check(album.motors.selected and album.motors.tally=="6 / 6" and album.motors.size.x>album.grid.size.x*.94,"full-width collector ticket carries the owner's live count")
+	if not await click_button("StampRow0"): return false
+	check(album.size.x<=album.scroll.size.x and album.rows[5].visible,"new section fits the phone with all six records")
+	await photo("21-key-album")
+	if not await click_button("StampRow4"): return false
+	album.scroll.ensure_control_visible(album.detail)
+	await step(5)
+	if not check(album.selected=="twice_due" and album.picture.texture_normal!=null and album.condition.text==stamps.description("twice_due"),"phone shows the two-loan condition and the new print"): return false
+	await photo("22-debt")
+	if not await click_button("InspectPrint"): return false
+	check(not album.motors.visible and album.spread.vertical,"print inspection hides the section ticket")
+	await photo("23-debt-print")
+	c.close_panel()
+	return true

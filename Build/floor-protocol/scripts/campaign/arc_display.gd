@@ -33,7 +33,7 @@ func dais(at: Vector3,r: float):
 	turn(at,[Vector2(r-.095,.023),Vector2(r-.095,.082)],GRAPHITE,METAL,76)
 	turn(at,[Vector2(r-.089,.031),Vector2(r-.089,.052)],FOG,OPAL,76)
 	turn(at,[Vector2(r-.102,.067),Vector2(r-.005,.067),Vector2(r,.071),Vector2(r,.104),Vector2(r-.008,.11),Vector2(r-.066,.11)],CHAMPAGNE,METAL,84)
-	turn(at,[Vector2(r-.065,TOP),Vector2(0,TOP)],Color("9da8a7"),STONE,84)
+	turn(at,[Vector2(r-.065,TOP),Vector2(0,TOP)],Color("c1c7d8"),STONE,84)
 	for i in range(0,64,4):
 		var rot=Basis(Vector3.UP,TAU*i/64.)
 		box(at+rot*Vector3(0,TOP+.0015,r-.107),Vector3(.022,.002,.082),CHAMPAGNE,METAL,rot)
@@ -89,11 +89,11 @@ func placard(hall: Node3D,sku: String,at: Vector3,yaw: float):
 	locate(at,yaw)
 	soft(Vector3(0,.057,0),Vector3(.569,.067,.384),.071,GRAPHITE,METAL)
 	box(Vector3(0,.623,-.054),Vector3(.179,1.093,.072),CHAMPAGNE,METAL)
-	box(Vector3(0,.623,-.013),Vector3(.112,1.093,.012),EVERGREEN)
+	box(Vector3(0,.623,-.013),Vector3(.112,1.093,.012),INDIGO)
 	var face=Transform3D(Basis(Vector3.RIGHT,-.338),Vector3(0,1.121,0))
 	pose*=face
 	soft(Vector3.ZERO,Vector3(.814,.059,.521),.045,CHAMPAGNE,METAL,FACE)
-	soft(Vector3(0,0,.032),Vector3(.796,.014,.501),.039,EVERGREEN,PAINT,FACE)
+	soft(Vector3(0,0,.032),Vector3(.796,.014,.501),.039,INDIGO,PAINT,FACE)
 	var ticket=plaque(body,sku,face*Vector3(0,0,.043),.777,17.)
 	ticket.basis=face.basis
 	pose=Transform3D.IDENTITY

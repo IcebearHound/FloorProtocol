@@ -1,6 +1,6 @@
 extends Node3D
 ## Static fit-out travels with the prepared street (including weather,
-## blackout and daylight). Only the entrance and the advisor are live.
+## blackout and daylight). Both automatic entrances work independently.
 const Catalog=preload("res://scripts/campaign/arc_catalog.gd")
 const Pavilion=preload("res://scripts/campaign/arc_pavilion.gd")
 const Interior=preload("res://scripts/campaign/arc_interior.gd")
@@ -12,10 +12,15 @@ var west: StaticBody3D
 var east: StaticBody3D
 var open_for=0.
 var slide=0.
+var side_open_for=0.
+var side_slide=0.
+var side_left: StaticBody3D
+var side_right: StaticBody3D
 var advisor
-var inside=false
+var approach=Interior.NORTH_WALK
 var selected="elva"
 var plan=12
+var finishes={}
 var inventory=Catalog.installed()
 
 # Only the local retail models can reach the stands. Elva and Jade
@@ -48,8 +53,9 @@ func furnish(glass: ShaderMaterial=null):
 		glass=ShaderMaterial.new()
 		glass.shader=preload("res://shaders/building_window.gdshader")
 		glass.set_shader_parameter("single_surface",true)
-		glass.set_shader_parameter("opacity",.082)
-		glass.set_shader_parameter("weathering",.057)
+		glass.set_shader_parameter("glass_tint",Color("b8d5ff"))
+		glass.set_shader_parameter("opacity",.108)
+		glass.set_shader_parameter("weathering",.036)
 		set_meta("rain_finishes",[glass])
 	var highest=2 if not Catalog.stock(2,inventory).is_empty() else 1 if not Catalog.stock(1,inventory).is_empty() else 0
 	var power=Pavilion.downlight(self,"Reception",Vector3(0,4.161,-2.673),4.1,6.8,57.,Color("fff0db"))
@@ -72,6 +78,8 @@ func furnish(glass: ShaderMaterial=null):
 		var upper=AABB(Catalog.PLAZA+Vector3(-10.695,8.99,-7.079),Vector3(21.39,Upper.RISE*2+3.-8.99,14.158))
 		get_parent().get_parent().set_meta("arc_gallery_bounds",upper)
 	west=get_node("WestDoor"); east=get_node("EastDoor")
+	side_left=get_node("WestEntry/WestDoor"); side_right=get_node("WestEntry/EastDoor")
+	open_for=0.; slide=0.; side_open_for=0.; side_slide=0.; approach=Interior.NORTH_WALK
 
 func emergency(power: Light3D,tracks: Dictionary):
 	for lamp in tracks:
@@ -98,20 +106,26 @@ func _physics_process(delta):
 	var nearest=Vector3.ZERO
 	var d2=INF
 	var within=false
-	var visitor=false
+	var at_side=false
+	var next_walk=Interior.NORTH_WALK
 	for p in c.game.players.values():
 		if not is_instance_valid(p) or p.global_position.distance_squared_to(global_position)>40.*40.: continue
 		var at=to_local(p.global_position)
-		if p==c.game.local_player: visitor=absf(at.x)<10.78 and absf(at.z)<Pavilion.FRONT and at.y>-.33
+		if p==c.game.local_player and at.y>-.33:
+			if absf(at.x)<10.78 and absf(at.z)<Pavilion.FRONT:
+				next_walk=Interior.DESK_WALK
+			elif at.x>10.78 and at.distance_squared_to(Interior.WEST_WALK)<at.distance_squared_to(Interior.NORTH_WALK):
+				next_walk=Interior.WEST_WALK
 		if absf(at.y)>2.42: continue
 		if absf(at.x)<2.16 and absf(at.z-Pavilion.FRONT)<2.64: within=true
+		if absf(at.x-Pavilion.SIDE_DOOR.x)<2.52 and absf(at.z-Pavilion.SIDE_DOOR.z)<1.65: at_side=true
 		var distance=at.distance_squared_to(Interior.HOST)
 		if distance<d2:
 			d2=distance
 			nearest=at
-	if inside!=visitor:
-		inside=visitor
-		get_node(Catalog.DESK).set_meta("approach",Vector3(0,0,-1.96 if inside else 9.32))
+	if approach!=next_walk:
+		approach=next_walk
+		get_node(Catalog.DESK).set_meta("approach",approach)
 	if within: open_for=1.25
 	elif open_for>0.: open_for-=delta
 	var goal=Pavilion.SLIDE if open_for>0. else 0.
@@ -119,6 +133,12 @@ func _physics_process(delta):
 		slide=move_toward(slide,goal,delta*(4.81 if goal>0. else 1.9))
 		west.position.x=Pavilion.SLIDE*.5+slide
 		east.position.x=-west.position.x
+	side_open_for=1.25 if at_side else maxf(0.,side_open_for-delta)
+	var side_goal=Pavilion.SIDE_SLIDE if side_open_for>0. else 0.
+	if side_slide!=side_goal:
+		side_slide=move_toward(side_slide,side_goal,delta*(4.15 if side_goal>0. else 1.9))
+		side_left.position.x=Pavilion.SIDE_SLIDE*.5+side_slide
+		side_right.position.x=-side_left.position.x
 	if not advisor and d2<31.*31. and DisplayServer.get_name()!="headless":
 		advisor=Avatar.new()
 		advisor.name="Advisor"; advisor.position=Interior.HOST
@@ -132,7 +152,7 @@ func _physics_process(delta):
 
 static func hint(chapter,key: String) -> String:
 	if not chapter.rides.ready(): return "弧光 4S 店  ·  暂停营业"
-	if key==Catalog.DESK: return "[ E ] 向销售顾问"+Catalog.ADVISOR+"购车"
+	if key==Catalog.DESK: return "[ E ] 找"+Catalog.ADVISOR+"免费试驾或购车"
 	var sku=key.get_slice("_",2)
 	if not Catalog.PRICE.has(sku): return ""
 	return "[ E ] 看车  ·  "+Catalog.caption(sku)+"    首付 "+Catalog.money(Catalog.down(Catalog.cost(sku),12))

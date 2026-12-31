@@ -202,8 +202,11 @@ func _view(wallet: Dictionary,presentation: Dictionary,inbound: Array):
 	# Several wallet payloads may arrive before the HUD gets its first tick.
 	var identity=str(id)+":"+str(c.game.get("reconnect_token")).sha256_text()
 	var marker=wallet_marker(wallet)
-	if wallet_generation!=c.boot_generation or wallet_identity!=identity:
+	var first_view=wallet_generation!=c.boot_generation or wallet_identity!=identity
+	if first_view:
 		wallet_generation=c.boot_generation; wallet_identity=identity; wallet_baseline_id=marker
+	if (first_view or marker!=wallet_latest_id) and wallet.has("auto_orders"):
+		c.game.hud.achievements.ledger.motors(wallet,first_view)
 	wallet_latest_id=marker
 	own=wallet; views=presentation; pending=inbound; revision+=1
 func scan(lens: Camera3D,region: Rect2=Rect2()) -> Dictionary:

@@ -5,6 +5,7 @@ const BRAND=preload("res://assets/dealership/brand.webp")
 const IDENTITY=preload("res://assets/dealership/identity.webp")
 const DIRECTORY=preload("res://assets/dealership/directory.webp")
 const COURT=preload("res://assets/dealership/forecourt.webp")
+const WEST=preload("res://assets/dealership/west_court.webp")
 const GUIDE=preload("res://assets/dealership/directions.webp")
 const PRICES=[
 	preload("res://assets/dealership/signature_prices.webp"),
@@ -19,6 +20,8 @@ const EDITION={
 	"frackstampede":[12,21980],"spagattialfresco":[13,25900],"spagattivongola":[14,32980],"spagattishu":[15,36900]
 }
 const SIGNS={
+	"CourtLeft":[WEST,Rect2(18,28,1781,254)],"CourtRight":[WEST,Rect2(18,302,1781,252)],
+	"Collection":[WEST,Rect2(18,577,1781,251)],
 	"Entrance":[IDENTITY,Rect2(3,47,1530,214)],"DeskTitle":[IDENTITY,Rect2(3,285,1530,216)],
 	"Nameplate":[IDENTITY,Rect2(3,524,1530,216)],"TeaBar":[IDENTITY,Rect2(3,763,1530,216)],
 	"Up2":[DIRECTORY,Rect2(5,29,759,317)],"Up3":[DIRECTORY,Rect2(772,29,759,317)],

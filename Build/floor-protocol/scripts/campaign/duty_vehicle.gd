@@ -109,7 +109,7 @@ func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
 		reflection.light_energy=.39 if motor else .32
 		reflection.omni_range=2.32; reflection.light_cull_mask=5
 		model.add_child(reflection)
-		if motor: mark_bay(chapter)
+		if motor and not preload("res://scripts/campaign/watch_round.gd").demonstrator(key): mark_bay(chapter)
 		ground_shadow()
 		engine=AudioStreamPlayer3D.new()
 		engine.stream=drive_loop(motor); engine.bus="SFX"

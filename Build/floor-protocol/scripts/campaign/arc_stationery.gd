@@ -7,19 +7,22 @@ const Catalog=preload("res://scripts/campaign/arc_catalog.gd")
 const KeyFace=preload("res://scripts/campaign/arc_controls.gd")
 const DESKTOP=Vector2(1104,650)
 const POCKET=Vector2(420,524)
-const INK=Color("122f30")
-const JADE=Color("125b51")
-const FOREST=Color("103f3a")
-const SUB=Color("536863")
-const LINE=Color("d2dcd3")
-const IVORY=Color("f8f7f2")
+const Booth=preload("res://scripts/campaign/ride_turntable.gd")
+const IDENTITY=preload("res://assets/dealership/identity.webp")
+const INK=Color("0d1734")
+const BLUE=Color("113ba9")
+const NIGHT=Color("02091e")
+const SUB=Color("485570")
+const LINE=Color("cfd6e8")
+const IVORY=Color("fcfcff")
 const PURE=Color("ffffff")
-const GOLD=Color("f3ce92")
+const GOLD=Color("ffbf54")
 const ERROR=Color("a03b27")
 const STUDIO=preload("res://assets/dealership/studio.webp")
 const HANDOVER=preload("res://assets/dealership/handover.webp")
 var paper: Control
 var mobile=false
+var booth
 
 func setup_sheet():
 	name="ArcGallery"
@@ -42,6 +45,9 @@ func fit_sheet():
 
 func blank():
 	for child in paper.get_children():
+		if child==booth:
+			booth.hide()
+			continue
 		paper.remove_child(child)
 		child.queue_free()
 	plate(Rect2(Vector2.ZERO,paper.size),IVORY,18 if mobile else 23)
@@ -84,7 +90,7 @@ func press(key: String,frame: Rect2,face: String,action: Callable,enabled:=true,
 	b.name=key
 	place(b,frame)
 	b.setup(face,enabled,selected)
-	b.add_theme_stylebox_override("focus",finish(Color.TRANSPARENT,11,Color("b29868")))
+	b.add_theme_stylebox_override("focus",finish(Color.TRANSPARENT,11,Color("da8217")))
 	b.pressed.connect(action)
 	return b
 
@@ -95,29 +101,32 @@ func image(frame: Rect2,art: Texture2D,fit:=false,parent: Control=null) -> Textu
 	place(texture,frame,parent)
 	return texture
 
-func photograph(frame: Rect2,sku: String):
-	# Coachwork photographs are optional, locally supplied transparent
-	# cut-outs; the public project contains the empty lake studio only.
-	var art=Catalog.photo(sku)
-	if sku in Catalog.FLOORS[0]:
-		image(frame,art)
-		return
+func photograph(frame: Rect2,sku: String,coat: Dictionary):
+	# This private stage never borrows a floor model, even when a guest
+	# is browsing. Keep the camera angle when changing paint or terms.
 	image(frame,STUDIO)
-	if not art: return
-	plate(Rect2(frame.position+frame.size*Vector2(.205,.762),frame.size*Vector2(.59,.066)),Color("1e261d24"),24)
-	image(Rect2(frame.position+frame.size*Vector2(.08,.003),frame.size*Vector2(.84,1.)),art,true)
+	var model=Catalog.model(sku)
+	if is_instance_valid(booth) and booth.model!=model:
+		paper.remove_child(booth)
+		booth.queue_free()
+		booth=null
+	if not is_instance_valid(booth):
+		booth=Booth.new()
+		paper.add_child(booth)
+		booth.setup(model,coat)
+		booth.custom_minimum_size.y=0
+	else:
+		booth.show()
+		paper.move_child(booth,-1)
+		booth.set_coat(coat)
+	booth.position=frame.position+frame.size*Vector2(.055,.071)
+	booth.size=frame.size*Vector2(.89,.86)
 
-func mark(at: Vector2):
-	var logo=Control.new()
-	place(logo,Rect2(at,Vector2(56,32)))
-	logo.draw.connect(func():
-		var arc=PackedVector2Array()
-		for i in 29:
-			var t=i/28.
-			arc.append(Vector2(2.+52.*t,25.-14.3*sin(t*PI)))
-		logo.draw_polyline(arc,IVORY,2.8,true)
-		logo.draw_line(Vector2(12,25),Vector2(44,25),GOLD,1.5,true)
-		logo.draw_circle(Vector2(40.5,6.3),3.85,GOLD,true,-1.,true))
+func mark(frame: Rect2):
+	var logo=AtlasTexture.new()
+	logo.atlas=IDENTITY
+	logo.region=Rect2(26,84,741,136)
+	image(frame,logo,true)
 
 func pair(frame: Rect2,name_text: String,value: String,px: int=17,ink:=INK):
 	caption(frame,name_text,px,SUB)

@@ -331,7 +331,10 @@ static func prepare_navigation(map: Node3D):
 		panels.append(map.get_node("Underground/MetroLayoutStudy/StreetToStairRamp"))
 	for panel in panels: faces.append_array(panel.mesh.get_faces())
 	var surface=TriangleMesh.new(); surface.create_from_faces(faces)
-	var nav=region.navigation_mesh.duplicate(); var vertices=nav.vertices
+	var nav=region.navigation_mesh.duplicate()
+	if grades and not nav.has_meta("arc_corner"):
+		preload("res://scripts/campaign/arc_access.gd").new().refit(nav)
+	var vertices=nav.vertices
 	for i in vertices.size():
 		var at=vertices[i]
 		if at.y<-.22 or at.y>.95: continue

@@ -198,8 +198,8 @@ func _draw():
 		if i==page:
 			draw_rect(area,Color("49322d"))
 			draw_rect(Rect2(area.position.x,210,area.size.x,4),RUST)
-		write(area.position.x+14,191,ledger.SECTIONS[i],26,tint)
-		write(area.end.x-73,190,"%d / %d"%[ledger.tally(i),ledger.count(i)],21,tint,Ink.INDEX,56,HORIZONTAL_ALIGNMENT_RIGHT)
+		write(area.position.x+10,191,ledger.SECTIONS[i],24,tint)
+		write(area.end.x-64,190,"%d / %d"%[ledger.tally(i),ledger.count(i)],21,tint,Ink.INDEX,56,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in ledger.count(page): draw_entry(i)
 	draw_sheet()
 	var note="本机留存   ·   三卷共用" if not ledger.unsaved else "本次进度尚未写入磁盘"
