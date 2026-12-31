@@ -20,6 +20,7 @@ func test_drawer() -> bool:
 	if not check(not c.public.five_day.done.has("folder"),"closed drawer cannot grant the blueprint"): return false
 	tap(KEY_E); await step(99)
 	if not check(u.drawer_ready() and not game.ui_block and not c.panel.visible,"E opens the real drawer without a menu"): return false
+	check(c.goal_text()=="拿走蓝色文件夹","an open drawer retires the search clue without an extra receipt")
 	check(cabinet.drawers[0].node.position.distance_to(cabinet.drawers[0].rest)>.30 and cabinet.drawers[1].node.position.is_equal_approx(cabinet.drawers[1].rest),"only bottom drawer slides")
 	tap(KEY_ESCAPE); await step(103)
 	if not check(not u.drawer_ready() and u.fittings.tray.collision_layer==0 and not c.public.five_day.done.has("folder"),"Esc closes it without taking a document"): return false

@@ -3,6 +3,7 @@ extends RefCounted
 const Cover=preload("res://assets/night_round/prepared.png")
 const Marks=preload("res://scripts/campaign/wayfinding.gd")
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
+const Run=preload("res://scripts/campaign/last_supply_run.gd")
 const Work=preload("res://scripts/campaign/five_day_workflow.gd")
 
 # Motion packets do not always change the story revision. Refresh the open
@@ -18,9 +19,39 @@ static func live_status(c) -> Dictionary:
 	return {"robot":robot,"pending":pending,"bedroom":prep.sleep.bedroom_blocker(),"full":prep.stock_full(c.public),
 		"crew":c.game.players.size(),"enough":enough,"online":online}
 
+# Before collecting the equipment, none of the fitting jobs is open.
+# A later camera top-up must not put the household back on the first list.
+static func at_shops(f: Dictionary) -> bool:
+	var prep=f.world.get("preparation",{})
+	return not f.done.has("pickup") and not prep.get("stock_received",false) and not prep.has("supplement")
+
+static func supplies_note(data: Dictionary,people: int) -> String:
+	var f=data.five_day
+	if not f.done.has("route"): return "每人面包、水各两份"
+	var reserved=Run.at_desk(data,people) if Run.waiting(f) else 0
+	var bread=Run.bread_gap(data,people)-reserved
+	var water=people*2-Run.Reserve.total(data,"water")
+	var parts=Run.parts_missing(data)
+	var gaps=[]
+	if bread>0: gaps.append("面包 ×%d"%bread)
+	if water>0: gaps.append("水 ×%d"%water)
+	if parts>0: gaps.append("维修件 ×%d"%parts)
+	var lines=[]
+	if reserved>0: lines.append("驿站领面包 ×%d"%reserved)
+	if not gaps.is_empty(): lines.append("还缺"+"、".join(gaps))
+	return "\n".join(lines) if not lines.is_empty() else "清点随身和箱内物资"
+
 static func rows(c) -> Array:
 	var f=c.public.five_day
 	var done=f.done
+	var parcel="手机预约，驿站领取" if not done.has("order") else "到驿站取件"
+	if f.world.get("preparation",{}).has("supplement"): parcel="去驿站补领摄像头"
+	var shopping=[
+		["route","出门路线","问社区哪条路能走",done.has("route")],
+		["parcel","应急设备",parcel,done.has_all(["order","pickup"])],
+		["meal","过夜物资",supplies_note(c.public,c.game.players.size()),done.has_all(["food","water"])],
+	]
+	if at_shops(f): return shopping
 	var prep=c.five_day.preparation
 	var live=live_status(c)
 	var required=prep.surveillance.required()
@@ -32,9 +63,6 @@ static func rows(c) -> Array:
 		cameras="厨房接备用电源" if not connected else "厨房补电 · 至少 3 分钟" if not live.enough else "检查离线机位"
 	var doors="已关 %d / %d"%[Work.DOOR_KEYS.size()-live.pending.size(),Work.DOOR_KEYS.size()]
 	if not live.pending.is_empty(): doors+=" · "+Work.CLOSE[live.pending[0]]
-	var supplies="每人面包、饮水各两份"
-	if done.has("food"): supplies="补足饮水"
-	elif done.has("water"): supplies="补足面包"
 	var box=f.world.get("reserve",{})
 	var stock="卫生间 · 存入口粮"
 	var needs=prep.reserve.targets(c.public)
@@ -45,10 +73,7 @@ static func rows(c) -> Array:
 			var missing=needs.parts-goods.get("parts",0)
 			stock="补齐维修材料 × %d"%missing if missing>0 else "放好收音机并装电池" if not box.get("radio_cell",false) else "在卫生间封箱"
 	if live.full: stock="腾出四格或按 R 取消加强"
-	return [
-		["route","出门路线","确认南侧人行门开放",done.has("route")],
-		["parcel","应急设备","到驿站取件" if done.has("order") else "手机预约，驿站领取",done.has_all(["order","pickup"])],
-		["meal","过夜口粮",supplies,done.has_all(["food","water"])],
+	return shopping+[
 		["window","封窗","西卧北窗 ＋ 一组联动帘" if panes==0 else "再拉一组联动帘" if not Work.bank_done(done) else "拉下西卧北窗木帘",done.has("windows")],
 		["cctv","联防监控",cameras,done.has("cameras") and connected and live.enough and live.online],
 		["alarm","楼下警报","按住 E 试响 3 秒",done.has("alarm")],
@@ -59,6 +84,7 @@ static func rows(c) -> Array:
 
 static func show_list(apps):
 	var c=apps.c
+	var shopping=at_shops(c.public.five_day)
 	var lines=rows(c)
 	var complete=lines.filter(func(line): return line[3]).size()
 	var page=VBoxContainer.new()
@@ -74,7 +100,7 @@ static func show_list(apps):
 	art.accessibility_name="做足准备"
 	page.add_child(art)
 	var heading=apps.row(page)
-	apps.text(heading,"第四天  /  入夜前清单",20,Glass.INK)
+	apps.text(heading,"第四天  /  外出补给" if shopping else "第四天  /  入夜前清单",20,Glass.INK)
 	var total=apps.text(heading,"%02d / %02d"%[complete,lines.size()],20,Glass.APRICOT)
 	total.autowrap_mode=TextServer.AUTOWRAP_OFF
 	total.size_flags_horizontal=Control.SIZE_SHRINK_END
@@ -115,6 +141,8 @@ static func show_list(apps):
 			tick.custom_minimum_size.x=19
 			tick.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			row.add_child(tick)
-	if complete==lines.size():
+	if shopping:
+		apps.text(page,"领回设备，再封窗、试警报，准备过夜。",17,Glass.BLUE)
+	elif complete==lines.size():
 		var bedroom=c.five_day.preparation.sleep.bedroom_blocker()
 		apps.text(page,bedroom if not bedroom.is_empty() else "门都关好了，回各自的床上休息。",17,Glass.BLUE)

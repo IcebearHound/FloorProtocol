@@ -2957,7 +2957,11 @@ func safe_guidance() -> Dictionary:
 	return SafeGuide.step(public,peer,inside)
 
 func goal_text() -> String:
-	if inquiry.current(public): return inquiry.line()
+	if inquiry.current(public):
+		# Opening the shared drawer is real progress even though taking
+		# the paper is the only step that earns a task receipt.
+		if inquiry.key=="D5-02/folder" and five_day.underground.drawer_ready(): return direct_goal()
+		return inquiry.line()
 	return direct_goal()
 
 func direct_goal() -> String:

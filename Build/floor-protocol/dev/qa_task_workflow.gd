@@ -3,6 +3,7 @@ const State=preload("res://scripts/campaign/campaign_state.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Focus=preload("res://scripts/campaign/task_focus.gd")
 const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
+const Daylight=preload("res://scripts/campaign/daylight_list.gd")
 const Recovery=preload("res://scripts/campaign/five_day_recovery.gd")
 const Chapter=preload("res://scripts/campaign/chapter_director.gd")
 var checks=[]
@@ -43,6 +44,7 @@ func check_provisions():
 	var before=data.duplicate(true)
 	# Pin independent prices, not the catalog or the quote under test:
 	# two loaves at ¥9, one bottle at ¥2, two replacement parts at ¥28.
+	check(Daylight.at_shops(f) and Daylight.supplies_note(data,2)=="还缺面包 ×2","show only real shortages, counting the reserve")
 	var price=Rules.Run.quote(data,"food",2,int(data.funds))
 	check(data==before and price.goods=={"bread":2} and price.total==18 and price.paid==5
 		and price.credit==13 and price.price=="¥5 + 赊 ¥13",
@@ -72,6 +74,7 @@ func check_provisions():
 	check(data.supplies.battery==3,"a second handoff for cameras never refills used cells")
 	data.supplies.parts=3
 	Rules.Run.refresh(data,2)
+	check(not Daylight.at_shops(f) and Daylight.supplies_note(data,2)=="还缺维修件 ×2","a parts shortage must not send players for more water")
 	var refill=Rules.Run.quote(data,"water",2,0)
 	check(not f.done.has("water") and refill.goods=={"parts":2} and refill.total==56
 		and refill.paid==0 and refill.credit==56,"later loss of repair stock reopens a parts-only buy")
@@ -110,6 +113,8 @@ func check_return_trip():
 		check(Rules.act(m,"D4-02","order",reservation).ok and d.funds==opening and d.supplies==prior.supplies and f.get("shopping_credit",0)==0,"reservation never grants food: "+kind)
 		check(Rules.Run.waiting(f)==(expected>0) and f.get("messages",[]).filter(func(v):return v.get("message_id","")=="D4-02/linen_return").size()==int(expected>0),"notice matches the actual offer: "+kind)
 		if expected==0: continue
+		var on_paper=Daylight.supplies_note(d,2)
+		check("驿站领面包 ×2" in on_paper and "还缺面包" not in on_paper,"one handoff, not a second shopping trip: "+kind)
 		if bought:
 			var receipt={"quantity":2,"paid":opening-balance,"credit":credit}
 			check(Rules.act(m,"D4-02","food",{"id":1,"station":"restaurant","online":[1,2]}).ok

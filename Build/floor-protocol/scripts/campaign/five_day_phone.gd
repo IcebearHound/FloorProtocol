@@ -88,19 +88,31 @@ func render(apps,page: String):
 	var f=c.public.five_day
 	if page in ["messages","shop"] and not apps.phone.online(): apps.text(c.panel_body,"手机离线 · 可以查看已有记录；联网操作需在设置中恢复连接。",15,apps.MUTED)
 	if page=="tasks" and str(f.event) in Workflow.WORK_EVENTS:
-		if f.event=="D4-02": preload("res://scripts/campaign/daylight_list.gd").show_list(apps)
+		# Give the player the working control before the illustrated receipt.
 		next_sheet(apps,f)
+		if f.event=="D4-02": preload("res://scripts/campaign/daylight_list.gd").show_list(apps)
 		night_notes(apps)
 		WatchDesk.errands(apps)
 	elif page=="tasks":
 		var ordered=c.task_focus.ordered(c)
 		var focus=str(ordered.front().id) if not ordered.is_empty() else ""
 		var brief=Brief.story(f,focus,c.public.get("evidence",{}))
+		var lead=""
+		var talking=c.in_conversation()
 		if c.inquiry.current(c.public):
 			brief=[c.inquiry.heading(),c.goal_text()]
+			# The clue belongs on its own route tile. Don't repeat the
+			# heading as the tile title or hint at an unchosen response.
+			if not talking and not ordered.is_empty() and not ordered[0].has("group") and c.inquiry.key==f.event+"/"+focus and c.inquiry.key!="D1-02/sms":
+				lead=brief[1]
+		if f.event=="D5-07" and f.done.has("record") and not f.branches.has("power_priority"):
+			var powered=float(f.world.get("preparation",{}).get("backup_seconds",0))>0
+			brief[1]="把电留给监控，床边就得靠手电。" if powered else "监控备用电源耗尽了。床边的灯还能用。"
+		if f.event=="D1-02" and f.done.has("threshold") and not f.branches.has("invitation"):
+			brief=["101 的茶桌","倒水声响了，桌上唯一的杯子却是倒扣的。"]
 		# Opening the phone mid-call must not reveal the reply first.
 		apps.heading(brief[0],"第 %d 天 · 行动记录"%int(c.public.day))
-		if not c.in_conversation() and not brief[1].is_empty():
+		if not talking and lead.is_empty() and not brief[1].is_empty():
 			apps.text(c.panel_body,brief[1],17,apps.INK)
 		# The threshold changes the decision. Do not bury the way back
 		# below an optional follow-up question that may still be available.
@@ -113,7 +125,7 @@ func render(apps,page: String):
 					choices[task.group]=true
 					decision_card(apps,task.group,ordered.filter(func(t): return t.get("group","")==task.group))
 				continue
-			task_row(apps,c.panel_body,f,task,false)
+			task_row(apps,c.panel_body,f,task,false,lead if task.id==focus else "")
 		night_notes(apps)
 		apps.line_page.shortcut(apps)
 		WatchDesk.errands(apps)
@@ -299,13 +311,18 @@ func next_sheet(apps,f: Dictionary):
 		else: route_pin(apps,root,"在地图中追踪","five_fixed_alarm",service.title)
 		return
 	var ordered=c.task_focus.ordered(c)
-	if not ordered.is_empty() and ordered[0].id=="watch" and ordered[0].required:
+	var watching=not ordered.is_empty() and ordered[0].id=="watch" and ordered[0].required
+	if watching:
 		task_row(apps,root,f,ordered.pop_front(),true)
 		if ordered.is_empty(): return
 	var construction=ordered.filter(func(t): return not Workflow.zone(f.event,t.id).is_empty())
 	# Work is the page, not a list tucked behind the second action. Keep
 	# unrelated actions and record access available underneath the plan.
 	if not construction.is_empty() and (construction.any(func(task):return task.required) or ordered[0] in construction):
+		# A shopper may still be at the parcel desk when the window plan
+		# unlocks, or have pinned another station. Honour that job once.
+		if f.event=="D4-02" and not watching and ordered[0] not in construction and not ordered[0].has("group"):
+			task_row(apps,root,f,ordered.pop_front(),true)
 		work_plan(apps,f,construction,root)
 		var extra=ordered.filter(func(task): return Workflow.zone(f.event,task.id).is_empty())
 		var more=apps.phone.task_sheet.details(apps,"plan:"+str(c.public.get("seed",0))+":"+str(f.event),not extra.is_empty())
@@ -360,7 +377,7 @@ func app_action(apps,f: Dictionary,task: Dictionary) -> Dictionary:
 	var titles={"phone":"回拨与资料","phone_shop":"商店","phone_map":"地图","bedroom_monitor":"监控"}
 	return {"title":"打开"+titles[task.station],"go":go}
 
-func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool):
+func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool,lead: String=""):
 	if f.event=="E-02" and task.id=="arrive":
 		apps.text(parent,Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id()),20)
 		return
@@ -386,7 +403,11 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 	# Keep tracking the bed itself so the pin follows the live blockers.
 	var bedtime=c.five_day.preparation.bedtime_step(c.public,c.game.multiplayer.get_unique_id()) if f.event=="D4-02" and task.id=="rest" else {}
 	var words=bedtime.get("title",step.get("title",Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id())))
-	if c.inquiry.current(c.public) and not compact:
+	if not lead.is_empty():
+		words=lead
+	elif f.event=="D4-02" and task.id=="route":
+		words="昨晚封了门。今天能从哪儿出去？"
+	elif c.inquiry.current(c.public) and not compact:
 		words=c.inquiry.source_title(f,task,words)
 	var notes=[]
 	var bonus=Rules.BOUNTIES.get(f.event+"/"+str(task.id),[])
@@ -521,7 +542,7 @@ func decision_card(apps,group: String,options: Array):
 		if not pins.has(place): pins[place]={"target":c.five_day.physical_key(task.station),"verbs":[]}
 		pins[place].verbs.append(ROUTE_LABELS.get(group,{}).get(task.id,task.title))
 	for place in pins:
-		var label={"entry":"家门口","aunt_junction":"回家路口","aunt_threshold":"101 门口","bath_power":"洗衣机旁的分电器"}.get(place,"现场")
+		var label={"entry":"家门口","aunt_junction":"回家路口","aunt_threshold":"101 门口","bath_power":"急救台下的分电器"}.get(place,"现场")
 		route_pin(apps,body,label,pins[place].target,"  ·  ".join(pins[place].verbs))
 
 func track(apps,target: String,event: String):
