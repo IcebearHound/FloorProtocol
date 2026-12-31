@@ -1158,7 +1158,7 @@ func message(text: String,duration: float=7,kind: String=""):
 		# Local requests dispatch their one error cue in request_map_pin; the
 		# remote reliable notice dispatches the same semantic cue on arrival.
 		if not game.authority:
-			handbook.pending_pins=maxi(0,handbook.pending_pins-1)
+			handbook.resolve_map_pin(false)
 			game.sound.ui("error")
 	elif actions.talking.is_empty(): game.sound.ui_notice(text)
 	if is_instance_valid(notice): notice.text=text
@@ -1409,6 +1409,11 @@ func reset_map_pins():
 	map_pins.clear(); pin_times.clear()
 	if _handbook!=null: _handbook.reset_map_tracking()
 
+func forget_map_peer(id: int):
+	# The last guest can leave without another baseline being sent.
+	map_pins.erase(str(id)); map_pins.erase(id)
+	pin_times.erase(id)
+
 func allow_map_placement(id: int) -> bool:
 	var now=Time.get_ticks_msec()
 	if now-int(pin_times.get(id,-1000))<200: return false
@@ -1421,11 +1426,12 @@ func request_map_pin(at: Vector2,remove: bool=false,pin_layer: int=0):
 		if committed: handbook.map_route_mode="task" if remove else "pin"
 		else: game.sound.ui("error")
 		return committed
-	# Don't queue a rapid duplicate the host would silently discard.
+	# Reject an accidental double tap locally, before queuing a request.
 	if not remove and not allow_map_placement(game.multiplayer.get_unique_id()):
 		game.sound.ui("error")
 		return false
-	handbook.pending_pins=0 if remove else handbook.pending_pins+1
+	if remove: handbook.map_route_mode="task"
+	else: handbook.pending_pins+=1
 	_map_pin.rpc_id(1,at,remove,pin_layer)
 	return null
 
@@ -1441,7 +1447,10 @@ func place_map_pin(id: int,at: Vector2,remove: bool=false,pin_layer: int=0) -> b
 		if not map_pins.has(str(id)) and not map_pins.has(id): return true
 		map_pins.erase(str(id)); map_pins.erase(id)
 	else:
-		if not allow_map_placement(id): return false
+		if not allow_map_placement(id):
+			# Two clicks spaced on the client can arrive in one host poll.
+			if id!=game.multiplayer.get_unique_id(): return reject_map_pin(id,"标点未更新：操作太快，请稍后重试。")
+			return false
 		var area=residential_space.bounds(self)
 		if not at.is_finite() or not Rect2(area.position.x-2,area.position.z,area.size.x+4,area.size.z+2).has_point(at): return reject_map_pin(id,"标点未更新：位置超出地图范围。原标点已保留。")
 		if pin_layer not in [0,1]: return reject_map_pin(id,"标点未更新：请选择地面或地下层。原标点已保留。")
@@ -1457,8 +1466,8 @@ func place_map_pin(id: int,at: Vector2,remove: bool=false,pin_layer: int=0) -> b
 	return true
 
 func reject_map_pin(id: int,reason: String) -> bool:
-	# Called only after the session, peer and 200ms request gate passed.
-	# Reliable notices explain rejection; only _map_pin_view accepts a pin.
+	# Only _map_pin_view accepts a pin. A rejection retires one click on
+	# the same reliable channel, without changing anyone's published mark.
 	send_message(id,reason,"map_pin_rejected")
 	return false
 

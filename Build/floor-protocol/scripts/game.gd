@@ -702,8 +702,9 @@ func _peer_disconnected(id):
 	if not roster.has(id) and not players.has(id): return
 	if is_instance_valid(campaign) and campaign.active: campaign.furniture.release(id,false)
 	if is_instance_valid(campaign): campaign.release_fridges(id)
-	if is_instance_valid(campaign): campaign.ready_peers.erase(id)
 	if is_instance_valid(campaign):
+		campaign.ready_peers.erase(id)
+		campaign.forget_map_peer(id)
 		campaign.slap.set_ready(id,false)
 		campaign.slap.spent.erase(id)
 		campaign.shoulders.leave(campaign,id)

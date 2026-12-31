@@ -68,17 +68,39 @@ func check_pin_flow(pixel: Vector2):
 	packet["1"].serial+=1
 	c._map_pin_view(packet)
 	check(book.map_route_mode=="task","late approval cannot override a newer task choice")
-	book.map_route_mode="pin"
+	# Placement A, task selection, placement B. Both approvals and
+	# rejections must retire A, never a newer gesture.
+	book.pending_pins=1; book.map_route_mode="task"; book.pending_pins+=1
+	packet["1"].serial+=1; c._map_pin_view(packet)
+	check(book.map_route_mode=="task" and book.pending_pins==1,"an old approval cannot confirm a second click")
+	book.resolve_map_pin(false)
+	check(book.map_route_mode=="task" and book.pending_pins==0,"a rejected replacement preserves the manual task")
+	book.pending_pins=1; book.map_route_mode="task"; book.pending_pins+=1
+	book.resolve_map_pin(false)
+	check(book.pending_pins==1,"a late rejection does not discard the next placement")
+	packet["1"].serial+=1; c._map_pin_view(packet)
+	check(book.map_route_mode=="pin" and book.pending_pins==0,"the newer approved mark owns the route")
+	book.pending_pins=2
+	packet["1"].serial+=1; c._map_pin_view(packet)
+	check(book.map_route_mode=="pin" and book.pending_pins==1,"one change confirms only one queued placement")
+	book.resolve_map_pin(false)
+	check(book.map_route_mode=="pin" and book.pending_pins==0,"rate-limited click keeps the last accepted pin")
 	pin_edge(pixel,MOUSE_BUTTON_LEFT,true)
 	pin_edge(pixel,MOUSE_BUTTON_RIGHT,true)
 	pin_edge(pixel,MOUSE_BUTTON_RIGHT,false)
 	check(not phone_map.dragging,"the withdrawal cancels an outstanding left press before release")
 	pin_edge(pixel,MOUSE_BUTTON_LEFT,false)
 	check(not c.map_pins.has("1") and c.map_pins.has("21") and book.map_route_mode=="task" and not phone_map.dragging,"immediate withdrawal restores the task and cancels the held left button, not a peer's mark")
+	c.pin_times[21]=Time.get_ticks_msec()
+	c.forget_map_peer(21)
+	check(c.map_pins.is_empty() and not c.pin_times.has(21),"last peer departure removes its marker and cooldown without a new broadcast")
 	book.tracked_place="shop"; book.tracked_event="D1-05"; book.map_route_mode="pin"
 	book.map_frame_request=true; book.map_focus_request=Vector3.ZERO; book.pending_pins=1
 	c.reset_map_pins()
 	check(c.map_pins.is_empty() and book.map_route_mode=="task" and book.tracked_place.is_empty() and book.tracked_event.is_empty() and not book.map_frame_request and not book.map_focus_request.is_finite() and not book.pending_pins,"new session inherits neither an old place nor a pending confirmation")
+	book.pending_pins=1; book.resolve_map_pin(true)
+	check(book.map_route_mode=="pin","a fresh session does not wait for a retired click from the last one")
+	book.map_route_mode="task"
 
 func click_mark(at: Vector2,icon: Vector2=Vector2.INF,withdraw: bool=false):
 	# Respect the actual host pin cooldown instead of editing its timestamp.

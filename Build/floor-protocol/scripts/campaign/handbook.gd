@@ -7,11 +7,17 @@ var page="home"
 var fridge_station="fridge"
 var tracked_job=""
 var tracked_place=""
-# Local route choices outrank an older in-flight pin request.
+# Approvals and rejections share one ordered reliable channel. Retire
+# clicks on a manual route change, but consume their replies before a
+# later click can take the compass back from the selected task.
 var pending_pins=0
-var map_route_mode="task":
+var _retired_pins=0
+var _route_mode="task"
+var map_route_mode: String:
+	get: return _route_mode
 	set(value):
-		map_route_mode=value
+		_route_mode=value
+		_retired_pins+=pending_pins
 		pending_pins=0
 var approach_intent: Array=[]
 var map_route_cache={}
@@ -193,22 +199,27 @@ func unscoped_destination() -> String:
 func reset_map_tracking():
 	tracked_place=""; tracked_event=""; tracked_job=""
 	map_route_mode="task"
+	_retired_pins=0
 	clear_approach_intent()
 	map_frame_request=false; map_focus_request=Vector3.INF
 	map_zoom=1.; map_center=MAP_CENTER
 	map_route_cache={}; map_route_signature=[]
 
+func resolve_map_pin(accepted: bool):
+	if _retired_pins>0:
+		_retired_pins-=1
+	elif pending_pins>0:
+		pending_pins-=1
+		if accepted: _route_mode="pin"
+
 func map_pin_update(previous: Dictionary,pin: Dictionary):
 	# A published baseline or a teammate's edit isn't our confirmation.
 	if previous==pin: return
 	if pin.is_empty():
-		if map_route_mode=="pin":
-			# A second click can already be on its way after a withdrawal.
-			var waiting=pending_pins
-			map_route_mode="task"
-			pending_pins=waiting
-	elif pending_pins>0:
-		map_route_mode="pin"
+		# Withdrawal isn't a placement reply. A new click can be in flight.
+		_route_mode="task"
+	else:
+		resolve_map_pin(true)
 
 func map_pin_position(pin) -> Vector3:
 	if not pin is Dictionary: return Vector3.INF
