@@ -117,6 +117,8 @@ static func staff(map: Node3D,key: String):
 static func install(c):
 	var hall=c.map.get_node_or_null(HALL)
 	if not hall or not c.map.has_node(LOBBY+"/ClosedFee"): return
+	var lobby=c.map.get_node(LOBBY)
+	preload("res://scripts/campaign/clinic_gallery.gd").fit_return(lobby)
 	# Both a staged activation and a direct map can have bound the old broad
 	# box already. Keep its identity; publish the two finished surfaces once.
 	c.bind_target(fit_window(hall,FRONT,TRIAGE_SEAT.x,"01 · 挂号分诊"))
@@ -134,7 +136,6 @@ static func install(c):
 		if not actor.has_node("ClinicDeskWork"):
 			Work.new().bind(actor,c.targets[key],roles[key],c.map)
 	if DisplayServer.get_name()!="headless":
-		var lobby=c.map.get_node(LOBBY)
 		if preload("res://scripts/campaign/clinic_gallery.gd").install(c.map,lobby,labs):
 			c.handbook.phone.camera_app.sync_refits(c.map)
 		for i in Waiting.NAMES.size():

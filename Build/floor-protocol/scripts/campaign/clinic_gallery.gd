@@ -4,6 +4,16 @@ extends RefCounted
 ## desk, remove the old pharmacy insert even when looking along the wall.
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 const INK="outpatient_Art_signs_lobby"
+const RETURN="PharmacyReturn"
+
+static func fit_return(lobby: Node3D):
+	# interior.py counter(): the opaque left cheek joins the long return
+	# at x=10.41. The survey has that wall and the 1.048 m counter, but
+	# misses the cheek above it. A sight ray to the waiting-room print
+	# could pass through the joinery. Stay inside the counter footprint.
+	var body=lobby.get_node("Interior") as StaticBody3D
+	if not body.has_node(RETURN):
+		preload("res://scripts/campaign/clinic_deck.gd").slab(body,RETURN,Vector3(10.002,1.765,5.985),Vector3(.816,1.434,.058))
 
 static func keep_receiving(ink: MeshInstance3D):
 	var arrays=ink.mesh.surface_get_arrays(0)
