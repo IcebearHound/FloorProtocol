@@ -904,6 +904,7 @@ static func hands_busy(f: Dictionary,id: int) -> bool:
 		var job=holds[task]
 		if int(job.get("actor",0))!=id: continue
 		if job.get("released",false) and shared_work(f.event,task): continue
+		if f.event=="D3-04" and task in ["track","close","lock"] and not job.get("working",true): continue
 		return true
 	return false
 

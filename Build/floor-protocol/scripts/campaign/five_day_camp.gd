@@ -21,6 +21,7 @@ var wedge_body: StaticBody3D
 var wedge_home=Transform3D.IDENTITY
 var fittings: Node3D
 var hands={}
+var grip_tokens={}
 const Lines=preload("res://scripts/dialogue/story_speech_sequence.gd")
 const ResidentGrip=preload("res://scripts/campaign/curb_rescue.gd")
 var relief: SkeletonModifier3D
@@ -85,6 +86,7 @@ func restore():
 	for mod in hands.values():
 		if is_instance_valid(mod): mod.queue_free()
 	hands.clear()
+	grip_tokens.clear()
 	if is_instance_valid(relief): relief.queue_free()
 	if is_instance_valid(double_grip): double_grip.queue_free()
 	relief=null; double_grip=null; rise=0.; reach_time=0.
@@ -96,6 +98,7 @@ func initialize(event: String):
 	if event in ["D3-05","D4-01","D4-03"] and f.world.has("camp"):
 		f.world.camp["patrol_at"]=float(f.elapsed)-float(f.event_seconds)
 	if event!="D3-04": return
+	grip_tokens.clear()
 	var at=Space.point(c,"east_gate",RAIL)
 	f.world["camp"]={"cart":[at.x,at.y,at.z],"cleared":false,"locked":false,"door_angle":0.0,"warning":false,"started":false,"rescued":false,"damaged":false,"impact":0.0,"dead":false}
 	var gate=c.compound_gates.state(KEY); gate.opening=1.0; gate.target=1.0; gate.pressure=0.0
@@ -125,34 +128,44 @@ func inner(p) -> bool:
 func all_inner() -> bool:
 	return not c.game.players.is_empty() and c.game.players.values().all(func(p): return inner(p))
 
+func can_work(id: int) -> bool:
+	var p=c.game.players.get(id)
+	return is_instance_valid(p) and not p.captured and p.get("focus_blocked")!=true and not str(c.member_tokens.get(id,"")).is_empty()
+
+func live_grip(id: int,task: String,station: String) -> bool:
+	var input=w.inputs.get(id,{})
+	if input.get("event","")!="D3-04" or input.get("task","")!=task or not input.get("held",false) or float(c.model.data.total_time)-float(input.get("at",-1))>.3: return false
+	return can_work(id) and grip_tokens.get(id)==c.member_tokens[id] and not w.request_context(id,station).is_empty()
+
 func assist_eligible(event: String,task: String,who: Dictionary) -> bool:
 	# Helpers use the same ordinary E hold, without taking the primary's hold.
 	if event!="D3-04" or task!="close" or not w: return false
 	var f=c.model.data.five_day; var hold=f.holds.get("close",{}); var id=int(who.get("id",0))
 	if f.event!=event or f.failed or f.done.has(task) or not f.done.has("track") or not f.world.get("camp",{}).get("cleared",false): return false
 	var primary=int(hold.get("actor",0))
-	if primary<=0 or primary==id or not c.game.players.has(primary) or who.get("station","")!="compound_gate": return false
-	var input=w.inputs.get(primary,{})
-	if input.get("event","")!=event or input.get("task","")!=task or not input.get("held",false) or float(c.model.data.total_time)-float(input.get("at",-1))>.3: return false
-	return not w.request_context(id,"compound_gate").is_empty() and not w.request_context(primary,"compound_gate").is_empty()
+	if primary<=0 or primary==id or who.get("station","")!="compound_gate" or not can_work(id): return false
+	return live_grip(primary,task,"compound_gate") and not w.request_context(id,"compound_gate").is_empty()
 
 func claim_close(event: String,task: String,who: Dictionary):
 	# The existing hold hook also hands over rail clearing and the final latch.
 	# A resident who releases E or leaves the station must not keep the only
 	# work slot during the countdown. Physical cart/gate positions stay intact.
-	if event!="D3-04" or task not in ["track","close","lock"] or not w: return
+	if event!="D3-04" or task not in ["survivor","track","close","lock"] or not w: return
 	var f=c.model.data.five_day; var hold=f.holds.get(task,{}); var id=int(who.get("id",0))
-	var prerequisite={"track":"arrive","close":"track","lock":"close"}[task]
-	var station="compound_track" if task=="track" else "compound_gate"
-	if f.event!=event or f.failed or f.done.has(task) or not f.done.has(prerequisite): return
+	var job=w.Rules.find_task(c.model.data,task)
+	if f.event!=event or f.failed or not w.Rules.available(c.model.data,job): return
+	var station=str(job.station)
 	if task in ["close","lock"] and not f.world.get("camp",{}).get("cleared",false): return
-	if id<=0 or who.get("station","")!=station or w.request_context(id,station).is_empty(): return
+	if not can_work(id) or who.get("station","")!=station or w.request_context(id,station).is_empty(): return
 	var primary=int(hold.get("actor",0))
-	if primary<=0 or primary==id: return
-	var input=w.inputs.get(primary,{})
-	var live=input.get("event","")==event and input.get("task","")==task and input.get("held",false) and float(c.model.data.total_time)-float(input.get("at",-1))<=.3
-	if live and not w.request_context(primary,station).is_empty(): return
-	hold.actor=id; w.inputs.erase(primary)
+	if primary>0 and not live_grip(primary,task,station):
+		# Two requests can straddle a release before the next physics tick.
+		# Only the objects retain their travel, never a half-lifted resident.
+		if task=="survivor": f.holds.erase(task)
+		else: hold.actor=id
+		if w.inputs.get(primary,{}).get("task")==task: w.inputs.erase(primary)
+	elif primary>0 and primary!=id and task!="close": return
+	grip_tokens[id]=c.member_tokens[id]
 
 func place_wedge(withdrawn: bool):
 	if not is_instance_valid(wedge): return
@@ -192,6 +205,7 @@ func effect(event: String,task: String,_who: Dictionary):
 		"arrive": s.started=true
 		"survivor": s.rescued=true; c.model.data.five_day.world.actors.camp_survivor.phase="escaping"
 		"lock":
+			grip_tokens.clear()
 			s.locked=true
 			for key in c.model.data.five_day.world.actors:
 				if key.begins_with("camp_pursuer"): c.model.data.five_day.world.actors[key].phase="advancing_to_gate"
@@ -318,6 +332,14 @@ func inputs(delta: float,held: Dictionary):
 	var f=c.model.data.five_day
 	if f.event!="D3-04" or f.failed: return
 	var s=f.world.camp; var gate=c.compound_gates.state(KEY)
+	# A reused peer number cannot supply a few frames of work from an old
+	# wrist, trolley or winch pulse. This includes helpers on the same wheel.
+	for id in grip_tokens.keys():
+		if not held.has(id) or not can_work(id) or grip_tokens[id]!=held[id].get("token",""):
+			grip_tokens.erase(id)
+	for id in held.keys():
+		if not grip_tokens.has(id):
+			held.erase(id); w.inputs.erase(id)
 	# Hands only bear weight within reach. Letting go, losing the link or
 	# stepping away relinquishes the grip. No half-lift is banked at the kerb.
 	var pull=f.holds.get("survivor",{})
@@ -332,6 +354,7 @@ func inputs(delta: float,held: Dictionary):
 				pull.working=true
 				held.erase(id)
 	var push=false; var operators=0; var latching=false
+	var waiting=f.done.has("close") and not s.locked and not all_inner()
 	for name in ["track","close","lock"]:
 		if f.holds.has(name): f.holds[name].working=false
 	for id in held.keys():
@@ -346,7 +369,7 @@ func inputs(delta: float,held: Dictionary):
 				if offset.length()<.183: push=true
 			"close": operators+=1
 			"lock":
-				if not all_inner():
+				if waiting:
 					held.erase(id); continue
 				latching=true
 	var goal=c.ORIGIN+Space.point(c,"east_gate",PARK)
@@ -370,6 +393,12 @@ func inputs(delta: float,held: Dictionary):
 		var next=minf(PI/2,float(s.door_angle)+delta*PI/3)
 		if passage_obstructed(next): blocked="lock"
 		else: s.door_angle=next
+	elif waiting and float(s.door_angle)>0.:
+		# A returning resident can arrive while the bolt is sliding. Until
+		# it seats, give back the same passage without sweeping through them.
+		var next=maxf(0.,float(s.door_angle)-delta*PI/3)
+		if not passage_obstructed(next): s.door_angle=next
+		if f.holds.has("lock"): f.holds.lock.progress=1.5*float(s.door_angle)/(PI/2)
 	# Measure travel, not time at the keyboard. A jam cannot fill the ring;
 	# an assisted gate finishes the instant the two heads meet.
 	for who in held.values():
@@ -422,7 +451,9 @@ func tick(delta: float):
 		if key.begins_with("camp_pursuer") and float(f.world.actors[key].position[0])-Space.offset(c,"east_gate").x<=WARNING_X: s.warning=true
 	if not f.done.has("arrive") and s.warning:
 		for id in c.game.players:
-			var at=Space.legacy(c,"east_gate",c.game.players[id].global_position-c.ORIGIN)
+			var p=c.game.players[id]
+			if p.downed or p.hidden or p.captured or p.traversing: continue
+			var at=Space.legacy(c,"east_gate",p.global_position-c.ORIGIN)
 			if at.x<42 and at.x>30 and absf(at.z)<8:
 				w.finish_task("D3-04","arrive",{"id":id,"online":c.game.players.keys(),"station":"compound_gate","all_here":all_inner()}); break
 

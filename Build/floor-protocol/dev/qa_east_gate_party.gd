@@ -5,7 +5,16 @@ const State=preload("res://scripts/campaign/campaign_state.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 class Idle extends RefCounted:
 	const BINDINGS={}
+	const ACTION=""
 	var peek:
+		get: return self
+	var breach:
+		get: return self
+	var ride:
+		get: return self
+	var aisle:
+		get: return self
+	var lost:
 		get: return self
 	var journey:
 		get: return self
@@ -17,8 +26,9 @@ class Idle extends RefCounted:
 		get: return self
 	var cinema:
 		get: return self
-	func tick(_dt=null): pass
-	func local_tick(_dt): pass
+	func tick(_dt=null,_extra=null): pass
+	func tick_doors(_dt): pass
+	func local_tick(_dt,_extra=null): pass
 	func inputs(_dt,_held): pass
 	func guard(_event=null,_task=null,_who=null): return ""
 	func count(): return 0
@@ -35,6 +45,10 @@ class Idle extends RefCounted:
 	func context(_id,_who): return _who
 	func automatic(_event,_task): return false
 class Preparation extends Idle:
+	const Plan=preload("res://scripts/campaign/house_priority.gd")
+	var robot:
+		get: return self
+	func show_cradle(_owned): pass
 	var sleep=preload("res://scripts/campaign/five_day_sleep.gd").new()
 class Delivery extends "res://scripts/campaign/five_day_delivery.gd":
 	# Hunt.restore reads the courier's ACTOR even on days with no orders.
@@ -55,6 +69,7 @@ class Player extends CharacterBody3D:
 	var revive_target=0
 	var crouching=false
 	var captured=false
+	var focus_blocked=false
 	var game
 class Game extends RefCounted:
 	var local_player
@@ -286,6 +301,7 @@ func run():
 	# camp mechanism, physics and hold validation remain production code.
 	for key in ["visitors","community_call","laundry","fuel","alley","seventh","hospital","clinic","pizza","group_visit","lure","intrusion","tv","siege","underground","refuge","refuge_radio","false_platform","hatch_struggle","medical_care","evacuation","repair_tool","invitation","interaction","skill_checks"]: w.set(key,Idle.new())
 	w.delivery=Delivery.new()
+	w.air=Idle.new()
 	w.preparation=Preparation.new(); w.preparation.sleep.setup(w); w.night=Night.new(); w.night.c=c
 	w.rain=w.RainWalk.new(); w.rain.install(w)
 	w.reinforcement.c=c; w.reinforcement._world=weakref(w)
@@ -316,6 +332,12 @@ func run():
 	check(not f.holds.has("survivor"),"letting go releases ownership and progress")
 	w.transact(2,"five_hold",rescue,"camp_survivor"); step(.1)
 	check(int(f.holds.survivor.actor)==2 and is_equal_approx(f.holds.survivor.progress,.1),"a teammate can offer their own hand")
+	w.transact(2,"five_hold_stop",rescue,"")
+	w.transact(1,"five_hold",rescue,"camp_survivor"); step(.1)
+	check(int(f.holds.survivor.actor)==1 and is_equal_approx(f.holds.survivor.progress,.1),"same-frame rescue handoff starts a new lift")
+	c.member_tokens[1]="a".repeat(64); step(.1)
+	check(not f.holds.has("survivor") and not w.inputs.has(1),"a replacement cannot inherit the previous rescuer's hand")
+	w.transact(2,"five_hold",rescue,"camp_survivor"); step(.1)
 	c.game.players.erase(2); step(.1)
 	check(not f.holds.has("survivor") and not w.inputs.has(2),"disconnection cannot strand the resident half raised")
 	c.game.players[2]=p2
@@ -337,6 +359,19 @@ func run():
 	step(.1); var solo=1.0-float(c.compound_gates.state(w.camp.KEY).opening)
 	check(is_equal_approx(solo,.1/6),"solo ordinary hold physically closes gate without partner")
 	check(w.camp.wedge.global_position.distance_to(stop_at)>.6,"first ordinary close withdraws actual stop off rail")
+	check(Rules.hands_busy(f,1),"a live winch operator has no free hand")
+	w.transact(1,"five_hold_stop","D3-04/close",""); step(.1)
+	check(not Rules.hands_busy(f,1) and is_equal_approx(f.holds.close.progress,solo*6.),"the parked winch keeps its travel, not the operator's hand")
+	f.holds.close.erase("working")
+	check(Rules.hands_busy(f,1),"missing work status never asserts an old hand is free")
+	request(2); step(.1)
+	check(Rules.hands_busy(f,2) and not Rules.hands_busy(f,1) and is_equal_approx(f.holds.close.progress,solo*12.),"next operator resumes at the parked height")
+	reset_gate(); request(1); request(2)
+	c.member_tokens[2]="b".repeat(64); step(.1)
+	check(not w.inputs.has(2) and is_equal_approx(1.-float(c.compound_gates.state(w.camp.KEY).opening),solo),"a reused helper socket supplies no force")
+	p1.focus_blocked=true; request(2); step(.1)
+	check(not w.inputs.has(1) and int(f.holds.close.actor)==2 and is_equal_approx(f.holds.close.progress,solo*12.),"a covered primary cannot block the next hand or add extra force")
+	p1.focus_blocked=false
 	reset_gate(); request(1); request(2)
 	check(w.inputs.has(2) and int(f.holds.close.actor)==1,"second normal five_hold joins without stealing primary ownership")
 	step(.1); var coop=1.0-float(c.compound_gates.state(w.camp.KEY).opening)
@@ -403,6 +438,16 @@ func run():
 	other.free(); await physics_frame
 	w.transact(1,"five_hold","D3-04/lock","compound_gate"); step(.1)
 	check(state.door_angle>0. and not f.holds.lock.get("jammed",false),"clearing the swing resumes the hinge")
+	state.door_angle=PI/2; f.holds.lock.progress=1.75
+	p2.position=Vector3(37.,0.,4.9); await physics_frame
+	step(.1)
+	check(state.door_angle<PI/2 and float(f.holds.lock.progress)<1.5 and not Rules.hands_busy(f,1),"a late return during the bolt stroke reopens the unlatched passage")
+	w.transact(1,"five_hold_stop","D3-04/lock","")
+	for i in 16: step(.1)
+	check(is_zero_approx(float(state.door_angle)) and is_zero_approx(float(f.holds.lock.progress)),"the passage opens fully even after release")
+	p2.position=Vector3(32.,0.,1.5); await physics_frame
+	w.transact(1,"five_hold","D3-04/lock","compound_gate"); step(.1)
+	check(state.door_angle>0. and is_equal_approx(float(f.holds.lock.progress),.1),"after the last crossing the bolt must travel again")
 	await sign_out(f,state,p1,p2)
 	for p in c.game.players.values(): p.free()
 	w.camp.restore(); w.root.free(); c.compound_gates.gates.clear(); c.compound_gates.c=null

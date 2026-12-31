@@ -69,16 +69,36 @@ func initialize(event: String):
 
 func inside(p) -> bool:
 	var at=Space.legacy(c,"B06",p.global_position-c.ORIGIN)
-	return at.x>57.2 and at.x<62.6 and at.z< -62.0 and at.z> -67.1 and not p.downed and not p.hidden and not p.traversing
+	return at.x>57.2 and at.x<62.6 and at.z< -62.0 and at.z> -67.1 and not p.downed and not p.hidden and not p.traversing and not p.captured
 
 func together() -> bool:
-	return not c.game.players.is_empty() and c.game.players.values().all(func(p): return inside(p))
+	if c.game.players.is_empty() or c.game.players.size()>SEATS.size(): return false
+	for id in c.game.players:
+		if str(c.member_tokens.get(id,"")).is_empty() or not inside(c.game.players[id]): return false
+	return true
+
+func guest_list() -> Dictionary:
+	var guests={}
+	for id in c.game.players: guests[str(id)]=c.member_tokens[id]
+	return guests
+
+func same_table(s: Dictionary) -> bool:
+	if not together() or s.seats.size()!=c.game.players.size(): return false
+	if not c.game.players.has(int(s.get("initiator",0))): return false
+	for id in c.game.players:
+		if not s.seats.has(str(id)): return false
+		if s.has("guests") and s.guests.get(str(id))!=c.member_tokens[id]: return false
+	# Older occupied saves only named the seats. Bind them once, after the
+	# original head count and every place have been checked.
+	if not s.has("guests"): s.guests=guest_list()
+	return true
 
 func start(who: Dictionary,publish: bool=true) -> bool:
 	var s=c.model.data.five_day.world.pizza
 	if s.active or s.eaten: return true
+	if not c.game.players.has(int(who.id)): return false
 	if not together(): c.send_message(int(who.id),"请让全队走进店内卡座旁，再一起分享这顿饭。"); return true
-	s.seats={}; var ids=c.game.players.keys(); ids.sort()
+	s.seats={}; s.guests=guest_list(); var ids=c.game.players.keys(); ids.sort()
 	for i in ids.size(): s.seats[str(ids[i])]=SEATS[i]
 	s.active=true; s.elapsed=0.0; s.initiator=int(who.id); s.toasts={}; s.covers=ids.size()
 	if publish: w.commit()
@@ -91,13 +111,13 @@ func toast(id: int):
 	var f=c.model.data.five_day
 	if f.event!="D3-03" or not c.game.players.has(id): return
 	var s=f.world.get("pizza",{})
-	if not drinks.available(s,id,MEAL_SECONDS) or not together(): return
+	if not drinks.available(s,id,MEAL_SECONDS) or not same_table(s): return
 	if not s.has("toasts"): s.toasts={}
 	s.toasts[str(int(s.seats[str(id)]))]=maxf(.26,float(s.elapsed))
 	w.commit()
 
 func stand(s: Dictionary):
-	s.active=false; s.seats={}; s.erase("toasts")
+	s.active=false; s.seats={}; s.erase("toasts"); s.erase("guests")
 	if not s.eaten: s.erase("covers")
 
 func cancel(id: int):
@@ -116,7 +136,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 		var f=c.model.data.five_day
 		if not SignalTime.running(f) or reel_time(f)<SignalTime.LENGTH: return "广播响了。"
 	if task=="gather" and not together(): return "请让全队进入店内卡座旁。"
-	if task=="share" and (not s.active or float(s.elapsed)<MEAL_SECONDS or not together()): return "坐下分享这顿饭，按 Esc 可随时起身。"
+	if task=="share" and (not s.active or float(s.elapsed)<MEAL_SECONDS or not same_table(s)): return "坐下分享这顿饭，按 Esc 可随时起身。"
 	return ""
 
 func effect(event: String,task: String,who: Dictionary):
@@ -130,11 +150,14 @@ func effect(event: String,task: String,who: Dictionary):
 		s.souvenir=drinks.keepsake(s)
 		s.covers=s.seats.size(); s.eaten=true; stand(s)
 		for id in c.game.players:
-			if not c.model.data.get("nutrition",{}).has(str(id)): Nutrition.bind(c.model.data,id,c.member_tokens.get(id,"five-meal-"+str(id)))
+			Nutrition.bind(c.model.data,id,c.member_tokens[id])
 			var profile=Nutrition.state(c.model.data,id); profile.hunger=minf(100,float(profile.hunger)+45)
 			c.game.players[id].stamina=c.game.players[id].stamina_limit()
 	elif task=="pack":
 		SignalTime.begin(c.model.data.five_day,int(who.id))
+		s.packer_token=c.member_tokens.get(int(who.id),"")
+	elif task=="window":
+		s.erase("packer_token")
 
 func crossing(f: Dictionary,s: Dictionary):
 	# A save from the former window interaction may already have some
@@ -147,6 +170,13 @@ func crossing(f: Dictionary,s: Dictionary):
 	s.passed=true
 	var present=c.game.players.keys()
 	var id=int(s.get("packer",0))
+	# A returning packer may have a new socket by the end of the call.
+	var owner=str(s.get("packer_token",""))
+	if not owner.is_empty():
+		id=0
+		for peer in present:
+			if c.member_tokens.get(peer,"")==owner:
+				id=int(peer); break
 	if not id in present: id=int(present[0])
 	w.finish_task("D3-03","window",{"id":id,"online":present,"station":"pizza_window","token":c.member_tokens.get(id,"")})
 
@@ -157,15 +187,12 @@ func tick(delta: float):
 		crossing(f,s)
 		return
 	if not s.get("active",false): return
-	var ids=c.game.players.keys(); var changed=ids.size()!=s.seats.size()
-	for id in ids:
-		if not s.seats.has(str(id)): changed=true
-	if changed or not together():
+	if not same_table(s):
 		stand(s); s.elapsed=0.0; w.commit(); return
 	s.elapsed=minf(MEAL_SECONDS,float(s.elapsed)+delta)
 	if float(s.elapsed)>=MEAL_SECONDS:
 		var id=int(s.initiator)
-		w.finish_task("D3-03","share",{"id":id,"online":ids,"station":"pizza_table","all_here":true,"token":c.member_tokens.get(id,"")})
+		w.finish_task("D3-03","share",{"id":id,"online":c.game.players.keys(),"station":"pizza_table","all_here":true,"token":c.member_tokens[id]})
 
 func seated(id: int) -> bool:
 	if not w or not w.enabled(): return false
@@ -185,8 +212,8 @@ func pose(p) -> bool:
 		return true
 	if not seated(p.peer_id):
 		release(p); return false
-	var entering=not saved.has(p.peer_id)
-	if entering: saved[p.peer_id]={"avatar":p.avatar.transform,"top":p.avatar.top_level,"yaw":p.yaw,"pitch":p.pitch,"camera":p.camera.transform if p.local else Transform3D.IDENTITY}
+	var entering=saved.get(p.peer_id,{}).get("body")!=p.get_instance_id()
+	if entering: saved[p.peer_id]={"body":p.get_instance_id(),"avatar":p.avatar.transform,"top":p.avatar.top_level,"yaw":p.yaw,"pitch":p.pitch,"camera":p.camera.transform if p.local else Transform3D.IDENTITY}
 	var seat=int(c.public.five_day.world.pizza.seats[str(p.peer_id)])
 	var at=c.ORIGIN+Space.point(c,"B06",drinks.place(seat))
 	var yaw=drinks.facing(seat)
@@ -199,11 +226,12 @@ func pose(p) -> bool:
 
 func release(p):
 	if not saved.has(p.peer_id): return
-	var row=saved[p.peer_id]; p.avatar.top_level=row.top; p.avatar.transform=row.avatar; p.avatar.locomotion="idle"
+	var row=saved[p.peer_id]; saved.erase(p.peer_id)
+	if row.body!=p.get_instance_id(): return
+	p.avatar.top_level=row.top; p.avatar.transform=row.avatar; p.avatar.locomotion="idle"
 	if p.local:
 		p.yaw=row.yaw; p.pitch=row.pitch; p.camera.transform=row.camera
 		if c.public.five_day.world.get("pizza",{}).get("eaten",false): p.stamina=p.stamina_limit()
-	saved.erase(p.peer_id)
 
 func restore():
 	cinema.finish(c,true)

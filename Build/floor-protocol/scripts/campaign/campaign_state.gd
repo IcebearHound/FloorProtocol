@@ -225,6 +225,8 @@ func public_view() -> Dictionary:
 	if view.has("cargo"): view.cargo.erase("token")
 	view.get("physical_items",{}).erase("repair_issues")
 	view.get("five_day",{}).get("world",{}).get("cargo",{}).erase("token")
+	var pizza=view.get("five_day",{}).get("world",{}).get("pizza",{})
+	pizza.erase("guests"); pizza.erase("packer_token")
 	preload("res://scripts/campaign/rain_rules.gd").project(view.get("five_day",{}).get("world",{}).get("rain",{}),connected_members)
 	view.get("five_day",{}).get("world",{}).get("lure",{}).erase("pilot_token")
 	var alley=view.get("five_day",{}).get("world",{}).get("alley",{})
