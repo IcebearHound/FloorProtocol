@@ -7,6 +7,10 @@ uniform vec3 skin : source_color = vec3(0.8, 0.588, 0.48);
 uniform vec3 jacket : source_color = vec3(0.26, 0.32, 0.30);
 uniform float glove = 0.0;
 uniform float grip = 0.0;
+// Only the two counter hands straddle a carton in the other depth
+// buffer. Test the actual eye-to-skin segment, not a screen rectangle.
+uniform bool taking_parcel = false;
+uniform mat4 carton_from_eye;
 
 float speckle(vec3 p) {
 	p = fract(p * vec3(.1031, .1030, .0973));
@@ -28,6 +32,16 @@ float grain(vec3 p) {
 }
 
 void fragment() {
+	if (taking_parcel) {
+		vec3 eye = carton_from_eye[3].xyz;
+		vec3 ray = mat3(carton_from_eye) * VERTEX;
+		vec3 inv = (2. * step(vec3(0.), ray) - 1.) / max(abs(ray), vec3(.00001));
+		vec3 center = -eye * inv;
+		vec3 span = vec3(.249, .149, .179) * abs(inv);
+		vec3 a = center - span;
+		vec3 b = center + span;
+		if (max(max(a.x, a.y), max(a.z, 0.)) < min(min(b.x, b.y), min(b.z, 1.))) discard;
+	}
 	vec3 p = (vec3(UV, UV2.x) - .5) * 400.;
 	float part = UV2.y * 8.;
 	vec3 ink = COLOR.rgb;

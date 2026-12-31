@@ -32,6 +32,7 @@ var driver_hand=preload("res://scripts/field_hand.gd").new()
 const Contact=preload("res://scripts/walk_contact.gd")
 const CartGrip=preload("res://scripts/campaign/battery_cart_grip.gd")
 var station_grip=preload("res://scripts/campaign/power_station_grip.gd").new()
+var counter_lift=preload("res://scripts/campaign/counter_lift.gd").new()
 var contact=Contact.new()
 var presented_contact=false
 var glass_part: Node3D
@@ -133,6 +134,7 @@ func has_subject() -> bool:
 	return false
 
 func conceal():
+	counter_lift.finish(self)
 	end_offer()
 	if contact.age>=0.: contact.finish()
 	glass_part=null; glass_release=-1.; work_reach=0.; driver_age=0.
@@ -183,6 +185,7 @@ func prepare_papers():
 	return pending
 
 func update(delta: float,running: bool=false,_speed: float=0):
+	counter_lift.finish(self)
 	presented_contact=false
 	update_pose(delta,running)
 	if contact.age>=0. and not presented_contact: contact.finish()
@@ -587,13 +590,13 @@ func bridge_carton(day,delta: float) -> bool:
 	if not (giving or pan or lifting) or player.downed or player.traversing or player.game.ui_block: return false
 	if giving:
 		if player.inventory.equipped not in ["none","parcel"]: return false
-	elif player.held_item.current=="cargo" or player.inventory.equipped!="parcel": return false
+	elif player.inventory.equipped!="parcel" or (player.held_item.current=="cargo" and not slide.receiving): return false
 	var box=day.parcel
 	if not is_instance_valid(box) or not box.visible or not is_instance_valid(player.equipment) or not player.equipment.palms.has("right"): return false
 	var cam=player.camera
 	if cam.is_position_behind(box.global_position) or cam.global_position.distance_squared_to(box.global_position)>6.25: return false
 	var size=cam.get_viewport().get_visible_rect().size
-	if cam.unproject_position(box.global_position).y>size.y*1.32: return false
+	if not slide.receiving and cam.unproject_position(box.global_position).y>size.y*1.32: return false
 	var t=slide.travel if not pan else slide.release
 	var extend=1.-smoothstep(.086,slide.SET_DOWN,t) if giving else smoothstep(.0,.097,t)
 	var grasp=1.-smoothstep(.059,.143,t) if giving else smoothstep(.026,.108,t)
@@ -602,6 +605,10 @@ func bridge_carton(day,delta: float) -> bool:
 	if not is_instance_valid(driver_hand.model): driver_hand.build(player)
 	driver_hand.match_sleeve(hand)
 	driver_hand.model.show()
+	if pan and slide.receiving:
+		player.held_arms.show()
+		counter_lift.draw(self,box,slide)
+		return true
 	var axis=cam.get_camera_transform().basis.inverse()*box.global_basis
 	var grip=Basis(Vector3.BACK,Vector3.LEFT,Vector3.DOWN)
 	var focal=view_camera.get_camera_projection().y.y/cam.get_camera_projection().y.y
@@ -903,6 +910,11 @@ func pull_line(c,item: String):
 # its visible counterpart, not the proportions or orientation of the world rig.
 func bind_sleeve(equipment,serving: String="",portion: Node3D=null):
 	if not is_instance_valid(stage) or not overlay.visible or not player.local or player.captured or player.death_until>player.game.state.get("elapsed",0): return
+	# Called after push.present. Slot raising can overlap the pull-in;
+	# only draw the original eye sleeves once they inherit the load.
+	if counter_lift.active and equipment.push.active:
+		if is_instance_valid(equipment.push.sleeves): equipment.push.sleeves.hide()
+		return
 	var key=equipment.current_item if serving.is_empty() else serving
 	if key=="cargo":
 		var folder=item_models.get(key)

@@ -21,6 +21,10 @@ var was_on_scale=false
 var offered=0.
 var release=-1.
 var last_slide=0.
+# The clerk lets go on equip. The local parcel stays loaded until the
+# two rendered hand skins have closed on it, independently of slot time.
+var receiving=false
+var seated_at=-1.
 const Audio=preload("res://scripts/world_interaction_audio.gd")
 const SET_DOWN=.235
 var carrier=-1
@@ -45,6 +49,7 @@ func reset():
 	balance=Balance.new()
 	pending=0
 	receiver=0
+	receiving=false; seated_at=-1.
 	was_on_scale=false
 	offered=0.
 	release=-1.
@@ -150,12 +155,28 @@ func sync(c,ready: bool,cargo: Dictionary,delta: float):
 	if here:
 		var at=counter.to_local(owner.global_position)
 		here=at.z>-.12 and at.length_squared()<6.76
+	var offered_here=pending!=0
 	timing(holder,ready,here,is_instance_valid(owner) and owner.inventory.equipped=="parcel",delta)
+	if receiver==0 or release<0.:
+		receiving=false; seated_at=-1.
+	elif offered_here:
+		receiving=owner.local and not owner.dev_third_person and owner.camera.current and is_instance_valid(owner.held_arms)
+		if receiving:
+			var box=c.five_day.parcel
+			receiving=is_instance_valid(box) and owner.camera.is_position_in_frustum(box.global_position) and owner.camera.global_position.distance_squared_to(box.global_position)<=6.25
+		seated_at=-1.
+	if receiving:
+		var cut=not owner.camera.current or owner.dev_third_person or owner.game.ui_block
+		var interrupted=owner.downed or owner.captured or owner.hidden or owner.traversing
+		if cut or interrupted or release>.58 or (seated_at<0. and release>.24):
+			receiving=false; receiver=0
 	post_light(c,ready or pending!=0)
 	if not is_instance_valid(clerk): return
 	var extra=c.five_day.delivery.station_parcel
 	var loaded=hold_for_pickup(c,extra)
-	if ready or pending!=0:
+	if receiving and not bearing_weight() and balance.load_kind==Balance.AUNT:
+		Audio.play(c,c.five_day.parcel,"cargo_pickup",0.,.92)
+	if ready or pending!=0 or bearing_weight():
 		balance.weigh(Balance.AUNT,last_slide,delta)
 	elif is_instance_valid(extra) and extra.visible:
 		balance.weigh(Balance.SUPPLEMENT,0.,delta)
@@ -180,6 +201,9 @@ func customer(queue: Array,holder) -> Vector3:
 			eye=mark
 	return eye
 
+func bearing_weight() -> bool:
+	return receiving and (seated_at<0. or release<=seated_at)
+
 func handoff(parcel: Node3D,owner,c):
 	if pending!=owner.peer_id and receiver!=owner.peer_id: return
 	var desk=c.targets.parcel_desk
@@ -189,12 +213,28 @@ func handoff(parcel: Node3D,owner,c):
 		parcel.visible=true
 		parcel.transform=pan
 		return
-	# As the phone lowers there are .18 seconds before the two real
-	# hands take over. Pull the box clear of the pan before it descends.
-	# Leave the shared carrying pose untouched once those hands appear.
 	var gear=owner.held_item
 	var draw=counter.to_local(parcel.global_position)
-	if gear.current=="cargo" or release>.22 or draw.z<.64 or draw.z>1.54 or absf(draw.x)>.62:
+	if draw.z<.64 or draw.z>1.54 or absf(draw.x)>.62:
+		receiving=false; receiver=0
+		return
+	if receiving:
+		if bearing_weight():
+			parcel.transform=pan
+			return
+		# Clear the rim before lowering to the chest. In particular don't
+		# chase the old slot's low point, 43 cm below the carrying height.
+		var age=release-seated_at
+		if age>=.30 and gear.shows("cargo") and gear.lowered==0.:
+			receiving=false; receiver=0
+			return
+		var held=parcel.transform
+		parcel.transform=pan.interpolate_with(held,smoothstep(0.,.204,age))
+		var height=pan.origin.y+.068*smoothstep(0.,.074,age)
+		parcel.position.y=lerpf(height,held.origin.y,smoothstep(.111,.30,age))
+		return
+	# A spectator has no local hand layer. Retain the remote slot clock.
+	if gear.current=="cargo" or release>.22:
 		receiver=0
 		return
 	var t=gear.lowered if gear.target=="cargo" else 0.
@@ -308,7 +348,7 @@ func floor_transfer(c,parcel: Node3D,cargo: Dictionary,delta: float):
 			var t=smoothstep(.0,.18,travel)
 			parcel.transform=origin.interpolate_with(target,t)
 			parcel.position.y+=.047*sin(PI*t)
-	if not drawn and id>0 and parcel.visible and pending==0 and release>=0. and receiver==id:
+	if not drawn and id>0 and parcel.visible and pending==0 and not receiving and release>=0. and receiver==id:
 		Audio.play(c,parcel,"cargo_pickup",0.,.92)
 	drawn=parcel.visible and pending==0
 	previous=parcel.transform

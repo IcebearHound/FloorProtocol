@@ -134,12 +134,12 @@ func fit(view,reach,palm,part: Node3D,age: float):
 
 # A long reach must not drag the pads off the fitting. Only the hidden
 # upper sleeve may need extra length to cross the bottom frustum plane.
-func cover_elbow(palm,plane: Vector3):
+func cover_elbow(palm,plane: Vector3,radius: float=.069):
 	if extended!=null:
 		palm.rig.set_bone_pose_scale(palm.sleeve,Vector3.ONE)
 		extended=null
 	var elbow=palm.bone_pose(palm.forearm)
-	var height=plane.dot(elbow.origin)+.069
+	var height=plane.dot(elbow.origin)+radius
 	var back=-palm.bone_pose(palm.sleeve).basis.y
 	if height+plane.dot(back)*.335<=0.: return
 	var drop=clampf(height/.335,-.94,.94)
