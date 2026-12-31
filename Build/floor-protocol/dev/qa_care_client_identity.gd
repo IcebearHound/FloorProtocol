@@ -140,7 +140,7 @@ func run():
 	ready_state.consumed=true; ready_state.record={"time":45}; ready_state.comfort=true
 	ready_state.lamp_fixed=true; ready_state.light_seconds=20.
 	w.c.public.five_day.world.medical_care=ready_state
-	check(face.read(care,"bath").controls[0][1]=="rest_ready" and "[ E ]" in care.rest.hint(),"one watch entry appears when the bedside is ready")
+	check(face.read(care,"bath").controls[0][1]=="rest_ready" and care.rest.hint()=="[ E ] 准备轮班" and "1 / 2" in care.rest.watch_goal(ready_state.rotation).title,"one watch entry appears when the bedside is ready")
 	for field in ["consumed","record","lamp_fixed","light_seconds","comfort"]:
 		var value=ready_state[field]
 		ready_state[field]={} if field=="record" else 0. if field=="light_seconds" else false

@@ -330,6 +330,11 @@ func observe():
 		next_toast_at=Time.get_ticks_msec()+TOAST_GAP_MSEC
 	if d.get("stage","")=="home" and d.get("five_day",{}).get("event","")=="D4-02":
 		push("daylight:4:"+str(d.get("seed",0)),"做足准备","今晚的清单到了。先看看哪条路还能走。","tasks","邻里互助",true,"","D4-02/checklist")
+	if d.get("five_day",{}).get("event","")=="E-01":
+		var bedside=d.five_day.get("world",{}).get("medical_care",{})
+		var shift=bedside.get("rotation",{})
+		if bedside.get("rested",false) and shift.get("finished",false) and shift.get("line_waiting",false):
+			push("night-line:"+str(d.get("seed",0)),"07 回线 · 夏禾","天亮了，夏禾的线路已断开。","tasks","卫生间收音机")
 	var facts=services.facts()
 	for key in facts:
 		var fact=facts[key]

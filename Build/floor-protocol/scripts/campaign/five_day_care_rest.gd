@@ -45,7 +45,7 @@ func request(id: int,ready: bool):
 	if ready and s.active and s.members.get(token,{}).get("ready",false): return
 	if not ready:
 		if not s.members.get(token,{}).get("ready",false): return
-		s.members[token].ready=false
+		s.members[token].ready=false; s.erase("line_waiting")
 		s.active=false; s.elapsed=0.0; care.c.model.data.five_day.holds.erase("rest"); care.w.commit(); return
 	var why=care.minimum_rest()
 	if not why.is_empty(): care.c.send_message(id,why); return
@@ -59,6 +59,9 @@ func request(id: int,ready: bool):
 		# The treated patient rests first. With two people they briefly take
 		# the second watch; larger groups can keep the patient resting throughout.
 		ordered.erase(patient); ordered.append(patient)
+		# at_receiver() deliberately closes the line during an active shift.
+		# Sample the actual powered receiver only once the whole team agrees.
+		s["line_waiting"]=care.w.refuge_radio.ringing(care.c.model.data)
 		s.watchers=ordered.slice(0,mini(2,ordered.size())); s.active=true; s.waiting=[]
 	care.w.commit()
 func watcher(s: Dictionary) -> String:
@@ -76,7 +79,7 @@ func tick(delta: float):
 	for id in care.c.game.players:
 		var token=str(care.c.member_tokens.get(id,""))
 		if not s.members.has(token):
-			s.active=false; s.elapsed=0.0; care.c.send_message(0,"新队员到场，请在卫生间重新确认轮班。"); return
+			s.erase("line_waiting"); s.active=false; s.elapsed=0.0; care.c.send_message(0,"新队员到场，请在卫生间重新确认轮班。"); return
 	if not s.waiting.is_empty() or not care.minimum_rest().is_empty(): return
 	s.elapsed=minf(8,float(s.elapsed)+clampf(delta,0,.25))
 	if s.elapsed<8: return
@@ -102,14 +105,22 @@ func hint() -> String:
 	var s=care.c.public.five_day.world.get("medical_care",{}).get("rotation",{})
 	if care.c.public.five_day.event!="D5-07": return ""
 	if s.get("active",false): return ""
-	if ready_here(s): return "[ 空格 ] 取消轮班 · 等同伴准备"
+	if ready_here(s): return "[ 空格 ] 取消轮班"
 	var f=care.c.public.five_day
 	var blocker=missing(f.world.get("medical_care",{}))
 	if not blocker.is_empty(): return blocker
-	var warning=""
-	if care.w.refuge_radio.ringing(care.c.public): warning="   ·   歇下就断了夏禾的线"
-	if care.c.game.players.size()==1: return "[ E ] 靠墙歇到天亮"+warning
-	return "[ E ] 准备交替休息 · 已准备 %d / %d"%[s.get("members",{}).values().filter(func(row): return row.ready).size(),care.c.game.players.size()]+warning
+	return "[ E ] 靠墙歇到天亮" if care.c.game.players.size()==1 else "[ E ] 准备轮班"
+
+func watch_goal(s: Dictionary) -> Dictionary:
+	if s.get("active",false): return {"key":"","title":"守住卫生间内门"}
+	var members=s.get("members",{})
+	var total=maxi(members.size(),care.c.game.players.size())
+	if total<=1: return {"key":"bath","title":"靠墙歇到天亮"}
+	var ready=members.values().filter(func(row): return row.ready).size()
+	var mine=ready_here(s)
+	var task="等同伴准备" if mine else "到墙边轮班守夜"
+	return {"key":"" if mine else "bath","title":"%s  %d / %d"%[task,ready,total]}
+
 func input(event: InputEvent) -> bool:
 	if care.c.public.five_day.event!="D5-07" or not event is InputEventKey or not event.pressed or event.echo or (event.physical_keycode if event.physical_keycode else event.keycode) not in [KEY_SPACE,KEY_ESCAPE]: return false
 	var s=care.c.public.five_day.world.get("medical_care",{}).get("rotation",{})
@@ -186,6 +197,7 @@ func restore():
 	poses={}; overlay=null; display=null; threshold=null
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or not s.get("members") is Dictionary or not s.get("watchers") is Array or not s.get("waiting") is Array or not s.get("active") is bool or not s.get("finished") is bool: return false
+	if not s.get("line_waiting",false) is bool: return false
 	var n=s.get("elapsed")
 	if not (n is int or n is float) or not is_finite(float(n)) or n<0 or n>8 or s.members.size()>64: return false
 	if s.finished and (s.active or n!=8): return false

@@ -537,7 +537,7 @@ func hint(key: String) -> String:
 		var tip=evacuation.transfer.hint(key)
 		if not tip.is_empty() or key=="five_evac_phone": return tip
 	if key=="pipe" and c.public.five_day.event=="D5-07" and refuge_radio.ringing(c.public):
-		return "[ E ] 接夏禾的电话 · 歇下就断线"
+		return "[ E ] 接夏禾的电话"
 	var hint_text=_interaction_hint(key)
 	if key=="pipe" and c.public.five_day.event=="D5-05" and refuge_radio.ringing(c.public):
 		hint_text+="  [ R ] 接夏禾"
@@ -624,8 +624,7 @@ func _interaction_hint(key: String) -> String:
 	var supplies_hint=medical_care.supplies.hint(key)
 	if not supplies_hint.is_empty(): return supplies_hint
 	if c.public.five_day.event=="D5-07" and c.Layout.base_key(key)=="bath":
-		var watch=medical_care.rest.hint()
-		return watch+"\n[ 左键 ] 看轮班表" if not watch.is_empty() else "[ 左键 ] 看轮班表"
+		return medical_care.rest.hint()
 	if c.public.five_day.event=="D5-05":
 		if key in ["five_gate_metro_near","five_gate_metro_far"]: return "[ E ] 开关通往车站的铁门"
 		if key=="five_hatch":

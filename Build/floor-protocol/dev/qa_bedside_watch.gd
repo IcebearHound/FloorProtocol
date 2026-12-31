@@ -16,6 +16,9 @@ func route():
 	await step(6)
 	check(props.visible and props.receiver.global_position.is_equal_approx(props.radio_mark.global_position+Vector3.UP*.1) and props.speaker.position.is_equal_approx(props.speaker_slot) and props.radio_mark.global_position.is_equal_approx(c.ORIGIN+props.radio_slot),"dawn leaves both receivers and the tuning ray on the same shelf without overlap")
 	check(props.radio_lamp.visible==c.five_day.refuge_radio.powered(c.public) and not props.line_lamp.visible,"only a placed, powered receiver gets the dawn listening light")
+	var line="night-line:"+str(c.public.get("seed",0))
+	var count=c.services.notifications.entries.filter(func(row): return row.key==line).size()
+	check(count==int(care.rest.state().get("line_waiting",false)),"a real unanswered line is reported once, only at dawn")
 	check(not care.rest.overlay.visible and not care.rest.sleeping() and p.camera.position.y>1.4,"dawn returns the player to standing")
 
 func inspect_bench(care) -> bool:
@@ -77,6 +80,8 @@ func aim(target: Node3D):
 				check(bounds.size.x<.23 and arm.palm_pose.origin.distance_to(wrist)<.15 and arm.lit_bottle.to_global(foot).distance_to(arm.palm_pose.origin)<.002,"original bottle base rests on the measured palm without a map-offset jump")
 		"bath":
 			if watched: return
+			check(c.five_day.hint("bath")=="[ E ] 靠墙歇到天亮","one watch action, without a plot spoiler or duplicate panel legend")
+			check(not c.services.notifications.seen.has("night-line:"+str(c.public.get("seed",0))),"no disconnection notice on approach or cancelled watch")
 			watched=true
 			key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(4)
 			if not check(c.panel.visible and c.modal_key=="bath","左键 checks the watch face"): return
@@ -118,7 +123,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		var receiver=c.five_day.refuge_radio
 		if receiver.ringing(c.public):
 			await aim(c.targets.pipe)
-			if not check(c.aim()=="pipe" and "接夏禾" in c.five_day.hint("pipe") and Items.legacy_action(c,"pipe").is_empty(),"incoming call owns the actual blue plate"): return false
+			if not check(c.aim()=="pipe" and c.five_day.hint("pipe")=="[ E ] 接夏禾的电话" and Items.legacy_action(c,"pipe").is_empty(),"incoming call owns the actual blue plate"): return false
 			key(KEY_E); key(KEY_E,false); await step(4)
 			if not check(c.modal_key=="five_refuge_radio" and receiver.page=="splice" and receiver.powered(c.public) and Items.owned(c.public,p.peer_id).get("radio",0)==0,"E answers once and leaves the physical set on its shelf"): return false
 			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)

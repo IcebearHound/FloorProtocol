@@ -63,7 +63,7 @@ func standby(f: Dictionary,votes: int,total: int):
 func incoming(late: bool,near: bool,left: float):
 	if shell==null: shell=load(Bell.SHELL)
 	var text="夏禾　／　卫生间 · 收音机"
-	if near: text="夏禾　／　收音机　"+Pad.label("R")+"  接线"
+	if near and not late: text="夏禾　／　收音机　"+Pad.label("R")+"  接线"
 	if kind!="ring" or source.text!=text:
 		kind="ring"; tint=WIRE; sound=""; clock=""
 		source.text=text; source.add_theme_color_override("font_color",WIRE)
