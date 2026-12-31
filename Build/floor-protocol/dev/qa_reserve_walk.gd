@@ -6,6 +6,9 @@ func sheet() -> bool:
 	await aim(c.targets.five_lower_stock)
 	if not check(c.aim()=="five_lower_stock","reserve selected by ordinary camera ray"): return false
 	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(6); await process_frame
+	var plates=c.panel_body.find_children("StockPlate","TextureRect",true,false)
+	var names=c.five_day.preparation.reserve.manifest(c.public,p.peer_id)
+	if not check(plates.size()>=names.size() and plates.all(func(v): return v.texture is AtlasTexture and v.texture.atlas!=null and v.mouse_filter==Control.MOUSE_FILTER_IGNORE),"printed item names leave pocket inputs exposed"): return false
 	var scroll=c.panel_body.get_parent()
 	print("SHEET_LAYOUT ",c.panel.size," body=",c.panel_body.size," visible=",scroll.size," v=",scroll.get_v_scroll_bar().visible)
 	return check(c.panel.visible and c.modal_key=="five_lower_stock" and not scroll.get_v_scroll_bar().visible and c.panel_body.size.x<=scroll.size.x+1,"Left click shows the entire storage manifest in one view")
@@ -95,6 +98,7 @@ func route():
 	if not check(focus is Button and focus.accessibility_name=="取出一份饮水","arrows land on the water pocket, not its secondary store cap"): return
 	key(KEY_ENTER); key(KEY_ENTER,false); await step(3)
 	if not check(not c.panel.visible and c.get_meta("physical_pickup","")=="take:water" and s.goods.water==2,"Enter stages the bottle without consuming stock"): return
+	if not check(box.hint()=="[ E ] 取回饮水","one confirmation for the staged bottle; the manifest remains accessible"): return
 	if not await sheet(): return
 	if not check(not c.has_meta("physical_pickup"),"reopening the case cancels the pickup"): return
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)

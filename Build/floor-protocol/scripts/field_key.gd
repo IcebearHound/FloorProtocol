@@ -30,9 +30,15 @@ func _draw():
 	var color=ink if hot else Registry.INK
 	var k=Rect2(12,(size.y-32)*.5,key_width(),32)
 	if hot: draw_rect(Rect2(Vector2.ZERO,size),Color(ink,.078))
+	draw_binding(k,hot)
+	draw_string(Registry.BODY,Vector2(k.end.x+12,size.y*.5+7),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,19,color)
+
+# Key glyphs change with the input device. The action face may instead be
+# part of a physical console, without duplicating the cursor/pad rules.
+func draw_binding(k: Rect2,hot: bool):
 	draw_rect(k,ink if hot else Color("111719ed"))
 	if not hot: draw_rect(k,Color(Registry.MUTED,.76),false,1.)
-	var tone=Color("191918") if hot else color
+	var tone=Color("191918") if hot else Registry.INK
 	if Pad.active and Pad.cursor:
 		if hot:
 			draw_circle(k.get_center(),12,tone,false,1.6,true)
@@ -40,5 +46,4 @@ func _draw():
 		else:
 			draw_circle(k.get_center(),4,Color(tone,.55),false,1.5,true)
 	elif not Pad.draw(self,k,legend,tone,hot):
-		draw_string(Registry.INDEX,Vector2(12,size.y*.5+7),legend,HORIZONTAL_ALIGNMENT_CENTER,k.size.x,19,tone)
-	draw_string(Registry.BODY,Vector2(k.end.x+12,size.y*.5+7),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,19,color)
+		draw_string(Registry.INDEX,k.position+Vector2(0,23),legend,HORIZONTAL_ALIGNMENT_CENTER,k.size.x,19,tone)

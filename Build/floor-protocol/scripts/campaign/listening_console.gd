@@ -4,7 +4,7 @@ extends Control
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
 const Echo=preload("res://scripts/campaign/crossed_minutes.gd")
 const Registry=preload("res://scripts/registry_skin.gd")
-const KeyHint=preload("res://scripts/field_key.gd")
+const KeyHint=preload("res://scripts/campaign/refuge_key.gd")
 const Caps=preload("res://scripts/pad_caps.gd")
 const ART=preload("res://scripts/campaign/listening_prop.gd")
 const BARS=preload("res://scripts/campaign/broadcast_levels.gd").BARS
@@ -133,7 +133,7 @@ func build(owner):
 	row=HBoxContainer.new(); add_child(row)
 	row.position=Vector2(56,777); row.add_theme_constant_override("separation",20)
 	var leave=KeyHint.new(); leave.configure("Esc","离开",c.close_panel,accent); add_child(leave)
-	leave.position=Vector2(1250,777); leave.size=leave.custom_minimum_size
+	leave.position=Vector2(1224,777); leave.size=leave.custom_minimum_size
 	if page in ["wire","archive"]:
 		button(KEY_Q,"Q","白天通告" if page=="wire" else "切回有线",radio.open.bind("archive" if page=="wire" else "wire"),"复查白天通告" if page=="wire" else "复查有线端通知")
 	elif page=="radio":

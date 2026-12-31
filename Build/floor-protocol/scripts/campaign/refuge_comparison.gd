@@ -1,6 +1,7 @@
 extends Control
 ## A/B the supplied TV and wire recordings. The speaker's programme and
 ## the listener's host receipt never seek when the private sample does.
+const KeyHint=preload("res://scripts/campaign/refuge_key.gd")
 const Ink=preload("res://scripts/registry_skin.gd")
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
 const TOPICS=["撤离时间","进站核验","通信设备"]
@@ -29,6 +30,7 @@ var fraction=0.
 
 func button_at(at: Vector2,extent: Vector2,activate: Callable,paint: Callable) -> Button:
 	var b=Button.new()
+	b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	b.position=at; b.size=extent; b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 	for state in ["normal","hover","pressed","focus","disabled"]: b.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	b.pressed.connect(activate); b.draw.connect(paint)
@@ -118,34 +120,28 @@ func _process(_dt: float):
 
 func paint_tab(i: int):
 	var b=tabs[i]
-	var color=TINT[0] if topic==i else Ink.INK if b.is_hovered() or b.has_focus() else Ink.MUTED
-	if topic==i: b.draw_rect(Rect2(Vector2.ZERO,b.size),Color(color,.085))
-	b.draw_string(Ink.BODY,Vector2(0,36),TOPICS[i],HORIZONTAL_ALIGNMENT_CENTER,b.size.x,22,color)
-	b.draw_line(Vector2(0,55),Vector2(b.size.x,55),color if topic==i else Ink.RULE,3 if topic==i else 1)
-	if i!=1: b.draw_string(Ink.BODY,Vector2(12 if i==0 else 173,36),"←" if i==0 else "→",HORIZONTAL_ALIGNMENT_LEFT,-1,17,color)
+	var on=topic==i or b.is_hovered() or b.has_focus()
+	b.draw_texture_rect(KeyHint.plate(TOPICS[i]),Rect2(2,0,202,53),false,Color.WHITE if on else Color("aab4c6"))
+	if on: b.draw_line(Vector2(7,56),Vector2(199,56),TINT[0] if topic==i else Ink.MUTED,3.)
 
 func paint_track(i: int):
 	var b=tracks[i]
 	var tint=Ink.MUTED if b.disabled else TINT[i]
 	var active=selected==i
 	var hot=active or not b.disabled and (b.is_hovered() or b.has_focus())
-	b.draw_rect(Rect2(Vector2.ZERO,b.size),Color(tint,.16 if hot else .067))
+	if hot: b.draw_rect(Rect2(Vector2.ZERO,b.size),Color(tint,.083))
 	b.draw_rect(Rect2(0,0,3,119),tint)
-	b.draw_rect(Rect2(24,17,25,25),tint,false,1.)
-	b.draw_string(Ink.INDEX,Vector2(24,37),str(1+i),HORIZONTAL_ALIGNMENT_CENTER,25,17,tint)
-	b.draw_string(Ink.BODY,Vector2(62,37),"白天电视" if i==0 else "楼内有线",HORIZONTAL_ALIGNMENT_LEFT,-1,19,tint)
+	var plate=KeyHint.plate("白天电视" if i==0 else "楼内有线")
+	b.draw_texture_rect(plate,Rect2(22,7,166,42),false,Color("9099ac") if b.disabled else Color.WHITE)
 	if b.disabled:
 		b.draw_string(Ink.BODY,Vector2(23,88),"听完有线通知后可对照",HORIZONTAL_ALIGNMENT_LEFT,-1,25,tint)
 		return
 	b.draw_string(Ink.BODY,Vector2(23,89),summary(i),HORIZONTAL_ALIGNMENT_LEFT,-1,30,Ink.INK)
 	for j in 32:
 		var h=3.+LEVELS[i][topic][j]
-		b.draw_rect(Rect2(372+j*5,60-h*.5,3,h),tint if not active or j/32.<elapsed else Ink.RULE)
-	var at=Vector2(580,60)
-	b.draw_circle(at,28,tint,hot,-1. if hot else 1.6,true)
-	var ink=Ink.BASE if hot else tint
-	if active: b.draw_rect(Rect2(at-Vector2(8,8),Vector2(16,16)),ink)
-	else: b.draw_colored_polygon([at+Vector2(-6,-11),at+Vector2(-6,11),at+Vector2(11,0)],ink)
+		b.draw_rect(Rect2(329+j*5,60-h*.5,3,h),tint if not active or j/32.<elapsed else Ink.RULE)
+	var verb=KeyHint.plate("停止" if active else "播放")
+	b.draw_texture_rect(verb,Rect2(504,39,122,42),false,Color.WHITE if hot else Color("c8ccd5"))
 	if active: b.draw_rect(Rect2(0,116,634*elapsed,3),tint)
 
 func _draw():

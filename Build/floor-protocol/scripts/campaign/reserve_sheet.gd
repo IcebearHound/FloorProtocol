@@ -1,13 +1,14 @@
 extends Control
 ## Contents of the moulded field case. Selecting an object stages it in the
 ## world; only the usual aimed, host-authorized handoff moves inventory.
+const Enamel=preload("res://scripts/campaign/refuge_key.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Tray=preload("res://scripts/campaign/reserve_strip.gd")
 const ENAMEL=preload("res://assets/fieldwork/hammertone.png")
 const PAPER=Color("f5ebcf")
 const ASH=Color("bcc4d2")
 const OCHRE=Color("ffc375")
-const MINT=Color("8bd9bb")
+const READY=Color("9ed5fa")
 const INK=Color("131b26")
 const TARGET="five_lower_stock"
 const PITCH=Vector2(202,147)
@@ -18,6 +19,7 @@ var prompt=""
 var neutral=""
 var tiers=3
 var slots=[]
+var latch_button: Button
 
 static func coat(tone: Color,radius: int=5,border: Color=Color.TRANSPARENT,width: int=0) -> StyleBoxFlat:
 	var bg=StyleBoxFlat.new(); bg.bg_color=tone
@@ -46,9 +48,7 @@ func _draw():
 			draw_circle(Vector2(x,y),6,Color("141f30"))
 			draw_circle(Vector2(x,y),4,Color("8d95a5"))
 			draw_line(Vector2(x-3,y+2),Vector2(x+3,y-2),INK,1.8,true)
-	# Ceramic number plate, taped name and worn paint stripe.
-	draw_style_box(coat(Color("e7dfc4"),2),Rect2(53,26,152,37))
-	Tray.badge(self,Rect2(53,26,37,37))
+	draw_texture_rect(Enamel.plate("避难储备"),Rect2(48,19,149,51),false)
 	for i in 8:
 		var x=365+12*i
 		draw_line(Vector2(x,55),Vector2(x+9,35),Color("90825c"),5,true)
@@ -67,20 +67,20 @@ static func label(parent: Control,words: String,at: Vector2,extent: Vector2,px: 
 	l.add_theme_font_size_override("font_size",px); l.add_theme_color_override("font_color",tint)
 	parent.add_child(l); return l
 
-func keycap(words: String,at: Vector2,extent: Vector2,action: Callable,main=false) -> Button:
-	var b=Button.new(); b.text=words; b.position=at; b.size=extent
-	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	b.add_theme_font_size_override("font_size",20 if main else 17)
-	for state in ["normal","hover","pressed","focus"]:
-		var base=Color("db9b58") if main else Color("47546a")
-		var skin=coat(base if state=="normal" else base.lightened(.16),6,INK,1)
-		skin.border_width_bottom=1 if state=="pressed" else 4
-		if state=="focus": skin=coat(Color.TRANSPARENT,6,PAPER,2)
-		b.add_theme_stylebox_override(state,skin)
-	for field in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
-		b.add_theme_color_override(field,INK if main else PAPER)
-	b.pressed.connect(action); add_child(b)
+func keycap(words: String,at: Vector2,extent: Vector2,action: Callable,shortcut: String="") -> Button:
+	var b=Enamel.new(); b.fitted=extent
+	b.configure(shortcut,words,action,OCHRE)
+	b.position=at; b.size=extent; add_child(b)
 	return b
+
+static func tag(parent: Control,words: String,at: Vector2,extent: Vector2,dim:=false):
+	var title=TextureRect.new()
+	title.name="StockPlate"; title.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	title.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	title.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	title.texture=Enamel.plate(words); title.position=at; title.size=extent
+	if dim: title.modulate=Color("adafb6")
+	parent.add_child(title)
 
 func describe(words: String,action: String):
 	detail.text=words; hint.text=action
@@ -88,8 +88,16 @@ func describe(words: String,action: String):
 func focus_item(b: Button,words: String,action: String):
 	b.mouse_entered.connect(describe.bind(words,action))
 	b.focus_entered.connect(describe.bind(words,action))
-	b.mouse_exited.connect(describe.bind(neutral,prompt))
-	b.focus_exited.connect(describe.bind(neutral,prompt))
+	b.set_meta("case_detail",[words,action])
+	b.mouse_exited.connect(restore_detail)
+	b.focus_exited.connect(restore_detail)
+
+func restore_detail():
+	var selected=get_viewport().gui_get_focus_owner()
+	if is_instance_valid(selected) and is_ancestor_of(selected) and selected.has_meta("case_detail"):
+		var info=selected.get_meta("case_detail")
+		describe(info[0],info[1])
+	else: describe(neutral,prompt)
 
 static func equip(c,item: String):
 	c.close_panel()
@@ -103,7 +111,7 @@ func item(box,row: Dictionary,index: int):
 	var c=box.c; var goods=row.key in box.GOODS
 	var at=ORIGIN+Vector2(index%4,floori(index/4.))*PITCH
 	var slot=Button.new(); slots.append(slot); add_child(slot); slot.position=at; slot.size=PITCH-Vector2(4,4)
-	var tint=OCHRE if row.missing else MINT if row.goal>0 else ASH
+	var tint=OCHRE if row.missing else READY if row.goal>0 else ASH
 	var grab=row.stock>int(row.get("reserved",0)) and row.key!="radio"
 	var put=row.mine>0 and (goods or not row.stock)
 	var cell=row.key=="radio" and row.stock and not c.public.five_day.world.reserve.radio_cell
@@ -111,7 +119,7 @@ func item(box,row: Dictionary,index: int):
 	var action=""
 	if grab:
 		slot.accessibility_name=("取出一份" if goods else "取回")+row.title
-		action="取一份" if goods else "断电取回" if row.info=="正在供电" else "取回"
+		action="选一份" if goods else "断电取回" if row.info=="正在供电" else "选中"
 		slot.pressed.connect(c.request.bind("five_reserve",("take:" if goods else "gear_take:")+row.key,TARGET))
 	elif cell:
 		slot.accessibility_name="放置收音机并装入一节独立电池"
@@ -125,7 +133,7 @@ func item(box,row: Dictionary,index: int):
 		slot.accessibility_name=row.title+" · "+row.info
 	slot.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if primary else Control.CURSOR_ARROW
 	for state in ["normal","hover","pressed","focus"]:
-		var base=Color("8849182e") if row.missing else Color("14413736") if row.goal>0 else Color.TRANSPARENT
+		var base=Color("8849182e") if row.missing else Color("284b7036") if row.goal>0 else Color.TRANSPARENT
 		var skin=coat(base,10)
 		if state!="normal": skin=coat(Color.TRANSPARENT if state=="focus" else Color(tint,.13),10,tint,3 if state=="focus" else 2)
 		slot.add_theme_stylebox_override(state,skin)
@@ -137,23 +145,26 @@ func item(box,row: Dictionary,index: int):
 		art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		art.pivot_offset=art.size*.5; art.rotation=deg_to_rad([-7,4,-4,6][index%4])
 		if shadow: art.modulate=Color(0,0,0,.49)
-		elif not row.stock and not row.mine: art.modulate=Color(.8,.87,.81,.37)
+		elif not row.stock and not row.mine: art.modulate=Color(.81,.84,.9,.42)
 		slot.add_child(art)
 	var count="%d/%d"%[row.stock,row.goal] if row.goal>0 else "×%d"%row.stock
-	var slip=label(slot,count,Vector2(8,10),Vector2(49,27),17,tint,HORIZONTAL_ALIGNMENT_CENTER)
+	var slip=label(slot,count,Vector2(8,10),Vector2(62,27),17,tint,HORIZONTAL_ALIGNMENT_CENTER)
 	slip.add_theme_stylebox_override("normal",coat(Color("111721ed"),3))
-	label(slot,row.title,Vector2(2,104),Vector2(194,32),18,PAPER if primary else ASH,HORIZONTAL_ALIGNMENT_CENTER)
+	tag(slot,row.title,Vector2(19,104),Vector2(160,34),not primary and not row.stock)
 	var info="%s   ·   %s     /     随身 ×%d"%[row.title,row.info,row.mine]
+	if grab: info+="　·　按 E 取回"
 	focus_item(slot,info,action+"    ↵" if primary else "")
 	if grab and put:
-		var pocket=keycap("存 ×%d"%row.mine,at+Vector2(121,10),Vector2(70,33),equip.bind(c,row.item))
-		pocket.accessibility_name="拿出"+row.title
-		focus_item(pocket,info,"拿出整叠    ↵")
+		var pocket=keycap("存入",at+Vector2(108,7),Vector2(84,32),equip.bind(c,row.item))
+		pocket.accessibility_name="拿出"+row.title+"，对准储备箱按 E 存入"
+		focus_item(pocket,"拿出"+row.title+" ×%d，对准箱子按 E 存入"%row.mine,"选中整叠    ↵")
 
 func focus_first():
 	if not is_visible_in_tree(): return
-	slots[0].grab_focus()
-	describe(neutral,prompt)
+	if is_instance_valid(latch_button):
+		latch_button.grab_focus()
+	else:
+		slots[0].grab_focus()
 
 func build(box):
 	var c=box.c; var id=c.game.local_player.peer_id; var view=c.public
@@ -167,28 +178,30 @@ func build(box):
 	c.panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	c.panel.size=extent+Vector2(52,40); c.panel.position=(c.panel.get_parent().size-c.panel.size)*.5
 	custom_minimum_size=extent; c.panel_body.add_child(self)
-	label(self,"避难储备",Vector2(91,24),Vector2(112,40),23,INK,HORIZONTAL_ALIGNMENT_CENTER)
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	label(self,"一楼   /   %d 人"%c.game.players.size(),Vector2(224,24),Vector2(139,40),18,ASH)
-	label(self,"物资   %02d  /  %d"%[used,box.CAPACITY],Vector2(476,24),Vector2(186,40),18,PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
-	keycap("合上   Esc",Vector2(689,24),Vector2(105,42),c.close_panel)
+	label(self,"物资   %02d  /  %d"%[used,box.CAPACITY],Vector2(461,24),Vector2(167,40),18,PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
+	keycap("合上",Vector2(646,22),Vector2(154,44),c.close_panel,"Esc")
 	detail=label(self,"",Vector2(48,extent.y-83),Vector2(566,47),20,PAPER)
 	hint=label(self,"",Vector2(607,extent.y-83),Vector2(190,47),18,OCHRE,HORIZONTAL_ALIGNMENT_RIGHT)
 	var latch=ORIGIN+Vector2(3,tiers-1)*PITCH
 	var gap=box.first_gap(view,id)
 	if planned>0:
 		neutral="选「装箱」后按住 E，松手就停"; prompt="只补缺口"
-		var b=keycap("装箱    ·    %d 项"%planned,latch+Vector2(12,36),Vector2(174,61),box.packing.prepare.bind(box),true)
+		var b=keycap("装箱",latch+Vector2(14,23),Vector2(170,60),box.packing.prepare.bind(box))
 		b.name="FillShortages"
 		b.accessibility_name="按清单存放　%d 项"%planned
-		label(self,"选好后按住 E",latch+Vector2(0,98),Vector2(198,34),18,OCHRE,HORIZONTAL_ALIGNMENT_CENTER)
+		label(self,"补齐 %d 项"%planned,latch+Vector2(0,90),Vector2(198,34),18,OCHRE,HORIZONTAL_ALIGNMENT_CENTER)
+		latch_button=b
 	elif gap.is_empty() and box.w.interaction.primary(TARGET).get("id","")=="cache":
 		neutral="都在了。"; prompt="扣上搭扣"
-		var b=keycap("封箱",latch+Vector2(12,41),Vector2(174,61),confirm.bind(c),true)
+		var b=keycap("封箱",latch+Vector2(14,41),Vector2(170,60),confirm.bind(c))
+		latch_button=b
 		b.accessibility_name="核对储备"
 	else:
 		neutral=gap if not gap.is_empty() else "选一件要拿的东西"; prompt="方向键 / 鼠标"
-		label(self,"01",latch+Vector2(0,13),Vector2(198,72),49,ASH,HORIZONTAL_ALIGNMENT_CENTER)
-		label(self,"卫 生 间",latch+Vector2(0,82),Vector2(198,34),17,ASH,HORIZONTAL_ALIGNMENT_CENTER)
+		tag(self,"01 卫生间",latch+Vector2(11,52),Vector2(176,38))
+	if latch_button: focus_item(latch_button,neutral,prompt)
 	describe(neutral,prompt)
 	for i in rows.size(): item(box,rows[i],i)
 	# Stay on the large pocket targets while paging through the contents.
@@ -198,4 +211,14 @@ func build(box):
 		if i%4<3 and i+1<slots.size(): slots[i].focus_neighbor_right=slots[i].get_path_to(slots[i+1])
 		if i>=4: slots[i].focus_neighbor_top=slots[i].get_path_to(slots[i-4])
 		if i+4<slots.size(): slots[i].focus_neighbor_bottom=slots[i].get_path_to(slots[i+4])
+	if latch_button:
+		# The last well is the latch, not a second row of inventory.
+		var last=slots.size()-1
+		if floori(last/4.)==tiers-1:
+			latch_button.focus_neighbor_left=latch_button.get_path_to(slots[last])
+			slots[last].focus_neighbor_right=slots[last].get_path_to(latch_button)
+		if tiers>1:
+			var above=slots[4*(tiers-1)-1]
+			latch_button.focus_neighbor_top=latch_button.get_path_to(above)
+			above.focus_neighbor_bottom=above.get_path_to(latch_button)
 	focus_first.call_deferred()

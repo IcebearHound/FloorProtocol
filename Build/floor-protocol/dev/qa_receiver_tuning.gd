@@ -125,15 +125,16 @@ static func play(q) -> bool:
 	await q.step(144)
 	if not q.check(radio.deck.shot==3 and not radio.deck.ring_pending and radio.deck.developed>=.99,"the cable leads through the floor after the third line"):return false
 	await q.capture_endpoint("signal-below")
+	if not q.check(band.replay.caption=="重听" and band.watch_button.caption=="加速等待" and band.replay.text.is_empty(),"the two printed keys are visible before choosing a recording"): return false
 	if not q.check(band.replay.get_rect().end.x+9<=band.watch_button.position.x,"the replay and acceleration keys are independent targets"): return false
 	if not await q.opening_click(band.replay,"play the crossed line from the start"): return false
-	if not q.check(band.cursor==0 and band.leak.playing,"the exchange and the current parcel number start the review"): return false
+	if not q.check(band.cursor==0 and band.leak.playing and band.replay.caption=="停止","the exchange and the current parcel number start the review"): return false
 	q.key(KEY_T); q.key(KEY_T,false)
 	if not q.check(band.cursor==-1 and not band.leak.playing,"T stops only this recording"): return false
 	var saved=JSON.parse_string(FileAccess.get_file_as_string(c.model.save_path))
 	if not q.check(Band.parts(saved.five_day)==3 and saved.evidence.has(Band.FACT) and saved.evidence[Band.FACT].text.contains(str(f.codes.parcel).right(4)) and c.State.FiveDay.valid(saved.five_day),"three lines and this parcel number persist in an ordinary valid save"): return false
 	if not await q.opening_click(band.watch_button,"listen through the next time signal"): return false
-	if not q.check(band.watching and radio.sessions[1].watch,"real watch button enters the voluntary time lapse"): return false
+	if not q.check(band.watching and radio.sessions[1].watch and band.watch_button.caption=="停止加速","real watch button enters the voluntary time lapse"): return false
 	await q.step(35)
 	q.key(KEY_ESCAPE); q.key(KEY_ESCAPE,false)
 	if not q.check(not radio.sessions.has(1) and not c.panel.visible,"Esc cancels host watch before another physics step"): return false

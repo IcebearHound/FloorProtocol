@@ -322,7 +322,7 @@ func hint() -> String:
 	var pickup=str(c.get_meta("physical_pickup",""))
 	if not pickup.is_empty():
 		var key=pickup.get_slice(":",1)
-		return "[ E ] 取回"+str(GOODS.get(key,gear_names(c.public).get(key,key)))+"    [ 左键 ] 改选    [ Esc ] 取消"
+		return "[ E ] 取回"+str(GOODS.get(key,gear_names(c.public).get(key,key)))
 	var p=c.game.local_player; var hand=p.inventory.equipped
 	var gear="well_tools" if hand=="well_toolbox" else hand
 	var equipped=int(Physical.owned(c.public,p.peer_id).get(hand,0))
@@ -330,18 +330,18 @@ func hint() -> String:
 	if equipped>0:
 		if hand in GOODS:
 			var fit=mini(equipped,CAPACITY-amount(c.public))
-			if fit<=0: return "[ E ] 存入"+GOODS[hand]+"    "+options
-			return "[ E ] 存入"+GOODS[hand]+" × %d    "%fit+options
-		if hand=="radio": return ("[ E ] 放回收音机" if c.public.five_day.world.reserve.radio_cell else "[ E ] 放置收音机并装电池")+"    "+options
-		if gear=="portable_power" and reconnects(c.public.five_day): return "[ E ] 放回便携电源，接回监控    "+options
-		if gear in gear_names(c.public): return "[ E ] 存入"+gear_names(c.public)[gear]+"    "+options
+			if fit<=0: return options
+			return "[ E ] 存入"+GOODS[hand]+" × %d"%fit
+		if hand=="radio": return "[ E ] 放回收音机" if c.public.five_day.world.reserve.radio_cell else "[ E ] 放置收音机并装电池"
+		if gear=="portable_power" and reconnects(c.public.five_day): return "[ E ] 接回便携电源"
+		if gear in gear_names(c.public): return "[ E ] 存入"+gear_names(c.public)[gear]
 	var task=w.interaction.primary("five_lower_stock")
 	if task.get("id","")=="cache":
 		var ready=packing.available(self).size()
 		if ready>0: return "[ 按住 E ] 补入 %d 项    [ 左键 ] 开箱"%ready
 		var gap=first_gap(c.public,p.peer_id)
 		if not gap.is_empty(): return options
-		return "[ E ] 封箱    "+options
+		return "[ E ] 封箱"
 	return options
 
 func panel():

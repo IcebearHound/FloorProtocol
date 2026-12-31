@@ -68,9 +68,12 @@ func run():
 		c.public.total_time+=4.8
 		r.deck.refresh(c.public)
 		await snap(kind)
+		var keys=r.deck.row.get_children().filter(func(b): return b.visible)
+		check(keys.all(func(b): return b.text.is_empty() and not b.accessibility_name.is_empty() and b.size.x>=b.custom_minimum_size.x and b.get_rect().end.x+r.deck.row.position.x<1210),"enamel legends and real shortcuts clear the exit: "+kind)
 		check(not scroll.get_v_scroll_bar().visible and r.deck.size==Vector2(1440,900),"full viewport at "+kind)
 		if kind!="radio":
 			check(tap(KEY_C) and r.deck.script_text.visible and not r.deck.subtitle.visible,"key reveals text only on request")
+			check(r.deck.shortcuts[KEY_C].caption=="收起原文","transcript toggle switches its printed face")
 			await snap(kind+"-text")
 			check(r.deck.script_text.get_rect().end.y<750,"transcript clears the command row: "+kind)
 			check(tap(KEY_C) and (r.deck.comparison.visible if kind=="archive" else r.deck.subtitle.visible),"key returns to the active receiver: "+kind)

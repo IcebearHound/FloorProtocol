@@ -536,7 +536,10 @@ func hint(key: String) -> String:
 		return "[ E ] 接夏禾的电话"
 	var hint_text=_interaction_hint(key)
 	if key=="pipe" and c.public.five_day.event=="D5-05" and refuge_radio.ringing(c.public):
-		hint_text+="  [ R ] 接夏禾"
+		# The live call strip already carries R; the receiver has its own F
+		# jack. Never add a third chip beside tuning and accelerated waiting.
+		if not refuge_radio.Band.can_wait(c.public.five_day) and Time.get_ticks_msec()>=refuge_radio.ring_until:
+			hint_text+="  [ R ] 接夏禾"
 	if c.public.five_day.event=="D4-04":
 		var job=interaction.primary(key)
 		if job.get("id","") in ["patch_back","patch_side"] and c.game.local_player.inventory.equipped!="parts":

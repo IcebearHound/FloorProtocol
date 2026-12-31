@@ -1,6 +1,7 @@
 extends Control
 ## The public station stays locked throughout. This is leakage from the
 ## house switchboard, not an alternative way of earning a broadcast receipt.
+const KeyHint=preload("res://scripts/campaign/refuge_key.gd")
 const Registry=preload("res://scripts/registry_skin.gd")
 const Sound=preload("res://scripts/campaign/night_recordings.gd")
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
@@ -85,10 +86,10 @@ var clock=0.0
 var lock_time=0.0
 var strength=0.0
 var last_touched=-10.0
-var watch_button: Button
+var watch_button: KeyHint
 var hiss: AudioStreamPlayer
 var leak: AudioStreamPlayer
-var replay: Button
+var replay: KeyHint
 var cursor=-1
 
 func build(owner,parent: Control):
@@ -97,26 +98,15 @@ func build(owner,parent: Control):
 	name="SwitchboardLeak"; custom_minimum_size.y=257
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	parent.add_child(self)
-	watch_button=Button.new(); watch_button.name="WaitForSignal"
-	watch_button.custom_minimum_size=Vector2(206,39)
-	watch_button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	watch_button.add_theme_font_size_override("font_size",18)
-	for state in ["normal","hover","pressed","focus"]:
-		var border=StyleBoxFlat.new(); border.bg_color=GOLD if state=="normal" else Registry.INK
-		watch_button.add_theme_stylebox_override(state,border)
-	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
-		watch_button.add_theme_color_override(state,Color("141719"))
-	replay=watch_button.duplicate()
-	replay.name="CheckTape"; replay.text="重听   T"
-	replay.custom_minimum_size=Vector2(116,39); replay.size=Vector2(116,39)
+	watch_button=KeyHint.new(); watch_button.name="WaitForSignal"
+	watch_button.fitted=Vector2(206,43)
+	watch_button.configure("Enter","加速等待",toggle_watch,GOLD)
+	add_child(watch_button); watch_button.reset_size(); watch_button.hide()
+	replay=KeyHint.new(); replay.name="CheckTape"
+	replay.fitted=Vector2(124,43)
+	replay.configure("T","重听",repeat_line,MINT)
 	replay.position=Vector2(267,194)
-	var normal=StyleBoxFlat.new(); normal.bg_color=Color("203637")
-	replay.add_theme_stylebox_override("normal",normal)
-	replay.add_theme_color_override("font_color",MINT)
-	replay.pressed.connect(repeat_line)
 	add_child(replay); replay.reset_size()
-	watch_button.pressed.connect(toggle_watch)
-	add_child(watch_button); watch_button.hide()
 	hiss=AudioStreamPlayer.new(); hiss.bus="SFX"; add_child(hiss)
 	leak=AudioStreamPlayer.new(); leak.bus="Voice"; add_child(leak)
 	leak.finished.connect(next_line)
@@ -134,13 +124,13 @@ func repeat_line():
 	else:
 		cursor=0
 		play_line(cursor)
-	replay.text="重听   T" if cursor==-1 else "停止   T"
+	replay.rename_verb("重听" if cursor==-1 else "停止")
 
 func next_line():
 	if cursor<0: return
 	cursor+=1
 	if cursor==COUNT:
-		cursor=-1; replay.text="重听   T"
+		cursor=-1; replay.rename_verb("重听")
 	elif is_visible_in_tree():
 		play_line(cursor)
 
@@ -257,11 +247,10 @@ func update_view():
 		elif leak.playing: leak.stop()
 	if watch_button.visible:
 		watch_button.position=Vector2(size.x-236,194)
-		var title="停止加速" if watching else "加速等待"
-		if c.game.players.size()>1 and not watching:
-			title="一起等待  %d/%d"%[receiver.votes(),c.game.players.size()]
-		watch_button.text=title+"    ↵"
-		watch_button.accessibility_name=title
+		var members=c.game.players.size()
+		var title="停止加速" if watching else "一起等待" if members>1 else "加速等待"
+		watch_button.rename_verb(title)
+		watch_button.accessibility_name=title+("  %d/%d"%[receiver.votes(),members] if members>1 else "")
 
 func line(text: String,x: float,y: float,px: int,tint: Color,face: Font=Registry.BODY):
 	draw_string(face,Vector2(x,y),text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,tint)
@@ -272,6 +261,8 @@ func _draw():
 	var right=size.x-24; var span=right-24; var goal=peak(f,seen) if not complete else dial
 	draw_texture_rect(GLASS,Rect2(Vector2.ZERO,size),false)
 	line("杂音里的电话   /   07 回线",33,41,18,GOLD)
+	if watch_button.visible and receiver.c.game.players.size()>1:
+		line("等待  %d / %d 人"%[receiver.votes(),receiver.c.game.players.size()],310,41,17,GOLD)
 	for i in COUNT:
 		var at=Vector2(right-117+i*19,34)
 		if i<seen: draw_circle(at,8,Color(MINT,.2),true,-1,true)
@@ -290,10 +281,10 @@ func _draw():
 		var x=24+span*i/100
 		var major=i%10==0
 		if major:
-			draw_line(Vector2(x,53),Vector2(x,113),Color("374c46"))
+			draw_line(Vector2(x,53),Vector2(x,113),Color("35465a"))
 			line(str(i),x-5 if i<100 else x-14,144,15,Registry.MUTED,Registry.INDEX)
-		draw_line(Vector2(x,116),Vector2(x,128 if major else 121),Color("798981"))
-	draw_polyline(points,MINT if active else Color("80aba1"),1.6,true)
+		draw_line(Vector2(x,116),Vector2(x,128 if major else 121),Color("8195ae"))
+	draw_polyline(points,MINT if active else Color("83a6c5"),1.6,true)
 	var needle=24+span*dial/100
 	if not watching and not complete:
 		draw_rect(Rect2(needle-6,52,12,78),Color(GOLD,.09+.12*strength))
@@ -309,9 +300,9 @@ func _draw():
 		hint="报时加快中，离开即停止。"
 		if not complete: hint="加速等待可能会错过杂音里的说话声。"
 		if receiver.votes()<receiver.c.game.players.size():
-			hint="等同伴也在收音机前选择「加速等待」。"
+			hint="等同伴在收音机前选「一起等待」。"
 	elif complete:
-		if receiver.ringing(receiver.c.public): hint="夏禾：“五号带在转。接得上吗？”"
+		if receiver.ringing(receiver.c.public): hint="夏禾在等你接线。"
 		elif receiver.Tape.rescued(f): hint="下层接通。她在制动杆旁。"
 		else: hint="先听完待命记录，再接电话。"
 	elif active: hint="接通中，别动旋钮……"
