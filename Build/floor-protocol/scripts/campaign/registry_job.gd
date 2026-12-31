@@ -103,10 +103,20 @@ static func final_line(view: Dictionary) -> String:
 	if proven(view): return "我还没敲门，里头就有人说了声“请进”。用的是我的嗓子。"
 	return "我数过了。少了这一箱，本该一箱都不剩。"
 
+static func _piloting(view: Dictionary,peer: int) -> bool:
+	var ledger=view.get("physical_items",{})
+	var token=ledger.get("members",{}).get(str(peer),"")
+	var craft=ledger.get("airlift",{}).get(token,{})
+	return not token.is_empty() and craft.get("load")==FILE and craft.get("phase")=="manual"
+
 static func direction(view: Dictionary,peer: int) -> String:
 	if int(state(view).get("step",0))==0: return "进门往左看，红灯底下的绿箱子。上头还系着红绳。"
 	if int(Shift.owned(view,peer).get(FILE,0))>0: return "廊下的木桌，放那儿就行。"
-	if Shift.Freight.aboard(view.get("physical_items",{}),FILE): return "档案箱在无人机上。飞到廊下木桌上方，按 F 交接。"
+	if _piloting(view,peer): return "档案箱在无人机上。飞到廊下木桌上方，按 F 交接。"
+	for craft in view.get("physical_items",{}).get("airlift",{}).values():
+		if craft.get("load")!=FILE: continue
+		if craft.get("phase") in ["return","emergency"]: return "档案箱还在无人机上。等它停稳，靠近机身按 E 取回。"
+		return Shift.custody_hint(view,peer,FILE,"档案箱")
 	for item in view.get("physical_items",{}).get("ground",{}).values():
 		if item.item==FILE: return "箱子掉了。捡起来，放到廊下那张木桌上。"
 	return "箱子在同伴手里。让他放在门外那张木桌上。"
@@ -120,7 +130,7 @@ static func follow(view: Dictionary,peer: int) -> String:
 	var job=state(view)
 	if job.is_empty() or not open(view): return ""
 	if job.step==0: return ROOM
-	if job.step==1: return DESK if int(Shift.owned(view,peer).get(FILE,0))==1 or not Shift.loose(view,peer,FILE).is_empty() or Shift.Freight.aboard(view.get("physical_items",{}),FILE) else ""
+	if job.step==1: return DESK if int(Shift.owned(view,peer).get(FILE,0))==1 or not Shift.loose(view,peer,FILE).is_empty() or _piloting(view,peer) else ""
 	if not job.paid: return KEEP
 	return "" if proven(view) else ROOM
 
@@ -161,6 +171,7 @@ static func add_note(c,entries: Array,peer: int):
 		line="箱子轻得出奇。绳结还硌手，标签上写的却是我家的门牌。"
 		last="核对了箱号，封口还在"
 		if down: clue="找回落在地上的 07 号箱"
+		elif route.is_empty(): clue="07 号箱在无人机上" if Shift.Freight.aboard(c.public.get("physical_items",{}),FILE) else "同伴正携带 07 号箱"
 	elif job.step==2:
 		line="放下箱子时，屋里也咚地响了一下。两张桌子隔着一堵墙。"
 		last="已放上廊下的交接桌"

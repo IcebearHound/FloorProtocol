@@ -127,6 +127,26 @@ func walk():
 	var copy=State.new()
 	ok(copy.load_game(path) and not copy.loaded_backup and Archive.proven(copy.data) and Archive.state(copy.data).paid,"proof and fee survive")
 
+func flight_handoff():
+	var s=begin()
+	roster(s)
+	visit(s,7)
+	var ledger=s.data.physical_items
+	var craft={"phase":"manual","load":""}
+	ledger.airlift={g:craft}
+	var pilot=agent(7,Archive.ROOM)
+	pilot.airlift=true
+	s.act("civic_work",Archive.ROOM,pilot)
+	ok(craft.load==Archive.FILE and Archive.follow(s.data,7)==Archive.DESK and "按 F" in Archive.goal(s.data,7),"only the manual pilot can fly the case to the desk")
+	ledger.members={"1":h,"17":g}
+	ok(Archive.follow(s.data,7).is_empty() and Archive.follow(s.data,17)==Archive.DESK,"the flight follows the pilot after reconnect")
+	ok(Archive.follow(s.data,1).is_empty() and "按 E" in Archive.direction(s.data,1),"a teammate can take the case but cannot fly it")
+	for phase in ["return","emergency","grounded","docked"]:
+		craft.phase=phase
+		var prompt=Archive.goal(s.data,17)
+		ok(Archive.follow(s.data,17).is_empty() and "按 F" not in prompt and ("停稳" if phase in ["return","emergency"] else "收机") in prompt,"no manual delivery while "+phase)
+		ok("按 E" in Archive.goal(s.data,1) and "收机" not in Archive.goal(s.data,1),"teammate retrieves the load, not the drone: "+phase)
+
 func conversion():
 	for mode in ["held","dropped","parcel"]:
 		var s=begin()
@@ -145,6 +165,7 @@ func conversion():
 
 func _init():
 	walk()
+	flight_handoff()
 	conversion()
 	for suffix in ["",".tmp",".bak"]:
 		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
