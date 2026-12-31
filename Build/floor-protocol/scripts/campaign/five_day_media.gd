@@ -10,6 +10,8 @@ var speech: AudioStreamPlayer3D
 var receiver: AudioStreamPlayer
 var queued=[]
 var seen={}
+var cues={}
+var held_at=-1.
 var previous_event=""
 var section=""
 var drip: AudioStreamPlayer3D
@@ -59,7 +61,29 @@ static func legacy_section(script: Dictionary,kind: String,codes: Dictionary) ->
 
 func one_shot(key: String,file: String,at: Vector3,volume=-18.0):
 	if seen.has(key): return
-	seen[key]=true; var p=player(file,volume,20); p.global_position=at; p.finished.connect(p.queue_free); p.play()
+	seen[key]=true
+	if w.tv.suspended: return
+	var p=player(file,volume,20); p.global_position=at
+	cues[p]=str(c.public.five_day.event)
+	p.finished.connect(retire_cue.bind(p)); p.play()
+
+func retire_cue(p: AudioStreamPlayer3D):
+	cues.erase(p)
+	p.stop(); p.queue_free()
+
+func clear_cues(keep_event: String=""):
+	# The breach scene may already have emitted a cue for this frame's
+	# new event before the rest of the room is presented.
+	for p in cues.keys():
+		if not keep_event.is_empty() and cues[p]==keep_event: continue
+		if is_instance_valid(p): p.stop(); p.queue_free()
+		cues.erase(p)
+
+func hold_playback():
+	if not is_instance_valid(speech) or held_at>=0.: return
+	held_at=float(c.public.get("five_day",{}).get("elapsed",0.))
+	for p in [speech,receiver,drip,motor]+cues.keys():
+		if is_instance_valid(p): p.stream_paused=true
 
 func voice_active() -> bool:
 	for source in [speech,receiver]:
@@ -102,14 +126,25 @@ func broadcast_sound(state: Dictionary,codes: Dictionary,p):
 func visuals():
 	if not is_instance_valid(speech): return
 	var f=c.public.get("five_day",{}); var event=str(f.get("event","")); var now=float(c.public.get("total_time",0))
-	if event!=previous_event:
-		if not (section=="correction" and event in ["D5-05","D5-06","D5-07"]): speech.stop(); queued=[]; section=""
+	if c.paused or c.failure or w.tv.suspended or c.modal_key=="five_broadcast_master":
+		hold_playback()
+		return
+	# A solo pause keeps the exact syllable. A host can advance while a
+	# guest is away or watching a replay: drop the old tail before unmuting
+	# and let the current programme seek using the public clock below.
+	var skipped=held_at>=0. and absf(float(f.get("elapsed",0.))-held_at)>.6
+	var entering=event!=previous_event
+	if entering or skipped:
+		clear_cues("" if skipped else event)
+		if skipped: seen.erase(section)
+		if skipped or not (section=="correction" and event in ["D5-05","D5-06","D5-07"]):
+			speech.stop(); queued=[]; section=""
 		receiver.stop()
 		previous_event=event
-	var muted=c.paused or c.failure or c.modal_key=="five_broadcast_master" or (event=="D5-01" and w.tv.suspended)
-	speech.stream_paused=muted; receiver.stream_paused=muted
-	drip.stream_paused=c.paused or c.failure; motor.stream_paused=drip.stream_paused
-	if muted: return
+	if held_at>=0.:
+		held_at=-1.
+		for source in [speech,receiver,drip,motor]+cues.keys():
+			if is_instance_valid(source): source.stream_paused=false
 	var world=f.get("world",{}); var broadcast=world.get("broadcast",{}); var p=c.game.local_player
 	if event=="D5-01" and not broadcast.is_empty():
 		broadcast_sound(broadcast,f.codes,p)
@@ -130,11 +165,17 @@ func visuals():
 			if section=="dawn": speech.stop(); queued=[]; section=""
 		elif not seen.has("dawn"):
 			seen.dawn=true
-			play_section("dawn",w.station_target("pipe").global_position,f.codes)
+			play_section("dawn",w.station_target("pipe").global_position,f.codes,maxf(0.,float(f.event_seconds)))
 	var repair=world.get("well_repair",{})
 	if event=="D5-03":
-		if repair.get("call_sent",false): one_shot("well-call","well-call.wav",c.ORIGIN+w.underground.well.CENTER)
-		if repair.get("cough_sent",false): one_shot("well-cough","well-cough.wav",c.ORIGIN+w.underground.repair.BENCH+Vector3(-1,1,0),-25)
+		# These flags persist in a checkpoint. Only a witnessed rising
+		# edge is a new sound; cancelling the crank rearms its cough.
+		if not repair.get("call_sent",false): seen.erase("well-call")
+		elif entering or skipped: seen["well-call"]=true
+		else: one_shot("well-call","well-call.wav",c.ORIGIN+w.underground.well.CENTER)
+		if not repair.get("cough_sent",false): seen.erase("well-cough")
+		elif entering or skipped: seen["well-cough"]=true
+		else: one_shot("well-cough","well-cough.wav",c.ORIGIN+w.underground.repair.BENCH+Vector3(-1,1,0),-25)
 	var evacuation=event in ["E-01","E-02"] and p.position.y-c.ORIGIN.y< -8
 	var night=event=="D5-07" and f.world.get("medical_care",{}).get("rotation",{}).get("active",false)
 	drip.global_position=c.ORIGIN+(w.medical_care.surface if night else w.evacuation.bridge+Vector3(0,1,0))
@@ -154,6 +195,7 @@ func visuals():
 		if not motor.playing: motor.play()
 	else: motor.stop()
 func restore():
+	clear_cues(); held_at=-1.
 	for p in [speech,receiver,drip,motor]:
 		if is_instance_valid(p): p.stop()
 	speech=null; receiver=null; drip=null; motor=null; queued=[]; seen={}; previous_event=""; section=""

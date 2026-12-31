@@ -3,6 +3,7 @@ extends SceneTree
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
 const Approved=preload("res://scripts/campaign/five_day_broadcast_media.gd")
 class Context extends RefCounted:
+	const ORIGIN=Vector3.ZERO
 	var model
 	var game={"authority":false}
 	var home_lighting={"memory":null}
@@ -10,6 +11,17 @@ class Context extends RefCounted:
 	var modal_key=""
 	var paused=false
 	var failure=false
+class ReceiverRoom extends RefCounted:
+	var c
+	var tv
+	var root=Node3D.new()
+	var media=preload("res://scripts/campaign/five_day_media.gd").new()
+	var evacuation={"bridge":Vector3.ZERO}
+	var underground={"well":{"CENTER":Vector3.ZERO},"repair":{"BENCH":Vector3.ZERO}}
+	var refuge_radio:
+		get: return self
+	func powered(_view): return true
+	func station_target(_key): return root
 class NoCamera extends "res://scripts/campaign/five_day_tv_camera.gd":
 	func visuals(): pass
 var failures=[]
@@ -20,6 +32,40 @@ func check(ok: bool,title: String):
 	if not ok: failures.append(title)
 func frames(count=4):
 	for i in count: await process_frame
+func check_receiver(context,tv):
+	var room=ReceiverRoom.new(); room.c=context; room.tv=tv; tv.w=room
+	root.add_child(room.root); context.game.local_player=room.root
+	var f=context.public.five_day
+	f.world.broadcast.finished=true
+	f.event="D5-03"; f.world.well_repair={"call_sent":true,"cough_sent":true}
+	var output=room.media; output.setup(room); output.visuals()
+	check(output.cues.is_empty(),"a restored shaft does not repeat a completed call and cough")
+	f.world.well_repair.cough_sent=false; output.visuals()
+	f.world.well_repair.cough_sent=true; output.visuals(); output.visuals()
+	check(output.cues.size()==1,"a new crank attempt sounds once, not on every snapshot")
+	f.event="E-01"; f.event_seconds=11.; f.elapsed=91.
+	output.visuals(); await frames()
+	var speech=output.speech
+	check(output.cues.is_empty() and speech.playing and absf(speech.get_playback_position()-11.)<.6,"a late arrival seeks the current dawn sentence without the previous scene's cues")
+	var playback=speech.get_stream_playback()
+	tv.hold_playback(); tv.hold_playback()
+	var mark=speech.get_playback_position()
+	await create_timer(.35).timeout
+	check(speech.stream_paused and not output.voice_active() and absf(speech.get_playback_position()-mark)<.08,"no visual tick is needed to silence a paused room")
+	tv.visuals(); output.visuals(); await frames()
+	check(output.voice_active() and speech.get_stream_playback()==playback,"a stationary clock resumes the same clip")
+	tv.suspend()
+	f.elapsed+=8.; f.event_seconds+=8.
+	tv.visuals(); output.visuals()
+	check(not output.voice_active(),"a background guest stays silent while host time moves")
+	tv.resume(); tv.visuals(); output.visuals(); await frames()
+	check(output.voice_active() and absf(speech.get_playback_position()-19.)<.6,"returning joins the host instead of replaying the missed passage")
+	context.modal_key="five_broadcast_master"; output.visuals()
+	f.elapsed+=40.; f.event_seconds+=40.
+	context.modal_key=""; output.visuals()
+	check(not output.voice_active() and not speech.playing,"the end of a private screening cannot resurrect an expired bulletin")
+	output.restore(); room.root.queue_free(); await frames()
+
 func run():
 	var folder=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if folder.is_empty(): folder="res://qa"
@@ -88,6 +134,7 @@ func run():
 	context.public.power=20; aired.finished=false; aired.elapsed=tv.LEAD+54
 	tv.visuals(); await frames(7)
 	check(screen.get_shader_parameter("programme")==tv.viewport.get_texture() and tv.ready_video.is_playing() and absf(tv.ready_video.stream_position-54/Approved.MAIN_RATE)<.6,"restoring a live checkpoint replaces the card and seeks the shared clock")
+	await check_receiver(context,tv)
 	tv.ready_video.stop(); tv.viewport.queue_free(); await frames()
 	var speaker=AudioStreamPlayer3D.new(); speaker.bus="SFX"; root.add_child(speaker)
 	var media=preload("res://scripts/campaign/five_day_media.gd").new(); media.speech=speaker

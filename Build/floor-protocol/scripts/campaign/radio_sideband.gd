@@ -145,11 +145,13 @@ func next_line():
 		play_line(cursor)
 
 func silence():
-	if is_visible_in_tree(): return
+	if is_visible_in_tree():
+		if not receiver.playback_held(): return
+		if cursor!=-1: repeat_line()
 	if is_instance_valid(hiss): hiss.stop()
 	if is_instance_valid(leak): leak.stop()
 	cursor=-1
-	dragging=false; watching=false; lock_time=0
+	dragging=false; watching=false; lock_time=0; last_touched=-10.
 
 func toggle_watch():
 	if not can_wait(receiver.c.public.five_day) or not is_visible_in_tree(): return
@@ -214,6 +216,9 @@ static func static_loop() -> AudioStreamWAV:
 
 func _process(delta: float):
 	if not is_visible_in_tree(): return
+	if receiver.playback_held():
+		silence()
+		return
 	clock+=delta
 	if seen<COUNT:
 		if last_touched>=0 and absi(dial-peak(receiver.c.public.five_day,seen))<=TOLERANCE: lock_time=minf(LOCK,lock_time+delta)

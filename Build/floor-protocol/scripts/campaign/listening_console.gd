@@ -381,13 +381,15 @@ func recall(dt: float):
 
 func _process(dt: float):
 	if not is_visible_in_tree(): return
+	var held=radio.playback_held()
+	if is_instance_valid(film): film.paused=held
+	if is_instance_valid(replay_audio): replay_audio.stream_paused=held
+	if held: return
 	if page=="dawn": refresh(radio.c.public)
 	age+=dt
 	if memory and is_instance_valid(radio.band): recall(dt)
 	var cursor=Caps.pointer_at(self)/size*2.-Vector2.ONE
 	prop.inspect(age,cursor.limit_length(),level())
-	if is_instance_valid(film): film.paused=radio.c.paused or radio.c.failure or radio.w.tv.suspended
-	if is_instance_valid(replay_audio): replay_audio.stream_paused=radio.c.paused or radio.c.failure
 
 func level() -> float:
 	if is_instance_valid(comparison) and comparison.visible: return comparison.level()

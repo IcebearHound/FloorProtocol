@@ -109,7 +109,7 @@ func level() -> float:
 
 func _process(_dt: float):
 	if selected<0: return
-	player.stream_paused=deck.radio.c.paused or deck.radio.c.failure
+	player.stream_paused=deck.radio.playback_held()
 	if player.stream_paused: return
 	var t=player.get_playback_position()
 	if t>=float(cue[1]): stop(); return

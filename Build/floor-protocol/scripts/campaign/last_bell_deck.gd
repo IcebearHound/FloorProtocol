@@ -181,7 +181,10 @@ func _gui_input(event: InputEvent):
 			listen(hovering-5); plug()
 
 func _process(delta: float):
-	if not is_visible_in_tree() or radio==null or radio.c.paused: return
+	if not is_visible_in_tree() or radio==null: return
+	var held=radio.playback_held()
+	player.stream_paused=held
+	if held: return
 	age+=delta
 	if not quiet: turn+=delta*(3.4 if player.playing else .71)
 	pending=maxf(0.,pending-delta)

@@ -3107,6 +3107,7 @@ func direct_goal() -> String:
 	return ""
 
 func silence_street():
+	_five_day.tv.hold_playback()
 	_five_day.alley.silence()
 	if is_instance_valid(_five_day.camp.patrol): _five_day.camp.patrol.silence()
 

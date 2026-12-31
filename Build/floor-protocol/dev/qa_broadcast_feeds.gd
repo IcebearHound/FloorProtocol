@@ -44,6 +44,19 @@ func phone_feeds() -> bool:
 	await keypress(KEY_ESCAPE)
 	await step(5)
 	if not check(tv.w.media.speech.playing and not tv.w.media.receiver.playing,"leaving the viewer restores room sound"): return false
+	# Use the chapter's actual pause path: no TV or media visuals are
+	# dispatched while the menu is up, even though audio can still run.
+	await keypress(KEY_ESCAPE)
+	await step(3)
+	var speech=tv.w.media.speech
+	var held_audio=speech.get_playback_position()
+	var held_video=tv.ready_video.stream_position
+	await create_timer(.35).timeout
+	if not check(c.paused and c.modal_key=="pause" and speech.stream_paused and tv.ready_video.paused and not tv.w.media.voice_active(),"Esc silences the TV and releases the voice duck"): return false
+	if not check(absf(speech.get_playback_position()-held_audio)<.08 and absf(tv.ready_video.stream_position-held_video)<.01,"pause holds both clocks without a presentation tick"): return false
+	await keypress(KEY_ESCAPE)
+	await step(5)
+	if not check(not c.paused and not tv.ready_video.paused and tv.w.media.voice_active() and not tv.w.media.receiver.playing,"resume restores only the local set"): return false
 	await keypress(KEY_TAB)
 	await step(5)
 	if not await ready_phone() or not await phone_back_home(): return false

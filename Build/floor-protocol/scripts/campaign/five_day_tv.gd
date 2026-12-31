@@ -22,6 +22,7 @@ var viewport: SubViewport
 var film: Control
 var ready_video: VideoStreamPlayer
 var suspended=false
+var focus_lost=false
 var window: Window
 var replay_kind="main"
 var bindings=[]
@@ -61,7 +62,8 @@ func setup(world):
 	window=w.root.get_window()
 	window.focus_exited.connect(suspend)
 	window.focus_entered.connect(resume)
-	suspended=not c.game.pointer.owns_focus()
+	focus_lost=not c.game.pointer.owns_focus()
+	suspended=focus_lost
 	silver.fitted=0
 	consenting_party.clear()
 	if c.game.authority: c.model.tv_lamps=[]
@@ -129,29 +131,32 @@ func nearest_set(eye: Vector3) -> Vector3:
 # keep running. Freeze them in the window callback, before another frame
 # can pass. In co-op only this receiver pauses; the host stays on air.
 func suspend():
+	focus_lost=true
+	hold_playback()
+
+# The director skips visuals entirely during pause, failure and loading.
+# Suspend only once: a second transport.suspend() would lose the user's
+# distinction between a running replay and one deliberately left paused.
+func hold_playback():
 	if suspended: return
 	suspended=true
 	if is_instance_valid(ready_video): ready_video.paused=true
 	if is_instance_valid(tuner): tuner.suspend()
 	if is_instance_valid(transport): transport.suspend()
-	if not w or not c.public.get("five_day",{}).get("world",{}).has("broadcast"): return
-	if c.public.five_day.event!="D5-01": return
-	for player in [w.media.receiver,w.media.speech]:
-		if is_instance_valid(player): player.stream_paused=true
+	if w: w.media.hold_playback()
 
 func resume():
-	if not suspended: return
-	suspended=false
+	if not focus_lost: return
+	focus_lost=false
 	if cinema.active and not c.game.practice: cinema.rejoin=true
-	# The live players resume against the current snapshot in visuals().
-	if is_instance_valid(tuner): tuner.resume()
-	if is_instance_valid(transport): transport.resume()
+	# Wait for a real presentation tick. Alt-Tab back to a pause menu
+	# must not resume the programme behind it.
 
 func restore():
 	if is_instance_valid(window):
 		window.focus_exited.disconnect(suspend)
 		window.focus_entered.disconnect(resume)
-	window=null; suspended=false
+	window=null; suspended=false; focus_lost=false
 	if c: cinema.finish()
 	if is_instance_valid(ready_video): ready_video.stop()
 	for binding in bindings:
@@ -542,6 +547,13 @@ func set_signal(powered: bool,finished: bool):
 		binding.material.set_shader_parameter("programme",source)
 
 func visuals():
+	if focus_lost or c.paused or c.failure:
+		hold_playback()
+		return
+	if suspended:
+		suspended=false
+		if is_instance_valid(tuner): tuner.resume()
+		if is_instance_valid(transport): transport.resume()
 	cinema.visuals()
 	var s=c.public.five_day.world.get("broadcast",{})
 	set_signal(not s.is_empty() and float(c.public.power)>0,s.get("finished",false))
@@ -553,7 +565,7 @@ func visuals():
 		if film.visible: film.present(maxf(0,elapsed),c.public.five_day.codes)
 		if is_instance_valid(ready_video):
 			var position=elapsed/Media.MAIN_RATE
-			var hold=suspended or c.paused or c.failure or elapsed>=duration()
+			var hold=elapsed>=duration()
 			if not hold:
 				if not ready_video.is_playing():
 					# A final video frame may finish just before the host's sign-off.

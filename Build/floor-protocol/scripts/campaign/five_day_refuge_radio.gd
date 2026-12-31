@@ -30,6 +30,9 @@ var correction_on_air=false
 var rang={}
 var ring_until=0
 
+func playback_held() -> bool:
+	return c.paused or c.failure or (w!=null and w.tv.suspended)
+
 func ringing(view: Dictionary) -> bool:
 	return Tape.at_receiver(view) and powered(view) and not Tape.rescued(view.five_day)
 
@@ -377,6 +380,17 @@ func visuals():
 				return
 	if not active: return
 	if c.modal_key=="five_refuge_radio" and c.panel.visible and not c.paused and not c.failure:
+		# The host still ticks while a guest is away. Stop credit for this
+		# private replay, not the nearby live signal. Pulse cannot recreate
+		# a closed session: revalidate the same page once on return.
+		if playback_held():
+			if pulse>=0.:
+				pulse=-1.
+				c.request("five_refuge_radio","stop","")
+			return
+		if pulse<0.:
+			pulse=0.
+			c.request("five_refuge_radio","read",page)
 		# Follow the live programme at the first syllable, even if nobody
 		# touches Q. A deliberate trip back to the older record stays put.
 		if page=="radio" and is_instance_valid(deck) and not deck.latest and f.correction_published and powered(c.public):
