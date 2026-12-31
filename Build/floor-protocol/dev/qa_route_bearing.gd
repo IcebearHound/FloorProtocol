@@ -33,6 +33,8 @@ func run():
 	var blocked_above: Array[Rect2]=[Rect2(0,12,140,48)]
 	check(Lanes.nearest(Rect2(20,21,42,33),blocked_above,172.)==63.,"a top-edge overlap moves down, never to infinity")
 	check(Lanes.nearest(Rect2(20,21,42,33),blocked_above,72.)==21.,"no available row preserves a finite anchor")
+	var blocked_below: Array[Rect2]=[Rect2(0,240,300,60)]
+	check(Lanes.nearest(Rect2(56,250,160,32),blocked_below,300.)==205.,"only the upper row fits above the footer")
 	var view=SubViewport.new()
 	view.size=Vector2i(1280,800)
 	view.render_target_update_mode=SubViewport.UPDATE_DISABLED
@@ -196,7 +198,16 @@ func run():
 	fixed.marker_labels.clear()
 	fixed.marker(point,"家门",Markers.AMBER,camera)
 	var shifted=fixed.marker_labels[0]
+	check(shifted.badge.is_finite() and shifted.origin.is_finite() and shifted.bounds.position.y>fixed.reserved.end.y,"door badge moves down when the dial leaves no space above")
 	check(not shifted.bounds.intersects(fixed.reserved) and shifted.anchor.distance_to(Vector2(67,159))<.01,"moving the caption around the panel never moves the physical tip")
+	hud.size.y=259
+	fixed.reserve_panel(hud)
+	fixed.marker_labels.clear()
+	fixed.marker(point,"家门",Markers.AMBER,camera)
+	var long_link=fixed.marker_labels[0]
+	check(long_link.badge.is_finite() and long_link.badge.distance_to(long_link.anchor)>29. and long_link.anchor.distance_to(Vector2(67,159))<.01,"expanded receipt keeps a finite leader line to the same door")
+	fixed.marker(Vector3.INF,"",Markers.AMBER,camera)
+	check(fixed.marker_labels.size()==1,"an unavailable destination cannot create a second label")
 	stacked(fixed)
 	fixed.free()
 	dial.free(); marks.free(); view.free()

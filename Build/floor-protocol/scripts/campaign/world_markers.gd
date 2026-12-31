@@ -411,10 +411,12 @@ func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset
 	var font=chapter.game.hud.theme.default_font
 	var here=chapter.game.local_player.global_position
 	var delta=at-here
+	if not delta.is_finite(): return
 	var facing=camera.global_basis.z
 	var heading=Bearing.planar(delta,atan2(facing.x,facing.z))
 	var behind=camera.is_position_behind(at)
 	var point=camera.unproject_position(at)+screen_offset if not behind else Vector2.INF
+	if not behind and not point.is_finite(): return
 	var edge=clamp_marker(point)
 	var offscreen=behind or not Rect2(Vector2.ZERO,size).grow(-10.).has_point(point)
 	# Only the next walkable leg gets an edge arrow. The final position
@@ -451,6 +453,7 @@ func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset
 	var suffix="" if not show_range or text.is_empty() else " · %s m"%maxi(1,roundi(delta.length()))
 	var label=label_layout(edge,text,suffix,font)
 	edge=place_label(edge,label,offscreen and not straight)
+	if not edge.is_finite() or not label.origin.is_finite(): return
 	var ring=shape(marker_labels.size(),kind=="pin"); ring.position=edge; ring.modulate=color
 	if anchored:
 		# Moving a caption around the HUD must never move its actual hit.
@@ -482,11 +485,11 @@ func _draw():
 			draw_polyline(path,tint if offset==0 else Color(tint,.76),3.6,true)
 	var font=chapter.game.hud.theme.default_font
 	for label in marker_labels:
-		if label.get("compact",false): continue
-		if label.has("anchor") and not masked(Rect2(label.badge,Vector2.ZERO).expand(label.anchor).grow(5.)):
+		if label.get("compact",false) or not label.origin.is_finite(): continue
+		if label.has("anchor") and label.anchor.is_finite() and label.badge.is_finite() and not masked(Rect2(label.badge,Vector2.ZERO).expand(label.anchor).grow(5.)):
 			var tip: Vector2=label.anchor
-			var axis: Vector2=label.badge.direction_to(tip)
 			if label.badge.distance_to(tip)>29.:
+				var axis: Vector2=label.badge.direction_to(tip)
 				var start=label.badge+axis*14.
 				draw_line(start,tip-axis*6.,INK,3.5,true)
 				draw_line(start,tip-axis*6.,label.color,1.5,true)
