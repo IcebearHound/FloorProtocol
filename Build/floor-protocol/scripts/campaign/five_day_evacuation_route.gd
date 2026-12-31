@@ -670,7 +670,7 @@ func boarding_ready() -> bool:
 		for id in e.c.game.players:
 			if e.c.member_tokens.get(id,"!")==cargo.holder: return live_player(e.c.game.players[id]) and e.aboard(e.c.game.players[id])
 		return false
-	if cargo.get("mode","")=="ground": return e.interior.has_point(Vector3(cargo.position[0],cargo.position[1],cargo.position[2])+Vector3.UP*.05)
+	if cargo.get("mode","")=="ground": return e.case_aboard(cargo)
 	return cargo.get("mode","")=="packed" and e.state().get("boarded",false)
 func stow():
 	var cargo=state().cargo; var seat=0
@@ -701,7 +701,7 @@ static func valid(s: Variant) -> bool:
 	var cargo=s.get("cargo")
 	if not cargo is Dictionary or cargo.get("mode") not in ["ground","held","packed"] or not cargo.get("holder") is String or cargo.holder.length()>64 or not cargo.get("crossed") is bool: return false
 	if cargo.has("stowed") and not cargo.stowed is bool: return false
-	if (cargo.mode=="held")!=not cargo.holder.is_empty(): return false
+	if (cargo.mode=="held")!=(not cargo.holder.is_empty()): return false
 	var p=cargo.get("position")
 	if not p is Array or p.size()!=3: return false
 	for v in p:

@@ -80,6 +80,40 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 			await capture_endpoint("turn-"+str(turn))
 	return await super.walk_line(label,to,sprint,precision)
 
+# --drop-card follows the same station route, but leaves the real card on
+# the platform. E at the nurse must find it without handing over a copy.
+func physical(task_id: String,move_to_station: bool=true) -> bool:
+	if task_id=="medical" and c.public.five_day.event=="E-02" and "--drop-card" in OS.get_cmdline_user_args():
+		if not await walk_target("station_medic","five_evac_medic",point("station_medic")): return false
+		if not await recover_record(): return false
+		move_to_station=false
+	return await super.physical(task_id,move_to_station)
+
+func recover_record() -> bool:
+	const Items=preload("res://scripts/campaign/physical_items.gd")
+	var nurse=c.targets.five_evac_medic
+	var desk=c.five_day.evacuation.transfer
+	var item=desk.document("medical")
+	await aim(nurse)
+	p.yaw+=PI; p.pitch=-.55
+	await step(40)
+	game.ground.send("ground_bag",item)
+	await step(40)
+	var drop=Items.loose(c.public,p.peer_id,item,p.global_position)
+	if not check(not drop.is_empty() and not p.inventory.available(item,p),"card is on the platform, not in the bag"): return false
+	await aim(nurse)
+	if not check(c.aim()=="five_evac_medic" and desk.hint(c.aim()).contains("查找掉落的伤情卡"),"nurse offers to locate a real dropped card in solo play"): return false
+	key(KEY_E); key(KEY_E,false); await step(4)
+	var nav=c.handbook.navigation_destination()
+	if not check(nav.get("recover","")==drop.id and nav.goal.is_equal_approx(drop.at) and not c.public.five_day.done.has("medical"),"E marks this original without clearing roll call"): return false
+	var delta=drop.at+Vector3.UP*.09-p.camera.global_position
+	p.yaw=atan2(-delta.x,-delta.z); p.pitch=atan2(delta.y,Vector2(delta.x,delta.z).length())
+	await step(6)
+	if not check(game.ground.target(p)==drop.id,"aim at the marked card"): return false
+	key(KEY_E); key(KEY_E,false); await step(40)
+	nav=c.handbook.navigation_destination()
+	return check(p.inventory.amount(item,p)==1 and not nav.has("recover") and nav.get("key","")=="five_evac_medic","pick up one card and return to the same nurse")
+
 func reclaim_evacuation_case() -> bool:
 	var e=c.five_day.evacuation
 	if e.route.carrying(c.public,1):

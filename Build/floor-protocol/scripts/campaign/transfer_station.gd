@@ -329,7 +329,7 @@ func recover_case() -> String:
 	if cargo.get("mode","")!="ground": return ""
 	if f.done.has("batch") and not f.done.has("route") and f.world.get("reserve",{}).get("gear",{}).get("blueprint",false):
 		return "捡回工具箱，检修图在里面"
-	if f.done.has("medical") and f.done.has("train"): return "带上工具箱，一起登车"
+	if f.done.has("medical") and f.done.has("train") and not e.case_aboard(cargo): return "提起工具箱进车厢，坐下后会自动收好"
 	return ""
 
 func next_step() -> String:
@@ -349,6 +349,10 @@ func next_step() -> String:
 		if at.x<e.entry.x-4: return "沿黄线去 07 号门"
 		return "对照终端记录，决定是否上车"
 	if f.done.has("medical") and f.done.has("train"):
+		var trip=f.world.evacuation
+		if not e.journey.roster_ready(trip):
+			return "等离线的同伴重连再发车" if trip.junction.people.is_empty() else "还有人没回站台，等人到齐再发车"
+		if e.interior.has_point(at): return "全员和工具箱都上车后，车门会自动关闭"
 		return "从亮灯的车门上车"
 	return ""
 
@@ -360,6 +364,22 @@ func verb(task: String) -> String:
 		var side=release.side_at(e,e.c.game.local_player)
 		return "按左侧开关" if side<0 else "按右侧开关" if side>0 else "选择一侧开门"
 	return ACT.get(task,"")
+
+# A loose sheet, a packed case and another player's hand need different
+# actions. Only an explicit E changes the local route, never the ledger.
+func missing_document(task: Dictionary,item: String,locate:=false) -> String:
+	var c=e.c; var p=c.game.local_player
+	var title="检修图" if item=="blueprint" else "伤情卡"
+	var packed=recover_case() if item=="blueprint" else ""
+	if not packed.is_empty() or not Items.loose(c.public,p.peer_id,item,p.global_position).is_empty():
+		if not locate: return "[ E ] 查找工具箱里的检修图" if not packed.is_empty() else "[ E ] 查找掉落的"+title
+		c.handbook.track_work({"route":e.w.physical_key(task.station),"tracked":false})
+		if not packed.is_empty(): return packed
+		return "跟着标记捡回检修图，再来给接应员看。" if item=="blueprint" else "跟着标记捡回伤情卡，再来交给护士。"
+	for id in c.game.players:
+		if id!=p.peer_id and int(Items.owned(c.public,id).get(item,0))>0:
+			return "请带检修图的同伴来给接应员看" if item=="blueprint" else "请带伤情卡的同伴来交给护士"
+	return "先找回"+title+"，再来交接"
 
 func hint(key: String) -> String:
 	if key not in KEYS or not on_site(): return ""
@@ -382,8 +402,7 @@ func hint(key: String) -> String:
 	var p=c.game.local_player
 	if not item.is_empty():
 		if int(Items.owned(c.public,p.peer_id).get(item,0))==0:
-			if id=="route" and not recover_case().is_empty(): return tip
-			return "让带图纸的队友来" if id=="route" else "让带伤情卡的队友来"
+			return missing_document(action,item)
 		if not handing.is_empty(): return "正在出示检修图…" if id=="route" else "正在递交伤情卡…"
 		if p.inventory.busy(p): return tip
 	return "[ E ] "+verb(id)+"   "+tip
@@ -416,7 +435,10 @@ func use(task: Dictionary):
 	if not handing.is_empty(): return
 	var item=document(task.id)
 	if not item.is_empty():
-		if int(Items.owned(c.public,p.peer_id).get(item,0))<=0 or p.inventory.busy(p): return
+		if int(Items.owned(c.public,p.peer_id).get(item,0))<=0:
+			c.message(missing_document(task,item,true),4.)
+			return
+		if p.inventory.busy(p): return
 		if p.inventory.equipped!=item:
 			handing=task.id
 			deadline=float(c.public.total_time)+2.

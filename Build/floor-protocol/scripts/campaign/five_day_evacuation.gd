@@ -341,6 +341,9 @@ func restore_passenger(id: int):
 	c.rehouse_player(id,ride.point(index,float(s.ride_seconds)))
 func aboard(p) -> bool:
 	return not p.downed and not p.hidden and (not p.traversing or state().get("boarded",false)) and interior.has_point(p.global_position-c.ORIGIN-Vector3(travel(state()),0,0))
+func case_aboard(cargo: Dictionary) -> bool:
+	# Ground coordinates are 5 cm below the centre of the physical case.
+	return cargo.get("mode","")=="ground" and interior.has_point(Vector3(cargo.position[0],cargo.position[1],cargo.position[2])+Vector3.UP*.05)
 func all_aboard() -> bool:
 	if c.game.players.is_empty(): return false
 	if not state().get("boarded",false) and not journey.roster_ready(state()): return false
@@ -453,7 +456,7 @@ func guard(event: String,task: String,id: int,section: String="") -> String:
 		if not Checks.boarding_cleared(f): return "把伤情卡交给护士，再按车门上的开关。"
 		if ride.seats.size()<8: return "请等车内座位准备好。"
 		if not all_aboard(): return "等全队和伤者进入车厢后再出发。"
-		if task=="board" and not route.boarding_ready(): return "把工具箱带进车厢，放到座位下再出发。"
+		if task=="board" and not route.boarding_ready(): return "把工具箱带进车厢，坐下后会自动收好。"
 		if task=="arrive" and (not s.boarded or float(s.ride_seconds)<35): return "列车还在转运途中。"
 	return ""
 func effect(event: String,task: String,id: int):
