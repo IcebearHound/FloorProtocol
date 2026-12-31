@@ -43,8 +43,30 @@ static func relay_recovery(f: Dictionary) -> String:
 static func sealing(f: Dictionary) -> bool:
 	return f.get("event","")=="D4-04" and f.done.has("signal") and not f.done.has("close") and not f.get("failed",false)
 
+# Day and night both index the three yard markers and five alley bends.
+# Completed legacy runs do not have turn_back; their indices still drive
+# path lookups as soon as the player opens the robot feed.
+static func _duration(n: Variant) -> bool:
+	return (n is int or n is float) and is_finite(float(n)) and n>=0
+
+static func _progress(n: Variant,limit: int) -> bool:
+	return _duration(n) and n<=limit and n==floor(n)
+
+static func valid_drill(s: Dictionary) -> bool:
+	if not _progress(s.get("route_index",0),3) or not _progress(s.get("escape_index",0),5): return false
+	if not _duration(s.get("bot_alarm_seconds",0)): return false
+	for key in ["lure_tested","bot_alarm","escape_practiced","cargo","fetch_returned"]:
+		if not s.get(key,false) is bool: return false
+	# Only the markers already crossed in daylight may drive the night run.
+	if not s.has("turn_back"): return _progress(s.get("return_index",0),9)
+	if not _progress(s.turn_back,4) or s.turn_back!=s.get("escape_index",0) or s.get("route_index",0)!=3: return false
+	if not s.get("lure_tested",false) or s.get("escape_practiced",false): return false
+	return _progress(s.get("return_index",0),4+int(s.turn_back))
+
 static func valid_seal(s: Variant) -> bool:
 	if not s is Dictionary: return false
+	if not _progress(s.get("route_index",0),3) or not _progress(s.get("away_index",0),5): return false
+	if not _duration(s.get("bot_sound_seconds",0)): return false
 	if s.has("close_limit") or s.has("close_remaining"):
 		var limit=s.get("close_limit")
 		var left=s.get("close_remaining")

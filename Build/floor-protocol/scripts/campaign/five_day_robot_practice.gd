@@ -69,16 +69,8 @@ func approach_cell(motion: Vector3,bot: Node3D,delta: float) -> Vector3:
 	planar-=inward*maxf(0,planar.dot(inward))
 	return Vector3(planar.x,planar.y,motion.z)
 
-# Only the markers already crossed in daylight may drive the night run.
-# A short return never sets escape_practiced or invents an outbound leg.
 static func valid_turn(s: Dictionary) -> bool:
-	if not s.has("turn_back"): return true
-	for field in ["turn_back","escape_index","route_index","return_index"]:
-		var n=s.get(field,0)
-		if not (n is float or n is int) or not is_finite(float(n)) or n!=floor(n) or n<0: return false
-	if s.turn_back>=5 or s.turn_back!=s.get("escape_index",0) or s.get("route_index",0)!=3: return false
-	if s.get("return_index",0)>4+s.turn_back or s.get("escape_practiced",false): return false
-	return s.get("lure_tested",false) is bool and s.get("lure_tested",false)
+	return preload("res://scripts/campaign/five_day_workflow.gd").valid_drill(s)
 
 static func going_home(s: Dictionary) -> bool:
 	return s.get("escape_practiced",false) or s.has("turn_back")

@@ -1477,7 +1477,7 @@ static func valid(value: Variant) -> bool:
 	var prep=value.get("world",{}).get("preparation",{})
 	if not prep is Dictionary: return false
 	if not preload("res://scripts/campaign/house_priority.gd").valid(prep): return false
-	if prep.has("turn_back") and not load("res://scripts/campaign/five_day_robot_practice.gd").valid_turn(prep): return false
+	if not Work.valid_drill(prep): return false
 	if value.get("world",{}).has("broadcast") and not load("res://scripts/campaign/five_day_tv.gd").valid(value.world.broadcast): return false
 	if value.get("world",{}).has("siege") and not load("res://scripts/campaign/five_day_siege.gd").valid(value.world.siege): return false
 	if value.get("world",{}).has("underground") and not load("res://scripts/campaign/five_day_underground.gd").valid(value.world.underground): return false

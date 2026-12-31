@@ -146,7 +146,19 @@ func reverse_before_return():
 	check(earned>2 and prep.return_index==earned and home[rig.sessions[1].pilot.next]==away[0],"reconnect the reverse route after manual takeover without losing progress")
 	check(practice.navigation().target==away[0] and practice.recorded(prep)==3,"the lens and pilot rejoin on the same leg")
 
+func saved_bends():
+	var full={"route_index":3,"escape_index":5,"return_index":9,"lure_tested":true,"escape_practiced":true}
+	check(Practice.valid_turn(JSON.parse_string(JSON.stringify(full))) and Practice.valid_turn({}),"read a full old rehearsal and a fresh run")
+	for pair in [["route_index",4],["escape_index",-1],["return_index",10],["escape_index",1.5],["bot_alarm_seconds",INF],["cargo","true"]]:
+		var bad=full.duplicate()
+		bad[pair[0]]=pair[1]
+		check(not Practice.valid_turn(bad),"reject invalid daytime "+pair[0]+" even without a short return")
+	check(Rules.Work.valid_seal({"route_index":3.0,"away_index":5.0}),"complete JSON night run")
+	for index in [-2,6,.5,NAN,"2",true]:
+		check(not Rules.Work.valid_seal({"away_index":index}),"no out-of-range or fractional night bearing")
+
 func run():
+	saved_bends()
 	rig.c=c; c.spiderbot=rig
 	course.lure.c=c
 	practice.c=c; practice.w=course
