@@ -143,7 +143,9 @@ func crown():
 func cab():
 	shell(false)
 	crown()
-	soft(Vector3(0,.797,1.017),Vector3(1.572,.068,1.834),.109,LACQUER,PAINT,Basis.IDENTITY,.012)
+	# Only the short scuttle in front of the dashboard reaches the glass.
+	soft(Vector3(0,.797,1.766),Vector3(1.572,.068,.336),.109,LACQUER,PAINT,Basis.IDENTITY,.012)
+	soft(Vector3(0,.793,.205),Vector3(1.572,.076,.207),.057,LACQUER,PAINT,Basis.IDENTITY,.012)
 	pane(0)
 	for v in [0.,1.]:
 		var seam=PackedVector3Array()
@@ -210,9 +212,35 @@ func fascia():
 		soft(Vector3(.492*s,.269,2.121),Vector3(.266,.028,.061),.019,SEAL,CLOTH,END)
 		rod(Vector3(.37*s,.271,2.137),Vector3(.614*s,.271,2.137),.004,EDGE,METAL,6)
 
+func footwells():
+	# Retain the rear undertray and drop the sheet between the two front
+	# wheel tubs. The old flat engine pan ran up to seat height here.
+	box(Vector3(0,.396,-.601),Vector3(1.245,.2,2.922),BLACK,CLOTH)
+	box(Vector3(0,.318,1.461),Vector3(1.245,.044,1.202),BLACK,CLOTH)
+	box(Vector3(0,.611,.165),Vector3(1.433,.438,.068),LINING,GLAZE)
+	box(Vector3(0,.511,.526),Vector3(1.395,.138,.72),TRIM,GLAZE)
+	box(Vector3(0,.573,1.515),Vector3(1.417,.511,.137),TRIM,GLAZE)
+	soft(Vector3(0,.722,1.417),Vector3(1.396,.201,.304),.06,TRIM,GLAZE,Basis.IDENTITY,.034)
+	soft(Vector3(0,.457,1.151),Vector3(.196,.239,.663),.079,TRIM,GLAZE,Basis.IDENTITY,.069)
+	for s in [-1,1]:
+		var x=.36*s
+		box(Vector3(.614*s,.365,FRONT),Vector3(.117,.4,.63),BLACK,CLOTH)
+		box(Vector3(.707*s,.69,.958),Vector3(.074,.268,1.55),TRIM,GLAZE)
+		box(Vector3(.636*s,.561,FRONT),Vector3(.16,.026,.637),TRIM,GLAZE)
+		box(Vector3(.331*s,.348,1.173),Vector3(.464,.022,.585),Color("373735"),GLAZE)
+		# Seat plinth, rolled cushion and slightly lighter insert sit
+		# behind the inner door pull, well below the painted waist.
+		box(Vector3(x,.59,.64),Vector3(.438,.079,.435),SEAL,GLAZE)
+		soft(Vector3(x,.65,.67),Vector3(.502,.17,.531),.079,PAD,GLAZE,Basis.IDENTITY,.055)
+		soft(Vector3(x,.72,.708),Vector3(.37,.049,.394),.046,GRAIN,GLAZE,Basis.IDENTITY,.023)
+		box(Vector3(.119*s,.688,.65),Vector3(.038,.154,.063),SEAL,GLAZE,Basis(Vector3.RIGHT,-.16))
+		box(Vector3(.119*s,.762,.638),Vector3(.027,.008,.044),RUBY,GLAZE,Basis(Vector3.RIGHT,-.16))
+		box(Vector3(.642*s,.697,.756),Vector3(.083,.058,.393),PAD,GLAZE)
+
 func interior():
 	# The rear bulkhead is opaque. Each seat, headrest and inner door
 	# is physically behind the window; no camera-facing cabin impostor.
+	footwells()
 	soft(Vector3(0,.832,1.512),Vector3(1.417,.122,.547),.104,TRIM,GLAZE,Basis.IDENTITY,.038)
 	soft(Vector3(.36,.915,1.381),Vector3(.48,.142,.271),.071,SEAL,GLAZE,Basis.IDENTITY,.058)
 	rod(RACK,Vector3(.366,.901,1.375),.045,TRIM,GLAZE,12)

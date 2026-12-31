@@ -163,8 +163,10 @@ func shell(saloon_front:=true):
 		stations.append(z-ARCH-.014)
 		for j in 17: stations.append(z-ARCH*cos(j*PI/16.))
 		stations.append(z+ARCH+.014)
-		# A shadow well behind the tyre, not an enclosed painted cylinder.
-		box(Vector3(0,.365,z),Vector3(1.345,.4,.63),BLACK,CLOTH)
+		# The short-nose cab supplies two separate front tubs around its
+		# footwells. Do not carry the saloon's full-width well through them.
+		if saloon_front or z==REAR:
+			box(Vector3(0,.365,z),Vector3(1.345,.4,.63),BLACK,CLOTH)
 	stations.sort()
 	for x in [-1,1]:
 		var prev=[]
@@ -172,6 +174,9 @@ func shell(saloon_front:=true):
 			var edge=sill(z,x)
 			if not prev.is_empty():
 				for j in edge.size()-1:
+					# Keep the painted shoulder up to the inner door seal.
+					# Only the saloon has a solid deck to the centreline.
+					if not saloon_front and j==5 and prev[0].z>=0. and z<=1.55: continue
 					var out=Vector3(x if j<=3 else 0,1. if j>=3 else 0.,0)
 					panel(prev[j],prev[j+1],edge[j+1],edge[j],out)
 			prev=edge
@@ -191,7 +196,7 @@ func shell(saloon_front:=true):
 		soft(tread+Vector3(0,0,.101*side),Vector3(.431,.028,.129),.012,NAVY,GLAZE,END)
 	# Undertray excludes the four wheel arches.
 	box(Vector3(0,.211,0),Vector3(1.49,.09,1.856),BLACK,CLOTH)
-	box(Vector3(0,.396,0),Vector3(1.245,.20,4.124),BLACK,CLOTH)
+	if saloon_front: box(Vector3(0,.396,0),Vector3(1.245,.20,4.124),BLACK,CLOTH)
 	for x in [-1,1]:
 		soft(Vector3(x*.788,.21,-.028),Vector3(.066,.072,1.817),.022,BLACK,CLOTH)
 		soft(Vector3(x*.808,.47,-.036),Vector3(.019,.048,1.771),.006,BLACK,CLOTH)

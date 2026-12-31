@@ -26,6 +26,23 @@ func inspect_truck(truck: Node3D,plate: int):
 	var across=solids.intersect_segment(Vector3(1.14,1.11,.82),Vector3(-1.14,1.11,.82))
 	check(panes>700 and across.is_empty(),"side windows open through cab "+str(truck.name))
 	check(not front.is_empty() and front.position.z<.54 and front.position.z>.31,"windscreen sees actual head restraint "+str(truck.name))
+	# Probe the opaque geometry below the waist as well as the windows.
+	# A solid scuttle or inherited bonnet would stop all these rays early.
+	for s in [-1,1]:
+		var seat=solids.intersect_segment(Vector3(s*.36,1.14,.69),Vector3(s*.36,.6,.69))
+		var mat_hit=solids.intersect_segment(Vector3(s*.36,.954,1.038),Vector3(s*.36,.26,1.038))
+		check(not seat.is_empty() and absf(seat.position.y-.7445)<.002
+			and not mat_hit.is_empty() and absf(mat_hit.position.y-.359)<.002,
+			"upholstered cushion above recessed footwell "+str(truck.name)+"/"+str(s))
+	if plate==7:
+		var eye=body.to_local(c.ORIGIN+Vector3(-124.86,1.64,28.19))
+		var sight=solids.intersect_segment(eye,Vector3(.36,.737,.69))
+		check(not sight.is_empty() and absf(sight.position.y-.7445)<.002,"islands-milk oblique view reaches seat through side window")
+	else:
+		var bead=solids.intersect_segment(Vector3(0,1.83,.34),Vector3(0,1.83,.03))
+		var sheet=solids.intersect_segment(Vector3(.075,1.83,.34),Vector3(.075,1.83,.03))
+		check(not bead.is_empty() and not sheet.is_empty() and absf(bead.position.z-sheet.position.z-.0135)<.001,
+			"sealed and ribbed postal box front "+str(truck.name))
 	check(body.is_visible_in_tree() and truck.get_node("FrontPlate").get_meta(&"print")==plate
 		and truck.get_node("RearPlate").get_meta(&"print")==plate,"original registration "+str(truck.name))
 	var fitted=not Delivery.Stock.Cars.path_for("bwchoogland").is_empty()

@@ -47,7 +47,18 @@ func mail(open: bool):
 	# from the side alley. The roll door stays INSIDE the existing bounds.
 	soft(Vector3(0,2.065,-1.),Vector3(1.711,.091,2.191),.048,IVORY,METAL)
 	box(Vector3(0,.768,-1.),Vector3(1.661,.051,2.151),TYRE,CLOTH)
-	box(Vector3(0,1.409,.043),Vector3(1.624,1.278,.051),BLACK,CLOTH)
+	# Fixed front wall, not a second loading opening. Return the side
+	# panel pitch around the corner posts, under the folded roof flashing.
+	box(Vector3(0,1.409,.043),Vector3(1.624,1.278,.051),IVORY,METAL)
+	for i in range(-4,5):
+		var x=.154*i
+		var rib=[Vector3(x-.025,.793,.0685),Vector3(x-.013,.793,.082),
+			Vector3(x+.013,.793,.082),Vector3(x+.025,.793,.0685)]
+		for k in 3:
+			var rise=Vector3.UP*1.219
+			panel(rib[k],rib[k]+rise,rib[k+1]+rise,rib[k+1],Vector3.BACK,Color("c9c8b5"),METAL)
+	for y in [.793,2.006]:
+		box(Vector3(0,y,.076),Vector3(1.612,.035,.023),CHROME,METAL)
 	for side in [-1,1]:
 		box(Vector3(side*.816,1.389,-1.),Vector3(.076,1.32,2.16),IVORY,METAL)
 		for y in [.822,1.896,2.013]:
