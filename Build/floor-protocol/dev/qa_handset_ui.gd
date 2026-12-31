@@ -60,9 +60,40 @@ func message_details() -> bool:
 	await edit(part("JuxinLookup"),"我去取件")
 	if not await tap("JuxinHit_1"): return false
 	if not check(not apps.at_tail() and apps.entry.text=="还没发的草稿","in-chat search jumps to a matching historical reply without sending"): return false
-	if not await tap("JuxinBack") or not check(part("JuxinLookup").text=="我去取件","return to the exact lookup"): return false
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(5)
+	if not check(c.panel.visible and is_instance_valid(part("JuxinLookup")) and part("JuxinLookup").text=="我去取件","Esc returns to the exact lookup"): return false
 	if not await tap("JuxinBack") or not await tap("JuxinBack"): return false
 	return check(not apps.at_tail() and apps.entry.text=="还没发的草稿" and apps.contact=="team","return through chat info to the original thread position")
+
+func interrupted_draft() -> bool:
+	var editor=apps.entry
+	var settings=c.phone_power.state().settings
+	var draft=editor.text
+	var caret=editor.caret_column
+	settings.airplane=true; handset.tick()
+	var offline=editor==apps.entry and editor.has_focus() and apps.composer.send.disabled
+	settings.airplane=false; handset.tick()
+	if not check(offline and editor==apps.entry and editor.has_focus() and editor.caret_column==caret and editor.text==draft and not apps.composer.send.disabled,"losing and recovering service keeps the same focused editor and caret"): return false
+	var count=c.services.messages.size()
+	if not await tap("JuxinEmojiToggle") or not await tap("GivePacket"): return false
+	if not check(part("GiftSheet").is_visible_in_tree() and not part("JuxinQuickReplies").visible and editor.text==draft,"gift and quick replies share one drawer without consuming text"): return false
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
+	if not check(c.panel.visible and editor==apps.entry and editor.has_focus() and not part("GiftSheet").visible,"Esc dismisses just the drawer and restores text focus"): return false
+	await edit(editor,draft+"。")
+	editor.delete_text(draft.length(),draft.length()+1)
+	key(KEY_TAB); key(KEY_TAB,false); await step(4)
+	if not check(not c.panel.visible and not game.ui_block and not c.paused and apps.drafts.team==draft,"Tab from the editor stows the phone without losing the draft"): return false
+	if not handset.lock.configured:
+		handset.lock.enroll()
+		await step(3)
+		key(KEY_1); key(KEY_1,false)
+		if not check(c.handbook.page=="setup" and handset.lock.field.text=="1","a partial PIN stays in the handset"): return false
+		key(KEY_TAB); key(KEY_TAB,false); await step(3)
+		if not check(not c.panel.visible and not game.ui_block and not handset.lock.configured,"Tab cancels enrollment without storing a partial PIN"): return false
+	handset.open("messages",false)
+	await step(8)
+	if not await ready_phone(): return false
+	return check(apps.contact=="team" and is_instance_valid(apps.entry) and apps.entry.text==draft and c.services.messages.size()==count,"raising the handset restores the original draft without resending it")
 
 func chat() -> bool:
 	if not await tap("Open_juxin"): return false
@@ -83,9 +114,7 @@ func chat() -> bool:
 	if not check(c.services.messages.back().body=="我去取件","Send routes the exact text to the host"): return false
 	if not check(apps.entry.text.is_empty() and not apps.drafts.has("team"),"authoritative local delivery clears just the submitted draft"): return false
 	await edit(apps.entry,"还没发的草稿")
-	if not await tap("JuxinEmojiToggle") or not await tap("GivePacket"): return false
-	if not check(part("GiftSheet").is_visible_in_tree() and not part("JuxinQuickReplies").visible and apps.entry.text=="还没发的草稿","gift and quick replies share one drawer without consuming text"): return false
-	if not await tap("GivePacket") or not await tap("JuxinBack"): return false
+	if not await interrupted_draft() or not await tap("JuxinBack"): return false
 	if not check(part("JuxinSearch").text=="队伍" and apps.drafts.team=="还没发的草稿","Back restores the original inbox search and the draft"): return false
 	if handset.juxin.unread_only and not await tap("JuxinUnread"): return false
 	if not await tap("JuxinConversation_team"): return false
@@ -135,7 +164,8 @@ func chat() -> bool:
 	if not await tap("JuxinHit_1") or not await tap("Message_star"): return false
 	if not check(handset.juxin.saved.is_empty() and not part("JuxinHit_1"),"removing a saved reply leaves the conversation intact"): return false
 	if not await tap("JuxinBack") or not await tap("MyPhoneSettings"): return false
-	if not await tap("PhoneBack") or not check(is_instance_valid(part("JuxinPage_role")),"settings returns to the profile that opened it"): return false
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(5)
+	if not check(c.panel.visible and is_instance_valid(part("JuxinPage_role")),"Esc returns from settings to the profile that opened it"): return false
 	if not await tap("JuxinTab_discover") or not await tap("FindMarket"): return false
 	if not await tap("PhoneBack") or not check(is_instance_valid(part("JuxinPage_discover")),"a shop visit from Discover returns to Discover"): return false
 	if not await tap("JuxinTab_contacts"): return false

@@ -616,6 +616,7 @@ func acknowledge(thread: String,nonce: int):
 	var ack=pending_drafts.get(thread,{})
 	if ack.get("nonce",-1)!=nonce: return
 	pending_drafts.erase(thread)
+	if ack.get("edited",false): return
 	if drafts.get(thread,"")!=ack.text or quotes.get(thread,"")!=ack.get("quote",""): return
 	drafts.erase(thread); quotes.erase(thread)
 	if thread==contact and is_instance_valid(entry) and entry.text==ack.text:

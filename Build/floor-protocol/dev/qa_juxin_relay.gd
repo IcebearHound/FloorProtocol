@@ -133,12 +133,18 @@ func correspondence():
 		if not await tap_control(chat_button(row),"message the host"): return
 		if not check(is_instance_valid(apps.entry) and apps.contact==thread,"direct message composer"): return
 		var field=apps.entry
-		field.grab_focus()
+		if not await tap_control(field,"focus the private editor"): return
 		field.text=body; field.text_changed.emit(body)
-		field.text_submitted.emit(body)
+		for down in [true,false]:
+			root.push_input(preload("res://dev/pointer_phone_input.gd").field_event(KEY_ENTER,down),true)
+		if not check(apps.pending_drafts.has(thread),"Enter submits the private draft before the next frame"): return
+		# The user can correct a draft and undo that edit before receipt.
+		# Equal text does not give the old ACK ownership of the new draft.
 		field.text=draft; field.text_changed.emit(draft)
+		field.text=body; field.text_changed.emit(body)
 		if not await wait_for(func():return not apps.pending_drafts.has(thread) and has_reply(body),"server acknowledged the original message",12.): return
-		if not check(field.text==draft and apps.drafts.get(thread)==draft,"the later draft survives the reply acknowledgement"): return
+		if not check(field.text==body and apps.drafts.get(thread)==body,"the later identical draft survives the reply acknowledgement"): return
+		field.text=draft; field.text_changed.emit(draft)
 	if not await wait_for(func():return has_reply(response),"reply visible to both residents",12.): return
 	if not check(c.services.messages.size()==2 and not c.services.unread.has(thread),"each direct message delivered once, no false unread in the open chat"): return
 	await shot("private")

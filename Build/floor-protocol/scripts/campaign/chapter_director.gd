@@ -2219,6 +2219,13 @@ func dispatch_input(event: InputEvent) -> bool:
 		if modal_key==State.Civic.Archive.MODAL:
 			var bench=panel_body.get_node_or_null("PhotoBench")
 			if bench and bench.key_input(event): return true
+		if modal_key=="handbook" and event is InputEventKey:
+			var editor=get_viewport().gui_get_focus_owner() as LineEdit
+			if editor and panel.is_ancestor_of(editor) and handbook.phone.needs_phone(handbook.page):
+				# The input method owns its pending conversion. Otherwise a
+				# plain Tab (including LB) still puts the phone away.
+				if editor.has_ime_text(): return false
+				if event.is_action_pressed("terminal",false,true): close_panel(); return true
 		if campaign_inventory.bag_input(event): return true
 		if modal_key=="handbook" and event.is_action_pressed("pause") and handbook.phone.back_in_page(): return true
 		if modal_key=="handbook" and five_day.enabled():

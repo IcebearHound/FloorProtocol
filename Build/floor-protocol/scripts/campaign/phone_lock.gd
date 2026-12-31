@@ -158,7 +158,7 @@ func pin_input(event: InputEvent) -> bool:
 	# Do not depend on LineEdit focus: other global handlers can consume it first.
 	if event.is_action("fullscreen"): return false
 	if not event.pressed: return true
-	if key==KEY_ESCAPE:
+	if key==KEY_ESCAPE or (c.active and event.is_action_pressed("terminal",false,true)):
 		if not event.echo: c.close_panel()
 		return true
 	if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:

@@ -401,13 +401,22 @@ func back_in_page() -> bool:
 		if chart and chart.close_directory(): return true
 	if page in ["inventory","map"] and not kit_trail.is_empty():
 		open(kit_trail.back()); return true
-	if page=="juxin": return juxin.close_tools()
+	if page=="juxin":
+		if juxin.close_tools(): return true
+		if not c.active: return false
+		if is_instance_valid(apps.composer) and apps.composer.close_drawer(): return true
+		return juxin.unwind_detail()
 	if page=="achievements":
 		var album=c.panel_body.get_node_or_null("PhoneAchievements")
 		return is_instance_valid(album) and album.shrink_print()
 	if page=="shop" and is_instance_valid(apps.market_shelf) and apps.market_shelf.view=="photo": return apps.market_shelf.back()
 	if page=="news" and news.selected>=0: news.back(); return true
 	if page=="settings" and settings.section in ["about","pad"]: settings.back(); return true
+	if c.active and juxin.linked(page):
+		if page=="shop" and is_instance_valid(apps.market_shelf) and apps.market_shelf.back(): return true
+		if page=="settings" and not settings.section.is_empty(): settings.back(); return true
+		juxin.return_from_app()
+		return true
 	return false
 
 func kit_destination(page: String) -> String:

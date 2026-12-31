@@ -15,10 +15,14 @@ var citation: Label
 var available=false
 var peer=0
 var gift_state=[]
+var thread=""
+var boot=0
 
 func mount(apps,parent: Control):
 	a=apps
-	if a.contact!="team": peer=int(a.contact.trim_prefix("peer:"))
+	thread=a.contact
+	boot=a.c.boot_generation
+	if thread!="team": peer=int(thread.trim_prefix("peer:"))
 	name="JuxinInputArea"
 	add_theme_constant_override("separation",7)
 	parent.add_child(self)
@@ -55,12 +59,13 @@ func mount(apps,parent: Control):
 	entry.max_length=160
 	entry.custom_minimum_size.y=46
 	entry.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	entry.text=a.drafts.get(a.contact,"")
+	entry.text=a.drafts.get(thread,"")
 	entry.caret_column=entry.text.length()
 	entry.keep_editing_on_text_submit=true
 	entry.tooltip_text="回车发送，最多 160 个字"
 	bar.add_child(entry)
 	entry.text_changed.connect(edited)
+	entry.tree_exiting.connect(remember)
 	entry.text_submitted.connect(submit)
 	gift=a.phone.juxin.Finance.composer(a,self,bar)
 	giver=bar.get_node("GivePacket")
@@ -120,9 +125,24 @@ func gift_changed():
 	extras.hide()
 	face.theme_type_variation=&"Button"
 
-func edited(value: String):
-	if value.is_empty(): a.drafts.erase(a.contact)
-	else: a.drafts[a.contact]=value
+func close_drawer() -> bool:
+	if not extras.visible and not gift.visible: return false
+	extras.hide(); gift.hide()
+	face.theme_type_variation=&"Button"
+	entry.grab_focus()
+	return true
+
+func remember():
+	# LineEdit can defer text_changed after a deletion. A same-frame Back
+	# has already switched a.contact by the time this editor leaves the tree.
+	if boot!=a.c.boot_generation or entry.text==a.drafts.get(thread,""): return
+	if entry.text.is_empty(): a.drafts.erase(thread)
+	else: a.drafts[thread]=entry.text
+	if a.pending_drafts.has(thread): a.pending_drafts[thread].edited=true
+
+func edited(_value: String):
+	if not is_inside_tree() or a.composer!=self: return
+	remember()
 	sync()
 
 func sync():
@@ -136,7 +156,12 @@ func sync():
 			gift_state=changes
 			gift.get_meta("refresh").call()
 	face.disabled=not available
-	var prefix=str(a.quotes.get(a.contact,""))
+	var prefix=str(a.quotes.get(thread,""))
+	# Once edited, even restoring the exact same text or quote makes a new
+	# draft. The old receipt no longer owns it.
+	var sent=a.pending_drafts.get(thread,{})
+	if not sent.is_empty() and sent.quote!=prefix:
+		sent["edited"]=true
 	if citation.text!=prefix:
 		var near_tail=a.at_tail()
 		citation.text=prefix; reply.visible=not prefix.is_empty()
@@ -152,7 +177,9 @@ func sync():
 	status.text=hint
 
 func submit(value: String):
-	if not available or value.strip_edges().is_empty() or send.disabled: return
+	if not is_visible_in_tree() or a.composer!=self or value!=entry.text: return
+	if not available or value.strip_edges().is_empty() or send.disabled or is_instance_valid(a.phone.juxin.tools): return
+	remember()
 	a.send_message(value,"",true)
 
 func shortcut(value: String,emoji: String):

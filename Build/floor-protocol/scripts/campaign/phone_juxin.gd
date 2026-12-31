@@ -155,7 +155,12 @@ func transfer_to(peer: int):
 	redraw()
 
 func back():
-	if close_tools(): return
+	if close_tools() or unwind_detail(): return
+	if not section.is_empty() or tab=="wallet": go("role")
+	elif tab=="chat" and not phone.apps.contact.is_empty(): back_to_list()
+	else: phone.open("home")
+
+func unwind_detail() -> bool:
 	if showing_code or not unavailable_code.is_empty() or transfer_peer!=0:
 		back_detail()
 	elif borrowing:
@@ -164,11 +169,8 @@ func back():
 		book.back(self)
 	elif not stack.is_empty():
 		restore_frame(stack.pop_back())
-	elif not section.is_empty() or tab=="wallet":
-		go("role")
-	elif tab=="chat" and not phone.apps.contact.is_empty():
-		back_to_list()
-	else: phone.open("home")
+	else: return false
+	return true
 
 func open_person(key: String):
 	if not lookup_person(key).is_empty(): push("person",key)
@@ -728,10 +730,19 @@ func confirm_transfer(peer: int,recipient: String,value: int):
 func transfer_error(text: String):
 	error_label.text=text; phone.c.game.sound.ui("error")
 func tick():
-	if network_seen!=phone.online():
-		if phone.online() and not unavailable_code.is_empty(): show_code(unavailable_code); return
-		if not phone.online() and showing_code: unavailable_code=code_kind
-		showing_code=false; transfer_peer=0; phone.open("juxin",false); return
+	var online=phone.online()
+	if network_seen!=online:
+		# An outage changes send availability, not the active editor. Rebuilding
+		# it would drop keyboard, IME and pad focus in the middle of a draft.
+		var lookup=is_instance_valid(pages) and is_instance_valid(pages.field)
+		if phone.c.active and (is_instance_valid(phone.apps.composer) or is_instance_valid(directory) or lookup):
+			network_seen=online
+			if is_instance_valid(directory): directory.refresh()
+			elif is_instance_valid(phone.apps.composer): phone.apps.sync_composer()
+		else:
+			if online and not unavailable_code.is_empty(): show_code(unavailable_code); return
+			if not online and showing_code: unavailable_code=code_kind
+			showing_code=false; transfer_peer=0; phone.open("juxin",false); return
 	if transfer_peer!=0 and not phone.c.game.players.has(transfer_peer):
 		back_detail()
 		return
