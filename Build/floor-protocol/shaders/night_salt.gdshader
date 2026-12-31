@@ -103,4 +103,10 @@ void fragment() {
 	SPECULAR=.41+wetness*.074;
 	ROUGHNESS=clamp(die_roughness(oxide,metal,value,relief_mm)-wetness*.144,.15,.97);
 	EMISSION=color*energy;
+	// Deep behind the grille the throat receives only the faint light
+	// caught between the teeth, not the glare of the two front lamps.
+	if (warp==7) {
+		ALBEDO=vec3(0.);
+		SPECULAR=0.;
+	}
 }

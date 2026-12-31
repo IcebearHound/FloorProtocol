@@ -37,27 +37,29 @@ void vertex() {
 	level=mix(MODEL_MATRIX[3].y+VERTEX.y,3.14-MODEL_MATRIX[3].y-VERTEX.y,inversion);
 }
 
-// island.car: 3.431 m twin tubes in each 4 m bay, two windows per bench.
+// span.open_car: 3.436 m twin tubes in each 4 m bay. The stripped
+// sides have one tall opening between ribs, with three horizontal bars.
 // Trace in the reflected ray's direction, not in screen space. Break the
 // highlights at the end caps, hand rails and the end of the flooded car.
 vec3 return_light(vec2 p, vec3 ray) {
-	float roof=max(.12,3.035-level)/max(.065,ray.y);
+	float roof=max(.12,3.037-level)/max(.065,ray.y);
 	vec2 hit=p+ray.xz*roof;
 	float visible=smoothstep(.0,.23,ray.y)*(1.-smoothstep(10.15,10.51,abs(hit.y+8.5)));
 	float bay=abs(mod(hit.y+2.,4.)-2.);
 	float ballast=1.-smoothstep(1.57,1.81,bay);
-	float dx=abs(abs(hit.x)-.844);
+	float dx=abs(abs(hit.x)-1.12);
 	float bulb=(1.-smoothstep(.013,.067,abs(dx-.062)))*ballast;
 	float glow=(1.-smoothstep(.082,.59,dx))*(.41+.59*ballast);
 	float side=ray.x<0.?-1.:1.;
-	float wall_t=(2.316-p.x*side)/max(.039,abs(ray.x));
+	float wall_t=(2.297-p.x*side)/max(.039,abs(ray.x));
 	vec2 window=vec2(p.y,level)+ray.zy*wall_t;
-	float frame=abs(mod(window.x+2.,4.)-2.);
-	float pane=(1.-smoothstep(.69,.82,abs(frame-.902)))*(1.-smoothstep(.49,.589,abs(window.y-1.682)));
-	float rails=1.-smoothstep(.019,.079,abs(frame-1.849));
-	vec3 flank=mix(vec3(.039,.077,.082),vec3(.005,.014,.021),pane);
-	flank+=vec3(.126,.195,.187)*rails;
-	vec3 radiance=vec3(.427,.551,.419)*bulb+vec3(.067,.122,.14)*glow+vec3(.016,.029,.034);
+	float rib=abs(mod(window.x+side*1.901+2.,4.)-2.);
+	float pane=smoothstep(.07,.21,rib)*(1.-smoothstep(1.19,1.32,abs(window.y-1.57)));
+	float bar=min(abs(window.y-.331),min(abs(window.y-.861),abs(window.y-2.586)));
+	float rails=1.-smoothstep(.019,.079,min(rib,bar));
+	vec3 flank=mix(vec3(.033,.056,.105),vec3(.005,.012,.032),pane);
+	flank+=vec3(.115,.19,.285)*rails;
+	vec3 radiance=vec3(.342,.517,.812)*bulb+vec3(.047,.119,.198)*glow+vec3(.013,.027,.049);
 	return mix(flank,radiance*visible,smoothstep(-.17,.18,wall_t-roof));
 }
 
@@ -101,11 +103,11 @@ void fragment() {
 		float fresnel=.12+.88*grazing*grazing*grazing;
 		vec3 reflected=return_light(p,reflect(-eye,n));
 		float deep=smoothstep(.13,1.68,level);
-		vec3 bottom=mix(vec3(.007,.055,.061),vec3(.002,.013,.021),deep);
+		vec3 bottom=mix(vec3(.006,.046,.091),vec3(.002,.011,.031),deep);
 		float shadow=1.-smoothstep(.12,.39,radius);
 		float foam=near_head*smoothstep(.67,.98,pulse)*(.22+.78*grains.x);
 		water=bottom*(.79+.49*grains.g)*(1.-.75*shadow);
-		water+=reflected*(.27+.87*fresnel)+vec3(.147,.251,.23)*foam;
+		water+=reflected*(.27+.87*fresnel)+vec3(.145,.248,.342)*foam;
 		opacity=.46+.27*deep+.22*fresnel+.12*foam;
 		// During lock-on the wake still travels, but these concentric
 		// ripples and the broken foam seam stay at the committed strike.

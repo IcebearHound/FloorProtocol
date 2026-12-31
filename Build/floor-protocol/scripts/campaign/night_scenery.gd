@@ -1,7 +1,13 @@
 extends "res://scripts/campaign/night_cast.gd"
 ## Place the authored sets using the same metre coordinates as NightTrial.
 ## Each scene is local to its passenger or to the current spectator.
+const Gallery=preload("res://scripts/campaign/night_gallery.gd")
+const Machinery=preload("res://scripts/campaign/night_machinery.gd")
+const Signals=Trial.Signals
+var gallery: Gallery
+var machinery: Machinery
 var root: Node3D
+var portal: Node3D
 var bulbs=[]
 var cabin
 var locked: Node3D
@@ -13,13 +19,18 @@ var spray: MultiMeshInstance3D
 
 func aisle(code: String,room: Dictionary):
 	var end=Trial.LENGTH[code]
-	piece("exit",root,Vector3(0,0,-end))
-	exit_sign(root,Vector3(0,2.783,-end+.194))
-	light(root,Vector3(0,1.815,-end-.996),Color("70d2e3"),3.47,4.3)
-	light(root,Vector3(-.188,1.749,-end+.617),Color("68d5ef"),2.47,5.1)
-	if code in ["claim","flood","print"]:
-		locked=piece("barricade",root,Vector3(0,1.145,-end+.261))
-	if code!="ward":
+	gallery=Gallery.new()
+	gallery.build(self,code)
+	machinery=Machinery.new()
+	machinery.build(self,room)
+	portal=mount(root,Vector3(0,0,-end))
+	piece("exit",portal)
+	exit_sign(portal,Vector3(0,2.783,.194))
+	light(portal,Vector3(0,1.815,-.996),Color("70d2e3"),3.47,4.3)
+	light(portal,Vector3(-.188,1.749,.617),Color("68d5ef"),2.47,5.1)
+	if code in ["claim","flood","print","kiln"]:
+		locked=piece("barricade",portal,Vector3(0,1.145,.261))
+	if code not in ["ward","switch"]:
 		piece("rear",root,Vector3(0,0,1.876)).rotation.y=PI
 	if code in Line.CARS:
 		rolling(code,end)
@@ -31,18 +42,13 @@ func aisle(code: String,room: Dictionary):
 		depot(end)
 
 func rolling(code: String,end: float):
-	piece("car_end",root,Vector3(0,0,-end))
-	for i in ceili((end+2.)/4.):
+	piece("car_end",portal)
+	var count=ceili((end+2.)/4.)
+	bays("open_car",root,count)
+	if code=="veil": bays("wedding",root,count)
+	for i in count:
 		var z=-4.*i
-		piece("car",root,Vector3(0,0,z))
-		for side in [-1,1]:
-			var at=Vector3(side*2.415,0,z)
-			var pod="doors" if (i+int(side>0))%3==0 else "bench"
-			piece(pod,root,at).rotation.y=-side*PI*.5
-			if code=="flood" and pod=="bench":
-				piece("broken",root,at).rotation.y=-side*PI*.5
-		if code=="veil": piece("wedding",root,Vector3(0,0,z))
-		var shade="94c6d3" if code=="flood" else "b1d5bc"
+		var shade="89bfed" if code=="flood" else "a1baf6"
 		bulbs.append(light(root,Vector3(.518 if i%2 else -.518,2.583,z-.719),Color(shade),1.671,5.06))
 	if code=="flood":
 		spray=Masks.drift(root,Vector3(.068,1.711,-8.4),Vector3(4.4,-3.48,20.),247,Color("97d7ec7d"),.637,.012,11.)
@@ -53,39 +59,31 @@ func rolling(code: String,end: float):
 
 func infirmary(end: float):
 	piece("car_end",root,Vector3(0,0,-end))
-	piece("ward_end",root,Vector3(0,0,6.37)).rotation.y=PI
-	# One bed has rolled onto the other side of the corridor.
-	piece("inverted",root,Vector3(-.397,3.393,-7.63)).rotation=Vector3(.01,.216,PI)
-	var sequence=["treatment","isolation","xray","treatment","isolation","xray","isolation","treatment"]
-	for i in 8:
-		var z=4.92-i*3.2
-		piece("ward_bay",root,Vector3(0,0,z))
-		if i not in [1,5]:
-			piece("strip",root,Vector3(0,0,z))
-			bulbs.append(light(root,Vector3(0,2.859,z),Color("a9dac6"),1.955,5.38))
-		for side in [-1,1]:
-			var bay=sequence[(i+2*int(side>0))%8]
-			var unit=piece(bay,root,Vector3(2.453*side,0,z))
-			unit.rotation.y=-side*PI*.5
-			var number=8-i if side>0 else i+1
-			if bay=="isolation":
-				Print.Press.number(unit,Vector3(.894,2.247,-.079),Vector2(.543,.207),11+number,Basis.IDENTITY,.38)
-			elif bay=="xray":
-				light(root,Vector3(1.972*side,1.87,z-.319*side),Color("8ed6dd"),.674,2.91)
-			else:
-				Print.bed(unit,Vector3(0,2.913,.161),number)
-				light(root,Vector3(3.242*side,1.787,z),Color("ec6940"),.994,2.41)
-		if i%3!=1:
-			piece("papers",root,Vector3(0,0,z)).rotation.y=PI if i%2 else 0.
-	finder=Masks.cone(root,Vector3(.624,3.087,.76),Vector3(0,1.216,3.262),Color("d5e7cc"),2.714,5.88,48.)
+	bays("span_ward",root,7,4.)
+	# Keep one intact wall fragment per bay; the patient and the rear
+	# operating theatre must remain visible through both lifting gates.
+	for i in 7:
+		var z=4.667-i*3.739
+		var side=1 if i%2 else -1
+		var bay=["treatment","xray","isolation"][i%3]
+		var unit=piece(bay,root,Vector3(2.773*side,0,z))
+		unit.rotation.y=-side*PI*.5
+		if bay=="isolation":
+			Print.Press.number(unit,Vector3(.894,2.247,-.079),Vector2(.543,.207),12+i,Basis.IDENTITY,.38)
+		elif bay=="treatment":
+			Print.bed(unit,Vector3(0,2.913,.161),i+1)
+			light(root,Vector3(3.488*side,1.787,z),Color("ec6940"),1.097,2.81)
+		if i%2: piece("papers",root,Vector3(0,0,z))
+		bulbs.append(light(root,Vector3(1.591*side,2.859,z),Color("95cfff"),1.855,5.38))
+	finder=Masks.cone(root,Vector3(.624,3.087,.76),Vector3(0,1.216,3.262),Color("d5dfff"),2.714,5.88,48.)
 	room_glint=light(root,Vector3(1.306,2.481,5.527),Color("d43521"),1.798,3.741)
-	Masks.drift(root,Vector3(0,1.673,-6.34),Vector3(4.418,-3.372,24.),198,Color("93cebe96"),.057,.023)
+	Masks.drift(root,Vector3(0,1.673,-6.34),Vector3(4.418,-3.372,24.),198,Color("93beef96"),.057,.023)
 
 func foundry(room: Dictionary,end: float):
 	piece("furnace_end",root,Vector3(0,0,-end))
+	bays("span_kiln",root,ceili((end+2.)/4.))
 	for i in ceili((end+2.)/4.):
 		var z=-4.*i
-		piece("foundry",root,Vector3(0,0,z))
 		bulbs.append(light(root,Vector3(0,3.372,z-.314),Color("ff9655"),2.347,7.227))
 		if i%2:
 			light(root,Vector3(0,-.717,z),Color("ff491c"),1.432,4.13)
@@ -95,7 +93,7 @@ func foundry(room: Dictionary,end: float):
 		var shelter=piece("shelter",root,Vector3(signf(x)*.76,0,z))
 		shelter.scale.x=signf(x)
 		Print.Press.number(root,Vector3(shelter.position.x,1.531,z+1.397),Vector2(.431,.241),i)
-		light(root,Vector3(x,1.397,z),Color("47d5ff"),3.85,3.57)
+		light(root,Vector3(x,1.397,z),Color("47c6ff"),2.43,3.57)
 		Print.Press.number(root,Vector3(x,2.536,z-.885),Vector2(1.08,.577),i,Basis.IDENTITY,.55)
 		Masks.drift(root,Vector3(-signf(x)*3.38,1.717,z-.444),Vector3(.594,4.275,2.732),65,Color("ff874ab3"),.144,.021,3.52)
 	Masks.drift(root,Vector3(0,1.372,-10.441),Vector3(2.401,3.16,22.),249,Color("ffbb67bb"),.301,.017,3.465)
@@ -103,14 +101,14 @@ func foundry(room: Dictionary,end: float):
 
 func depot(end: float):
 	piece("archive_end",root,Vector3(0,0,-end))
+	bays("span_claim",root,ceili((end+2.)/4.))
 	for j in ceili((end+2.)/4.):
 		var z=-j*4.
-		piece("archive",root,Vector3(0,0,z))
 		for s in [-1,1]:
-			var which="cage" if (j+int(s>0))%3==1 else "pigeon"
-			piece(which,root,Vector3(s*3.911,0,z)).rotation.y=-s*PI*.5
-			if j%2==int(s>0):
-				stack_tags.append(piece("bunch",root,Vector3(s*1.17,4.681,z)))
+			if (j+int(s>0))%3==1:
+				piece("cage" if j%2 else "pigeon",root,Vector3(s*4.113,0,z)).rotation.y=-s*PI*.5
+			elif j%2==int(s>0):
+				stack_tags.append(piece("bunch",root,Vector3(s*1.481,4.681,z)))
 		bulbs.append(light(root,Vector3(0,3.427,z),Color("ffbb70"),2.682,6.67))
 	for i in Trial.STACKS.size():
 		var footprint=Trial.STACKS[i]
@@ -205,7 +203,10 @@ func recheck_stop(row: Dictionary,t: float):
 		"breath": room_glint.light_energy=.48+.45*sin(elapsed*2.11)
 
 func platform(clinic: String,sign: Dictionary,returning:=false,initial: Dictionary={}):
-	piece("platform",root)
+	piece("open_quay" if returning else "platform",root)
+	if returning:
+		gallery=Gallery.new()
+		gallery.build(self,clinic,true)
 	# The original car has a sloped return above each door. The long
 	# bays between them already carry the Four Crossings advertisements.
 	var header=Print.board(root,Vector3(0,2.755,-1.059),Vector2(2.087,.276),Print.Board.TURNBACK if returning else Print.Board.ARRIVAL,.83)

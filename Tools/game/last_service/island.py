@@ -331,7 +331,7 @@ def stair():
             box('Dial',MINT,(s*2.379,y,-9.25-i*.892),(.198,.091,.496))
 
 
-def island():
+def island(open_sky=False):
     # Stone courses, tactile paving and the dark line of the other track.
     for j in range(4):
         for i in range(8):
@@ -348,6 +348,13 @@ def island():
     for z in (-5.799,-10.88):
         with at((0,0,z)):
             arch()
+        if open_sky:
+            for s in BOTH:
+                lead((0,4.362,z),(s*3.71,4.376,z+.09),.537,.016)
+                strip((s*1.525,4.067,z+1.03),2.198,True,'becfe7',.593)
+                rod('Steel',STEEL,(s*1.525,4.768,z+1.23),(s*1.525,4.768,z),.048,7)
+            plinth()
+            return
     box('Lime','67695d',(0,5.553,-7.847),(21.,.252,13.041))
     box('Lime','41494b',(0,2.631,-18.369),(23.,5.422,.306))
     for s in BOTH:

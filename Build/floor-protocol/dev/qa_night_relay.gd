@@ -171,8 +171,14 @@ func play_scene():
 	if not await until(func():return not game.players[1].downed and not game.spectator.active and p.camera.current,"resurrection restores both views",49.): return
 	check(p.rail_phase=="escape" and j().film.is_empty(),"revival never counts as an arrival")
 	if not await until(func():return journey.serial==row(p.peer_id).serial,"control is back on the correct patient"): return
-	p.screen_look(Vector2(-PI/game.sensitivity,0.))
-	if not await stride(func():return p.rail_phase=="lock","back away from the watcher and return to the interlock","back"): return
+	var ward=Trip.new()
+	var retreat=func():
+		if p.rail_phase=="lock": return true
+		ward.advance(c)
+		return false
+	var clear=await until(retreat,"face the watcher, dodge both convoys together and return to the interlock",31.)
+	ward.release()
+	if not clear: return
 	if not await join_at("cells"): return
 	check(row(1).x<0. and row(guest_id).x>0. and j().turnback.state=="locked","different sides of the same shutter")
 	if host:

@@ -25,7 +25,8 @@ const VERSION = "0.24.0"
 # The 07 relief contact, personal wristbands and B4 shears need matching peers.
 # Protocol 139: the residential pose includes whether the field of view is covered.
 # Protocol 140: each visitor owns a stair interlock and return floor.
-const NETWORK_PROTOCOL = 140
+# Protocol 141: shared trolley, bell and press state; new escape lanes and exposures.
+const NETWORK_PROTOCOL = 141
 const Sliding=preload("res://scripts/sliding_door.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")

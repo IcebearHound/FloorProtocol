@@ -60,6 +60,13 @@ func initialize(s: Dictionary,f: Dictionary):
 	if first_load:
 		first_load=false
 		if not s.arrived: j.film={}
+		# Migrate once per room, not once per seat. A helper joining at
+		# the entrance must never lower a screen behind an injured runner.
+		for id in j.rooms:
+			var lead=0.
+			for row in j.people.values():
+				if row.room==id: lead=maxf(lead,row.d)
+			Line.Signals.prepare(j.rooms[id],lead)
 		# Keep the knockback and grace saved by damage(), not a second
 		# strike in the player's face when that save is loaded.
 		for passenger in j.people.values(): passenger.hurt=0.
@@ -184,9 +191,13 @@ func simulate(j: Dictionary,dt: float) -> bool:
 	for key in groups:
 		var r=j.rooms[key]
 		var act=r.get("act","")
+		var marks=r.marks
+		var alarm=r.get("round_time",0.)>=Line.Signals.LOOK
+		var locked=r.get("drop_time",0.)>=Line.Signals.WEIGH
 		r.t+=dt
 		Trial.chase(groups[key],r,dt)
-		if r.get("act","")!=act: changed=true
+		if r.get("act","")!=act or marks!=r.marks: changed=true
+		if alarm!=(r.get("round_time",0.)>=Line.Signals.LOOK) or locked!=(r.get("drop_time",0.)>=Line.Signals.WEIGH): changed=true
 	for token in people:
 		var p=people[token]
 		var row=j.people[token]

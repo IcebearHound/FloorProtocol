@@ -62,7 +62,7 @@ func build(eye: Camera3D,code: String,room: Dictionary,j: Dictionary,row: Dictio
 				piece("rack",carriage,Vector3(0,0,z))
 				for x in Trial.LANES:
 					if x==Trial.gap(room,i):
-						arrows.append(piece("arrows",carriage,Vector3(x,0,z+.721)))
+						arrows.append(piece("pilot_lane",carriage,Vector3(x,.017,z+.721),1.149))
 						continue
 					var arm=piece("hooks",carriage,Vector3(x,2.816,z),1.134)
 					arm.set_meta("rail_x",x)
@@ -74,7 +74,7 @@ func build(eye: Camera3D,code: String,room: Dictionary,j: Dictionary,row: Dictio
 		"veil":
 			for i in 9:
 				for side in [-1,1]:
-					lamps.append(warmth(root,Vector3(side*1.307,2.186,-i*2.687-1.37),.8 if i%2 else 1.))
+					lamps.append(warmth(root,Vector3(side*2.081,2.195,-i*2.687-1.37),.8 if i%2 else 1.))
 			creature=piece("bride",root,Vector3(0,0,-21.),1.239)
 			cap=piece("veil",creature,Vector3(0,1.819,.067))
 			glow=light(root,Vector3(0,1.98,-19.87),Color("ff5434"),1.67,4.24)
@@ -95,9 +95,9 @@ func build(eye: Camera3D,code: String,room: Dictionary,j: Dictionary,row: Dictio
 			creature=piece("ward",root,Vector3(room.x,0,-room.d),1.212)
 			glow=light(creature,Vector3(.284,1.806,.831),Color("ffc59e"),.86,3.1)
 		"kiln":
-			creature=piece("kiln",root,Vector3(0,4.912,-22.496),1.414)
+			creature=piece("kiln",root,Vector3(0,7.291,-22.214),2.857)
 			cap=piece("iris",creature,Vector3(0,0,.33))
-			glow=light(root,Vector3(0,3.96,-20.361),Color("ff5f2e"),4.9,9.31)
+			glow=light(root,Vector3(0,6.746,-19.627),Color("ff5f2e"),4.9,11.712)
 			alarm=light(root,Vector3.ZERO,Color("ff5321"),1.,12.)
 		"claim":
 			var point=Trial.key_point(room)
@@ -251,6 +251,9 @@ func capsized(r: Dictionary,t: float,dt: float):
 	var reverse=Capsize.from_roof(r)
 	var high=r.marks==1
 	var charging=Capsize.charging(r)
+	# The end of the car sinks with the first drain. The door, sign and
+	# wall rise as a single piece after the last mouth has passed.
+	portal.position.y=-4.38*Capsize.gate_dive(r)
 	var dash=Capsize.rush(r)
 	var flare=smoothstep(0.,Capsize.wind(r),r.beat)*(1.-smoothstep(.82,1.,dash)) if charging else 0.
 	pose(t*1.78,flare)
@@ -270,7 +273,7 @@ func capsized(r: Dictionary,t: float,dt: float):
 	creature.visible=not under
 	creature.position=Vector3(at.x,y,-at.y)
 	creature.rotation=Vector3((1. if high else -1.)*(.21+.12*sin(t*2.2)),PI if high else 0.,reverse*PI+.13*sin(t*2.9))
-	creature.scale=Vector3.ONE*(1.+flare*.24)
+	creature.scale=Vector3(1.767,1.273,1.292)*(1.+flare*.24) if Capsize.breaking(r) else Vector3.ONE*(1.+flare*.24)
 	skin.set_shader_parameter("wake",Vector2(20.,20.) if under else Vector2(at.x,-at.y))
 	glow.position=creature.position+Vector3(0,.22 if not high else -.22,-.67 if high else .67)
 	glow.visible=not under
@@ -290,6 +293,9 @@ func capsized(r: Dictionary,t: float,dt: float):
 		gauges[i].light_energy=.49 if torn else 1.38+.42*sin(t*3.31) if i==r.marks else .173
 
 func tick(j: Dictionary,row: Dictionary,r: Dictionary,t: float,dt: float):
+	if gallery: gallery.animate(r,t)
+	if kind=="flood": capsized(r,t,dt)
+	if machinery: machinery.animate(row,r,t,tide)
 	if locked: locked.visible=not Trial.open(r)
 	for i in stack_tags.size():
 		stack_tags[i].rotation.z=.067*sin(t*1.547+i*1.606)
@@ -307,12 +313,16 @@ func tick(j: Dictionary,row: Dictionary,r: Dictionary,t: float,dt: float):
 		"hooks":
 			hanging(row,r,t)
 		"veil":
-			var lit_up=smoothstep(2.684,3.216,Trial.lantern(r))
+			var age=Trial.lantern(r)
+			var lit_up=smoothstep(Signals.BELL,Signals.STILL,age)*(1.-smoothstep(5.141,Signals.SEDAN,age))
 			pose(t,lit_up)
 			var end=minf(Trial.LENGTH.veil-.92,row.d+5.72)
-			creature.position=Vector3(lerpf(.457*sin(t*1.05),row.x,row.hurt),.058*lit_up-.58*row.hurt,-end+lit_up*1.744+row.hurt*3.56)
+			# The aisle bride is hoisted into the dark as her miniature
+			# takes her place inside the oncoming palanquin.
+			var pull=smoothstep(1.084,1.727,age)*(1.-smoothstep(4.987,5.396,age))
+			creature.position=Vector3(lerpf(.457*sin(t*1.05),row.x,row.hurt),3.409*pull-.58*row.hurt,-end+row.hurt*3.56)
 			creature.rotation.z=.031*sin(1.12*t)
-			creature.visible=row.d<Trial.LENGTH.veil-1.83
+			creature.visible=row.d<Trial.LENGTH.veil-1.83 and pull<.942
 			cap.position.y=1.819+lit_up*.464
 			cap.rotation.z=.135*sin(t*.737)
 			glow.position=creature.position+Vector3(0,2.01,1.22)
@@ -322,19 +332,20 @@ func tick(j: Dictionary,row: Dictionary,r: Dictionary,t: float,dt: float):
 				bulb.light_energy=1.09+lit_up*1.51
 			for i in lamps.size():
 				lamps[i].rotation.z=.123*sin(t*1.67+i)
-		"flood":
-			capsized(r,t,dt)
 		"kiln":
 			var wave=Trial.furnace(r)
-			var hot=smoothstep(1.937,3.536,wave)
-			var strike=smoothstep(3.54,3.61,wave)
+			var hot=smoothstep(Signals.POUR-1.13,Signals.POUR,wave)*(1.-smoothstep(.39,1.12,Signals.resonance(r,23.)))
+			var delay=Signals.wave(r,row.d)
+			var near=absf(delay)
+			if Signals.double_bell(r): near=minf(near,absf(delay-Signals.ECHO))
+			var strike=1.-smoothstep(.021,.31,near)
 			pose(t,hot)
 			cap.scale=Vector3.ONE*(.46+.853*hot)
 			cap.rotation.z=-.67*hot
 			glow.light_energy=2.38+hot*4.728
 			creature.rotation.z=.071*sin(t*2.75+hot*.752)
 			alarm.position=Vector3(0,2.1,-row.d-1.74)
-			alarm.light_energy=1.86*hot+11.31*strike
+			alarm.light_energy=1.86*hot+6.31*strike
 			for bulb in bulbs: bulb.light_energy=2.12+1.41*hot+2.76*strike
 		"claim","ward":
 			var held=kind=="ward" and Trial.watched([row],r)
@@ -346,8 +357,16 @@ func tick(j: Dictionary,row: Dictionary,r: Dictionary,t: float,dt: float):
 			else:
 				room_glint.light_energy=1.478+.461*cos(3.51*t)
 			var h=.014 if kind=="ward" else .087+.047*sin(t*4.765)
+			if kind=="claim":
+				# The same porter is dragged under the clamp. His body folds
+				# with the die and inflates as the lock comes free.
+				var stamp=Signals.ram_height(r)
+				h=lerpf(h,.017,stamp)
+				creature.scale.y=1.172*(1.-.984*stamp)
 			creature.position=creature.position.lerp(Vector3(r.x,h,-r.d),minf(1.,dt*16.))
 			creature.rotation.y=atan2(row.x-r.x,r.d-row.d)
-			creature.rotation.z=(.014 if held else .031)*sin(t*4.77) if kind=="ward" else -.871 if Trial.pinned(r) else .103*sin(t*3.73)
+			if kind=="ward": creature.rotation.z=(.014 if held else .031)*sin(t*4.77)
+			elif Signals.pressing(r): creature.rotation.z=.141*cos(t*12.65)*(1.-Signals.ram_height(r))
+			else: creature.rotation.z=-.871 if Trial.pinned(r) else .103*sin(t*3.73)
 			finder.position.z=clampf(creature.position.z+(.971 if kind=="claim" else -.921),-17.92,4.78)
 			finder.look_at(creature.position+Vector3.UP*1.207)

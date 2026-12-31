@@ -2,6 +2,7 @@ extends Node3D
 ## A close piece of the passenger in the aisle. It lives in the existing
 ## train camera's world. No extra viewport, camera, collision or hit timer.
 const Trial=preload("res://scripts/campaign/night_trial.gd")
+const Coach=preload("res://scripts/campaign/night_cast.gd")
 const Cast=preload("res://scripts/campaign/visitor_cast.gd")
 const Hand=preload("res://scripts/campaign/extra_hand.gd")
 const Forge=preload("res://scripts/campaign/night_forge.gd")
@@ -29,6 +30,7 @@ var skin: MeshInstance3D
 var shell: MeshInstance3D
 var gum: MeshInstance3D
 var prop: Node3D
+var coupling: Node3D
 var fingers=[]
 var key: OmniLight3D
 var rim: OmniLight3D
@@ -44,6 +46,7 @@ func install(stage,kind: String):
 		portrait(stage,parts)
 	elif code=="switch":
 		prop=stage.piece("runaway",pivot,Vector3(0,-.923,0))
+		coupling=stage.fit_engine(prop)
 		skin=prop.find_child("LS_Enamel",true,false) as MeshInstance3D
 	elif code=="print":
 		prop=stage.piece("proof",pivot)
@@ -169,6 +172,7 @@ func strike(t: float,rush: float,bite: float,tan_half: float):
 		# or a human contact model on the wrong branch.
 		end=Vector3(.037*sin(t*29.),.032,-.156-.604/tan_half+.143*bite)
 		pivot.rotation=Vector3(.064*bite,-.183*(1.-rush),.059*rush-.117*bite)
+		Coach.gape(coupling,clampf(.45+.72*rush-.714*bite,0.,1.))
 	elif code=="print":
 		end=Vector3(.02*sin(t*13.),-.036,-.209-.236/tan_half+.064*bite)
 		pivot.rotation=Vector3(.122*bite,.43*(1.-rush),.591*(1.-rush)-.119*rush)

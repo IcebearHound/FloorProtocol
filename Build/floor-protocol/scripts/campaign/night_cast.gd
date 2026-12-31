@@ -49,7 +49,7 @@ func piece(key: String,parent: Node3D,at:=Vector3.ZERO,factor:=1.) -> Node3D:
 		var finish=String(node.name).trim_prefix("LS_")
 		node.material_override=dress(finish,rig)
 		node.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
-		if finish in ["Glass","Lamp","Beacon","Dial","Wick","Furnace","Track","Xray","Pearl","Dawn"]:
+		if finish in ["Glass","Lamp","Beacon","Dial","Wick","Furnace","Track","Xray","Pearl","Dawn","Pilot","Manifest"]:
 			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		else:
 			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
@@ -58,6 +58,53 @@ func piece(key: String,parent: Node3D,at:=Vector3.ZERO,factor:=1.) -> Node3D:
 	piece_root.scale=Vector3.ONE*factor
 	parent.add_child(piece_root)
 	return piece_root
+
+# Same passengers and destination in the siding, the crossing and the
+# close-up. The two opposed trains meet at the same coupling height.
+func fit_engine(car: Node3D,mirror:=false) -> Node3D:
+	Print.board(car,Vector3(0,2.876,-.211),Vector2(1.518,.213),Print.Board.ARRIVAL,.81)
+	var panes=piece("manifest",car)
+	if mirror: panes.scale.x=-1.
+	var jaw=piece("gantlet",car,Vector3(0,.917,0))
+	gape(jaw,0.)
+	return jaw
+
+static func gape(jaw: Node3D,amount: float):
+	jaw.scale=Vector3(.692+.319*amount,.517+.531*amount,.38+.62*amount)
+
+# A bay, a chain or a whole ring of commuters is one draw per finish.
+# Preserve imported pivots and keep the same material cache as close props.
+func edition(key: String,parent: Node3D,poses: Array) -> Node3D:
+	var group=mount(parent,Vector3.ZERO)
+	var prototype: PackedScene=store.fetch(store.file(key))
+	var original=prototype.instantiate() as Node3D
+	for node in original.find_children("*","MeshInstance3D",true,false):
+		var local=node.transform
+		var branch=node.get_parent()
+		while branch!=original:
+			if branch is Node3D: local=branch.transform*local
+			branch=branch.get_parent()
+		var series=MultiMesh.new()
+		series.transform_format=MultiMesh.TRANSFORM_3D
+		series.mesh=node.mesh
+		series.instance_count=poses.size()
+		for i in poses.size():
+			series.set_instance_transform(i,poses[i]*local)
+		var part=MultiMeshInstance3D.new()
+		part.multimesh=series
+		part.material_override=dress(String(node.name).trim_prefix("LS_"),0)
+		part.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		group.add_child(part)
+	original.free()
+	group.name=key.to_pascal_case()+"Series"
+	return group
+
+func bays(key: String,parent: Node3D,count: int,z:=0.,pitch:=4.) -> Node3D:
+	var poses=[]
+	for i in count:
+		poses.append(Transform3D(Basis.IDENTITY,Vector3(0,0,z-i*pitch)))
+	return edition(key,parent,poses)
 
 func water(parent: Node3D,at: Vector3,size: Vector2,pane: bool) -> MeshInstance3D:
 	var tank=MeshInstance3D.new()

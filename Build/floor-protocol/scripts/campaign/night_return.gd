@@ -11,13 +11,19 @@ var shutter: Node3D
 var levers=[]
 var indicators=[]
 var runner: Node3D
-var lane: Node3D
+var counter: Node3D
+var mandibles=[]
+var rails=[]
 var ghost_forms=[]
 var hunter=-1
 var enlarger: Node3D
 var pool_mark: Node3D
 var beam: SpotLight3D
 var spill: OmniLight3D
+var spare: Node3D
+var trespasser: Node3D
+var exposure_mark: MeshInstance3D
+var change_arrow: Node3D
 
 func abduction(where: String,sign: Dictionary,actor: Node3D):
 	platform(where,sign)
@@ -100,59 +106,106 @@ func lift_gate(turn: Dictionary,t: float):
 		bulbs[i].light_energy=1.167+.312*sin(t*4.)+alert*4.52
 
 func crossing():
-	for i in 9:
+	bays("span_switch",root,13,12.)
+	for i in 7:
 		var z=-i*4.
-		piece("bore",root,Vector3(0,0,z))
-		if i>6: continue
-		light(root,Vector3(0,3.546,z+.31),Color("b6e2d8"),2.118,6.007)
+		light(root,Vector3(0,3.546,z+.31),Color("b1cffa"),2.118,6.007)
 		for s in [-1,1]:
 			light(root,Vector3(3.172*s,1.524,z-.109),Color("ff6d36"),.982,3.976)
-	piece("rear",root,Vector3(0,0,-33.86))
-	lane=mount(root,Vector3.ZERO)
-	for i in 7:
-		piece("arrows",lane,Vector3(0,.068,-2.21-i*3.186))
 	for s in [-1,1]:
-		piece("block_signal",root,Vector3(s*3.33,0,-11.94))
-	runner=piece("runaway",root)
-	Print.board(runner,Vector3(0,2.876,-.211),Vector2(1.518,.213),Print.Board.ARRIVAL,.81)
+		rails.append(bays("slide_rails",root,13,12.))
+		piece("block_signal",root,Vector3(s*3.926,0,-Signals.SIGNAL_GATE))
+	runner=engine()
+	counter=engine()
+	Masks.drift(root,Vector3(0,2.369,-11.542),Vector3(6.112,-4.712,23.9),486,Color("b7c4ec87"),2.718,.009,13.)
+
+func engine() -> Node3D:
+	var car=piece("runaway",root)
+	mandibles.append(fit_engine(car,not mandibles.is_empty()))
 	for s in [-1,1]:
-		light(runner,Vector3(s*.967,.946,.068),Color("ffdcaf"),2.837,4.396)
-		var headlight=Masks.cone(runner,Vector3(s*.967,1.1,.11),Vector3(s*.967,.019,4.1),Color("ffdfa8"),5.142,10.789,33.)
+		light(car,Vector3(s*.967,.946,.068),Color("ffdcaf"),2.837,4.396)
+		var headlight=Masks.cone(car,Vector3(s*.967,1.1,.11),Vector3(s*.967,.019,4.1),Color("ffdfa8"),5.142,10.789,33.)
 		headlight.shadow_enabled=false
-	light(runner,Vector3(.063,2.889,1.742),Color("b7d5d4"),1.402,4.6)
-	Masks.drift(root,Vector3(0,2.369,-11.542),Vector3(6.112,-4.712,23.9),486,Color("b7b7ad87"),2.718,.009,13.)
+	light(car,Vector3(.063,2.889,1.742),Color("b7d5d4"),1.402,4.6)
+	return car
 
 func oncoming(r: Dictionary):
-	var track=Trial.rail_side(r)*1.614
-	lane.position.x=-track
-	runner.position=Vector3(track,0,-Trial.train_front(r))
-	runner.visible=runner.position.z<7.19
+	var leg=Signals.run(r)
+	var spread=1. if leg==3 else smoothstep(.09,1.087,Signals.run_time(r)) if leg==2 else 0.
+	var track=lerpf(Signals.TRACK,Signals.SPLIT,spread)
+	rails[0].position.x=-track
+	rails[1].position.x=track
+	runner.position=Vector3(track*(1. if leg==2 else Trial.rail_side(r)),0,-Trial.train_front(r))
+	runner.rotation.y=PI if leg==1 else 0.
+	runner.visible=leg<3
+	counter.position=Vector3(-track,0,runner.position.z)
+	counter.visible=leg==2
+	var bite=smoothstep(1.256,1.93,Signals.run_time(r))
+	for jaw in mandibles: gape(jaw,bite)
+	# The whole exit hangs over the active gauge. Land it only after
+	# the two tails have cleared the opening, not through the train.
+	portal.position.y=0. if leg==3 else 4.26*(1.-smoothstep(6.75,16.,Signals.car_offset(r,24.))) if leg==2 else 4.26
 
 func darkroom():
-	piece("archive_end",root,Vector3(0,0,-Trial.LENGTH["print"]))
+	bays("span_print",root,6)
 	for i in 6:
 		var z=-4.*i
-		piece("darkroom",root,Vector3(0,0,z))
 		light(root,Vector3(0,2.838,z+1.441),Color("ff472f"),1.79,5.634)
 		for s in [-1,1]:
 			light(root,Vector3(s*2.463,1.621,z),Color("fc481e"),.84,3.42)
+			if i%3==1:
+				piece("drying",root,Vector3(s*3.187,0,z)).rotation.y=-s*PI*.5
 	for i in 6:
 		var shade=piece("emulsion",root)
 		contact(shade)
 		ghost_forms.append(shade)
-	enlarger=mount(root,Vector3.ZERO)
-	piece("enlarger",enlarger,Vector3(0,3.268,0))
+	enlarger=projector()
+	spare=projector()
+	trespasser=piece("emulsion",root)
+	change_arrow=piece("pilot_lane",root)
+	change_arrow.scale=Vector3.ONE*1.26
+	exposure_mark=Gallery.projection(enlarger,Vector3.UP*.054,Vector2.ONE*Trial.LIT_RADIUS*2.14,2,Gallery.RED)
 	pool_mark=piece("halo",enlarger,Vector3(0,.038,0),Trial.LIT_RADIUS)
-	beam=Masks.cone(enlarger,Vector3(0,2.766,0),Vector3.ZERO,Color("e8ffde"),6.277,4.142,rad_to_deg(atan(Trial.LIT_RADIUS/2.766)))
+	piece("halo",spare,Vector3(0,.038,0),Trial.LIT_RADIUS)
+	beam=pool_light(enlarger,Color("e5f4ff"))
 	beam.spot_angle_attenuation=.25
-	spill=light(enlarger,Vector3(0,.478,0),Color("b2ddd4"),2.334,2.585)
-	Masks.drift(enlarger,Vector3(0,1.42,0),Vector3(1.729,2.84,1.723),106,Color("fcf1ce8a"),.179,.016)
+	pool_light(spare,Color("addfff")).spot_angle_attenuation=.25
+	spill=light(enlarger,Vector3(0,.478,0),Color("b2d6ef"),2.334,2.585)
+	light(spare,Vector3(0,.513,0),Color("78cdff"),3.7,3.19)
+
+func pool_light(host: Node3D,tint: Color) -> SpotLight3D:
+	return Masks.cone(host,Vector3(0,2.766,0),Vector3.ZERO,tint,6.277,4.142,rad_to_deg(atan(Trial.LIT_RADIUS/2.766)))
+
+func projector() -> Node3D:
+	var unit=mount(root,Vector3.ZERO)
+	piece("enlarger",unit,Vector3(0,3.268,0))
+	piece("sling",unit,Vector3(0,8.851,0),1.472)
+	Masks.drift(unit,Vector3(0,1.42,0),Vector3(1.729,2.84,1.723),106,Color("fcf1ce8a"),.179,.016)
+	return unit
 
 func expose(row: Dictionary,r: Dictionary,t: float,dt: float):
 	var centre=Trial.pool(r)
 	enlarger.position=Vector3(centre.x,0,-centre.y)
+	var age=Signals.exposure(r)
+	var second=Signals.second_pool(r)
+	spare.visible=age>=0.
+	spare.position=Vector3(second.x,0,-second.y)
+	change_arrow.visible=spare.visible and age<Signals.SHUTTER
+	if change_arrow.visible:
+		var mid=centre.lerp(second,.5)
+		change_arrow.position=Vector3(mid.x,.037,-mid.y)
+		change_arrow.rotation.y=-atan2(second.x-centre.x,second.y-centre.y)
+	trespasser.visible=spare.visible
+	exposure_mark.visible=spare.visible
+	var arrival=smoothstep(0.,.793,age)
+	trespasser.position=enlarger.position+Vector3(signf(centre.x)*(.309+1.717*(1.-arrival)),0,-1.124)
+	trespasser.rotation.y=atan2(row.x-trespasser.position.x,-row.d-trespasser.position.z)
+	Gallery.cue(exposure_mark,t,1.53,age/Signals.SHUTTER)
+	beam.light_color=Color("e5f4ff").lerp(Gallery.RED,arrival)
+	spill.light_color=Color("b2d6ef").lerp(Gallery.RED,arrival)
+	pool_mark.visible=age<Signals.SHUTTER
 	pool_mark.rotation.y=t*.36
-	var burn=smoothstep(.093,1.124,row.noise)
+	var burn=smoothstep(.591 if spare.visible else .093,1.124,row.noise)
 	pose(t)
 	if burn<=0.: hunter=-1
 	elif hunter<0: hunter=clampi(roundi((row.d-3.361)/3.138),0,ghost_forms.size()-1)
@@ -160,7 +213,12 @@ func expose(row: Dictionary,r: Dictionary,t: float,dt: float):
 		var s=1 if i%2 else -1
 		var ghost=ghost_forms[i]
 		var depth=3.361+i*3.138
-		var at=Vector3(s*(2.461-.237*sin(i+t*1.791)),0,-depth)
+		# Edge figures step away from BOTH lamps. A safe circle with an
+		# idle silhouette already standing inside would lie to the player.
+		var separation=absf(depth-centre.y)
+		if spare.visible: separation=minf(separation,absf(depth-second.y))
+		var clear=1.-smoothstep(1.536,2.741,separation)
+		var at=Vector3(s*lerpf(2.561-.217*sin(i+t*1.791),3.632,clear),0,-depth)
 		# Only the closest silhouette comes off the wall on a bad exposure.
 		if i==hunter:
 			var nose=Vector3(row.x,0,-row.d)-Vector3(sin(row.yaw),0,cos(row.yaw))*1.294

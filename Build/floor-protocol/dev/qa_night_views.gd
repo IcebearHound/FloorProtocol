@@ -4,6 +4,7 @@ extends SceneTree
 const Line=preload("res://scripts/campaign/night_junction.gd")
 const Trial=preload("res://scripts/campaign/night_trial.gd")
 const Capsize=Line.Capsize
+const Signals=Line.Signals
 const Lens=preload("res://scripts/campaign/night_lens.gd")
 var frame=0.
 var authority=true
@@ -101,7 +102,22 @@ func damage(_patient,amount: float) -> bool:
 	hits+=1; health-=amount
 	return true
 
+func remote_clocks():
+	var room={"kind":"ward","t":3.,"round_time":.15,"marks":0}
+	var image=Lens.visual_room(room,4.)
+	assert(is_equal_approx(image.t,3.+Lens.FRAME_LEAD) and image.round_time==.15)
+	room.round_time=Signals.LOOK+.1
+	image=Lens.visual_room(room,3.04)
+	assert(is_equal_approx(image.round_time,Signals.LOOK+.14) and room.round_time==Signals.LOOK+.1)
+	assert(room.t==3. and image.marks==0)
+	room={"kind":"claim","t":1.,"drop_time":Signals.WEIGH-.02,"marks":1}
+	assert(Lens.visual_room(room,1.11).drop_time==room.drop_time)
+	room={"kind":"flood","t":3.,"act":"ram","beat":Capsize.WIND-.011,"marks":0}
+	image=Lens.visual_room(room,3.09)
+	assert(Capsize.rush(image)>0. and Capsize.rush(room)==0. and image.act=="ram")
+
 func run():
+	remote_clocks()
 	lens=Lens.new()
 	root.add_child(lens)
 	lens.install()
@@ -123,6 +139,8 @@ func run():
 		a.d=.377
 		r.t=1.171
 		await shot(code)
+		assert(lens.stage.gallery.kind==code and not lens.stage.gallery.preview)
+		assert(lens.stage.gallery.vault.find_children("*","MultiMeshInstance3D",true,false).size()>=2)
 		match code:
 			"ward": r.d=-1.524
 			"switch": r.t=3.; a.x=-.956*Trial.rail_side(r); a.d=4.16; a.yaw=-.221*Trial.rail_side(r)
@@ -150,6 +168,7 @@ func run():
 		if code=="ward": assert(lens.stage.creature.is_visible_in_tree())
 		a.hurt=0.
 		if code in ["hooks","flood"]: await capsize_views(a,r)
+		else: await machinery_views(a,r)
 		if code=="ward":
 			# The same floor and exit are seen from a fallen teammate’s
 			# half-metre spectator camera, with the local HUD suppressed.
@@ -184,6 +203,7 @@ func run():
 		else:
 			assert(stage.concealed.visible and stage.reveal_at>=0.)
 			if stage.changed_bank: assert(stage.changed_bank.visible and not stage.first_bank.visible)
+		assert(not lens.stage.gallery) # No silhouette gives away a wrong ticket.
 		if i==0:
 			cabin=lens.cabin
 			assert(cabin.leaves.size()==2 and cabin.lamp.emission_enabled)
@@ -237,6 +257,13 @@ func run():
 	await shot("moving-back",false,false,2.2)
 	await shot("siding",false,false,4.861)
 	assert(lens.cabin==cabin and cabin.lamp.emission_enabled)
+	var original=turn.spurs.A
+	for code in Line.SIDINGS:
+		turn.spurs.A=code
+		Line.start(j,"A",turn.cue,"reverse")
+		await shot("return-"+code,false,false,4.92)
+		assert(lens.cabin==cabin and lens.stage.gallery.kind==code and lens.stage.gallery.preview)
+	turn.spurs.A=original
 	turn.state="locked"
 	Line.at_lock(j,"A")
 	await shot("latch")
@@ -260,6 +287,84 @@ func run():
 	await process_frame
 	quit()
 
+func machinery_views(a: Dictionary,r: Dictionary):
+	var deck=lens.stage.machinery
+	match r.kind:
+		"ward":
+			for i in 2:
+				r.marks=i
+				a.d=Signals.ROUNDS[i]+1.67; a.x=-Signals.round_side(r)
+				a.yaw=PI; a.pitch=-.147
+				r.round_time=Signals.LOOK+.92
+				await shot("ward-siren-"+str(i))
+				assert(deck.ready.visible and deck.moving.position.x*a.x>0.)
+				assert(deck.moving.position.z>-a.d+4.)
+				r.round_time=Signals.LOOK+Signals.SIREN+.503
+				await shot("ward-trolleys-"+str(i))
+				for n in deck.carts.size():
+					assert(absf(deck.carts[n].position.z+Signals.bed_depth(r,n))<.01)
+			r.marks=2; r.round_time=0.
+			a.d=17.64; a.pitch=-.265
+			await shot("ward-retreat")
+			assert(deck.moving.visible and deck.moving.position.x==0. and not deck.danger.visible)
+		"kiln":
+			r.variant=2; r.chimes=1
+			a.x=Trial.shade(r,1); a.d=9.78; a.pitch=.251
+			r.t=Signals.POUR+(.32 if a.x>0. else .37)
+			await shot("kiln-ring")
+			assert(deck.waves[0].visible and not deck.waves[1].visible)
+			assert(deck.seals[1].visible and not deck.seals[0].visible)
+			r.t=Signals.POUR+Signals.ECHO+.312
+			await shot("kiln-echo")
+			assert(deck.waves[0].visible and deck.waves[1].visible)
+		"claim":
+			a.x=2.12; a.d=10.27; a.yaw=0.; a.pitch=.212; r.marks=1
+			await shot("claim-bait")
+			assert(deck.ready.visible and not deck.danger.visible)
+			r.drop_time=Signals.WEIGH*.69
+			await shot("claim-weigh")
+			assert(not deck.danger.visible and deck.ready.visible)
+			r.drop_time=Signals.DROP-.23
+			Trial.place(r,Signals.PRESS)
+			await shot("claim-descent")
+			r.drop_time=Signals.DROP+.081
+			a.pitch=-.16
+			await shot("claim-stamp")
+			assert(deck.danger.visible and deck.moving.position.y<.09)
+			assert(lens.stage.creature.scale.y<.05)
+		"switch":
+			r.t=Signals.CROSSING+2.46
+			a.x=-Signals.rail_side(r); a.d=15.83; a.yaw=PI
+			await shot("switch-behind")
+			assert(lens.stage.runner.basis.z.z<-.99)
+			r.t=2.*Signals.CROSSING+2.067
+			a.x=0.; a.d=14.43; a.yaw=0.
+			await shot("switch-twins")
+			assert(lens.stage.runner.visible and lens.stage.counter.visible)
+			assert(lens.stage.mandibles.size()==2 and lens.stage.mandibles[0].scale.y>1.)
+			assert(absf(lens.stage.runner.position.x-Signals.SPLIT)<.01 and absf(lens.stage.counter.position.x+Signals.SPLIT)<.01)
+			r.t=3.*Signals.CROSSING
+			await shot("switch-land")
+			assert(not lens.stage.runner.visible and not lens.stage.counter.visible and lens.stage.portal.position.y==0.)
+		"print":
+			r.t=Signals.EXPOSURES[0]+.89
+			a.d=Trial.pool(r).y-1.76; a.x=0.; a.pitch=-.42
+			await shot("print-transfer")
+			assert(lens.stage.trespasser.visible and lens.stage.spare.visible and lens.stage.change_arrow.visible)
+			assert(absf(lens.stage.spare.position.x-Signals.second_pool(r).x)<.01)
+			assert(lens.stage.spare.position.z<lens.stage.enlarger.position.z-2.)
+			r.t=Signals.EXPOSURES[0]+Signals.SHUTTER+.005
+			a.pitch=.28
+			await shot("print-blink")
+			assert(not lens.stage.pool_mark.visible and lens.lens.get_shader_parameter("negative")>.99)
+		"veil":
+			r.t=3.997; r.d=19.; a.pitch=.0; a.d=Signals.procession(r)-4.17
+			await shot("veil-procession")
+			assert(lens.stage.gallery.subject.visible and absf(lens.stage.gallery.subject.position.z+Signals.procession(r))<.01)
+			a.d=Signals.procession(r); a.pitch=-.75
+			await shot("veil-bow")
+			assert(lens.eye.position.y<1.14 and Signals.under_poles(a,r))
+
 func capsize_views(a: Dictionary,r: Dictionary):
 	if r.kind=="hooks":
 		a.d=5.93; a.x=0.; a.yaw=PI
@@ -282,6 +387,11 @@ func capsize_views(a: Dictionary,r: Dictionary):
 		Capsize.change(r,"shriek")
 		r.beat=Capsize.DUCK*.69
 		await shot("hooks-swoop")
+		Capsize.change(r,"flight")
+		a.d=12.31; a.pitch=-.27; r.d=9.7
+		await shot("hooks-last-gap")
+		assert(is_equal_approx(lens.stage.machinery.moving.position.x,Capsize.escape_lane(r,Trial.gap(r,2))))
+		assert(lens.stage.gallery.vault.global_basis.is_equal_approx(Basis.IDENTITY))
 	else:
 		Capsize.change(r,"reverse")
 		r.marks=1; r.beat=Capsize.TURN*.5
@@ -295,6 +405,19 @@ func capsize_views(a: Dictionary,r: Dictionary):
 		a.x=.13; a.pitch=.05; r.beat=Capsize.WIND+.27
 		await shot("flood-dodge")
 		assert(absf(lens.stage.creature.position.x-Capsize.mouth(r).x)<.01)
+		a.d=12.17; a.x=.014; a.yaw=0.; a.pitch=.012
+		r.marks=2; r.x=.83; r.d=15.22
+		Capsize.change(r,"last")
+		await shot("flood-adult")
+		assert(lens.stage.portal.position.y<-4. and not Trial.open(r))
+		a.d=13.58; a.x=-1.22; a.pitch=.079
+		Capsize.change(r,"bite")
+		r.beat=Capsize.wind(r)+.231
+		await shot("flood-breaker")
+		assert(lens.stage.machinery.ready.visible and lens.stage.machinery.ready.position.x<0.)
+		r.beat=Capsize.wind(r)+Capsize.DASH+Capsize.RESURFACE+.02
+		await shot("flood-gate")
+		assert(is_zero_approx(lens.stage.portal.position.y) and not lens.stage.locked.visible)
 
 # Exercise the same measured B10 floor as the host and the prediction path.
 func boarding_gap(aisle):

@@ -6,8 +6,8 @@ const BRIGHT=Color("d9fff0")
 const LEMON=Color("ffbd38")
 const HONEY=Color("f79832")
 const PARCHMENT=Color("edce95")
-const LIGHT={"hooks":"53796e","veil":"a44d31","flood":"245962","ward":"4c7b73","kiln":"b14d2d","claim":"8e643b",
-	"switch":"475465","print":"742b26","lock":"4d8885","snatch":"593a37","witness":"593a37","reverse":"734431","call":"734431","stop":"497874","gate":"83b8ac","safe":"83b8ac"}
+const LIGHT={"hooks":"486497","veil":"ac3527","flood":"234e88","ward":"526d98","kiln":"bc4925","claim":"98633a",
+	"switch":"405785","print":"8e2531","lock":"4d8885","snatch":"593a37","witness":"593a37","reverse":"734431","call":"734431","stop":"536985","gate":"83b8ac","safe":"83b8ac"}
 
 # Shared by all stages and SAFE-07. Keep the scene's diffuse fill, fog
 # and dark background; give metal an environment to reflect, not a probe
@@ -34,13 +34,13 @@ static func grade(eye: Camera3D,kind: String):
 	var env=eye.environment
 	var hall=kind in ["safe","gate"]
 	var tint=Color(LIGHT[kind])
-	env.ambient_light_color=Color("b7c8c0") if hall else Color("879894")
-	env.ambient_light_energy=.56 if hall else .36 if kind=="stop" else .239
+	env.ambient_light_color=Color("b7c8c0") if hall else Color("91a5c7")
+	env.ambient_light_energy=.56 if hall else .36 if kind=="stop" else .31
 	env.background_color=tint.darkened(.972)
 	env.fog_enabled=true
 	env.fog_light_color=tint
 	env.fog_light_energy=.184 if hall else .086
-	env.fog_density=.024 if hall else .052 if kind in ["ward","flood"] else .035
+	env.fog_density=.024 if hall else .03 if kind in ["ward","flood"] else .021
 	env.fog_sky_affect=0.
 	indoor_finish(env,1.46)
 	env.set_meta("passenger_view",true)

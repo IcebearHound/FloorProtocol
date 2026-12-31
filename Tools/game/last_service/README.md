@@ -23,6 +23,11 @@ $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
 | inspector、relay | 剪票员制服、独立面模和双臂，返程车的透窗门、隧道侧壁和双侧隔离闸 |
 | crossing | 双线路基、曲面隧道、信号机和有齿的列检车，车头原点与碰撞前缘重合 |
 | darkroom | 冲洗槽、晾片架、放大机、光圈、底片人和受击时裂开的相纸 |
+| span | 五种悬桥、滑轨、带观察缝的车厢、露天返程站、环廊车列、双臂闸和地面导标 |
+| apparitions | 病区巨像和推床、铸钟、行李漩涡和压印头、列车的乘客和咬合器、相机和叶片 |
+| undertow | 悬链和巨手、花轿和宾客、闸外巨兽和鱼群 |
+
+只重制八站扩建部分，在同一制作命令末尾使用 `-- span apparitions undertow`。只改车钩和乘客时用 `-- gantlet manifest`。原图、材质、机关时钟与统一验收视角见[异常站制作说明](station_visions.md)。
 
 ## 定位、材质与动作
 
@@ -35,7 +40,7 @@ $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
 ## 返程与分站
 
 - 开门后的抓握、退回站台和目击者看到的拖行用同一个抓人时钟。返程列车的车窗可以看到真实侧壁，指示牌从 `metro/sidings` 取图，按分派到的错站选择整块牌面。
-- 制作错轨隧道时，保持轨道中心在 X = ±1.614 米，模型朝 +Z，车身从车头向 -Z 延伸约 6.34 米。暗房的 `halo` 以 1 米为半径，运行时按 `Trial.LIT_RADIUS` 等比缩放。`night_clinch.gd` 中的两处新受击近景使用车头和裂开的底片，其余六处沿用 `contact.glb`。
+- 错轨隧道的轨道中心从 X = ±1.614 米外移到 ±2.42 米。模型朝 +Z，车身从车头向 -Z 延伸约 6.34 米，返向一列由场景转向。暗房的 `halo` 以 1 米为半径，运行时按 `Trial.LIT_RADIUS` 等比缩放。车头和底片各有独立受击近景，另外六处沿用 `contact.glb`。
 - `dev/qa_night_views.gd` 的 `seized`、`pulled-away`、`moving-back`、`siding`、`latch` 和 `latch-lifting` 对应抓握、目击、行车、停车和开闸。`dev/qa_night_relay.gd` 走真实双人输入，含错站内放弃、观战、赶往同一站做复活任务和两侧交接。统一验收时合并看这两个入口。
 
 ## 地下设施模型（HY-07）

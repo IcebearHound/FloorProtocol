@@ -8,6 +8,8 @@ const Cut=preload("res://scripts/campaign/night_cut.gd")
 const Line=preload("res://scripts/campaign/night_junction.gd")
 const Trial=preload("res://scripts/campaign/night_trial.gd")
 const Capsize=Line.Capsize
+const Signals=Line.Signals
+const FRAME_LEAD=.132
 const Clinch=preload("res://scripts/campaign/night_clinch.gd")
 var clinch: Clinch
 var store=preload("res://scripts/campaign/night_forge.gd").new()
@@ -147,25 +149,68 @@ func space_audio(sound,row,r,who):
 	var close=Trial.point(row).distance_to(Trial.point(r)) if r.kind in ["ward","claim"] else 0.
 	match r.kind:
 		"switch":
-			if floori(clock/Trial.CROSSING)!=floori(r.t/Trial.CROSSING): sound.effect("metro_arrival",-13.,.92)
-			if fmod(clock,Trial.CROSSING)<1.873 and fmod(r.t,Trial.CROSSING)>=1.873: sound.effect("metro_depart",-12.,1.16)
+			var leg=Signals.run(r)
+			var prior_leg=previous.get("leg",leg)
+			if leg!=prior_leg and leg<3:
+				sound.effect("spindle_return",-11.,1.17 if leg==1 else .71)
+				sound.effect("metro_arrival",-12.,.73 if leg==1 else 1.078)
+			var distance=Signals.car_offset(r,row.d)
+			var old=previous.get("head",distance) if prior_leg==leg else -50.
+			if leg<3 and distance>=-6.36 and old< -6.36:
+				sound.effect("metro_depart",-9.,.84 if leg==2 else 1.16)
+			if leg<3 and distance>=-.11 and old<-.11:
+				sound.effect("lung_joists",-12.,.81 if leg==2 else 1.1)
+			if Trial.board_clear(r) and not previous.get("clear",true): sound.effect("lift_seal",-10.)
+			previous.head=distance; previous.leg=leg; previous.clear=Trial.board_clear(r)
 		"print":
-			if not Trial.inside_light(row,r) and previous.get("lit",true): sound.effect("lung_shutter",-10.,.869)
+			var age=Signals.exposure(r)
+			var before=previous.get("exposure",-1.)
+			if age>=0. and before<0.: sound.effect("other_sheet",-9.,.692)
+			elif age>=Signals.SHUTTER and before<Signals.SHUTTER: sound.effect("lung_shutter",-8.,1.13)
+			elif not Trial.inside_light(row,r) and previous.get("lit",true): sound.effect("lung_filament",-13.,.869)
 			elif floori(clock*1.8)!=floori(r.t*1.8): sound.effect("case_clasp",-22.,.925)
+			previous.exposure=age
 		"veil":
-			if Trial.lantern(r)>=2.41 and fmod(clock,5.4)<2.41: sound.effect("bell",-9.,.71)
-			if Trial.lantern(r)>=3.21 and fmod(clock,5.4)<3.21: sound.effect("sleeve_swish",-13.,.628)
+			if Trial.lantern(r)>=Signals.BELL and fmod(clock,Signals.SEDAN)<Signals.BELL: sound.effect("bell",-9.,.71)
+			if Trial.lantern(r)>=Signals.STILL and fmod(clock,Signals.SEDAN)<Signals.STILL: sound.effect("sleeve_swish",-13.,.628)
+			var passing=Signals.procession(r)-row.d
+			if passing<2.71 and previous.get("poles",passing)>=2.71:
+				sound.effect("strike_silk",-9.,.818)
+				sound.effect("other_thread",-14.,1.176)
+			previous.poles=passing
 		"kiln":
-			if Trial.furnace(r)>=2.12 and fmod(clock,4.15)<2.12: sound.effect("lung_filament",-12.,.8)
-			if Trial.furnace(r)>=3.51 and fmod(clock,4.15)<3.51: sound.effect("lung_squall",-9. if not Trial.shelter(row,r) else -21.,.834)
+			var cycle=Trial.furnace(r)
+			var then=fmod(clock,Signals.BELL_PERIOD)
+			if cycle>=Signals.POUR-.807 and then<Signals.POUR-.807: sound.effect("lung_filament",-12.,.8)
+			if cycle>=Signals.POUR and then<Signals.POUR: sound.effect("other_bellows",-9.,.679)
+			if Signals.double_bell(r) and cycle>=Signals.POUR+Signals.ECHO and then<Signals.POUR+Signals.ECHO:
+				sound.effect("other_bellows",-10.,.97)
+			var age=Signals.wave(r,row.d)
+			var prior=previous.get("wave",age)
+			if (age>=0. and prior<0.) or (Signals.double_bell(r) and age>=Signals.ECHO and prior<Signals.ECHO):
+				sound.effect("lung_squall",-17. if Trial.shelter(row,r) else -9.,.834)
+			if r.chimes>previous.get("chimes",r.chimes): sound.effect("bell",-9.,.706+r.chimes*.149)
+			previous.wave=age; previous.chimes=r.chimes
 		"ward":
-			if not Trial.watched([row],r) and floori(clock*3.8)!=floori(r.t*3.8): sound.effect("step_scrape",clampf(-4.-close,-23.,-7.),.73)
+			var time=r.round_time
+			if time>=Signals.LOOK and previous.get("round",0.)<Signals.LOOK: sound.effect("lift_chime",-9.,1.33)
+			if time>=Signals.LOOK+Signals.SIREN and r.marks<2:
+				var passed=0
+				for i in Signals.BEDS:
+					if Signals.bed_depth(r,i)>row.d-1.697: passed+=1
+				if passed>previous.get("passed",0): sound.effect("other_bed",-9.,.773+.156*passed)
+				previous.passed=passed
+			else: previous.passed=0
+			if marks<r.marks: sound.effect("spindle_stop",-10.,1.12)
+			if time<Signals.LOOK and not Trial.watched([row],r) and floori(clock*3.8)!=floori(r.t*3.8): sound.effect("step_scrape",clampf(-4.-close,-23.,-7.),.73)
+			previous.round=time
 		"flood":
 			if marks!=r.marks:
 				sound.effect("spindle_return",-10.)
 				sound.effect("lung_wash",-13.)
 			if Capsize.charging(r):
 				if changed: sound.effect("lung_draw",-8.,.71 if r.marks else 1.09)
+				if Capsize.breaking(r) and changed: sound.effect("strike_gulp",-9.,.597)
 				if last<Capsize.wind(r) and beat>=Capsize.wind(r): sound.effect("lung_spit",-7.,1.21)
 				if act=="ram" and last<Capsize.WIND+.35 and beat>=Capsize.WIND+.35:
 					sound.effect("spindle_stop",-8.,.75)
@@ -184,11 +229,37 @@ func space_audio(sound,row,r,who):
 			elif act in ["behind","flight"] and floori(beat*3.7)!=floori(last*3.7):
 				sound.effect("step_scrape",clampf(-6.-3.*absf(r.d-row.d),-22.,-8.),.73)
 		"claim":
-			if marks!=r.marks: sound.effect("case_clasp",-9.)
+			var prior=previous.get("drop",0.)
+			if r.drop_time>0. and prior<=0.: sound.effect("case_clasp",-11.,1.192)
+			if r.drop_time>=Signals.WEIGH and prior<Signals.WEIGH: sound.effect("other_ratchet",-8.,.81)
+			if r.drop_time>=Signals.DROP and prior<Signals.DROP:
+				sound.effect("other_stamp",-7.,.66)
+				sound.effect("spindle_stop",-11.,.937)
+			elif marks!=r.marks: sound.effect("case_clasp",-9.)
 			elif floori(clock*1.7)!=floori(r.t*1.7): sound.effect("locker_rattle",clampf(-9.-close,-25.,-10.),.819)
+			previous.drop=r.drop_time
 	previous.t=r.t; previous.marks=r.marks
 	previous.act=act; previous.beat=beat
 	if r.kind=="print": previous.lit=Trial.inside_light(row,r)
+
+# A 22 m/s shock front would jump two metres between network packets.
+# Extrapolate only the clocks of actions the host has already started.
+# Neither collision, focus/marks nor the shared room dictionary advances.
+static func visual_room(r: Dictionary,at: float) -> Dictionary:
+	var ahead=clampf(at-r.t,0.,FRAME_LEAD)
+	if ahead<=0.: return r
+	var picture=r.duplicate()
+	picture.t+=ahead
+	match r.kind:
+		"ward":
+			if r.round_time>=Signals.LOOK:
+				picture.round_time=minf(r.round_time+ahead,Signals.LOOK+Signals.SIREN+Signals.RUSH)
+		"claim":
+			if Signals.pressing(r):
+				picture.drop_time=minf(r.drop_time+ahead,Signals.DROP+Signals.CRUSH+Signals.LIFT)
+		"flood","hooks":
+			if r.get("beat",0.)>0.: picture.beat+=ahead
+	return picture
 
 func present(route,j: Dictionary,token: String,person,row: Dictionary,observing: bool,dt: float):
 	var g=route.c.game
@@ -213,20 +284,25 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 		fallen_time+=dt
 		row.hurt=minf(row.hurt,maxf(0.,Trial.BRUISE-fallen_time))
 	else: fallen_time=0.
-	guide.sync(route,j,token,row,r,person,observing,route.frame)
-	var black=0.
-	var bruise=0.
-	var heat=0.
-	var water=0.
-	if code=="film":
-		black=film.run(eye,route.frame,g.sound)
-	else:
+	if code!="film":
 		var t=float(r.get("t",row.age))
 		if row.phase=="leaving" and not previous.has("leaving"):
 			previous.leaving=true
 			local_age=0.
 			g.sound.effect("metro_depart",-16.)
-		local_age=t if g.authority else clampf(local_age+dt,t,t+.132)
+		var reset=g.authority or person.downed or t<previous.get("snapshot",0.)
+		local_age=t if reset else clampf(local_age+dt,t,t+FRAME_LEAD)
+		previous.snapshot=t
+		if not reset and not r.is_empty(): r=visual_room(r,local_age)
+	guide.sync(route,j,token,row,r,person,observing,route.frame)
+	var black=0.
+	var bruise=0.
+	var heat=0.
+	var water=0.
+	var negative=0.
+	if code=="film":
+		black=film.run(eye,route.frame,g.sound)
+	else:
 		stage.swivel=g.head_bob
 		stage.tick(j,row,r,local_age,dt)
 		stage.companions(route,j,token,row,dt)
@@ -236,6 +312,8 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 		if protect and not previous.get("shield",false): g.sound.effect("bell",-13.,1.113)
 		previous.shield=protect
 		var h=.493 if person.downed else 1.579
+		if code=="veil" and not person.downed:
+			h-=.683*smoothstep(.146,-Signals.BOW,-row.pitch)
 		if g.head_bob and not person.downed: h+=sin(row.step*4.41)*.019
 		var at=Vector3(row.x,h,-row.d)
 		witness=witness.lerp(at,minf(1.,dt*13.)) if observing or person.downed else at
@@ -253,9 +331,24 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 			var reverse=Capsize.from_roof(r)
 			var level=stage.tide.position.y
 			water=lerpf(smoothstep(h-.19,h+.03,level),1.-smoothstep(h-.03,h+.19,level),reverse)
-		if code=="kiln" and not Trial.shelter(row,r):
-			heat=smoothstep(3.48,3.59,Trial.furnace(r))
-			if g.head_bob: eye.rotation.z+=.018*heat*sin(local_age*57.)
+		var impact=0.
+		if code=="kiln":
+			var age=Signals.wave(r,row.d)
+			var closest=absf(age-.11)
+			if Signals.double_bell(r): closest=minf(closest,absf(age-Signals.ECHO-.11))
+			impact=1.-smoothstep(.04,.37,closest)
+			heat=impact*(.18 if Trial.shelter(row,r) else .81)
+		elif code=="switch" and Signals.run(r)<3:
+			impact=1.-smoothstep(1.85,5.94,absf(Signals.car_offset(r,row.d)-2.931))
+		elif code=="claim" and Signals.pressing(r):
+			impact=1.-smoothstep(.0,.322,absf(r.drop_time-Signals.DROP))
+		elif code=="veil":
+			impact=1.-smoothstep(.12,2.643,absf(Signals.procession(r)-row.d))
+		elif code=="print":
+			negative=1.-smoothstep(.034,.327,absf(Signals.exposure(r)-Signals.SHUTTER))
+		if g.head_bob and not person.downed:
+			eye.rotation.z+=.014*impact*sin(local_age*37.)
+			eye.position.y+=.017*impact*cos(local_age*43.6)
 		if row.hurt>0. and g.head_bob: eye.rotation.z+=.052*row.hurt*sin(local_age*31.)
 		if clinch:
 			clinch.advance(eye,row.hurt,observing,dt,g.sound)
@@ -267,7 +360,7 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 		black=maxf(1.-smoothstep(.0,.283,elapsed),passage_camera(g.head_bob,local_age))
 		if code=="hooks":
 			var mid=1.-smoothstep(.0,.39,absf(Capsize.inversion(r)-.5))
-			black=maxf(black,mid)
+			black=maxf(black,mid*(.19 if g.head_bob else 1.))
 		if code=="print": black=maxf(black,.354*smoothstep(.11,1.16,row.noise))
 		if row.phase=="leaving":
 			black=maxf(black,smoothstep(.648,Line.LEAVE,local_age))
@@ -278,3 +371,4 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 	lens.set_shader_parameter("flare",heat)
 	lens.set_shader_parameter("blackout",black)
 	lens.set_shader_parameter("submerged",water)
+	lens.set_shader_parameter("negative",negative)

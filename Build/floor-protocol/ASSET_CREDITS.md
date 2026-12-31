@@ -572,6 +572,8 @@ A02 客厅木刻版画《槐荫路上》（assets/threshold_lane/crossing.png）
 
 地铁的隔离病床牌、站名、八块错站牌、到站与返程灯板、接应闸牌、灯笼贴花和票戳（`assets/safe07/printing/metro/`）为本项目用 OpenAI ImageGen 原创的印刷图集。病房号、站台柱号、铸声厂避险编号与 SAFE-07 导视共用数字牌。
 
+异常地铁的悬桥、剥开的车壳、机关、巨像和车群由本项目在 [span.py](../../Tools/game/last_service/span.py)、[apparitions.py](../../Tools/game/last_service/apparitions.py) 和 [undertow.py](../../Tools/game/last_service/undertow.py) 建模。环廊远景、地面搪瓷导标、机关面模和列车窗内乘客（`assets/last_service/` 下的 `sky_concourse.png`、`sky_sidetrack.png`、`pilot_lamps.png`、`daemon_optics.png`、`stranded.png`）为本项目用 OpenAI ImageGen 原创的五张图集。[图集分区和制作说明](../../Tools/game/last_service/station_visions.md)。
+
 槐荫里站内的江湾旅行社、槐荫家园、小满橘子汽水、双喜牌水壶广告画及屏蔽门安全贴（`assets/fieldwork/huaiyin_{ferry,daylight,homecoming,neighbours,sills}.png`）由本项目使用 OpenAI ImageGen 原创生成。旅行社和楼盘灯箱的局部动画由游戏着色器实时合成。
 
 槐荫里站 7 号线的中英站名、线路图、换乘标记、站柱立牌、前后站名牌、登车方向、门号、应急设备标贴和点阵屏字版（`assets/fieldwork/huaiyin_{line7,signals,pillar,platform}.png`）由本项目使用 OpenAI ImageGen 原创生成。站台门楣、设备箱和地面排队标线按现场尺寸制作，目的地屏随实际列车状态切换。

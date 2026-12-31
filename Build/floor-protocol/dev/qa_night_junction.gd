@@ -4,6 +4,7 @@ extends SceneTree
 const Line=preload("res://scripts/campaign/night_junction.gd")
 const Trial=preload("res://scripts/campaign/night_trial.gd")
 const Capsize=Line.Capsize
+const Signals=Line.Signals
 var failed=[]
 var count=0
 
@@ -48,6 +49,7 @@ func _initialize():
 	check(variants.size()==3,"the true station is not a fixed ordinal")
 	carriage_save()
 	second_look()
+	legacy_rooms()
 	var saved=Line.make(165)
 	saved.erase("timetable")
 	saved.erase("dwell")
@@ -129,6 +131,18 @@ func carriage_save():
 		j.people.B.x=side*12.1
 		check(not Line.valid(s),"reject a position beyond the car")
 
+func legacy_rooms():
+	var ward={"kind":"ward","marks":0}
+	Signals.prepare(ward,9.33)
+	Signals.prepare(ward,0.)
+	check(ward.marks==1 and ward.round_time==0.,"an entering helper cannot lower a cleared screen")
+	var kiln={"kind":"kiln","marks":0}
+	Signals.prepare(kiln,18.17)
+	check(kiln.chimes==3,"keep passed shelters when loading an old car")
+	var porter={"kind":"claim","marks":1}
+	Signals.prepare(porter,14.)
+	check(Trial.open(porter),"a previously unlocked luggage gate stays unlocked")
+
 func exercise(kind: String):
 	var j=Line.make(29)
 	Line.register(j,["A","B"])
@@ -148,14 +162,40 @@ func exercise(kind: String):
 			a.x=safe
 			check(not Trial.threat(a,r,true,false,.03),"opposite lane is clear")
 			r.t+=Trial.CROSSING
-			check(Trial.rail_side(r)==safe and Trial.threat(a,r,true,false,.03),"train switches sides")
+			a.d=Trial.train_front(r)
+			check(Trial.rail_side(r)==safe and Trial.threat(a,r,true,false,.03),"train reverses and switches sides")
+			a.d+=1.
+			check(not Trial.threat(a,r,true,false,.03),"no phantom tail in front of the reversing train")
+			r.t=Trial.CROSSING*2.+2.36
+			a.d=Trial.train_front(r)
+			for side in [-1,1]:
+				a.x=side*1.27
+				check(Trial.threat(a,r,true,false,.03),"both rails live at once")
+			a.x=0.
+			check(not Trial.threat(a,r,true,false,.03) and not Trial.open(r),"narrow centre strip between the trains")
+			a.d=Signals.SIGNAL_GATE-.49
+			Trial.move(a,r,Vector2.UP,true,.11)
+			check(a.d<Signals.SIGNAL_GATE,"no sprint through the lowered arm")
+			r.t=Trial.CROSSING*3.
+			check(Trial.open(r) and not Trial.threat(a,r,true,false,.03),"the fourth train never comes")
 		"print":
 			r.t=2.4; a.d=19.
 			check(Trial.threat(a,r,true,false,1.21) and not Trial.open(r),"hiding at the dark exit is not a solution")
 			var projector_time=r.t
 			Trial.repel(a,r)
-			check(Trial.inside_light(a,r) and r.t<=projector_time+.001,"repel returns the runner to the light, not vice versa")
-			r.t=12.; check(Trial.open(r),"exit follows the projector")
+			check(Trial.inside_light(a,r) and r.t==projector_time,"a miss never rewinds somebody else's light")
+			for start in Signals.EXPOSURES:
+				r.t=start+.331
+				var lit=Trial.pool(r); var vacant=Signals.second_pool(r)
+				check(Signals.lit(lit,r) and Signals.lit(vacant,r),"both circles are live during a handoff")
+				check(vacant.y>lit.y+2. and lit.distance_to(vacant)<Trial.WALK*Signals.SHUTTER,"the next light is ahead and reachable on foot")
+				r.t=start+Signals.SHUTTER+.031
+				check(Signals.flash(lit,r) and not Signals.lit(lit,r) and Signals.lit(vacant,r),"only the occupied pool burns")
+				check(Signals.flash(lit.lerp(vacant,.5),r) and not Signals.flash(vacant,r),"the space between enlargers offers no cover")
+				r.t=start+Signals.DEVELOP+.001
+				check(Trial.pool(r).distance_to(vacant)<.04,"the spare takes over without a jump")
+			r.t=12.; check(not Trial.open(r),"two real stops delay opening")
+			r.t=15.; check(Trial.open(r),"exit follows the projector")
 		"hooks":
 			var old=r.duplicate()
 			for key in ["act","beat","focus"]: old.erase(key)
@@ -190,9 +230,18 @@ func exercise(kind: String):
 			for n in 65: Trial.chase([a],r,.033)
 			check(Trial.threat(a,r,false,false,.033),"staring through the shriek gets grabbed")
 			a.pitch=0.
+			Capsize.change(r,"flight")
+			a.d=Capsize.LAST_RACK-.04; a.x=Trial.gap(r,2)
+			check(Trial.move(a,r,Vector2.UP,true,.04),"the sky hook closes the previous lane")
+			a.x=Capsize.escape_lane(r,Trial.gap(r,2))
+			check(not Trial.move(a,r,Vector2.UP,true,.04) and a.d>Capsize.LAST_RACK,"the neighbouring lane stays open")
 		"veil":
 			r.t=4.; check(Trial.threat(a,r,true,false,.26),"bride hears walking")
 			check(not Trial.threat(a,r,false,false,.2),"freeze in time")
+			a.d=Signals.procession(r)
+			check(Trial.threat(a,r,false,false,.03),"the shafts reach even a stationary head")
+			a.pitch=Signals.BOW-.01
+			check(not Trial.threat(a,r,false,false,.03),"bow under the poles")
 		"flood":
 			var old=r.duplicate()
 			for key in ["act","beat","focus"]: old.erase(key)
@@ -228,24 +277,70 @@ func exercise(kind: String):
 			check(r.act=="ram" and Capsize.mouth(r).y<a.d,"rear attack confirmed by overhead gaze")
 			a.yaw=0.; a.pitch=0.; a.x=0.
 			for n in 76: Trial.chase([a],r,.033)
-			check(Trial.open(r) and Trial.depth(r)<=.12,"let both bites reach their valves")
+			check(not Trial.open(r) and r.act=="last" and Trial.depth(r)<=.12,"the adult remains after both drains open")
 			a.d=14.
 			Trial.chase([a],r,.033)
 			r.beat=Capsize.wind(r)+.31
 			Trial.place(a,Capsize.mouth(r))
 			check(Trial.threat(a,r,false,false,.033),"one last lunge in the drained aisle")
+			a.x=0.
+			check(Trial.threat(a,r,false,false,.033),"straddling the centre cannot dodge the adult")
+			a.x=-signf(r.x)*1.21
+			check(not Trial.threat(a,r,false,false,.033),"other half of the aisle is clear")
+			r.beat=Capsize.wind(r)+Capsize.DASH+.01
+			check(not Trial.open(r),"the door cannot open underwater")
+			r.beat+=Capsize.RESURFACE
+			check(Trial.open(r),"the gate has risen behind the tail")
 		"kiln":
-			r.t=3.8; check(Trial.threat(a,r,false,false,.05),"blast in the open")
+			r.variant=2
+			r.t=Signals.POUR+23./Signals.SOUND_SPEED+.1
+			check(Trial.threat(a,r,false,false,.05),"blast in the open")
 			a.d=Trial.COVERS[0]; a.x=Trial.shade(r,0)
 			check(Trial.shelter(a,r) and not Trial.threat(a,r,false,false,.05),"actual acoustic shadow")
+			check(Signals.double_bell(r) and not Trial.collect(a,r),"the first blow cannot ring a double")
+			r.t+=Signals.ECHO
+			check(Trial.collect(a,r) and not Trial.collect(a,r) and r.chimes==1 and not Trial.open(r),"one bell per shelter, in order")
+			var invalid=s.duplicate(true)
+			invalid.junction.rooms[a.room].chimes=5
+			check(not Line.valid(invalid),"reject impossible foundry progress")
 		"ward":
 			r.t=2.; var before=r.d
 			Trial.chase([a],r,.1); check(r.d>before,"unseen stalker advances")
 			a.yaw=PI; before=r.d
 			Trial.chase([a],r,.1); check(r.d==before,"gaze holds stalker")
+			a.d=Signals.ROUNDS[0]
+			for i in 12: Trial.chase([a],r,.033)
+			check(r.round_time>Signals.LOOK and not Signals.rolling(a,r),"gaze starts the warning before any trolley can hit")
+			r.round_time=Signals.LOOK+Signals.SIREN+Signals.RUSH*.409
+			a.d=Signals.bed_depth(r,0); a.x=Signals.round_side(r)
+			check(Trial.threat(a,r,false,false,.033),"the visible trolley hits its own lane")
+			a.x=-a.x
+			check(not Trial.threat(a,r,false,false,.033),"blue half is clear")
+			for n in 32: Trial.chase([a],r,.033)
+			check(r.marks==1 and Signals.round_side(r)==a.x and not Trial.open(r),"second convoy changes sides")
 		"claim":
 			check(not Trial.open(r) and Trial.wall(r,Vector2(0,4)),"baggage blocks shortcut")
-			r.marks=1; check(Trial.open(r),"ticket opens gate")
+			Trial.place(a,Trial.key_point(r))
+			check(Trial.collect(a,r) and not Trial.open(r),"the tag arms the press, not the exit")
+			Trial.place(a,Signals.PRESS)
+			check(Trial.collect(a,r) and not Signals.pressing(r),"a real step starts the scale")
+			a.d-=1.17
+			Trial.chase([a],r,.033)
+			check(not Signals.weighing(r),"running across the plate cannot open the door")
+			Trial.place(a,Signals.PRESS)
+			Trial.collect(a,r)
+			for n in 22: Trial.chase([a],r,.033)
+			check(Signals.pressing(r) and not Trial.threat(a,r,false,false,.033),"a red ring gives time to get out")
+			for n in 38: Trial.chase([a],r,.033)
+			check(Trial.point(r).distance_to(Signals.PRESS)<.05,"the press takes the porter")
+			check(Trial.threat(a,r,false,false,.033) and Line.valid(JSON.parse_string(JSON.stringify(s))),"impact survives a save")
+			var missed=r.duplicate()
+			Trial.repel(a.duplicate(),missed)
+			check(not Trial.open(missed) and not Signals.pressing(missed),"a crushed passenger must bait again")
+			a.d+=1.36
+			check(not Trial.threat(a,r,false,false,.033),"clear the red ring")
+			for n in 33: Trial.chase([a],r,.033)
+			check(Trial.open(r),"an empty stamp releases the lock")
 	Trial.repel(a,r)
 	var recoil=Trial.point(a)
 	check(Trial.caught(a) and a.guard>Trial.BRUISE,"repel begins one hold "+kind)

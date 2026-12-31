@@ -4,6 +4,7 @@ extends RefCounted
 ## or a transient peer id. Empty rows mean "still on the physical platform".
 const Capsize=preload("res://scripts/campaign/night_capsize.gd")
 const Tells=preload("res://scripts/campaign/night_tells.gd")
+const Signals=preload("res://scripts/campaign/night_signals.gd")
 const CARS=["hooks","veil","flood"]
 const STATIONS=["ward","kiln","claim","switch","print"]
 # The last three stops have a stranded car in the bay. A full manifest
@@ -241,8 +242,9 @@ static func open_room(j: Dictionary,token: String,kind: String,cursor: int):
 		"d":-4.4 if kind=="ward" else 16.,"side":signf(x),"variant":(int(j.seed)+int(number))%6}
 	var row=start(j,token,cursor,"escape",number)
 	Capsize.prepare(j.rooms[number],row)
+	Signals.prepare(j.rooms[number],0.)
 	row.guard=.78 if kind=="hooks" else 2.
-	if kind=="print": row.pitch=-.344
+	if kind=="print": row.pitch=-.33
 
 static func disembark(j: Dictionary,token: String):
 	if j.people[token].phase!="stop" or due(j,token): return
@@ -259,7 +261,7 @@ static func rendezvous(j: Dictionary,token: String,patient: String) -> bool:
 	var row=start(j,token,int(own.get("cursor",target.cursor)),"escape",target.room)
 	if own.get("phase","")=="lock": row.to_lock=true
 	row.guard=6.
-	if j.rooms[target.room].kind=="print": row.pitch=-.344
+	if j.rooms[target.room].kind=="print": row.pitch=-.33
 	return true
 
 static func escaped(j: Dictionary,token: String):
@@ -369,6 +371,16 @@ static func valid(s: Dictionary) -> bool:
 		if not number(r.get("x"),-6.,6.) or not number(r.get("d"),-10.,35.): return false
 		if not Capsize.valid(r): return false
 		if r.has("act") and (not number(r.get("beat"),0.,1e9) or not number(r.get("focus"),0.,Capsize.STARE)): return false
+		if r.has("round_time"):
+			if r.kind!="ward" or not number(r.round_time,0.,Signals.LOOK+Signals.SIREN+Signals.RUSH): return false
+			if r.marks==2 and r.round_time!=0.: return false
+		elif r.kind=="ward" and r.marks!=0: return false
+		if r.has("drop_time"):
+			if r.kind!="claim" or not number(r.drop_time,0.,Signals.DROP+Signals.CRUSH+Signals.LIFT): return false
+			if r.marks!=1 and r.drop_time!=0.: return false
+		elif r.kind=="claim" and r.marks>1: return false
+		if r.has("chimes") and (r.kind!="kiln" or not integer(r.chimes,0,4)): return false
+		if r.kind not in ["ward","flood","claim"] and r.marks!=0: return false
 	for token in j.people:
 		var row=j.people[token]
 		if not j.crew.has(token) or not row is Dictionary or not integer(row.get("serial"),1,int(j.serial)): return false

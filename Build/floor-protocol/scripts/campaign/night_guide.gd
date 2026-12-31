@@ -4,16 +4,17 @@ extends Control
 const Line=preload("res://scripts/campaign/night_junction.gd")
 const Trial=preload("res://scripts/campaign/night_trial.gd")
 const Capsize=Line.Capsize
+const Signals=Line.Signals
 const Ink=preload("res://scripts/registry_skin.gd")
 const Motion=preload("res://scripts/pad_motion.gd")
-const BASE=Color("071417e8")
+const BASE=Color("091226ed")
 const PAPER=Color("ecdcac")
-const DARK=Color("182828")
-const JADE=Color("186663")
+const DARK=Color("18243c")
+const JADE=Color("24548c")
 const WHITE=Color("fff5db")
-const DIM=Color("b2c9bc")
+const DIM=Color("bccce3")
 const WARN=Color("ff9371")
-const COOL=Color("99eadd")
+const COOL=Color("92dcff")
 const GOLD=Color("fdc36e")
 var phase=""
 var title=""
@@ -162,16 +163,22 @@ func sync(route,j: Dictionary,token: String,row: Dictionary,room: Dictionary,p,o
 						"behind","perch","shriek":
 							urgent=true
 							progress=room.focus/Capsize.STARE
-						"flight": urgent=true
+						"flight":
+							urgent=true
+							progress=clampf((row.d-Trial.ARCH[2])/(Capsize.LAST_RACK-Trial.ARCH[2]),0.,1.)
 				"print":
 					progress=minf(1.,row.noise/1.17)
 					urgent=urgent or not Trial.inside_light(row,room)
+					if Signals.exposure(room)>=0.:
+						progress=minf(1.,Signals.exposure(room)/Signals.SHUTTER)
+						urgent=urgent or Trial.point(row).distance_to(Signals.second_pool(room))>Trial.LIT_RADIUS
 				"switch":
-					var head=Trial.train_front(room)
-					urgent=urgent or (head+6.43>row.d and row.x*Trial.rail_side(room)>-.31)
+					var approaching=Signals.run(room)<3 and Signals.car_offset(room,row.d)<Signals.TRAIN
+					urgent=urgent or (approaching and Signals.rail_danger(room,row.x))
+					if approaching: progress=minf(1.,Signals.run_time(room)/Signals.CROSSING)
 				"veil":
-					progress=minf(1.,Trial.lantern(room)/3.21)
-					urgent=urgent or Trial.lantern(room)>2.47
+					progress=minf(1.,Trial.lantern(room)/Signals.STILL)
+					urgent=urgent or Trial.lantern(room)>Signals.BELL
 				"flood":
 					progress=minf(1.,Trial.depth(room)/1.59)
 					urgent=urgent or progress>.74 or Capsize.charging(room)
@@ -180,10 +187,19 @@ func sync(route,j: Dictionary,token: String,row: Dictionary,room: Dictionary,p,o
 					elif Capsize.charging(room):
 						progress=minf(1.,room.beat/Capsize.wind(room))
 				"kiln":
-					progress=minf(1.,Trial.furnace(room)/3.56)
-					urgent=urgent or Trial.furnace(room)>2.2 and not Trial.shelter(row,room)
+					progress=clampf(1.+Signals.resonance(room,row.d)/3.4,0.,1.)
+					urgent=urgent or (Trial.furnace(room)>1.47 and Signals.resonance(room,row.d)<Signals.PULSE and not Trial.shelter(row,room))
 				"ward":
 					urgent=urgent or not Trial.watched([row],room)
+					if room.round_time>0.:
+						progress=minf(1.,room.round_time/(Signals.LOOK+Signals.SIREN))
+						urgent=urgent or row.x*Signals.round_side(room)>=-.09
+				"claim":
+					if Signals.pressing(room):
+						progress=minf(1.,(room.drop_time-Signals.WEIGH)/(Signals.DROP-Signals.WEIGH))
+						urgent=urgent or Trial.point(row).distance_to(Signals.PRESS)<Signals.PRESS_RADIUS
+					elif Signals.weighing(room):
+						progress=room.drop_time/Signals.WEIGH
 	show(); queue_redraw()
 
 func text_at(at: Vector2,words: String,px: int,col: Color,width: int=-1,face=Ink.BODY):
@@ -250,7 +266,7 @@ func _draw():
 		draw_rect(Rect2(38,43,4,76),WARN if urgent else COOL)
 		text_at(Vector2(59,76),title,23,WHITE)
 		if phase=="escape":
-			draw_rect(Rect2(60,95,137,4),Color("394641"))
+			draw_rect(Rect2(60,95,137,4),Color("333c54"))
 			draw_rect(Rect2(60,95,137*health/float(limit),4),WARN if health<=45 else COOL)
 			text_at(Vector2(205,103),str(health),16,DIM,-1,Ink.INDEX)
 		else:

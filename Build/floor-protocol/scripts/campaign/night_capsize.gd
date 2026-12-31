@@ -15,7 +15,10 @@ const DUCK=2.08
 const WIND=1.18
 const DASH=.54
 const RECOVER=.67
+const RESURFACE=.48
 const ROOF=3.14
+const LAST_RACK=14.36
+const BREAKER=13.53
 
 static func change(r: Dictionary,act: String):
 	r.act=act; r.beat=0.; r.focus=0.
@@ -65,6 +68,11 @@ static func spring(r: Dictionary) -> float:
 
 static func perch_point(gap: float) -> Vector3:
 	return Vector3(gap,2.54,-ARCH[2]+.46)
+
+# The hands through the roof grab the lane just used. Always leave a
+# neighbouring lane open: never ask for a two-lane dash in the last 4 m.
+static func escape_lane(r: Dictionary,gap: float) -> float:
+	return r.side*1.12 if is_zero_approx(gap) else 0.
 
 static func sight(p: Dictionary,at: Vector3) -> bool:
 	var forward=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
@@ -135,6 +143,18 @@ static func from_roof(r: Dictionary) -> float:
 static func charging(r: Dictionary) -> bool:
 	return r.get("act","") in ["ram","bite"]
 
+static func breaking(r: Dictionary) -> bool:
+	return r.marks==2 and r.get("act","")=="bite"
+
+static func gate_dive(r: Dictionary) -> float:
+	if r.marks<2: return from_roof(r)
+	if r.get("act","gone")=="gone": return 0.
+	if not breaking(r): return 1.
+	return 1.-smoothstep(0.,RESURFACE,r.beat-wind(r)-DASH)
+
+static func drained(r: Dictionary) -> bool:
+	return r.marks==2 and gate_dive(r)<=0.
+
 static func wind(r: Dictionary) -> float:
 	return .78 if r.marks==2 else WIND
 
@@ -172,14 +192,18 @@ static func flood(r: Dictionary,p: Dictionary,dt: float):
 		"reverse":
 			if r.beat>=TURN: change(r,"lure")
 		"last":
-			# The last ambush erupts from the exit, ahead of a sprinter.
-			if p.d>=13.53:
-				r.x=p.x; r.d=15.22
+			# The adult bites an entire half-car. Commit to a side before
+			# the wind-up; circling the valve cannot re-aim the attack.
+			if p.d>=BREAKER:
+				r.x=.83 if p.x>=0. else -.83
+				r.d=15.22
 				change(r,"bite")
 
 static func bite(p: Dictionary,r: Dictionary) -> bool:
 	if water(r)>1.59: return true
 	if not charging(r) or r.beat<wind(r) or r.beat>=wind(r)+DASH: return false
+	if breaking(r):
+		return absf(p.d-mouth(r).y)<.931 and p.x*signf(r.x)>-.24
 	return Vector2(p.x,p.d).distance_to(mouth(r))<.79
 
 static func recoil(p: Dictionary,r: Dictionary):
@@ -205,13 +229,16 @@ static func instruction(p: Dictionary,r: Dictionary) -> String:
 		"roll": return "吊环在脚下……" if sealed(r) else "转回去，沿头顶蓝箭头过第二排"
 		"perch": return "靠近最后一排，抬头找那张脸" if p.d<=8.4 else "抬头，看准最后一排探下来的脸"
 		"shriek": return "别看它！低头看脚下！"
-		"fall": return "它松手了……" if sealed(r) else "穿过地上的蓝箭头，准备跑！"
-		"flight": return "它追上来了，跑进蓝灯门！"
+		"fall": return "它松手了……" if sealed(r) else "穿过脚下的箭头，接着换道！"
+		"flight": return "它追上来了，跑进蓝灯门！" if p.d>LAST_RACK else "巨手抓住了原路！换到相邻的蓝箭头"
 		"lure":
 			if r.marks==0: return "等水纹变红再闪开" if bait(p,r) else "贴近右边黄阀，把它引过来"
 			return "回头往上看，把它引向阀门" if bait(p,r) else "水在头顶！靠近前面左侧的黄阀"
 		"ram": return "离开黄阀，往过道中间闪！" if r.beat<WIND+DASH else "咬住了，快走！"
 		"reverse": return "水往上流了……"
-		"last": return "前面还有水声，准备横移"
-		"bite": return "它冲过来了，横向闪开！" if r.beat<wind(r)+DASH else "趁它潜下去，快走！"
+		"last": return "闸门外还有一条……向前引它出来"
+		"bite":
+			if r.beat>=wind(r)+DASH: return "趁它潜下去，快走！"
+			if breaking(r): return "整排座位都要被吞了！闪到另一边的蓝光里"
+			return "它冲过来了，横向闪开！"
 	return "穿过中央的蓝灯门"
