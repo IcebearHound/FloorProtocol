@@ -62,12 +62,7 @@ void fragment() {
 		float h = mod(p.y,4.);
 		bool portal = place.z>13.45 && abs(p.x-6.)<1.5 && p.y<3.8;
 		bool solid = portal || place.y>27.83;
-		float front = place.z>13.45 ? abs(p.x-6.) : 99.;
-		float stair = place.x>10.45 ? max(0.,abs(p.x+1.5)-1.5) : 99.;
-		float spine = min(front,stair);
 		float from_cap = 28.85-place.y;
-		float jade = (1.-smoothstep(1.282-px.x,1.282+px.x,spine))
-			*smoothstep(1.07,1.13,p.y)*smoothstep(.92,1.14,from_cap);
 		float edge_of_cast=gallery_edge(place);
 		float shade=1.-smoothstep(-.14,.234,edge_of_cast);
 		float under=smoothstep(2.64,3.81,h)*shade;
@@ -93,41 +88,32 @@ void fragment() {
 		float belt = abs(h-3.742);
 		float lip = (1.-smoothstep(.01,.21,belt))*(1.-smoothstep(27.84,28.04,p.y));
 		float tide = 1.-smoothstep(.12,1.12,from_cap+.26*tone);
-		// Small horizontal ivory slips on the flats, petrol-green vertical
-		// courses on the stair. Grimy render returns under each slab.
+		// Keep the ivory courses continuous across the stair and entrance bays.
 		float clay=smoothstep(1.01,1.17,p.y)*smoothstep(.11,.32,from_cap);
 		vec3 tile=plaster;
-		if (near_view>0. && jade<1. && clay>0.) {
+		if (near_view>0. && clay>0.) {
 			vec4 slips=fired_clay(p,dx,dy);
 			tile=mix(tile,slips.rgb,near_view);
-			relief-=.00145*slips.a*near_view*clay*(1.-jade)*(1.-shoulder);
+			relief-=.00145*slips.a*near_view*clay*(1.-shoulder);
 		}
 		colour=mix(vec3(.387,.373,.305),tile,clay);
-		colour=mix(colour,vec3(.079,.194,.174),jade);
 		colour=mix(colour,vec3(.572,.529,.435),shoulder*.8);
 		float stripe=1.-smoothstep(.086-px.y,.086+px.y,abs(h-.999));
-		colour=mix(colour,vec3(.201,.283,.244),stripe*clay*(1.-jade)*.68);
+		colour=mix(colour,vec3(.201,.283,.244),stripe*clay*.68);
 		if (near_view>0.) {
-			vec2 pitch = vec2(.097,.196);
-			vec2 gap = abs(fract((p-vec2(.0485,1.085))/pitch+.5)-.5)*pitch;
-			float mortar = max(seam(gap.x,.002,px.x),seam(gap.y,.002,px.y));
-			float joints = jade*(1.-shoulder)*near_view;
-			colour += vec3(.055,.046,.031)*mortar*joints;
-			relief -= .0016*mortar*joints;
 			float cut = max(seam(edge-1.481,.006,px.x),seam(h-3.574,.006,px.y));
 			colour *= 1.-.32*cut*near_view;
 			relief -= .002*cut*near_view;
 		}
-		float border = seam(spine-1.304,.037,px.x)*smoothstep(1.1,1.32,p.y);
 		float trace = (1.-smoothstep(.01,.263,abs(edge_of_cast-.062+tone*.171)))*smoothstep(1.56,3.82,h);
 		colour=mix(colour,colour*vec3(.595,.409,.267),trace);
-		colour*=1.-.38*border-.42*reveal;
+		colour*=1.-.42*reveal;
 		colour*=max(.37,1.-.28*lip-.31*tide-.27*leader-sill);
 		colour*=(1.-.324*enclosed)*(1.-.451*under);
 		colour *= mix(vec3(1.),vec3(.721,.775,.754),
 			wetness*clamp(.34+.49*wear+.65*leader+.6*wash,0.,1.));
 		colour *= 1.-.27*seam(from_cap-.154,.097,px.y);
-		rough = mix(.803,.535,clay*(1.-shoulder))-.055*jade-.165*wetness+.12*pore;
+		rough = mix(.803,.535,clay*(1.-shoulder))-.165*wetness+.12*pore;
 	} else {
 		colour = vec3(.247,.252,.23)*(1.-wetness*.24);
 	}
