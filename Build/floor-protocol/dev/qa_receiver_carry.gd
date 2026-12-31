@@ -19,7 +19,7 @@ func route():
 	for tile in pocket.bag_buttons:
 		if tile.item=="radio": slot=tile; break
 	if not check(slot!=null and pocket.contents().get("radio")==1,"a single receiver in the actual pack"):return
-	if not await select_stack(slot,"select receiver"): return
+	if not await opening_click(slot,"select receiver"): return
 	var mat=phone.inventory_inspection
 	if not await opening_click(mat.lens,"inspect actual receiver"): return
 	var shell=mat.rig.find_child("IndexedModel",true,false)

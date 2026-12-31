@@ -368,8 +368,8 @@ func set_slot(b: Button,item: String,count: int,index: int,kind: String):
 	b.show_task_reminder(reminder)
 	b.tooltip_text="" if item.is_empty() else item_title(item)
 	if b.pocket and kind=="bag" and item:
-		b.tooltip_text+="  ·  双击、E 或右键使用，单击或 T 拿取" if use_hint else "  ·  单击或 E 拿取"
-		b.tooltip_text+="  ·  Ctrl + 单击只选中"
+		b.tooltip_text+="  ·  单击选中"
+		b.tooltip_text+="  ·  双击、E 或右键使用，T 拿取" if use_hint else "  ·  E 或 T 拿取"
 	elif use_hint: b.tooltip_text+="  ·  右键使用"
 	if kind=="quick" and not item.is_empty(): b.tooltip_text+="  ·  "+str(index+1)
 	if not reminder.is_empty(): b.tooltip_text+="\n"+reminder

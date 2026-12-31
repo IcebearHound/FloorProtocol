@@ -95,12 +95,6 @@ func trace_experience():
 	print("EXPERIENCE_MILESTONE ",JSON.stringify(row))
 
 func opening_click(control: Control,label: String,refresh: Callable=Callable()) -> bool:
-	return await click_control(control,label,refresh,false)
-
-func select_stack(control: Control,label: String) -> bool:
-	return await click_control(control,label,Callable(),true)
-
-func click_control(control: Control,label: String,refresh: Callable,ctrl: bool) -> bool:
 	if not check(is_instance_valid(control) and control.is_visible_in_tree() and control is BaseButton and not control.disabled,"opening exposes enabled real control: "+label): return false
 	# Simulated physics can run several times between layout passes.
 	# Let the actual handset animation and scroll settle before hit testing.
@@ -123,8 +117,7 @@ func click_control(control: Control,label: String,refresh: Callable,ctrl: bool) 
 	var at=control.get_global_transform_with_canvas()*(control.size*.5)
 	var motion=InputEventMouseMotion.new(); motion.position=at; motion.global_position=at; root.push_input(motion,true)
 	for down in [true,false]:
-		var input=InputEventMouseButton.new(); input.position=at; input.global_position=at; input.button_index=MOUSE_BUTTON_LEFT
-		input.ctrl_pressed=ctrl; input.pressed=down; root.push_input(input,true)
+		var input=InputEventMouseButton.new(); input.position=at; input.global_position=at; input.button_index=MOUSE_BUTTON_LEFT; input.pressed=down; root.push_input(input,true)
 	await step(15)
 	return true
 
@@ -190,7 +183,7 @@ func take_out_owned(key_name: String) -> bool:
 		for slot in c.campaign_inventory.bag_buttons:
 			if slot.item==key_name: selected=slot; break
 		await capture_endpoint("backpack-"+key_name)
-		if not await select_stack(selected,"backpack item "+key_name): return false
+		if not await opening_click(selected,"backpack item "+key_name): return false
 		var handset=c.handbook.phone
 		if not check(handset.selected_item==key_name,"real bag selects the requested item"): return false
 		var take=handset.inventory_use if c.campaign_inventory.use_places_in_hand(key_name) else handset.inventory_equip

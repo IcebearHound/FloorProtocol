@@ -41,7 +41,7 @@ func play_scene():
 	if not check(c.panel.visible and c.handbook.page=="inventory","opened own bag"): return
 	var slots=inv.bag_buttons.filter(func(b):return b.item=="water")
 	if not check(slots.size()==1,"own water has one stack"): return
-	if not await select_stack(slots[0],"water"): return
+	if not await opening_click(slots[0],"water"): return
 	if not check(phone.selected_item=="water" and phone.inventory_inspection.current=="water","bottle on the mat"): return
 	if not host:
 		await take(KEY_5)

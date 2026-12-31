@@ -12,10 +12,7 @@ var target:Label
 var stamp:Label
 var stroke:Tween
 var gestures=Label.new()
-var single=Timer.new()
-var tapped:Button
-var tapped_item=""
-var second=false
+var double_item=""
 
 func mount(sheet,head:HBoxContainer):
 	phone=sheet
@@ -27,12 +24,6 @@ func mount(sheet,head:HBoxContainer):
 	gestures.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	gestures.mouse_filter=MOUSE_FILTER_IGNORE
 	add_child(gestures)
-	single.one_shot=true
-	single.wait_time=.36
-	single.ignore_time_scale=true
-	single.timeout.connect(finish_single)
-	add_child(single)
-	visibility_changed.connect(cancel_click)
 	transfer=button("MoveStack","Q",162,move_stack)
 	fold=button("GroupStacks","F",148,arrange)
 	target=transfer.get_node("Centre/Legend/Verb")
@@ -75,10 +66,9 @@ func captions():
 func show_gestures(selected:bool,has_use:bool,waiting:bool):
 	var text=""
 	if selected and not waiting:
-		if phone.selected_item in phone.c.campaign_inventory.quick:
-			text="T 拿取　·　E 使用" if has_use else "E 拿取"
-		else:
-			text="单击 / T 拿取　·　双击 / E 使用" if has_use else "单击 / E 拿取"
+		text="E / T 拿取"
+		if has_use:
+			text="E 使用　·　T 拿取" if phone.selected_item in phone.c.campaign_inventory.quick else "双击 / E 使用　·　T 拿取"
 	gestures.text=text
 	gestures.visible=not Pad.active and not text.is_empty()
 
@@ -136,50 +126,25 @@ func arrange():
 		stroke.tween_property(icon,"scale",Vector2.ONE,.15).set_delay(wait).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		wait=minf(.09,wait+.012)
 
-func cancel_click():
-	single.stop()
-	tapped=null
-	second=false
-
-# Cancel on the next press, before GUI dispatch. Holding the second press
-# for a drag must not let the first release equip the stack underneath it.
-func _input(event:InputEvent):
-	if tapped==null or not (event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton): return
-	if not event.is_pressed() or event.is_echo(): return
-	second=not single.is_stopped() and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT
-	single.stop()
-	if not second: tapped=null
-
+# Only the native second press can request use. Wait for the button's
+# release so dragging a stack never uses it, even after a quick first click.
 func press_slot(slot:Button,event:InputEvent):
-	if not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT: return
-	if Pad.active or event.ctrl_pressed or event.shift_pressed or event.alt_pressed or event.meta_pressed:
-		cancel_click()
-		return
-	second=second and tapped==slot and tapped_item==slot.item
-	tapped=slot
-	tapped_item=slot.item
+	if not (event is InputEventMouseButton or event is InputEventKey) or not event.is_pressed(): return
+	double_item=""
+	if not event is InputEventMouseButton or event.button_index!=MOUSE_BUTTON_LEFT or not event.double_click: return
+	if Pad.active or event.ctrl_pressed or event.shift_pressed or event.alt_pressed or event.meta_pressed: return
+	if slot.item==phone.selected_item: double_item=slot.item
 
 func select_slot(slot:Button):
+	var use_item=not double_item.is_empty() and double_item==slot.item
+	double_item=""
 	if slot.was_dragged or not available(): return
-	if tapped==slot and tapped_item!=slot.item: return
 	phone.selected_item=slot.item
 	phone.refresh_inventory_detail()
-	# Ctrl-click, keyboard focus activation and the pad only select.
-	if tapped!=slot or tapped_item.is_empty() or phone.inventory_use.disabled:
-		cancel_click()
-		return
-	if second:
-		activate(false)
-	else:
-		single.start()
-
-func finish_single():
-	if not is_instance_valid(tapped) or not tapped.is_visible_in_tree() or tapped.was_dragged: return
-	if tapped.item==tapped_item and phone.selected_item==tapped_item:
-		activate(true)
+	if use_item and phone.inventory_use.visible and not phone.inventory_use.disabled:
+		phone.inventory_use.pressed.emit()
 
 func activate(hold_only:bool):
-	cancel_click()
 	if not available() or phone.inventory_inspection.turning or not phone.c.game.pointer.focused: return
 	var inv=phone.c.campaign_inventory
 	var item=phone.selected_item

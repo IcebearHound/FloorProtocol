@@ -1100,7 +1100,6 @@ func build_inventory_view(loading=null,ticket: int=0):
 	legend.add_theme_constant_override("separation",16)
 	right.add_child(legend)
 	quick_legend=shortcut(legend,"LMB","快捷格存取")
-	pocket_hint.select_only=shortcut(legend,"Ctrl+LMB","只选中")
 	pocket_hint.alternate=shortcut(legend,"Shift+LMB","快速转移")
 	context_use=shortcut(legend,"RMB","使用")
 	var spacer=Control.new()

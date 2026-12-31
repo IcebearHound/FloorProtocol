@@ -5,7 +5,7 @@ func inspect_rations(c):
 	var phone=c.handbook.phone
 	for item in ["food","water"]:
 		var slots=phone.inventory_bag_slots.filter(func(slot): return slot.item==item)
-		await click(slots[0],true); await frames()
+		await click(slots[0]); await frames()
 		await click(phone.inventory_notes_button); await shot(item)
 		var notes=phone.inventory_notes_text
 		check(notes.is_visible_in_tree() and "50 点" in notes.text and "每秒恢复 0.5 点生命" in notes.text,item+" notes explain recovery")

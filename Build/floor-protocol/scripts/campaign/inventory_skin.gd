@@ -61,7 +61,6 @@ static func open_case(panel: PanelContainer):
 class BeltLegend extends Label:
 	const Caps=preload("res://scripts/pad_caps.gd")
 	var alternate: Control
-	var select_only: Control
 	var index=-1
 	func _ready():
 		Caps.watch(update_device)
@@ -72,7 +71,6 @@ class BeltLegend extends Label:
 	func update_device():
 		var pad=Caps.active and Caps.cursor
 		if is_instance_valid(alternate): alternate.visible=not pad
-		if is_instance_valid(select_only): select_only.visible=not pad
 		var tip="按住 A 拖动换位" if pad else "按 1 – 6 换位" if index>=0 else "按 1 – 6 指定快捷格"
 		text="已放入 %d 号格    ·    "%(index+1)+tip if index>=0 else tip
 

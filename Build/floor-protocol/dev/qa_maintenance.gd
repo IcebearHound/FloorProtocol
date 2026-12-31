@@ -98,15 +98,11 @@ func enter_carriage():
 	await key_event(KEY_ESCAPE,false)
 	check(not is_instance_valid(movie) and h.carriage.nav[0].is_visible_in_tree(),"hold to skip returns control to the carriage")
 
-func select_stack(slot: Control):
-	await click(slot,Vector2.INF,MOUSE_BUTTON_LEFT,true)
-
-func click(control: Control,where: Vector2=Vector2.INF,button=MOUSE_BUTTON_LEFT,ctrl=false):
+func click(control: Control,where: Vector2=Vector2.INF,button=MOUSE_BUTTON_LEFT):
 	var at=control.get_global_transform_with_canvas()*(control.size*.5 if where==Vector2.INF else where)
 	for down in [true,false]:
 		var event=InputEventMouseButton.new()
 		event.position=at; event.global_position=at; event.button_index=button; event.pressed=down
-		event.ctrl_pressed=ctrl
 		root.push_input(event,true)
 		await process_frame
 	await process_frame

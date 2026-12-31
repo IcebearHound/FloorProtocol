@@ -22,33 +22,37 @@ func drill():
 		check(serving is MeshInstance3D and serving.mesh==meals.dishes[dish],"inspection and eating use matching solids: "+dish)
 	var initial=inv.order.duplicate()
 	var before=inv.contents()
-	await select_stack(slot_for("food"))
+	var original_hand=p.inventory.equipped
+	await click(slot_for("food"))
 	print("PACK readings ",phone.field_benefit.rows)
 	check(phone.inventory_use.visible and phone.field_benefit.rows.size()==2 and phone.field_benefit.rows[0][3]<38 and phone.field_benefit.rows[1][3]<20,"real benefit limited by both personal needs")
-	await select_stack(slot_for("aid"))
+	await click(slot_for("aid"))
 	check(not phone.inventory_use.visible and phone.inventory_equip.visible,"healthy person can carry a kit but not waste it")
 	await floor_test.shot("healthy")
-	await select_stack(slot_for("battery"))
+	await click(slot_for("battery"))
 	check(phone.inventory_use.visible and phone.field_benefit.rows.size()==1 and phone.field_benefit.rows[0][3]==90,"cell previews the home supply, not the monitor")
 	await floor_test.shot("cell")
-	await select_stack(slot_for("parts"))
+	await click(slot_for("parts"))
 	check(not phone.inventory_use.visible and phone.inventory_equip.visible,"materials need hands, not a use command")
-	check("E 拿取" in phone.pack_lid.gestures.text and phone.pocket_hint.select_only.is_visible_in_tree(),"hands-only stack advertises E and selection without drawing")
+	check("E / T 拿取" in phone.pack_lid.gestures.text,"hands-only stack advertises both draw keys")
+	await create_timer(.5).timeout
+	if not check(c.panel.visible and phone.selected_item=="parts" and p.inventory.equipped==original_hand and inv.contents()==before,"single click selects materials without drawing even after the old delay"): return
 	await floor_test.shot("parts")
 	await tap(KEY_E)
 	if not check(not c.panel.visible and p.inventory.equipped=="parts" and inv.contents()==before,"E draws a hands-only item without spending it"): return
 	await tap(KEY_B)
 	await click(slot_for("food"))
 	await create_timer(.5).timeout
-	if not check(not c.panel.visible and p.inventory.equipped=="food" and inv.contents()==before,"one ordinary click holds an edible stack without using it"): return
+	if not check(c.panel.visible and phone.selected_item=="food" and p.inventory.equipped=="parts" and inv.contents()==before,"single click selects an edible stack without holding or using it"): return
+	await click(slot_for("repair_pliers"))
+	await tap(KEY_T)
+	if not check(not c.panel.visible and p.inventory.equipped=="repair_pliers" and inv.contents()==before,"T also draws a hands-only tool"): return
 	await tap(KEY_B)
-	await select_stack(slot_for("battery"))
-	await create_timer(.5).timeout
-	if not check(c.panel.visible and p.inventory.equipped=="food" and phone.selected_item=="battery","Ctrl-click keeps the selection after the double-click interval"): return
+	await click(slot_for("battery"))
 	await tap(KEY_T)
 	if not check(not c.panel.visible and p.inventory.equipped=="battery" and inv.contents()==before,"T draws a usable cell without consuming it"): return
 	await tap(KEY_B)
-	await select_stack(slot_for("water"))
+	await click(slot_for("water"))
 	var prop=phone.inventory_inspection
 	if not check(is_instance_valid(prop.rig) and prop.current=="water","actual bottle model for inspection"): return
 	var rotation=prop.spin.basis
@@ -67,7 +71,7 @@ func drill():
 	await floor_test.shot("belt")
 	await click(phone.inventory_quick_slots[3])
 	check(inv.order.has("water") and not inv.quick.has("water"),"return stack with one click")
-	await select_stack(slot_for("phone"))
+	await click(slot_for("phone"))
 	await floor_test.shot("phone")
 	check(prop.current=="phone" and is_instance_valid(prop.rig) and prop.rig.get_node("PhoneShell/StandbyClock").visible,"real phone shell reflects the charged standby screen")
 	await tap(KEY_T)
@@ -75,7 +79,7 @@ func drill():
 	await tap(KEY_B)
 	await tap(KEY_1)
 	check(inv.quick[0]=="phone","phone can be bound again without opening it")
-	await select_stack(slot_for("water")); await tap(KEY_3)
+	await click(slot_for("water")); await tap(KEY_3)
 	await tap(KEY_B)
 	check(not game.ui_block and not c.panel.visible,"leaving the bag restores play")
 	await tap(KEY_3)
@@ -101,7 +105,7 @@ func drill():
 	var from=slot_for("parts"); var to=phone.inventory_quick_slots[4]
 	await drag(from.get_global_transform_with_canvas()*(from.size*.5),to.get_global_transform_with_canvas()*(to.size*.5))
 	check(inv.quick[4]=="parts" and inv.contents().parts==before.parts,"native drag still moves the entire stack")
-	await select_stack(slot_for("aid"))
+	await click(slot_for("aid"))
 	await click(phone.inventory_notes_button)
 	await floor_test.shot("notes")
 	check(phone.inventory_notes_panel.visible and "35" in phone.notes_caption.text and phone.notes_icon.texture!=null and "受伤" in phone.inventory_notes_text.text and not prop.visible,"notes stay reachable without a second preview")
@@ -114,12 +118,12 @@ func drill():
 	needs.hunger=31.; needs.hydration=93.
 	c.model.data.power=573.
 	c.public=c.model.public_view()
-	await select_stack(slot_for("food"))
+	await click(slot_for("food"))
 	await floor_test.shot("meal")
 	var forecast=phone.field_benefit.rows
 	check(forecast.size()==2 and forecast[0][3]==38 and forecast[1][3]==7,"meal projects only the available room on each bar")
 	var hint=phone.pack_lid.gestures
-	check(phone.context_use.is_visible_in_tree() and hint.is_visible_in_tree() and "双击 / E 使用" in hint.text and "单击 / T 拿取" in hint.text,"meal offers distinct use and hold shortcuts alongside right-click")
+	check(phone.context_use.is_visible_in_tree() and hint.is_visible_in_tree() and "双击 / E 使用" in hint.text and "T 拿取" in hint.text,"meal offers distinct use and hold shortcuts alongside right-click")
 	await tap(KEY_E)
 	await create_timer(.47).timeout
 	print("PACK consumed ",receipt.title," ",receipt.gain)
@@ -136,7 +140,7 @@ func drill():
 	check(is_instance_valid(body) and body.find_child("Serving_food",true,false).mesh==meals.bites.food and closeup.is_visible_in_tree() and closeup.mesh==meals.bites.food,"the first sip lowers the broth for owner and bystanders")
 	await floor_test.shot("second")
 	await create_timer(1.65).timeout
-	await tap(KEY_B); await select_stack(slot_for("battery"))
+	await tap(KEY_B); await click(slot_for("battery"))
 	check(not receipt.visible and phone.field_benefit.rows[0][3]==27,"receipt clears and cell clamps to remaining capacity")
 	var hand=p.inventory.equipped
 	var cell=slot_for("battery")
@@ -152,7 +156,7 @@ func drill():
 	check(receipt.visible and receipt.gain=="备用电 +27" and inv.contents().battery==before.battery-1 and p.inventory.equipped==hand,"double-click spends exactly one battery without a delayed draw")
 	await floor_test.shot("recharged")
 	await create_timer(1.9).timeout
-	await tap(KEY_B); await select_stack(slot_for("battery"))
+	await tap(KEY_B); await click(slot_for("battery"))
 	await click(slot_for("battery"),Vector2.INF,MOUSE_BUTTON_RIGHT)
 	check(not phone.inventory_use.visible and c.panel.visible and inv.contents().battery==before.battery-1,"full backup never offers or spends a second cell")
 	await tap(KEY_B)
