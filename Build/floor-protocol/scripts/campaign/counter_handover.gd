@@ -4,6 +4,7 @@ extends RefCounted
 const Actor=preload("res://scripts/dialogue/dialogue_actor.gd")
 const Shift=preload("res://scripts/campaign/dispatch_shift.gd")
 const Carton=preload("res://scripts/campaign/post_carton.gd")
+const Grip=preload("res://scripts/campaign/parcel_hold.gd")
 const Ground=preload("res://scripts/campaign/rain_ground.gd")
 const Balance=preload("res://scripts/campaign/dispatch_balance.gd")
 const Run=preload("res://scripts/campaign/last_supply_run.gd")
@@ -29,6 +30,7 @@ var delivery=Transform3D.IDENTITY
 var extension=0.
 const Audio=preload("res://scripts/world_interaction_audio.gd")
 const SET_DOWN=.235
+const MAX_LIFT_STEP=.046
 var carrier=-1
 var drawn=false
 var placing=0
@@ -123,8 +125,9 @@ func timing(holder: int,ready: bool,nearby: bool,equipped: bool,delta: float):
 			last_slide=smoothstep(.19,.74,offered)
 	elif release>=0.:
 		if holder!=receiver or not nearby or not equipped: receiver=0
-		release+=delta
-		if release>1.53: release=-1.
+		# One displayed sample must not skip the whole lift on a hitch.
+		release+=minf(delta,MAX_LIFT_STEP) if receiving else delta
+		if release>1.53 and not receiving: release=-1.
 
 func hold_for_pickup(c,extra) -> bool:
 	# Only a placed order reaches the counter. Read the live receipt again
@@ -177,7 +180,10 @@ func sync(c,ready: bool,cargo: Dictionary,delta: float):
 	if receiving:
 		var cut=not owner.camera.current or owner.dev_third_person or owner.game.ui_block
 		var interrupted=owner.downed or owner.captured or owner.hidden or owner.traversing
-		if cut or interrupted or release>.58 or (seated_at<0. and release>.24):
+		# A clock cannot substitute for skin contact. While the live hand
+		# layer is available, leave the weight on the pan until both fit.
+		var unseen=not owner.arm_motion.counter_lift.active and owner.held_item.shows("cargo") and owner.held_item.lowered==0.
+		if cut or interrupted or unseen:
 			receiving=false; receiver=0
 	# An immediate T can overtake the presentation stroke. Finish the
 	# supported offer with the clerk's hands still on it, not a free slide.
@@ -199,7 +205,8 @@ func sync(c,ready: bool,cargo: Dictionary,delta: float):
 	elif loaded:
 		balance.weigh(Balance.BREAD,0.,delta)
 	else:
-		balance.weigh(Balance.EMPTY,0.,delta)
+		# The returning pan and runners cannot race ahead of the lift.
+		balance.weigh(Balance.EMPTY,0.,minf(delta,MAX_LIFT_STEP) if receiving else delta)
 	if delivery!=Transform3D.IDENTITY:
 		var out=extension*last_slide
 		var stroke=Shift.slide(last_slide,delivery)
@@ -265,13 +272,15 @@ func handoff(parcel: Node3D,owner,c):
 		# Clear the rim before lowering to the chest. In particular don't
 		# chase the old slot's low point, 43 cm below the carrying height.
 		var age=release-seated_at
-		if age>=.30 and gear.shows("cargo") and gear.lowered==0.:
+		if age>=.375 and gear.shows("cargo") and gear.lowered==0.:
 			receiving=false; receiver=0
 			return
-		var held=parcel.transform
-		parcel.transform=pan.interpolate_with(held,smoothstep(0.,.204,age))
-		var height=pan.origin.y+.068*smoothstep(0.,.074,age)
-		parcel.position.y=lerpf(height,held.origin.y,smoothstep(.111,.30,age))
+		# The inventory can be anywhere in a slot swap. Pull toward the
+		# actual raised pose, never its transient below-waist location.
+		var held=Grip.carry_frame(owner,0.)
+		parcel.transform=pan.interpolate_with(held,smoothstep(0.,.287,age))
+		var height=pan.origin.y+.062*smoothstep(0.,.082,age)
+		parcel.position.y=lerpf(height,held.origin.y,smoothstep(.117,.355,age))
 		return
 	# A spectator has no local hand layer. Retain the remote slot clock.
 	if gear.current=="cargo" or release>.22:

@@ -10,6 +10,8 @@ var inherited=false
 var offered_frames=0
 var carried_on_pan=true
 var reached=true
+var hooks=0
+var seam_error=Vector2.INF
 var side_queue="--counter-side" in OS.get_cmdline_user_args()
 
 func walk_target(label: String,key_name: String,to: Vector3) -> bool:
@@ -53,8 +55,10 @@ func reach_shape(palm,lens: Camera3D,frame: Transform3D,tag: String):
 	var height=lens.get_viewport().get_visible_rect().size.y
 	var cut=b.lerp(end,clampf((height-b.y)/maxf(.001,end.y-b.y),0.,1.))
 	var ratio=a.distance_to(b)/maxf(1.,b.distance_to(cut))
-	print("COUNTER_REACH ",tag," wrist_m=",eye," forearm_m=",fore," upper_m=",upper," projected=",a.distance_to(b)/height," ratio=",ratio)
+	var bend=rad_to_deg(((frame*elbow)-(frame*wrist.origin)).angle_to((frame*shoulder)-(frame*elbow)))
+	print("COUNTER_REACH ",tag," wrist_m=",eye," forearm_m=",fore," upper_m=",upper," projected=",a.distance_to(b)/height," ratio=",ratio," bend_deg=",bend," elbow_y=",b.y/height)
 	reached=reached and eye<.87 and absf(fore-.268)<.002 and upper<.405 and a.distance_to(b)>.16*height and ratio>.49
+	reached=reached and b.y>.70*height and bend>35. and bend<100.
 
 func watch_load():
 	if inherited or not is_instance_valid(box): return
@@ -95,7 +99,16 @@ func watch_load():
 		var ratio=lens.get_camera_projection().y.y/p.camera.get_camera_projection().y.y
 		var reverse=Transform3D(Basis.from_scale(Vector3(ratio,ratio,1.)),Vector3.ZERO)
 		var frame=box.global_transform.affine_inverse()*p.camera.get_camera_transform()*reverse*lens.get_camera_transform().affine_inverse()
+		# Keep the last close-up sample for comparison with the original
+		# high seam, in metres and on the two actual camera projections.
+		seam_error=Vector2.ZERO
 		for palm in [arms.driver_hand,arms.hand]:
+			var mark=Vector3(-Grip.RIM if palm==arms.driver_hand else Grip.RIM,Grip.RISE,.007)
+			var pad=arms.carton_pad(palm)
+			var uv=lens.unproject_position(pad)/Vector2(arms.viewport.size)
+			var target=p.camera.unproject_position(box.to_global(mark))/p.camera.get_viewport().get_visible_rect().size
+			seam_error.x=maxf(seam_error.x,(frame*pad).distance_to(mark))
+			seam_error.y=maxf(seam_error.y,uv.distance_to(target))
 			var bottom=Vector3(0,1,-1./lens.get_camera_projection().y.y).normalized()
 			var rim=palm.bone_pose(palm.sleeve)*Vector3(0,-.335,0)
 			shot.margin=minf(shot.margin,-bottom.dot(rim-lens.global_position)-.060)
@@ -152,6 +165,9 @@ func pads(data: Array,skin: Array,side: float,eye: Vector3) -> Vector2:
 	var contacts={"IndexTip":INF,"MiddleTip":INF,"RingTip":INF,"LittleTip":INF,"Wrist":INF}
 	var clearance=INF
 	var hand_points=0
+	var thumb_points=0
+	var front=INF
+	var depth=INF
 	var body=AABB(Vector3(-.249,-.149,-.179),Vector3(.498,.298,.358))
 	for i in vertices.size():
 		if uv[i].y>=.1875: continue
@@ -168,6 +184,12 @@ func pads(data: Array,skin: Array,side: float,eye: Vector3) -> Vector2:
 		v/=total
 		if eye.is_finite() and binds[joints[main]]!="Wrist" and body.intersects_segment(eye,v)==null:
 			hand_points+=1
+			if binds[joints[main]]=="ThumbTip" and v.x*side>.18 and v.x*side<.23 and absf(v.y)<.13:
+				# Transverse packing tape projects 1.15 mm from the paper.
+				var offset=v.z-(.18115 if absf(v.x)<.2085 else .18)
+				front=minf(front,absf(offset))
+				depth=minf(depth,offset)
+				thumb_points+=1
 		if absf(v.y)>.15 or absf(v.z)>.18: continue
 		# The seam tape is only 59 mm wide; the exposed paper is 1 mm inset.
 		var distance=v.x*side-(Grip.RIM if absf(v.z)<.0295 and v.y>.015 else .25)
@@ -177,6 +199,8 @@ func pads(data: Array,skin: Array,side: float,eye: Vector3) -> Vector2:
 	if eye.is_finite():
 		print("COUNTER_REACH side=",side," exposed_digit_vertices=",hand_points)
 		reached=reached and hand_points>550
+		print("COUNTER_HOOK side=",side," visible_tip=",thumb_points," front_mm=",front*1000.," clearance_mm=",depth*1000.)
+		if thumb_points>100 and front<.002 and depth>-.001: hooks+=1
 	return Vector2(contacts.values().max(),clearance)*1000.
 
 func route():
@@ -189,7 +213,13 @@ func route():
 	var continuous=true
 	var pressed=false
 	var lifted=false
+	var previous=counter.to_local(last_pose.origin)
+	var stride=0.
+	var lowest=INF
 	for shot in motion:
+		stride=maxf(stride,shot.at.distance_to(previous))
+		previous=shot.at
+		lowest=minf(lowest,shot.at.y)
 		var gaps=[]
 		var fitted=shot.get("fitted",false)
 		if shot.skins.size()==2:
@@ -206,6 +236,10 @@ func route():
 		print("COUNTER_SUPPORT t=",shot.t," center=",shot.at," pan_mm=",shot.gap*1000.," bearings=",shot.on," (pad_max,clearance)_mm=",gaps," sleeve_mm=",shot.margin*1000.," fitted=",fitted)
 	check(continuous and pressed and lifted and inherited,"one carton, bilateral skin contact before departure and through the original carrying palms")
 	check(reached,"both exposed hands, arm lengths and projected forearms at closure and first lift")
+	check(hooks==4,"both visible thumb pads bear against the front folds at closure and first lift")
+	print("COUNTER_PATH max_step_m=",stride," undershoot_m=",previous.y-lowest," seam_mm=",seam_error.x*1000.," seam_uv=",seam_error.y)
+	check(stride<.18 and previous.y-lowest<.015,"the lifted carton never jumps to the lowered slot or dips below the final hold")
+	check(seam_error.x<.010 and seam_error.y<.012,"both middle pads slide back to the original upper seams before the old palms take over")
 	for label in ["offer","open","seat","rise","draw","in"]:
 		if not check(pictures.has(label),"normal camera: "+label): continue
 		var path=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT").get_basename()+"-counter-"+label+"-detail.webp"

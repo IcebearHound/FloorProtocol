@@ -7,8 +7,10 @@ const REAR=.163
 const TIP=.16
 
 static func carry_pose(player) -> Transform3D:
+	return carry_frame(player,smoothstep(0.,1.,player.held_item.lowered))
+
+static func carry_frame(player,down: float) -> Transform3D:
 	var yaw=Basis(Vector3.UP,player.yaw)
-	var down=smoothstep(0.,1.,player.held_item.lowered)
 	var step=0.
 	if player.game.head_bob and player.grounded:
 		step=player.avatar.stride_lift()*clampf(Vector2(player.velocity.x,player.velocity.z).length()*.39,0.,1.)

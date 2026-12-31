@@ -119,7 +119,10 @@ func watch_contacts():
 			for side in [-1.,1.]:
 				var palm=view.driver_hand if side<0. else view.hand
 				var pad=hand_uv(view,view.carton_pad(palm))
-				var rim=world_uv(box.to_global(Vector3(side*day.Grip.RIM,day.Grip.RISE,.007)))
+				# At lift the middle pad grips the front half of the side;
+				# it slides back to the upper seam as the box settles.
+				var point=Vector3(side*day.Grip.RIM,.015,.07536) if slide.receiving else Vector3(side*day.Grip.RIM,day.Grip.RISE,.007)
+				var rim=world_uv(box.to_global(point))
 				print("WALK_CARTON_PAD side=",side," uv_gap=",pad.distance_to(rim))
 				seated=seated and sleeve_clear(view,palm) and pad.distance_to(rim)<.012
 		remember_pose("carton-lift",slide.release,seated and box.is_visible_in_tree() and p.camera.is_position_in_frustum(box.global_position))
