@@ -62,6 +62,13 @@ void fragment() {
 		taper += detail*trim;
 	}
 	if (UV2.y>.5 && edge+taper>.982) discard;
+	if (COLOR.g<.5) {
+		// These short over-combs carry the same outward volume normal
+		// on both faces. Undo the two-sided flip at the fold and keep
+		// the visible underside grazing, not facing away from the eye.
+		vec3 outer = FRONT_FACING ? NORMAL : -NORMAL;
+		NORMAL = normalize(outer + VIEW*max(0.,.12-dot(outer,VIEW)));
+	}
 	float body = (.76+.24*root)*(1.-.092*edge*edge);
 	float tone = COLOR.r;
 	if (UV2.y>.5) {

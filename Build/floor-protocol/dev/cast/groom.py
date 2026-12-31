@@ -61,6 +61,7 @@ class Comb:
         self.fit = fit
         self.style = {"pony":"bun","long":"bob","curly":"part"}.get(fit.params["style"],fit.params["style"])
         self.skull = skull
+        self.close_part = fit.params.get("close_part", False)
         self.random = np.random.default_rng(sum((i+1)*ord(c) for i,c in enumerate(fit.key)))
         self.chunks = []
         self.centre = np.array([0., 14.*fit.scale_y, 0.])
@@ -126,11 +127,16 @@ class Comb:
         if narrow: extra = extra - 3.*ease(.88,1.,t)
         p = self.at(d,extra)
         tint = np.broadcast_to(.26 + .13*ease(.0,.35,t),lat.shape)
+        if self.close_part:
+            # The narrow reveal is under the over-comb, never a bright
+            # strip of bare cap between two rows of dark cut ends.
+            distance = np.arcsin(d[...,0])-self.part
+            tint = tint*(1.-.405*np.exp(-(distance/.174)**2)*ease(-.65,-.18,d[...,2]))
         uv = np.stack((np.broadcast_to(np.arange(89)*5,lat.shape),lat),axis=-1)
         self.chunks.append((p.reshape(-1,3), quads(23,89), d.reshape(-1,3),
                             uv.reshape(-1,2), np.zeros((d.size//3,2)),tint.ravel()))
 
-    def locks(self, path, up, width, shade=1., fine=False):
+    def locks(self, path, up, width, shade=1., fine=False, parted=False):
         # Shape the strip around a curved spine; the width, fibre direction,
         # combing variation and the soft dark roots move with the head.
         n, rows = path.shape[:2]
@@ -141,11 +147,19 @@ class Comb:
         tangent = unit(np.gradient(path,axis=1))
         side = unit(np.cross(tangent, up))
         normal = unit(np.cross(side,tangent)*.47 + up*.53)
+        if parted:
+            # Share the head's broad light roll across adjacent ribbons.
+            # Keep the smaller lifts but not a hard hinge at each knot.
+            normal = unit(.68*up+.32*normal)
+            for _ in range(2):
+                normal[:,1:-1] = unit(normal[:,:-2]+2.*normal[:,1:-1]+normal[:,2:])
         t = np.linspace(0.,1.,rows)[None,:,None]
         u = np.linspace(-1.,1.,2 if fine else 3)[None,None,:]
         half = np.asarray(width).reshape(-1,1,1)*.5
         fade = (1.-ease(.31,1.024,t))**.62
         span = half*(.16+.84*ease(0.,.23,t))*fade
+        if parted and not fine:
+            span = half*(.38+.62*ease(0.,.20,t))*fade
         p = path[:,:,None,:] + (span*u)[...,None]*side[:,:,None,:]
         p -= (span*.21*u*u)[...,None]*normal[:,:,None,:]
         ns = unit(normal[:,:,None,:]+.33*u[...,None]*side[:,:,None,:])
@@ -214,6 +228,31 @@ class Comb:
             elif layer>=3: extra -= ease(.66,.98,t)*2.
             self.locks(self.at(d,extra),d,[19,18,16,10,2.8][layer]*(1.+.34*toss()),fine=layer==4)
 
+    def dress_part(self, hand, layer, start, t, u, v, extra):
+        # Space the roots along the part rather than letting a random
+        # pair take the same path and leave an open notch at the brow.
+        lane = np.linspace(-.58,.943,len(start))[:,None]
+        phase = lane*18. + hand*1.71 + layer*1.35
+        u -= .052*np.sin(7.*t+start)
+        v += .67*(lane-start)*(1.-ease(.13,.36,t))
+        if self.style=='part':
+            # Stagger the two courses over the forehead. The inner one
+            # runs under the curl, above the skin and the sunken cap rim.
+            front = ease(.13,1.02,lane)
+            brow = lane-.55*t**2+front*(.285*np.sin(np.pi*t)+.177*np.sin(2.44*t)-.035*(1.-t))
+            v += .84*(brow-v)*front*(1.-ease(.26,.52,t))
+            if layer!=1:
+                v -= .061*front*(1.-ease(.07,.245,t))
+        if layer!=1:
+            # Rise through the cap within a few mm of the part, then
+            # gradually join the longer arc. The two sides interleave.
+            part = self.part+.019*np.sin(4.5*lane)+.012*np.sin(phase)+.062*ease(.2,.92,lane)
+            lift = part+hand*((.58+.09*np.sin(phase))*t-.029)
+            u += (lift-u)*(1.-ease(0.,.29,t))
+            root = -1.62+.58*np.cos(phase)+.47*layer+52.*t
+            extra += (root-extra)*(1.-ease(.065,.27,t))
+        return u,v,extra
+
     def parted(self):
         for hand in (-1.,1.):
             for layer in range(3):
@@ -240,6 +279,10 @@ class Comb:
                     if self.style=='silver':
                         v -= .11*front + .075*np.sin(5.1*t)*front + .115*wave
                         extra += 1.4*wave + 2.8*front*np.sin(3.7*t)
+                        if self.close_part:
+                            # Full amplitude folds the shorter side back on itself.
+                            v += .079*wave
+                            extra -= 3.15*wave
                 extra -= 6.5*(1.-ease(0.,.22,t))
                 # Break up the lower outline of the over-comb with smaller,
                 # uneven locks instead of one straight shelf over the brow.
@@ -249,8 +292,11 @@ class Comb:
                 else:
                     v -= front*.045*(1.-t)
                 v += front*toss()*.037*np.sin(np.pi*t)
+                if self.close_part:
+                    u,v,extra = self.dress_part(hand,layer,start,t,u,v,extra)
                 d = across(u,v)
-                self.locks(self.at(d,extra),d,[15.,11.,1.6][layer]*(1.+.38*toss()),fine=layer==2)
+                self.locks(self.at(d,extra),d,[15.,11.,1.6][layer]*(1.+.38*toss()),
+                           fine=layer==2,parted=self.close_part)
 
     def hairline(self):
         # Short wisps comb up from the forehead, across the edge of the
@@ -353,10 +399,12 @@ class Comb:
     def finish(self):
         self.cap()
         self.sides()
+        crown_start = len(self.chunks)
         if self.style in ('crop','wave','fringe'):
             self.crown()
         elif self.style!='temples':
             self.parted()
+        crown_end = len(self.chunks)
         self.hairline()
         if self.fit.params['style']=='curly': self.curls()
         if self.fit.params['style']=='pony': self.ponytail()
@@ -368,6 +416,10 @@ class Comb:
         offsets = np.cumsum([0]+[len(a) for a in parts[0]])
         tri = np.vstack([f+start for f,start in zip(parts[1],offsets)])
         color = np.column_stack([tint,np.ones((len(p),3))])
+        if self.close_part:
+            # Mark only the corrected over-comb for continuous lighting
+            # across both faces of the curled strips (cast_locks).
+            color[offsets[crown_start]:offsets[crown_end],1] = 0.
         weights = self.fit.rigid(len(p))
         follow = .80*ease(-101.,-224.,p[:,1])
         weights[:,self.fit.head] -= follow
