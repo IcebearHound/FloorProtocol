@@ -5,11 +5,16 @@ const Pad=preload("res://scripts/pad_motion.gd")
 const Departure=preload("res://scripts/campaign/five_day_train_departure.gd")
 const Handoff=preload("res://scripts/campaign/train_card_handoff.gd")
 const RADIUS=.24
+const SILL=1.78
+const EXIT_HALF=.68-RADIUS # B10 boarding cut, less shoulder clearance
+const POST_CLEARANCE=.30
 const WALK=2.65
 const STAND=.38
 const RETURN=.94
 var center:=Vector3.ZERO
 var floor_area:=Rect2()
+var stop_area:=Rect2()
+var stop_origin:=Vector2.ZERO
 var benches: Array[Rect2]=[]
 var poles: Array[Vector2]=[]
 var controls:={}
@@ -25,12 +30,24 @@ func fit(e) -> void:
 	center.y=e.entry.y
 	var extent:=Vector2(e.interior.size.x,e.interior.size.z)*.5-Vector2(.08,.08)
 	floor_area=Rect2(-extent,extent*2.)
+	# The private stop faces the opposite way. Track the actual cut, not
+	# the shell midpoint: the compact station boards slightly off-centre.
+	stop_origin=Vector2(e.entry.x-center.x,SILL+center.z-e.entry.z)
+	stop_area=floor_area
 	for part in e.train_frame.find_children("*","MeshInstance3D",true,false):
 		var tag:=str(part.get_meta("source_node",part.name))
-		if not tag.begins_with("Railing_V") and not tag.begins_with("seats"): continue
+		var door:=tag.begins_with("Door")
+		if not door and not tag.begins_with("Railing_V") and not tag.begins_with("seats"): continue
 		var pose: Transform3D=part.global_transform
 		pose.origin-=e.c.ORIGIN+center
 		var box: AABB=pose*part.mesh.get_aabb()
+		if door:
+			# In transit all_aboard() needs its inset. At a stop one can
+			# walk right up to the two closed gangway doors.
+			if box.size.x<box.size.z:
+				var face:=move_toward(box.get_center().x,0.,box.size.x*.5+RADIUS+.05)
+				stop_area=stop_area.expand(Vector2(face,0.))
+			continue
 		if absf(box.get_center().z)>.6:
 			benches.append(Rect2(box.position.x,box.position.z,box.size.x,box.size.z).grow(RADIUS))
 		else:
@@ -152,16 +169,50 @@ func bound(at: Vector2) -> Vector2:
 	return at.clamp(floor_area.position,floor_area.end)
 
 func move(at: Vector2,delta: Vector2) -> Vector2:
+	return stride(at,delta,floor_area,false)
+
+# Convert the lens's (along car, towards platform) back to the moving
+# floor's (x,z). Only the open boarding cut leads beyond the side wall.
+func at_stop(point: Vector2,opened: bool,delta:=Vector2.ZERO) -> Vector2:
+	const MIRROR=Vector2(-1.,1.)
+	var at: Vector2=(point-stop_origin)*MIRROR
+	at=constrain(at,stop_area,opened)
+	# Restored saves and interpolated network snapshots can already be
+	# inside a seat. Use the nearer free edge, never the back of the seat.
+	for box in benches:
+		if not box.has_point(at): continue
+		var lip:=box.position.y-.001 if box.position.y>0. else box.end.y+.001
+		var end_x:=box.position.x-.001 if at.x<box.get_center().x else box.end.x+.001
+		if absf(at.x-end_x)<absf(at.y-lip): at.x=end_x
+		else: at.y=lip
+	at=clear_posts(at)
+	if not delta.is_zero_approx(): at=stride(at,delta*MIRROR,stop_area,opened)
+	return stop_origin+at*MIRROR
+
+func constrain(at: Vector2,area: Rect2,opened: bool) -> Vector2:
+	var limit:=area.end
+	if opened and absf(at.x-stop_origin.x)<=EXIT_HALF+.00001:
+		limit.y=2.36-stop_origin.y
+	return at.clamp(area.position,limit)
+
+func clear_posts(at: Vector2) -> Vector2:
+	for post in poles:
+		var offset:=at-post
+		if offset.length_squared()<POST_CLEARANCE*POST_CLEARANCE:
+			at=post+(Vector2.DOWN if offset.is_zero_approx() else offset.normalized())*POST_CLEARANCE
+	return at
+
+func stride(at: Vector2,delta: Vector2,area: Rect2,opened: bool) -> Vector2:
 	var steps:=maxi(1,ceili(delta.length()/.065))
 	for i in steps:
-		var next:=bound(at+delta/steps)
+		var next:=at+delta/steps
+		if opened and at.y>area.end.y+.00001:
+			next.x=clampf(next.x,stop_origin.x-EXIT_HALF,stop_origin.x+EXIT_HALF)
+		next=constrain(next,area,opened)
 		for box in benches:
 			if box.has_point(Vector2(next.x,at.y)): next.x=at.x
 			if box.has_point(next): next.y=at.y
-		for post in poles:
-			if next.distance_squared_to(post)<.09:
-				next=post+post.direction_to(next)*.30
-		at=next
+		at=clear_posts(next)
 	return at
 
 func feet(row: Dictionary,seat: Vector3,token: String) -> Vector3:

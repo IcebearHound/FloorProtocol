@@ -367,7 +367,9 @@ def island():
             for j in range(4):
                 box('Steel',STEEL,((j-1.5)*1.167,.124,.241),(.094,.246,.329))
         with at((s*9.071,0,-6.34),(0,-s*Q,0)):
-            box('Plaster',WHITE,(0,2.71,0),(10.823,5.418,.332))
+            # Local X runs along +/-Z. Keep the rear edge and vent fixed;
+            # stop at z=-1.8885, behind the platform lip and clear of B10.
+            box('Plaster',WHITE,(-s*.48,2.71,0),(9.863,5.418,.332))
             vent((0,2.15,.221),(3.744,3.123))
         # Lower catwalk ceiling over the train; suspension stays above sign.
         raceway((s*1.166,4.786,-6.015),8.3)

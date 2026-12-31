@@ -46,7 +46,7 @@ func _initialize():
 		check(kinds.size()==6,"five different traps, one exit")
 	check(slots.size()==4,"neither first nor last is a guaranteed safe choice")
 	check(variants.size()==3,"the true station is not a fixed ordinal")
-	boarding_gap()
+	carriage_save()
 	second_look()
 	var saved=Line.make(165)
 	saved.erase("timetable")
@@ -114,19 +114,20 @@ func second_look():
 		check(defects.size()==5,"five distinct stop variants: "+kind)
 	check(Line.stop_tell(j,Line.SAFE,0).is_empty() and Line.sign_at(j,Line.SAFE,0,true)==ticket,"the right stop never changes")
 
-func boarding_gap():
-	var a=Line.start(Line.make(0),"A",0,"stop")
-	Trial.move(a,{},Vector2.UP,true,.1)
-	check(a.d==0.,"no early exit before doors have opened")
-	a.age=Line.OPEN
+func carriage_save():
 	for side in [-1,1]:
-		Trial.place(a,Vector2(2.*side,0.))
-		for i in 20: Trial.move(a,{},Vector2.UP,true,.04)
-		check(a.d<=Trial.AISLE_END,"stop before B10 seats")
-		Trial.place(a,Vector2(.44*side,.61))
-		for i in 12: Trial.move(a,{},Vector2(side,-1.),true,.04)
-		check(absf(a.x)<=Trial.EXIT_HALF and a.d>2.,"slide along the jamb and walk off")
-	check(Trial.vestibule(Vector2(1.2,1.1)).y<=Trial.AISLE_END,"restore a stop saved against the old wall")
+		var j=Line.make(0)
+		var s={"boarded":true,"ride_seconds":35.,"manifest":{"A":true,"B":true},"arrived":false,"junction":j}
+		Line.first_stops(j,s.manifest)
+		var b=j.people.B
+		b.x=side*11.1; b.d=-.74; b.yaw=side*1.54
+		check(Line.valid(JSON.parse_string(JSON.stringify(s))),"save at either end of B10")
+		b.phase="leaving"; b.age=Line.LEAVE
+		check(Line.valid(s),"save while the doors are closing")
+		check(Line.advance_car(j,"B") and j.people.B.phase=="stop","ordinary next stop")
+		check(Trial.point(j.people.B)==Trial.point(b) and j.people.B.yaw==b.yaw,"no snap to the middle door")
+		j.people.B.x=side*12.1
+		check(not Line.valid(s),"reject a position beyond the car")
 
 func exercise(kind: String):
 	var j=Line.make(29)

@@ -11,7 +11,7 @@ func install(e):
 	# B10 boards on +Z. Put that same sill against the island on -Z,
 	# without the train frame's 42 m journey or the campaign world offset.
 	basis=Basis(Vector3.UP,PI)
-	position=Vector3(0,.03,-1.78)-basis*e.entry
+	position=Vector3(0,.03,-e.ride.aisle.SILL)-basis*e.entry
 	glass=e.windows.glass.duplicate()
 	glass.set_shader_parameter("origin",transform*e.windows.loops.position)
 	glass.set_shader_parameter("metres",0.)

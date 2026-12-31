@@ -171,6 +171,9 @@ static func advance_car(j: Dictionary,token: String) -> bool:
 		"leaving":
 			if row.age<LEAVE: return false
 			resume_trip(j,token,int(row.cursor)+1)
+			var passenger=j.people[token]
+			if passenger.phase=="stop":
+				for key in ["x","d","yaw","pitch"]: passenger[key]=row[key]
 		"witness":
 			if row.age<GRAB: return false
 			start(j,token,row.cursor,"call")
@@ -376,7 +379,10 @@ static func valid(s: Dictionary) -> bool:
 		if not s.boarded and (row.cursor!=-1 or row.phase!="escape"): return false
 		if s.boarded and (not s.manifest.has(token) or row.cursor<0 or float(s.ride_seconds)<35.): return false
 		if row.phase in ["gate",SAFE] and stop(j,int(row.cursor))!=SAFE: return false
-		if not number(row.get("x"),-6.,6.) or not number(row.get("d"),-5.,32.) or not number(row.get("yaw"),-3.15,3.15) or not number(row.get("pitch"),-1.5,1.5): return false
+		# A stop spans the whole 23.39 m B10 shell, including the offset
+		# boarding datum on compact maps. Other rooms keep their own limit.
+		var span=12. if row.phase in ["stop","leaving"] else 6.
+		if not number(row.get("x"),-span,span) or not number(row.get("d"),-5.,32.) or not number(row.get("yaw"),-3.15,3.15) or not number(row.get("pitch"),-1.5,1.5): return false
 		for key in ["age","step","hurt","guard","noise"]:
 			if not number(row.get(key),0.,1e9): return false
 	for id in j.rooms:

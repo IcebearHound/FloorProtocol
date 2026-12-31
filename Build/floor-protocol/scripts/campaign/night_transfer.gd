@@ -142,10 +142,9 @@ func request(id: int,action: String,value: String,command: String):
 		if Line.turn_back(j,token): announce()
 	elif command=="pull":
 		if Line.pull(j,token): announce()
-	elif row.phase=="stop" and row.age>=Line.OPEN and not Line.needs_ride(j,token):
+	elif Trial.doors_open(row) and not Line.needs_ride(j,token):
 		if command=="pass":
-			row.phase="leaving"; row.age=0.
-			row.d=minf(row.d,.78)
+			Trial.close_doors(row,e.ride.aisle)
 		elif command=="exit": Line.disembark(j,token)
 		else: return
 		announce()
@@ -203,17 +202,18 @@ func simulate(j: Dictionary,dt: float) -> bool:
 				row.yaw=packet.look.x; row.pitch=packet.look.y
 		var room=j.rooms.get(row.room,{})
 		var previous=row.step
-		var blocked_lane=Trial.move(row,room,axis,packet.get("run",false),dt,lift)
+		var aisle=e.ride.aisle if row.phase=="stop" else null
+		var blocked_lane=Trial.move(row,room,axis,packet.get("run",false),dt,lift,aisle)
 		if row.phase=="lock":
 			if Line.through_lock(j,token): changed=true
 			continue
 		if Line.needs_ride(j,token): continue
 		if row.phase=="stop":
-			if row.d>2.:
+			if Trial.doors_open(row) and row.d>2.:
 				Line.disembark(j,token)
 				changed=true
 			elif row.age>=Line.STOP_TIME:
-				row.phase="leaving"; row.age=0.; row.d=minf(row.d,.78)
+				Trial.close_doors(row,aisle)
 				changed=true
 			continue
 		if row.phase=="gate":
@@ -374,9 +374,12 @@ func local_tick(dt: float):
 	stick=axis
 	projection.yaw=gaze.x; projection.pitch=gaze.y; projection.age=row.age; projection.phase=row.phase
 	projection.hurt=row.hurt
-	Trial.move(projection,j.rooms.get(row.room,{}),axis,sprint,minf(.075,dt),j.get("turnback",{}).get("lift",0.))
+	var aisle=e.ride.aisle if row.phase=="stop" else null
+	Trial.move(projection,j.rooms.get(row.room,{}),axis,sprint,minf(.075,dt),j.get("turnback",{}).get("lift",0.),aisle)
 	var from=Trial.point(projection); var to=Trial.point(row)
-	Trial.place(projection,to if from.distance_squared_to(to)>1. else from.lerp(to,minf(1.,dt*6.)))
+	var corrected=to if from.distance_squared_to(to)>1. else from.lerp(to,minf(1.,dt*6.))
+	if aisle: corrected=aisle.at_stop(corrected,Trial.doors_open(row))
+	Trial.place(projection,corrected)
 
 func contact(p,patient) -> bool:
 	if not e: return false

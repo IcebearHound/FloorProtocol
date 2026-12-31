@@ -158,6 +158,7 @@ func run():
 			downed=false
 		Line.leave(j,"A")
 	e=Depot.new().prepare(root)
+	boarding_gap(e.ride.aisle)
 	var actual=0
 	var cabin
 	for i in 6:
@@ -200,9 +201,16 @@ func run():
 			var centre=cabin.get_node("GrabLoops").global_position
 			assert(cabin.glass.get_shader_parameter("origin").is_equal_approx(centre))
 			assert(absf(centre.x)<.01 and absf(centre.z-.236)<.01)
+			var wall=lens.stage.root.find_child("LS_Plaster",true,false)
+			var shell=cabin.get_node("subway_car")
+			assert(wall and (wall.global_transform*wall.mesh.get_aabb()).end.z<(shell.global_transform*shell.mesh.get_aabb()).position.z-.1)
 			for side in [-1,1]:
 				j.people.A.yaw=side*PI*.5
 				await shot("stop-aisle-"+str(side))
+				j.people.A.x=-side*6.42
+				await shot("stop-end-bench-"+str(side))
+				assert(is_equal_approx(lens.eye.position.x,j.people.A.x))
+				j.people.A.x=0.
 			j.people.A.yaw=0.
 			j.people.A.phase="leaving"
 			await shot("stop-closing",false,false,.64)
@@ -287,6 +295,39 @@ func capsize_views(a: Dictionary,r: Dictionary):
 		a.x=.13; a.pitch=.05; r.beat=Capsize.WIND+.27
 		await shot("flood-dodge")
 		assert(absf(lens.stage.creature.position.x-Capsize.mouth(r).x)<.01)
+
+# Exercise the same measured B10 floor as the host and the prediction path.
+func boarding_gap(aisle):
+	var a=Line.start(Line.make(0),"A",0,"stop")
+	Trial.move(a,{},Vector2.UP,true,.6,0.,aisle)
+	assert(a.d>1.1 and a.d<1.35) # walk up to the door but not through it
+	a.age=Line.OPEN
+	for side in [-1,1]:
+		for hz in [15,60]:
+			Trial.place(a,Vector2.ZERO)
+			for i in 3*hz: Trial.move(a,{},Vector2(side,0),true,1./hz,0.,aisle)
+			assert(a.x*side>11. and a.x*side<11.3)
+		for x in [2.,8.85]:
+			for direction in [Vector2.UP,Vector2.DOWN]:
+				Trial.place(a,Vector2(side*x,0.))
+				Trial.move(a,{},direction,true,.6,0.,aisle)
+				var reach=(a.d-aisle.stop_origin.y)*-direction.y
+				assert(reach>.68 and reach<.89)
+		Trial.place(a,Vector2(6.5*side,0.))
+		Trial.move(a,{},Vector2.UP,true,.6,0.,aisle)
+		assert(a.d>1.1 and a.d<1.35) # space between benches, closed outer door
+		Trial.place(a,Vector2(.43*side,1.43))
+		Trial.move(a,{},Vector2(side,-1.),true,.4,0.,aisle)
+		assert(absf(a.x)<=aisle.EXIT_HALF+.001 and a.d>2.)
+	assert(aisle.poles.size()==4)
+	for post in aisle.poles:
+		var pole=aisle.stop_origin+Vector2(-post.x,post.y)
+		var blocked=aisle.at_stop(pole+Vector2.LEFT*.55,true,Vector2.RIGHT)
+		assert(blocked.x<pole.x-.29)
+	assert(aisle.at_stop(Vector2(2.,1.1),true).y<.6) # old save in a seat
+	Trial.place(a,Vector2(0.,1.95))
+	Trial.close_doors(a,aisle)
+	assert(a.phase=="leaving" and a.d<1.35)
 
 func shot(label:String,observing:=false,contact:=false,age:=1.68):
 	var row=j.people.A

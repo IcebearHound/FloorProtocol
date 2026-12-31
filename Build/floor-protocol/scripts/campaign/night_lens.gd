@@ -196,11 +196,6 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 	var id=token+"-"+str(int(row.serial))
 	var code=row.phase if r.is_empty() else r.kind
 	if code=="leaving": code="stop"
-	if code=="stop":
-		var footpoint=Trial.vestibule(Trial.point(row))
-		if footpoint!=Trial.point(row):
-			row=row.duplicate()
-			Trial.place(row,footpoint)
 	if not j.film.is_empty():
 		id="film-"+str(int(j.film.serial))
 		code="film"
@@ -244,6 +239,11 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 		if g.head_bob and not person.downed: h+=sin(row.step*4.41)*.019
 		var at=Vector3(row.x,h,-row.d)
 		witness=witness.lerp(at,minf(1.,dt*13.)) if observing or person.downed else at
+		# Clamp after spectator smoothing too: two valid endpoints can
+		# interpolate through a stanchion or across a bench corner.
+		if code=="stop":
+			var feet=route.e.ride.aisle.at_stop(Vector2(witness.x,-witness.z),Trial.doors_open(row))
+			witness=Vector3(feet.x,h,-feet.y)
 		eye.position=witness
 		eye.rotation=Vector3(row.pitch,row.yaw,-.172 if person.downed else 0.)
 		if code==Line.SAFE: eye.position=Vector3(0,1.59,-4.37)
