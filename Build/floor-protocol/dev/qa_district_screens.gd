@@ -57,12 +57,24 @@ func route():
 	p.global_position=c.map.to_global(Vector3(-12.7,.71,-14.62))
 	p.velocity=Vector3.ZERO
 	p.yaw=PI; p.pitch=0.
-	p.advert.wait=.8
-	for i in 148:
+	p.advert.wait=0.
+	var smile=host.get_node("GardenSmile/Enamel")
+	await step(ceili((p.advert.DWELL+.8)/DT))
+	check(not p.advert.active and not p.advert.seen.has("GardenSmile") and smile.material_override.get_shader_parameter("cue")==-1.,"leaving the front steps no longer forces a turn")
+	var approach=smile.global_position+smile.global_basis.z*2.5
+	approach.y=c.map.global_position.y+.71
+	p.global_position=approach
+	p.velocity=Vector3.ZERO
+	p.advert.wait=1.
+	await step(40)
+	await aim(smile)
+	p.advert.wait=0.
+	await step(ceili(p.advert.DWELL/DT)-1)
+	check(not p.advert.active and not p.advert.seen.has("GardenSmile") and p.advert.ended.get_connections().is_empty(),"nearby smile waits silently for a full look")
+	for i in 24:
 		await step()
 		if p.advert.active: break
-	var smile=host.get_node("GardenSmile/Enamel")
-	check(p.advert.active and p.advert.face==smile,"outbound walk meets first ad just past the front steps")
+	if not check(p.advert.active and p.advert.face==smile,"sustained close look meets the garden smile"): return
 	check(smile.material_override.get_shader_parameter("cue")>=.87,"smile fully stretched on the first tick")
 	var width=p.advert.CUTS.GardenSmile.crop.z if game.horror_fx else 1.
 	check(is_equal_approx(smile.material_override.get_shader_parameter("contact_crop").z,width),"first frame already at contact scale")

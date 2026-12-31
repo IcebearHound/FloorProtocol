@@ -4,10 +4,8 @@ extends RefCounted
 signal ended
 const Experience=preload("res://scripts/campaign/five_day_experience.gd")
 const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
-const REACH={
-	"GardenSmile":9.5, "Landing1":6., "NorthRoad":15., "GardenWest":9., "Promenade":9.,
-	"Orange":12., "Parcel":9., "Laundry":9., "Keys":7., "Umbrella":10., "Optician":9.
-}
+const REACH=3.
+const DWELL=1.2
 # Enter both shaders on the exposed print, at the first palm strike.
 # The remaining shutter travel runs under the recoil, never before the hit.
 const CONTACT_CUE=1.17
@@ -32,6 +30,9 @@ const FULL=Vector3(0,0,1)
 var sign_key=""
 var seen={}
 var wait=0.
+var watching: MeshInstance3D
+var dwell=0.
+var last_look=-1
 var active=false
 var face: MeshInstance3D
 var elapsed=0.
@@ -53,17 +54,55 @@ func quiet(p) -> bool:
 
 func visible(p,panel: MeshInstance3D) -> bool:
 	if not is_instance_valid(panel) or not panel.is_visible_in_tree(): return false
-	if panel.material_override.get_shader_parameter("backlight")<=0.: return false
 	var eye=p.camera.global_position
 	var ray=panel.global_position-eye
 	var dist=ray.length()
 	var normal=panel.global_basis.z
-	if dist<1.5 or dist>REACH[str(panel.get_parent().name)]+.6 or -normal.dot(ray)<.56*dist: return false
 	# Leave room for the last walking step while the body brakes.
+	if dist<.5 or dist>(REACH+.6 if active else REACH): return false
+	if -normal.dot(ray)<(.56 if active else .62)*dist: return false
+	if panel.material_override.get_shader_parameter("backlight")<=0.: return false
 	if not active:
-		if dist>REACH[str(panel.get_parent().name)] or -normal.dot(ray)<.62*dist: return false
-		if -p.camera.global_basis.z.dot(ray)<.38*dist: return false
+		# Bound the camera turn even at arm's length. On narrow posters
+		# the centre of the view must still land on the actual print.
+		var forward=-p.camera.global_basis.z
+		if forward.dot(ray)<.96*dist: return false
+		var hit=Plane(normal,panel.global_position).intersects_ray(eye,forward)
+		if hit==null: return false
+		var point=panel.to_local(hit)
+		var half_size=panel.mesh.size*.5
+		if absf(point.x)>half_size.x or absf(point.y)>half_size.y: return false
+		if not p.game.clear_line(eye,hit+normal*.035): return false
 	return p.game.clear_line(eye,panel.global_position+normal*.035)
+
+# Poll the street infrequently, but follow a single print every physics
+# tick. A scripted pose or pause may skip step() entirely, breaking the look.
+func watch(p,dt: float):
+	if seen.size()==CUTS.size(): return
+	if is_instance_valid(watching):
+		var tick=Engine.get_physics_frames()
+		if tick==last_look+1 and visible(p,watching) and quiet(p):
+			last_look=tick
+			dwell+=dt
+			if dwell<DWELL: return
+			strike(p,watching,str(watching.get_parent().name))
+		watching=null
+		dwell=0.
+		return
+	wait-=dt
+	if wait>0.: return
+	wait=.15
+	if not p.shoulder.allowed(p) or not is_instance_valid(p.game.campaign.map): return
+	var map=p.game.campaign.map
+	for key in CUTS:
+		if seen.has(key): continue
+		var panel=map.get_node_or_null("DistrictScreens/"+key+"/Enamel")
+		if not panel: panel=map.get_node_or_null("StreetAds/"+key+"/Enamel")
+		if not visible(p,panel) or not quiet(p): continue
+		watching=panel
+		dwell=0.
+		last_look=Engine.get_physics_frames()
+		return
 
 func release():
 	if is_instance_valid(face):
@@ -124,25 +163,13 @@ func unwind(p):
 
 func step(p,dt: float):
 	if not p.free_look_presented:
+		watching=null
+		dwell=0.
 		if active: release()
 		return
 	var previous=0.
 	if not active:
-		if seen.size()==REACH.size(): return
-		wait-=dt
-		if wait>0.: return
-		wait=.15
-		if not p.shoulder.allowed(p) or not is_instance_valid(p.game.campaign.map): return
-		var map=p.game.campaign.map
-		for key in REACH:
-			if seen.has(key): continue
-			var box=map.get_node_or_null("DistrictScreens/"+key)
-			if not box: box=map.get_node_or_null("StreetAds/"+key)
-			if not box or p.global_position.distance_squared_to(box.global_position)>pow(REACH[key]+1.,2): continue
-			var panel=box.get_node("Enamel")
-			if not visible(p,panel) or not quiet(p): continue
-			strike(p,panel,key)
-			break
+		watch(p,dt)
 		if not active: return
 	else:
 		previous=elapsed

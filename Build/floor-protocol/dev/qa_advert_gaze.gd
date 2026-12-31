@@ -1,8 +1,19 @@
 extends "res://dev/qa_five_day_continuous.gd"
 ## Exercise the walking camera, not a second preview viewport.
+func approach_print(board: MeshInstance3D,distance: float=2.5):
+	# Let the capsule settle before aiming the walking lens from eye height.
+	p.advert.wait=2.
+	var point=board.global_position+board.global_basis.z*distance
+	point.y=c.map.global_position.y+.85
+	p.global_position=point
+	p.velocity=Vector3.ZERO
+	await step(45)
+	await aim(board)
+	p.advert.wait=0.
+
 func reach_contact(gaze):
-	# Wait for eligibility only. Inspect the very first tick with camera ownership.
-	for i in 95:
+	# Inspect the very first tick with camera ownership after a sustained look.
+	for i in ceili((gaze.DWELL+.5)/DT):
 		if gaze.active: break
 		await step()
 
@@ -12,14 +23,14 @@ func route():
 	Engine.physics_ticks_per_second=60
 	var host=c.map.get_node("StreetAds")
 	var gaze=p.advert
-	check(gaze.REACH.keys().all(func(k): return gaze.CUTS.has(k) and game.sound.samples.has(gaze.CUTS[k].sound)),"every reachable print has a loaded contact sound")
+	check(gaze.CUTS.size()==11 and gaze.CUTS.values().all(func(cut): return game.sound.samples.has(cut.sound)),"all eleven prints have a loaded contact sound")
 	var glass=host.get_node("Orange/Enamel")
 	var art=glass.material_override
-	gaze.wait=10.
-	p.global_position=c.map.to_global(Vector3(7.,.8,-66.))
-	p.velocity=Vector3.ZERO
-	p.yaw=0.; p.pitch=0.
-	await step(55)
+	var long_look=ceili((gaze.DWELL+.25)/DT)
+	await approach_print(glass,5.)
+	await step(long_look)
+	check(not gaze.active and not gaze.seen.has("Orange") and not gaze.visible(p,glass),"even a centred stare from across the pavement is safe")
+	await approach_print(glass)
 	var eye=p.camera
 	var start=eye.basis
 	var field=eye.fov
@@ -39,17 +50,34 @@ func route():
 	await physics_frame; await physics_frame
 	check(not gaze.visible(p,glass),"no close-up through solid cover")
 	barrier.queue_free()
-	p.yaw=PI
+	p.yaw=pose.x+PI
 	gaze.wait=0.
 	await step(14)
-	check(not gaze.active,"no turn from behind the player")
+	check(not gaze.active and not gaze.visible(p,glass),"no turn from behind the player")
 	p.yaw=pose.x
 	var lamp=art.get_shader_parameter("backlight")
 	art.set_shader_parameter("backlight",0.)
 	await step(15)
-	check(not gaze.active,"no turn for a dark sign")
+	check(not gaze.active and not gaze.visible(p,glass),"no turn for a dark sign")
 	art.set_shader_parameter("backlight",lamp)
-	gaze.wait=.4
+	gaze.wait=0.
+	var glance=ceili(gaze.DWELL*.65/DT)
+	await step(glance)
+	check(gaze.watching==glass and not gaze.active and not gaze.seen.has("Orange") and p.free_look_presented and eye.basis.is_equal_approx(start) and is_equal_approx(eye.fov,field),"a short look leaves the walking lens alone")
+	check(gaze.ended.get_connections().is_empty() and art.get_shader_parameter("cue")==-1. and art.get_shader_parameter("contact_crop")==gaze.FULL,"no contact sound or crop during the look")
+	# Just outside the narrow print, still well inside the screen.
+	p.apply_mouse_look(Vector2(-deg_to_rad(15.)/game.sensitivity,0.))
+	await step(2)
+	check(not gaze.visible(p,glass) and gaze.watching==null,"looking beside the frame breaks the gaze")
+	p.yaw=pose.x
+	await step(glance)
+	check(not gaze.active and not gaze.seen.has("Orange") and gaze.ended.get_connections().is_empty(),"two short looks do not add up")
+	p.global_position+=glass.global_basis.z*1.
+	await step(2)
+	check(gaze.watching==null,"leaving close range cancels the look")
+	p.global_position-=glass.global_basis.z*1.
+	await step(ceili(gaze.DWELL/DT)-1)
+	check(not gaze.active and not gaze.seen.has("Orange") and gaze.ended.get_connections().is_empty(),"stepping away requires a fresh uninterrupted look")
 	var record=OS.get_environment("FLOOR_PROTOCOL_AD_PROOFS")=="1"
 	if record: RenderingServer.frame_post_draw.connect(snapshot)
 	await reach_contact(gaze)
@@ -57,7 +85,8 @@ func route():
 	var aim=eye.global_position.direction_to(glass.global_position)
 	var impact_fov=eye.fov
 	check(gaze.elapsed==0. and gaze.seen.has("Orange"),"first tick counts as contact")
-	check(-eye.global_basis.z.dot(aim)>.999 and impact_fov<field*.4,"first tick centered and zoomed on actual panel")
+	var max_zoom_fov=field*(.4 if game.head_bob and game.horror_fx else .8)
+	check(-eye.global_basis.z.dot(aim)>.999 and impact_fov<max_zoom_fov,"first tick centered and zoomed on actual panel")
 	check(is_equal_approx(art.get_shader_parameter("cue"),gaze.CONTACT_CUE),"shutter open and lunge at peak on entry")
 	var width=gaze.CUTS.Orange.crop.z if game.horror_fx else 1.
 	check(is_equal_approx(art.get_shader_parameter("contact_crop").z,width),"first tick uses full contact crop unless effects are off")
@@ -81,10 +110,9 @@ func route():
 	check(art.get_shader_parameter("cue")==-1. and gaze.wait>0.,"ambient animation resumed with a cooldown")
 	check(art.get_shader_parameter("contact_crop")==gaze.FULL and gaze.ended.get_connections().is_empty(),"print and sound ownership released")
 	gaze.wait=0.
-	await step(20)
+	await step(long_look)
 	check(not gaze.active,"same passer-by is never seized twice")
-	p.global_position=c.map.to_global(Vector3(-47.,.8,-62.))
-	p.velocity=Vector3.ZERO
+	await approach_print(host.get_node("Laundry/Enamel"))
 	await reach_contact(gaze)
 	check(gaze.active and gaze.face==host.get_node("Laundry/Enamel"),"independent second close-up at laundry")
 	var hit=game.sound.effect_pool.filter(func(v): return v.playing and v.get_meta("sfx_key","")=="strike_guywire")
@@ -98,13 +126,7 @@ func route():
 	c.paused=false
 	for key in ["Keys","Umbrella","Parcel","Optician"]:
 		var board=host.get_node(key+"/Enamel")
-		var normal=board.global_basis.z
-		var point=board.global_position+normal*4.5
-		point.y=c.map.global_position.y+.85
-		p.global_position=point
-		p.velocity=Vector3.ZERO
-		p.yaw=atan2(normal.x,normal.z)
-		gaze.wait=.78
+		await approach_print(board)
 		await reach_contact(gaze)
 		check(gaze.active and gaze.face==board,key+" reachable from public side")
 		c.paused=true
