@@ -446,6 +446,12 @@ func cargo(id: int,action: String):
 			w.inputs.erase(previous)
 	w.commit()
 
+func door_playback_seconds() -> float:
+	# Read the live shot, not the initial snapshot or wall time multiplied
+	# by the requested speed. A slow frame may advance fewer fixed ticks.
+	var view=c.model.data if c.game.authority else c.public
+	return float(view.get("five_day",{}).get("world",{}).get("night",{}).get("scene",0.))
+
 func pose(p) -> bool:
 	if not w or not w.enabled(): release_camera(p); return false
 	var s=c.public.five_day.get("world",{}).get("night",{})
@@ -453,6 +459,7 @@ func pose(p) -> bool:
 	if p.local and not skip_camera and not saved_cameras.has(p.peer_id):
 		saved_cameras[p.peer_id]=[p.camera.transform,p.lamp.transform]
 		skip_hold=preload("res://scripts/media_skip.gd").mount(c.notice.get_parent(),c.game,skip_view)
+		if Engine.time_scale!=1.: skip_hold.playback_seconds=door_playback_seconds
 		c.panel.visibility_changed.connect(skip_hold.reset)
 	p.velocity=Vector3.ZERO; p.avatar.moving=false; p.avatar.locomotion="idle"
 	if p.local:

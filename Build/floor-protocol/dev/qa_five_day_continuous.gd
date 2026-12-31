@@ -355,18 +355,24 @@ func night_view_sample(night) -> Dictionary:
 		"protected":night.protected_scene(),"natural_end":scene>=3. and not night.skip_camera,
 		"owned":night.saved_cameras.has(p.peer_id),"skipped":night.skip_camera,"caption":c.notice_kind=="door_view",
 		"player_camera":root.get_camera_3d()==p.camera,"ui_block":game.ui_block,"jump":p.jump_buffer,
+		"lamp":p.lamp.visible,"flashlight":p.effective_flashlight(),"door_blocked":night.crossing(c.model.data,"hall_door"),
 		"yaw":p.yaw,"camera_yaw":p.camera.rotation.y}
 
-func capture_night_entry(shot: Dictionary,started: int):
+func night_press_ms(started: int,scene_start: float) -> float:
+	# Observe the shot independently of the cue's progress or key-up handler.
+	if Engine.time_scale==1.: return float(Time.get_ticks_msec()-started)
+	return (float(c.model.data.five_day.world.night.scene)-scene_start)*1000.
+
+func capture_night_entry(shot: Dictionary,started: int,scene_start: float):
 	# Keep the lit crossing in frame without making the key-up wait for WebP.
-	while c.five_day.night.protected_scene() and float(c.public.five_day.world.night.scene)<1.5 and Time.get_ticks_msec()-started<750:
+	while c.five_day.night.protected_scene() and not c.five_day.night.skip_camera and night_press_ms(started,scene_start)<600.:
 		await physics_frame
 	await capture_endpoint("night-chicken-entry")
 	shot.done=true
 
 func check_night_hold(night,at: Vector3,eye: Vector3,trace: Dictionary) -> bool:
-	# The door has three simulation seconds. MediaSkip measures real time,
-	# accepts both edges and can complete in _process before the key-up.
+	# The three-second door shot can release in _process or on the key-up.
+	var lamp: Transform3D=night.saved_cameras[p.peer_id][1]
 	dispatched_key(KEY_SPACE)
 	var cue=night.skip_hold
 	var started=cue.started if is_instance_valid(cue) else -1
@@ -376,23 +382,28 @@ func check_night_hold(night,at: Vector3,eye: Vector3,trace: Dictionary) -> bool:
 		print("D3_06_QA_DOOR ",JSON.stringify(trace))
 		return check(false,"the door camera receives the fresh Space hold")
 	var shot={"done":false}
-	capture_night_entry(shot,started)
+	capture_night_entry(shot,started,trace.hold.scene_s)
 	var saw_caption=false
-	while night.protected_scene() and not night.skip_camera and is_instance_valid(cue) and cue.started==started and Time.get_ticks_msec()-started<cue.HOLD_MS:
+	while night.protected_scene() and not night.skip_camera and is_instance_valid(cue) and cue.started==started and night_press_ms(started,trace.hold.scene_s)<1000.:
 		if not saw_caption and c.notice_kind=="door_view" and c.notice.is_visible_in_tree():
 			saw_caption=c.notice.text.contains("长按空格自由转头") and c.prompt.text.is_empty() and not c.objective_hud.visible
 		await step()
-	trace.held_ms=Time.get_ticks_msec()-started
+	trace.before_release=night_view_sample(night)
+	trace.held_wall_ms=trace.before_release.wall_ms-started
+	trace.held_scene_ms=(trace.before_release.scene_s-trace.hold.scene_s)*1000.
 	dispatched_key(KEY_SPACE,false)
 	trace.release=night_view_sample(night)
 	trace.saw_caption=saw_caption
 	check(saw_caption,"the lit crossing shows the Space hold caption without use prompt or objective")
-	var released=check(trace.held_ms>=1000 and night.protected_scene() and night.skip_camera and night.saved_cameras.is_empty()
-		and not is_instance_valid(night.skip_hold),"one real second of Space releases the camera before door protection ends")
+	var elapsed=trace.held_wall_ms if trace.timebase=="wall" else trace.held_scene_ms
+	var duration="1000 real milliseconds" if trace.timebase=="wall" else "one full door-scene second"
+	var released=check(elapsed>=1000. and night.protected_scene() and night.skip_camera and night.saved_cameras.is_empty()
+		and not is_instance_valid(night.skip_hold),duration+" of Space releases the camera before door protection ends")
 	if released:
 		while night.protected_scene() and c.notice_kind=="door_view": await step()
 		released=check(night.protected_scene() and not c.notice.text.contains("自由转头") and p.camera.current
-			and p.camera.position.is_equal_approx(eye) and not game.ui_block,"the held key restores the player's eye and clears the caption mid-crossing")
+			and p.camera.position.is_equal_approx(eye) and p.lamp.transform.is_equal_approx(lamp) and not game.ui_block,
+			"the held key restores the player's eye and torch and clears the caption mid-crossing")
 	if released:
 		# ReviewPointer never grabs the desktop; pass unconsumed screen motion
 		# to the same player look path as the captured mouse.
@@ -403,6 +414,7 @@ func check_night_hold(night,at: Vector3,eye: Vector3,trace: Dictionary) -> bool:
 		await step()
 		released=check(night.protected_scene() and absf(angle_difference(before,p.yaw)+.18)<.001
 			and absf(angle_difference(p.camera.rotation.y,p.yaw-p.rotation.y))<.001
+			and p.lamp.visible==p.effective_flashlight() and night.door_intercept(p.peer_id,"hall_door")
 			and p.position.distance_to(at)<.002 and p.velocity.is_zero_approx() and p.jump_buffer==0.,
 			"the camera follows actual free look while the crossing still holds the body")
 	trace.control=night_view_sample(night)
@@ -421,13 +433,15 @@ func check_night_view() -> bool:
 	var eye=night.saved_cameras[p.peer_id][0].origin
 	# Do not pre-arm Space. Once the live camera owns it, dispatch a complete
 	# tap and the next down edge without spending a render frame between them.
-	var trace={"scale":Engine.time_scale,"tap":night_view_sample(night)}
+	var trace={"scale":Engine.time_scale,"timebase":"wall" if Engine.time_scale==1. else "door_scene","tap":night_view_sample(night)}
 	dispatched_key(KEY_SPACE)
 	var started=night.skip_hold.started if is_instance_valid(night.skip_hold) else -1
 	dispatched_key(KEY_SPACE,false)
-	trace.tap_ms=Time.get_ticks_msec()-started if started>=0 else -1
 	trace.tap_release=night_view_sample(night)
-	if not check(started>=0 and is_instance_valid(night.skip_hold) and trace.tap_ms<=night.skip_hold.TAP_MS and night.skip_hold.started<0
+	trace.tap_wall_ms=trace.tap_release.wall_ms-started if started>=0 else -1
+	trace.tap_scene_ms=(trace.tap_release.scene_s-trace.tap.scene_s)*1000.
+	var elapsed=trace.tap_wall_ms if trace.timebase=="wall" else trace.tap_scene_ms
+	if not check(started>=0 and is_instance_valid(night.skip_hold) and elapsed>=0. and elapsed<=320. and night.skip_hold.started<0
 		and night.protected_scene() and not night.skip_camera and night.saved_cameras.has(p.peer_id)
 		and p.jump_buffer==0. and p.velocity.is_zero_approx(),"a real Space tap resets the hold without skipping or jumping"):
 		print("D3_06_QA_DOOR ",JSON.stringify(trace))
