@@ -14,14 +14,11 @@ const OBSERVE={
 	"D2-01/label":1.2,"D2-01/real_label":1.2,
 	"D3-02/label":.73,
 	"D5-02/indicator":1.2,
-	# The operator already sights the plate for 2 s and the returned mark for 1.5 s
-	# in the physical guard. Only reconfirm the line of sight on this tick.
-	"D5-03/plate":.1,"D5-03/mark":.1,
 	"D5-05/inspect":1.5,"E-01/steps":.08
 }
 const OUTCOMES=["D1-01/close","D1-02/escape","D1-05/refuse","D1-05/map","D1-05/store",
 	"D3-01/close","D3-02/lane","D3-02/door",
-	"D4-02/windows","D4-02/cameras","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D4-04/close","D5-01/siege","D5-03/return","D5-04/delay","D5-04/gather","D5-05/wait",
+	"D4-02/windows","D4-02/cameras","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D4-04/close","D5-01/siege","D5-04/delay","D5-04/gather","D5-05/wait",
 	"E-01/observe","E-01/bridge","E-02/board"]
 const DOOR_ACTIONS=["D1-01/admit","D1-03/open","D2-01/open","D4-01/open"]
 const PASSIVE=["D3-03/window","D1-03/isolate","D2-01/escape","D4-01/escape","E-01/sign","D3-04/arrive","D2-02/admin","D2-02/voice","D2-02/leave","D2-03/empty","D3-06/breach","D3-06/chicken","D3-06/shutter","D4-04/clear",
@@ -117,7 +114,7 @@ func looking(p,target: Node3D,scene: bool=false,subject: Node3D=null,range_limit
 func ready_outcome(key: String) -> bool:
 	var c=w.c
 	match key:
-		"D1-01/close","D1-02/escape","D1-05/store","D3-01/close","D5-03/return":
+		"D1-01/close","D1-02/escape","D1-05/store","D3-01/close":
 			return closed("home_door")
 		"D4-04/close":
 			return w.reinforcement.DOORS.values().all(func(door): return closed(door))
@@ -174,8 +171,6 @@ func hint(key: String) -> String:
 		if name in ["D3-06/glass","D3-06/bolt"]: return night_repair_wait(key,task)
 		if Workflow.inspection_seconds(w.c.public,str(task.id))>0: return "靠近并看清门框" if event=="D3-05" else "靠近检查木板 · 没破就不用修"
 		if event=="D4-04" and str(task.id).begins_with("sweep_"): return examine("按住细看")
-		if name=="D5-03/plate": return examine("按住看铭牌")
-		if name=="D5-03/mark": return w.Rules.action_words(w.c.public,task)
 		if name=="D3-02/label": return examine("按住看签收牌")
 		if name=="D1-05/bag":
 			var player=w.c.game.local_player

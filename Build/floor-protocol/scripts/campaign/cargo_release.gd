@@ -28,16 +28,13 @@ static func release(c,p,item: String) -> bool:
 	var where=""
 	match item:
 		"well_toolbox":
-			w.underground.tools_line.reset_attempt(); where="工具索"
+			w.underground.tools_line.reset_attempt(); where="卫生间储备处"
 		"hatch_brace":
 			f.world.hatch_brace={"mode":"ready","holder":0,"token":""}
 			f.holds.erase("bar"); where="储备架"
 		"hatch_bar":
 			var s=f.world.hatch_struggle
 			s.bar="stock"; s.holder=0; s.token=""; f.holds.erase("pin"); where="横杆架"
-		"well_bypass":
-			var s=f.world.well_repair
-			s.selected=0; s.holder=0; s.token=""; f.holds.erase("module"); where="模块架"
 		_:
 			if item not in Physical.CARE.values(): return false
 			var supplies=w.medical_care.supplies

@@ -166,16 +166,13 @@ func visuals():
 		elif not seen.has("dawn"):
 			seen.dawn=true
 			play_section("dawn",w.station_target("pipe").global_position,f.codes,maxf(0.,float(f.event_seconds)))
-	var repair=world.get("well_repair",{})
 	if event=="D5-03":
-		# These flags persist in a checkpoint. Only a witnessed rising
-		# edge is a new sound; cancelling the crank rearms its cough.
-		if not repair.get("call_sent",false): seen.erase("well-call")
-		elif entering or skipped: seen["well-call"]=true
-		else: one_shot("well-call","well-call.wav",c.ORIGIN+w.underground.well.CENTER)
-		if not repair.get("cough_sent",false): seen.erase("well-cough")
-		elif entering or skipped: seen["well-cough"]=true
-		else: one_shot("well-cough","well-cough.wav",c.ORIGIN+w.underground.repair.BENCH+Vector3(-1,1,0),-25)
+		# A checkpoint after power was restored must not replay the footsteps.
+		if not f.done.has("breaker"): seen.erase("gate-footsteps")
+		elif entering or skipped: seen["gate-footsteps"]=true
+		elif not seen.has("gate-footsteps"):
+			var junction=w.underground.gates.metro.global_position+Vector3(0,.8,3.2)
+			one_shot("gate-footsteps","glass-footsteps.wav",junction,-15)
 	var evacuation=event in ["E-01","E-02"] and p.position.y-c.ORIGIN.y< -8
 	var night=event=="D5-07" and f.world.get("medical_care",{}).get("rotation",{}).get("active",false)
 	drip.global_position=c.ORIGIN+(w.medical_care.surface if night else w.evacuation.bridge+Vector3(0,1,0))

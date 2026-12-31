@@ -407,7 +407,7 @@ func conversation(key: String) -> bool:
 	# A shared counter can first host dialogue, then a real latch or repair.
 	# Its physical work must keep E instead of reopening an empty choice menu.
 	if not tasks.is_empty() and not tasks.any(func(task): return task.mode=="interact" and not interaction.automatic(str(c.public.five_day.event),task)): return false
-	return key in ["visitor","five_aunt","door_302","parcel_desk","shop","five_laundry_counter","five_clinic_nurse","five_hospital_visitor","five_group_visitor","five_well_worker","five_evac_receiver","diner_service"]
+	return key in ["visitor","five_aunt","door_302","parcel_desk","shop","five_laundry_counter","five_clinic_nurse","five_hospital_visitor","five_group_visitor","five_evac_receiver","diner_service"]
 
 func dialogue_options(key: String):
 	if delivery.panel(key): return
@@ -444,10 +444,6 @@ func physical_key(station: String) -> String:
 			if station in night.LEAVES: return night.LEAVES[station]
 		"D3-04":
 			if station=="compound_gate" and f.done.has("close"): return "five_camp_latch"
-		"D5-03":
-			if station=="service_well":
-				var lift=f.world.get("well_lift",{})
-				if int(lift.get("owner",0))==0 and absf(float(lift.get("height",underground.well.PARKED))-underground.well.CENTER.y)>.015: return underground.lift.CALL
 		"D5-05":
 			if false_platform.BINDINGS.has(station): return false_platform.BINDINGS[station]
 			if refuge_radio.BINDINGS.has(station): return refuge_radio.BINDINGS[station]
@@ -497,7 +493,7 @@ func owns(key: String) -> bool:
 	if key=="pipe" and enabled() and (c.public.five_day.event in ["D5-05","E-01"] or refuge_radio.ringing(c.public)): return true
 	if enabled() and (key=="spider_dock" or preparation.robot.at_shutter(key)): return true
 	if key=="home_door" and c.public.five_day.event=="D4-01" and not c.public.five_day.done.has("open"): return true
-	return key in [underground.lift.CONTROL,underground.lift.DOOR] or (key=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false)) or not preparation.surveillance.hint(key).is_empty() or not tasks_for(key).is_empty() or narrative_station(key)
+	return (key=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false)) or not preparation.surveillance.hint(key).is_empty() or not tasks_for(key).is_empty() or narrative_station(key)
 
 func panel(key: String) -> bool:
 	if enabled() and key==carbon.MODAL: carbon.panel(); return true
@@ -507,7 +503,6 @@ func panel(key: String) -> bool:
 	if enabled() and false_platform.panel(key): return true
 	if enabled() and refuge_radio.panel(key): return true
 	if enabled() and underground.aid.panel(key): return true
-	if enabled() and underground.watch.panel(key): return true
 	if enabled() and underground.panel(key): return true
 	if enabled() and tv.panel(key): return true
 	if enabled() and intrusion.panel(key): return true
@@ -573,7 +568,6 @@ func _interaction_hint(key: String) -> String:
 		if not c.public.flags.get("garage_front_open",false): return "[ E ] 升起卷帘"
 		if c.public.five_day.done.has("lure"): return "[ E ] 降下卷帘"
 		return "[ E ] 降下卷帘"+("  [ R ] 接入机器狗" if preparation.robot.link_ready() else "")
-	if key in [underground.lift.CONTROL,underground.lift.DOOR] and c.public.five_day.event=="D5-03": return underground.lift.hint()
 	var survey=underground.field_hint(key)
 	if not survey.is_empty(): return survey
 	if key=="five_lower_stock": return preparation.reserve.hint()
@@ -600,7 +594,6 @@ func _interaction_hint(key: String) -> String:
 	if not board_hint.is_empty(): return board_hint
 	var tool_hint=repair_tool.hint(key)
 	if key==repair_tool.WORKER or not tool_hint.is_empty(): return tool_hint
-	if key==underground.lift.CALL: return underground.lift.call_hint()
 	var extra_hint=delivery.hint(key)
 	if not extra_hint.is_empty(): return extra_hint
 	if c.public.five_day.event=="E-01" and is_instance_valid(evacuation.lane):
@@ -675,14 +668,9 @@ func _interaction_hint(key: String) -> String:
 		if path in ["D2-01/entry_camera","D2-01/side_camera"]:
 			c.camera_install.c=c
 			return c.camera_install.offer()
-		if path=="D5-03/module":
-			var part=c.public.five_day.world.well_repair.selected
-			if part==0: return "先从架上拿一块模块"
-			if not underground.repair.has_lifted(int(part),c.game.local_player.peer_id): return ""
-			if c.game.local_player.inventory.equipped!="well_bypass": return "[ E ] 拿出模块"
-			return "[ 按住 E ] 插入 BP-"+str(int(part))
-		if path=="D5-03/rubbing": return "[ E ] 收起拓印"
-		if path=="D5-03/crank": return "[ 按住 E ] 转动红轮，锁门"
+		if path=="D5-03/breaker": return "[ 按住 E ] 合上断路器"
+		if path=="D5-03/crank": return "[ 按住 E ] 转动手轮，落闸锁紧"
+		if path=="D5-03/rubbing": return "[ E ] 拓下路段编号"
 		if path=="D3-04/survivor": return "[ 按住 E ] 拉她起来"
 		if path in ["D3-03/gather","D3-03/share"]: return "[ E ] 坐下吃" if path.ends_with("gather") else "[ E ] 接着吃"
 		if path=="D3-03/pack": return "[ E ] 接过披萨盒"
@@ -757,13 +745,7 @@ func _interaction_hint(key: String) -> String:
 	var observation_hint=interaction.hint(key)
 	if not observation_hint.is_empty(): lines.push_front(observation_hint)
 	if key=="five_siege_window" and siege.available(): lines.append("[ 左键 ] 看窗外")
-	if key in underground.repair.slots:
-		var n=underground.repair.slots.find(key)+1
-		if underground.repair.pickup_attached and n==underground.repair.shown_module: return ""
-		return "[ E ] 取出 BP-"+str(n)
-	if key==underground.tools_line.KEY: return "[ E ] 收起工具箱 · 绳索卡住了" if c.public.five_day.world.get("well_tools",{}).get("blocked",false) else "[ E ] 收起工具箱"
 	if key==underground.brace.KEY and underground.brace.available(c.public.five_day): lines.append("[ E ] 取横杆  ·  安装耗 1 组材料")
-	if key in [underground.watch.TARGET,"five_bypass_indicator"] and c.public.five_day.event=="D5-03": return "[ 左键 ] 井口监视台" if underground.watch.online() else "[ 左键 ] 外墙喇叭和工具箱"
 	if key=="five_router" and interaction.primary(key).is_empty():
 		var repairing_connector=c.public.five_day.event=="D1-01" and c.public.five_day.world.get("repair_tool",{}).get("mode","")=="repairing"
 		if repairing_connector:
@@ -853,13 +835,8 @@ func input(event: InputEvent) -> bool:
 	if medical_care.input(event): return true
 	var code=FieldInput.pressed(event)
 	if code!=KEY_NONE:
-		if code==KEY_ESCAPE and underground.lift.riders.has(c.game.local_player.peer_id):
-			var cage=c.public.five_day.world.get("well_lift",{})
-			if cage.get("riding",false) and cage.door_goal==0 and underground.lift.landing(cage.height):
-				c.request("five_well_lift","door",""); return true
 		if code==KEY_ESCAPE and c.aim()==underground.CABINET and underground.drawer_ready() and not c.public.five_day.items.get("blueprint",false):
 			c.request("cabinet","toggle",underground.CABINET); return true
-		if code in [KEY_W,KEY_S] and underground.lift.riders.has(c.game.local_player.peer_id): return true
 		if code==KEY_J and not event.alt_pressed and not event.is_command_or_control_pressed(): return carbon.open()
 		if code not in [KEY_E,MOUSE_BUTTON_LEFT,KEY_C,KEY_R,KEY_SPACE]: return false
 		if code==KEY_R and c.public.five_day.event=="D4-02" and preparation.Plan.press(self,c.aim()): return true
@@ -878,17 +855,12 @@ func input(event: InputEvent) -> bool:
 		if code==(KEY_R if c.aim()=="five_patient" else MOUSE_BUTTON_LEFT) and medical_care.supports_panel(c.aim()): c.open_panel(c.aim()); return true
 		if code==KEY_E and c.aim()==camp.second_handle.KEY:
 			c.request(camp.second_handle.ACTION,"take",camp.second_handle.KEY); return true
-		if code==KEY_E and c.aim()==underground.tools_line.KEY: c.request("five_well_tools","take",""); return true
 		if code==KEY_E and c.aim()==underground.brace.KEY: c.request("five_hatch_brace","take",""); return true
 		if c.public.five_day.event=="D5-04":
 			if code==KEY_R and refuge.open_monitor(c.aim()): return true
 			if c.aim()=="five_fixed_alarm" and code==KEY_E: c.request("five_refuge","alarm",""); return true
 			if c.aim()=="five_fixed_alarm" and code==MOUSE_BUTTON_LEFT: c.open_panel("five_fixed_alarm"); return true
 			if code==KEY_E and c.aim() in refuge.targets.values(): c.request("five_refuge",str(refuge.targets.find_key(c.aim())),""); return true
-		if code==MOUSE_BUTTON_LEFT and c.aim() in [underground.watch.TARGET,"five_bypass_indicator"] and c.public.five_day.event=="D5-03": underground.watch.open(); return true
-		if code==KEY_E and c.aim() in underground.repair.slots: c.request("five_well_repair",str(underground.repair.slots.find(c.aim())+1),""); return true
-		if code==MOUSE_BUTTON_LEFT and c.aim()==underground.lift.CALL: c.request("five_well_lift","call",""); return true
-		if code==MOUSE_BUTTON_LEFT and (c.aim() in [underground.lift.CONTROL,underground.lift.DOOR] or underground.lift.riders.has(c.game.local_player.peer_id)): c.request("five_well_lift","door",""); return true
 		if code in [KEY_E,MOUSE_BUTTON_LEFT,KEY_R] and underground.field_input(c.aim(),code): return true
 		if code==MOUSE_BUTTON_LEFT and c.aim()=="five_siege_window" and siege.available(): siege.open_peek(); return true
 		if code in [KEY_E,MOUSE_BUTTON_LEFT] and tv.available(c.aim()) and (code==KEY_E or tv.live()):
@@ -1140,8 +1112,6 @@ func transact(id: int,action: String,value: String,station: String):
 	if action=="five_evac_line" and station=="station_phone": evacuation.Call.request(evacuation,id,value); return
 	if action=="five_siege": siege.request(id,value); return
 	if action=="five_archive": underground.request(id,value); return
-	if action=="five_well_lift": underground.lift.request(id,value); return
-	if action=="five_well_repair": underground.repair.request(id,value); return
 	if action=="five_well_aid":
 		if value=="phone_on": underground.aid.start_from_phone(id,station)
 		else: underground.aid.request(id,value)
@@ -1152,7 +1122,6 @@ func transact(id: int,action: String,value: String,station: String):
 	if action==camp.second_handle.ACTION:
 		if station==camp.second_handle.KEY and value=="take": camp.second_handle.take(self,id)
 		return
-	if action=="five_well_tools": underground.tools_line.request(id,value); return
 	if action=="five_hatch_brace": underground.brace.request(id); return
 	if action=="five_refuge":
 		if value=="alarm": refuge.alarm(id)
@@ -1269,8 +1238,7 @@ func transact(id: int,action: String,value: String,station: String):
 		if event=="D5-03":
 			var reason=underground.repair.guard(task,id)
 			if not reason.is_empty():
-				if not underground.repair.module_cache_pending(task,id): task_refusal(id,action,event,task,attempt,reason)
-				elif not attempt.is_empty(): send_hold_feedback(id,event,task,attempt,"rejected",reason)
+				task_refusal(id,action,event,task,attempt,reason)
 				return
 		if event=="D4-02" and task in ["board_bath","board_latch"]:
 			var reason=preparation.boarding.guard(task)
@@ -1356,7 +1324,7 @@ func finish_task(event: String,task: String,who: Dictionary):
 			if float(c.model.data.total_time)-float(s.get("knock_at",-1.))>.6:
 				s.knock_at=float(c.model.data.total_time)
 				commit()
-		if event!="D5-03" or not underground.repair.module_cache_pending(task,int(who.id)): c.send_message(int(who.id),why)
+		c.send_message(int(who.id),why)
 		return
 	# Automatic completions run outside chapter.perform's transaction scope.
 	var owns_wallet=c.model.wallet_actor.is_empty()
@@ -1436,7 +1404,6 @@ func world_guard(event: String,task: String,who: Dictionary) -> String:
 	if event=="D5-01" and task=="broadcast": return tv.guard()
 	if event=="D5-01" and task=="siege": return siege.guard(int(who.id))
 	if event=="D5-02": return underground.guard(task,int(who.id))
-	if event=="D5-03" and task=="cage": return underground.lift.guard(int(who.id))
 	if event=="D5-03": return underground.repair.guard(task,int(who.id))
 	if event=="D5-04" and task=="gather" and not refuge.breach.resolved(): return "等大家进卫生间，守过门外这一阵。"
 	if event=="D5-04" and task=="delay": return refuge.guard(task)
@@ -1651,12 +1618,11 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 	if trace: trace.mark("world/setup_peek")
 	if c.paused or c.failure:
 		clear_hold_attempt()
-		tv.cinema.finish(); siege.close_peek(); underground.watch.clear(); return
+		tv.cinema.finish(); siege.close_peek(); return
 	clinks.tick(self,delta)
 	air.lost.local_tick(c,delta)
 	if not c.game.authority: air.storm.guest_tick(air.weather(c),delta)
 	evacuation.journey.local_tick(delta)
-	underground.lift.local_tick(delta)
 	hatch_struggle.local_tick(delta)
 	var pressing=c.game.pointer.gameplay() and not c.game.ui_block and holding_task()
 	# One uninterrupted demonstration, three separately validated stages.
@@ -1706,7 +1672,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 			if input.event=="D4-04" and not lure.recovery.work_guard(input.task,int(id)).is_empty(): continue
 			if input.event=="D5-03" and not underground.repair.guard(input.task,int(id)).is_empty(): continue
 			if input.event=="D5-04" and input.task=="bar" and not underground.brace.guard(int(id)).is_empty(): continue
-			if (Rules.SkillCheck.selected(str(input.event),str(input.task)) or (input.event=="D5-03" and input.task=="module")) and not skill_checks.working(int(id),Rules.find_task(c.model.data,str(input.task))): continue
+			if Rules.SkillCheck.selected(str(input.event),str(input.task)) and not skill_checks.working(int(id),Rules.find_task(c.model.data,str(input.task))): continue
 			who.task=input.task; who.held=true; valid_inputs[id]=who
 		fuel.inputs(delta,valid_inputs)
 		clinic.inputs(delta,valid_inputs)
@@ -2235,8 +2201,7 @@ func apply_world_effect(event: String,task: String,who: Dictionary):
 	if event=="D5-06": hatch_struggle.effect(task,who)
 	if event=="D5-07": medical_care.effect(task,who)
 	if event=="D5-05": false_platform.effect(task,who)
-	if event=="D5-03" and task=="cage": underground.lift.claim(id)
-	elif event=="D5-03": underground.repair.effect(task,id)
+	if event=="D5-03": underground.repair.effect(task,id)
 	if event=="D5-04" and task=="bar": underground.brace.effect()
 	match event+"/"+task:
 		"D1-01/pliers": repair_tool.effect(task)
@@ -2327,7 +2292,7 @@ func pickup_cargo(id: int):
 	if id<=0 or int(p.peer_id)!=id or not c.game.roster.has(id) or token.length()!=64: return
 	if request_context(id,"five_cargo").is_empty() or p.captured or p.death_until>c.game.state.get("elapsed",0) or p.revive_target!=0: return
 	if p.inventory.bag_open or p.inventory.busy(p) or p.monitor: return
-	if p.carrying_cargo() or preload("res://scripts/campaign/five_day_well_repair.gd").carrying(c.model.data,id): return
+	if p.carrying_cargo(): return
 	if is_instance_valid(moving_parcel) and c.Reach.accessible(p,moving_parcel,2.2):
 		cargo.holder=id; cargo.token=token
 

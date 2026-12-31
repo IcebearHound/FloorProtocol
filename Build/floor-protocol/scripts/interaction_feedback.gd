@@ -52,8 +52,6 @@ static func campaign(c,key: String) -> Dictionary:
 			data.event="D5-06"; data.key=button; data.spacer=spacer; data.seated=escape.tool_spent
 			data.tip=""; data.seconds=0
 			return data
-	# In the manual cage the physical gauge shows height. The ordinary
-	# traversal prompt owns direction, stops and the door release.
 	if p.traversing: return {}
 	if key=="five_lower_stock" and w.preparation.reserve.packing.active(): return w.preparation.reserve.packing.feedback()
 	if f.event=="D5-06" and key in w.hatch_struggle.edges:
@@ -122,8 +120,8 @@ static func campaign(c,key: String) -> Dictionary:
 		data.title=w.window.Setting.words(data.progress)
 		data.tip=""
 		data.seconds=0
-	if f.event=="D5-03" and task.id in ["module","crank"]:
-		data.title="压入模块" if task.id=="module" else "摇紧红轮"
+	if f.event=="D5-03" and task.id in ["breaker","crank"]:
+		data.title="合上断路器" if task.id=="breaker" else "摇紧红轮"
 	if f.event=="D2-03" and task.id in ["cart","isolate"]:
 		w.fuel.travel_feedback(data,p)
 	if fitting:

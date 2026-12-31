@@ -72,7 +72,7 @@ func allowed(p,view: Dictionary) -> bool:
 	var w=c.five_day
 	var f=view.five_day
 	if f.event=="D5-06" or f.get("failed",false) or w.pizza.seated(id) or w.night.quiet_hud(view) or w.evacuation.ride.active(view): return false
-	if w.underground.lift.riders.has(id) or not w.camp.operating(id).is_empty(): return false
+	if not w.camp.operating(id).is_empty(): return false
 	for job in f.get("holds",{}).values():
 		if int(job.get("actor",0))==id: return false
 	return true

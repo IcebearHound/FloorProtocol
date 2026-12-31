@@ -250,7 +250,6 @@ func update_pose(delta: float,running: bool):
 	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D3-02" and Input.is_physical_key_pressed(KEY_E):
 		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and player.inventory.equipped=="window_boards" and preload("res://scripts/campaign/five_day_emergency_boards.gd").carrying(chapter.public,player.peer_id): conceal(); return
-	if is_instance_valid(chapter) and chapter.active and player.inventory.equipped=="well_bypass" and preload("res://scripts/campaign/five_day_well_repair.gd").carrying(chapter.public,player.peer_id): conceal(); return
 	if is_instance_valid(chapter) and is_instance_valid(chapter.handbook.phone.camera_app) and chapter.handbook.phone.camera_app.live: conceal(); return
 	if is_instance_valid(player.game.reception) and player.game.reception.talking: conceal(); return
 	if player.dev_third_person or (is_instance_valid(player.game.campaign) and player.game.campaign.active and not player.game.campaign.actions.talking.is_empty()): conceal(); return

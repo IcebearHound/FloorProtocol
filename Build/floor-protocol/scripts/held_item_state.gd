@@ -25,7 +25,6 @@ func desired(p) -> String:
 	if is_instance_valid(chapter) and chapter.active and p.inventory.equipped=="window_boards" and preload("res://scripts/campaign/five_day_emergency_boards.gd").carrying(chapter.public,p.peer_id): return "window_boards"
 	if p.carrying_cargo() and ((not is_instance_valid(chapter) or not chapter.active) and p.inventory.equipped=="case" or is_instance_valid(chapter) and chapter.active and p.inventory.equipped in ["parcel","water_cargo","contaminated_parcel","evac_toolbox"]): return "cargo"
 	var c=p.game.campaign
-	if is_instance_valid(c) and c.active and p.inventory.equipped=="well_bypass" and preload("res://scripts/campaign/five_day_well_repair.gd").carrying(c.public,p.peer_id): return "well_bypass"
 	if is_instance_valid(c) and c.enabled and p.inventory.equipped=="powerbank" and p.inventory.amount("powerbank",p)>0:
 		return "powerbank"
 	if is_instance_valid(c) and c.active:

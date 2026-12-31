@@ -435,7 +435,7 @@ func guard(event: String,task: String,id: int,section: String="") -> String:
 	if task=="observe":
 		if float(s.observations.get(token,{}).get("clear",0))<3: return "对准盖板上的双筒观察镜按左键，看清两边闸后有没有人。"
 		if float(w.underground.state().gates.municipal)>=.01 or float(w.underground.state().gates.metro)>=.01: return "等铁门和栅栏都落到底，再看路上有没有人。"
-	if task=="open" and (not w.underground.state().metro_power or not w.underground.state().metro_latched): return "先在井底接通备用电源，转动红轮锁好车站铁门。"
+	if task=="open" and (not w.underground.state().metro_power or not w.underground.state().metro_latched): return "先合上闸门右侧的断路器，转动手轮锁好闸门。"
 	if task=="open" and s.route.cargo.mode!="held": return "先"+route.pickup_title(s.route.cargo)+"。"
 	if task=="steps" and float(s.observations.get(token,{}).get(task,0))<3: return "请停下来，看清现场目标。"
 	if task=="sign" and section!=f.codes.section: return "对照拓印，按下同号的键。"

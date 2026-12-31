@@ -5,7 +5,7 @@ const CABINET="cabinet_housea_tools"
 const SHAFT="A02_Bathroom"
 const DESCENT="access_"+SHAFT+"_down"
 const FLOOR=-10.07639
-const BINDINGS={"blue_folder":CABINET,"bypass_indicator":"five_bypass_indicator","hatch":"five_hatch","service_well":"five_well_control"}
+const BINDINGS={"blue_folder":CABINET,"bypass_indicator":"five_bypass_indicator","hatch":"five_hatch"}
 const GATES={"metro":-31.2,"municipal":-24.0}
 var _world: WeakRef
 var w:
@@ -25,9 +25,7 @@ var next_pulse=0.0
 var original_access_layer=4
 var descent_layers={}
 var well=preload("res://scripts/campaign/five_day_well_geometry.gd").new()
-var lift=preload("res://scripts/campaign/five_day_well_lift.gd").new()
 var repair=preload("res://scripts/campaign/five_day_well_repair.gd").new()
-var watch=preload("res://scripts/campaign/five_day_well_watch.gd").new()
 var aid=preload("res://scripts/campaign/five_day_well_aid.gd").new()
 var tools_line=preload("res://scripts/campaign/five_day_well_tools.gd").new()
 var brace=preload("res://scripts/campaign/five_day_hatch_brace.gd").new()
@@ -85,7 +83,7 @@ func setup_hatch_fittings(entry: Node3D):
 		lock_fittings.append(fitting)
 
 func setup_tail_steps() -> Array:
-	return [lift.setup.bind(w,well),repair.setup.bind(w),watch.setup.bind(w),aid.setup.bind(w),tools_line.setup.bind(w),brace.setup.bind(w)]
+	return [repair.setup.bind(w),aid.setup.bind(w),tools_line.setup.bind(w),brace.setup.bind(w)]
 
 func setup(world):
 	setup_base(world)
@@ -96,7 +94,7 @@ func setup_async(world,loading,ticket: int) -> bool:
 	setup_base(world)
 	await c.get_tree().process_frame
 	if ticket!=loading.generation: return false
-	if not await well.setup_async(w,loading,ticket): return false
+	well.setup(w)
 	for step in setup_tail_steps():
 		await c.get_tree().process_frame
 		if ticket!=loading.generation: return false
@@ -127,10 +125,9 @@ func initialize():
 	aid.c=c; aid._world=weakref(w); aid.initialize()
 	tools_line.c=c; tools_line._world=weakref(w); tools_line.initialize()
 	brace.c=c; brace._world=weakref(w); brace.initialize()
-	lift.c=c; lift.initialize()
-	repair.c=c; repair.initialize()
 	if not f.world.has("underground"):
 		f.world["underground"]={"metro_power":false,"metro_latched":false,"gates":{"metro":.15,"municipal":1.0},"locks":[],"route_read":{}}
+	repair.c=c; repair.initialize()
 	if f.event=="D5-02" and not f.world.underground.get("notice_sent",false):
 		f.world.underground["notice_sent"]=true
 		var message="你们那房子底下有条检修道，能通地铁。旧图纸还在一楼车库工具柜，下层找找。先核对路线，等正式撤离消息。"
@@ -142,9 +139,7 @@ func restore():
 	brace.restore()
 	tools_line.restore()
 	aid.restore()
-	watch.restore()
 	repair.restore()
-	lift.restore()
 	well.restore()
 	if is_instance_valid(archive): archive.queue_free()
 	fittings=null
@@ -181,6 +176,9 @@ func knows_route() -> bool:
 
 func field_hint(key: String) -> String:
 	var f=c.public.five_day
+	if f.event=="D5-03" and key=="five_hatch":
+		if not hatch_open(f): return "[ E ] 扣好活板门"
+		return c.access.hint(DESCENT,"沿梯道下行 · W / S 攀爬")
 	if key==CABINET:
 		if f.items.get("blueprint",false): return "[ E ] 展开蓝图"
 		if drawer_ready():
@@ -202,6 +200,11 @@ func field_hint(key: String) -> String:
 func field_input(key: String,code: int) -> bool:
 	if code not in [KEY_E,MOUSE_BUTTON_LEFT,KEY_R]: return false
 	var f=c.public.five_day
+	if f.event=="D5-03" and key in ["five_hatch",DESCENT] and code==KEY_E:
+		if not hatch_open(f): c.request("five_act","D5-03/return","hatch")
+		elif c.game.authority: c.access.request(1,DESCENT)
+		else: c._access_request.rpc_id(1,DESCENT)
+		return true
 	if key==CABINET and code in [KEY_E,MOUSE_BUTTON_LEFT]:
 		if code==MOUSE_BUTTON_LEFT and (f.items.get("blueprint",false) or not drawer_ready() or f.event!="D5-02"): return false
 		if f.items.get("blueprint",false): open_archive()
@@ -289,7 +292,6 @@ func guard(task: String,id: int) -> String:
 	return ""
 
 func tick(delta: float):
-	lift.tick(delta)
 	repair.tick(delta)
 	aid.tick(delta)
 	tools_line.tick(delta)
@@ -301,18 +303,8 @@ func tick(delta: float):
 		if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or session.token!=c.member_tokens.get(id,"!") or float(c.model.data.total_time)-float(session.at)>.65: focus_sessions.erase(id); continue
 		s.route_read[session.token]=minf(5,float(s.route_read.get(session.token,0))+clampf(delta,0,.25))
 
-# The maintenance cabin is too narrow for two people. Its rescue winch
-# brings the operator to the outdoor sill, never to the next objective.
-func recover_operator(p):
-	if c.model.data.five_day.event!="D5-03": return
-	var s=lift.state()
-	if s.get("owner",0)!=p.peer_id or s.get("token","")!=c.member_tokens.get(p.peer_id,"!"): return
-	var point=lift.surface_position()
-	lift.abandon_claim()
-	c.rehouse_player(p.peer_id,point)
-	for peer in c.game.players: c.send_message(peer,"检修舱已回收。到井口救人。")
-
 func hatch_open(f: Dictionary) -> bool:
+	if f.event=="D5-03": return not f.done.has("rubbing") or not repair.all_up()
 	if f.event=="D5-05": return f.world.get("false_platform",{}).get("opened",false)
 	if f.event not in ["E-01","E-02"] or f.world.get("evacuation",{}).get("departed",false): return false
 	return f.event=="E-02" or f.done.has("open")
@@ -333,16 +325,14 @@ func visuals():
 		hatch_approach=entry.get_meta("shaft_center")+Vector3(.60,.10,-.60)
 	# This real floor space is beside the conserved toolbox. Waiting on the
 	# old point climbed its raised lid before the radio correction arrived.
-	if c.public.five_day.event=="D5-05":
+	if c.public.five_day.event in ["D5-03","D5-05"]:
 		hatch_approach=entry.get_meta("shaft_center")+Vector3(-.08,.10,-.70)
 	c.targets.five_hatch.set_meta("approach",hatch_approach)
 	# Until the replicated route opens, the fittings and story latch own E.
 	var access=c.targets[DESCENT]
 	var layer=original_access_layer if hatch_open(c.public.five_day) else 0
 	if access.collision_layer!=layer: access.collision_layer=layer
-	lift.visuals()
 	repair.visuals()
-	watch.visuals()
 	aid.visuals()
 	tools_line.visuals()
 	brace.visuals()

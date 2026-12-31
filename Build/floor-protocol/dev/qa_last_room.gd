@@ -1,5 +1,5 @@
 extends "res://dev/qa_five_day_continuous.gd"
-## Play from the post-well pause save. No inventory, world or pose patching.
+## Play from the post-gate pause save. No inventory, world or pose patching.
 func route():
 	var parts=c.five_day.preparation.reserve.total(c.public,"parts")
 	await fifth_day_refuge_route()
@@ -103,7 +103,7 @@ func refuge_alarm() -> bool:
 	if not check(not c.Reach.accessible(p,c.targets.five_fixed_alarm) and c.phone_power.household_link() and not c.phone_power.wifi_online(),"operate from the garage on backup Wi-Fi, out of reach of the indoor alarm"): return false
 	if not check(c.handbook.destination().is_empty() and "外墙喇叭" in c.goal_text(),"no compass detour to the indoor panel"): return false
 	c.request("five_well_aid","phone_on","D5-03"); await step(3)
-	if not check(not c.public.five_day.world.well_aid.alarm_on,"late shaft command cannot start a different encounter"): return false
+	if not check(not c.public.five_day.world.well_aid.alarm_on,"late alarm command cannot start a different encounter"): return false
 	key(KEY_TAB); key(KEY_TAB,false); await step(4)
 	if not await ready_phone(): return false
 	if not check(c.modal_key=="handbook" and c.handbook.page=="monitor" and c.channel in ["entry","yard"] and is_instance_valid(c.switchboard.speaker) and c.switchboard.speaker.is_visible_in_tree(),"Tab opens a live entrance with a speaker control"): return false

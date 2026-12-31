@@ -545,47 +545,19 @@ func oilskin(with_peer: bool):
 	Places.release(c)
 
 func well():
-	var stage=w.air.other.stage
-	var r=w.underground.repair
 	var f=c.model.data.five_day
-	var wheel=c.targets.five_well_crank.global_position
-	var at=c.ORIGIN+r.BENCH
-	if not check(is_instance_valid(stage) and r.operator(1) and not stage.shared.is_empty(),"the real cage has one operator at the workbench"): return
-	await step(119)
-	render_sample()
-	await take("quiet")
-	check(stage.folds.size()==12 and not r.paper.visible and stage.shared.catch<0.,"the first person alone below")
-	await face(wheel)
-	print("PLUS_WELL p=",p.global_position-at," dial=",stage.INDEX," aim=",c.aim()," gate=",w.underground.state().gates.metro)
-	var partial=0.
-	for i in 87:
-		w.transact(1,"five_hold","D5-03/crank","well_crank")
-		await physics_frame
-		partial=maxf(partial,r.state().turn)
-	await take("turn")
-	w.transact(1,"five_hold_stop","D5-03/crank","")
-	await step(61)
-	render_sample()
-	print("PLUS_CRANK released=",partial," -> ",r.state().turn," hold=",f.holds.get("crank"))
-	check(partial>.33 and absf(r.state().turn-partial)<.057 and not r.state().latched,"releasing the handwheel keeps the partial wind without latching")
-	for i in 217:
-		w.transact(1,"five_hold","D5-03/crank","well_crank")
+	await face(c.targets.five_gate_crank.global_position)
+	await take("gate")
+	for i in 300:
+		w.transact(1,"five_hold","D5-03/crank","gate_crank")
 		await physics_frame
 		if f.done.has("crank"): break
-	await step(29)
-	render_sample()
-	if not check(f.done.has("crank") and stage.shared.catch>=0. and w.underground.state().metro_latched and r.paper.visible,"three-second physical hold and real impression"): return
-	await face(at+stage.INDEX)
-	await step(65)
-	await take("two")
-	if visual: check(stage.ribs.visible_instance_count==12 and stage.pillars.visible_instance_count==12,"full travel raises all six socketed pairs")
-	check(stage.shared.read>=0. and c.model.has_fact("five_load"),"the dial contradicts the cabin")
-	await step(119)
-	await take("single")
-	await face(c.targets.five_well_rubbing.global_position)
-	w.transact(1,"five_act","D5-03/rubbing","well_rubbing")
+	if not check(f.done.has("crank") and w.underground.state().metro_latched,"the wheel closes the grille"): return
+	await face(c.targets.five_gate_rubbing.global_position)
+	await take("section")
+	w.transact(1,"five_act","D5-03/rubbing","gate_rubbing")
 	await step(20)
-	check(f.done.has("rubbing") and f.items.get("plate_rubbing",false) and c.model.has_fact("five_plate") and w.air.other.snapshot().is_empty(),"only a single authentic print can be taken")
+	check(c.model.has_fact("five_plate"),"section evidence comes from the gate")
 
 func bridge():
 	var stage=w.air.other.stage

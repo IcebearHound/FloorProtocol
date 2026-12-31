@@ -14,7 +14,6 @@ const STOPS={
 	"D4-01":preload("res://scripts/campaign/visitor_carbon.gd"),
 	"D4-04":preload("res://scripts/campaign/upper_berth.gd"),
 	"D5-02":preload("res://scripts/campaign/living_plan.gd"),
-	"D5-03":preload("res://scripts/campaign/weight_of_one.gd"),
 	"D5-04":preload("res://scripts/campaign/spare_raincoat.gd"),
 	"D5-05":preload("res://scripts/campaign/radio_larvae.gd"),
 	"E-01":preload("res://scripts/campaign/drowned_commute.gd"),

@@ -20,24 +20,12 @@ static func active(chapter) -> bool:
 	var f=chapter.public.get("five_day",{})
 	return f.get("event","")=="D5-03" or (f.get("event","")=="D5-02" and f.done.has("indicator"))
 
-static func supporting(chapter) -> bool:
-	var owner=int(chapter.public.five_day.world.get("well_lift",{}).get("owner",0))
-	return owner not in [0,chapter.game.local_player.peer_id]
-
 static func note(chapter) -> String:
 	var f=chapter.public.five_day
-	var s=f.world.get("underground",{})
-	if supporting(chapter):
-		if s.get("metro_latched",false): return "铁门修好了。盯住井口，接应带拓印的队友。"
-		if s.get("metro_power",false): return "电通了。去卫生间看井口，有人靠近就提醒队友。"
-		return "队友在侧院井底接电。通电后指示窗才能看井口。"
-	if s.get("metro_latched",false):
-		if not f.done.has("rubbing"): return "铁门修好了。拿走红轮旁的段号拓印。"
-		return "带拓印回屋等广播，撤离时用段号认路。"
-	if s.get("metro_power",false):
-		if f.done.has("mark"): return "转红轮锁紧铁门，撤离时才能从屋里开。"
-		return "电通了。等小窗显示「到位」，再转红轮。"
-	return "通往车站的铁门断电了。备用电源在侧院井底。"
+	if f.done.has("rubbing"): return "从原来的梯子回卫生间，等同伴上来再扣门。"
+	if f.done.has("crank"): return "闸门已锁。拓下手轮下面的路段编号。"
+	if f.done.has("breaker"): return "转动红色手轮，把闸门落到底。"
+	return "从卫生间下梯，岔口往北走。断路器就在闸门右侧。"
 
 static func pin(chapter,position: Vector3,label: String,tint: Color,keys: Array) -> Dictionary:
 	var at=chapter.map.to_local(position)
@@ -46,45 +34,18 @@ static func pin(chapter,position: Vector3,label: String,tint: Color,keys: Array)
 static func device(chapter,key: String,label: String,tint: Color=SKY) -> Dictionary:
 	return pin(chapter,chapter.targets[key].global_position,label,tint,[key])
 
-# The lift lands three metres away from the bench. Circle the working part
-# on the lower sheet, not the projection of the street entrance above it.
-static func workpoint(chapter,u,f: Dictionary,ready: bool,power: bool) -> Dictionary:
-	var station=u.repair.BINDINGS
-	if ready:
-		if not f.done.has("rubbing"): return device(chapter,station.well_rubbing,"红轮旁 · 取拓印")
-		var up=f.world.get("well_repair",{}).get("surfaced",false)
-		if up or u.watch.checked or f.world.get("well_lift",{}).get("riding",false):
-			return pin(chapter,chapter.ORIGIN+u.well.CENTER,"检修井底" if up else "梯笼 · 回地面",SKY,[u.lift.DOOR,u.lift.CONTROL])
-		return device(chapter,u.watch.TARGET,"台下监视器 · 看井口")
-	if power:
-		if f.done.has("mark"): return device(chapter,station.well_crank,"检修台 · 转红轮")
-		return device(chapter,station.well_mark,"黄把手旁 · 看小窗")
-	if f.done.has("cage") and not f.done.has("plate"): return device(chapter,station.well_plate,"检修台 · 看铭牌")
-	return device(chapter,station.well_module,"检修台 · 备用电源")
-
 static func points(chapter,lower: bool) -> Array:
 	if not active(chapter): return []
 	var u=chapter.five_day.underground
 	if u.c==null or not is_instance_valid(u.gates.get("metro")): return []
 	var f=chapter.public.five_day
-	var s=f.world.get("underground",{})
-	var ready=s.get("metro_latched",false)
-	var power=s.get("metro_power",false)
+	var back=f.done.has("rubbing")
 	if lower:
-		var text="车站铁门 · 已修好" if ready else "车站铁门 · 待锁紧" if power else "车站铁门 · 断电不通"
-		return [pin(chapter,u.gates.metro.global_position,text,SKY if ready else AMBER,[]),workpoint(chapter,u,f,ready,power)]
-	var returning=ready and f.done.has("rubbing")
-	var title="侧院井口 · 下井接电"
-	if returning: title="侧院井口 · 返回"
-	elif f.done.has("cage"): title="侧院井口 · 井下作业"
-	var well=pin(chapter,chapter.ORIGIN+u.well.CENTER,title,BLUE if returning else RUST,[u.lift.CALL,u.lift.DOOR,u.lift.CONTROL])
-	if returning and not supporting(chapter): return [well,device(chapter,"home_door","带拓印回屋",RUST)]
-	var inside="卫生间 · 送工具"
-	if f.event=="D5-02": inside="卫生间 · 指示窗"
-	elif power: inside="卫生间 · 看井口"
-	elif f.done.has("cage"): inside="指示窗 · 通电后看井口"
-	elif f.world.get("well_tools",{}).get("mode","") in ["outbound","at_well","taken"]: inside="卫生间 · 工具已送出"
-	return [well,device(chapter,"five_bypass_indicator",inside,BLUE)]
+		var station="gate_rubbing" if f.done.has("crank") else "gate_crank" if f.done.has("breaker") else "gate_breaker"
+		var label="闸门已锁" if back else "拓下段号" if f.done.has("crank") else "手轮落锁" if f.done.has("breaker") else "闸门断路器"
+		return [device(chapter,u.repair.BINDINGS[station],label,SKY if back else AMBER),
+			device(chapter,u.repair.ASCENT,"原路上梯" if back else "卫生间竖梯")]
+	return [device(chapter,"five_hatch","卫生间 · 扣好活板门" if back else "卫生间 · 活板门",BLUE)]
 
 static func draw(sheet,font,lower: bool,here: Vector2) -> Array:
 	var rows=points(sheet.chapter,lower)

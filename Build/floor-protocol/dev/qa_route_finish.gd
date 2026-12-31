@@ -88,7 +88,7 @@ func run():
 	cam.current=true
 	cam.cull_mask=1048575 & ~6
 	p.camera.hide()
-	fitted(c.map,["TriageBench","CashWindow","BreakfastService","WashHouse","TillFittings","BakeHouse","Dispatch","WaterPoint","WatchRoom","PumpHead","NetworkShelves","DrainCollar","CabinTrim","BusTrim"])
+	fitted(c.map,["TriageBench","CashWindow","BreakfastService","WashHouse","TillFittings","BakeHouse","Dispatch","WaterPoint","WatchRoom","PumpHead","NetworkShelves","CabinTrim","BusTrim"])
 	check_hatch(c.map)
 	check(Finish.steps(c.map,c.home_lighting.LAYER).is_empty(),"no duplicate interiors")
 	var event=c.public.five_day.event
@@ -150,7 +150,7 @@ func run():
 		["dry",Vector3(-45.76,1.65,-74.18),Vector3(-46.1,1.27,-75.84)],
 		["lobby",Vector3(-36.97,1.77,-8.58),Vector3(-34.79,1.12,-8.58)],
 		["gate",Vector3(-1.44,-7.68,-27.84),Vector3(-1.11,-8.16,-31.2)],
-		["well",Vector3(-19.1,-7.68,-27.02),Vector3(-18.76,-8.33,-25.66)],
+		["drive",Vector3(1.72,-7.68,-29.22),Vector3(2.18,-8.2,-31)],
 		["track",Vector3(50.24,-8.4,-75.27),Vector3(50.05,-8.79,-79.4)],
 		["ride",Vector3(50.3,-8.4,-81.2),Vector3(55,-8.18,-81.12)],
 		["stop",Vector3(19.23,-8.41,-76.74),Vector3(20.4,-8.95,-73.84)],

@@ -234,7 +234,7 @@ func manifest(view: Dictionary,id: int) -> Array:
 		var goal=int(needs.get(key,0)) if ready else reserved
 		var stock=int(s.goods.get(key,0)); var mine=int(owned.get(key,0)); var gap=maxi(0,goal-stock)
 		var count=mini(free,mini(mine,gap)); free-=count
-		var info={"bread":"口粮","water":"饮用与照料","battery":"手电与警报","parts":"门窗修补" if int(view.day)<5 else "井口加固"}[key]
+		var info={"bread":"口粮","water":"饮用与照料","battery":"手电与警报","parts":"门窗修补" if int(view.day)<5 else "盖板加固"}[key]
 		if gap>0:
 			if count>0: info="待存 × %d"%count
 			elif free==0: info="柜满，先腾空位"

@@ -331,9 +331,9 @@ func run():
 	chapter.public.five_day.done.close=true
 	check(world.physical_key("compound_gate")=="five_camp_latch","closed gate points at its latch immediately")
 	chapter.public=model_for("D5-03").public_view()
-	check(world.physical_key("service_well")==world.underground.lift.CALL,"parked cage needs the call button")
-	chapter.public.five_day.world.well_lift={"owner":0,"height":world.underground.well.CENTER.y}
-	check(world.physical_key("service_well")=="five_well_control","docked cage uses its own controls")
+	check(world.physical_key("gate_breaker")=="five_gate_breaker","power at the metro gate")
+	check(world.physical_key("gate_crank")=="five_gate_crank","manual drive on the same gate")
+	check(world.physical_key("hatch")=="five_hatch","return to bathroom hatch")
 	check(world.physical_key("compound_gate")=="five_camp_gate" and world.physical_key("unmapped")=="unmapped","event overrides expire without changing unrelated keys")
 	chapter.free(); runtime.queue_free(); await process_frame
 	FileAccess.open(output.path_join("rules.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks.size(),"failures":failures,"details":checks,"scope":"Local work recommendation, authoritative task modes/material effects, all 236 authored task scopes, actual notebook/objective integration. Not a scene playthrough."},"\t"))

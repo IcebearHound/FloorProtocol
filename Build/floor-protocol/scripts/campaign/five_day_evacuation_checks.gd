@@ -78,7 +78,7 @@ static func content(key: String,s: Dictionary,f: Dictionary) -> String:
 	match key:
 		"pipe": return "正式频道 · %s · 第%s批\n识别语：%s。黄线后先核验。\n通行抄件：维护段 %s，%s 车厢，开往 %s。"%[r.radio.time,r.radio.batch,r.radio.answer,r.radio.section,r.radio.carriage,r.radio.destination]
 		"five_evac_receiver": return "接应登记牌 · %s · 第%s批\n%s\n证件号：%s。先停在黄线后。"%[r.staff.time,r.staff.batch,r.staff.post,r.staff.credential]
-		"five_evac_entrance": return "墙上写着「%s」，段号 %s。\n检修图和井下铭牌的拓印都对得上。"%[r.entrance.post,r.entrance.section]
+		"five_evac_entrance": return "墙上写着「%s」，段号 %s。\n检修图和闸门铭牌的拓印都对得上。"%[r.entrance.post,r.entrance.section]
 		"five_evac_phone":
 			var total=s.get("live",{}).size()
 			var count="本队在场登记：%d / %d 人。"%[registered_here(s),total] if total>0 else "随行登记已核对。"

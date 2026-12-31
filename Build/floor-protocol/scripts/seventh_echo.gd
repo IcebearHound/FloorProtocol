@@ -137,8 +137,7 @@ static func beat(f: Dictionary,peer: int) -> String:
 		"D5-01":
 			return "march" if world.get("siege",{}).get("deployed",false) else "listen"
 		"D5-03":
-			var well=world.get("well_repair",{})
-			if well.get("call_sent",false) and not done.has("return"): return "quarry"
+			if done.has("breaker") and not done.has("return"): return "quarry"
 		"D5-04":
 			if not done.has("delay") and not world.get("refuge_pressure",{}).get("doors",{}).is_empty(): return "hunted"
 		"D5-05":

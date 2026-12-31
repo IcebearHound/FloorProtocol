@@ -73,8 +73,8 @@ func request(id: int,action: String):
 		prep.alarm_energy=100.0; w.commit()
 		if c.panel.visible and c.modal_key=="five_fixed_alarm": c.open_panel("five_fixed_alarm")
 		return
-	if action not in ["on","off"] or (f.event=="D5-03" and not w.underground.watch.permitted(c.model.data,p)): return
-	if f.event=="D5-04" and not c.Reach.accessible(p,c.targets.five_fixed_alarm): return
+	if action not in ["on","off"]: return
+	if f.event in ["D5-03","D5-04"] and not c.Reach.accessible(p,c.targets.five_fixed_alarm): return
 	if action=="on":
 		if not f.items.get("fixed_alarm",false) or float(prep.get("alarm_energy",0))<=0: c.send_message(id,"固定警报无可用电量。到屋内警报器旁用一节备用电池更换。"); return
 	set_output(id,action=="on")
@@ -108,17 +108,13 @@ func tick(delta: float):
 func move(body,actor: Dictionary,delta: float):
 	var s=state()
 	if s.is_empty(): return
-	var f=c.model.data.five_day
-	var inward=f.event=="D5-03" and w.underground.repair.state().get("inserted",false) and not s.alarm_on
-	if inward!=s.toward:
-		s.waypoint=clampi(int(s.waypoint)+(1 if inward else -1),0,ROUTE.size()-1); s.toward=inward
-	var goal=c.ORIGIN+ROUTE[int(s.waypoint)]
-	# Refuge pressure can leave this body indoors. Follow doors around room walls.
-	body.travel_speed=1.45 if s.alarm_on else .8; body.travel(c,goal,delta)
-	if body.global_position.distance_to(goal)<.25: s.waypoint=clampi(int(s.waypoint)+(1 if inward else -1),0,ROUTE.size()-1)
-	actor.phase="well_approach" if inward else "well_alarm" if s.alarm_on else "well_wait"
-	# street_hunt owns sight, pursuit and melee even before the module
-	# is inserted; this patrol resumes when the runner breaks contact.
+	# After a pursuit the street resident returns to the loudspeaker,
+	# never to the former west landing.
+	s.toward=false; s.waypoint=0
+	body.travel_speed=1.45 if s.alarm_on else .8
+	body.travel(c,c.ORIGIN+ROUTE[0],delta)
+	actor.phase="well_alarm" if s.alarm_on else "well_wait"
+
 func visuals():
 	if not is_instance_valid(sound): return
 	var f=c.public.five_day; var s=f.world.get("well_aid",{})

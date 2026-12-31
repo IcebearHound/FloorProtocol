@@ -1,6 +1,6 @@
 extends "res://dev/qa_street_grades.gd"
 ## Run with --layout-only for the source kit, without it for the five-day
-## well, gates, platform swap and the player's real swept stair controller.
+## bathroom ladder, gates, platform swap and the player's real swept stair controller.
 const FLOOR=-10.07639
 const BANK=-9.305532
 const HALL=-5.88637
@@ -41,7 +41,6 @@ func inspect_grades():
 	var underground=map.get_node("Underground")
 	collect(underground)
 	if game:
-		collect(game.campaign.five_day.underground.well.root)
 		collect(game.campaign.five_day.false_platform.portal)
 	var cuts=load("res://assets/huaiyin-v6-metro-geometry.res").get_meta("cuts")
 	check(map.get_meta("metro_geometry_patches_applied",-1)==cuts.size(),"all authored wall and shaft cuts applied")
@@ -108,11 +107,8 @@ func inspect_grades():
 		else: aligned+=1
 	check(aligned>25 and missed==0,"junction navigation seated="+str(aligned)+" missed="+str(missed))
 	if game:
-		strip("maintenance well bridge",Vector3(-20.18,BANK,BRANCH-1.6),Vector3(-20.18,BANK,BRANCH+1.6),101)
-		for x in [-20.4,-18.58,-11.91]:
-			var at=map.to_global(Vector3(x,-5.62,BRANCH+.06))
-			var roof=space.intersect_ray(PhysicsRayQueryParameters3D.create(at,at+Vector3.UP*3.,1))
-			check(roof.is_empty()==(x!=-18.58),"vault only open at the real shafts: "+str(x))
+		var at=map.to_global(Vector3(-11.91,-5.62,BRANCH+.06))
+		check(space.intersect_ray(PhysicsRayQueryParameters3D.create(at,at+Vector3.UP*3.,1)).is_empty(),"bathroom ladder remains open")
 
 func flight(a: Vector3,b: Vector3,steps: int):
 	var last=a.y; var drops=0; var ok=true

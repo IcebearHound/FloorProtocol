@@ -122,10 +122,10 @@ static func create(key: String,library) -> Node3D:
 	# The ticket is its own front print. Do not set another title on top.
 	if key=="laundry_ticket": return root
 	label(root,"DocumentTitle",TYPES[key],Vector3(0,.11,.0015),.00048)
-	var note={"paper_map":"六一二便利店   /   A 栋住所","plate_rubbing":"检修段号   /   电源模块"}
+	var note={"paper_map":"六一二便利店   /   A 栋住所","plate_rubbing":"车站闸门   /   检修段号"}
 	label(root,"DocumentDetail",note.get(key,"原件"),Vector3(0,-.081,.0015),.00033)
 	if key=="plate_rubbing":
-		var section=label(root,"SectionIdentifier","区段 / 模块",Vector3(0,0,.0015),.00078)
+		var section=label(root,"SectionIdentifier","闸门段号",Vector3(0,0,.0015),.00078)
 		section.modulate=Color("302e30"); section.rotation.z=-.017
 	return root
 static func update(root: Node3D,view: Dictionary):
@@ -145,8 +145,7 @@ static func update(root: Node3D,view: Dictionary):
 	elif key=="plate_rubbing":
 		var section=str(view.get("five_day",{}).get("codes",{}).get("section",""))
 		if section.is_empty(): return
-		var expected=int(section.trim_prefix("M-"))%3+1
-		root.get_node("SectionIdentifier").text=section+"\nBP-"+str(expected)
+		root.get_node("SectionIdentifier").text=section
 static func reading_basis(actor: Node3D) -> Basis:
 	return actor.global_basis.orthonormalized()*Basis(Vector3.UP,PI)*Basis.from_euler(Vector3(-.37,-.21,.085))
 

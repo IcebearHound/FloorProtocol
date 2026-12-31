@@ -281,15 +281,8 @@ func run():
 # Opt in after all entry and camera timings: get_faces() itself builds the
 # mesh's picking tree. Never warm it while the loading pass is being measured.
 func check_well_grids(c):
-	var well=c.five_day.underground.well
-	var paving=well.root.get_node_or_null("LevelPaving")
-	if check(paving is MeshInstance3D and paving.has_meta("functional_opening"),"live well uses cut LevelPaving"):
-		var solids=paving.find_children("*","CollisionShape3D",true,false)
-		if check(solids.size()==1 and solids[0].shape is ConcavePolygonShape3D,"one concave support on the cut paving"):
-			var support=solids[0].shape
-			var expected: PackedVector3Array=paving.mesh.get_faces()
-			var same_faces=support.get_faces().to_byte_array()==expected.to_byte_array()
-			check(not expected.is_empty() and not support.backface_collision and same_faces,"well cut keeps all %d ordered collision vertices"%expected.size())
+	check(not c.five_day.root.has_node("ServiceMaintenanceWell"),"original courtyard paving remains intact")
+	check(is_instance_valid(c.five_day.underground.repair.grip),"handwheel is installed directly at the metro gate")
 	var station=c.five_day.false_platform
 	var bodies=[station.gate]+station.containment.fences
 	var library=load("res://scripts/asset_library.gd").new()

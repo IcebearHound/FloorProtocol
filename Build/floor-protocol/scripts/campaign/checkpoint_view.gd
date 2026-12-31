@@ -14,7 +14,7 @@ static func lesson(c) -> String:
 		"D2-04": return "她冲近时立刻转身，穿过铁门，一直跑回家。"
 		"D4-03": return "拍门声停了也别开门。先通过房内的监控确认走廊。"
 		"D4-04": return "退回房间，关门隔断视线。院子里的警报能把它们引开。"
-		"D5-03": return "井口的动静会招来访客。先让警报在别处响起来。"
+		"D5-03": return "从卫生间下梯。闸门右侧先合闸，再转手轮。"
 	return "听见近处吸气就侧身让开。绕过墙角，再蹲下放轻脚步。"
 
 static func refused(c,reason: String):

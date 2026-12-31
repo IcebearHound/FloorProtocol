@@ -580,7 +580,6 @@ func _physics_process(delta):
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.refuge.breach.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hatch_struggle.escape.pose(self): return
-	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.underground.lift.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.night.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.pizza.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.life_view.pose(self): return

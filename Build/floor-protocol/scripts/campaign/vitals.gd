@@ -170,7 +170,6 @@ func down(p,hit: Dictionary={}):
 	if not hit.is_empty(): c.survival.emit_feedback(p,"hurt",hit)
 	if c.active:
 		c.furniture.release(p.peer_id)
-		if c.five_day.enabled(): c.five_day.underground.recover_operator(p)
 		load("res://scripts/campaign/walking_recovery.gd").settle_patient(c,p,true)
 	if p.hidden:
 		if c.active: p.position=p.hide_return

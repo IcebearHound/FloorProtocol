@@ -287,8 +287,7 @@ func prepare_first_stack():
 	var held=inv.contents()
 	for item in inv.order:
 		if item not in held: continue
-		var number=inv.carried_module() if item=="well_bypass" else 0
-		inventory_inspection.examine(c,item,inv.item_icon(item),number)
+		inventory_inspection.examine(c,item,inv.item_icon(item))
 		return
 
 func closed(teardown: bool=false):
@@ -1250,10 +1249,9 @@ func refresh_inventory_detail():
 	errand.display(selected_item if looking else "")
 	if not looking or inventory_inspection.current!=selected_item: exit_inspection()
 	inventory_inspection.visible=looking
-	var number=inv.carried_module() if selected_item=="well_bypass" else 0
-	if looking and (inventory_inspection.current!=selected_item or inventory_inspection.module_number!=number):
+	if looking and inventory_inspection.current!=selected_item:
 		var picture=inv.item_icon(selected_item)
-		inventory_inspection.examine(c,selected_item,picture,number)
+		inventory_inspection.examine(c,selected_item,picture)
 	elif looking and inventory_inspection.Docs.supports(selected_item): inventory_inspection.update_paper(c)
 	elif looking and selected_item=="phone": inventory_inspection.update_phone(c)
 	elif looking and selected_item=="powerbank": inventory_inspection.update_bank(c)

@@ -96,10 +96,6 @@ static func migrate(c,data: Dictionary):
 		for row in [["fuel",["cart"],"B02"],["clinic",["cart","chair","bed"],"B01"],["camp",["cart"],"east_gate"],["night",["chicken","parcel"],"A02"],["cargo",["position"],"A02"]]:
 			for key in row[1]: move_array(world.get(row[0],{}),key,offset(c,row[2]))
 		for actor in world.get("false_platform",{}).get("crowd",[]): move_array(actor,"position",offset(c,"B10"))
-		var lift=world.get("well_lift",{})
-		if lift.has("height"):
-			var fraction=clampf((float(lift.height)+9.280532)/9.455532,0,1)
-			lift.height=lerpf(-9.975,.175,fraction)
 		# Old member poses are deliberately reset at the actual house landing;
 		# old obstacle layouts cannot certify a supported or unobstructed position.
 		# Inventory, story choices, injury identities and resource custody survive.

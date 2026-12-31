@@ -94,9 +94,9 @@ func refresh_speaker():
 	var replay=is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0
 	speaker.visible=beat==f.event and not replay and not mosaic.visible and Aid.can_start(f) and c.handbook.phone.device_online("monitor")
 	if f.event=="D5-03":
-		var line="切回实时画面再开喇叭" if replay else "按 E 开外墙喇叭，把人引离井口" if speaker.visible else ""
+		var line="切回实时画面再开喇叭" if replay else "按 E 开外墙喇叭，把人引离房子" if speaker.visible else ""
 		if f.world.get("well_aid",{}).get("alarm_on",false):
-			line="外墙喇叭响了。去卫生间指示窗送箱。" if f.world.get("well_tools",{}).get("mode","") in ["ready","returning"] else "外墙喇叭响着，留意侧院。"
+			line="外墙喇叭响着，留意门外。"
 		hint.text=line
 
 func start_speaker():

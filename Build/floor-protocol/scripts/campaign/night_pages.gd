@@ -207,12 +207,9 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 			if d.has("indicator"): return "我把图纸举到指示窗旁。\n地铁那一头，正好是没电的那一头。"
 			if d.has("folder"): return "图上的线一直通到地铁。\n起点就在我每天刷牙的地方。"
 		"D5-03":
-			if not active and world.get("well_repair",{}).get("call_sent",false):
-				return "那声「上来吧」响起时，门还没锁。\n我把拓印折好，夹回原图的同一段。"
 			if d.has("rubbing"): return END[id]
-			if d.has("crank") and world.get("well_repair",{}).get("cough_sent",false): return "红轮拧到底，铁门终于合上了。\n舱门外，有人咳了一声。"
-			if active and world.get("well_repair",{}).get("call_sent",false):
-				return "「好了，上来吧。」\n那声催得太早。红轮还没摇到底。"
+			if d.has("crank"): return "铁门落地那一响，把脚步声盖住了。\n我没敢回头，蹲下来拓门上的编号。"
+			if d.has("breaker"): return "合上电闸，身后就响起了脚步声。\n我停着没动。又响了两步。"
 		"D5-04":
 			if b.get("extra_bar",false): return "我多扣了一道横杆。\n坐下来时，后脚跟正好挨着它。"
 		"D5-05":
@@ -326,7 +323,7 @@ static func live_key(f: Dictionary,reader: String) -> Array:
 	var trip=w.get("evacuation",{})
 	return [f.event,f.get("done",{}).keys(),f.get("branches",{}).duplicate(),
 		w.get("hospital_visit",{}).get("collected",false),w.get("pizza",{}).get("souvenir"),
-		2 in w.get("underground",{}).get("locks",[]),w.get("well_repair",{}).get("call_sent",false),
+		2 in w.get("underground",{}).get("locks",[]),
 		w.get("medical_care",{}).get("outside_voice",false),f.get("correction_published",false),
 		companion(f,reader),trip.get("card_return",{}).get("returned",false),
 		not reader.is_empty() and trip.get("card_return",{}).get("from","")==reader,

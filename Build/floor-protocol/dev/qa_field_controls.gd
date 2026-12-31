@@ -99,14 +99,10 @@ func run():
 	c.open_panel("five_archive"); await frames()
 	await press(KEY_3)
 	var diagrams=c.panel_body.get_children().filter(func(node): return node.get_script()==preload("res://scripts/campaign/five_day_blueprint.gd"))
-	check(diagrams.size()==1 and diagrams[0].selected==2 and diagrams[0].note.text.contains("导索"),"blueprint highlights the selected route and note")
+	check(diagrams.size()==1 and diagrams[0].selected==2 and diagrams[0].note.text.contains("断路器"),"blueprint highlights the selected route and note")
 	check(not c.handbook.phone.device.visible,"switching straight from handset to blueprint clears the stowing phone")
 	await capture_view("blueprint")
 	c.close_panel()
-	c.open_panel("five_well_watch"); await frames()
-	check(c.field_panel.keys.size()==4,"four live bindings for well and toolkit")
-	await capture_view("well")
-	c.close_panel(); c.five_day.underground.watch.clear()
 	c.model.data.five_day.event="D5-04"; c.public=c.model.public_view()
 	c.public.five_day.world.preparation={"alarm_energy":39.}
 	c.public.five_day.world.well_aid={"alarm_on":true}

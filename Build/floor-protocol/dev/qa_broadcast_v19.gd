@@ -17,7 +17,7 @@ class ReceiverRoom extends RefCounted:
 	var root=Node3D.new()
 	var media=preload("res://scripts/campaign/five_day_media.gd").new()
 	var evacuation={"bridge":Vector3.ZERO}
-	var underground={"well":{"CENTER":Vector3.ZERO},"repair":{"BENCH":Vector3.ZERO}}
+	var underground={"gates":{"metro":root}}
 	var refuge_radio:
 		get: return self
 	func powered(_view): return true
@@ -37,12 +37,12 @@ func check_receiver(context,tv):
 	root.add_child(room.root); context.game.local_player=room.root
 	var f=context.public.five_day
 	f.world.broadcast.finished=true
-	f.event="D5-03"; f.world.well_repair={"call_sent":true,"cough_sent":true}
+	f.event="D5-03"; f.done={"breaker":true}
 	var output=room.media; output.setup(room); output.visuals()
-	check(output.cues.is_empty(),"a restored shaft does not repeat a completed call and cough")
-	f.world.well_repair.cough_sent=false; output.visuals()
-	f.world.well_repair.cough_sent=true; output.visuals(); output.visuals()
-	check(output.cues.size()==1,"a new crank attempt sounds once, not on every snapshot")
+	check(output.cues.is_empty(),"a restored gate does not replay footsteps")
+	f.done.clear(); output.visuals()
+	f.done.breaker=true; output.visuals(); output.visuals()
+	check(output.cues.size()==1,"the breaker triggers footsteps once, not on every snapshot")
 	f.event="E-01"; f.event_seconds=11.; f.elapsed=91.
 	output.visuals(); await frames()
 	var speech=output.speech

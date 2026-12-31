@@ -2270,59 +2270,29 @@
       "title": "修好通往车站的铁门",
       "tasks": [
         {
-          "id": "cage",
-          "station": "service_well",
-          "title": "铁门断电，去不了车站。派一人到侧院井底接电",
+          "id": "breaker",
+          "station": "gate_breaker",
+          "title": "从卫生间活板门下去，合上车站闸门右侧的断路器",
           "needs": [],
           "required": true,
-          "mode": "interact"
-        },
-        {
-          "id": "plate",
-          "station": "well_plate",
-          "title": "看清检修台铭牌上的编号",
-          "needs": [
-            "cage"
-          ],
-          "required": true,
-          "mode": "interact"
-        },
-        {
-          "id": "module",
-          "station": "well_module",
-          "title": "按 BP 编号装好备用电源模块",
-          "needs": [
-            "plate"
-          ],
-          "required": true,
           "mode": "hold",
-          "seconds": 3
-        },
-        {
-          "id": "mark",
-          "station": "well_mark",
-          "title": "看着黄把手旁的小窗，等它显示「到位」",
-          "needs": [
-            "module"
-          ],
-          "required": true,
-          "mode": "interact"
+          "seconds": 1.5
         },
         {
           "id": "crank",
-          "station": "well_crank",
-          "title": "转动红轮，锁住通往车站的铁门",
+          "station": "gate_crank",
+          "title": "转动红色手轮，让闸门落到底并锁紧",
           "needs": [
-            "mark"
+            "breaker"
           ],
           "required": true,
           "mode": "hold",
-          "seconds": 3
+          "seconds": 2.5
         },
         {
           "id": "rubbing",
-          "station": "well_rubbing",
-          "title": "拿走红轮旁的铭牌拓印",
+          "station": "gate_rubbing",
+          "title": "拓下闸门铭牌上的路段编号",
           "needs": [
             "crank"
           ],
@@ -2331,8 +2301,8 @@
         },
         {
           "id": "return",
-          "station": "home_door",
-          "title": "先看井口，带拓印回家关好前门，等接应通知",
+          "station": "hatch",
+          "title": "原路爬回卫生间，等同伴上来后扣好活板门",
           "needs": [
             "rubbing"
           ],

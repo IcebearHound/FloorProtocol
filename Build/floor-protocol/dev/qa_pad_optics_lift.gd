@@ -2,7 +2,6 @@ extends "res://dev/qa_pad_field_motion.gd"
 ## Use the same real Viewport, controller dispatch and physical key states as
 ## qa_pad_field_motion. Only the room and the transport are replaced.
 const Base=preload("res://dev/qa_pad_field_motion.gd")
-const Lift=preload("res://scripts/campaign/five_day_well_lift.gd")
 const Finder=preload("res://scripts/campaign/mount_finder.gd")
 const DoorLens=preload("res://scripts/campaign/door_lens.gd")
 const Choices=preload("res://scripts/dialogue/ev_choices.gd")
@@ -28,13 +27,9 @@ class Passenger extends Node3D:
 	var camera=Camera3D.new()
 
 class Fittings extends RefCounted:
-	var brakes=0
-	var underground:
-		get: return {"repair":self}
 	var preparation={"surveillance":{"SITES":{"room1":true}}}
 	func enabled(): return true
 	func state(): return {}
-	func engage_brake(_audible): brakes+=1
 
 class Preview extends "res://scripts/campaign/camera_install.gd":
 	func refresh(): hint.present("侧院",calibrated_entry(),-angle,78.)
@@ -47,10 +42,8 @@ class Story extends Base.Chapter:
 	var five_day=Fittings.new()
 	var actions={"lens":null}
 	var camera_install=Preview.new()
-	var lift=Lift.new()
 	var installed=[]
 	func request(kind,value,target):
-		if kind=="five_well_lift": lift.request(1,value)
 		if kind=="install_angle": installed.append([target,float(value)])
 
 class Room extends Base.Session:
@@ -60,65 +53,6 @@ class Room extends Base.Session:
 			get_viewport().set_input_as_handled()
 		elif campaign.actions.lens.visible and campaign.actions.lens.choices.input(e):
 			get_viewport().set_input_as_handled()
-
-func ride(frames=1):
-	var c=game.campaign
-	for i in frames:
-		tick()
-		c.lift.local_tick(DT)
-		c.lift.tick(DT)
-		c.model.data.total_time+=DT
-		c.public=c.model.data.duplicate(true)
-
-func shaft():
-	var c=game.campaign; var lift=c.lift
-	lift.c=c; lift._world=weakref(c.five_day)
-	lift.geometry={"CENTER":Vector3.ZERO,"BOTTOM":-1.5,"PARKED":-1.,"depth":c.five_day}
-	lift.initialize()
-	var s=lift.state(); s.height=0.; lift.claim(1)
-	c.public=c.model.data.duplicate(true)
-	axis(JOY_AXIS_LEFT_X,.93); axis(JOY_AXIS_LEFT_Y,.22); ride()
-	check(lift.drive.is_empty() and "按住 S" in lift.hint() and Caps.label("按住 S")=="按住 LS↓","horizontal drift at the upper stop")
-	axis(JOY_AXIS_LEFT_X,0.); axis(JOY_AXIS_LEFT_Y,.97); ride(15)
-	check(s.height<-.25 and lift.drive.axis==-1 and is_equal_approx(game.local_player.position.y,s.height),"left stick lowers both cage and rider")
-	axis(JOY_AXIS_LEFT_Y,.42); ride()
-	check(lift.sent_axis==-1,"partial relaxation does not chatter")
-	axis(JOY_AXIS_LEFT_Y,.16); var at=s.height; ride()
-	check(s.height==at and lift.drive.axis==0 and c.five_day.brakes==1,"centre brakes before next heartbeat")
-	axis(JOY_AXIS_LEFT_Y,.42); ride()
-	check(s.height==at,"no restart until the stick crosses the on detent")
-	axis(JOY_AXIS_LEFT_Y,-.93); ride(3)
-	check(s.height>at and lift.drive.axis==1,"reverse immediately")
-	game.ui_block=true; game.pointer.desktop=true; at=s.height; ride()
-	check(lift.drive.axis==0 and s.height==at and pad.mode=="desk","opening a panel brakes")
-	game.ui_block=false; game.pointer.desktop=false; ride()
-	check(s.height==at and Axes.stride==Vector2.ZERO,"closing a panel cannot restart a held stick")
-	axis(JOY_AXIS_LEFT_Y,0.); axis(JOY_AXIS_LEFT_Y,.94); ride()
-	check(s.height<at,"new stroke re-arms")
-	pad.connection(PORT,false); at=s.height; ride()
-	check(lift.drive.axis==0 and s.height==at and not Axes.active,"disconnect brakes on the next sample")
-	keyboard(KEY_S,true); ride(2); keyboard(KEY_S,false); ride()
-	check(s.height<at and lift.drive.axis==0,"physical S still drives and stops")
-	keyboard(KEY_W,true); ride(4); keyboard(KEY_W,false); ride()
-	check(s.height>at and lift.drive.axis==0,"physical W returns")
-	axis(JOY_AXIS_LEFT_Y,.99); ride(95)
-	check(s.height==lift.geometry.BOTTOM,"renewed descent reaches lower landing")
-	axis(JOY_AXIS_LEFT_Y,-.99); ride(95)
-	check(s.height==0. and game.local_player.position.y==0.,"full reversal reaches the pavement")
-	axis(JOY_AXIS_LEFT_Y,0.); ride()
-	# Drop all subsequent packets, including the stop. The host alone must
-	# arrest the passenger after the 300 ms input lease.
-	lift.request(1,"down")
-	for i in 30:
-		lift.tick(DT)
-		c.model.data.total_time+=DT
-	at=s.height
-	for i in 15:
-		lift.tick(DT)
-		c.model.data.total_time+=DT
-	print("LEASE 500ms=",at," 750ms=",s.height," rider=",game.local_player.position.y," axis=",lift.drive.get("axis",0))
-	check(at<-.3 and at>=-.4 and s.height==at and is_equal_approx(game.local_player.position.y,at),"a missing heartbeat stops the lift and its rider")
-	lift.restore(); lift.c=null
 
 func tap(id):
 	button(id,true); button(id,false)
@@ -184,7 +118,7 @@ func run():
 	pad=Route.new(); game.field_pad=pad
 	root.add_child(game); game.add_child(game.local_player); game.local_player.add_child(game.local_player.camera)
 	game.add_child(c.actions.lens); game.add_child(pad); pad.setup(game)
-	shaft(); optics()
+	optics()
 	c.camera_install.c=null
 	game.free()
 	print("PAD_OPTICS_LIFT ",checks," checks ",failures," failures")

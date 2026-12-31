@@ -101,8 +101,8 @@ func _initialize():
 	a.repair_pliers=0; a.flashlight=1; b.flashlight=1
 	compare(1,{"flashlight":1},"shared supply reserved for the holder after a transfer")
 	view.physical_items.members["1"]=second
-	view.five_day.world={"well_lift":{"owner":1},"well_repair":{"selected":2},"cargo":{"holder":1,"item":"water"}}
+	view.five_day.world={"cargo":{"holder":1,"item":"water"}}
 	view.spiderbot={"owned":true,"packed":true,"inventory_holder":second}
-	compare(1,{"flashlight":1,"radio":1,"npc_101_key":1,&"spiderbot":1,"water_cargo":1,&"well_bypass":1},"reconnected peer gets story items too")
+	compare(1,{"flashlight":1,"radio":1,"npc_101_key":1,&"spiderbot":1,"water_cargo":1},"old lift module does not reappear on reconnect")
 	print("INVENTORY_PROJECTION ",checks," checks ",failures," failures")
 	quit(1 if failures else 0)

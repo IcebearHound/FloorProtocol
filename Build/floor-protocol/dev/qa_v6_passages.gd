@@ -126,14 +126,6 @@ func run():
 			check(visual.get_meta("decorative_only",false) and not c.map.has_node("Buildings/HouseB"),"second frontage has no retired apartment")
 			garden=c.map.get_node_or_null("Ground/SharedCourtyard")
 		var soil=garden.get_node_or_null("grass_soil") if garden else null
-		var well=c.five_day.underground.well
-		# Only the cut copy may have collision over the maintenance shaft;
-		# enabling the old unbroken lawn as well would make descent impossible.
-		if is_instance_valid(soil) and well.original_surfaces.any(func(entry):return entry.node==soil):
-			check(not soil.visible and soil.find_children("*","StaticBody3D",true,false).all(func(body):return body.collision_layer==0),house+": original soil retired at shaft")
-			var cuts=well.root.find_children("grass_soil*","MeshInstance3D",true,false).filter(func(part):return part.global_transform.is_equal_approx(soil.global_transform) and part.mesh!=soil.mesh)
-			check(cuts.size()==1,house+": one cut replacement at original transform")
-			soil=cuts.front() if cuts.size()==1 else null
 		check(is_instance_valid(soil) and soil.find_children("*","StaticBody3D",true,false).any(func(body):return (body.collision_layer & 1)!=0 and body.get_child_count()>0),house+": active soil has solid collision")
 		check(not visual.has_node("Fence_003"),house+": boundary fence and its collision removed")
 		for mesh in visual.get_children():

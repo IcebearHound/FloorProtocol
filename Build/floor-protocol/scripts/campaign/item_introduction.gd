@@ -38,8 +38,7 @@ const STORY_DESCRIPTIONS={
 	"strap":"应急包里的备用固定带。\n和帆布、线路模块分开放。按 B 可拿出。",
 	"alley_module":"先完成后巷的断路检查。\n对准配电箱按住 E 更换。\n直接从背包取用，不必先拿出来。",
 	"repair_stock":"每扇门用一组。按 E 开关门，对准门框装配件。\n前门先关好，按住 R 安装。\n其余三扇按住左键安装：\n后门、卷帘门先开，车库内门先关。\n合严后自动落锁。",
-	"well_bypass":"看铭牌的 BP 编号，选同号模块。\n对准插座按住 E 装好。\n看黄把手旁的小窗。显示「到位」再转红轮锁门。",
-	"well_toolbox":"检修完带回一楼卫生间。\n对准储备箱按 E 存放。\n清晨撤离时记得取走。",
+	"well_toolbox":"平时放在一楼卫生间。\n对准储备箱按 E 存放。\n清晨撤离时记得取走。",
 	"evac_toolbox":"按 G 放下，空手按 E 接手。\n独自带伤过浅水桥，蹲下靠近栏杆，按左键扶栏慢行。",
 	"hatch_brace":"黄环横杆可加固卫生间的盖板。\n对准盖板按住 E，消耗一组维修材料。\n储备箱还得留一组装锁销。\n也可以不装，直接集合。",
 	"hatch_bar":"握住红把横杆，对准亮起的销座。\n按住 E 插销。储备箱里要有一组维修材料。",
@@ -51,17 +50,17 @@ const STORY_DESCRIPTIONS={
 	"medical_record":"记录了受伤时间和包扎情况。\n到车站医务交接处，把这张卡交给医护人员。",
 	"contaminated_parcel":"家门口有两个垃圾桶，选一个。\n抬起桶盖，把包裹扔进去。\n按 G 放下，队友按 E 接手。",
 	"blueprint":"拿在手里，右键展开图纸。\n看清岔口两边各通到哪里。",
-	"plate_rubbing":"从井底铭牌拓下来的。\n带上原图，核对维护入口的段号。",
+	"plate_rubbing":"从车站闸门铭牌拓下来的。\n带上原图，核对维护入口的段号。",
 	"dirty_canvas":"对准红筐按 E 放下帆布。",
 	"care_kit":"对准绿灯按 E 放下医疗包。夹在包上的敷料会一起放好。",
 	"care_dressing":"放在医疗包旁，拆开前保持密封。",
 	"care_water":"照料时对准伤者按 E 递水，也可以先放在台面上。",
 	"paper_map":"手机没电了也能用。\n在背包里点「展开纸质地图」，找商铺和回家的路。"
 }
-const TAKE_OUT=["sealed_file","parcel","dirty_sheet","returned_coat","repair_pliers","window_boards","flashlight","portable_power","repair_stock","camera","alley_module","tester","strap","wedge","cloth","clinic_crate","medical_kit","medical_card","blueprint","plate_rubbing","spiderbot","well_bypass","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water","well_toolbox","evac_toolbox"]
+const TAKE_OUT=["sealed_file","parcel","dirty_sheet","returned_coat","repair_pliers","window_boards","flashlight","portable_power","repair_stock","camera","alley_module","tester","strap","wedge","cloth","clinic_crate","medical_kit","medical_card","blueprint","plate_rubbing","spiderbot","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water","well_toolbox","evac_toolbox"]
 # First-time handoffs which need an explicit equip choice on arrival. The
 # larger TAKE_OUT list still governs every selectable item in a grouped receipt.
-const IMMEDIATE=["well_bypass","repair_pliers","window_boards","portable_power","well_toolbox","evac_toolbox","clinic_crate","parcel","dirty_sheet","alley_module","repair_stock","spiderbot","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water"]
+const IMMEDIATE=["repair_pliers","window_boards","portable_power","well_toolbox","evac_toolbox","clinic_crate","parcel","dirty_sheet","alley_module","repair_stock","spiderbot","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water"]
 const PASSIVE_MS=3600
 const FOUND=Color("95dfc3")
 var c
@@ -498,7 +497,6 @@ func build():
 		var lines=VBoxContainer.new(); lines.size_flags_vertical=Control.SIZE_SHRINK_CENTER; lines.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(lines)
 		var title=receipt_type(row_title(entry),22)
 		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; lines.add_child(title)
-		if str(entry.key)=="well_bypass": lines.add_child(receipt_type("核对铭牌上的 BP 编号。",16,Registry.MUTED))
 	else:
 		stack=grouped_receipt(rows)
 	add_receipt_actions(stack)

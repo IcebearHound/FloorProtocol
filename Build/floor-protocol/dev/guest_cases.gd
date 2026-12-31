@@ -230,17 +230,14 @@ static func place(c,episode: String):
 		"Well":
 			var u=w.underground
 			var r=u.repair
-			f.cage_claim=who.id
-			f.done={"cage":true,"plate":true,"module":true,"mark":true}
+			f.done={"breaker":true}
 			f.items.erase("plate_rubbing")
-			u.lift.state().merge({"owner":who.id,"token":who.token,"height":u.well.BOTTOM,"riding":false,"resetting":false,"door":1.,"door_goal":1.},true)
-			r.state().merge({"selected":r.expected(c.model.data),"inserted":true,"return_age":3.,"plate_seen":2.,"mark_seen":1.5,"latched":false,"turn":0.,"call_sent":true},true)
 			u.state().metro_power=true
 			u.state().metro_latched=false
 			p.inventory.equipped="none"
 			p.flashlight=false
-			here=c.ORIGIN+r.BENCH+Vector3(.318,.04,-1.48)
-			facing=c.ORIGIN+r.BENCH+Vector3(.21,1.62,-.137)
+			here=r.guide.global_position+Vector3(0,.02,1.12)
+			facing=c.targets.five_gate_crank.global_position
 		"Bridge","Freight":
 			here=dawn(w,who,episode=="Freight")
 			var e=w.evacuation

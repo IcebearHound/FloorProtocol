@@ -129,7 +129,7 @@ func pickup(id: int):
 	initialize(); var c=w.c; var s=state()
 	if not live(id) or not pickup_ready(c.model.data.five_day,s.get("mode","")): return
 	var p=c.game.players[id]
-	if p.carrying_cargo() or preload("res://scripts/campaign/five_day_well_repair.gd").carrying(c.model.data,id): return
+	if p.carrying_cargo(): return
 	# Derive the target from host custody, never from a submitted position.
 	place_target(s)
 	if not c.Reach.accessible(p,target,2.2): return

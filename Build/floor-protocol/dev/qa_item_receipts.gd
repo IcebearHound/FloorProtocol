@@ -319,18 +319,6 @@ func run():
 	denied(c,"spiderbot")
 	c.public.spiderbot.inventory_holder=token; c.public.spiderbot.packed=false
 	denied(c,"spiderbot")
-	c.public.five_day.event="D5-03"
-	c.public.five_day.world.well_repair={"selected":1,"holder":1,"inserted":false}
-	c.public.five_day.world.well_lift={"owner":1}
-	await request_grip(c,"well_bypass")
-	intro.pending=[{"key":"well_bypass","count":1}]; intro.tick()
-	var n=c.requests.size()
-	check(intro.grip.visible,"well bypass held before the transfer")
-	c.public.five_day.world.well_repair.holder=2
-	check(not intro.grip.input(c,grip_key()) and c.requests.size()==n,"custody lost even between draw and input prevents equip")
-	denied(c,"well_bypass")
-	c.public.five_day.world.well_repair.holder=1; c.public.five_day.world.well_repair.inserted=true
-	denied(c,"well_bypass")
 	for brace_key in ["hatch_brace","hatch_bar"]:
 		var place="hatch_brace" if brace_key=="hatch_brace" else "hatch_struggle"
 		var mode="mode" if brace_key=="hatch_brace" else "bar"

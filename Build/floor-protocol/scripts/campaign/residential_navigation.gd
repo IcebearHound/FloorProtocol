@@ -138,7 +138,6 @@ func neighborhood_waypoint(c,key: String,start: Vector3,goal: Vector3) -> Vector
 			for point in path: route.append(point-c.ORIGIN)
 	if not native_reachable and (key!="pursuer" or route.is_empty()): return start
 	var arrival=.14 if key.begins_with("companion_") or key=="pursuer" else .7
-	if c.five_day.enabled() and is_instance_valid(c.five_day.underground.well.cabin) and start.distance_to(c.five_day.underground.well.CENTER)<4: arrival=.18
 	while not route.is_empty():
 		var delta=route[0]-start
 		if Vector2(delta.x,delta.z).length()>arrival or absf(delta.y)>.45: break

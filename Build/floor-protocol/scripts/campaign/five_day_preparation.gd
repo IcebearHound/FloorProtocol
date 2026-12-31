@@ -268,7 +268,7 @@ func effect(event: String,task: String,who: Dictionary):
 		f.local_order["equipment_credit"]={"spiderbot":bool(c.model.data.spiderbot.get("owned",false)),"cameras":mini(s.ordered_cameras,owned_cameras())}
 	if task=="order":
 		f.local_order["number"]="LOCAL-"+str(f.codes.order)
-		f.local_order["description"]="巡查　机器狗一台、摄像头\n警报　自带电池的警报器、外墙喇叭\n检修　侧院工具箱、运送绳索\n门挡　前门插销、卷帘门横杆各一件\n免费补足　电池 4 节、维修材料 6 组"
+		f.local_order["description"]="巡查　机器狗一台、摄像头\n警报　自带电池的警报器、外墙喇叭\n检修　一楼储备处的检修工具箱\n门挡　前门插销、卷帘门横杆各一件\n免费补足　电池 4 节、维修材料 6 组"
 	if task=="pickup":
 		boarding.grant()
 		Rules.Run.issue_cells(c.model.data)
@@ -278,6 +278,7 @@ func effect(event: String,task: String,who: Dictionary):
 			reserve.Physical.record_parts(c.model.data,c.member_tokens.get(int(who.get("id",0)),""),issued)
 			s["repair_granted"]=true
 		s.stock_received=true; c.model.data.spiderbot.owned=true
+		w.underground.tools_line.initialize()
 		# Count live required sites and available stock at handoff, including a
 		# teammate arriving after reservation. Existing devices are never erased.
 		c.model.data.supplies.camera=int(c.model.data.supplies.get("camera",0))+maxi(0,s.ordered_cameras-owned_cameras()); s.erase("supplement")

@@ -616,8 +616,8 @@ func attach_member(id: int,token: String):
 	await get_tree().physics_frame
 	if generation!=boot_generation or not active or not is_instance_valid(walker) or game.players.get(id)!=walker or member_tokens.get(id,"")!=hashed: return
 	var fallback=arrival_position(id) if Layout.active(self) else map.get_node("Spawn").global_position+Vector3((game.players.keys().find(id)%4)*.6,0,0)
-	if five_day.enabled() and public.five_day.event=="D5-03" and five_day.underground.lift.bank_pose(pos):
-		pos=five_day.underground.lift.restore_saved_bank(id,pos,fallback)
+	if five_day.enabled() and public.five_day.event=="D5-03" and pos.y<ORIGIN.y-2.0:
+		pos=five_day.underground.repair.restore_position(pos,fallback)
 	elif five_day.enabled() and five_day.evacuation.route_position(pos): pos=five_day.evacuation.restore_position(pos,fallback)
 	elif five_day.enabled() and five_day.false_platform.route_position(pos): pos=five_day.false_platform.restore_position(pos,fallback)
 	else:
@@ -725,7 +725,6 @@ func remember_member(id: int,persist: bool=true,hand_only: bool=false):
 	if fence_vault.sessions.has(id): saved_position=fence_vault.sessions[id].start
 	if rides.riders.has(id): saved_position=rides.saved_position(id)
 	if five_day.enabled():
-		saved_position=five_day.underground.lift.saved_position(id,saved_position)
 		saved_position=five_day.refuge.breach.crew.saved_position(id,saved_position)
 	# The room can vanish while someone is offline. Resume at its threshold
 	# with their last reply intact, even if the household has moved on.
@@ -1228,7 +1227,7 @@ func open_panel(key: String):
 	if key=="item_intro": item_intro.build(); return
 	if Layout.base_key(key)=="journal": item_intro.show_journal(); return
 	if key=="evidence": handbook.open("evidence"); return
-	if key not in ["field_choices","pause","failure","monitor","lift_control","five_group_replay","five_intrusion_replay","five_lower_stock","five_fixed_alarm","five_broadcast_record","five_broadcast_master","five_archive","five_well_watch","five_refuge_radio","five_false_retry","five_evac_record","five_extra_pickup","five_extra_package","five_ledger",State.Civic.Archive.MODAL,RollCall.KEY] and not five_day.medical_care.supports_panel(key) and Layout.base_key(key) not in ["bath_storage","fridge"] and not is_instance_valid(wardrobe.cabinets.rig(key)):
+	if key not in ["field_choices","pause","failure","monitor","lift_control","five_group_replay","five_intrusion_replay","five_lower_stock","five_fixed_alarm","five_broadcast_record","five_broadcast_master","five_archive","five_refuge_radio","five_false_retry","five_evac_record","five_extra_pickup","five_extra_package","five_ledger",State.Civic.Archive.MODAL,RollCall.KEY] and not five_day.medical_care.supports_panel(key) and Layout.base_key(key) not in ["bath_storage","fridge"] and not is_instance_valid(wardrobe.cabinets.rig(key)):
 		if actions.conversation(key): actions.begin(key)
 		else: actions.collect(key,true)
 		return
@@ -1681,7 +1680,6 @@ func perform(id: int,action: String,value: String,station: String):
 			var entry={"key":key,"count":int(after[key])-int(held.get(key,0)),"cargo":model.data.get("cargo",{}).get("item","")}
 			# Picking the case off the moving guide stows it. Leave the player's
 			# hands free for the lift, not a second take-or-stow question.
-			if key=="well_toolbox" and action=="five_well_tools" and value=="take": entry["stowed"]=true
 			if action in ["buy","civic_buy"]:entry["stowed"]=true
 			if action in ["physical_reserve","five_reserve"] and value.get_slice(":",0) in ["take","gear_take"]:
 				entry["reserve"]=true
@@ -2453,7 +2451,6 @@ func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,p
 		# A spent target on this crowded bench must not hand its prompt to
 		# the next slot. These actions require a direct hit above.
 		if key in Fruit.TARGETS or key.begins_with("five_fuel_line_") or key.begins_with("five_fuel_card_"): continue
-		if key in ["five_well_screen","five_well_rubbing"] or key.begins_with("five_bypass_module_"): continue
 		# The palm-sized charging pad used to capture the whole window at spawn.
 		# Keep direct hits, but only assist a deliberate glance within pickup reach.
 		if key.begins_with("charger_") and (distance>phone_power.PICKUP_RANGE or alignment<.993): continue
@@ -3303,7 +3300,6 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if trace: trace.mark("prompt/grip_pickup")
 	var key=actions.talking if not actions.talking.is_empty() else presentation_aim()
 	if trace: trace.mark("prompt/aim")
-	if key==five_day.underground.lift.CONTROL and public.get("five_day",{}).get("event","")=="D5-03": icon_hints.drive_axis=0
 	if key=="five_patient" and public.get("five_day",{}).get("event","")=="D5-07":
 		icon_hints.above_hands=five_day.medical_care.bottle_in_hand()
 	if key in safe07.DOORS and is_instance_valid(safe07.service_view) and safe07.service_view.comparing>0.:
@@ -3358,11 +3354,6 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		var transfer=public.get("five_day",{}).get("world",{}).get("evacuation",{})
 		if public.stage=="home" and transfer.get("boarded",false) and not transfer.get("arrived",false):
 			prompt.text=""
-		elif five_day.underground.lift.riders.has(game.local_player.peer_id):
-			icon_hints.drive_axis=five_day.underground.lift.sent_axis
-			interaction_indicator.reset()
-			prompt.text=five_day.underground.lift.hint()
-			return
 		else: prompt.text="梯子 · W 上行 / S 下行 · 松键停留 · 可反向返回"
 	if trace: trace.mark("prompt/rest")
 	update_interaction_indicator(key,receipt)

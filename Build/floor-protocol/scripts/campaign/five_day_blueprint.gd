@@ -13,23 +13,22 @@ const LINE=Color("afd3d9")
 const DARK=Color("142934")
 const GOLD=Color("ffd07b")
 const RUST=Color("fb915f")
-const SECTIONS=["去地铁","检修井","工具箱","两道门","活地板"]
+const SECTIONS=["去地铁","下梯","修闸门","两道门","活地板"]
 const SYMBOLS=["metro","ladder","tools","lock","hatch"]
 const NOTES=[
-	"从卫生间活地板下去，向东走到岔口。左转穿过铁门去地铁站，右转是排水道。",
-	"沿车库西墙去侧院。梯笼只装得下一人，只有井底能给车站铁门接上备用电源。",
-	"用手机开外墙喇叭，再到卫生间指示窗送箱。下井的人路过就能接住。",
-	"井底的红轮只锁通往车站的铁门。另一边的铁栅栏由接应人员控制，封的是排水道。",
+	"从卫生间活板门下去，沿住宅支路走到岔口。北边是车站，南边是排水道。",
+	"开盖后沿梯子下去。上来时也走这架梯子，等最后一个人上来再扣门。",
+	"闸门右侧：先合上断路器，再转动红色手轮，让闸门完全落锁。拓下手轮下方的路段编号。",
+	"车站闸门和排水道栅栏各有一把锁。修好车站闸门，排水道那边仍然能进人。",
 	"站在卫生间门口看，马桶旁有两处固定点。靠墙的旧锁座也得试。"
 ]
 const PINS=[Vector2(847,126),Vector2(54,126),Vector2(269,126),Vector2(654,377),Vector2(260,342)]
 const HUB=Vector2(585,292)
 const START=Vector2(205,292)
-const WELL=Vector2(104,210)
 const PATHS=[
 	[START,HUB,Vector2(585,210),Vector2(994,210)],
-	[START,Vector2(104,292),WELL],
-	[Vector2(318,210),WELL],
+	[Vector2(205,205),START,HUB],
+	[HUB,Vector2(585,210),GATE],
 	[Vector2(585,425),HUB,Vector2(585,210),Vector2(711,210)],
 	[START,Vector2(205,358)]
 ]
@@ -39,7 +38,6 @@ var note: Label
 var tabs=[]
 var hatch_view: Texture2D
 var section=""
-var module=""
 var progress=-1.
 var locks=[]
 var power=false
@@ -51,7 +49,7 @@ func legend(c):
 	custom_minimum_size=Vector2(1088,628)
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	var f=c.public.five_day
-	section=f.codes.section; module="BP-"+str(c.five_day.underground.repair.expected(c.public))
+	section=f.codes.section
 	var u=f.world.get("underground",{})
 	locks=u.get("locks",[]).duplicate(); power=u.get("metro_power",false); latched=u.get("metro_latched",false)
 	var image=Image.new()
@@ -100,8 +98,9 @@ func update_note():
 	if selected==4 and 2 in locks: note.text="03 的锁座锈穿了。先用横杆顶住，合上盖板后还得补上最后的锁销。"
 	if selected!=0: return
 	if not power:
-		note.text="从活地板下去，向东走。左边通车站的铁门断了电，升不起来。右边是排水道。\n派一人去侧院井底接电。手机能开外墙喇叭，卫生间指示窗能送工具。"
-	elif not latched: note.text="电通了。等黄把手旁的小窗显示「到位」，再转红轮把门摇到底。\n门锁紧了，撤离时才能从屋里开。"
+		var turn="向西走，岔口右转" if preload("res://scripts/campaign/campaign_space.gd").active(chapter) else "向东走，岔口左转"
+		note.text="从卫生间活板门下去，"+turn+"。车站闸门断电，卡在半空。\n到闸门右侧合上断路器，再转手轮落锁。原路返回，等接应通知。"
+	elif not latched: note.text="电通了。转动红色手轮，把闸门摇到底。\n别急着开门。拓下路段编号，回卫生间等正式的接应通知。"
 	elif chapter.public.five_day.event in ["D5-03","D5-04"]:
 		note.text="通往车站的铁门修好了，带拓印回屋等接应通知。排水道那边的栅栏还开着。"
 
@@ -158,11 +157,9 @@ func backing():
 	ink(Vector2(52,79),"槐荫里  /  地下检修道",34,PAPER,Ink.DISPLAY)
 	ink(Vector2(438,75),"A02     ·     住宅支线",19)
 	rect(48,99,992,1,LINE)
-	for i in 2:
-		var x=708+171*i
-		draw_rect(Rect2(x,43,160,45),LINE,false,1.)
-		ink(Vector2(x+10,72),"维护段" if i==0 else "电源模块",17)
-		ink(Vector2(x+82,76),section if i==0 else module,26,PAPER,Ink.INDEX)
+	draw_rect(Rect2(879,43,160,45),LINE,false,1.)
+	ink(Vector2(889,72),"维护段",17)
+	ink(Vector2(961,76),section,26,PAPER,Ink.INDEX)
 
 func diagram():
 	for path in PATHS.slice(0,4):
@@ -172,11 +169,11 @@ func diagram():
 	draw_dashed_line(Vector2(585,425),Vector2(975,425),LINE,1.6,7.)
 	# Gates are independent, with a separate isolation path to the south.
 	ink(Vector2(607,306),"交汇口",19)
-	ink(Vector2(313,274),"检 修 道    →    东",19)
-	ink(Vector2(219,197),"导索",17)
+	ink(Vector2(313,274),"住宅支路   →   岔口",19)
+	ink(Vector2(224,217),"卫生间竖梯",18)
 	ink(Vector2(630,156),"通往车站的铁门",20,PAPER)
 	ink(Vector2(621,265),"已修好" if latched else "待锁紧" if power else "断电 · 不通",18,LINE if latched else RUST)
-	ink(Vector2(793,250),"井边步道  →  核验区",19,PAPER)
+	ink(Vector2(793,250),"检修步道  →  核验区",19,PAPER)
 	ink(Vector2(625,359),"排水道铁栅栏",19)
 	ink(Vector2(829,402),"市政排水道",18)
 	ink(Vector2(618,466),"两边分开上锁",18,RUST)
@@ -188,7 +185,7 @@ func diagram():
 	if not latched and progress>=limit:
 		draw_dashed_line(GATE+Vector2(31,0),Vector2(987,210),GOLD,3.,10.)
 	if selected!=0: trace(PATHS[selected],1.,Color("8de3d0"),5.)
-	for point in [HUB,START,WELL,Vector2(318,210)]:
+	for point in [HUB,START,Vector2(205,205)]:
 		draw_circle(point,12,NAVY,true,-1,true); draw_circle(point,10,PAPER,false,2.3,true)
 		draw_circle(point,4,GOLD,true,-1,true)
 	for i in 2:
@@ -201,9 +198,7 @@ func diagram():
 	draw_polyline(PackedVector2Array([Vector2(972,195),Vector2(998,210),Vector2(972,225)]),GOLD,3.,true)
 	if not latched:
 		Survey.ring(self,GATE,Vector2(33,36),RUST,NAVY)
-		Survey.ring(self,WELL,Vector2(27,26),GOLD,NAVY)
-		draw_polyline(PackedVector2Array([Vector2(127,227),Vector2(152,263),Vector2(284,263)]),GOLD,1.9,true)
-		ink(Vector2(160,258),"井底接电" if not power else "井底锁紧",19,GOLD)
+		ink(Vector2(376,258),"合闸送电" if not power else "手轮落锁",19,GOLD)
 	if hatch_view: draw_texture_rect(hatch_view,Rect2(51,351,203,141),false)
 	for i in 3:
 		var at=[Vector2(114,384),Vector2(114,450),Vector2(236,419)][i]

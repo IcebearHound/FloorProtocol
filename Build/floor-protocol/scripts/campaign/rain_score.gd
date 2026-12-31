@@ -20,7 +20,7 @@ static func eligible(f: Dictionary) -> bool:
 		"D3-02": return not done.has("cargo")
 		"D3-03": return not done.has("gather")
 		"D4-02": return not done.has("windows")
-		"D5-03": return not done.has("cage")
+		"D5-03": return not done.has("breaker")
 	return true
 
 # Deal without replacement within a hand. The first hand starts in a

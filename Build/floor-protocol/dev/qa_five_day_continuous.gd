@@ -1095,13 +1095,6 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		# HUD has the ordinary resume-click prompt, so compare the production hint
 		# above rather than treating that isolated HUD state as a gameplay fault.
 		print("PARCEL_HINT_REVIEW ",JSON.stringify({"task":task_id,"hint":item_hint,"hud":c.prompt.text,"pointer_engaged":game.pointer.engaged,"scope":"Production hint at actual native ray target; offscreen ReviewPointer does not certify foreground HUD/input."}))
-	if event=="D5-03" and task_id=="plate": await step(150)
-	if event=="D5-03" and task_id=="mark":
-		for i in 360:
-			var repair=c.five_day.underground.repair.state()
-			if float(repair.return_age)>=3 and float(repair.mark_seen)>=1.5: break
-			await step()
-		if not check(float(c.five_day.underground.repair.state().return_age)>=3 and float(c.five_day.underground.repair.state().mark_seen)>=1.5,"actual mechanism completes return and observed marking before certification"): return false
 	var insert=false
 	if event=="E-02" and task_id=="train":
 		var trip=preload("res://dev/qa_night_trip.gd")
@@ -1179,12 +1172,6 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		elif ((event=="D1-01" and task_id=="close") or (event=="D1-05" and task_id=="store")) and c.model.flag("home_door_open"):
 			if event=="D1-05" and not await walk_line("inside home with flashlight before closing",point("home_door")+Vector3(0,0,-.9)): return false
 			await aim(c.targets.home_door); key(KEY_E); key(KEY_E,false)
-		elif event=="D5-03" and task_id=="return" and c.model.flag("home_door_open"):
-			# The actual return route has already crossed the threshold. Its
-			# outcome requires shutting the real entrance from that inside pose.
-			await aim(c.targets.home_door)
-			if not check(c.aim()=="home_door","normal ray selects entrance from actual well-return inside pose"): return false
-			key(KEY_E); key(KEY_E,false)
 		for i in 1800:
 			if c.public.five_day.event!=event or c.public.five_day.done.has(task_id) or c.failure: break
 			await step()
@@ -1418,8 +1405,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 					screen_captured=true
 					if DisplayServer.get_name()!="headless":
 						var repair=c.five_day.underground.repair
-						if not check(repair.local_grip(p)==repair.fittings.grip and p.held_arms.is_visible_in_tree() and p.arm_motion.shown_item=="none" and p.arm_motion.grip_error<.003,"operator grips the red wheel during the real latch stroke"): return false
-						await capture_endpoint("bench")
+						if not check(repair.local_grip(p)==repair.grip and p.held_arms.is_visible_in_tree() and p.arm_motion.shown_item=="none" and p.arm_motion.grip_error<.003,"operator grips the red wheel during the real latch stroke"): return false
+						await capture_endpoint("gate-handwheel")
 				if event=="D4-02" and task_id.begins_with("board_") and not screen_captured:
 					var work=c.public.five_day.holds.get(task_id,{})
 					var fraction=float(work.get("progress",0))/float(task.seconds)
@@ -2122,7 +2109,7 @@ func route():
 	if str(c.public.five_day.event) in ["D5-04","D5-05","D5-06","D5-07"]:
 		await fifth_day_refuge_route(); return
 	if str(c.public.five_day.event)=="D5-03":
-		await fifth_day_well_route(); return
+		await fifth_day_gate_route(); return
 	if str(c.public.five_day.event) in ["D5-01","D5-02"]:
 		await fifth_day_blueprint_route(); return
 	if str(c.public.five_day.event)=="D4-04":
@@ -2408,7 +2395,7 @@ func alley_route():
 		if not await phone("call"): return
 		if not await walk("house inside before alley departure",point("home_door")+Vector3(0,0,-1.3)): return
 		if not await walk_line("house front threshold to alley",point("home_door")+Vector3(0,0,1.2)): return
-		if not await service_cabin_guidance(): return
+		if not await alley_guidance(): return
 	for task in ["isolate","module","cover","light"]:
 		if c.public.five_day.done.has(task): continue
 		if not await physical(task): return
@@ -3543,137 +3530,44 @@ func fifth_day_blueprint_route():
 			key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.five_day.underground.state().locks.size()==3,"actual three separate lid fittings inspected"): return
 		if c.public.five_day.event=="D5-02" and not await physical("lock"): return
-	check(c.public.five_day.event=="D5-03","actual cabinet, indicator, blueprint and three fittings lead to service-well maintenance")
+	check(c.public.five_day.event=="D5-03","actual cabinet, indicator, blueprint and three fittings lead to the original bathroom ladder")
 	if c.public.five_day.event=="D5-03" and not await boundary_checkpoint("D5-03"): return
-	if c.public.five_day.event=="D5-03" and wants_after("D5-03"): await fifth_day_well_route()
+	if c.public.five_day.event=="D5-03" and wants_after("D5-03"): await fifth_day_gate_route()
 
-func lift_drive(label: String,code: int,height: float) -> bool:
-	key(code,true,true)
-	for i in 900:
-		if absf(c.five_day.underground.lift.state().height-height)<.01 or c.failure: break
+func repair_ladder(down: bool) -> bool:
+	var target="five_hatch" if down else c.five_day.underground.repair.ASCENT
+	await aim(c.targets[target]); key(KEY_E); key(KEY_E,false); await step(3)
+	if not check(c.access.riders.has(p.peer_id),"E mounts the original bathroom ladder"): return false
+	var direction="back" if down else "forward"
+	Input.action_press(direction)
+	for i in 1500:
+		if not p.traversing or c.failure: break
 		await step()
-	key(code,false,true); await step(3)
-	return check(absf(c.five_day.underground.lift.state().height-height)<.01 and absf(p.position.y-height-c.ORIGIN.y)<.05,"actual held manual lift drive: "+label)
+	Input.action_release(direction); await step(3)
+	return check(not p.traversing and (p.position.y<c.ORIGIN.y-8 if down else c.Layout.in_bathroom(c,p.global_position)),"unbroken bathroom ladder round trip")
 
-func operate_yard(u) -> bool:
-	if not u.aid.state().alarm_on and not await actual_button("打开外墙喇叭"): return false
-	if u.tools_line.state().mode in ["ready","returning"] and not await actual_button("把工具箱送到井口"): return false
-	return check(u.aid.state().alarm_on and u.tools_line.state().mode in ["outbound","at_well","taken","stored"],"yard alarm is sounding and tools have been dispatched")
-
-func check_well_mouth(u) -> bool:
-	if not u.aid.state().alarm_on and not await actual_button("打开外墙喇叭"): return false
-	await step(5*60)
-	return true
-
-func fifth_day_well_route():
-	var u=c.five_day.underground; var geo=u.well; var lift=u.lift
-	if not c.public.five_day.done.has("cage"):
-		if c.residential_space.inside_home(c,p.global_position):
-			if not await phone_app("记录与核验"): return
-			if not await actual_button("回拨与资料"): return
-			if not await actual_button("旧检修图纸 · 车站和排水道"): return
-			if not check(c.modal_key=="five_archive","actual acquired blueprint can be reviewed before leaving the house"): return
-			await capture_endpoint("service-route-blueprint")
-			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-		# An actual resumed position can already be at the delivered case.
-		# Clear that reachable obstruction before asking navigation to return
-		# indoors or to skirt the narrow well.
-		if u.tools_line.state().get("mode","") not in ["taken","stored"] and c.Reach.accessible(p,c.targets[u.tools_line.KEY],2.2):
-			await aim(c.targets[u.tools_line.KEY])
-			if not check(c.aim()==u.tools_line.KEY,"normal ray selects reachable delivered case after actual resume"): return
-			key(KEY_E); key(KEY_E,false); await step(3)
-			if not check(c.public.five_day.items.get("well_tools",false),"normal E retrieves reachable obstruction before resumed maintenance route"): return
-		if not await home_dispenser_drink(): return
-		if not await walk("indoor service-side observation terminal",point("bypass_indicator")): return
-		await aim(c.targets.five_bypass_indicator); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
-		if not check(c.modal_key==u.watch.PANEL,"normal 左键 opens actual well-mouth observation terminal"): return
-		if not await operate_yard(u): return
-		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-		var entry=point("home_door")
-		for at in [entry+Vector3(0,0,-1.3),entry,entry+Vector3(0,0,1.6)]:
-			if not await walk("original front threshold before service excursion",at): return
-		# Use the surveyed east lane beside the original cage, retaining the
-		# real wall, paving, lid and narrow single-person enclosure.
-		if not await walk("north mouth of service-side narrow lane",c.ORIGIN+Vector3(geo.CENTER.x,.2,-18.2)): return
-		# The case is visible as it comes off the guide, but the actual
-		# destination remains the cage. Walk through without a pickup key.
-		if u.tools_line.state().mode=="at_well":
-			if not await walk("near side of actual delivered toolbox",c.ORIGIN+geo.CENTER+Vector3(0,0,2.8)): return
-			await aim(c.targets[u.tools_line.KEY])
-		if not await walk("actual external maintenance cage landing",c.ORIGIN+geo.CENTER+Vector3(0,0,1.2)): return
-		for i in 600:
-			if u.tools_line.state().mode!="outbound" or c.failure: break
-			await step()
-		if not check(c.public.five_day.items.get("well_tools",false) and u.tools_line.state().holder==p.peer_id and not game.ui_block and c.modal_key!="item_intro","passing the delivered case stows it without E, a detour or a modal"): return
-		if absf(lift.state().height-geo.CENTER.y)>.015:
-			await aim(c.targets[lift.CALL])
-			if not check(c.aim()==lift.CALL,"normal ray selects the fixed outdoor service-well call point"): return
-			key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false)
-			for i in 600:
-				if not lift.state().resetting: break
-				await step()
-			if not check(absf(lift.state().height-geo.CENTER.y)<.015,"normal 左键 brings parked empty cabin to the actual surface landing"): return
-		await aim(c.targets[lift.DOOR]); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(60)
-		if not check(lift.state().door>.99,"normal 左键 opens grounded maintenance-cage seal"): return
-		if not await walk_line("enter grounded single-person maintenance cage",c.ORIGIN+geo.CENTER): return
-		await aim(c.targets[lift.CONTROL]); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(60)
-		if not check(lift.state().door<.01,"normal 左键 seals occupied maintenance cage"): return
-		if not await physical("cage",false): return
-		if not await lift_drive("surface to actual lower maintenance bank",KEY_S,geo.BOTTOM): return
-		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(60)
-		if not check(lift.state().door>.99 and not p.traversing,"normal Esc opens lower seal and releases walking"): return
-		if not await walk_line("exit lower cage onto real maintenance landing",c.ORIGIN+Vector3(geo.CENTER.x,geo.BOTTOM,geo.CENTER.z+1.15)): return
-	if not c.public.five_day.done.has("plate") and not await maintenance_guidance(): return
-	for task in ["plate","module","mark","crank","rubbing"]:
-		if c.public.five_day.done.has(task): continue
-		if task=="module":
-			var index=u.repair.expected(c.public)-1; var target=c.targets[u.repair.slots[index]]
-			if u.repair.carrying(c.public,1) and int(u.repair.state().selected)==index+1 and p.inventory.equipped=="well_bypass":
-				if not check(u.repair.operator(1),"saved module belongs to the restored well operator"): return
-			else:
-				if not await walk("matching BP module tray",target.get_parent().to_global(target.get_meta("approach",target.position))): return
-				await aim(target)
-				if not check(c.aim()==u.repair.slots[index],"normal ray selects blueprint-matched physical module"): return
-				if not check(c.five_day.hint(c.aim()).contains("[ E ] 取出 BP-"+str(index+1)),"actual module prompt agrees with original E pickup input"): return
-				await capture_endpoint("well-module-pickup-prompt")
-				key(KEY_E); key(KEY_E,false); await step(3)
-				if u.repair.state().selected!=index+1:
-					print("WELL_SELECT_DIAGNOSTIC operator=",u.repair.operator(1)," context=",c.five_day.request_context(1,u.repair.slots[index])," physical_aimed=",preload("res://scripts/campaign/physical_items.gd").aimed(p,target,2.4)," camera_offset=",p.camera.global_position-p.global_position," pitch=",p.pitch," notice=",c.notice.text)
-				if not check(u.repair.state().selected==index+1,"normal E takes matched physical BP module"): return
-				if not check(p.inventory.equipped=="well_bypass" and not game.ui_block,"reaching the tray equips one real module without an acquisition dialog"): return
-			# Remain facing the supported object until the actual final Skin palm
-			# touches it and the ordinary pickup lift finishes. Selected custody
-			# alone does not mean that the physical object has left its rack.
-			for i in 240:
-				if u.repair.pickup_attached and Time.get_ticks_msec()-u.repair.pickup_lift_started>=int(u.repair.PICKUP_LIFT_MSEC) and u.repair.module_pose_ready(p): break
-				await step()
-			var observed=p.equipment.well_module_pose
-			print("WELL_PICKUP_DIAGNOSTIC selected=",u.repair.state().selected," equipped=",p.inventory.equipped," modal=",c.modal_key," owned=",preload("res://scripts/campaign/physical_items.gd").owned(c.public,1).get("well_bypass",0)," attached=",u.repair.pickup_attached," pose_ready=",u.repair.module_pose_ready(p)," palm=",observed.get("palm","missing")," skin_hand=",observed.get("skin_hand","missing")," hand_error=",observed.get("hand_error",-1)," module=",u.repair.module_visuals[index].global_transform," pickup=",u.repair.pickup_from)
-			if not check(u.repair.pickup_attached and Time.get_ticks_msec()-u.repair.pickup_lift_started>=int(u.repair.PICKUP_LIFT_MSEC) and u.repair.module_pose_ready(p),"actual rendered palm takes and lifts original BP module before walking away"): return
-			await capture_endpoint("well-module-held")
-		if not await physical(task): return
-		if task=="module": await capture_endpoint("well-module-seated")
-	if not await walk("lower well-mouth optical observation terminal",c.targets[u.watch.TARGET].get_parent().to_global(c.targets[u.watch.TARGET].get_meta("approach"))): return
-	await aim(c.targets[u.watch.TARGET]); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
-	if not await check_well_mouth(u): return
-	if not check(is_instance_valid(u.watch.feed) and u.watch.feed.texture!=null and float(c.public.total_time)-u.watch.displayed_at>=2,"actual lower terminal shows at least two-second-delayed optical well mouth"): return
-	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-	if not await walk("return from workbench to lower landing",c.ORIGIN+Vector3(geo.CENTER.x,geo.BOTTOM,geo.CENTER.z+1.15)): return
-	if not await walk_line("re-enter lower maintenance cage",c.ORIGIN+Vector3(geo.CENTER.x,geo.BOTTOM,geo.CENTER.z)): return
-	await aim(c.targets[lift.CONTROL]); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(60)
-	if not check(lift.state().door<.01,"normal 左键 reseals lower maintenance cage"): return
-	if not await lift_drive("actual lower bank to surface",KEY_W,geo.CENTER.y): return
-	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(60)
-	if not await walk_line("exit maintenance cage onto original surface lane",c.ORIGIN+geo.CENTER+Vector3(0,0,1.2)): return
-	if not c.public.five_day.items.get("well_tools",false):
-		var toolbox=c.targets[u.tools_line.KEY]
-		if not await walk("delivered guide-line tool box",toolbox.global_position+Vector3(.7,-.8,0)): return
-		await aim(toolbox); key(KEY_E); key(KEY_E,false); await step(3)
-		if not check(c.public.five_day.items.get("well_tools",false),"normal E retrieves actual delivered guide-line tools"): return
-	for at in [c.ORIGIN+Vector3(geo.CENTER.x,.2,-18.2),point("home_door")+Vector3(0,0,1.6),point("home_door"),point("home_door")+Vector3(0,0,-1.3)]:
-		if not await walk("physical service-side return to House",at): return
-	if not await physical("return",false): return
-	check(c.public.five_day.event=="D5-04" and u.lift.state().owner==0,"actual round-trip maintenance restores independent metro gate, returns rubbing and releases cage")
+func fifth_day_gate_route():
+	var u=c.five_day.underground
+	if not check(not c.targets.has("five_well_control") and not c.five_day.root.has_node("ServiceMaintenanceWell"),"no second entrance or cabin"): return
+	var entry=c.map.get_node("Entrances/"+u.SHAFT)
+	var foot=c.map.to_global(entry.get_meta("tunnel_position"))
+	var joint=Vector3(u.repair.guide.global_position.x,foot.y,foot.z)
+	if not c.public.five_day.done.has("rubbing"):
+		if p.position.y>c.ORIGIN.y-2:
+			if not await walk("bathroom hatch",point("hatch")) or not await repair_ladder(true): return
+		if not check(not u.repair.all_up() and not u.repair.guard("return",1).is_empty(),"cannot seal anyone below"): return
+		if not c.public.five_day.done.has("breaker") and not await maintenance_guidance(): return
+		if absf(p.global_position.z-joint.z)<1. and not await walk_line("branch crossing",joint): return
+		if not await walk_line("gate drive",point("gate_breaker")): return
+		for task in ["breaker","crank","rubbing"]:
+			if not await physical(task,false): return
+		if not check(u.state().metro_latched and u.state().metro_power and u.state().gates.metro==0 and c.public.five_day.items.plate_rubbing,"latch and rubbing saved"): return
+		await capture_endpoint("gate-locked")
+	if p.position.y<c.ORIGIN.y-2:
+		if absf(p.global_position.z-joint.z)>1. and not await walk_line("back to junction",joint): return
+		if not await walk_line("back to bathroom ladder",foot) or not await repair_ladder(false): return
+	if not await physical("return"): return
+	check(c.public.five_day.event=="D5-04" and not u.hatch_open(c.public.five_day),"hatch secured, no front-door detour")
 	if c.public.five_day.event=="D5-04" and not await boundary_checkpoint("D5-04"): return
 	if c.public.five_day.event=="D5-04" and wants_after("D5-04"): await fifth_day_refuge_route()
 
@@ -5056,9 +4950,9 @@ func preparation_robot_route() -> bool:
 		if float(c.public.spiderbot.battery)>=80: break
 		await step()
 	return check(not c.public.spiderbot.packed and float(c.public.spiderbot.battery)>=80 and c.spiderbot.actor.position.distance_to(practice.DOCK)<.85,"actual robot returns deployed and charged for night")
-func service_cabin_guidance() -> bool:
+func alley_guidance() -> bool:
 	key(KEY_TAB); key(KEY_TAB,false); await step(3)
-	if not check(c.panel.visible and c.modal_key=="handbook","service cabin guidance opens actual carried phone"): return false
+	if not check(c.panel.visible and c.modal_key=="handbook","alley guidance opens actual carried phone"): return false
 	if not await ready_phone(): return false
 	if not await phone_back_home(): return false
 	var map_button: Button
@@ -5072,18 +4966,11 @@ func service_cabin_guidance() -> bool:
 		if control.get_script()==preload("res://scripts/campaign/phone_map.gd"): map_view=control; break
 	if not check(is_instance_valid(map_view),"actual phone map renderer is available before alley chase"): return false
 	map_view.update_route()
-	var well=c.five_day.underground.well; var center=well.CENTER
-	var cabin_blocks=is_instance_valid(well.cabin) and absf(well.cabin.position.y-center.y)<=2.4
-	print("SERVICE_CABIN_ROUTE blocking=",cabin_blocks," cabin_y=",well.cabin.position.y," parked=",well.PARKED," route=",map_view.route_points)
-	await capture_endpoint("service-cabin-map")
-	if not check(not map_view.route_points.is_empty() and not map_view.route_text.contains("无可行"),"actual phone map finds service cabin bypass"): return false
-	if cabin_blocks:
-		for offset in [Vector3(1,0,1.5),Vector3(1,0,-1.5)]:
-			if not check(Array(map_view.route_points).any(func(at):return c.map.to_global(at).distance_to(c.ORIGIN+center+offset)<.2),"actual map uses surveyed east bypass: "+str(offset)): return false
-	elif not check(absf(well.cabin.position.y-well.PARKED)<.015 and is_instance_valid(well.cover) and absf(well.cover.rotation.z)<.015,"actual maintenance cage is parked below the closed surface cover"): return false
+	await capture_endpoint("alley-map")
+	if not check(not map_view.route_points.is_empty() and not map_view.route_text.contains("无可行"),"phone map finds alley route"): return false
 	var nav=c.handbook.navigation; var destination=c.handbook.destination()
 	nav.waypoint(c,destination,c.map.to_local(p.global_position),c.targets[destination].global_position-c.ORIGIN)
-	if not check(nav.native_reachable and (not cabin_blocks or nav.route.any(func(at):return at.distance_to(center+Vector3(1,0,1.5))<.2)),"actual HUD route matches the physical parked or raised service cage"): return false
+	if not check(nav.native_reachable,"HUD route to the alley"): return false
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	return check(not game.ui_block,"closing bypass map restores normal movement")
 
@@ -5094,13 +4981,13 @@ func maintenance_guidance() -> bool:
 		if control.get_script()==preload("res://scripts/campaign/phone_map.gd"): view=control; break
 	if not check(is_instance_valid(view),"actual lower-bank phone map route renderer opens"): return false
 	view.update_route()
-	if not check(not view.route_points.is_empty() and not view.route_text.contains("无可行"),"actual phone finds route within extended maintenance bank"): return false
+	if not check(not view.route_points.is_empty() and not view.route_text.contains("无可行"),"actual phone finds route within bathroom bank"): return false
 	var destination=c.handbook.destination()
-	if not check(destination=="five_well_plate","actual maintenance map selects next physical plate task"): return false
+	if not check(destination=="five_gate_breaker","actual maintenance map selects gate breaker"): return false
 	var nav=c.handbook.navigation
 	nav.waypoint(c,destination,p.global_position-c.ORIGIN,c.targets[destination].global_position-c.ORIGIN)
-	if not check(nav.native_reachable and not nav.route.is_empty(),"actual HUD also directs along extended lower maintenance floor"): return false
-	await capture_endpoint("well-maintenance-map")
+	if not check(nav.native_reachable and not nav.route.is_empty(),"actual HUD also directs along original sewer floor"): return false
+	await capture_endpoint("gate-repair-map")
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	return check(not game.ui_block,"closing lower-bank map restores physical controls")
 func morning_radio_guidance() -> bool:

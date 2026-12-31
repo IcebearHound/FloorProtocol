@@ -65,19 +65,8 @@ func item_title(key: String) -> String:
 	if c.active and key=="parcel" and str(c.public.get("cargo",{}).get("item","")).begins_with("civic:"):
 		return c.State.Civic.JOBS[str(c.public.cargo.item).trim_prefix("civic:")].parcel
 	return Catalog.title(key) if c.active else preload("res://scripts/inventory.gd").NAMES.get(key,Catalog.title(key))
-func carried_module() -> int:
-	# Only the module physically held, never the answer on the locked plate.
-	if not c.active: return 0
-	var world=c.public.get("five_day",{}).get("world",{})
-	var module=world.get("well_repair",{})
-	var owner=int(module.get("holder",world.get("well_lift",{}).get("owner",0)))
-	var slot=int(module.get("selected",0))
-	if owner==c.game.multiplayer.get_unique_id() and slot in [1,2,3] and not module.get("inserted",false):
-		return slot
-	return 0
 func receipt_title(key: String) -> String:
-	var number=carried_module() if key=="well_bypass" else 0
-	return item_title(key)+(" · BP-"+str(number) if number else "")
+	return item_title(key)
 func handling_left() -> float:
 	if not c.active or c.nutrition_cooldowns.is_empty(): return 0.
 	var end=c.nutrition_cooldowns.get(c.game.multiplayer.get_unique_id(),0.)

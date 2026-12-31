@@ -92,7 +92,7 @@ static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
 		"D5-03":
 			if facts.has("five_blueprint") and facts.has("five_plate") and codes.has("section"):
 				var plate="维护段　"+str(codes.section)
-				return pair("井下的路标",["车库红柜 · 原图",plate],["井底红轮旁 · 铭牌拓印",plate],"黑里摸路，手里总算有个准数。","D5-02")
+				return pair("闸门上的路标",["车库红柜 · 原图",plate],["闸门手轮下 · 铭牌拓印",plate],"黑里摸路，手里总算有个准数。","D5-02")
 		"D5-05":
 			if not facts.has("five_wire_notice"): return {}
 			if facts.has("five_correction") and not active and "D1-02" in history and facts.has("five_aunt_sms"):
@@ -118,7 +118,7 @@ static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
 				return pair("又隔着一道门",["第一天 · 家门外",knock],["今夜 · 卫生间门外","开门，阿姨给你看看。"],"上回她站在屋外。这回只隔一道内门。","D1-03")
 		"E-01":
 			if active and d.has("sign") and facts.has("five_plate") and "D5-03" in history and codes.has("section"):
-				return pair("末尾那一位",["井下 · 铭牌拓印",str(codes.section)],["岔口 · 接通的那一路",str(codes.section)],"幸好我在井下把这几个字又描了一遍。","D5-03")
+				return pair("末尾那一位",["闸门 · 铭牌拓印",str(codes.section)],["岔口 · 接通的那一路",str(codes.section)],"幸好我在闸门前把这几个字又描了一遍。","D5-03")
 			if facts.has("five_correction") and facts.has("five_dawn_broadcast") and codes.has("batch"):
 				return pair("等到了",["夜里 · 更正通告","推迟到今天六点。"],["清晨 · 正式频道","第"+str(codes.batch)+"批，黄线后核验。"],"这回终于说到我们了。","D5-05")
 		"E-02":

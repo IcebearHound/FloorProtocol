@@ -73,7 +73,7 @@ static func close_other_exits(data: Dictionary):
 static func begin(model):
 	catalog()
 	var rng=RandomNumberGenerator.new(); rng.seed=int(model.data.seed)
-	model.data.five_day={"version":VERSION,"event":"D1-01","done":{},"history":[],"branches":{},"items":{},"holds":{},"operator":0,"injury":{},"failed":false,"failure":"","event_seconds":0.0,"elapsed":0.0,"wire_finished_at":-1.0,"correction_published":false,"pressure":0.0,"grace":0.0,"gate_remaining":-1.0,"cage_claim":0,"codes":{"repair":str(rng.randi_range(1000,9999)),"parcel":str(rng.randi_range(100000,999999)),"order":str(rng.randi_range(1000,9999)),"notice":"HY-"+str(rng.randi_range(100,799)),"update":"HY-"+str(rng.randi_range(800,899)),"batch":str(rng.randi_range(11,99)),"section":"M-"+str(rng.randi_range(21,89)),"answer":"青灯 "+str(rng.randi_range(100,999)),"frequency":"F-"+str(model.data.frequency)}}
+	model.data.five_day={"version":VERSION,"event":"D1-01","done":{},"history":[],"branches":{},"items":{},"holds":{},"operator":0,"injury":{},"failed":false,"failure":"","event_seconds":0.0,"elapsed":0.0,"wire_finished_at":-1.0,"correction_published":false,"pressure":0.0,"grace":0.0,"gate_remaining":-1.0,"codes":{"repair":str(rng.randi_range(1000,9999)),"parcel":str(rng.randi_range(100000,999999)),"order":str(rng.randi_range(1000,9999)),"notice":"HY-"+str(rng.randi_range(100,799)),"update":"HY-"+str(rng.randi_range(800,899)),"batch":str(rng.randi_range(11,99)),"section":"M-"+str(rng.randi_range(21,89)),"answer":"青灯 "+str(rng.randi_range(100,999)),"frequency":"F-"+str(model.data.frequency)}}
 	# These broadcast identifiers are spoken and drawn in the approved films.
 	# Repair/order/parcel/section identifiers remain generated per campaign.
 	model.data.five_day.codes.merge(load("res://scripts/campaign/five_day_broadcast_media.gd").codes(),true)
@@ -386,13 +386,10 @@ const ACTION_WORDS={
 	"D5-02/indicator":"看一楼卫生间墙上的指示窗",
 	"D5-02/route":"在活地板旁对照蓝图找路",
 	"D5-02/lock":"试试地板上的三处锁扣",
-	"D5-03/cage":"沿车库外的窄路去检修井",
-	"D5-03/plate":"看清检修台的铭牌",
-	"D5-03/module":"按铭牌上的 BP 编号选模块",
-	"D5-03/mark":"看黄把手旁的小窗，等「到位」",
-	"D5-03/crank":"转动红轮，锁住通往车站的铁门",
-	"D5-03/rubbing":"取走红轮旁的铭牌拓印",
-	"D5-03/return":"用台下的监视器看看井口",
+	"D5-03/breaker":"从卫生间下梯，到车站闸门右侧合闸",
+	"D5-03/crank":"转动红色手轮，落闸锁紧",
+	"D5-03/rubbing":"拓下手轮下方的路段编号",
+	"D5-03/return":"原路回卫生间，扣好活板门",
 	"D5-04/delay":"顶住两扇门，开外墙喇叭引开它们",
 	"D5-04/bar":"把横杆顶在旧锁座上",
 	"D5-05/wire":"听完洗衣机上方红牌喇叭的通知",
@@ -504,11 +501,12 @@ const RESULTS={
 	"D4-04/sweep_2":"北卧 · 枕头响了两声","D4-04/repair":"门框修好了，脚印也断了","D4-04/cache":"清点完毕，取出了插销和横杆",
 	"D4-04/rest":"昨晚装好了前门插销和车库横杆",
 	"D5-01/broadcast":"通告编号和频道记下了","D5-01/siege":"外面被围住了",
-	"D5-02/folder":"找到了旧图纸","D5-02/indicator":"通往车站的铁门断电卡住了","D5-02/route":"铁门的备用电源在侧院井底",
+	"D5-02/folder":"找到了旧图纸","D5-02/indicator":"通往车站的铁门断电卡住了","D5-02/route":"沿检修道走到岔口，往北就是车站闸门",
 	"D5-02/lock":"旧锁座锈了",
-	"D5-03/cage":"进了梯笼","D5-03/plate":"看清了铭牌段号","D5-03/module":"备用电源接通了",
-	"D5-03/mark":"小窗显示「到位」","D5-03/crank":"铁门修好了，等接应通知再开","D5-03/rubbing":"拓印收好了",
-	"D5-03/return":"回到家，关好了前门",
+	"D5-03/breaker":"闸门通电了。身后的水里响起了脚步声。",
+	"D5-03/crank":"闸门已锁紧，等正式接应再开",
+	"D5-03/rubbing":"路段编号拓好了，原路撤回",
+	"D5-03/return":"活板门扣好了",
 	"D5-04/delay":"脚步声远了","D5-04/cache":"图纸和工具已装箱","D5-04/bar":"横杆已扣紧",
 	"D5-04/gather":"脚步远了，听听扩音器",
 	"D5-05/wire":"有线广播说提前了","D5-05/archive":"白天说要先核验","D5-05/radio":"正式频道还在待命",
@@ -545,8 +543,6 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 	if Work.alarm_replaced(data.five_day): return "回自己的卧室，按 Tab 打开监控，按 E 重启警报"
 	if data.five_day.event=="D4-04" and task.id=="close":
 		return Work.seal_action(data.five_day)
-	if data.five_day.event=="D5-03" and task.id=="mark" and float(data.five_day.get("world",{}).get("well_repair",{}).get("return_age",0))>=3.:
-		return "继续看着「到位」，不用按键"
 	if data.five_day.event=="D2-03":
 		if task.id=="isolate" and Forecourt.attendant(data.five_day): return "回窗口等值班员关闸"
 		if task.id=="rollcall": return Forecourt.inquiry(data.five_day,Forecourt.first_contact(data.five_day))
@@ -829,7 +825,7 @@ static func field_title(data: Dictionary) -> String:
 		"D2-01":"另一张面单","D2-02":"洗衣房","D2-03":"备用电源","D2-04":"后巷的三盏灯",
 		"D3-01":"蓝布边","D3-03":"趁热吃","D3-04":"最后过门的人","D3-05":"四道门","D3-06":"车库异响",
 		"D4-01":"三份证词","D4-02":"做足准备","D4-03":"枕边","D4-04":"楼下的警报",
-		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"下井修门","D5-04":"最后一间房",
+		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"身后的脚步","D5-04":"最后一间房",
 		"D5-05":"浴室里的广播","D5-06":"脚下的敲门声","D5-07":"等天亮",
 		"E-01":"清晨六点","E-02":"黄线那边"
 	}
@@ -1142,10 +1138,6 @@ static func special_guard(model,event_id: String,task_id: String,who: Dictionary
 		if order.get("status","")!="paid" or order.get("number","")!=f.codes.order:
 			return result(false,"先核对驿站的防护订单。")
 	if key in all_here and not who.get("all_here",false): return result(false,"还有同伴未到达安全集合位置。")
-	if event_id=="D5-03":
-		if task_id=="cage":
-			if int(f.cage_claim)!=0 and int(f.cage_claim)!=int(who.id): return result(false,"梯笼仅容一人，请在屋内协助观察。")
-		elif int(f.cage_claim)!=int(who.id): return result(false,"请由当前井下操作者完成，或等待梯笼复位。")
 	if key=="D5-05/cross" and not who.get("all_here",false): return result(false,"身后栅栏即将落下。可以立即退回；独自深入需由全队确认重试。",["local_danger"])
 	if key=="D5-05/correction" and (f.branches.get("broadcast_choice")=="descend" or f.get("world",{}).get("false_platform",{}).get("opened",false)):
 		return result(false,"新通告已收到。等全员退回卫生间，扣好活地板。")
@@ -1345,19 +1337,17 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D5-01/broadcast": evidence(model,"tv_baseline","国家应急广播 · "+f.codes.notice,"预计次日 00:30 在槐荫站接应。\n批次和集合地点，出发前另行通知。\n先核验，再确认列车开往 SAFE-07。\n请保持联络，继续收听 "+f.codes.frequency+" 正式频道。")
 		"D5-02/folder":
 			items.blueprint=true
-			evidence(model,"blueprint","车库里的检修图","路段编号："+f.codes.section+"\n从卫生间活地板下去，向东到岔口。\n左　地铁分隔闸：铁门通车站。\n右　市政隔离栅：铁栅栏通排水道。\n锁住一边，另一边照样能进来。")
+			evidence(model,"blueprint","车库里的检修图","路段编号："+f.codes.section+"\n从卫生间活地板下去，沿支路走到岔口。\n北　地铁分隔闸：铁门通车站。\n南　市政隔离栅：铁栅栏通排水道。\n锁住一边，另一边照样能进来。")
 		"D5-02/indicator":
-			evidence(model,"bypass_indicator","卫生间墙上的指示窗","「失电」「未锁」　去车站的铁门卡住了。\n低压旁路供电点：车库西墙外的井底。\n接电后，转红轮把门摇到底，锁紧。\n这样撤离时才能从屋里把门升起来。")
+			evidence(model,"bypass_indicator","卫生间墙上的指示窗","「失电」「未锁」　去车站的铁门卡住了。\n备用断路器在车站闸门右侧。\n接电后，转红轮把门摇到底，锁紧。\n这样撤离时才能从屋里把门升起来。")
 			var echo="灯丝亮了两下。地板也在跳。"
 			if f.world.get("backwash","")=="wet": echo="负一层门里的那个人，又在敲了。这回隔的是脚下这层木板。"
 			elif f.world.get("procession",{}).get("claimed",false): echo="我停下，屋里的脚步没停。这回它们都走进了墙里。"
 			elif f.world.get("updraft","")=="taken": echo="那场雨不是往天上落的。水顺着电线，倒灌进了我们家。"
 			elif f.world.get("backwash","")=="dry": echo="我认得这声音。洗衣房里，挂白布的门背后，原来也有东西在敲。"
 			evidence(model,"filament","图纸上没有的线",echo+"\n手电一照，灯丝就缩了回去。\n一条蓝线通向活地板。")
-		"D5-03/cage": f.cage_claim=int(who.id)
 		"D5-03/crank": f.branches.bypass_restored=true
-		"D5-03/rubbing": items.plate_rubbing=true; evidence(model,"plate","检修井铭牌拓印","路段编号："+f.codes.section)
-		"D5-03/return": f.cage_claim=0
+		"D5-03/rubbing": items.plate_rubbing=true; evidence(model,"plate","闸门铭牌拓印","路段编号："+f.codes.section)
 		"D5-04/bar": f.branches.extra_bar=true
 		"D5-05/wire":
 			if float(f.wire_finished_at)<0: f.wire_finished_at=float(f.elapsed)
@@ -1398,13 +1388,6 @@ static func tick(model,delta: float,online: Array,pressure_held: int=0):
 	if not active(model.data) or model.data.five_day.failed: return
 	var f=model.data.five_day; var dt=clampf(delta,0,0.25)
 	f.elapsed+=dt; f.event_seconds+=dt
-	# The actual shaft owns transport/custody recovery when its cage is live.
-	# A rules-only/legacy task claim without a physical cage still clears here.
-	if f.cage_claim!=0 and int(f.cage_claim) not in online and int(f.get("world",{}).get("well_lift",{}).get("owner",0))==0:
-		f.cage_claim=0
-		for key in ["cage","plate","module","mark","crank","rubbing"]: f.done.erase(key); f.holds.erase(key)
-		# Reinsertable module and cargo remain in story custody, never vanish.
-		f.branches.bypass_restored=false
 	for key in f.holds.keys():
 		if f.event=="D5-07" and key in ["dress","record"]: continue
 		if int(f.holds[key].actor) not in online: f.holds.erase(key); f.grace=maxf(float(f.grace),5.0)
@@ -1466,8 +1449,6 @@ static func valid(value: Variant) -> bool:
 	if value.get("world",{}).has("broadcast") and not load("res://scripts/campaign/five_day_tv.gd").valid(value.world.broadcast): return false
 	if value.get("world",{}).has("siege") and not load("res://scripts/campaign/five_day_siege.gd").valid(value.world.siege): return false
 	if value.get("world",{}).has("underground") and not load("res://scripts/campaign/five_day_underground.gd").valid(value.world.underground): return false
-	if value.get("world",{}).has("well_lift") and not load("res://scripts/campaign/five_day_well_lift.gd").valid(value.world.well_lift): return false
-	if value.get("world",{}).has("well_repair") and not load("res://scripts/campaign/five_day_well_repair.gd").valid(value.world.well_repair): return false
 	if value.get("world",{}).has("well_aid") and not load("res://scripts/campaign/five_day_well_aid.gd").valid(value.world.well_aid): return false
 	if value.get("world",{}).has("well_tools") and not load("res://scripts/campaign/five_day_well_tools.gd").valid(value.world.well_tools): return false
 	if value.get("world",{}).has("hatch_brace") and not load("res://scripts/campaign/five_day_hatch_brace.gd").valid(value.world.hatch_brace): return false
@@ -1513,7 +1494,7 @@ static func valid(value: Variant) -> bool:
 	if not value.get("history") is Array or value.history.size()>28: return false
 	for entry in value.history:
 		if not entry is String or not catalog().has(entry): return false
-	for key in ["event_seconds","elapsed","wire_finished_at","pressure","grace","gate_remaining","cage_claim"]:
+	for key in ["event_seconds","elapsed","wire_finished_at","pressure","grace","gate_remaining"]:
 		var n=value.get(key)
 		if not (n is int or n is float) or not is_finite(float(n)): return false
 	if value.elapsed<0 or value.event_seconds<0 or value.pressure<0 or value.pressure>100: return false
@@ -1522,9 +1503,11 @@ static func valid(value: Variant) -> bool:
 	if value.has("correction_delay"):
 		var delay=value.correction_delay
 		if not (delay is int or delay is float) or float(delay)!=Film.COMPACT_CORRECTION_DELAY or not preload("res://scripts/campaign/five_day_broadcast_media.gd").matches(value.codes): return false
-	if value.cage_claim<0 or value.cage_claim!=floor(value.cage_claim): return false
 	var definition=catalog()[value.event]
 	var ids=definition.tasks.map(func(t): return str(t.id))
+	# Accepted only on the old schema; initialize() retires these before play.
+	if value.event=="D5-03" and (value.get("world",{}).has("well_lift") or value.get("world",{}).has("well_repair")):
+		ids.append_array(["cage","plate","module","mark"])
 	for key in value.done:
 		# Older daytime saves may contain the retired collection receipt.
 		if value.event=="D4-02" and key=="fetch" and value.done[key] is bool: continue

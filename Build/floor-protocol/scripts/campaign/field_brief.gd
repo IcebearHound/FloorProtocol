@@ -234,21 +234,15 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if facts.has("five_cut_shadow"): return ["清晨的电视声","剪了红线，影子跟回了家。\n北巷的画面却始终没回来。"]
 			return ["清晨的电视声","北巷的画面断了一夜。\n天刚亮，电视里响起了提示音。"]
 		"D5-02":
-			if d.has("route"): return ["守住入口","下井接电前，先试试盖板。\n排水道那头还能进人。"]
-			if d.has("indicator"): return ["认清岔路","车站那边的铁门断电卡住了。\n右边通排水道。看图找井口。"]
+			if d.has("route"): return ["守住入口","下去修闸前，先试试锁扣。\n排水道那头还能进人。"]
+			if d.has("indicator"): return ["认清岔路","车站那边的铁门断电卡住了。\n看清图上的两条岔路。"]
 			if d.has("folder"): return ["找到入口","图上通往地铁站的检修道，\n就从卫生间的地板下起头。"]
 			return ["寻找地下退路","街上走不通。社区说家里\n有条检修道，能通到地铁。"]
 		"D5-03":
-			if d.has("rubbing"): return ["带拓印回家","井口的画面慢了两秒。\n听听舱外动静，回家等广播。"]
-			if d.has("crank"): return ["带走段号","铁门修好了。带走路段编号，\n撤离时在岔路口认路。"]
-			if d.has("mark"): return ["锁住铁门","把门摇到底，锁紧。\n撤离时才能从屋里开门。"]
-			if d.has("module"):
-				if f.get("world",{}).get("well_repair",{}).get("call_sent",false):
-					return ["看检修台","「好了，上来吧。」\n可通车站的门还没锁。"]
-				return ["看检修台","电通了。黄把手旁边，\n有个小窗还写着「回位」。"]
-			if d.has("plate"): return ["接通备用电源","铭牌上有两个编号。\n选电源模块，看 BP 开头的。"]
-			if d.has("cage"): return ["找检修台","备用电源就在井底。\n先看清台上的铭牌。"]
-			return ["下井修门","铁门断了电，去不了车站。\n派一人去侧院井底接电。"]
+			if d.has("rubbing"): return ["原路撤回","带上拓印，沿原路爬回卫生间。\n等同伴都上来，扣好活板门。"]
+			if d.has("crank"): return ["记下路段编号","手轮下方有块铭牌。\n把编号拓下来，撤离时用得上。"]
+			if d.has("breaker"): return ["把闸门落到底","身后有脚步声。先别松手。\n转动红色手轮，直到闸门锁紧。"]
+			return ["去车站闸门","从卫生间活板门下去，到岔口往北走。\n断路器就在闸门右侧。"]
 		"D5-04":
 			if d.has("bar"): return ["守住避难间","黄环横杆顶住了旧锁座。\n还差卫生间这道门。"]
 			if d.has("cache"):
@@ -304,14 +298,14 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			return ["处理前臂咬伤","医疗包和密封敷料在\n洗衣机右侧的储备箱盖上。"]
 		"E-01":
 			if d.has("sign"): return ["全员过桥","桥面有水，先扶稳。\n人和工具箱都得过到对岸。"]
-			if d.has("steps"): return ["找对岔路","看井下带回的铭牌拓印，\n找到相同的路段编号。"]
+			if d.has("steps"): return ["找对岔路","看从闸门带回的铭牌拓印，\n找到相同的路段编号。"]
 			if d.has("open"):
 				if f.get("world",{}).get("evacuation",{}).get("route",{}).get("gate_secured",false):
 					return ["停步，回头看","铁闸落锁了。\n站着不动，听听还有几步。"]
 				return ["穿过铁门","等人都过了，铁门才会锁上。\n别把工具箱留在这头。"]
 			var cargo=f.get("world",{}).get("evacuation",{}).get("route",{}).get("cargo",{})
 			if d.has("radio") and cargo.get("mode","")=="ground":
-				return ["带上 07 号工具箱","井里拉上来那只，盖上有块黄牌。\n过桥时还要把它带到对岸。"]
+				return ["带上 07 号工具箱","储备箱旁边那只，盖上有块黄牌。\n过桥时还要把它带到对岸。"]
 			if d.has("observe"): return ["去地铁站","排水道已经封住了。\n只开昨晚修好的车站铁门。"]
 			if d.has("radio"): return ["看看闸后有没有人","对准盖板上的双筒观察镜。\n左边是排水道，右边是车站。"]
 			return ["确认出发批次","六点了。昨夜只更正了时间，\n还得听清这次让谁走。"]

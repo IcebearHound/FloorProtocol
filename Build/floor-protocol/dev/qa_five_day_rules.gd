@@ -425,11 +425,14 @@ func golden_path(branch: String,count: int):
 
 func edge_cases():
 	var m=fresh(); Rules.enter(m,"D5-03")
-	check(execute(m,"cage").ok,"single operator takes cage")
+	check(not execute(m,"crank").ok,"gate cannot latch before the breaker")
+	check(execute(m,"breaker").ok,"restore power at the gate")
 	Rules.tick(m,.25,[2])
-	check(m.data.five_day.cage_claim==0 and not m.data.five_day.done.has("cage"),"disconnect resets cage and returns module")
-	var cage=Rules.find_task(m.data,"cage"); var who=context(cage,2); who.online=[2]
-	check(Rules.act(m,"D5-03","cage",who).ok,"another online operator can take over")
+	var crank=Rules.find_task(m.data,"crank"); var who=context(crank,2); who.online=[2]
+	check(m.data.five_day.done.has("breaker") and Rules.start_hold(m,"D5-03","crank",who).ok,"a peer continues without repeating completed work")
+	Rules.tick(m,.25,[1])
+	check(execute(m,"crank").ok and execute(m,"rubbing").ok,"surviving peer finishes and takes the section record")
+	check(execute(m,"return").ok and m.data.five_day.event=="D5-04","secure the original bathroom hatch")
 	m=fresh(); Rules.enter(m,"D3-04")
 	for i in 400: Rules.tick(m,.25,[1])
 	check(not m.data.five_day.failed,"camp timer does not begin before arrival")
