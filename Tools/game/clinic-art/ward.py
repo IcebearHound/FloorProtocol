@@ -6,20 +6,20 @@ def slider(side):
     # Double sliding door parked against the far wall. The leaves
     # clear the timber crash rail and don't reduce the stretcher opening.
     with at(scale=(side,1,1)):
-        box(M,deep,(.957,2.219,.102),(4.038,.159,.116))
+        box(M,'496786',(.957,2.219,.102),(4.038,.159,.116))
         box(S,gray,(.957,2.137,.141),(4.029,.017,.073))
-        box(M,'8ea99f',(.957,2.243,.167),(4.046,.113,.022))
+        box(M,'dce4eb',(.957,2.243,.167),(4.046,.113,.022))
         for j in range(2):
             x=1.473+j*.916
             with at((x,0,.158)):
-                box(M,'9abcb3',(0,1.079,0),(.91,2.09,.07))
+                box(M,'accee7',(0,1.079,0),(.91,2.09,.07))
                 for s in BOTH:
                     box(S,seam,(.446*s,1.08,.031),(.025,2.102,.022))
                     box(M,cream,(.411*s,1.08,.039),(.008,2.079,.008))
-                box(M,teal,(0,.193,.039),(.87,.298,.013))
+                box(M,'56799c',(0,.193,.039),(.87,.298,.013))
                 box(S,zinc,(0,.099,.051),(.869,.126,.012))
-                box(M,deep,(0,.87,.044),(.87,.099,.014))
-                box(M,'6a9c92',(0,.876,.056),(.866,.071,.014))
+                box(M,'6e5139',(0,.87,.044),(.87,.099,.014))
+                box(M,'cc9966',(0,.876,.056),(.866,.071,.014))
                 # Obscured wired light and rubber glazing bead.
                 press(M,seam,(-.079,1.552,.044),(.296,.664,.014),.035,.003)
                 press(S,'c8d6d2',(-.079,1.552,.056),(.27,.637,.011),.027,.003)
@@ -102,7 +102,7 @@ def privacy(width,drawn):
     rod(M,'b6c8bc',(-width*.5,y,0),(width*.5,y,0),.033,10)
     for s in BOTH:
         box(S,gray,(s*width*.5,y,-.021),(.023,.091,.142))
-    box(F,'a5baac',(0,y-drawn*.5,.021),(width-.028,drawn,.015))
+    box(F,'dfe4eb',(0,y-drawn*.5,.021),(width-.028,drawn,.015))
     box(M,cream,(0,y-drawn+.039,.033),(width-.028,.014,.005))
     box(S,zinc,(0,y-drawn,.025),(width,.032,.032))
     if width>1.:

@@ -8,6 +8,10 @@ from vinyl import lay
 from ward import bed_linen, slider, privacy, cardigan, basin_under_bed
 
 brass='ccac6a'
+# Painted steel, separate from the old green enamel on the numbered signs.
+milk='f5edda'
+porcelain='bfd9ef'
+cobalt='416c99'
 
 
 def frame(width,height,d=.046,finish=S,c=zinc,rim=.021):
@@ -93,7 +97,7 @@ def doorway(w,k,low,top):
                 box('Frost','dfefe6',(s*w*.438,(low+top)*.5,0),(w*.104,top-low-.082,.008))
                 box(S,zinc,(s*w*.386,(low+top)*.5,0),(.024,top-low,.047))
             return
-        box(M,pool,(0,low-.043,0),(w+.083,.088,.638))
+        box(M,cobalt,(0,low-.043,0),(w+.083,.088,.638))
         slab(bone,(0,low,0),(w+.121,.049,.668))
         for s in (-1,0,1):
             box(S,gray,(s*w*.492,(low+top)*.5,0),(.042,top-low,.096))
@@ -105,11 +109,11 @@ def doorway(w,k,low,top):
             box('Frost','d9e1dd',(s*w*.245,top-.038-height*.5,-.011),(w*.482,height,.009))
             box(S,gray,(s*w*.245,top-lip,-.01),(w*.481,.032,.055))
             if k=='draw':
-                slab('54807e',(s*w*.234,low+.069,.083),(.382,.088,.213),.045)
+                slab('648bb6',(s*w*.234,low+.069,.083),(.382,.088,.213),.045)
                 vial(-.349*s,low+.025,-.098,cap=wine)
             elif s>0: booklet(.566*s,low+.026,.066,.14*s)
         return
-    c=wine if k=='104' else blue if k.startswith('2') else teal
+    c=wine if k=='104' else blue if k.startswith('2') else '6487ac'
     for s in BOTH:
         p=s*(w*.5-.019)
         box(M,c,(p,top*.5,0),(.092,top,.183))
@@ -146,7 +150,7 @@ def fluorescent(mode):
     box(M,seam,(0,2.474,0),(1.278,.041,.263))
     box(M,cream,(0,2.449,0),(1.251,.031,.236))
     box(S,'909c94',(0,2.426,0),(1.247,.033,.051))
-    tone='fffad8' if mode=='warm' else 'd9efed'
+    tone='fffad8' if mode=='warm' else 'e7f1ff' if mode=='cool' else 'd9efed'
     for s in BOTH:
         mat='Cold' if mode=='weak' and s==1 else L
         rod(mat,tone,(-.579,2.408,s*.074),(.579,2.408,s*.074),.017,7,True)
@@ -221,15 +225,16 @@ def entrance():
 def skirt(which):
     # Only face and end returns below the measured 1.048 m top. The nurse,
     # supply case, jobs and medicine demonstration own the top.
-    color=pool if which=='register' else '845638'
-    box(M,'a5bfb0',(0,.505,0),(2.385,.949,.063))
+    register=which=='register'
+    color=milk if register else '845638'
+    box(M,'7698bb' if register else 'a5bfb0',(0,.505,0),(2.385,.949,.063))
     box(S,gray,(0,.096,.01),(2.421,.166,.077))
-    box(M,deep,(0,.931,.019),(2.424,.093,.078))
+    box(M,cobalt if register else deep,(0,.931,.019),(2.424,.093,.078))
     for s in BOTH:
         box(M,color,(s*1.156,.516,-.695),(.095,.939,1.397))
         box(S,gray,(s*1.164,.487,.026),(.091,.918,.04))
     for i in range(14):
-        box(M,'7ba696' if which=='register' else '7e9ba2',((i-6.5)*.155,.391,.037),(.145,.394,.021))
+        box(M,porcelain if register else '7e9ba2',((i-6.5)*.155,.391,.037),(.145,.394,.021))
     box(M,color,(0,.692,.043),(2.229,.367,.045))
     if which=='transfer':
         plate('receipt',(0,.684,.068),1.427,.299)
@@ -242,20 +247,20 @@ def call_box():
     # Dedicated linoleum shelf. The real ivory exchange replaces the stock
     # phone on this precise plane, so hand contacts land on all four keys.
     for x in BOTH:
-        box(M,pool,(x*.568,.54,.512),(.069,.951,.989))
+        box(M,porcelain,(x*.568,.54,.512),(.069,.951,.989))
         box(S,zinc,(x*.568,.64,1.01),(.069,.663,.021))
         box(M,cream,(x*.57,1.374,.19),(.066,.719,.312))
-    box(M,'759a90',(0,.5,.11),(1.155,.981,.088))
+    box(M,'849cba',(0,.5,.11),(1.155,.981,.088))
     box(M,deep,(0,.096,.588),(1.165,.129,.677))
     slab(cream,(0,1.016,.512),(1.24,.064,1.106))
     box(S,zinc,(0,.983,1.05),(1.182,.026,.019))
     box(M,teal,(0,.856,.909),(1.12,.211,.073))
     plate('local',(0,.856,.951),.839,.174)
     box(M,'264945',(0,1.442,.046),(1.083,.851,.099))
-    box(M,'a7ba9f',(0,1.432,.101),(1.038,.718,.032))
+    box(M,milk,(0,1.432,.101),(1.038,.718,.032))
     plate('directory',(0,1.459,.119),.774,.401)
     box(S,seam,(0,1.235,.148),(.064,.044,.072))
-    box(M,teal,(0,1.862,.172),(1.21,.338,.354))
+    box(M,cobalt,(0,1.862,.172),(1.21,.338,.354))
     plate('internal',(0,1.862,.355),1.159,.218)
     box(L,'ffe7bf',(0,1.69,.261),(.903,.017,.095))
     # There is a physical directory and pencil alongside the phone.
@@ -271,25 +276,25 @@ def counter():
     # A separate right-angle window. A 96 cm clear staff entrance is
     # left at the end; nothing projects into the moving trolley lane.
     slab(bone,(0,1.015,0),(2.43,.066,.86))
-    box(M,'609385',(0,.535,-.04),(2.357,.91,.69))
+    box(M,'799dc6',(0,.535,-.04),(2.357,.91,.69))
     box(M,seam,(0,.121,-.03),(2.337,.181,.761))
     for i in range(18):
-        box(M,'8aada1',((i-8.5)*.13,.576,.318),(.121,.76,.038))
+        box(M,'a9cdee',((i-8.5)*.13,.576,.318),(.121,.76,.038))
     box(S,gray,(0,.459,.339),(2.379,.026,.036))
-    box(M,teal,(0,.719,.354),(1.63,.358,.042))
+    box(M,'375a80',(0,.719,.354),(1.63,.358,.042))
     plate('order',(0,.719,.381),1.457,.301)
     for s in BOTH:
-        box(M,teal,(s*1.172,1.242,0),(.072,2.48,.788))
+        box(M,milk,(s*1.172,1.242,0),(.072,2.48,.788))
         box(S,zinc,(s*1.174,1.25,.406),(.079,2.5,.045))
         box(S,zinc,(s*.466,1.643,.097),(.041,1.196,.061))
         box('Frost','cbddd8',(s*.804,1.632,.083),(.653,1.165,.006))
         box(S,zinc,(s*.812,1.579,.097),(.674,.053,.074))
-        box(M,cream,(s*.817,1.261,.08),(.654,.428,.048))
+        box(M,porcelain,(s*.817,1.261,.08),(.654,.428,.048))
     plate('pharmacist',(.818,1.287,.108),.566,.121)
     # One end wall closes at the return to the bank of drawers.
-    box(M,'79a698',(-1.178,1.235,-1.136),(.092,2.47,1.46))
-    box(M,deep,(0,2.346,.089),(2.41,.294,.155))
-    box(L,'edfce6',(0,2.178,.019),(1.776,.042,.047))
+    box(M,'dce8f1',(-1.178,1.235,-1.136),(.092,2.47,1.46))
+    box(M,'334c68',(0,2.346,.089),(2.41,.294,.155))
+    box(L,'fff4e4',(0,2.178,.019),(1.776,.042,.047))
     box(S,zinc,(0,1.89,.097),(2.266,.041,.068))
     box('Frost','c4ddd2',(0,2.041,.083),(2.27,.284,.009))
     # The removable hatch tray and its issued contents are separate
@@ -450,7 +455,7 @@ def curtain(track,filled,side):
             x=(i/12-.5)*filled
             box(S,gray,(x,2.33,0),(.015,.151,.013))
             ring(S,zinc,(x,2.236,0),.032,.004,7,4)
-        drape(filled,1.955,2.237,14,'799c96')
+        drape(filled,1.955,2.237,14,'bfd9ee')
 
 
 def shade():
@@ -463,7 +468,7 @@ def shade():
 def return_panel():
     # Laminate stall return with stainless shoes; stop short of the
     # ceiling and keep the whole bottom edge off the wet floor.
-    box(M,'87a69f',(0,1.051,0),(1.074,1.746,.032))
+    box(M,'b2c8df',(0,1.051,0),(1.074,1.746,.032))
     for s in BOTH:
         box(S,zinc,(s*.537,1.047,0),(.026,1.807,.048))
         box(S,gray,(0,1.053+s*.88,0),(1.079,.025,.048))
@@ -483,18 +488,18 @@ def accessible():
 def station():
     # Stone-topped U, open on the duty side. A low work surface lets a
     # seated nurse keep sight of the entire gallery and both rear portals.
-    box(M,deep,(0,.507,.244),(2.84,.979,.268))
+    box(M,'8a7661',(0,.507,.244),(2.84,.979,.268))
     for s in BOTH:
-        box(M,'92b3a6',(s*1.232,.532,-.4),(.485,.984,1.553))
+        box(M,'eadac0',(s*1.232,.532,-.4),(.485,.984,1.553))
         box(S,'82938a',(s*1.231,.083,-.426),(.49,.136,1.539))
         slab(bone,(s*1.229,1.025,-.394),(.538,.066,1.647),.067)
-        box(M,teal,(s*1.457,.951,-.392),(.043,.071,1.569))
-    for i in range(-8,9): box(M,'96b7a9',(i*.167,.555,.382),(.159,.842,.051))
+        box(M,'547597',(s*1.457,.951,-.392),(.043,.071,1.569))
+    for i in range(-8,9): box(M,milk,(i*.167,.555,.382),(.159,.842,.051))
     box(S,gray,(0,.098,.382),(2.918,.167,.069))
-    box(M,teal,(0,.814,.39),(2.986,.334,.065))
+    box(M,'395372',(0,.814,.39),(2.986,.334,.065))
     art('signs_counter',(0,.806,.424),1.463,.319,(0.,.181,1.,.835))
     slab(bone,(0,1.026,.242),(2.984,.069,.408),.069)
-    slab('c3d4c7',(0,.782,-.178),(2.319,.055,.573),.041)
+    slab('e3d5bc',(0,.782,-.178),(2.319,.055,.573),.041)
     with at((.204,.814,-.087),(0,pi+.212,0)):
         lcd();keyboard(.035,.001,.251)
     booklet(-.527,1.064,.261,-.113,3)

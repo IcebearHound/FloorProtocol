@@ -124,7 +124,7 @@ def consumables():
         box(P,PEARL,(0,y,-.131),(1.411,.037,.317))
         box(G,NAVY,(0,y,.033),(1.426,.028,.016))
         if j==2: continue
-        box(P,'8aa7a1',(0,y+.15,-.283),(1.344,.28,.019))
+        box(P,'b2cce3',(0,y+.15,-.283),(1.344,.28,.019))
     # One empty landing and two loaded cubbies. Packs are banded, not
     # invented medicine labels or pick-up props on the patient side.
     for x in (-.156,.324):
@@ -156,8 +156,8 @@ def collection():
         for s in BOTH:
             dye=JADE if s<0 else NAVY
             x=s*.682
-            box(G,'779399',(x,.472,.091),(1.335,.565,.026))
-            box(P,'abc1bc',(x,.51,.111),(1.277,.43,.019))
+            box(G,'7395bb',(x,.472,.091),(1.335,.565,.026))
+            box(P,'dce7ef',(x,.51,.111),(1.277,.43,.019))
             box(G,dye,(x,.708,.123),(1.259,.034,.008))
             # Shoes left a polished band in the centre of the foot guard.
             box(A,ZINC,(x,.273,.132),(.949,.177,.036))
@@ -178,7 +178,7 @@ def collection():
         # A simple run of washable trim continuing back to the hatch.
         for s in BOTH:
             x=s*1.872
-            box(G,'91a6a5',(x,2.32,.563),(.037,.155,1.021))
+            box(G,'afc6df',(x,2.32,.563),(.037,.155,1.021))
             box(A,STEEL,(x,2.249,.563),(.059,.018,1.02))
         # Clamped tray runners are centred below each patient cut-out.
         for x in (-.665,.681):

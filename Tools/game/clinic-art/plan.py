@@ -187,7 +187,7 @@ class Level:
         for side in (-1,1):
             self.tube(3.46*side,-4.86,1)
             self.tube(3.54*side,4.865,1)
-            self.light(3.38*side,-4.81,3.67,.49,'c5e3e0')
+            self.light(3.38*side,-4.81,3.67,.53,'dceaff')
             self.light(3.54*side,4.865,3.68,.5,'fff1cd')
 
     def bed(self, number, x,z,q, side, drip=True):
@@ -389,9 +389,14 @@ def outpatient():
                    (9.71,3.72,1),(-.02,6.91,0),(-3.067,3.623,0),(4.04,6.26,0)]:
         a.tube(x,z,q,'weak' if (x,z) in [(-10.,-8.75),(3.83,-1.38)] else 'cool')
     for x,z,r in [(-7,-2,3.91),(-3.64,-7.5,3.5),(-.3,-8.32,2.98),(7.62,-6.65,4.24),
-                  (3.77,-8.42,3.29),(10,-1.7,2.62),(-10,-5.99,2.71),(-.2,6.92,4.52),
-                  (-9.49,7.61,3.48),(-6.517,4.382,3.27),(9.68,7.49,3.62)]:
+                  (3.77,-8.42,3.29),(10,-1.7,2.62),(-10,-5.99,2.71)]:
         a.light(x,z,r,.52)
+    # Same four T8 pools and circuit. The pharmacy reflector hangs inside
+    # the hatch, between the tube at x=10.63 and the glazing at x=9.93.
+    a.light(-.2,6.92,4.52,.62,'fff5e5')
+    a.light(-9.49,7.61,3.99,.71,'fff0d9')
+    a.light(-6.517,4.382,3.27,.52,'f6f8ff')
+    a.light(10.29,7.25,3.62,.62,'fff6e9')
     return a
 
 
@@ -565,11 +570,11 @@ def diagnostics():
                 (6.,-8.),(10.,-8.),(6.,-2.),(10.,-2.),(8.,2.),(6.,8.),(10.53,8.),
                 (-6.846,4.483),(8.361,4.976),(0.,-8.376),(0.,4.796),(0.,8.491)]:
         a.tube(x,z,0,'warm' if z>7 and x<0 else 'cool')
-    for x,z,col in [(-9.8,-7.63,'d7fffe'),(-6.,-7.28,'e2fff9'),(-6.62,-3.954,'edffff'),
+    for x,z,col in [(-9.8,-7.63,'e6f1ff'),(-6.,-7.28,'f9fbff'),(-6.62,-3.954,'edf4ff'),
                     (9.29,-7.92,'c1f4ff'),(-6.,8.,'ffdfa9'),(-10.24,8.12,'ffd5ae'),
                     (6.32,8.18,'ffe9c9'),(9.,-2.,'d3fcfb'),(7.6,3.21,'ffe8c1'),
                     (0.,-8.22,'cee7f3'),(0.,7.44,'ffe7ba'),(-6.37,.54,'e2f9eb')]:
-        a.light(x,z,3.754,.53,col)
+        a.light(x,z,3.754,.62 if x==-6.62 else .53,col)
     return a
 
 
@@ -771,8 +776,8 @@ def inpatient():
         a.tube(x,z,0,'warm' if z>=0 else 'cool')
     a.light(0.,3.671,4.127,.87,'fff1d7')
     a.light(-4.01,1.86,2.56,.7,'ffd69f')
-    a.light(-7.353,.053,3.64,.47,'d1efec')
-    a.light(6.07,.01,3.12,.49)
+    a.light(-7.353,.053,3.64,.51,'e4eeff')
+    a.light(6.07,.01,3.12,.54,'eff4ff')
     a.light(0.,-8.131,3.124,.46,'efe9db')
     a.light(0.,8.199,3.139,.49)
     return a

@@ -198,7 +198,7 @@ def stool():
             casting((0,.226,0),(0,.038,.166),.021)
             cylinder(rubber,(0,.019,.166),.022,.038)
     cylinder(seam,(0,.433,0),.155,.034,S,18)
-    lathe(M,'4d8275',[(.492,.001,.001),(.485,.144,.144),(.473,.174,.174),(.452,.168,.168),
+    lathe(M,'4d77a6',[(.492,.001,.001),(.485,.144,.144),(.473,.174,.174),(.452,.168,.168),
                       (.444,.152,.152)],18)
 
 
@@ -268,7 +268,7 @@ def screen():
         box(S,zinc,(s*.65,.057,0),(.038,.04,.39))
         for z in BOTH: box(M,rubber,(s*.65,.03,z*.174),(.052,.06,.052))
     for y in (.27,1.774): box(S,zinc,(0,y,0),(1.351,.03,.03))
-    drape(1.255,1.462,1.758,10,'7da99e')
+    drape(1.255,1.462,1.758,10,'b6d2ed')
 
 
 def drape(w,h,y,folds,c):
@@ -280,7 +280,7 @@ def drape(w,h,y,folds,c):
     for rev in (True,False):
         grid(F,lambda u,v:tint(c,.862+.123*sin(u*folds*tau)-.092*v),(folds*6,6),curtain,reverse=rev)
     for height in (.061,.868,.948):
-        grid(F,'bacdbb',(folds*6,1),lambda u,v:tuple(V(curtain(u,height+v*.014))+V((0,0,.0014))))
+        grid(F,'638ab0' if height==.868 else 'f1ebdf',(folds*6,1),lambda u,v:tuple(V(curtain(u,height+v*.014))+V((0,0,.0014))))
 
 
 def basin():

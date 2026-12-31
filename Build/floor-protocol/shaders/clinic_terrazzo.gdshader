@@ -35,7 +35,8 @@ void fragment() {
 	bool board=COLOR.a>.9;
 	bool ceiling=board && h>2.3;
 	vec3 colour=COLOR.rgb*COLOR.rgb;
-	vec3 dye=lobby ? vec3(.066,.23,.199) : (lab ? vec3(.084,.202,.305) : vec3(.142,.244,.176));
+	// Muted stone edging stays distinct from the saturated route vinyl.
+	vec3 dye=lobby ? vec3(.271,.327,.412) : (lab ? vec3(.157,.263,.393) : vec3(.331,.253,.174));
 	float rough=.524;
 	float metal=0.;
 	float ao=1.;
@@ -62,7 +63,7 @@ void fragment() {
 		vec2 gap=abs(fract(p/.6+.5)-.5)*.6;
 		float bar=max(strip(gap.x,.009,px.x),strip(gap.y,.009,px.y));
 		float shadow=max(strip(gap.x,.015,px.x),strip(gap.y,.015,px.y));
-		colour=vec3(.731,.738,.684)*(1.-.22*shadow+.12*bar+.23*chip);
+		colour=vec3(.806,.789,.742)*(1.-.22*shadow+.12*bar+.23*chip);
 		relief+=bar*.0017;
 		rough=.842-.267*bar;
 	} else if(board) {
@@ -98,7 +99,7 @@ void fragment() {
 		float zone=mix(.19,.04,smoothstep(.04,.99,10.-z));
 		float line=max(inset,lane*(1.-smoothstep(9.57,9.65,z)));
 		float gold=max(seam,max(margin,tracer*(1.-smoothstep(9.57,9.65,z))));
-		vec3 stone=lab ? vec3(.472,.513,.494) : vec3(.53,.518,.435);
+		vec3 stone=lab ? vec3(.55,.591,.648) : vec3(.607,.563,.482);
 		if(x>inner && (!lobby || p.y<1.97)) stone=mix(stone,dye,.09);
 		colour=mix(stone,dye,line*.875);
 		colour*=1.+1.14*chip+.46*bloom-.109*toe-.064*wear+.043*rim-zone*.172;
@@ -154,7 +155,8 @@ void fragment() {
 		float warning=max(strip(p.y+1.312,.029,px.y),strip(p.y+1.244,.009,px.y));
 		warning*=1.-smoothstep(.862-px.x,.862+px.x,abs(x-1.));
 		if((lobby && p.x>0.) || (layer>1.5 && p.x<0.)) warning=0.;
-		colour=mix(colour,dye*.78,warning);
+		vec3 caution=lobby ? vec3(.066,.23,.199) : (lab ? vec3(.084,.202,.305) : vec3(.142,.244,.176));
+		colour=mix(colour,caution*.78,warning);
 		colour=mix(colour,vec3(.31,.351,.33)*(1.-.59*groove+.66*chip),saddle);
 		rough=mix(rough,.364+.18*groove,saddle);
 		metal=mix(metal,.48,saddle);

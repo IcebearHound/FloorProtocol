@@ -125,6 +125,12 @@ func install(storey: Node3D,deck: int):
 		lamp.light_color=Color(row[3])
 		lamp.light_energy=row[2]
 		lamp.rotation.x=-PI*.5
+		# Tip the reflectors above the west bench and the 205 queue
+		# towards their hatches. Keep the tubes and circuits in place.
+		if deck==0 and lamp.position.is_equal_approx(Vector3(-9.49,2.24,7.61)):
+			lamp.basis=Basis.looking_at(Vector3(.49,-1.,-.26))
+		elif deck==1 and lamp.position.is_equal_approx(Vector3(-6.62,2.24,-3.954)):
+			lamp.basis=Basis.looking_at(Vector3(.21,-1.,-.61))
 		lamp.spot_angle=68.
 		lamp.spot_angle_attenuation=.69
 		lamp.spot_range=row[1]
@@ -178,7 +184,7 @@ func material(key: String) -> Material:
 	if key=="Frost":
 		var pane=StandardMaterial3D.new()
 		pane.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		pane.albedo_color=Color(.66,.82,.78,.145)
+		pane.albedo_color=Color(.77,.85,.94,.145)
 		pane.roughness=.235
 		pane.metallic=.14
 		finishes[key]=pane

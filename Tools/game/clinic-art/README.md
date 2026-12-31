@@ -73,6 +73,8 @@ blender --background --factory-startup -t 3 --python-exit-code 1 --python "$src/
 
 ## 统一验收入口
 
+三层材质与灯光：隔离存档和 `FLOOR_PROTOCOL_QA_DIR`，图形模式 `--resolution 1600x900 --script res://dev/qa_clinic_finish.gd -- --development --five-day-dev`。取 `CLINIC_FINISH_OK shots=17` 和 `clinic-finish.json`。从 `green-end`、`blue-start` 对照暖白候诊墙裙、木扶手和蓝边走廊，近看五窗的脸、号牌与地贴，白瓷台上仍能辨认药盒印面。对看 `open-hall` 与 `transfer-hall`、`03-open` 与 `03-closed`，再看 205 收班和三楼被服。灯表仍为 14、19、19 盏，两处反射罩分别朝挂号窗和 205 倾斜。更换色板时，三层主体、`stool.glb`、`neighborhood_life/rounds.glb` 和灯表 `survey.tres` 需同步更新，勿用旧预装场景对照新着色器。
+
 只看问路到取药、205 入口的光学变化：隔离存档及 `FLOOR_PROTOCOL_QA_DIR`，用 `--resolution 1600x900 --script res://dev/qa_clinic_gallery.gd -- --development --five-day-dev`。看 `CLINIC_GALLERY_OK` 和 `clinic-gallery.json`；对照 `open-hall`、`turn-from-01`、`blue-line`、`03-open` 和 `03-closed`，03 只出现一组，凭单提示、药师铭牌和收货处各自清楚。再从 `205-door`、`04-05-queue` 走近看两席，检查 `205-stock` 后架落台、纸巾与洗手液不穿门，`04-05-paused` 落闸后留空。
 
 对照 `01-02-queue` 和 `04-05-queue`：从脚印沿视线向上应能依次看到一米线、办事口、当班人员和唯一一组编号牌。近看 01 左侧仍可取社区物资，02 在岗人员为蓝色套装，04、05 无护栏横跨窗台。再看 `home-sofa` 的沙发扶手与搭巾。

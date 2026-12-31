@@ -11,15 +11,15 @@ var core: Dictionary=Fit.SURVEY.get_meta("core")
 const PITCH=3.2
 const FACE=.05
 const PANEL=Color(1,1,1,0)
-const RUBBER=Color("394b4c")
-const WARM=Color("d3d2bc")
-const ANODISED=Color("81918e")
-const BONE=Color("e6dfc9")
-const FRAME=Color("455f60")
+const RUBBER=Color("374351")
+const WARM=Color("e9e2d1")
+const ANODISED=Color("abb4bd")
+const BONE=Color("f2e9d6")
+const FRAME=Color("59708a")
 const GLAND=Color("202e2f")
-const RAILS=[Color("39786e"),Color("507999"),Color("ab8157")]
-const SHOES=[Color("315852"),Color("405d71"),Color("53645a")]
-const PORTALS=[Color("4b7975"),Color("4b718d"),Color("66847a")]
+const RAILS=[Color("83aacf"),Color("628db7"),Color("bc8d5a")]
+const SHOES=[Color("536c89"),Color("475e79"),Color("705d4d")]
+const PORTALS=[Color("5f84a7"),Color("43688d"),Color("6785a3")]
 const WALL_SOURCES=["Tile_Wall","Tile_Wall_Doorway_1","Pillar"]
 var deck=0
 var guard: Color
@@ -61,7 +61,7 @@ func install(house: Node3D,floor_node: Node3D,level: int,windows: Array,casings:
 	skin.set_shader_parameter("grain",preload("res://assets/fieldwork/old_zinc.png"))
 	skin.set_shader_parameter("levels",preload("res://assets/fieldwork/clinic_levels.svg"))
 	if deck==0: skin.set_shader_parameter("river",preload("res://assets/clinic_2013/river.png"))
-	if deck==2: skin.set_shader_parameter("ash",preload("res://assets/fieldwork/ash.png"))
+	if deck!=1: skin.set_shader_parameter("ash",preload("res://assets/fieldwork/ash.png"))
 	var run=Street.mount(self,floor_node,"WardWalls")
 	run.material_override=skin
 	run.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
@@ -90,7 +90,7 @@ func paint_returns(house: Node3D,floor_node: Node3D):
 	enamel.metallic=.13
 	var head=StandardMaterial3D.new()
 	head.resource_name="B01 header"
-	head.albedo_color=[Color("c5d4c6"),Color("cfdbda"),Color("dfd7c2")][deck]
+	head.albedo_color=[Color("eae4d4"),Color("dde6ef"),Color("dfd7c2")][deck]
 	head.roughness=.82
 	var jambs=house.get_node("HospitalArchitecture") if deck==0 else floor_node
 	for frame in jambs.get_children():

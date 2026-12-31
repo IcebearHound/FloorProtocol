@@ -29,6 +29,7 @@ void fragment() {
 	float span=max(px.x,px.y);
 	float detail=(1.-smoothstep(.016,.062,span))*(1.-smoothstep(8.,22.,length(VERTEX)));
 	float h=at.y;
+	bool waiting=floor_number==0 && (at.z>9.84 || (abs(at.x)>11.84 && at.z>1.97));
 	float fleck=0.;
 	float tint=0.;
 	if(detail>0.) {
@@ -52,9 +53,12 @@ void fragment() {
 		tint=wash.g-.61;
 		// Chalky upper paint changes to a washable material at the chair
 		// rail. The standing joints move to the back of the dado trim.
-		vec3 upper=hall ? vec3(.728,.714,.602) : (labs ? vec3(.679,.732,.708) : vec3(.747,.707,.581));
-		vec3 lower=hall ? vec3(.242,.493,.437) : (labs ? vec3(.272,.436,.545) : vec3(.396,.507,.397));
-		vec3 border=hall ? vec3(.061,.222,.209) : (labs ? vec3(.082,.208,.334) : vec3(.158,.282,.209));
+		vec3 upper=hall ? vec3(.846,.795,.694) : (labs ? vec3(.766,.806,.828) : vec3(.817,.767,.669));
+		vec3 lower=hall ? vec3(.529,.689,.837) : (labs ? vec3(.373,.574,.781) : vec3(.644,.712,.779));
+		vec3 border=hall ? vec3(.076,.201,.398) : (labs ? vec3(.063,.166,.316) : vec3(.165,.286,.456));
+		// Cream glazed field behind the blue waiting benches and across
+		// the street windows. Turn to porcelain blue at the aisle returns.
+		if(waiting) lower=vec3(.834,.789,.678);
 		float height=hall ? 1.2 : (labs ? 1.17 : 1.134);
 		float dado=1.-smoothstep(height-px.y,height+px.y,h);
 		colour=mix(upper,lower,dado);
@@ -67,12 +71,22 @@ void fragment() {
 			float joint=seam(edge.x,hall ? .00142 : .00104,px.x);
 			if(hall) joint=max(joint,seam(edge.y,.00142,px.y));
 			joint*=detail*dado;
-			colour=mix(colour,hall ? vec3(.513,.583,.491) : lower*.652,joint*.84);
+			if(hall && dado>0.) {
+				// Small kiln variation follows the actual tile, not the
+				// wash above. A rolled lip catches light beside the grout.
+				vec2 cell=floor(p/pitch);
+				float batch=fract(dot(cell,vec2(.618,.3819))+.173*cell.x*cell.y);
+				float lip=seam(abs(min(edge.x,edge.y)-.0043),.0026,span)*detail;
+				colour*=1.+(.057*batch-.028)*detail*dado;
+				rough-=.058*lip;
+				relief+=.00051*lip;
+			}
+			colour=mix(colour,hall ? vec3(.437,.454,.477) : lower*.652,joint*.84);
 			relief-=joint*.00167;
 			rough+=joint*.249;
 		}
 		colour=mix(colour,border,seam(abs(h-height+.020),.015,px.y));
-		colour=mix(colour,upper,seam(abs(h-height+.047),.004,px.y));
+		colour=mix(colour,border,seam(abs(h-height+.049),.003,px.y)*.74);
 		float toe=1.-smoothstep(.137,.389,h+.156*tint);
 		float ceiling=smoothstep(2.17,2.434,h);
 		float rail=1.-smoothstep(.073,.156,abs(h-.981));
@@ -130,13 +144,17 @@ void fragment() {
 		rough=.348;
 		metal=.093;
 	} else {
-		// Soft elastomer, anodised edging and the upper ward's ash cap.
+		// Soft elastomer on the service side. The waiting bench rail
+		// has a varnished ash cap, as does the quieter inpatient gallery.
 		if(h>.91 && h<1.08) {
-			if(floor_number==2 && h>.969 && detail>0.) {
-				vec2 f=vec2(.46,2.22);
-				float wood=textureGrad(ash,p*f,dx*f,dy*f).g-.39;
-				colour*=1.+.82*wood*detail;
-				relief+=.00088*wood*detail;
+			if((floor_number==2 || waiting) && h>.969) {
+				if(waiting) colour=vec3(.608,.352,.157);
+				if(detail>0.) {
+					vec2 f=vec2(.46,2.22);
+					float wood=textureGrad(ash,p*f,dx*f,dy*f).g-.39;
+					colour*=1.+.82*wood*detail;
+					relief+=.00088*wood*detail;
+				}
 				rough=.417;
 			} else {
 				rough=.592;
@@ -148,7 +166,14 @@ void fragment() {
 			colour=mix(colour,vec3(.588,.53,.392),.127*grip);
 			metal=0.;
 		}
-		if(h<.16) occlusion-=.235*(1.-smoothstep(.006,.117,h));
+		if(h<.16) {
+			occlusion-=.235*(1.-smoothstep(.006,.117,h));
+			// The shoe's folded top is brushed aluminium, not painted PVC.
+			if(h>.144) {
+				metal=.486;
+				rough=.34;
+			}
+		}
 		if(face.z>.98 && abs(at.z-2.03)<.002 && h>1.21 && h<2.31) {
 			metal=.61;
 			rough=.319;

@@ -202,16 +202,16 @@ def registration():
     # The beam and numbered enamel share a single height. Only the slim
     # divider descends between the two clerks, all the way to the sill.
     box(ALLOY,ZINC,(-6.94,1.594,5.857),(.037,1.006,.115))
-    box(GLAZE,JADE,(-6.94,1.594,5.918),(.016,.996,.009))
-    box(GLAZE,JADE,(-6.94,2.255,5.903),(2.531,.317,.098))
+    box(GLAZE,'6386a8',(-6.94,1.594,5.918),(.016,.996,.009))
+    box(GLAZE,'e9e6d6',(-6.94,2.255,5.903),(2.531,.317,.098))
     box(ALLOY,STEEL,(-6.94,2.096,5.848),(2.53,.024,.349))
     box(GLAZE,IVORY,(-6.94,2.065,5.717),(1.987,.038,.085))
     # Keep the 1.048 m top and civic parcel position. Space under the
     # working edge is now open for the two seated avatars' knees.
-    slab((-7,1.018,5.563),(2.46,.06,.49),'a3bcb0')
+    slab((-7,1.018,5.563),(2.46,.06,.49),'e3dbcc')
     box(ALLOY,ZINC,(-7,.968,5.339),(2.42,.044,.039))
     for x in (-8.112,-6.94,-5.826):
-        box(PAINT,'728e84',(x,.494,5.539),(.092,.988,.404))
+        box(PAINT,'86a0ba',(x,.494,5.539),(.092,.988,.404))
     for i,x in enumerate((-7.44,-6.44)):
         plate(i,x,2.25,5.991,.966)
         paving(PAINT,WHITE,(x,.005,7.396),(.393,.393),desk_uv(i))
@@ -245,11 +245,11 @@ def registration():
         grid(PAINT,WHITE,(2,8),lambda u,v:((u-.5)*.104,.11+.063*sin(pi*v),.12*v),reverse=True)
     # Files, stamp, clipboard and medicines occupy this rear counter.
     with at((-7,0,3.76),(0,pi,0),.815): stool()
-    box(PAINT,JADE,(-7,.504,2.544),(2.349,.992,.969))
-    slab((-7,1.018,2.545),(2.42,.06,1.03),'a3bcb0')
+    box(PAINT,'6988a3',(-7,.504,2.544),(2.349,.992,.969))
+    slab((-7,1.018,2.545),(2.42,.06,1.03),'dfd6c1')
     for j in range(5):
         x=-7.93+j*.466
-        box(PAINT,'7c9c90',(x,.549,3.04),(.456,.871,.029))
+        box(PAINT,'b3cee8',(x,.549,3.04),(.456,.871,.029))
         box(ALLOY,ZINC,(x,.826,3.074),(.157,.019,.046))
     # A shaded ventilation return on the back office wall, above staff.
     for x in (-7.303,-6.106):
@@ -277,7 +277,7 @@ def dispensary():
 
 def shutter(position, yaw, width, height=.658):
     with at(position,(0,yaw,0),(1,height/.658,1)):
-        box(PAINT,'728b81',O,(width,.658,.016))
+        box(PAINT,'97a7b9',O,(width,.658,.016))
         for i in range(11):
             box(ALLOY,ZINC,(0,.284-.057*i,.011),(width,.017,.015))
         box(ALLOY,STEEL,(0,-.323,.017),(width+.014,.023,.033))
@@ -366,12 +366,12 @@ def rounds():
     with at((0,0,3.337),(0,pi,0)):
         for s in BOTH:
             x=s*1.316
-            slab((x,2.393,-.462),(.406,.203,1.76),JADE)
+            slab((x,2.393,-.462),(.406,.203,1.76),BLUE)
             for j in range(7):
                 box(PAINT,OAK,(x,2.269,.294-.247*j),(.399,.042,.11))
             for side in BOTH:
                 box(ALLOY,STEEL,(x+side*.195,2.244,-.459),(.016,.013,1.74))
-            box(GLAZE,JADE,(x,2.24,.433),(.401,.326,.052))
+            box(GLAZE,BLUE,(x,2.24,.433),(.401,.326,.052))
             for j in range(5):
                 box(PAINT,OAK,(x-.143+.071*j,2.24,.461),(.033,.312,.021))
         # The nurse reads the report from inside. Distinct from the
