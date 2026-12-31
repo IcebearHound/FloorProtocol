@@ -33,13 +33,23 @@ func check_survey() -> bool:
 	if not check(is_instance_valid(chart),"real district map is present"): return false
 	chart.update_route()
 	await step(8)
+	var done=c.public.five_day.done
+	var clue="侧院井底"
+	if done.has("rubbing"): clue="回屋"
+	elif done.has("crank"): clue="拓印"
+	elif done.has("mark"): clue="从屋里开"
+	elif done.has("module"): clue="到位"
 	for lower in [false,true]:
 		if chart.below()!=lower: chart.toggle_layer(); await step(5)
 		var marks=chart.Survey.points(c,lower)
-		if not check(marks.size()==2 and chart.route_readback().note.contains("侧院井底"),"map explains the fault above and below ground"): return false
+		if not check(marks.size()==2 and chart.route_readback().note.contains(clue),"map explains the fault above and below ground"): return false
 		var u=c.five_day.underground
 		var here=c.map.to_local(u.gates.metro.global_position if lower else c.ORIGIN+u.well.CENTER)
 		if not check(marks[0].at.distance_to(Vector2(here.x,here.z))<.01,"circle belongs to the physical gate or shaft, not the toolbox"): return false
+		if not done.has("cage"):
+			var device="five_well_module" if lower else "five_bypass_indicator"
+			var target=c.map.to_local(c.targets[device].global_position)
+			if not check(marks[1].at.distance_to(Vector2(target.x,target.z))<.01,"second ring sits on the socket below or the instrument indoors"): return false
 		for mark in marks:
 			var pt=chart.screen_point(mark.at)
 			if not check(pt.y>chart.HEADER and Rect2(Vector2.ZERO,chart.size).has_point(pt),"marks fit in initial task view"): return false
@@ -87,9 +97,14 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		check(not c.five_day.physical_sources.has("D5-03/rubbing/plate_rubbing"),"no blank handheld proxy over the stamped section")
 		await capture_endpoint("impression")
 	if not await super.physical(task_id,move_to_station): return false
-	if task_id=="crank":
+	var next_parts={"cage":"plate","plate":"module","module":"mark","mark":"crank","crank":"rubbing","rubbing":"screen"}
+	if task_id in next_parts:
 		var marks=preload("res://scripts/campaign/well_survey.gd").points(c,true)
-		check(marks.size()==2 and marks[0].label.contains("已修好"),"the underground fault tracks the actual mechanical latch")
+		var state="已修好" if task_id in ["crank","rubbing"] else "待锁紧" if task_id in ["module","mark"] else "断电不通"
+		if not check(marks.size()==2 and marks[0].label.contains(state),"gate reflects the power and latch separately after "+task_id): return false
+		var part="five_well_"+next_parts[task_id]
+		var part_at=c.map.to_local(c.targets[part].global_position)
+		if not check(part in marks[1].anchors and marks[1].at.distance_to(Vector2(part_at.x,part_at.z))<.01,"action circle follows the real device: "+part): return false
 	if task_id=="plate" and OS.get_environment("FLOOR_PROTOCOL_TRY_SPARE")=="1":
 		if not await try_spare(): return false
 	if task_id in ["mark","module","plate","crank","rubbing"]:

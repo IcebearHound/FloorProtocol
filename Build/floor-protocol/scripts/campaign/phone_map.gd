@@ -79,7 +79,7 @@ func route_readback() -> Dictionary:
 	var title=str(live_route.get("title",""))
 	var distance="%s m"%roundi(live_route.distance) if status=="ready" else ""
 	var notes: PackedStringArray=[]
-	if Survey.active(chapter) and chapter.handbook.map_route_mode=="task": notes.append(Survey.note(chapter.public.five_day))
+	if Survey.active(chapter) and chapter.handbook.map_route_mode=="task": notes.append(Survey.note(chapter))
 	if live_route.get("mobile",false): notes.append("在手机中操作")
 	if live_route.get("staged",false) and status=="ready":
 		# The drawn line may stop at a closed door or lift. Its length
@@ -623,7 +623,7 @@ func _draw():
 	occupied_labels.append(Rect2(8,size.y-45,Print.scale_m(factor())*factor()+23,38))
 	draw_stops()
 	if not external_readback: occupied_labels.append(Rect2(0,size.y-68,size.x,40))
-	Survey.draw(self,font,lower,here)
+	var marked=Survey.draw(self,font,lower,here)
 	var key=str(live_route.get("key",""))
 	var goal=Vector3.INF
 	if live_route.has("goal") and not live_route.get("pin",false) and is_instance_valid(chapter.targets.get(key)):
@@ -632,7 +632,7 @@ func _draw():
 	var point=screen_point(Vector2(goal.x,goal.z)) if goal.is_finite() else Vector2.INF
 	var floor_hint=target_floor(goal,lower) if goal.is_finite() else ""
 	var close_goal=goal.is_finite() and floor_hint.is_empty() and (goal.y<-.5)==(local.y<-.5) and point.distance_to(here)<24
-	var annotated=Survey.active(chapter) and (goal.y<-.5)==lower and key in ["five_bypass_indicator","five_well_call","five_well_door","five_well_control","home_door"]
+	var annotated=(goal.y<-.5)==lower and key in marked
 	if goal.is_finite() and not close_goal and not annotated:
 		# Flattening the floors can put the destination directly under the player.
 		# Keep the real point, but give the floor callout its own space.
