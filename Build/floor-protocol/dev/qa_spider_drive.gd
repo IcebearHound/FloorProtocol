@@ -11,7 +11,7 @@ var bot=Bot.new()
 var screen
 
 class Course extends RefCounted:
-	const ROUTE=[Vector3.ZERO]
+	func in_yard(at: Vector3): return at.distance_to(Vector3.ZERO)<=1.5
 	var lift=true
 	var alarm=false
 	var home=false

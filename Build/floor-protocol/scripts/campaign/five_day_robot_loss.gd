@@ -23,6 +23,36 @@ var wreck_id=0
 var impact: AudioStreamPlayer3D
 var channel_impact: AudioStreamPlayer
 var witness=false
+var transmission: CanvasLayer
+var shared_picture: TextureRect
+
+# The last few seconds are a story shot, not a phone app: cooperation,
+# phone power and which page a teammate had open do not own playback.
+func share(age: float):
+	c.spiderbot.ensure_optics()
+	if not is_instance_valid(transmission):
+		transmission=CanvasLayer.new()
+		transmission.name="LastTransmission"; transmission.layer=110
+		w.root.add_child(transmission)
+		var matte=ColorRect.new(); matte.color=Color.BLACK
+		transmission.add_child(matte); matte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var picture=TextureRect.new(); picture.name="Sensor"
+		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		matte.add_child(picture); picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		picture.material=ShaderMaterial.new()
+		picture.material.shader=preload("res://shaders/spider_break.gdshader")
+		shared_picture=picture
+	shared_picture.texture=c.spiderbot.viewport.get_texture()
+	shared_picture.material.set_shader_parameter("quiet",reduced)
+	shared_picture.material.set_shader_parameter("clock",age)
+
+func unshare():
+	if is_instance_valid(transmission):
+		transmission.hide()
+		transmission.queue_free()
+	transmission=null
+	shared_picture=null
 
 func setup(world):
 	w=world; c=w.c
@@ -31,6 +61,7 @@ func setup(world):
 	impact=AudioStreamPlayer3D.new(); w.root.add_child(impact); impact.stream=load("res://assets/audio/robot_break.wav"); impact.bus="SFX"; impact.volume_db=-18; impact.max_distance=45; impact.unit_size=7
 	channel_impact=AudioStreamPlayer.new(); w.root.add_child(channel_impact); channel_impact.stream=impact.stream; channel_impact.bus="SFX"; channel_impact.volume_db=-18
 func restore():
+	unshare()
 	Watch.release(inspector); inspector=null
 	feed=null; loss_label=null; effect=null; heard=-1; wreck_id=0; impact=null; channel_impact=null; witness=false
 func owns(key: String) -> bool: return key.begins_with("lure_flank_")
@@ -91,6 +122,10 @@ func destroy():
 	var actions=[]
 	for id in c.spiderbot.sessions: actions.append({"operator":int(id),"action":str(c.spiderbot.sessions[id].action)})
 	robot["last_record"]={"position":[at.x,at.y,at.z],"yaw":c.spiderbot.actor.rotation.y,"battery":float(robot.battery),"at":now,"actions":actions,"route":s.get("bot_trail",[]).duplicate(true),"device":"community-unit"}
+	# Publish the same side of impact even if a peer is still interpolating
+	# the pursuer, or joins after the attack started.
+	var toward=w.actors.lure_flank_0.position-at
+	robot.last_record["impact_yaw"]=atan2(-toward.x,-toward.z) if Vector2(toward.x,toward.z).length()>.38 else robot.yaw
 	robot["destroyed"]=true; robot["destroyed_at"]=now; robot["signal_lost_at"]=now+CUT_TIME; robot.position=[at.x,at.y,at.z]; robot.yaw=c.spiderbot.actor.rotation.y; robot.speed=0
 	c.spiderbot.actor.velocity=Vector3.ZERO; c.spiderbot.actor.cancel_jump(); c.spiderbot.release(0)
 	c.model.data.five_day.world.preparation.bot_alarm=false; s.source="wreck"
@@ -152,6 +187,7 @@ func wreck_tick(_delta: float,s: Dictionary):
 		if is_instance_valid(attacker):
 			var vector=attacker.global_position-bot.global_position
 			if Vector2(vector.x,vector.z).length()>.38: impact_bearing=atan2(-vector.x,-vector.z)
+		impact_bearing=float(s.get("last_record",{}).get("impact_yaw",impact_bearing))
 		var bounds=preload("res://scripts/asset_library.gd").new().bounds(bot.visual); bot.visual.position.y+=.015-bounds.position.y
 		for key in ["spiderbot_wreck_shell","spiderbot_motor_audio"]:
 			var damage=w.Assets.instantiate(key)
@@ -161,6 +197,9 @@ func wreck_tick(_delta: float,s: Dictionary):
 	# peers see the same moment even when they never opened this feed.
 	if is_instance_valid(inspector) or not lost:
 		inspector=Watch.follow(inspector,w.actors.get("lure_flank_0"),c.public.five_day,bot,impact_bearing,CUT_TIME if lost else age,CUT_TIME)
+	var broadcasting=not lost and c.public.five_day.event=="D4-04"
+	if broadcasting: share(age)
+	else: unshare()
 	var viewing=c.spiderbot.viewing()
 	var console=c.spiderbot.console
 	if viewing and is_instance_valid(console) and console.is_visible_in_tree() and not console.dead:
@@ -170,8 +209,8 @@ func wreck_tick(_delta: float,s: Dictionary):
 	if not viewing or not is_instance_valid(console) or not console.is_visible_in_tree():
 		witness=false; viewing=false
 	if is_instance_valid(c.spiderbot.viewport):
-		c.spiderbot.viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if viewing and not lost else SubViewport.UPDATE_DISABLED
-		if viewing and not lost:
+		c.spiderbot.viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if broadcasting else SubViewport.UPDATE_DISABLED
+		if broadcasting:
 			fall(c.spiderbot.camera,bot,float(s.yaw),age)
 	if viewing and console.dead:
 		console.status.text="翻覆    /    图传故障"
@@ -191,5 +230,5 @@ func wreck_tick(_delta: float,s: Dictionary):
 	if heard!=float(s.get("destroyed_at",0)):
 		heard=float(s.get("destroyed_at",0))
 		if age<CUT_TIME:
-			if viewing: channel_impact.play()
+			if broadcasting or viewing: channel_impact.play()
 			else: impact.global_position=bot.global_position; impact.play()

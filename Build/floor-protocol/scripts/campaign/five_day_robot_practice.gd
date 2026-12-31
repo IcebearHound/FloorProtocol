@@ -21,6 +21,7 @@ var item: Node3D
 const MeshKit=preload("res://scripts/campaign/casting_surface.gd")
 const Walker=preload("res://scripts/campaign/service_walker.gd")
 var sound: AudioStreamPlayer3D
+var monitor: AudioStreamPlayer
 
 func can_unpack() -> bool:
 	var device=c.public.get("spiderbot",{})
@@ -204,8 +205,9 @@ func setup(world):
 	item=Node3D.new(); item.name="ReserveCell"; w.root.add_child(item); item.position=FETCH
 	build_cell()
 	sound=AudioStreamPlayer3D.new(); w.root.add_child(sound); sound.max_distance=ALARM_RADIUS; sound.unit_size=5; sound.volume_db=-15
-	# Existing project alert chime repeats while the alarm is powered.
-	sound.stream=load("res://assets/audio/bell.wav"); sound.bus="SFX"
+	sound.stream=preload("res://assets/rides/patrol/wail.wav"); sound.bus="SFX"; sound.pitch_scale=1.24
+	monitor=AudioStreamPlayer.new(); w.root.add_child(monitor)
+	monitor.stream=sound.stream; monitor.bus=sound.bus; monitor.pitch_scale=sound.pitch_scale; monitor.volume_db=-13
 
 # The yellow service pack is the same object on the garage floor and
 # on the carrier. Orange corners and pole marks read in the low optics.
@@ -293,7 +295,7 @@ func restore():
 	# During transport the chassis owns the same scene instance, outside
 	# the short-lived story root. Retire it before resetting the episode.
 	if is_instance_valid(item) and item.get_parent()==c.spiderbot.actor: item.queue_free()
-	moved=[]; item=null; sound=null
+	moved=[]; item=null; sound=null; monitor=null
 
 func robot_action(id: int,action: String) -> bool:
 	if w.enabled() and c.model.data.five_day.event=="D4-04": return w.lure.robot_action(id,action)
@@ -328,24 +330,37 @@ func tick(delta: float):
 		c.spiderbot.mix_inputs(); w.commit()
 	if f.done.has("power") and not s.get("cargo",false):
 		var index=int(s.get("route_index",0))
-		if index<ROUTE.size() and bot.position.distance_to(ROUTE[index])<.9:
-			s["route_index"]=index+1; w.commit()
+		var reached=yard_progress(bot.position)
+		if reached>index:
+			s["route_index"]=reached; w.commit()
 	if s.get("lure_tested",false) and not f.done.has("lure"):
 		var index=int(s.get("escape_index",0))
-		if index<w.lure.AWAY.size() and bot.position.distance_to(w.lure.AWAY[index])<.9:
+		var reached=lane_progress(bot.position,index)
+		if reached>index:
 			# A rider can take back the wheel and record another bend.
 			if s.erase("turn_back"):
 				s["return_index"]=0
 				disengage()
-			s["escape_index"]=index+1
-			if index+1==w.lure.AWAY.size(): s["escape_practiced"]=true
+			s["escape_index"]=reached
+			if reached==w.lure.AWAY.size(): s["escape_practiced"]=true
 			w.commit()
+		# Driving back through the shutter by hand also ends recording.
+		if not going_home(s) and inside_shutter(bot.position):
+			s["turn_back"]=int(s.get("escape_index",0))
+			s["return_index"]=0
 	if going_home(s):
 		var route=return_route(s); var index=int(s.get("return_index",0))
-		if index<route.size() and bot.position.distance_to(route[index])<.9: s["return_index"]=index+1
+		# Rejoin the return corridor at any bend, but a dock relocation
+		# without an inbound leg must not grant the rehearsal.
+		if inside_shutter(bot.position):
+			index=maxi(index,route.size()-1)
+		elif index<route.size()-1 and bot.position.distance_to(DOCK)>.85:
+			index=passed_bends(bot.position,route,index)
+		if index==route.size()-1 and bot.position.distance_to(DOCK)<.7: index+=1
+		s["return_index"]=index
 	if s.get("bot_alarm",false):
 		robot.battery=maxf(0,robot.battery-delta*ALARM_DRAIN)
-		if in_alarm_test_area(s,bot):
+		if in_yard(bot.position):
 			s["bot_alarm_seconds"]=float(s.get("bot_alarm_seconds",0))+delta
 			if s.bot_alarm_seconds>=3 and not s.lure_tested:
 				s.lure_tested=true; s.bot_alarm=false; w.commit()
@@ -365,7 +380,7 @@ func packed():
 func guard(task: String) -> String:
 	var s=c.model.data.five_day.world.preparation
 	if task=="lure":
-		if not s.get("lure_tested",false): return "遥控机器狗靠近卷帘，按 E 升起。到侧院标记点按 R 试响。"
+		if not s.get("lure_tested",false): return "遥控机器狗靠近卷帘，按 E 升起。开到侧院后按 R 试响。"
 		if not going_home(s): return "按 E 直接回充，或往北巷开。走过的路，夜里可以循迹。"
 		if int(s.get("return_index",0))<return_route(s).size(): return "带机器狗沿原路回到车库。"
 		if c.model.data.spiderbot.packed or c.spiderbot.actor.position.distance_to(DOCK)>.85: return "把机器狗驶回充电座。"
@@ -374,10 +389,46 @@ func guard(task: String) -> String:
 # The clock and the contextual test switch require the same position.
 # An active alarm can always be silenced even after driving out.
 func alarm_available(s: Dictionary,bot: Node3D) -> bool:
-	return s.get("bot_alarm",false) or (not s.get("cargo",false) and not s.get("lure_tested",false) and in_alarm_test_area(s,bot))
+	return s.get("bot_alarm",false) or (not s.get("cargo",false) and not s.get("lure_tested",false) and in_yard(bot.position))
 
-func in_alarm_test_area(s: Dictionary,bot: Node3D) -> bool:
-	return int(s.get("route_index",0))==ROUTE.size() and bot.position.distance_to(ROUTE[2])<1
+# Map-space corridors, not a sequence of invisible trigger spheres.
+# Crossing the apron off-centre or cutting a corner advances the guide.
+func in_yard(at: Vector3) -> bool:
+	var offset=at-ROUTE[-1]
+	return absf(offset.y)<.8 and absf(offset.x)<=2.5 and offset.z> -1.7 and offset.z<=2.5
+
+func inside_shutter(at: Vector3) -> bool:
+	var offset=at-ROUTE[0]
+	return absf(offset.y)<.8 and absf(offset.x)<2.0 and offset.z> -1. and offset.z<1.55
+
+func yard_progress(at: Vector3) -> int:
+	if in_yard(at): return ROUTE.size()
+	var offset=at-ROUTE[1]
+	if absf(offset.y)>.8: return 0
+	if offset.z> -1.7: return 2
+	if absf(offset.x)<2.0 and at.z>=ROUTE[0].z-.85: return 1
+	return 0
+
+static func passed_bends(at: Vector3,points: Array,index: int) -> int:
+	for i in range(points.size()-2,index-1,-1):
+		var corner: Vector3=points[i]
+		if absf(at.y-corner.y)>.8: continue
+		var next: Vector3=points[i+1]
+		var here=Vector2(at.x,at.z)
+		var start=Vector2(corner.x,corner.z)
+		var end=Vector2(next.x,next.z)
+		var on_leg=Geometry2D.get_closest_point_to_segment(here,start,end)
+		if here.distance_to(start)<=1.6 or (on_leg.distance_squared_to(start)>.01 and here.distance_to(on_leg)<=2.2):
+			return i+1
+	return index
+
+func at_lane_end(at: Vector3) -> bool:
+	var offset=at-w.lure.AWAY[-1]
+	return absf(offset.y)<.8 and absf(offset.x)<=2.5 and absf(offset.z)<=2.5
+
+func lane_progress(at: Vector3,index: int) -> int:
+	if at_lane_end(at): return w.lure.AWAY.size()
+	return passed_bends(at,w.lure.AWAY,index)
 
 # Keep the camera, dial and route strip on the same authoritative leg.
 # No additional checkpoint, inventory grant or state lives in the display.
@@ -402,18 +453,17 @@ func navigation() -> Dictionary:
 	var state=f.world.get("lure",{}) if night else s
 	if (night and f.done.has("outside")) or (not night and s.get("lure_tested",false)):
 		var i=int(state.get("away_index" if night else "escape_index",0))
-		if night and i>=w.lure.AWAY.size(): return {"mode":"stay","title":"留在巷尾","alarm":sounding}
+		if night and i>=w.lure.AWAY.size() and at_lane_end(bot.position): return {"mode":"stay","title":"留在巷尾","alarm":sounding}
 		guide.recorded=recorded(s)
 		var title="沿路线行驶" if auto else "北巷" if night else "录制夜间路线"
 		return waypoint(guide,title,w.lure.AWAY,i)
-	var index=int(state.get("route_index",0))
+	var index=yard_progress(bot.position)
 	if not night and index<2:
 		var key=w.reinforcement.DOORS.shutter
 		if not c.public.flags.get(key+"_open",false): return {"mode":"shutter","title":"靠近卷帘，按 E 升起","alarm":sounding}
 		if w.reinforcement.opening("shutter")<.98: return {"mode":"wait","title":"卷帘上升中","alarm":sounding}
 	if night and f.done.has("handoff"): return {"mode":"stay","title":"观察侧院监控","alarm":sounding}
-	var near=bot.position.distance_to(ROUTE[-1])<=1.5 if night else in_alarm_test_area(s,bot)
-	if index>=ROUTE.size() and near:
+	if index>=ROUTE.size():
 		if night and f.done.has("bot") and sounding:
 			return {"mode":"stay","title":"关闭楼下警报","alarm":true}
 		var seconds=float(state.get("bot_sound_seconds" if night else "bot_alarm_seconds",0))
@@ -428,6 +478,7 @@ func waypoint(guide: Dictionary,title: String,points: Array,progress: int) -> Di
 	return guide
 
 func visuals():
+	if is_instance_valid(monitor) and is_instance_valid(sound): update_alarm()
 	if not is_instance_valid(item): return
 	var f=c.public.five_day; var s=f.world.get("preparation",{}); var active=f.event=="D4-02" and s.get("stock_received",false)
 	item.visible=active and not s.get("fetch_returned",false)
@@ -440,7 +491,21 @@ func visuals():
 		item.position=Walker.CELL_SEAT if latched else FETCH
 	if is_instance_valid(c.spiderbot.actor):
 		c.spiderbot.actor.gait.sounding(s.get("bot_alarm",false),float(c.public.total_time))
-	if s.get("bot_alarm",false) and is_instance_valid(c.spiderbot.actor):
+
+func update_alarm():
+	var s=c.public.five_day.world.get("preparation",{})
+	var device=c.public.spiderbot
+	var ringing=s.get("bot_alarm",false) and is_instance_valid(c.spiderbot.actor) and not device.packed and not device.get("destroyed",false) and device.battery>0
+	var remote=ringing and c.spiderbot.viewing() and is_instance_valid(c.spiderbot.console) and c.spiderbot.console.live
+	# The human listener stays upstairs. Route a single copy to the live
+	# receiver instead of attenuating it over the distance to the alley.
+	if remote:
+		if not monitor.playing: monitor.play(sound.get_playback_position() if sound.playing else 0.)
+		if sound.playing: sound.stop()
+	elif ringing:
 		sound.global_position=c.spiderbot.actor.global_position
-		if sound.stream and not sound.playing: sound.play()
-	elif sound.playing: sound.stop()
+		if not sound.playing: sound.play(monitor.get_playback_position() if monitor.playing else 0.)
+		if monitor.playing: monitor.stop()
+	else:
+		if monitor.playing: monitor.stop()
+		if sound.playing: sound.stop()

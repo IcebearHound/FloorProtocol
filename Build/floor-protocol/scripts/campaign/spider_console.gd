@@ -389,7 +389,9 @@ func locator(area: Vector2,range_m: float,bearing: float,tint: Color):
 		for i in 2:
 			var mid=screen-Vector2(0,13+12*i)
 			for side in [-1,1]: line(mid,mid+Vector2(16*side,-9),tint,4.)
-		horizon.draw_arc(screen,r,0,TAU,64,Color(tint,.84),2.5,true)
+		# Chevrons along the route are bearings, not pads to stand on.
+		if nav.index==nav.points.size()-1:
+			horizon.draw_arc(screen,r,0,TAU,64,Color(tint,.84),2.5,true)
 	else:
 		for i in [-1,1]:
 			for j in [-1,1]:

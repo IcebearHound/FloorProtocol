@@ -45,6 +45,9 @@ func destination() -> String:
 	if running_home(): return "home_door"
 	if c.five_day.enabled() and c.five_day.seventh.in_scene(): return ""
 	if c.five_day.Hunt.replaces_objective(c.public,c.game.multiplayer.get_unique_id()): return ""
+	if c.five_day.enabled() and c.State.FiveDay.Work.sealing(c.public.five_day):
+		var frame=c.State.FiveDay.Work.next_door(c.public.five_day)
+		return "five_frame_"+frame if not frame.is_empty() else ""
 	var key=unscoped_destination()
 	if key=="five_side_window" and c.public.get("five_day",{}).get("event","")=="D1-03":
 		var boards=c.five_day.window.emergency
@@ -162,6 +165,8 @@ func map_pin_position(pin) -> Vector3:
 	return c.map.to_global(point) if point.is_finite() else Vector3.INF
 
 func marker_title(key: String) -> String:
+	if key.begins_with("five_frame_") and c.State.FiveDay.Work.sealing(c.public.get("five_day",{})):
+		return c.State.FiveDay.Work.DOOR_NAMES[key.trim_prefix("five_frame_")]
 	if key=="home_door" and running_home(): return "家门" if c.public.five_day.world.alley.get("arrived",false) else "跑回家"
 	if key in c.State.Civic.Archive.PLACES and c.five_day.enabled():
 		if key==c.State.Civic.Archive.KEEP: return "A04 · 旧屋看护人"
@@ -203,7 +208,8 @@ func navigation_destination() -> Dictionary:
 		var inside=c.public.flags.get("home_door_open",false) or c.public.five_day.world.alley.get("arrived",false)
 		var home=c.Layout.home_point(c,"EntryInside" if inside else "Visitor")
 		return {"key":"home_door","pin":false,"goal":home,"title":marker_title("home_door")}
-	if map_route_mode=="pin":
+	# Keep the player's pin, but don't let it mask the timed escape route.
+	if map_route_mode=="pin" and not c.State.FiveDay.Work.sealing(c.public.get("five_day",{})):
 		var own=c.game.multiplayer.get_unique_id()
 		var pin=c.map_pins.get(str(own),c.map_pins.get(own,{}))
 		if pin is Dictionary and pin.is_empty(): return {"title":"点击地图设置标点"}

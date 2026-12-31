@@ -38,6 +38,7 @@ var stage=""
 var target=""
 var minutes=0
 var remaining=-1
+var duration=45.
 var meters=-1
 var pin=false
 var heading=0.
@@ -96,7 +97,13 @@ func context(chapter,residential: bool,retreat: bool,work: Dictionary,detour=fal
 		# adjacent minutes roll, even through 11:11.
 		clock_line.custom_minimum_size.x=100. if residential else 0.
 		clear_leg()
-	remaining=ceili(data.five_day.gate_remaining) if retreat else -1
+	if retreat and stage=="D4-04":
+		var seal=data.five_day.world.get("lure",{})
+		duration=float(seal.get("close_limit",30.))
+		remaining=ceili(seal.get("close_remaining",duration))
+	else:
+		duration=45.
+		remaining=ceili(data.five_day.gate_remaining) if retreat else -1
 	sealed=stage=="D5-05" and chapter.State.FiveDay.platform_sealed(data.five_day)
 	minutes=chapter.home_lighting.dial.minute_now() if residential and chapter.home_lighting.dial.moving else CLOCK.minutes(data)
 	var intro_step=chapter.five_day.phone_intro.current(data) if residential and not detour else ""
@@ -277,7 +284,7 @@ func _draw():
 		draw_arc(MID,32,-PI*.5,-PI*.5+TAU*progress*.01,84,COOL,4.,true)
 		preload("res://scripts/campaign/shelter_pass.gd").stamp(self,MID,service,COOL)
 	elif remaining>=0:
-		draw_arc(MID,35,-PI*.5,-PI*.5+TAU*clampf(remaining/45.,0.,1.),72,RED,3.,true)
+		draw_arc(MID,35,-PI*.5,-PI*.5+TAU*clampf(remaining/duration,0.,1.),72,RED,3.,true)
 	if mode=="phone":
 		var body=StyleBoxFlat.new()
 		body.bg_color=Color("141e24")

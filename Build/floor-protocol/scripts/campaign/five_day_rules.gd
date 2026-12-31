@@ -360,7 +360,7 @@ const ACTION_WORDS={
 	"D4-04/outside":"盯着车库出口，等最后一个出来",
 	"D4-04/distance":"让机器狗保持鸣笛，沿路标开进北巷",
 	"D4-04/signal":"继续看机器狗传回的画面",
-	"D4-04/close":"趁它们还没回来，关紧四道门",
+	"D4-04/close":"关严前门、花园后门、车库卷帘和内门",
 	"D4-04/repair_shutter":"扣紧卷帘轨道 · 维修材料 ×1",
 	"D4-04/repair_inner":"修好车库内门锁座 · 维修材料 ×1",
 	"D4-04/sweep_lower":"看看楼梯上的脚印",
@@ -531,6 +531,8 @@ static func task_receipt(event: String,task: Dictionary,story: Dictionary={}) ->
 	return RESULTS.get(event+"/"+str(task.id),task.title)
 
 static func action_words(data: Dictionary,task: Dictionary) -> String:
+	if data.five_day.event=="D4-04" and task.id=="close":
+		return Work.seal_action(data.five_day)
 	if data.five_day.event=="D2-03":
 		if task.id=="isolate" and Forecourt.attendant(data.five_day): return "回窗口等值班员关闸"
 		if task.id=="rollcall": return Forecourt.inquiry(data.five_day,Forecourt.first_contact(data.five_day))
@@ -1393,6 +1395,7 @@ static func valid(value: Variant) -> bool:
 	if not load("res://scripts/campaign/five_day_visitors.gd").valid(value.get("world",{})): return false
 	if value.get("world",{}).has("community_call") and not load("res://scripts/campaign/five_day_community_call.gd").valid(value.world.community_call): return false
 	if value.get("world",{}).has("reserve") and not load("res://scripts/campaign/five_day_reserve.gd").valid(value.world.reserve): return false
+	if not Work.valid_seal(value.get("world",{}).get("lure",{})): return false
 	var prep=value.get("world",{}).get("preparation",{})
 	if not prep is Dictionary: return false
 	if not preload("res://scripts/campaign/house_priority.gd").valid(prep): return false

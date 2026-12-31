@@ -211,8 +211,8 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("signal") and d.has("close"):
 				var repairs=Rules.Work.work_progress({"five_day":f}).get("bars",[[0,2]])[0]
 				return ["修门并搜屋","还要 %d 组维修材料。\n一楼卫生间，洗衣机旁。"%(repairs[1]-repairs[0])]
-			if d.has("signal"): return ["关好四道门","机器狗失联了。\n它们随时可能折返。"]
-			if focus=="close": return ["关好四道门","它们出了车库，随时会折返。"]
+			if d.has("signal") or focus=="close":
+				return ["关紧四道门",Rules.Work.door_status(f)]
 			if d.has("distance"): return ["盯住北巷","它们跟到了北巷，\n得看清它们会不会折返。"]
 			if d.has("outside"): return ["把它们引到北巷","让机器狗一路响着，\n沿路标开到巷子尽头。"]
 			if d.has("bot"): return ["把它们引出屋","让机器狗继续鸣笛，\n在侧院监控里盯住车库出口。"]

@@ -36,6 +36,7 @@ var sweeping=true
 var stage=Node3D.new()
 
 class Street extends RefCounted:
+	var root
 	const Assets=preload("res://scripts/campaign/five_day_assets.gd")
 	var actors={}
 
@@ -46,6 +47,7 @@ class Receiver extends RefCounted:
 	var console
 	var online=true
 	func viewing(): return online
+	func ensure_optics(): pass
 
 class Broken extends Control:
 	var dead=true
@@ -79,7 +81,7 @@ func setup():
 	view.add_child(camera); camera.fov=85.; camera.near=.025; camera.far=140.; camera.cull_mask=5
 	receiver.actor=bot; receiver.camera=camera; receiver.viewport=view
 	receiver.console=Broken.new(); root.add_child(receiver.console)
-	world.actors.lure_flank_0=body
+	world.root=stage; world.actors.lure_flank_0=body
 	loss.w=world; loss.c={"spiderbot":receiver,"public":scene}
 	loss.heard=ZERO # No audio on this stage.
 	rig.skeleton_updated.connect(capture)
@@ -222,7 +224,7 @@ func run():
 	check(reduced.is_equal_approx(camera.global_transform),"static reduced lens")
 	receiver.online=false
 	await beat(1.6)
-	check(view.render_target_update_mode==SubViewport.UPDATE_DISABLED and eyes.distance_to(look)<.002,"same physical pose without phone")
+	check(is_instance_valid(loss.transmission) and loss.shared_picture.texture==view.get_texture() and view.render_target_update_mode==SubViewport.UPDATE_ALWAYS and eyes.distance_to(look)<.002,"same live pose for a teammate without the phone")
 	state.phase="lure_chase"
 	loss.wreck_tick(.016,saved)
 	await process_frame

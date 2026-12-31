@@ -74,12 +74,12 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 	if not repair_reason.is_empty(): return repair_reason
 	if task=="signal" and not loss.ended(): return "机器狗仍在线，继续观察它的画面。"
 	if task=="distance":
-		if int(s.get("away_index",0))<AWAY.size() or not is_instance_valid(c.spiderbot.actor) or c.spiderbot.actor.position.distance_to(AWAY[-1])>1.5: return "遥控机器狗沿北巷开到最后一个路标。"
+		if s.source!="bot" or not prep.get("bot_alarm",false) or c.model.data.spiderbot.packed or c.model.data.spiderbot.battery<=0: return "让机器狗保持鸣笛，等它们跟到北巷。"
+		if not is_instance_valid(c.spiderbot.actor) or not w.preparation.robot.at_lane_end(c.spiderbot.actor.position): return "遥控机器狗开到北巷尽头。"
 		if not outside() or w.intrusion.members().any(func(key): return w.actors[key].position.distance_to(w.preparation.ALARM)<=w.preparation.ALARM_RADIUS): return "保持机器狗发声，等它们全部跟上、远离住宅。"
 	if task=="close":
 		if not outside(): return "还有威胁在住宅内，先通过车库出口全部引出。"
-		for key in w.reinforcement.DOORS:
-			if w.reinforcement.opening(key)>.025: return "请亲手关好四处住宅入口，再核对封闭状态。"
+		if not w.interaction.ready_outcome("D4-04/close"): return "请关严入户前门、花园后门、车库卷帘和车库内门。"
 	if task=="cache": return w.preparation.reserve.guard()
 	if task=="fixed":
 		if not bedroom(int(who.id)): return "请留在自己分配的卧室内，从手机远程启动警报。"
@@ -93,10 +93,10 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 		if not downstairs() or not s.heard_lower: return "留在卧室，听清楼下警报旁的脚步与拍击。"
 	if task in ["bot","handoff"]:
 		if task=="handoff" and (not c.spiderbot.usable(int(who.id)) or not prep.get("alarm_on",false) or float(prep.get("alarm_energy",0))<=0 or not f.items.get("fixed_alarm",false)): return "先让楼下的警报响着，等机器狗在侧院响起来再关。"
-		if not is_instance_valid(c.spiderbot.actor) or c.model.data.spiderbot.packed or c.model.data.spiderbot.battery<=0 or int(s.route_index)<w.preparation.robot.ROUTE.size() or not prep.get("bot_alarm",false): return "沿路标把机器狗开到侧院，按 R 开启警报。"
-		if c.spiderbot.actor.position.distance_to(w.preparation.robot.ROUTE[-1])>1.5: return "把机器狗开回侧院标记处，保持警报开启。"
+		if not is_instance_valid(c.spiderbot.actor) or c.model.data.spiderbot.packed or c.model.data.spiderbot.battery<=0 or not prep.get("bot_alarm",false): return "沿路标把机器狗开到侧院，按 R 开启警报。"
+		if not w.preparation.robot.in_yard(c.spiderbot.actor.position): return "把机器狗开回侧院，保持警报开启。"
 		if not downstairs(): return "还有人没到楼下警报器旁，先别关警报。"
-		if task=="bot" and float(s.get("bot_sound_seconds",0))<1.5: return "让机器狗停在侧院标记处，警报要响满 1.5 秒。"
+		if task=="bot" and float(s.get("bot_sound_seconds",0))<1.5: return "让机器狗停在侧院，警报要响满 1.5 秒。"
 	if task=="outside":
 		if not outside(): return "还有入侵者尚未穿过车库出口。机器狗保持在出口附近发声。"
 		for key in w.intrusion.members():
@@ -107,6 +107,7 @@ func effect(event: String,task: String,_who: Dictionary):
 	if event!="D4-04": return
 	recovery.effect(task)
 	if task=="fixed": start_fixed()
+	if task=="signal": tick_doors(0.,true)
 	if task=="distance": c.model.data.five_day.world.lure["minimum_lure_complete"]=true
 	if task=="handoff":
 		var f=c.model.data.five_day; var s=f.world.lure
@@ -116,6 +117,30 @@ func effect(event: String,task: String,_who: Dictionary):
 		var at=c.spiderbot.actor.position; s["bot_trail"]=[[at.x,at.y,at.z]]; s["trail_first"]=0
 		for key in w.intrusion.members():
 			var actor=f.world.actors[key]; actor.phase="lure_exit"; actor.lure_leg=0; actor["crossed_exit"]=false; actor["trail_cursor"]=0
+
+# The alarm and the signal cut are shared. Start one host clock only
+# after the last transmission, never while the team has no controls.
+func tick_doors(delta: float,signal_cut: bool=false):
+	var f=c.model.data.five_day
+	if f.event!="D4-04" or not f.done.has("outside") or f.failed: return
+	var s=f.world.lure
+	if f.done.has("close") and f.done.has("signal") and not signal_cut: return
+	var pending=[]
+	for key in w.Rules.Work.DOOR_KEYS:
+		if not w.interaction.closed(w.Rules.Work.DOORS[key]): pending.append(key)
+	if pending!=s.get("open_doors"): s["open_doors"]=pending
+	if not pending.is_empty(): f.done.erase("close")
+	if not f.done.has("signal") or pending.is_empty(): return # A seated latch wins on the last tick.
+	if not s.has("close_limit"):
+		var crew=0
+		for id in c.game.players:
+			if int(id)==1 or c.ready_peers.has(int(id)): crew+=1
+		s["close_limit"]=w.Rules.Work.seal_seconds(crew)
+		s["close_remaining"]=s.close_limit
+	s.close_remaining=maxf(0.,float(s.close_remaining)-delta)
+	if s.close_remaining<=0.:
+		w.Rules.fail(c.model,"它们回来了。没关严："+w.Rules.Work.door_list(f)+"。从检查点重试。","four_doors")
+		w.commit()
 
 func start_fixed():
 	var f=c.model.data.five_day; var s=f.world.lure
@@ -275,7 +300,7 @@ func tick(delta: float):
 	if s.source=="bot" and is_instance_valid(bot) and not robot.packed:
 		if f.done.has("outside"):
 			var index=int(s.get("away_index",0))
-			if index<AWAY.size() and bot.position.distance_to(AWAY[index])<.9: s["away_index"]=index+1
+			s["away_index"]=w.preparation.robot.lane_progress(bot.position,index)
 		if not s.has("bot_trail"): s["bot_trail"]=[]; s["trail_first"]=0
 		var at=bot.position; var trail=s.bot_trail
 		var last=trail[-1] if not trail.is_empty() else [INF,INF,INF]
@@ -283,13 +308,12 @@ func tick(delta: float):
 			trail.append([at.x,at.y,at.z])
 			if trail.size()>128: trail.pop_front(); s.trail_first+=1
 	if f.done.has("clear") and is_instance_valid(bot) and not robot.packed:
-		var index=int(s.route_index)
-		if index<w.preparation.robot.ROUTE.size() and bot.position.distance_to(w.preparation.robot.ROUTE[index])<.9: s.route_index=index+1
+		s.route_index=w.preparation.robot.yard_progress(bot.position)
 	if robot.packed: s.route_index=0; prep.bot_alarm=false
 	if prep.get("bot_alarm",false):
 		robot.battery=maxf(0,float(robot.battery)-delta*w.preparation.robot.ALARM_DRAIN)
 		if robot.battery<=0: prep.bot_alarm=false
-	if prep.get("bot_alarm",false) and is_instance_valid(bot) and bot.position.distance_to(w.preparation.robot.ROUTE[-1])<=1.5 and downstairs(): s["bot_sound_seconds"]=float(s.get("bot_sound_seconds",0))+delta
+	if prep.get("bot_alarm",false) and is_instance_valid(bot) and w.preparation.robot.in_yard(bot.position) and downstairs(): s["bot_sound_seconds"]=float(s.get("bot_sound_seconds",0))+delta
 	elif not f.done.has("bot"): s["bot_sound_seconds"]=0.0
 	if prep.get("alarm_on",false):
 		var load=.5 if prep.get("watch",{}).has("D4-04") else 1.
@@ -404,7 +428,7 @@ func alarm_start_blocker(f: Dictionary) -> String:
 
 func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 	var prep=f.world.get("preparation",{})
-	if f.done.has("signal"): return "机器狗已失联。下楼封门。"
+	if f.done.has("signal"): return "四道门已关严。" if f.done.has("close") else "还没关严："+w.Rules.Work.door_list(f)
 	if f.done.has("handoff"):
 		if Time.get_ticks_msec()<recall_deadline: return "再按一次，屋里的声音会把它们引回来。"
 		if f.done.has("outside"): return "都出来了。把机器狗开进北巷。"

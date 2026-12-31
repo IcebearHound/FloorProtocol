@@ -70,7 +70,12 @@ func board_route():
 	else: d.five_day.world.preparation=old
 	if isolated==null: d.home_tasks.erase("isolated")
 	else: d.home_tasks.isolated=isolated
+	stand(v.frame.origin+Vector3(1.22,.04,0),PI*.5,0.); c.sync_state()
+	await step(5)
+	check(c.rides.nearest(p,true)!=v and "平衡车" not in c.rides.hint(p),"no boarding chip when looking over a nearby board")
 	stand(v.frame.origin+Vector3(1.22,.04,0),PI*.5,-.78); c.sync_state()
+	await step(5)
+	check(c.rides.nearest(p,true)==v and "上车" in c.rides.hint(p),"looking at the deck restores E")
 	await step(10)
 	if not await deck() or not await button_on_deck("Fleet_board"): return
 	check(screen.hud.info.key=="board" and screen.hud.info.near and screen.hud.info.energy<100.,"plate reads the physical vehicle")

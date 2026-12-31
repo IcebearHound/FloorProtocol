@@ -199,7 +199,7 @@ func input(rides,p,event: InputEvent) -> bool:
 	if event.is_action_released("rules") and holding!="":
 		release(rides.c); return true
 	if not event.is_action_pressed("rules"): return false
-	var v=rides.nearest(p)
+	var v=rides.nearest(p,true)
 	if v==null or not in_lane(rides.c,v): return false
 	if not session.is_empty() or level(rides.c,v)>=100.: return true
 	if not can_fill(rides,p,v):

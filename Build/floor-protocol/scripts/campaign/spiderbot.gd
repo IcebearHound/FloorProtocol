@@ -434,13 +434,16 @@ func input(event: InputEvent) -> bool:
 	if available.has(action): console.buttons[action].pressed.emit()
 	return true
 
-func page(phone):
-	if not is_instance_valid(actor) or not state().paired: phone.line("到家中的充电座按 E 配对机器狗。"); return
+func ensure_optics():
 	if not is_instance_valid(viewport):
 		viewport=SubViewport.new(); viewport.name="SpiderOptics"; viewport.size=Vector2i(960,448); viewport.world_3d=c.game.get_world_3d(); viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; c.add_child(viewport)
 		viewport.use_occlusion_culling=c.game.get_viewport().use_occlusion_culling
 		load("res://scripts/campaign/horror_presentation.gd").camera_fx(viewport,c.game.horror_fx)
 		camera=Camera3D.new(); camera.fov=85; camera.near=.025; camera.far=140; camera.cull_mask=5; camera.environment=c.device_optical_environment(); viewport.add_child(camera)
+
+func page(phone):
+	if not is_instance_valid(actor) or not state().paired: phone.line("到家中的充电座按 E 配对机器狗。"); return
+	ensure_optics()
 	console=preload("res://scripts/campaign/spider_console.gd").new()
 	c.panel_body.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	c.panel_body.add_child(console)
@@ -520,10 +523,9 @@ func update_controls() -> Dictionary:
 					var course=c.five_day.preparation.robot
 					if course.can_follow(f) or course.following(s):
 						available["inspect"]=true; available["follow"]=true
-					var yard=course.ROUTE
-					var at_yard=int(f.world.lure.get("route_index",0))>=yard.size() and actor.position.distance_to(yard[-1])<=1.5
+					var at_yard=course.in_yard(actor.position)
 					if f.done.has("clear") and (at_yard or practice.get("bot_alarm",false) or f.done.has("handoff")): available["alarm"]=true
-					if f.done.has("bot") and not f.done.has("handoff") and practice.get("alarm_on",false) and practice.get("bot_alarm",false) and actor.position.distance_to(c.five_day.preparation.robot.ROUTE[-1])<=1.5: available["handoff"]=true
+					if f.done.has("bot") and not f.done.has("handoff") and practice.get("alarm_on",false) and practice.get("bot_alarm",false) and at_yard: available["handoff"]=true
 				else:
 					for key in Rules.RELAYS:
 						var target=relay_node(key)

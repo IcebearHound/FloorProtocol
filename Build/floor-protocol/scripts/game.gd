@@ -998,6 +998,9 @@ func _apply_round_start():
 		request_action("extra","emf")
 
 func _input(event):
+	if phase=="playing" and is_instance_valid(campaign) and campaign.active and campaign.sharing_robot_feed():
+		get_viewport().set_input_as_handled()
+		return
 	if not pointer.owns_focus():
 		# Returning alone still lets background events reach GUI and player nodes.
 		get_viewport().set_input_as_handled()

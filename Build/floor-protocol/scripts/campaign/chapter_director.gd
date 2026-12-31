@@ -134,6 +134,7 @@ const Experience=preload("res://scripts/campaign/five_day_experience.gd")
 var interaction_indicator: PanelContainer
 var prompt: Label
 var icon_hints
+var door_clock: Label
 var notice: Label
 var panel: PanelContainer
 var panel_body: VBoxContainer
@@ -773,6 +774,13 @@ func build_ui():
 	panel=PanelContainer.new(); panel.position=Vector2(245,158); panel.size=Vector2(950,595)
 	panel.add_theme_stylebox_override("panel",game.hud.Adwit.box("panel"))
 	screen.add_child(panel)
+	door_clock=label("",21); door_clock.name="SealCountdown"; door_clock.hide()
+	door_clock.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	door_clock.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	door_clock.add_theme_constant_override("outline_size",6)
+	door_clock.add_theme_color_override("font_color",Color("ffca82"))
+	screen.add_child(door_clock); door_clock.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	door_clock.offset_top=62; door_clock.offset_bottom=98
 	var margin=MarginContainer.new(); margin.add_theme_constant_override("margin_left",26); margin.add_theme_constant_override("margin_right",26); margin.add_theme_constant_override("margin_top",20); margin.add_theme_constant_override("margin_bottom",20); panel.add_child(margin)
 	var scroll=ScrollContainer.new(); scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; margin.add_child(scroll)
 	panel_body=VBoxContainer.new(); panel_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL; panel_body.add_theme_constant_override("separation",12); scroll.add_child(panel_body)
@@ -863,13 +871,19 @@ func refresh_objective_hud(delta: float=0.0):
 		var minute=dial.minute_now() if dial.moving else State.FiveDay.minute(public)
 		title.text="DAY %02d    %s"%[day,dial.format_time(minute)]
 	else: title.text="SAFE-07"
-	var retreat=home_story and public.five_day.event=="D3-04" and float(public.five_day.gate_remaining)>=0
+	var sealing=home_story and Workflow.sealing(public.five_day)
+	var retreat=sealing or (home_story and public.five_day.event=="D3-04" and float(public.five_day.gate_remaining)>=0)
 	# The resident can still be speaking when the player takes the trolley.
 	if is_instance_valid(actions.textbox):
 		var counter=is_instance_valid(actions.evidence_focus) and actions.evidence_focus.visible
 		actions.textbox.field_baseline=171. if five_day.evacuation.ride.active(public) else 233. if retreat else 864. if counter else 739.
-	if retreat:
+	if sealing:
+		var seconds=ceili(public.five_day.world.get("lure",{}).get("close_remaining",30.))
+		title.text="封门   00:%02d"%seconds
+		door_clock.text=title.text+"    待关："+Workflow.door_list(public.five_day)
+	elif retreat:
 		title.text="东门   00:%02d"%ceili(public.five_day.gate_remaining)
+	door_clock.visible=sealing and panel.visible and not paused
 	# While marked, the single eye/countdown replaces the objective and
 	# the route back to the very handle the player needs to flee.
 	var marked=home_story and is_instance_valid(game.local_player) and five_day.Hunt.replaces_objective(public,game.local_player.peer_id)
@@ -920,7 +934,10 @@ func refresh_objective_hud(delta: float=0.0):
 	var action=side_goal
 	var investigating=false
 	var bedside=furniture.sleep_status(game.local_player.peer_id) if is_instance_valid(game.local_player) and not public.get("furniture_sessions",{}).is_empty() else ""
-	if not bedside.is_empty():
+	if sealing:
+		brief=FieldBrief.story(public.five_day,"close")
+		action=Workflow.seal_action(public.five_day)
+	elif not bedside.is_empty():
 		brief=["准备入睡",""]
 		action=bedside
 		work={}
@@ -1133,7 +1150,11 @@ func clear_panel():
 	if is_instance_valid(vent_view): vent_view.queue_free(); vent_view=null
 	if camera_view: camera_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 
+func sharing_robot_feed() -> bool:
+	return _five_day!=null and is_instance_valid(_five_day.lure.loss.transmission)
+
 func close_panel(teardown: bool=false):
+	if not teardown and sharing_robot_feed() and not failure: return
 	if modal_key=="five_evac_record": five_day.evacuation.observation.close()
 	camera_install.c=self; camera_install.cancel()
 	if actions.mandatory() and active and not failure: return
@@ -1989,6 +2010,7 @@ func diner_input(event: InputEvent) -> bool:
 	return true
 
 func input(event: InputEvent) -> bool:
+	if sharing_robot_feed(): return true
 	if active and is_instance_valid(campaign_inventory.belt): campaign_inventory.belt.interrupt(event)
 	if (event is InputEventKey or event is InputEventMouseButton) and not event.is_echo():
 		var hold_code=FieldInput.code(event)

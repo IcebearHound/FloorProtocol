@@ -1,6 +1,7 @@
 extends RefCounted
 ## Actual damaged rail clamps and latch pieces drive these repairs. Every
 ## rejected actor is removed before the common hold tick can add any time.
+const Items=preload("res://scripts/campaign/physical_items.gd")
 const TASKS={"repair_shutter":"shutter","repair_inner":"inner"}
 const STATIONS={"shutter":"garage_shutter","inner":"garage_inner"}
 const STEP_SECONDS=2.0
@@ -29,6 +30,30 @@ func setup(owner):
 			latch[title]={"node":weakref(child),"rest":child.transform}
 
 func owns(task: String) -> bool: return TASKS.has(task)
+
+func blocked(task: String) -> String:
+	var p=c.game.local_player
+	var doors=recovery.w.reinforcement.DOORS
+	for frame in doors:
+		if c.public.flags.get(doors[frame]+"_open",false) or recovery.w.reinforcement.opening(frame)>.025:
+			return "维修前先"+recovery.w.Rules.Work.CLOSE[frame]
+	if int(Items.owned(c.public,p.peer_id).get("parts",0))<1:
+		return ("修卷帘" if task=="repair_shutter" else "修内门")+"需材料 ×1 · 一楼卫生间取"
+	return ""
+
+func repair_action(task: String) -> String:
+	var step=int(c.public.five_day.world.get("recovery",{}).get("work",{}).get(TASKS[task],{}).get("stage",0))
+	var verb=("扣紧右轨夹" if step==0 else "扣紧左轨夹") if task=="repair_shutter" else ("固定内门锁座" if step==0 else "推入内门插销")
+	return verb+" · 维修材料 ×1"
+
+func prepare(task: String) -> bool:
+	var reason=blocked(task)
+	if not reason.is_empty():
+		c.message(reason,2.,"activity")
+		return false
+	var p=c.game.local_player
+	if p.inventory.equipped!="parts": c.campaign_inventory.equip("parts")
+	return true
 
 func state(key: String) -> Dictionary:
 	var f=c.model.data.five_day
@@ -64,13 +89,13 @@ func eligible(id: int,task: String) -> bool:
 	if not owns(task) or c.model.data.five_day.event!="D4-04": return false
 	var key=TASKS[task]; var p=c.game.players.get(id); var target=recovery.w.action_target(STATIONS[key])
 	if not geometry_ready(key) or not is_instance_valid(p) or not is_instance_valid(target): return false
-	if not recovery.guard(task).is_empty(): return false
+	if not recovery.guard(task).is_empty() or not Items.held(c,id,"parts"): return false
 	# The common recovery guard checks physical leaves. Also reject a fresh
 	# opening command before its first animation frame has left zero degrees.
 	for frame in recovery.w.reinforcement.DOORS:
 		if c.model.flag(recovery.w.reinforcement.DOORS[frame]+"_open"): return false
 	if recovery.w.request_context(id,STATIONS[key]).is_empty(): return false
-	return preload("res://scripts/campaign/physical_items.gd").aimed(p,target)
+	return Items.aimed(p,target)
 
 func progress(s: Dictionary) -> float:
 	return clampf((float(s.get("stage",0))+float(s.get("elapsed",0))/STEP_SECONDS)/STEPS,0,1)

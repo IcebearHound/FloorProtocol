@@ -925,7 +925,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(c.public.five_day.world.clinic.get("crate_loaded",false) and int(owned.get("clinic_crate",0))==0 and p.inventory.equipped=="none","ordinary E moves the one original medical crate from hands onto actual trolley"): return false
 		await capture_endpoint("clinic-crate-loaded")
 	if event=="D2-01" and task_id in ["entry_camera","side_camera","glass"] and not await acknowledge_items(): return false
-	if (event=="D2-02" and task_id=="load") or (event=="D3-01" and task_id=="place") or (event=="D3-06" and task_id=="dispose") or (event=="D4-02" and task_id in ["power","alarm"]) or (event=="D4-04" and task_id in ["repair_shutter","repair_inner"]):
+	if (event=="D2-02" and task_id=="load") or (event=="D3-01" and task_id=="place") or (event=="D3-06" and task_id=="dispose") or (event=="D4-02" and task_id in ["power","alarm"]):
 		var needed=preload("res://scripts/campaign/physical_items.gd").REQUIRED[event+"/"+task_id]
 		if not await take_out_owned(needed): return false
 	if event=="D4-04" and task_id in ["patch_back","patch_side"] and c.five_day.lure.recovery.patch_needed(task_id.trim_prefix("patch_")):
@@ -3137,7 +3137,7 @@ func fourth_day_lure_route():
 	for meal in 4:
 		if c.public.five_day.done.has("signal") or float(c.Nutrition.state(c.model.data,1).hydration)>=65 or int(c.model.data.supplies.get("food",0))<=0: break
 		if not await preparation_meal(): return
-	if c.public.five_day.done.has("signal") and not await home_dispenser_drink(): return
+	var returning_after_loss=c.public.five_day.done.has("signal")
 	if not c.public.five_day.done.has("fixed"):
 		if not await phone_monitor(): return
 		if OS.get_environment("FLOOR_PROTOCOL_WATCH_ECHO_END")=="1":
@@ -3215,7 +3215,7 @@ func fourth_day_lure_route():
 		for i in range(start_at,c.five_day.lure.AWAY.size()):
 			if not await robot_drive("night north lure point "+str(i+1),c.five_day.lure.AWAY[i],i==c.five_day.lure.AWAY.size()-1): return
 		for i in 2400:
-			if c.five_day.lure.guard("D4-04","distance",{"id":1}).is_empty(): break
+			if c.public.five_day.done.has("distance") or c.five_day.lure.guard("D4-04","distance",{"id":1}).is_empty(): break
 			await step()
 		if not await wait_story_fact("D4-04","distance"): return
 		if not check(c.public.five_day.done.has("distance"),"actual bot and threats reach minimum lure distance"): return
@@ -3271,8 +3271,19 @@ func fourth_day_lure_route():
 				if not check(not c.panel.visible and (not is_instance_valid(lens) or lens.render_target_update_mode==SubViewport.UPDATE_DISABLED),"leaving early stops the extra sensor immediately"): return
 	if c.panel.visible:
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-	for door in ["home_door","garden_door_left"]:
-		if not await close_door(door): return
+	# Leave the last physical door, not a shutter-side confirmation, to
+	# complete the timed step. Stock and water can wait until it is safe.
+	if not c.public.five_day.done.has("close"):
+		var seal=c.public.five_day.world.lure
+		if not check(seal.get("close_limit",0)==30. and seal.close_remaining>0.,"solo seal clock begins after the shared feed"): return
+		if not check("车库卷帘" in c.field_reason.text and "车库内门" in c.field_reason.text and "入户前门" in c.field_reason.text and "花园后门" in c.field_reason.text,"all four entrances named in the field"): return
+		var workflow=c.State.FiveDay.Work
+		if not check(c.handbook.destination()=="five_frame_"+workflow.next_door(c.public.five_day),"route follows a door still physically open"): return
+		await capture_endpoint("lure-seal-entrances")
+		for door in ["home_door","garden_door_left","garage_front","hall_door"]:
+			if not await close_door(door): return
+		if not await wait_story_fact("D4-04","close"): return
+	if returning_after_loss and not await home_dispenser_drink(): return
 	if not await Survival.bottle(self,"actual clear-house recovery before entrance repairs",45): return
 	if not await walk_target("retrieve real repair materials from lower storage","five_lower_stock",point("bath_storage")): return
 	await aim(c.targets.five_lower_stock); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
@@ -3292,7 +3303,10 @@ func fourth_day_lure_route():
 	if not check(not c.model.flag("hall_door_open"),"normal E seals inner door from actual garage side before repair"): return
 	if not await close_door("garage_front"): return
 	if not await walk("shutter closure review and repair work point",point("garage_shutter")): return
-	if not c.public.five_day.done.has("close") and not await physical("close",false): return
+	if not c.public.five_day.done.has("repair_shutter"):
+		await aim(c.targets.garage_front)
+		var hint=c.five_day.hint("garage_front")
+		if not check("按住 " in hint and "轨夹" in hint and c.rides.hint(p).is_empty(),"look at the shutter to repair without a board hint"): return
 	if not c.public.five_day.done.has("repair_shutter") and not await physical("repair_shutter",false): return
 	if not await walk_target("house side after shutter repair","five_frame_inner",point("garage_inner")): return
 	if not await close_door("hall_door"): return
@@ -4789,12 +4803,12 @@ func robot_drive(label: String,to: Vector3,allow_completed_loss: bool=false) -> 
 		if still>90 or c.failure or not c.spiderbot.controls(1): break
 	robot_keys_release(); await step(10)
 	var reached=Vector2(bot.position.x-to.x,bot.position.z-to.z).length()<.3 and absf(bot.position.y-to.y)<.5
-	# At the final night marker the production route certifies a .9 m arrival.
+	# The whole lane end counts, including an off-centre approach.
 	# Once every threat physically surrounds the bot, destruction releases its
 	# controls immediately; continuing to the marker's exact centre is impossible.
 	if allow_completed_loss and c.public.five_day.event=="D4-04" and c.public.spiderbot.get("destroyed",false):
 		var lure=c.public.five_day.world.lure
-		reached=c.public.five_day.done.has("distance") and lure.get("minimum_lure_complete",false) and int(lure.get("away_index",0))==c.five_day.lure.AWAY.size() and to.distance_to(c.five_day.lure.AWAY[-1])<.01 and bot.position.distance_to(to)<.9
+		reached=c.public.five_day.done.has("distance") and lure.get("minimum_lure_complete",false) and int(lure.get("away_index",0))==c.five_day.lure.AWAY.size() and to.distance_to(c.five_day.lure.AWAY[-1])<.01 and c.five_day.preparation.robot.at_lane_end(bot.position)
 	journeys.append({"label":label,"reached":reached,"frames":frames,"end":str(bot.position),"goal":str(to),"controller":"actual SpiderBot keyboard/heartbeat"}); print("CONTINUOUS_ROBOT ",journeys[-1])
 	if not reached:
 		for i in bot.get_slide_collision_count():

@@ -14,6 +14,7 @@ static func valid(s: Variant) -> bool:
 		if s.signal_lost_at<s.destroyed_at or s.signal_lost_at-s.destroyed_at>10: return false
 		var record=s.get("last_record")
 		if not record is Dictionary or not vector(record.get("position")) or not number(record.get("yaw")) or not number(record.get("battery")) or not number(record.get("at")): return false
+		if record.has("impact_yaw") and not number(record.impact_yaw): return false
 		if record.battery<0 or record.battery>100 or record.at!=s.destroyed_at or record.get("device","")!="community-unit": return false
 		if not record.get("route") is Array or record.route.size()>128: return false
 		for point in record.route:

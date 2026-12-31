@@ -205,7 +205,7 @@ func tick(delta: float):
 			# After a full receiver receipt, staying behind a closed hatch is
 			# observable without walking over to the handle that opens it.
 			var stayed=name=="D5-05/wait" and f.done.has("correction")
-			if stayed or name in ["D1-02/escape","D1-05/map","D3-02/door","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
+			if stayed or name in ["D1-02/escape","D1-05/map","D3-02/door","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/close","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
 				var p=c.game.players[id]
 				if not p.downed and not p.hidden and not p.traversing:
 					who={"id":int(id),"online":c.game.players.keys(),"station":str(task.station),"all_here":name=="E-02/board","token":c.member_tokens.get(id,"")}

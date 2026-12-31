@@ -37,20 +37,36 @@ func verify_robot_loss():
 		loss.reduced=true; c.spiderbot.tick(1.0/60)
 		check(absf(c.spiderbot.camera.rotation.z-.28)<.01,"reduced rotation uses fixed tilt")
 		await capture("reduced")
-		c.close_panel(); var camera=c.spiderbot.camera.global_transform
+		check(c.sharing_robot_feed() and loss.shared_picture.texture==c.spiderbot.viewport.get_texture(),"team sees the same optical viewport")
+		var esc=InputEventKey.new(); esc.keycode=KEY_ESCAPE; esc.pressed=true
+		check(c.input(esc) and c.spiderbot.viewing(),"escape cannot skip the shared impact")
+		c.close_panel()
 		for i in 20: c.spiderbot.tick(1.0/60); await step()
-		check(camera.is_equal_approx(c.spiderbot.camera.global_transform),"non-viewer receives no camera motion")
+		check(c.spiderbot.viewing() and c.sharing_robot_feed(),"a close request cannot hide the team feed")
 		for value in ["connect","dock","pack","battery","jump","lamp","inspect","alarm","window_out"]: c.spiderbot.transact(1,value,"spider_dock")
 		check(s.get("destroyed",false) and not s.packed and s.battery==charge and c.model.data.supplies==inventory and bot.position.distance_to(at)<.01,"all native transaction paths preserve destroyed device and resources")
 		for i in 160: c.spiderbot.tick(1.0/60); await step()
+		c.close_panel()
+		check(not c.sharing_robot_feed() and not c.panel.visible,"release the team exactly after cutoff")
 		c.handbook.open("spiderbot",false); c.spiderbot.tick(1.0/60)
 		check(loss.ended() and loss.loss_label.visible and c.spiderbot.viewport.render_target_update_mode==SubViewport.UPDATE_DISABLED,"late viewer sees no signal without replay")
 		await capture("no-signal")
 		c.five_day.lure.request(1,"signal"); check(f.done.has("signal") and f.branches.bot_destroyed,"actual no-signal state unlocks narrative confirmation")
+		var workflow=c.State.FiveDay.Work
+		for count in range(1,6):
+			check(workflow.seal_seconds(count)==[30,26,22,18,18][count-1],"bounded seal clock for crew of "+str(count))
+		var seal=f.world.lure
+		check(workflow.sealing(f) and "inner" in seal.open_doors and "shutter" in seal.open_doors,"broken garage entrances are pending after cutoff")
+		var left=seal.close_remaining
+		c.five_day.lure.tick_doors(.5)
+		check(is_equal_approx(seal.close_remaining,left-.5),"one authoritative clock advances after loss")
+		check(not workflow.valid_seal({"close_limit":30,"close_remaining":31}),"reject extended seal clock")
+		check(not workflow.valid_seal({"open_doors":["inner","inner"]}),"no duplicate door credit in a save")
 		check(c.model.valid(c.model.data),"destroyed device and full encounter remain save-valid")
 		c.model.save_game(); var reloaded=c.State.new()
 		var loaded=reloaded.load_game(c.model.save_path)
 		check(loaded,"destroyed encounter loads through production save validator")
+		check(loaded and is_equal_approx(reloaded.data.five_day.world.lure.close_remaining,seal.close_remaining),"loading a save does not refill the seal clock")
 		check(loaded and equivalent(reloaded.data.spiderbot.last_record,s.last_record),"saved last coordinates, route and actions round-trip within JSON precision")
 		c.model.save_game("user://qa-five-day-robot-loss-complete.json")
 		var invalid=s.duplicate(true); invalid.last_record.position=["bad",0,0]
@@ -61,6 +77,9 @@ func verify_robot_loss():
 		c.five_day.lure.resume_actor(enemy,f.world.actors.intruder_0)
 		check(f.world.actors.intruder_0.phase=="lure_wreck","ended human pursuit returns to wreck rather than bedroom")
 		await overview()
+		c.model.save_path="user://qa-four-doors-timeout.json"
+		c.five_day.lure.tick_doors(seal.close_remaining)
+		check(f.failed and f.failure=="four_doors" and "车库卷帘" in c.model.data.outcome,"timeout names the real unsealed entrances")
 	print("FIVE_DAY_ROBOT_LOSS ",checks," checks ",failures.size()," failures")
 	FileAccess.open("res://qa/five-day-robot-loss.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"\t"))
 	game.return_menu(); game.queue_free(); await frames(); quit(0 if failures.is_empty() else 1)

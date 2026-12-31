@@ -51,9 +51,10 @@ func lane(known: int) -> Dictionary:
 	c.public=c.model.data
 	rig.sessions.clear()
 	rig.join(1)
-	for pt in practice.ROUTE:
-		bot.position=pt
-		practice.tick(.05)
+	# Cut across the apron without touching either intermediate waypoint.
+	bot.position=practice.ROUTE[-1]+Vector3(-1.42,0,1.16)
+	practice.tick(.05)
+	check(prep.route_index==3 and practice.alarm_available(prep,bot),"off-axis yard arrival enables the actual siren")
 	var drill=Rules.find_task(c.public,"lure")
 	check("北" not in drill.title and "三秒" in Rules.action_words(c.public,drill),"the goal is the siren, not a mandatory run up the lane")
 	practice.robot_action(1,"alarm")
@@ -128,6 +129,16 @@ func run():
 	course.lure.c=c
 	practice.c=c; practice.w=course
 	rig.actor=bot
+	check(not practice.in_yard(practice.DOCK) and not practice.in_yard(practice.ROUTE[-1]+Vector3.UP*3),"no garage or upstairs alarm credit")
+	check(practice.lane_progress(course.lure.AWAY[0]+Vector3(1.8,0,4.),0)==1,"passing wide counts the bend")
+	check(practice.lane_progress(course.lure.AWAY[2]+Vector3(-4.,0,-1.8),0)==3,"rejoin along the alley without backtracking")
+	check(practice.lane_progress(course.lure.AWAY[-1]+Vector3(1.9,0,1.5),3)==5,"arrival does not require the last marker centre")
+	var manual=lane(0)
+	bot.position=practice.ROUTE[0]+Vector3(-1.5,0,0)
+	practice.tick(.05)
+	bot.position=practice.DOCK
+	practice.tick(.05)
+	check(practice.completed(manual.world.preparation) and practice.guard("lure").is_empty(),"manual shutter crossing and docking complete a short return")
 	for n in 6: round_trip(n)
 	var f=lane(1)
 	practice.robot_action(1,"inspect")

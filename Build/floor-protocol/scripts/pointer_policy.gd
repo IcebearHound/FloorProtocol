@@ -100,6 +100,7 @@ func refresh():
 	if Input.mouse_mode!=wanted: Input.mouse_mode=wanted
 
 func gameplay() -> bool:
+	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.sharing_robot_feed(): return false
 	return owns_focus() and (engaged or PadMotion.active or DisplayServer.get_name()=="headless")
 
 func input(event: InputEvent) -> bool:

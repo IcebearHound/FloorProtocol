@@ -387,7 +387,14 @@ func seat_for(p,v) -> int:
 		if cost<closest: closest=cost; choice=i
 	return choice
 
-func nearest(p):
+# Fleet management is a deliberate selection. In the world, a parked
+# low board must actually be under the crosshair, not just near our feet.
+func facing_board(p,v) -> bool:
+	var eye=p.camera.global_position
+	var ray=PhysicsRayQueryParameters3D.create(eye,eye-p.camera.global_basis.z*3.,9,[p.get_rid()])
+	return p.get_world_3d().direct_space_state.intersect_ray(ray).get("collider")==v.body
+
+func nearest(p,field: bool=false):
 	if vehicles.is_empty() or p.traversing or p.hidden or p.lift_riding or p.dev_flying or p.downed or p.captured: return null
 	var best=null
 	var distance=2.05
@@ -401,6 +408,7 @@ func nearest(p):
 		if absf(gap.y)>.51: continue
 		gap.y=0.
 		if gap.length()>distance or gap.normalized().dot(forward)<.38: continue
+		if field and not v.motor and not v.car and not facing_board(p,v): continue
 		if road.visible(p,v):
 			best=v; distance=gap.length()
 	return best
@@ -455,7 +463,7 @@ func wait_for_shutter(v,dt: float) -> bool:
 	return false
 
 func hint(p) -> String:
-	var v=nearest(p)
+	var v=nearest(p,true)
 	if v==null: return ""
 	var fuel_hint=service.hint(self,p,v)
 	if fuel_hint!="": return fuel_hint
@@ -603,7 +611,7 @@ func input(event: InputEvent) -> bool:
 	if not c.actions.talking.is_empty() or c.vitals.target(p)!=null: return false
 	if service.input(self,p,event): return true
 	if not event.is_action_pressed("interact"): return false
-	var v=nearest(p)
+	var v=nearest(p,true)
 	if v==null: return false
 	var why=blocked(p,v)
 	if why.is_empty(): c.request("ride_mount",v.key,str(v.generation))

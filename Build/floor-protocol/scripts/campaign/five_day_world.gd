@@ -786,6 +786,13 @@ func door_hint(key: String) -> String:
 	var opened=c.public.flags.get(key+"_open",false)
 	var verb=("降下卷帘门" if opened else "升起卷帘门") if key=="garage_front" else ("关门" if opened else "开门")
 	label=label.replace("开关门",verb)
+	if f.event=="D4-04" and key in reinforcement.DOORS.values():
+		var frame=reinforcement.DOORS.find_key(key)
+		var name=Rules.Work.DOOR_NAMES[frame]
+		if Rules.Work.sealing(f):
+			if opened: return "[ E ] "+Rules.Work.CLOSE[frame]
+			if reinforcement.opening(frame)>.025: return name+"正在合拢"
+			return name+"已关严  [ E ] 开门" if frame=="inner" else name+"已关严"
 	if reinforcement.rear_photo_offered(c.public,key): return label+"  "+reinforcement.REAR_PHOTO_HINT
 	var task=interaction.primary(key)
 	if task.is_empty():
@@ -803,6 +810,10 @@ func door_hint(key: String) -> String:
 		"D3-06/bolt": action="补插销"
 		"D4-02/board_latch": action="扣紧锁片"
 		"D4-02/board_bath": action="拉下木帘"
+		"D4-04/repair_shutter","D4-04/repair_inner":
+			var block=lure.recovery.work.blocked(task.id)
+			if not block.is_empty(): return label+"\n"+block
+			action=lure.recovery.work.repair_action(task.id)
 		"D4-04/patch_back": action="修补后门封板"
 	var button=FieldInput.caption(work_button(key))
 	return label+"  [ "+("按住 " if task.mode=="hold" else "")+button+" ] "+action
@@ -913,6 +924,10 @@ func input(event: InputEvent) -> bool:
 		if task.id in ["entry_camera","side_camera"]:
 			c.camera_install.c=c; c.camera_install.begin(task.station); return true
 		if task.mode=="hold":
+			if c.public.five_day.event=="D4-04" and lure.recovery.work.owns(task.id):
+				if lure.recovery.work.prepare(task.id):
+					local_hold=task.id; hold_event="D4-04"; pulse=0
+				return true
 			if c.public.five_day.event=="D3-05" and str(task.id).ends_with("_fit"):
 				if reinforcement.prepare(task): return true
 			# The physical inventory gets first refusal for drawing or
@@ -1623,6 +1638,8 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 	if not pressing:
 		if not local_hold.is_empty(): c.request("five_hold_stop",hold_event+"/"+local_hold)
 		local_hold=""; hold_event=""; clear_hold_attempt()
+	elif hold_event=="D4-04" and lure.recovery.work.owns(local_hold) and (c.game.local_player.inventory.equipped!="parts" or c.game.local_player.inventory.busy(c.game.local_player)):
+		pulse=0 # Wait for this operator's draw to reach the host.
 	elif hold_event=="D3-05" and local_hold.ends_with("_fit") and is_instance_valid(c.game.local_player) and c.game.local_player.inventory.busy(c.game.local_player):
 		pulse=0 # Equip animation must finish before submitting validated work pulses.
 	elif hold_event==str(c.public.five_day.event) and not held_task.is_empty() and Rules.available(c.public,held_task) and action_key(held_task.station)==c.presentation_aim():
@@ -1720,6 +1737,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 		if trace: trace.mark("world/underground")
 		update_cargo(delta)
 		interaction.tick(delta)
+		lure.tick_doors(delta)
 		if c.model.data.five_day.event=="D3-05": settle_rear_photo()
 		if trace: trace.mark("world/cargo_interaction")
 		# The chapter publishes a fresh authoritative view after clock/vitals.

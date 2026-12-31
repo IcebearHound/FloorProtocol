@@ -5,6 +5,53 @@ const INSPECTIONS=["front_check","back_check","shutter_check","inner_check"]
 const DOORS={"front":"home_door","back":"garden_door_left","shutter":"garage_front","inner":"hall_door"}
 const DOOR_KEYS=["front","back","shutter","inner"]
 const CLOSE={"front":"合上前门","back":"合上后门","shutter":"降下车库卷帘","inner":"合上车库内门"}
+# Close the shutter before the inner door so a solo player can work
+# through the garage in one pass. The host removes already seated leaves.
+const DOOR_NAMES={"front":"入户前门","back":"花园后门","shutter":"车库卷帘","inner":"车库内门"}
+
+static func seal_seconds(crew: int) -> float:
+	return 30.-4.*clampi(crew-1,0,3)
+
+static func sealing(f: Dictionary) -> bool:
+	return f.get("event","")=="D4-04" and f.done.has("signal") and not f.done.has("close") and not f.get("failed",false)
+
+static func valid_seal(s: Variant) -> bool:
+	if not s is Dictionary: return false
+	if s.has("close_limit") or s.has("close_remaining"):
+		var limit=s.get("close_limit")
+		var left=s.get("close_remaining")
+		if not (limit is int or limit is float) or limit not in [30.,26.,22.,18.]: return false
+		if not (left is int or left is float) or not is_finite(left) or left<0 or left>limit: return false
+	var pending=s.get("open_doors",[])
+	if not pending is Array or pending.size()>DOOR_KEYS.size(): return false
+	for key in pending:
+		if key not in DOOR_KEYS or pending.count(key)!=1: return false
+	return true
+
+static func unsealed(f: Dictionary) -> Array:
+	if f.get("done",{}).has("close"): return []
+	return f.get("world",{}).get("lure",{}).get("open_doors",DOOR_KEYS)
+
+static func next_door(f: Dictionary) -> String:
+	var pending=unsealed(f)
+	return "" if pending.is_empty() else str(pending[0])
+
+static func door_list(f: Dictionary) -> String:
+	var names=[]
+	for key in unsealed(f): names.append(DOOR_NAMES[key])
+	return "、".join(names)
+
+static func door_status(f: Dictionary) -> String:
+	var pending=unsealed(f)
+	var lines=[]
+	for key in DOOR_KEYS:
+		lines.append(DOOR_NAMES[key]+(" 未关" if key in pending else " 已关"))
+	return "%s　%s\n%s　%s"%lines
+
+static func seal_action(f: Dictionary) -> String:
+	var next=next_door(f)
+	return CLOSE[next] if next!="" else "等待门扇合实"
+
 const BOARD_ZONES={
 	"一楼":["board_east","board_north","board_entry_side"],
 	"二楼":["board_west_front","board_south","board_west","board_north_room","board_bath"],
@@ -118,6 +165,9 @@ static func work_progress(data: Dictionary) -> Dictionary:
 		if linked==3 and single==1: return {}
 		return {"text":"西卧北窗 %d / 1 · 同组木帘 %d / 3"%[single,linked],"fraction":(single+linked)/4.0,"bars":[[single,1],[linked,3]],
 			"jobs":[["window","北窗",single,1],["window","木帘",linked,3]]}
+	if sealing(f):
+		var shut=4-unsealed(f).size()
+		return {"text":"已关严 %d / 4"%shut,"fraction":shut/4.,"bars":[[shut,4]]}
 	if f.get("event")=="D4-04" and done.has("signal"):
 		var repairs=done_in(done,["repair_shutter","repair_inner"])
 		var hinges=2
