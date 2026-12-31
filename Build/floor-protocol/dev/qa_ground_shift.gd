@@ -148,7 +148,21 @@ func run():
 	a.yaw=atan2(-edge.x,-edge.z); a.pitch=atan2(edge.y,Vector2(edge.x,edge.z).length())
 	check(ground.target(a)=="1","aim at the cuff, not only the centre")
 	first.item="badge"
+	# Since aim assist, a bare floor accepts both items. Give this same
+	# ray a real competing target (an inspection hatch under the cuff)
+	# to distinguish a direct hit from a near miss without moving the eye.
+	check(ground.target(a)=="1","assist can reach a badge on bare ground")
+	floor_body.set_meta("campaign_target","inspection_hatch")
+	check(ground.target(a).is_empty(),"a badge near miss yields to the hatch")
+	first.item="dirty_laundry"
+	check(ground.target(a)=="1","the wider cuff is a direct hit over the hatch")
+	floor_body.remove_meta("campaign_target")
+	first.item="badge"
+	var beyond=Ground.position(first)+Vector3(.46,.09,0)-Ground.pickup_eye(a)
+	a.yaw=atan2(-beyond.x,-beyond.z); a.pitch=atan2(beyond.y,Vector2(beyond.x,beyond.z).length())
 	check(ground.target(a).is_empty(),"small items do not inherit the wider aim")
+	first.item="dirty_laundry"
+	check(ground.target(a)=="1","assisted cuff reaches beyond the assisted badge")
 	var bank={"item":"powerbank","region":"home","at":[0,0,0],"charge":1}
 	var saved={"ground":{"1":bank},"ground_serial":1}
 	for uses in [0,1,2,.5,-1,3,"1"]:
