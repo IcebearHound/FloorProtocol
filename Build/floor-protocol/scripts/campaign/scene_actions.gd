@@ -3,6 +3,7 @@ extends RefCounted
 const Water=preload("res://scripts/campaign/dispenser_meter.gd")
 const CounterCards=preload("res://scripts/campaign/service_counter_cards.gd")
 const FUEL_DIRECTIONS="fuel_counter_directions:"
+const LATCH_NOTICE="visitor_latch:"
 const Windows=preload("res://scripts/campaign/clinic_windows.gd")
 const WINDOW_QUESTIONS={
 	Windows.FEE:"02 窗 · 查余额和药价",
@@ -33,6 +34,7 @@ var invitation_call_caption_layout={}
 var handset_caption_layer={}
 var receipt_caption_layout={}
 var receipt_caption_retained=false
+var latch_reach=-1
 func mandatory() -> bool:
 	if talking.is_empty(): return false
 	return c.targets.has(talking) and c.targets[talking].get_meta("mandatory_dialogue",false)
@@ -131,6 +133,18 @@ func refresh_fuel_directions(aimed: bool=false):
 		if not is_instance_valid(p) or p.downed or p.captured or p.hidden or p.traversing: return
 		var fuel=c.five_day.fuel
 		if not fuel.drawer or not fuel.counter_hint(p,c.public.five_day.done.has("isolate")).is_empty(): return
+	c.notice.text=""; c.notice_time=0.; c.notice_kind=""
+
+# A turn or an equipment swap isn't another operation. Only a new local
+# reach at a different fitting or loose object supersedes this reply.
+func refresh_latch_notice():
+	if c.notice_time<=0. or not c.notice_kind.begins_with(LATCH_NOTICE): return
+	var p=c.game.local_player
+	if not is_instance_valid(p): return
+	var reach=p.arm_motion.contact
+	if reach.age<0. or reach.epoch!=c.session_clock_epoch or reach.started==latch_reach or not is_instance_valid(reach.part): return
+	var door=c.door_pivot(c.notice_kind.trim_prefix(LATCH_NOTICE))
+	if not is_instance_valid(door) or door==reach.part or door.is_ancestor_of(reach.part): return
 	c.notice.text=""; c.notice_time=0.; c.notice_kind=""
 
 func refresh_pickup_directions():
@@ -589,6 +603,9 @@ func bind_actor():
 			if camera.global_position.distance_to(face)>.1: camera.look_at(face)
 
 func reply(text: String,kind: String=""):
+	if kind.begins_with(LATCH_NOTICE):
+		var p=c.game.local_player
+		latch_reach=p.arm_motion.contact.started if is_instance_valid(p) else -1
 	if kind=="activity": return
 	if talking.is_empty(): return
 	if kind in ["parcel_callback","parcel_return"]:

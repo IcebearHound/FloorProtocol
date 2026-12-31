@@ -189,6 +189,7 @@ func _process(_delta):
 	var screen=source.get_parent().size
 	var limit=clampf(screen.x-48.,120.,840.)
 	if size.x!=limit: size.x=limit
+	if is_notice and lanes: lanes.c.actions.refresh_latch_notice()
 	var value=source.text
 	var combined=is_instance_valid(take_receipt) and take_receipt.join_offer(value)
 	# A room can disappear one frame before its prompt on a network exit.

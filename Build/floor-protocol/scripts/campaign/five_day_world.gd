@@ -1443,9 +1443,9 @@ func door_intercept(id: int,key: String) -> bool:
 	if Rules.available(c.model.data,Rules.find_task(c.model.data,task)):
 		transact(id,"five_act",day.event+"/"+task,"home_door")
 	elif task=="admit":
-		c.send_message(id,"先在手机里完成联网设置并给周师傅发短信。" if not day.done.has("repair_sms") else "先隔门询问、查看维修单，并回拨原登记号码核对预约。")
+		c.send_message(id,"先在手机里完成联网设置并给周师傅发短信。" if not day.done.has("repair_sms") else "先隔门询问、查看维修单，并回拨原登记号码核对预约。",c.actions.LATCH_NOTICE+key)
 	else:
-		c.send_message(id,"先隔门回应这次来访；决定后可以操作门锁。")
+		c.send_message(id,"先隔门回应这次来访；决定后可以操作门锁。",c.actions.LATCH_NOTICE+key)
 	return true
 
 # Only the next legal action may be advertised, even between two calls.

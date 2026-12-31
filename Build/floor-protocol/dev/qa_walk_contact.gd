@@ -3,6 +3,7 @@ extends "res://dev/qa_hallway_hud.gd"
 ## skin evaluation outside both the short pulse and the cancellation.
 const Surface=preload("res://scripts/campaign/five_day_evacuation_hands.gd")
 var takes=[]
+var latch_reply=""
 
 func drill():
 	if c.panel.visible: c.close_panel()
@@ -15,6 +16,7 @@ func drill():
 	await aim_at(inside,"home_door")
 	check(latch_keys_visible(),"show the bolt and peephole before reaching")
 	await inspect(latch.grip,"bolt")
+	latch_reply=c.notice.text
 	check(latch.short_press and not c.model.flag("home_door_open"),"fingers follow a blocked latch without admitting anyone")
 	await create_timer(.48).timeout
 	check(arm.contact.age<0. and not arm.hand.visible() and not arm.driver_hand.visible(),"both sleeves retired")
@@ -23,6 +25,8 @@ func drill():
 	await aim_at(rig.exit_position()+rig.global_basis*Vector3(.50,0,.15),"cabinet_housea_side")
 	if not check(c.aim()=="cabinet_housea_side" and p.held_item.shows("phone"),"service door, right hand occupied"): return
 	check(c.icon_hints.is_visible_in_tree() and "[ E ] 检修柜" in c.prompt.text,"show the cabinet key before reaching")
+	var row=c.field_calm.lanes.feedback
+	check(c.notice_kind==c.actions.LATCH_NOTICE+"home_door" and c.notice_time>0. and not latch_reply.is_empty() and row.is_visible_in_tree() and row.signature==latch_reply,"looking away and taking out the phone keep the latch reply readable")
 	await inspect(rig.get_node("RightDoor"),"cabinet")
 	check(arm.contact.left and arm.hand.visible() and arm.item_models.phone.visible,"left turns the knob while the right still holds the handset")
 	c.equip_owned_item(p.peer_id,"none")
@@ -67,6 +71,9 @@ func observe(take: Dictionary):
 	var label=take.label
 	var palm=arm.driver_hand if action.left else arm.hand
 	var frame={"age":t,"curl":palm.curl,"pose":take.part.global_transform}
+	if label=="cabinet":
+		var row=c.field_calm.lanes.feedback
+		frame["old_latch"]=c.notice_kind==c.actions.LATCH_NOTICE+"home_door" or c.notice.text==latch_reply or (row.is_visible_in_tree() and row.signature==latch_reply)
 	take.frames[phase]=frame
 	if DisplayServer.get_name()!="headless": frame["photo"]=root.get_texture().get_image()
 	if phase=="reach" or phase=="release": return
@@ -134,6 +141,7 @@ func verify(take: Dictionary):
 		if frames[phase].has("photo"):
 			check(frames[phase].photo.save_png(dir.path_join(name+".png"))==OK,"normal lens: "+name)
 	if not check(frames.size()==4,"reach, grip, drive and open before retreat: "+label): return
+	if label=="cabinet": check(not frames.values().any(func(frame): return frame.old_latch),"the door refusal is gone from reach through cabinet release")
 	var motion=take.base.get_rotation_quaternion().angle_to(frames.grip.pose.basis.get_rotation_quaternion())
 	print("WALK_PHASE ",label," times=",frames.values().map(func(f): return f.age)," curl=",frames.values().map(func(f): return f.curl)," rotation=",motion)
 	check(frames.reach.curl<.8 and frames.drive.curl>.94 and frames.release.curl<.24 and motion>.03,"pre-open, load the moving part, then release: "+label)
