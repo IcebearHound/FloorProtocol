@@ -20,15 +20,23 @@ static func jump(c,source: String,target: String,epoch: int) -> String:
 	if next.is_empty(): return "无法重建 %s 的前置任务，已保留原进度。"%target
 	# Save validation is defined on decoded JSON: live stock dictionaries
 	# can also contain StringName keys (e.g. the day-two flashlight).
-	if not model.valid(JSON.parse_string(JSON.stringify(next,"",true,true))): return "%s 检查点未通过存档验证，已保留原进度。"%target
-	if not model.save_game(model.save_path+".before-jump"): return "无法备份存档，未跳转。"
+	if not model.valid(JSON.parse_string(JSON.stringify(next,"",true,true))):
+		if not model.valid(JSON.parse_string(JSON.stringify(model.data,"",true,true))):
+			return "当前进度未通过存档校验，无法备份。未跳转，原存档和备份都保留。"
+		return "%s 检查点未通过存档验证，已保留原进度。"%target
+	if not model.save_game(model.save_path+".before-jump"): return "无法备份，未跳转。"+model.error
 	var shared=c.developer_tools.shared
 	model.data=next
 	model.tv_lamps=[]
+	model.watch_link={}
 	for id in c.game.players:
 		c.phone_power.ensure(id)
 		var p=c.game.players[id]
-		p.inventory.equipped="none"
+		# The same actor nodes survive this boot. Old action clocks and a
+		# teammate's open bag belong to the outgoing session, not the target.
+		var hand=p.inventory.snapshot()
+		hand.equipped="none"
+		p.inventory.restore(hand,float(c.game.state.get("elapsed",0)))
 		p.velocity=Vector3.ZERO
 	# Use the same scene reset, party clock and reliable arrival handshake as
 	# retry. This clears active holds, cutscenes, actors and stale map targets.
@@ -42,7 +50,7 @@ static func jump(c,source: String,target: String,epoch: int) -> String:
 	model._checkpoint()
 	c._send_boot()
 	if not model.save_game():
-		c.message(model.error)
+		c.message("已跳转，但新进度未保存。"+model.error)
 	else:
 		c.message("已跳转至 "+("SAFE-07" if target=="intake" else Rules.current(model.data).title))
 	return ""

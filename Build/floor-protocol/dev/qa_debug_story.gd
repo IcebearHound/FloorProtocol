@@ -62,6 +62,7 @@ func owner_route():
 	if not check(current_endpoint()=="D1-02" and not c.panel.visible,"skip exactly one mission"): return
 	var copy=c.State.new()
 	check(copy.load_game(c.model.save_path+".before-jump") and copy.data.five_day.event=="D1-01","recoverable backup")
+	if not rejected_projection(): return
 	await f10()
 	var epoch=c.session_clock_epoch
 	c.model.data.flags.fridge_open=true
@@ -117,6 +118,20 @@ func owner_route():
 		check(c.social.cents()==money,"no replayed personal receipts")
 		check(Jump.jump(c,"E-02","intake",c.session_clock_epoch).is_empty() and c.public.stage=="intake" and c.public.flags.custody_receipt,"final skip uses reception handoff")
 
+func rejected_projection() -> bool:
+	# The new day inherits shared supplies. A bad inherited count is not a
+	# missing mission prerequisite and cannot displace either recovery file.
+	c.model.finish_hand()
+	var path=c.model.save_path
+	var primary=FileAccess.get_file_as_bytes(path)
+	var backup=FileAccess.get_file_as_bytes(path+".before-jump")
+	var epoch=c.session_clock_epoch
+	var food=c.model.data.supplies.food
+	c.model.data.supplies.food=-1
+	var reason=Jump.jump(c,current_endpoint(),"D5-03",epoch)
+	c.model.data.supplies.food=food
+	return check("当前进度" in reason and current_endpoint()=="D1-02" and epoch==c.session_clock_epoch and primary==FileAccess.get_file_as_bytes(path) and backup==FileAccess.get_file_as_bytes(path+".before-jump"),"invalid source rejected before boot or backup rotation")
+
 func solo_alarm() -> bool:
 	var book=c.handbook
 	book.tracked_place="five_fixed_alarm"; book.tracked_event=""; book.map_route_mode="task"
@@ -150,7 +165,14 @@ func play_scene():
 		if not await press("DebugTab任务"): return
 		check(control("DebugSkip")==null and not Jump.jump(c,"D1-01","D2-01",before).is_empty(),"guest cannot move story even with permission")
 	if not await join_at("permission"): return
-	if host: check(Jump.jump(c,"D1-01","D2-01",before).is_empty(),"host skip")
+	if host:
+		for actor in game.players.values():
+			actor.inventory.bag_open=true
+			actor.inventory.begin(actor,"equip")
+		check(Jump.jump(c,"D1-01","D2-01",before).is_empty(),"host skip")
+		for actor in game.players.values():
+			var hand=c.model.data.checkpoint.members[c.member_tokens[actor.peer_id]].personal_inventory
+			check(not actor.inventory.busy(actor) and not actor.inventory.bag_open and hand.action.is_empty() and not hand.bag,"all old hand actions stop before the new checkpoint")
 	if not await wait_for(func():return c.session_clock_epoch>before and current_endpoint()=="D2-01" and not c.receiving_boot and not game.campaign_loading.busy and (not host or c.ready_peers.size()==1),"both peers ready at new mission"): return
 	check(c.developer_tools.shared and c.public.five_day.order.status=="paid","shared tools and story order")
 	await join_at("done")
