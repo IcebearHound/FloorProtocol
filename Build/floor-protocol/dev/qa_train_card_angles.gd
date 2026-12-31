@@ -6,6 +6,16 @@ var wrist_at:=Vector3.ZERO
 var cuff_clearance:=0.
 var balanced:=false
 
+func route():
+	if "--from-platform" not in OS.get_cmdline_user_args():
+		await super.route()
+		return
+	# The E-02-train pause save is taken on the platform, after the nurse
+	# but before boarding. Door leaves may already be open when restored.
+	var f=c.public.five_day
+	if not check(c.five_day.evacuation.journey.choosing(f) and not f.world.evacuation.boarded,"resume the original platform save before automatic selection"): return
+	await dawn_evacuation_route()
+
 func aim_seated(yaw: float,pitch: float) -> void:
 	var motion:=Vector2(wrapf(p.yaw-p.rotation.y-yaw,-PI,PI),p.pitch-pitch)
 	p.apply_mouse_look(motion/(game.sensitivity*p.study.scale))

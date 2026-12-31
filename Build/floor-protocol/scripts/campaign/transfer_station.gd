@@ -296,7 +296,8 @@ func sync(f: Dictionary,s: Dictionary):
 		bulb.emission_energy_multiplier=1.42 if f.done.has("terminal") else .09
 	train_arrow.modulate=GREEN if open else GOLD
 	var phase="请登车" if open else "核验中"
-	if boarded: phase="已发车" if e.train_frame.position.x>0. else "关门中" if e.door_open>0. else "即将发车"
+	var departed=boarded and e.train_frame.position.x>0.
+	if boarded: phase="已发车" if departed else "关门中" if e.door_open>0. else "即将发车"
 	elif selecting:
 		var j=s.junction
 		var dwell=float(j.get("dwell",0.))
@@ -304,7 +305,9 @@ func sync(f: Dictionary,s: Dictionary):
 		elif dwell>=e.journey.Line.DWELL-e.journey.Line.WARNING: phase="即将关门"
 		elif not open: phase="开门中"
 	elif f.done.has("terminal") and not go: phase="等医护"
-	train_arrow.text="%s车厢 · %s"%[r.plate.carriage,phase]
+	# The fixed platform strip mirrors this display. Once the real train
+	# moves, clear its berth number rather than advertising a vacated car.
+	train_arrow.text=phase if departed else "%s车厢 · %s"%[r.plate.carriage,phase]
 
 func on_site() -> bool:
 	var f=e.c.public.get("five_day",{})
