@@ -344,6 +344,7 @@ func seventh_roll():
 
 func golden_path(branch: String,count: int):
 	var m=fresh(); var actions=0
+	var bedtime_charge=0. if branch=="safe" else 83.
 	var receipts=[]
 	m.task_completed.connect(func(label,actor): receipts.append([label,actor]))
 	while Rules.active(m.data) and actions<280:
@@ -387,6 +388,7 @@ func golden_path(branch: String,count: int):
 			world.actors.group_c.phase="left"
 		receipts.clear()
 		var automatic=event=="D2-03" and chosen.id=="empty"
+		if event=="D4-02" and chosen.id=="rest": m.data.spiderbot.battery=bedtime_charge
 		var result=wake_on_road(m) if automatic else Rules.act(m,event,chosen.id,who)
 		var path=event+"/"+chosen.id
 		if path in Rules.UNSAFE_CHOICES:
@@ -401,6 +403,8 @@ func golden_path(branch: String,count: int):
 		# Round-trip actual JSON at every accepted interaction.
 		var restored=m.normalize_json(JSON.parse_string(JSON.stringify(m.data)))
 		check(m.valid(restored),"JSON roundtrip at "+event+"/"+chosen.id)
+		if path=="D4-02/rest":
+			check(restored.spiderbot.battery==maxf(60.,bedtime_charge),"sleep saves at least 60% without cutting a higher charge")
 		m.data=restored; actions+=1
 		check(Rules.OTHER_EXITS.all(func(key): return Rules.other_exit_locked(m.data,key)==pending),"daily exit gate survives JSON restore: "+event+"/"+chosen.id)
 	check(m.data.stage=="intake","all five days lead to SAFE-07 for "+branch+" n="+str(count))

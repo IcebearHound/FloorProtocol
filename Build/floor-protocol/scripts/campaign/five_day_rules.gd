@@ -1340,6 +1340,10 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 			if who.get("online",[]).size()>1:
 				publish_story_sms(model,"D4-02/split_line","周师傅 · 通讯录","还在驿站吧？先装雨棚下的镜头。\n回家接上电，你们各看一路。\n一起看雨往哪儿落，还能省点电。")
 		"D4-02/cache","D4-04/cache","D5-04/cache": items.bathroom_stock=true
+		"D4-02/rest":
+			# Grant the overnight charge once, before the next event's checkpoint.
+			var robot=model.data.spiderbot
+			robot.battery=maxf(robot.battery,preload("res://scripts/campaign/house_priority.gd").MIN_ROBOT)
 		"D4-04/signal": f.branches.bot_destroyed=true; items.spiderbot=false
 		"D4-04/repair": f.branches.safe_repair_complete=true
 		"D5-01/broadcast": evidence(model,"tv_baseline","国家应急广播 · "+f.codes.notice,"预计次日 00:30 在槐荫站接应。\n批次和集合地点，出发前另行通知。\n先核验，再确认列车开往 SAFE-07。\n请保持联络，继续收听 "+f.codes.frequency+" 正式频道。")

@@ -158,8 +158,7 @@ func rooms() -> Array:
 func robot_home(device: Dictionary) -> bool:
 	return device.get("owned",false) and device.paired and not device.packed and is_instance_valid(c.spiderbot.actor) and c.spiderbot.actor.position.distance_to(robot.DOCK)<=.85
 
-# The sleep rule still accepts a returned, sufficiently charged robot.
-# Only promise an increase in charge when it actually touches the contacts.
+# A low battery needs a live dock, not a wait. Only completing rest tops it up.
 func robot_step(view: Dictionary,peer: int=0) -> Dictionary:
 	var device=view.spiderbot
 	if not device.get("owned",false):
@@ -179,13 +178,11 @@ func robot_step(view: Dictionary,peer: int=0) -> Dictionary:
 			return {"key":"spiderbot","title":"机器狗没电了。到机身旁按 E 收起，放回车库充电座。","short":"收回机器狗充电"}
 		return {"key":"spider_dock","phone":"spiderbot","title":"按 Tab 遥控机器狗，开回车库充电座。","short":"把机器狗开回车库"}
 	if float(device.battery)>=Plan.MIN_ROBOT: return {}
-	var charge=floori(device.battery)
-	var goal=int(Plan.MIN_ROBOT)
 	if not c.phone_power.chargers_powered(view):
 		return {"key":"pantry","title":c.phone_power.outage_hint(view)+"。也可以靠近机器狗按左键换电池。","short":"充电座断电 · 去厨房"}
 	if not c.spiderbot.dock_contact(device):
-		return {"key":"spider_dock","title":"机器狗 %d%%，没接上电。按 E 收起再放回底座，充到 %d%%。"%[charge,goal],"short":"对准充电座 · %d%%"%charge}
-	return {"key":"spider_dock","title":"机器狗正在充电，当前 %d%%，至少要充到 %d%%。"%[charge,goal],"short":"充电中 · %d%% / %d%%"%[charge,goal]}
+		return {"key":"spider_dock","title":"机器狗没接上电。按 E 收起，再对准充电座放下。入睡后会自动补电。","short":"对准充电座"}
+	return {}
 
 func stock_full(view: Dictionary) -> bool:
 	return view.five_day.world.get("preparation",{}).get("priority","")=="store" and reserve.amount(view)>reserve.CAPACITY-2*Plan.RATIONS

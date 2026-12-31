@@ -97,8 +97,9 @@ func check_bedside():
 	data.flags.radio_location="bathroom"
 	f.world.reserve={"gear":{"medical_kit":true,"portable_power":true},"goods":{"bread":2,"water":2,"parts":6},"radio_cell":true}
 	s.backup_connected=true; s.backup_seconds=1200.
-	data.spiderbot.battery=59.9; c.public=c.model.public_view()
+	c.public=c.model.public_view()
 	await approach("bed")
+	data.spiderbot.battery=0.; data.spiderbot.speed=0.; c.public=c.model.public_view()
 	var key=c.furniture.assigned(1)
 	c.handbook.tracked_place="bed"; c.handbook.tracked_event=f.event
 	c.handbook.map_route_mode="task"
@@ -107,14 +108,15 @@ func check_bedside():
 	bot.position=dock+Vector3(.3,0,0)
 	check("没接上电" in c.direct_goal() and c.handbook.destination()=="spider_dock","a bed pin follows the misaligned robot instead of offering an idle wait")
 	check("对准" in list.live_status(c).robot.get("short",""),"the open checklist distinguishes near from charging")
-	bot.position=dock
 	var hint=c.furniture.bed_hint(key)
-	check(hint=="[ E ] 上床休息" and c.furniture.bed_blocked(key),"bedside dims the action without showing battery percentages")
+	check(hint=="[ E ] 上床休息" and c.furniture.bed_blocked(key),"the bed is dimmed for a flat robot off the contacts")
 	c.furniture.transact(1,"rest",key)
-	check(c.notice_time>0 and "机器狗" in c.notice.text and "59%" in c.notice.text and "60%" in c.notice.text,"blocked sleep reaches the solo host, not just remote clients")
+	check(c.notice_time>0 and "机器狗没接上电" in c.notice.text,"the solo host is told to reseat the robot, not wait for charge")
 	check(c.furniture.session(1).is_empty() and c.five_day.preparation.sleep.pending().is_empty(),"a refused attempt leaves no bed vote")
-	data.spiderbot.battery=60.; s.bot_alarm=true; c.public=c.model.public_view()
-	check("按 R" in c.direct_goal() and c.five_day.phone.entry_page(c.handbook.phone)=="spiderbot" and not list.live_status(c).robot.is_empty(),"a sounding robot is not marked ready just because it is charged")
+	bot.position=dock
+	check(list.live_status(c).robot.is_empty() and c.handbook.destination()!="spider_dock" and data.spiderbot.battery==0.,"a docked flat robot is ready immediately without a preview top-up")
+	data.spiderbot.battery=59.9; s.bot_alarm=true; c.public=c.model.public_view()
+	check("按 R" in c.direct_goal() and c.five_day.phone.entry_page(c.handbook.phone)=="spiderbot" and not list.live_status(c).robot.is_empty(),"a docked robot still needs its siren switched off")
 	var phone=c.phone_power.ensure(1)
 	phone.source="charger_3"
 	check(c.handbook.destination()==phone.source and "取回手机" in c.direct_goal(),"even a pinned bed first points back to the local handset for remote control")
@@ -136,9 +138,9 @@ func check_bedside():
 	c.public=c.model.public_view()
 	c.door_pivot(c.five_day.intrusion.DOORS[0]).rotation.y=0.
 	west.rotation.y=.6
-	check(c.furniture.bed_blocked(key),"exact charge threshold reveals the still-open second bedroom door")
+	check(c.furniture.bed_blocked(key),"the second bedroom door still blocks rest")
 	c.furniture.transact(1,"rest",key)
-	check("西卧室" in c.notice.text and "一扇" in c.notice.text,"a retry reports the new blocker")
+	check("西卧室" in c.notice.text and "一扇" in c.notice.text and data.spiderbot.battery==59.9,"a retry reports the door without granting the overnight charge")
 	west.rotation.y=0.
 	var shutter=c.door_pivot("garage_front")
 	shutter.set_meta("opening",1.)

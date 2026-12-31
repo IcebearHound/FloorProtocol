@@ -2824,6 +2824,7 @@ func fourth_day_storage_and_sleep():
 		if not check(not c.model.flag(door+"_open"),"actual bedroom door closes from inside: "+door): return
 	if not await physical("rest"): return
 	check(c.public.five_day.event=="D4-03","full actual procurement, protection, optics, robot practice and sleep lead to fourth night")
+	check(c.public.spiderbot.battery>=60.,"the robot is ready for the fourth night without waiting at the charger")
 	if c.public.five_day.event=="D4-03" and wants_after("D4-03"): await fourth_day_intrusion_route()
 
 func charge_phone_if_low(minimum_level: float=25) -> bool:
@@ -4912,11 +4913,8 @@ func track_robot_practice(task_id: String) -> bool:
 
 func preparation_robot_route() -> bool:
 	var practice=c.five_day.preparation.robot
-	if c.public.five_day.done.has("lure") and not c.public.spiderbot.packed and c.spiderbot.actor.position.distance_to(practice.DOCK)<.85:
-		for frame in 30*60:
-			if float(c.public.spiderbot.battery)>=80: break
-			await step()
-		return check(float(c.public.spiderbot.battery)>=80,"completed actual robot practice remains deployed and charged at dock")
+	if c.public.five_day.done.has("lure") and c.five_day.preparation.robot_home(c.public.spiderbot):
+		return check(c.five_day.preparation.robot_step(c.public).is_empty(),"completed practice leaves the robot ready at the dock")
 	var f=c.public.five_day
 	var prep_start=f.world.preparation
 	var verify_shutter=not f.done.has("lure") and int(prep_start.get("route_index",0))<2 and not c.model.flag("garage_front_open")
@@ -4982,10 +4980,7 @@ func preparation_robot_route() -> bool:
 	await capture_endpoint("shutter-close")
 	key(KEY_E); key(KEY_E,false); await step(180)
 	if not check(not c.model.flag(shutter+"_open") and c.five_day.reinforcement.opening("shutter")<.025,"actual E closes the garage behind the returning robot"): return false
-	for frame in 30*60:
-		if float(c.public.spiderbot.battery)>=80: break
-		await step()
-	return check(not c.public.spiderbot.packed and float(c.public.spiderbot.battery)>=80 and c.spiderbot.actor.position.distance_to(practice.DOCK)<.85,"actual robot returns deployed and charged for night")
+	return check(c.five_day.preparation.robot_step(c.public).is_empty(),"the returning robot is ready without waiting for charge")
 func alley_guidance() -> bool:
 	key(KEY_TAB); key(KEY_TAB,false); await step(3)
 	if not check(c.panel.visible and c.modal_key=="handbook","alley guidance opens actual carried phone"): return false
