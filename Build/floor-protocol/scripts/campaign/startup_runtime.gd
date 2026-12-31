@@ -40,19 +40,23 @@ const SERVICES=CATALOG+SHELL_TYPES+[
 	"res://scripts/campaign/phone_facility.gd",
 	"res://scripts/campaign/dialogue_audio.gd", "res://scripts/campaign/chapter_director.gd"
 ]
-# The two legacy rooms parse scripts and shaders at first sight. Compile
-# these small types with the other gameplay scripts. Packed scenes,
-# their geometry and the phone icon cache remain on their original paths.
-const FACILITY_TYPES=[
-	# Keep department scripts and coatings on this ordered reader, not
-	# nested inside the scene worker during a cold floor load.
-	"res://scripts/editable_floor.gd",
-	"res://scripts/campaign/wall_terminal.gd",
-	"res://scripts/facility_dossier.gd",
+# The two packed rooms can be read once their attached types are ready.
+# Departments are fitted later, never in either scene's parser. A home
+# entry can compile these alongside the live five-day cast, but must join
+# before binding a floor or handing off to a second round.
+const DEPARTMENTS=[
 	"res://scripts/ward_service.gd",
 	"res://scripts/campaign/safe07_checkpoint.gd",
 	"res://scripts/campaign/safe07_reprises.gd",
 	"res://scripts/campaign/safe07_vertical.gd",
+	"res://scripts/campaign/facility_story.gd",
+]
+const FACILITY_TYPES=[
+	# Keep room scripts and coatings on this ordered reader, not
+	# nested inside the scene worker during a cold floor load.
+	"res://scripts/editable_floor.gd",
+	"res://scripts/campaign/wall_terminal.gd",
+	"res://scripts/facility_dossier.gd",
 	"res://scripts/environment_dressing.gd",
 	"res://scripts/shelter_fittings.gd",
 	"res://scripts/campaign/safe07_dispatch_case.gd",
@@ -105,7 +109,6 @@ const SHARED=["res://scripts/campaign/startup_scene_data.gd"]+FACILITY_TYPES+ROU
 	"res://scripts/campaign/phone_power.gd",
 	"res://scripts/campaign/phone_services.gd",
 	"res://scripts/campaign/phone_social.gd",
-	"res://scripts/campaign/facility_story.gd",
 	"res://scripts/campaign/loading_trace.gd",
 	"res://scripts/campaign/static_shadow_batches.gd",
 	"res://scripts/asset_library.gd",
@@ -206,7 +209,7 @@ const FIELD=HANDSET+[
 ]
 # Restoring equipment and clearing abandoned holds do not require the
 # neighborhood, its light rigs or its five-day scene controllers.
-const FACILITY=SHARED+HANDSET+[
+const FACILITY=SHARED+DEPARTMENTS+HANDSET+[
 	"res://scripts/campaign/five_day_repair_tool.gd",
 	"res://scripts/campaign/five_day_emergency_boards.gd",
 	"res://scripts/campaign/spiderbot.gd",
@@ -222,4 +225,4 @@ const MEDIA_TYPES=[
 	"res://scripts/campaign/five_day_chicken_motion.gd",
 ]
 const ENTRY=SHARED+NEIGHBORHOOD+FIELD+["res://scripts/actor_weapon.gd"]+MEDIA_TYPES
-const DEPENDENCIES=ENTRY+STORY
+const DEPENDENCIES=ENTRY+STORY+DEPARTMENTS

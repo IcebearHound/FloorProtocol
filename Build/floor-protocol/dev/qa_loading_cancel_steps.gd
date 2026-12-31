@@ -192,6 +192,7 @@ func reached(game,phase: String) -> bool:
 			var map=loading.prepared_map
 			return map.has_node("Buildings/NPCResidence/RenderBatches") and not map.has_node("CurrentBuildingOcclusion")
 		"fuel": return loading.generation in loading.fitting_groups.values()
+		"departments": return loading.script_job is Loading.DepartmentRead
 		"displays": return loading.script_job is Loading.DisplayRead
 		"platform": return loading.static_ready and loading.pending_requests.has(PLATFORM)
 		"room_probe":
@@ -254,6 +255,7 @@ func run():
 	elif displays_only: phases=["displays"]
 	elif community_only: phases=["community"]
 	elif "--cancel-fuel" in OS.get_cmdline_user_args(): phases=["fuel"]
+	elif "--cancel-departments" in OS.get_cmdline_user_args(): phases=["departments"]
 	elif "--stale-pages" in OS.get_cmdline_user_args(): phases.insert(1,"source")
 	elif prepared: phases.insert(1,"media")
 	while not phases.is_empty():
@@ -291,6 +293,10 @@ func run():
 				elif RenderingServer.get_current_rendering_method()=="gl_compatibility" and DisplayServer.get_name()!="headless" and RenderingServer.render_loop_enabled:
 					phases.append("room_probe")
 		var work=game.render_quality_ticket if phase=="quality" else null
+		var rooms=loading.script_job if phase=="departments" else null
+		if rooms:
+			rooms.set_paused(true)
+			check(loading.story_job==null and not loading.resources.has_all(Loading.Runtime.DEPARTMENTS),"only the post-story worker holds the unfinished departments")
 		var media=loading.script_job if phase=="media" else null
 		var display=loading.script_job if phase=="displays" else null
 		var reader_ref=weakref(display) if display else null
@@ -303,6 +309,8 @@ func run():
 		game.return_menu()
 		await loading.drain_requests()
 		check(loading.script_job==null,"private script thread joined: "+phase)
+		if rooms:
+			check(rooms.cancelled and not rooms.thread.is_started() and not loading.runtime_ready and loading.activation_model==null,"retire the paused departments before re-entry")
 		check(loading.pattern_task<0,"residential patterns joined: "+phase)
 		check(loading.fitting_groups.is_empty(),"all fitting workers reaped: "+phase)
 		if media:
@@ -367,6 +375,8 @@ func run():
 				await process_frame
 				check(not loading.busy and game.players.is_empty() and not paused_floor.can_process() and not FileAccess.file_exists(game.campaign.model.save_path),"no live round on a partial floor")
 		await loading.begin(false)
+		if "--cancel-departments" in OS.get_cmdline_user_args():
+			check(loading.resources.has_all(Loading.Runtime.DEPARTMENTS) and loading.runtime_ready and loading.script_job==null,"restart completes facility types before entry")
 		if is_instance_valid(paused_floor):
 			check(game.facility_ready and game.world.staged_floor==null and paused_floor.binding==paused_floor.Binding.DONE,"restart finishes the interrupted binding")
 			check(game.nav.graph==circulation and game.nav.phase==3 and circulation.get_point_count()>0 and first_sheet==paused_floor.get_node("Areas/B1"),"same survey, completed structural links")

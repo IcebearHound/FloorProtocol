@@ -468,7 +468,7 @@ func desk_input(event: InputEvent):
 
 func _process(_delta):
 	if story_job: story_job.set_paused(hold_background_read())
-	if script_job is ClinicRead: script_job.set_paused(hold_background_read())
+	if script_job is ClinicRead or script_job is DepartmentRead: script_job.set_paused(hold_background_read())
 	if not preloading or foreground_claimed or busy:
 		last_desk_us=0
 		return
@@ -788,6 +788,7 @@ func startup(force_residential: bool=false) -> bool:
 	if ticket==generation and not complete and story_job: await join_story(ticket,false)
 	if ticket!=generation: return false
 	if not complete:
+		if not resources.has_all(Runtime.DEPARTMENTS): runtime_ready=false
 		preloading=false; startup_complete=false
 		discard_map(); hide()
 		if foreground_claimed: finish(false)
@@ -1180,7 +1181,7 @@ func prepare_startup(ticket: int) -> bool:
 	if ticket!=generation or not loaded: return false
 	# Live entries can fit residents and furniture while the last story
 	# scripts compile. Offline capture still observes a fully joined tree.
-	if Cache.recording or static_scene_prepared.has_connections():
+	if not story_job or Cache.recording or static_scene_prepared.has_connections():
 		if not await join_story(ticket,true): return false
 		prepare_patterns()
 	static_scene_prepared.emit(prepared_map)
@@ -1245,6 +1246,35 @@ func refresh_player_motion():
 			cache[key]=entry
 			break
 
+# These types are not scene attachments. Wait for the single story
+# compiler before launching them, and return the slot before showroom I/O.
+class DepartmentRead extends ScriptBatch:
+	pass
+
+func prepare_entities(chapter,ticket: int) -> bool:
+	if resources.has_all(Runtime.DEPARTMENTS):
+		return await chapter.five_day.prepare(chapter,self,ticket)
+	var rooms=DepartmentRead.new()
+	var profile="--profile-loading" in OS.get_cmdline_user_args()
+	if script_job or story_job or rooms.start(Runtime.DEPARTMENTS,profile)!=OK:
+		game.hud.notify("无法读取设施资料，请重新进入。",8)
+		return false
+	script_job=rooms
+	var complete=await chapter.five_day.prepare(chapter,self,ticket)
+	if ticket!=generation: return false # retirement owns the join
+	var at=Time.get_ticks_usec()
+	if not complete: rooms.cancel()
+	while ticket==generation and not rooms.collect(resources): await get_tree().process_frame
+	if ticket!=generation: return false
+	script_job=null
+	if profile: print("ENTRY_DEPARTMENTS wait_ms=",(Time.get_ticks_usec()-at)/1000.," types=",rooms.count())
+	if not complete: return false
+	if not rooms.fault.is_empty() or not resources.has_all(Runtime.DEPARTMENTS):
+		push_error("Incomplete facility scripts: "+rooms.fault)
+		game.hud.notify("设施资料读取失败，请检查游戏文件。",8)
+		return false
+	return true
+
 func prepare_activation(ticket: int) -> bool:
 	var chapter=game.campaign
 	var staged=prepared_map
@@ -1283,7 +1313,7 @@ func prepare_activation(ticket: int) -> bool:
 			return false
 		prepare_patterns()
 	chapter.spiderbot.setup(chapter)
-	var complete=await chapter.five_day.prepare(chapter,self,ticket)
+	var complete=await prepare_entities(chapter,ticket)
 	if complete and ticket==generation:
 		queue_surfaces()
 		preparation_save_attempts=initial.save_attempts
@@ -2737,6 +2767,7 @@ func retire_requests():
 		story_job.cancel()
 		runtime_ready=false
 	if script_job: script_job.cancel()
+	if not resources.has_all(Runtime.DEPARTMENTS): runtime_ready=false
 	if desk_media: desk_media.cancel()
 	for reader in pending_requests.values():
 		if reader is ScriptBatch:
