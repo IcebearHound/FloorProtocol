@@ -219,6 +219,8 @@ func finishing_steps() -> Array:
 	return [invitation.setup.bind(self),exchange.setup.bind(self),community_call.setup.bind(self),prepare_window,visitors.setup.bind(self),delivery.setup.bind(self),carbon.setup.bind(self)]
 
 func prepare_anchors():
+	# Keep the map pin, but only the rotary set can be used at the hall table.
+	if c.targets.has("phone"): c.targets.phone.collision_layer=0
 	setup_router()
 	anchor("five_aunt","回家路口",Space.point(c,"A01",Vector3(-42.0,1.45,-21.0)),Space.point(c,"A01",Vector3(-40.8,.19,-21.0)))
 	# Stand beside the original storage corner; the former approach was inside
@@ -762,7 +764,6 @@ func _interaction_hint(key: String) -> String:
 	if key in refuge.targets.values(): return refuge.hint(refuge.targets.find_key(key))
 	if key=="five_fixed_alarm" and c.public.five_day.event=="D4-02" and c.public.five_day.done.has("alarm"):
 		lines.append("[ Q ] 停止外放" if c.public.five_day.world.get("well_aid",{}).get("alarm_on",false) else "[ Q ] 试响外墙喇叭 3 秒")
-	if lines.is_empty(): return "[ E ] 打开手机 · 回拨与资料" if key=="phone" else ""
 	return "\n".join(lines)
 
 func operable_door(key: String) -> String:
@@ -898,7 +899,6 @@ func input(event: InputEvent) -> bool:
 		if task.is_empty():
 			if code!=KEY_E: return false
 			if aimed=="five_router": c.request("cabinet","toggle",str(c.targets.five_router.get_meta("cabinet_proxy"))); return true
-			if aimed=="phone": c.handbook.phone.apps.records_tab="回拨与资料"; c.handbook.open("records"); return true
 			return narrative_station(aimed)
 		if code!=work_button(aimed,task.id): return false
 		if task.id in ["entry_camera","side_camera"]:

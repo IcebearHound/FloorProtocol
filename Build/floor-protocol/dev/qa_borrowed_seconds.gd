@@ -123,9 +123,7 @@ func examine():
 	pose(front,c.Reach.nearest(c.targets.home_light_living,p.camera.global_position))
 	check(c.aim()=="home_light_living","the same position can still operate the living room switch")
 	pose(front,dial-Vector3.UP*.492+Vector3.BACK*.054)
-	check(c.aim()=="phone","looking below the clock still reaches the phone shortcut")
-	# The physical handset is inside the shortcut's broad trigger.
-	# The authored second ray gives the extension the direct hit.
+	check(c.aim()!="phone" and c.five_day.hint("phone").is_empty(),"looking below the clock never offers the mobile records shortcut")
 	pose(front,c.targets.five_hall_set.global_position)
 	check(c.aim()=="five_hall_set","a direct look at the handset still selects the extension")
 	pose(Vector3(-4.6,3.781,.85),dial)

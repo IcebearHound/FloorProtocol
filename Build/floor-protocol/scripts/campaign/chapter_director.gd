@@ -2267,7 +2267,6 @@ func query_aim() -> String:
 	# Prefer a directly aimed, physically reachable prop behind those areas;
 	# preserve both original interactions and every solid collision.
 	if five_day.enabled():
-		hit=preload("res://scripts/campaign/physical_items.gd").at_hall_set(p,q,hit)
 		var broad=hit; var exclusions=[p.get_rid()]
 		var stock_props=preload("res://scripts/campaign/physical_items.gd").RESERVE_PROPS.get(public.five_day.event,[])
 		var inspect_stock=not stock_props.is_empty()
