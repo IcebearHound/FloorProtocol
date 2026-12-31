@@ -9,6 +9,7 @@ var paths={}
 var path_clocks={}
 var deck: Array=[]
 var cursor=0
+var patrol_roster: Array=[]
 var old_modes={}
 var round_id=-1
 const Porter=preload("res://scripts/campaign/night_porter.gd")
@@ -38,16 +39,46 @@ func reset():
 	for slot in range(3): spawn_slot(slot)
 	spawn_borrower()
 
+func forget_inspection(serial: int):
+	var id="monster_"+str(serial)
+	game.lockers.cancel(id)
+	game.lockers.passes.erase(id)
+
+func next_patrol_serial() -> int:
+	# The appearance deck restarts when the scene loads, not the saved
+	# patrols. Borrowers and personal pursuers own separate serial ranges.
+	var serial=0
+	for m in game.state.monsters:
+		if m.kind!="borrower" and not m.has("pursuing"): serial=maxi(serial,m.serial)
+	return serial+1
+
+func adopt_patrols():
+	var roster=game.state.monsters
+	if is_same(patrol_roster,roster): return
+	patrol_roster=roster
+	var seen={}
+	for m in roster:
+		if m.kind=="borrower" or m.has("pursuing"): continue
+		if seen.has(m.serial):
+			# Older resumed shifts could assign one serial to two guards.
+			# Neither may inherit a partly forced door of uncertain ownership.
+			forget_inspection(m.serial)
+			m.serial=next_patrol_serial()
+		seen[m.serial]=true
+
 func spawn_slot(slot: int):
 	var s=game.state
+	adopt_patrols()
 	var key=deck[cursor%deck.size()]
 	cursor+=1
 	var pos=Levels.seated(SPAWNS[slot])
 	if game.nav_ready:
 		var c=game.reachable_cell(pos); pos=Levels.point(c)
-	var item={"key":key,"kind":kind_for(key),"pos":pos,"yaw":0.0,"mode":"idle","until":s.elapsed+5,"target":0,"home":slot,"spawned":s.elapsed,"seen":s.elapsed,"serial":cursor,"heading":Vector3.ZERO,"hit":false,"patrol":slot*17,"patrol_until":s.elapsed+25}
+	var item={"key":key,"kind":kind_for(key),"pos":pos,"yaw":0.0,"mode":"idle","until":s.elapsed+5,"target":0,"home":slot,"spawned":s.elapsed,"seen":s.elapsed,"serial":next_patrol_serial(),"heading":Vector3.ZERO,"hit":false,"patrol":slot*17,"patrol_until":s.elapsed+25}
 	if s.monsters.size()<=slot: s.monsters.append(item)
-	else: s.monsters[slot]=item
+	else:
+		forget_inspection(s.monsters[slot].serial)
+		s.monsters[slot]=item
 	if key not in s.monster_seen: s.monster_seen.append(key)
 	paths.erase(slot); path_clocks.erase(slot)
 
@@ -192,6 +223,7 @@ func recoil(m: Dictionary,delta: float):
 
 func tick(delta: float):
 	var s=game.state
+	adopt_patrols()
 	for p in game.players.values():
 		if p.death_until>0 and s.elapsed>=p.death_until:
 			p.death_until=0

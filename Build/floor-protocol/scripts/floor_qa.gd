@@ -128,6 +128,7 @@ func _ready():
 	await radar_test()
 	await locker_test()
 	await locker_rescue()
+	patrol_identity()
 	await visual_review()
 	await objectives()
 	finish()
@@ -267,6 +268,32 @@ func locker_rescue():
 			check(gap>.54 and gap<1.1 and SurveyProbe.standing(game,p.position) and game.campaign.vitals.can_reach(p,other),"B3_exit_next_to_patient_with_a_clear_rescue_line",p.position)
 			check(other.position==aisle and other.downed and game.state.hide_spots.is_empty() and game.expedition.cabinets.sessions.is_empty(),"B3_only_rescuer_moves_and_occupancy_clears")
 	game.players.erase(2); game.roster.erase(2); other.free()
+
+func patrol_identity():
+	var s=game.state
+	var patrol=game.monsters
+	var live=s.monsters
+	var seen=s.monster_seen.duplicate()
+	var deck_cursor=patrol.cursor
+	var passes=game.lockers.passes
+	var checks_before=s.locker_checks
+	# Restored after slot 2 rotated. The next deck draw used to reuse 4.
+	s.monsters=live.duplicate(true)
+	s.monsters[2].serial=4
+	patrol.cursor=3
+	game.lockers.passes={"monster_1":{},"monster_4":{}}
+	s.locker_checks={"monster_1":{"peer":2},"monster_4":{"peer":1}}
+	patrol.spawn_slot(0)
+	check(s.monsters[0].serial==5 and s.monsters[2].serial==4 and s.monsters[3].serial==100000,"restored_patrol_rotation_cannot_alias_an_inspector")
+	check(not s.locker_checks.has("monster_1") and not game.lockers.passes.has("monster_1") and s.locker_checks.has("monster_4"),"rotation_only_retires_its_own_inspection")
+	# A save written by an older build may already contain the collision.
+	s.monsters=s.monsters.duplicate(true)
+	s.monsters[1].serial=4
+	patrol.tick(0.)
+	check(s.monsters[1].serial==4 and s.monsters[2].serial==6 and not s.locker_checks.has("monster_4") and not game.lockers.passes.has("monster_4"),"ambiguous_inspection_is_cancelled_instead_of_transferred")
+	s.monsters=live; s.monster_seen=seen; patrol.cursor=deck_cursor
+	game.lockers.passes=passes; s.locker_checks=checks_before
+	patrol.tick(0.)
 
 func visual_review():
 	game.state.mimic_active=false; game.hud.notice_until=0
