@@ -3859,7 +3859,11 @@ func dawn_evacuation_route():
 		if not await Survival.carry_departure_bottle(self): return
 		var cargo=evacuation.route.state().cargo
 		if cargo.mode=="ground" and float(cargo.position[1])> -8:
-			if not await walk("original stored bathroom tool case",point("bath_storage")): return
+			if not await walk("original stored bathroom tool case",point("five_evac_cargo")): return
+			var kit=c.targets.five_evac_cargo
+			var face=evacuation.route.case.get_node("Tooling07/CaseBadge07")
+			var bow=evacuation.route.case.get_node("OriginalCaseMetalHandle")
+			if not check(face.is_visible_in_tree() and kit.global_position.distance_to(bow.global_position)<.001 and c.Reach.nearest_surface(kit,face.global_position).distance_to(face.global_position)<.001,"aim is on the metal bow and the same pickup volume covers the 07 badge"): return
 			await aim(c.targets.five_evac_cargo)
 			if c.aim()!="five_evac_cargo":
 				await inspect_station("five_evac_cargo")
@@ -3883,10 +3887,18 @@ func dawn_evacuation_route():
 			if not check(not c.five_day.underground.tools_line.body.visible and not c.public.five_day.world.reserve.gear.has("well_tools"),"dawn custody exposes only one original tool case"): return
 		if not c.public.five_day.done.has("observe"):
 			if not await walk("real double-gate hatch observation end",point("hatch_observation")): return
+			var scope=evacuation.lane.scope
+			var ocular=scope.get_node("Eyepieces")
+			if not check(scope.is_visible_in_tree() and ocular.has_node("Municipal") and ocular.has_node("Metro") and ocular.global_basis.z.dot(ocular.global_position.direction_to(p.camera.global_position))>.9,"both enamel eyepieces face the in-room observation point"): return
 			await aim(c.targets.five_evac_view); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
 			if not check(c.modal_key=="five_evac_record" and evacuation.observation.views.size()==2,"normal 左键 opens two independent physical gate optics"): return
 			await step(48)
 			var channels=evacuation.observation.channels
+			for gate in ["municipal","metro"]:
+				var lens=channels[gate].lens
+				var leaf=c.five_day.underground.gates[gate]
+				var goal=evacuation.observation.rigs[gate].goal
+				if not check(absf(goal.z-leaf.position.z)<.01 and lens.is_position_in_frustum(evacuation.props.to_global(goal)),"the real aperture is in the live "+gate+" view"): return
 			key(KEY_2); key(KEY_2,false); await step(12)
 			if not check(channels.metro.zoomed and not channels.municipal.zoomed and channels.metro.lens.fov<channels.municipal.lens.fov,"2 zooms the live metro feed without changing the municipal camera"): return
 			await capture_endpoint("gate-feeds")
@@ -3903,6 +3915,7 @@ func dawn_evacuation_route():
 			if not await physical("open"): return
 			await step(185)
 			if not check(c.public.five_day.world.underground.gates.metro>.99 and c.public.five_day.world.underground.gates.municipal<.01,"controlled metro opening preserves municipal isolation"): return
+			if not check(not evacuation.lane.scope.is_visible_in_tree() and c.targets.five_evac_view.collision_layer==0,"open hatch folds away both the optical assembly and its ray"): return
 			await aim(c.targets.five_hatch); key(KEY_E); key(KEY_E,false); await step(3)
 			if not check(c.access.riders.has(1),"normal E engages actual original bathroom ladder"): return
 			Input.action_press("back")

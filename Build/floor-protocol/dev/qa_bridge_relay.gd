@@ -26,17 +26,18 @@ func go(station: String) -> bool:
 
 func bedroom() -> bool:
 	if host:
-		if not await walk_line("radio shelf",c.ORIGIN+Vector3(-11.95,.47,-30.26)): return false
+		if not await walk_line("radio shelf",point("pipe")): return false
 		if not await aim_receiver_surface(): return false
 		await take()
 		if not check(c.modal_key=="five_evac_record","receiver opened"):return false
 		await step(50); await take()
 		if c.panel.visible:await take(KEY_ESCAPE)
-		if not await walk_line("case beside lid",c.ORIGIN+Vector3(-11.95,.47,-28.57)):return false
+		if not await walk_line("case beside lid",point("five_evac_cargo")):return false
 		if not await go("five_evac_cargo"):return false
 	if not await wait_for(func():return done("radio") and route_data().cargo.mode=="held","broadcast and case",35.): return false
+	if not check(evac.lane.next_step().key=="five_evac_view","either peer can observe after one partner has taken the only case"):return false
 	if host:
-		if not await walk_line("optics",c.ORIGIN+Vector3(-12.08,.47,-27.65)):return false
+		if not await walk_line("optics",point("hatch_observation")):return false
 		if not await focus_on("five_evac_view"):return false
 		await take(MOUSE_BUTTON_LEFT)
 		if not check(evac.observation.views.size()==2,"two live optics"):return false
@@ -47,7 +48,7 @@ func bedroom() -> bool:
 		await take(KEY_ESCAPE)
 		if route_data().cargo.mode=="ground":
 			if not await go("five_evac_cargo"):return false
-		if not await walk_line("step up to hatch",c.ORIGIN+Vector3(-11.71,.47,-28.45)):return false
+		if not await walk_line("step up to hatch",point("five_hatch")):return false
 		if not await go("five_hatch"):return false
 	if not await wait_for(func():return done("open") and c.public.five_day.world.underground.gates.metro>.99,"metro gate raised",18.):return false
 	await step(18)

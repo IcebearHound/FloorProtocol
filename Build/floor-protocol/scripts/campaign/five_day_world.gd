@@ -494,7 +494,7 @@ func owns(key: String) -> bool:
 	if enabled() and reinforcement.rear_photo_offered(c.public,key): return true
 	# The receiver stays usable between programmes even when the only
 	# pending objective is the hatch. Its reader, not a task, owns E and left click.
-	if key=="pipe" and enabled() and (c.public.five_day.event=="D5-05" or refuge_radio.ringing(c.public)): return true
+	if key=="pipe" and enabled() and (c.public.five_day.event in ["D5-05","E-01"] or refuge_radio.ringing(c.public)): return true
 	if enabled() and (key=="spider_dock" or preparation.robot.at_shutter(key)): return true
 	if key=="home_door" and c.public.five_day.event=="D4-01" and not c.public.five_day.done.has("open"): return true
 	return key in [underground.lift.CONTROL,underground.lift.DOOR] or (key=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false)) or not preparation.surveillance.hint(key).is_empty() or not tasks_for(key).is_empty() or narrative_station(key)
@@ -609,8 +609,10 @@ func _interaction_hint(key: String) -> String:
 		if key=="five_evac_steps" or not inspect.is_empty(): return inspect
 	var evacuation_hint=evacuation.route.hint(key)
 	if key=="five_evac_support" or not evacuation_hint.is_empty(): return evacuation_hint
-	if c.public.five_day.event=="E-01" and key=="five_evac_view": return "[ 左键 ] 查看两条路的铁门"
-	if c.public.five_day.event=="E-01" and key=="pipe": return "[ 左键 ] 复查清晨撤离广播 · [ E ] 收起收音机" if c.public.five_day.done.has("radio") else "[ E ] 核对清晨撤离广播"
+	if c.public.five_day.event=="E-01" and key=="pipe":
+		var missing=refuge_radio.recovery(c.public,c.game.local_player.peer_id)
+		if not missing.is_empty(): return missing.title
+		return "[ 左键 ] 重听广播   [ E ] 收起收音机" if c.public.five_day.done.has("radio") else "[ E ] 听清晨广播，核对通行信息"
 	if key=="five_hatch" and evacuation.active(c.public) and underground.hatch_open(c.public.five_day):
 		if c.public.five_day.event=="E-01" and c.access.shafts.has(underground.SHAFT): return ""
 		return c.access.hint(underground.DESCENT,"沿梯道下行 · W / S 攀爬")

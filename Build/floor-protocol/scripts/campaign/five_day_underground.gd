@@ -321,7 +321,7 @@ func access_reason(key: String) -> String:
 	if not key.ends_with("_down"): return ""
 	if key!=DESCENT: return "当前地下检修通道尚未开放；请按已核实的检修任务使用指定入口。"
 	if hatch_open(c.model.data.five_day): return ""
-	if c.model.data.five_day.event=="E-01": return "听清晨的广播，再看铁门和栅栏是否都关好了。"
+	if c.model.data.five_day.event=="E-01": return w.evacuation.lane.before_open(c.model.data.five_day)
 	return "这块盖板先别开。检查好锁扣，等接应通知。"
 
 func visuals():

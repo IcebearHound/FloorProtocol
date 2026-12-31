@@ -66,7 +66,7 @@ func setup(world):
 	_world=weakref(world); c=w.c; observed={}; signs={}; staff=[]; train_layers={}; door_records=[]
 	props=Node3D.new(); props.name="DawnEvacuation"; w.root.add_child(props)
 	var at=c.map.get_node("Entrances/A02_Bathroom").get_meta("shaft_center")
-	w.anchor("five_evac_view","查看车站铁门和排水道栅栏",at+Vector3(-.3,.45,-.2),at+Vector3(-.7,0,.4))
+	w.anchor("five_evac_view","双筒观察镜 · 排水道和车站",at+Vector3(-.3,.45,-.2),at+Vector3(.60,.10,-.60))
 	var steps=Vector3(-9,-10,-30) if Space.active(c) else Vector3(-2.15,-9.305532,-35)
 	var junction=Vector3(-9,-10,-40) if Space.active(c) else Vector3(-2.15,-9.305532,-46)
 	bridge=Vector3(-18,-10,-45) if Space.active(c) else Vector3(-15,-9.305532,-55.5)
@@ -305,10 +305,12 @@ func input(event: InputEvent) -> bool:
 	var code=FieldInput.pressed(event)
 	if code==KEY_NONE: return false
 	if transfer.input(code) or lane.input(code): return true
-	if code==KEY_E and c.aim()=="pipe" and c.public.five_day.event=="E-01" and not c.public.five_day.done.has("radio"):
-		record_key="pipe"; c.open_panel("five_evac_record"); return true
-	if code==MOUSE_BUTTON_LEFT and c.aim()=="pipe" and (c.public.five_day.event!="E-01" or c.public.five_day.done.has("radio")):
-		record_key=c.aim(); c.open_panel("five_evac_record"); return true
+	if c.aim()=="pipe" and code in [KEY_E,MOUSE_BUTTON_LEFT]:
+		var copy=c.public.five_day.event=="E-01" and not c.public.five_day.done.has("radio")
+		if code==(KEY_E if copy else MOUSE_BUTTON_LEFT):
+			var missing=w.refuge_radio.recovery(c.public,c.game.local_player.peer_id)
+			if not missing.is_empty(): c.message(missing.title); return true
+			record_key="pipe"; c.open_panel("five_evac_record"); return true
 	if code==MOUSE_BUTTON_LEFT and c.aim()=="five_evac_view": record_key="five_evac_view"; c.open_panel("five_evac_record"); return true
 	if route.input(code): return true
 	if code==KEY_E and c.aim()=="five_hatch" and w.underground.hatch_open(c.public.five_day):
@@ -427,12 +429,14 @@ func guard(event: String,task: String,id: int,section: String="") -> String:
 	if event not in ["E-01","E-02"]: return ""
 	var f=c.model.data.five_day; var s=state(); var token=c.member_tokens.get(id,"")
 	if s.is_empty(): return "正式撤离现场尚未准备。"
-	if task=="radio" and not w.preparation.reserve.state().get("radio_cell",false): return "独立收音机尚未接入电池。先在原收音机处补齐电池。"
+	if task=="radio":
+		var missing=w.refuge_radio.recovery(c.model.data,id)
+		if not missing.is_empty(): return missing.title+"。"
 	if task=="observe":
-		if float(s.observations.get(token,{}).get("clear",0))<3: return "在盖板旁往下看，确认铁门和栅栏后面没人。"
+		if float(s.observations.get(token,{}).get("clear",0))<3: return "对准盖板上的双筒观察镜按左键，看清两边闸后有没有人。"
 		if float(w.underground.state().gates.municipal)>=.01 or float(w.underground.state().gates.metro)>=.01: return "等铁门和栅栏都落到底，再看路上有没有人。"
 	if task=="open" and (not w.underground.state().metro_power or not w.underground.state().metro_latched): return "先在井底接通备用电源，转动红轮锁好车站铁门。"
-	if task=="open" and s.route.cargo.mode!="held": return "先提上储备箱旁的工具箱。"
+	if task=="open" and s.route.cargo.mode!="held": return "先"+route.pickup_title(s.route.cargo)+"。"
 	if task=="steps" and float(s.observations.get(token,{}).get(task,0))<3: return "请停下来，看清现场目标。"
 	if task=="sign" and section!=f.codes.section: return "对照拓印，按下同号的键。"
 	if task=="sign" and (not f.items.get("blueprint",false) or not f.items.get("plate_rubbing",false)): return "需携带原图与现场拓印，不能仅凭岔口的熟人声选择路线。"
@@ -501,7 +505,7 @@ func tick(delta: float):
 		var row=s.observations[token]
 		if f.event=="E-01":
 			if is_instance_valid(lane): lane.scan(p,token,row,f,s,dt)
-			if observation.observing(id) and float(w.underground.state().gates.municipal)<.01 and float(w.underground.state().gates.metro)<.01:
+			if f.done.has("radio") and not f.done.has("observe") and observation.observing(id) and float(w.underground.state().gates.municipal)<.01 and float(w.underground.state().gates.metro)<.01:
 				row["clear"]=minf(3.,float(row.get("clear",0))+dt)
 	if f.event=="E-02" and not s.boarded: journey.tick(s,dt)
 	if f.event=="E-02" and s.boarded and not s.arrived:
@@ -547,6 +551,10 @@ func visuals(delta: float=0):
 	if is_instance_valid(platform_link): platform_link.enabled=visible
 	route.visuals()
 	if visible and is_instance_valid(lane): lane.sync(c.public.five_day,s)
+	# A teammate may pack the set as soon as the shared slip is copied.
+	# Keep the evidence, but do not leave a working receiver on an empty shelf.
+	if c.modal_key=="five_evac_record" and record_key=="pipe" and c.panel.visible and not w.refuge_radio.powered(c.public):
+		c.close_panel()
 	observation.visuals()
 	receiver.visuals()
 	var station=w.false_platform.architecture

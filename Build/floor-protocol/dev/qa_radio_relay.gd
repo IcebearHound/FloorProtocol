@@ -15,6 +15,7 @@ class World extends RefCounted:
 	const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 	var out={}
 	var commits=0
+	var refuge_radio
 	func commit(): commits+=1
 	func request_context(id: int,_station: String) -> Dictionary: return {} if id in out else {"id":id}
 
@@ -39,6 +40,24 @@ func tick(host: String="",guest: String="",steps: int=1):
 		c.model.data.total_time+=.1
 		State.FiveDay.tick(c.model,.1,c.game.players.keys())
 		r.tick(.1)
+
+func check_morning_set():
+	# A carried receiver is not a source at the shelf, even with the original
+	# cell still installed. A second player may put it back for the group.
+	var trip=preload("res://scripts/campaign/five_day_evacuation.gd").new()
+	trip.c=c; trip._world=weakref(w); w.refuge_radio=r
+	f.event="E-01"; f.done={}; f.world.evacuation={"observations":{}}
+	c.model.data.flags.radio_location="packed"
+	c.model.data.physical_items={"members":{"1":"host","8":"replacement"},"bags":{"replacement":{"radio":1}}}
+	check("队友" in trip.guard("E-01","radio",1) and not r.powered(c.model.data),"a packed set sends the host to its actual custodian instead of granting a copy")
+	c.model.data.flags.radio_location="bathroom"
+	c.model.data.physical_items.bags.clear()
+	f.world.reserve.radio_cell=false
+	check("储备箱" in trip.guard("E-01","radio",1) and r.recovery(c.model.data,1).key=="five_lower_stock","a silent receiver returns to the battery slot")
+	f.world.reserve.radio_cell=true
+	check(r.in_use(c.model.data) and trip.guard("E-01","radio",1).is_empty(),"E is reserved while the working set still has a slip to copy")
+	f.done.radio=true
+	check(not r.in_use(c.model.data),"after copying the shared slip either player can pack the set")
 
 func run():
 	c.model.begin_five_day(572091)
@@ -107,5 +126,6 @@ func run():
 		if f.correction_published: break
 	check(f.correction_published and f.elapsed>=deadline and f.elapsed<=deadline+.1001,"publication remains tied to the stored programme time")
 	check(r.receipt(1).correction==0 and r.receipt(8).correction==0 and not f.done.has("correction"),"no invented playback credit or task completion for either listener")
+	check_morning_set()
 	print("RADIO_RELAY checks=",count," failures=",failures)
 	quit(0 if failures.is_empty() else 1)

@@ -4,6 +4,8 @@ extends RefCounted
 const LID=preload("res://assets/fieldwork/refuge/reserve_lid.png")
 const AUDIO=preload("res://assets/fieldwork/refuge/radio_plates.png")
 const POWER=preload("res://assets/fieldwork/refuge/power_selector.png")
+const GATES=preload("res://assets/fieldwork/refuge/gate_pair.png")
+const PORTS=[Rect2(0,.048,1,.465),Rect2(0,.54,1,.457)]
 const WIRED=Rect2(0,.095,1,.423)
 const BATTERY=Rect2(0,.545,1,.405)
 const AISLE=Basis(Vector3.FORWARD,Vector3.UP,Vector3.RIGHT)

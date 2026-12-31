@@ -2,7 +2,9 @@ extends Button
 ## A focus ring on the live subviewport. Both cameras keep running and
 ## neither zoom nor a button press supplies a clearance receipt.
 const Ink=preload("res://scripts/registry_skin.gd")
-const GREEN=Color("99e7c5")
+const Enamel=preload("res://scripts/campaign/refuge_enamel.gd")
+const BLUE=Color("82d9ff")
+const SHADOW=Color("081322e8")
 const AMBER=Color("ffbd76")
 var lens: Camera3D
 var title=""
@@ -17,6 +19,7 @@ func attach(camera: Camera3D,side: String):
 	number=1 if side=="municipal" else 2
 	title="排水道栅栏" if number==1 else "车站铁门"
 	accessibility_name=title+" · 切换放大"
+	tooltip_text=str(number)+" · "+title+"，点击放大或还原"
 	flat=true
 	mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -35,18 +38,22 @@ func sync(secure: bool,t: float,confirmed: bool):
 	locked=secure; amount=t; cleared=confirmed
 	queue_redraw()
 
+func readout(at: Vector2,text_line: String,ink: Color):
+	draw_string_outline(Ink.BODY,at,text_line,HORIZONTAL_ALIGNMENT_RIGHT,96,19,5,SHADOW)
+	draw_string(Ink.BODY,at,text_line,HORIZONTAL_ALIGNMENT_RIGHT,96,19,ink)
+
 func _draw():
-	var col=GREEN if locked else AMBER
+	var col=BLUE if locked else AMBER
 	var hot=has_focus() or is_hovered()
-	draw_rect(Rect2(Vector2.ZERO,size),Color("a7d6c108"))
-	var face=Color("071313d9")
-	draw_rect(Rect2(0,0,size.x,44),face)
-	draw_rect(Rect2(0,size.y-42,size.x,42),face)
-	draw_rect(Rect2(14,8,31,28),Ink.INK if hot else Color("2e4140"))
-	draw_string(Ink.INDEX,Vector2(14,30),str(number),HORIZONTAL_ALIGNMENT_CENTER,31,20,face if hot else Ink.INK)
-	draw_string(Ink.BODY,Vector2(57,30),title,HORIZONTAL_ALIGNMENT_LEFT,-1,21,Ink.INK)
-	draw_string(Ink.BODY,Vector2(size.x-124,30),"已闭锁" if locked else "落锁中" if number==1 else "已开启",HORIZONTAL_ALIGNMENT_RIGHT,104,19,col)
-	draw_circle(Vector2(size.x-109,23),5,col)
+	var crop: Rect2=Enamel.PORTS[number-1]
+	var pixels=Enamel.GATES.get_size()
+	var width=clampf(size.x-128.,172.,226.)
+	var plate=Rect2(11,9,width,width/4.8)
+	draw_texture_rect_region(Enamel.GATES,plate,Rect2(crop.position*pixels,crop.size*pixels))
+	var mid=plate.get_center().y
+	readout(Vector2(size.x-112,mid+7),"已闭锁" if locked else "落锁中" if number==1 else "已开启",col)
+	draw_circle(Vector2(size.x-87,mid),6,SHADOW)
+	draw_circle(Vector2(size.x-87,mid),4,col)
 	for x in [-1,1]:
 		for y in [-1,1]:
 			var offset=Vector2(x*size.x*.171,y*size.y*.168)
@@ -54,10 +61,9 @@ func _draw():
 			draw_polyline(PackedVector2Array([at-Vector2(17*x,0),at,at-Vector2(0,15*y)]),Color(Ink.INK,.77),2.)
 	for i in 24:
 		var at=Vector2(18+i*7,size.y-22)
-		var color=col if cleared or float(i+1)/24<=amount else Color("3c4c49")
-		draw_line(at+Vector2.DOWN*6,at+Vector2.UP*(9 if i%8==0 else 5),color,4)
-	draw_string(Ink.BODY,Vector2(size.x-136,size.y-14),"还原" if zoomed else "放大",HORIZONTAL_ALIGNMENT_RIGHT,116,18,Ink.INK)
-	var focus=Vector2(size.x-81,size.y-23)
-	draw_circle(focus,7,Ink.INK,false,1.8,true)
-	draw_line(focus+Vector2(5,5),focus+Vector2(12,12),Ink.INK,2.)
-	draw_rect(Rect2(Vector2.ONE,size-Vector2.ONE*2.),col if hot or zoomed else Color("415350"),false,2)
+		var color=col if cleared or float(i+1)/24<=amount else Color("8292a3")
+		var tick=at+Vector2.UP*(9 if i%8==0 else 5)
+		draw_line(at+Vector2.DOWN*8,tick+Vector2.UP*2,SHADOW,6)
+		draw_line(at+Vector2.DOWN*6,tick,color,3)
+	readout(Vector2(size.x-112,size.y-15),"已放大" if zoomed else "全景",col if zoomed else Ink.INK)
+	if hot or zoomed: draw_rect(Rect2(Vector2.ONE,size-Vector2.ONE*2.),col,false,2)

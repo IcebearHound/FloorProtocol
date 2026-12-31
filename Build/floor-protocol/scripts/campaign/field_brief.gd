@@ -309,8 +309,11 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				if f.get("world",{}).get("evacuation",{}).get("route",{}).get("gate_secured",false):
 					return ["停步，回头看","铁闸落锁了。\n站着不动，听听还有几步。"]
 				return ["穿过铁门","等人都过了，铁门才会锁上。\n别把工具箱留在这头。"]
-			if d.has("observe"): return ["去地铁站","排水道那边已经封住了。\n现在能开昨天修好的铁门了。"]
-			if d.has("radio"): return ["查看岔路","接应的人负责封住排水道。\n出发前，看看栅栏落下没有。"]
+			var cargo=f.get("world",{}).get("evacuation",{}).get("route",{}).get("cargo",{})
+			if d.has("radio") and cargo.get("mode","")=="ground":
+				return ["带上 07 号工具箱","井里拉上来那只，盖上有块黄牌。\n过桥时还要把它带到对岸。"]
+			if d.has("observe"): return ["去地铁站","排水道已经封住了。\n只开昨晚修好的车站铁门。"]
+			if d.has("radio"): return ["看看闸后有没有人","对准盖板上的双筒观察镜。\n左边是排水道，右边是车站。"]
 			return ["确认出发批次","六点了。昨夜只更正了时间，\n还得听清这次让谁走。"]
 		"E-02":
 			var trip=f.get("world",{}).get("evacuation",{})

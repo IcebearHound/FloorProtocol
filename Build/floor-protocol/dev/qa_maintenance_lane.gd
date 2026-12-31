@@ -18,9 +18,26 @@ func aim(target: Node3D):
 			var point=target.global_position-c.ORIGIN-c.five_day.evacuation.bridge
 			check(absf(point.z-.652)<.035 and absf(point.y-.875)<.035 and absf(point.x)<3.,"ray points at yellow tape on the left pipe")
 
+func recover_case(label: String) -> bool:
+	var trip=c.five_day.evacuation
+	key(KEY_G); key(KEY_G,false); await step(10)
+	var cargo=trip.route.state().cargo
+	if not check(cargo.mode=="ground" and p.inventory.equipped=="none" and not c.panel.visible,"G sets the original case down at "+label): return false
+	var point=c.ORIGIN+Vector3(cargo.position[0],cargo.position[1],cargo.position[2])
+	var nav=c.handbook.navigation_destination()
+	if not check(nav.get("key","")=="five_evac_cargo" and nav.goal.distance_to(point)<.01 and "储备箱" not in trip.lane.next_step().title,"a drop at "+label+" sends both map and guidance to the same case, not back to stock"): return false
+	await aim(c.targets.five_evac_cargo)
+	if not check(absf(p.pitch)<=1.4 and c.aim()=="five_evac_cargo","the dropped case is reachable with the normal vertical look limit"): return false
+	key(KEY_E); key(KEY_E,false); await step(4)
+	if not check(trip.route.carrying(c.public,p.peer_id) and p.inventory.equipped=="evac_toolbox" and not c.panel.visible,"E picks the same case straight back up without paperwork"): return false
+	return await take_out_evac_case()
+
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	var ev=c.five_day.evacuation
 	var lane=ev.lane
+	if task_id=="open":
+		if not await recover_case("the bathroom observation point"): return false
+		if not check(c.handbook.destination()=="five_hatch" and "车站" in lane.next_step().title,"retaking the case restores the door action without losing the inspection"): return false
 	if task_id=="steps":
 		p.pitch=-1.4; await step(210)
 		if not check(ev.route.state().gate_secured and not c.public.five_day.done.has("steps"),"standing over the former floor hotspot cannot verify the gate"): return false
@@ -57,13 +74,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if ok and task_id=="steps":
 		p.yaw=0.; p.pitch=-.45; await step(18)
 		check(not ev.route.phantom.visible and lane.relays.all(func(bulb): return bulb.emission==lane.GREEN),"the last knock clears the grille")
-		key(KEY_G); key(KEY_G,false); await step(10)
-		if not check(ev.route.state().cargo.mode=="ground" and p.inventory.equipped=="none" and not c.panel.visible,"G sets the original case on the dry bank and frees the hand"): return false
-		await aim(c.targets.five_evac_cargo)
-		if not check(absf(p.pitch)<=1.4 and c.aim()=="five_evac_cargo","the dropped case is reachable with the normal vertical look limit"): return false
-		key(KEY_E); key(KEY_E,false); await step(4)
-		if not check(ev.route.carrying(c.public,p.peer_id) and p.inventory.equipped=="evac_toolbox" and not c.panel.visible,"E picks the same case straight back up without paperwork"): return false
-		if not await take_out_evac_case(): return false
+		if not await recover_case("the dry bank"): return false
 	if ok and task_id=="sign":
 		await step(6)
 		check(c.public.five_day.items.plate_rubbing and c.public.five_day.items.blueprint and lane.done,"pressing the correct number keeps both original documents")

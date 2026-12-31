@@ -2,6 +2,8 @@ extends "res://scripts/campaign/casting_surface.gd"
 ## The original guided service chest and its two carrying scales. One die,
 ## in metres at 420 mm, centred on the top of the original indexed lid.
 ## Compression catches, a recessed seal, captive loops and riveted stencil.
+const Enamel=preload("res://scripts/campaign/refuge_enamel.gd")
+const BADGE=preload("res://assets/fieldwork/refuge/case_07.png")
 const SIZE=Vector3(.23476,.2078,.42)
 const TOP=Basis.IDENTITY
 const BIT=Color("372f2b")
@@ -19,6 +21,7 @@ static func fit(parent: Node3D,top: Vector3,inner: Vector3,carrying: bool):
 		dies[carrying]=b.bake()
 	var shell=MeshInstance3D.new(); shell.name="Drawbolts"; shell.mesh=dies[carrying]
 	holder.add_child(shell)
+	Enamel.fit(holder,"CaseBadge07",BADGE,Vector3(0,.0076,.13),Basis(Vector3.RIGHT,-PI*.5),Vector2(.139,.0695))
 	return holder
 
 func lid(carrying: bool):
@@ -27,15 +30,6 @@ func lid(carrying: bool):
 	var top=Vector3(0,.001,.13)
 	soft(top,Vector3(.151,.006,.078),.011,Color.WHITE,RUBBER)
 	soft(top+Vector3.UP*.003,Vector3(.139,.005,.071),.006,Color.WHITE,COPPER,TOP,.001)
-	soft(top+Vector3.UP*.006,Vector3(.111,.002,.058),.004,BELT,PAINT,TOP,.0004)
-	for sign_x in [-1,1]:
-		stud(top+Vector3(sign_x*.062,.005,0),.36,TOP)
-		box(top+Vector3(sign_x*.046,.0073,0),Vector3(.002,.001,.039),DRY,PAINT)
-	var stamp=top+Vector3.UP*.0074
-	for y in [-1,1]: box(stamp+Vector3(-.018,0,.018*y),Vector3(.019,.001,.005),BIT,GLAZE)
-	for side in [-1,1]: box(stamp+Vector3(-.018+.010*side,0,0),Vector3(.005,.001,.037),BIT,GLAZE)
-	box(stamp+Vector3(.016,0,-.018),Vector3(.026,.001,.005),BIT,GLAZE)
-	box(stamp+Vector3(.019,.00005,0),Vector3(.006,.001,.042),BIT,GLAZE,Basis(Vector3.UP,-.42))
 	var hinge=Vector3(0,.001,-.132)
 	soft(hinge,Vector3(.145,.006,.069),.01,Color.WHITE,ZINC)
 	soft(hinge+Vector3.UP*.002,Vector3(.136,.005,.061),.007,SHADE,IRON)

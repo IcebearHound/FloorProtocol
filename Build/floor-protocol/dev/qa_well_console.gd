@@ -62,7 +62,8 @@ func aim(target: Node3D):
 		check(c.handbook.destination() in [lift.CALL,lift.DOOR],"guidance stays on the cage instead of the moving box")
 		check(c.aim()=="five_well_toolbox" and c.five_day.hint(c.aim()).begins_with("[ E ]"),"the optional manual pickup remains available before reaching the case")
 		var shell=target.get_parent().get_node("Tooling07/Drawbolts")
-		check(shell.is_visible_in_tree(),"draw catches and 07 are present on the actual moving guide load")
+		var badge=target.get_parent().get_node("Tooling07/CaseBadge07")
+		check(shell.is_visible_in_tree() and badge.is_visible_in_tree() and badge.mesh.material.albedo_texture==preload("res://assets/fieldwork/refuge/case_07.png"),"draw catches and the 07 badge are on the actual moving guide load")
 		await capture_endpoint("case")
 		var line=c.five_day.underground.tools_line
 		check(line.sling.is_visible_in_tree(),"four load cables still attached at pickup")

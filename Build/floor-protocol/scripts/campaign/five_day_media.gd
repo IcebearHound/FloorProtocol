@@ -125,7 +125,12 @@ func visuals():
 		var offset=maxf(0,preload("res://scripts/campaign/five_day_broadcast.gd").correction_offset(f))
 		seen.correction=true
 		if offset<(Approved.duration("correction") if Approved.matches(f.codes) else 30.0): play_section("correction",w.station_target("pipe").global_position,f.codes,offset)
-	if event=="E-01" and not seen.has("dawn"): seen.dawn=true; play_section("dawn",w.station_target("pipe").global_position,f.codes)
+	if event=="E-01":
+		if not w.refuge_radio.powered(c.public):
+			if section=="dawn": speech.stop(); queued=[]; section=""
+		elif not seen.has("dawn"):
+			seen.dawn=true
+			play_section("dawn",w.station_target("pipe").global_position,f.codes)
 	var repair=world.get("well_repair",{})
 	if event=="D5-03":
 		if repair.get("call_sent",false): one_shot("well-call","well-call.wav",c.ORIGIN+w.underground.well.CENTER)

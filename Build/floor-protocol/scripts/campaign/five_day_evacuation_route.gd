@@ -44,6 +44,13 @@ func stored_point() -> Vector3:
 	var bounds: AABB=case.get_meta("box_bounds")
 	point.y=e.w.preparation.reserve.locker.position.y+bounds.size.y*case.scale.y*.5-.05+.005
 	return point
+func by_stock(cargo: Dictionary) -> bool:
+	var pos=cargo.position
+	return cargo.mode=="ground" and stored_point().distance_squared_to(Vector3(pos[0],pos[1],pos[2]))<.25*.25
+
+func pickup_title(cargo: Dictionary) -> String:
+	return "提起储备箱旁的 07 号工具箱" if by_stock(cargo) else "捡回放下的 07 号工具箱"
+
 func create() -> Dictionary:
 	var tools=e.w.underground.tools_line
 	var stock=tools.state()
@@ -126,7 +133,14 @@ func setup(evac):
 	build_handle(bounds)
 	case_body=StaticBody3D.new(); case_body.name="OriginalToolboxCollision"; case.add_child(case_body); case_body.collision_layer=0; case_body.collision_mask=2
 	var box_shape=CollisionShape3D.new(); case_body.add_child(box_shape); box_shape.shape=BoxShape3D.new(); box_shape.shape.size=bounds.size; box_shape.position=bounds.get_center()
-	e.w.anchor("five_evac_cargo","重物 · 取起 / 放下 / 接手",start+Vector3(0,.65,0),start)
+	case_body.set_meta("campaign_target","five_evac_cargo")
+	e.w.anchor("five_evac_cargo","07 号工具箱",start+Vector3(0,.65,0),start)
+	# Aim at the steel bow, but include the long sides, feet and 07 badge
+	# in the ray volume. The area is in world metres, not asset units.
+	var pick=e.c.targets.five_evac_cargo.get_child(0)
+	var extent=bounds.size*case.scale
+	pick.shape.size=extent+Vector3(.035,.11,.035)
+	pick.position.y=-extent.y*.5-.03
 	e.w.anchor("five_evac_support","浅水桥 · 扶助 / 扶栏慢行",start+Vector3(0,1.35,-.25),start)
 	e.c.targets.five_evac_bridge.position=end+Vector3(0,1.1,0); e.c.targets.five_evac_bridge.set_meta("approach",end)
 	e.c.targets.five_evac_support.get_child(0).shape.size=Vector3(.72,.21,.19)
@@ -323,7 +337,7 @@ func hint(key: String) -> String:
 	var f=e.c.public.get("five_day",{})
 	if key in ["five_gate_metro_near","five_gate_metro_far"] and f.get("event","") in ["E-01","E-02"] and f.done.has("open") and not f.world.evacuation.get("boarded",false): return "[ E ] 开关通往车站的铁门"
 	if f.get("event","") not in ["E-01","E-02"] or f.world.evacuation.get("boarded",false): return ""
-	if key=="five_evac_cargo": return "[ E ] 提起工具箱" if f.world.evacuation.route.cargo.mode=="ground" else "同伴提着工具箱"
+	if key=="five_evac_cargo": return "[ E ] 提起 07 号工具箱" if f.world.evacuation.route.cargo.mode=="ground" else "同伴提着工具箱"
 	if key=="five_evac_support" and f.event=="E-01":
 		if f.world.evacuation.route.support==e.identity(e.c.public,e.c.game.local_player.peer_id): return "[ Esc ] 松手"
 		if e.c.game.players.size()>1: return "[ 左键 ] 扶住伤者" if pair.available(e.c.game.local_player,f) else ""
@@ -621,11 +635,10 @@ func visuals():
 	if is_instance_valid(case_body):
 		var case_layer=1 if case.visible and cargo.mode=="ground" else 0
 		if case_body.collision_layer!=case_layer: case_body.collision_layer=case_layer
-	var box_bounds: AABB=case.get_meta("box_bounds")
-	var cargo_target=case.global_transform*box_bounds.get_center()+Vector3.UP*.15
+	var cargo_target=case_grip.global_position-case.global_basis.y.normalized()*.009
 	if c.targets.five_evac_cargo.global_position!=cargo_target: c.targets.five_evac_cargo.global_position=cargo_target
 	if cargo.mode=="ground":
-		var stop=e.w.approach("bath_storage")-c.ORIGIN if point.y> -6 else point
+		var stop=e.w.approach("bath_storage")-c.ORIGIN if by_stock(cargo) else point
 		c.targets.five_evac_cargo.set_meta("approach",stop)
 	update_cargo_audio(cargo,visible and c.public.five_day.items.get("well_tools",false))
 	var patient=injured_player() if c.game.authority else null

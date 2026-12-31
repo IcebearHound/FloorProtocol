@@ -12,9 +12,16 @@ var channels={}
 func setup(evac):
 	_evac=weakref(evac); sessions={}; rigs={}; views=[]
 	for key in ["municipal","metro"]:
-		var z=e.w.underground.GATES[key]
-		var rig=Mount.build(e.props,Vector3(-2.8,-6.65,-27.94+(.26 if key=="municipal" else -.26)),e.c.ORIGIN+Vector3(-1,-8,z),Vector3.RIGHT)
-		rigs[key]={"model":rig,"goal":Vector3(-1,-8,z)}
+		# Pin the sight line to the closed opening. A moving leaf must
+		# not drag the lens up, and compact gates do not share V6's Zs.
+		var leaf=e.w.underground.gates[key]
+		var goal=Vector3(-1.,-8.,leaf.position.z)
+		var bracket=Vector3(-2.8,-6.65,-27.94+(.26 if key=="municipal" else -.26))
+		if e.Space.active(e.c):
+			goal=Vector3(leaf.position.x,-10.+1.425,leaf.position.z)
+			bracket=goal+Vector3(-1.6,.94,-3.05 if key=="municipal" else 3.05)
+		var rig=Mount.build(e.props,bracket,e.props.to_global(goal),Vector3.RIGHT)
+		rigs[key]={"model":rig,"goal":goal}
 func request(id: int,action: String):
 	if action=="stop": sessions.erase(id); return
 	var event=e.c.model.data.five_day.event
@@ -39,7 +46,7 @@ func panel():
 		var viewport=SubViewport.new(); viewport.size=Vector2i(520,349); container.add_child(viewport); viewport.world_3d=e.c.game.get_world_3d(); viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS; views.append(viewport)
 		viewport.use_occlusion_culling=e.c.game.get_viewport().use_occlusion_culling
 		var camera=Camera3D.new(); viewport.add_child(camera); camera.fov=78; camera.near=.08; camera.far=40
-		var point=Mount.lens_position(rigs[key].model); camera.global_position=point; camera.look_at(e.c.ORIGIN+rigs[key].goal,Vector3.UP); camera.current=true
+		var point=Mount.lens_position(rigs[key].model); camera.global_position=point; camera.look_at(e.props.to_global(rigs[key].goal),Vector3.UP); camera.current=true
 		var optic=preload("res://scripts/campaign/gate_optic.gd").new()
 		column.add_child(optic); optic.attach(camera,key)
 		channels[key]=optic
@@ -66,10 +73,13 @@ func visuals():
 		var watched=float(f.world.evacuation.observations.get(token,{}).get("clear",0))
 		for key in channels:
 			channels[key].sync(float(gates[key])<.01,watched/3.,f.done.has("observe"))
-		if f.done.has("open"): status.text="去车站的门开了。沿检修梯下去。"
-		elif gates.municipal>=.01 or gates.metro>=.01: status.text="等铁门和栅栏都落到底。"
-		elif f.done.has("observe"): status.text="路上没人。回到活地板开铁门。" if f.world.evacuation.route.cargo.mode=="held" else "路上没人。带上工具箱再开铁门。"
-		else: status.text="铁网后面有人吗？"
+		if f.done.has("open"): status.text="车站铁门已开，沿检修梯下去。"
+		elif not f.done.has("radio"): status.text="先回蓝牌收音机旁，抄下清晨的通行信息。"
+		elif gates.municipal>=.01 or gates.metro>=.01: status.text="等栅栏和铁门都落到底。"
+		elif f.done.has("observe"):
+			var cargo=f.world.evacuation.route.cargo
+			status.text="通路净空 · 回到活地板，只开车站铁门。" if cargo.mode=="held" else "通路净空 · "+e.route.pickup_title(cargo)+"。"
+		else: status.text="留意两扇闸后的动静   %.1f / 3 秒"%watched
 func close():
 	if e==null or views.is_empty(): return
 	e.c.request("five_evac_observe","stop","")
