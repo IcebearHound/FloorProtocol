@@ -20,6 +20,11 @@ static func road(c,guess: Vector3) -> Vector3:
 	if not c.game.clear_line(pos+Vector3.UP*.09,pos+Vector3.UP*5.6): return Vector3.INF
 	return pos
 
+# A returning guest has a restored street position before the map loads.
+# Don't use that pose to trigger an encounter or count a witness.
+static func arrived(c,p) -> bool:
+	return p==c.game.local_player or c.ready_peers.has(p.peer_id)
+
 static func forward(p) -> Vector3:
 	return -Basis.from_euler(Vector3(p.pitch,p.yaw,0.)).z
 

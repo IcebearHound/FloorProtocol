@@ -19,7 +19,7 @@ var local_age=0.
 static func available(c,p) -> bool:
 	if not is_instance_valid(p) or p.downed or p.traversing or p.lift_riding or p.hidden or p.captured or p.restrained(): return false
 	if p.dev_flying or p.dev_noclip or c.rides.riders.has(p.peer_id) or c.fence_vault.sessions.has(p.peer_id): return false
-	return true
+	return Ground.arrived(c,p)
 
 static func eligible(c,p) -> bool:
 	if not available(c,p) or p.monitor: return false
@@ -85,7 +85,6 @@ func gather(w,stamp: float):
 	for p in c.game.players.values():
 		if not available(c,p): continue
 		var id=p.peer_id
-		if not p.local and not c.ready_peers.has(id): continue
 		var owner=c.member_tokens.get(id,id)
 		if marked.has(owner) or id in front.taken: continue
 		c.furniture.release(id,false)

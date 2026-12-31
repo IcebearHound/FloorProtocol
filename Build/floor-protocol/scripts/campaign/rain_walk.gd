@@ -71,13 +71,18 @@ func make_body(s: Dictionary):
 	body.rotation.y=s.yaw
 
 func available(p) -> bool:
-	return Sight.exposed(p) and not p.dev_flying
+	return Sight.exposed(p) and not p.dev_flying and Ground.arrived(c,p)
+
+func mark_runner(s: Dictionary,id: int):
+	s.peer=id
+	var token=c.member_tokens.get(id,"")
+	if token.length()==64: s.token=token
 
 # Mark the person who actually took the map / supply kit, not the host.
 func collect(event: String,id: int):
 	var s=Rules.route(event,int(c.model.data.seed))
 	c.model.data.five_day.world["rain"]=s
-	s.peer=id
+	mark_runner(s,id)
 
 func begin(s: Dictionary,p):
 	if not s.has("at"):
@@ -281,7 +286,15 @@ func tick(dt: float):
 		Rules.step(s,dt,0.,false,false,false)
 		if s.has("veer"): run_past(s,dt)
 		return
-	var p=c.game.players.get(int(s.peer))
+	# Peer numbers can be reused. Keep a pending walk bound to the person
+	# who collected the kit, not whoever inherited their old connection.
+	var id=int(s.peer)
+	if s.has("token") and c.member_tokens.get(id,"")!=s.token:
+		var rebound=c.member_tokens.find_key(s.token)
+		id=int(rebound) if rebound!=null else 0
+		if id!=0: s.peer=id
+	var p=c.game.players.get(id)
+	if is_instance_valid(p) and not Ground.arrived(c,p): return
 	if not available(p):
 		if s.mode!="track":
 			Rules.finish(s,"safe")
@@ -298,7 +311,7 @@ func tick(dt: float):
 			if distance<best: p=other; best=distance
 		if not p: return
 		if int(s.peer)!=p.peer_id: s.erase("first")
-		s.peer=p.peer_id
+		mark_runner(s,p.peer_id)
 	if last_peer!=int(s.peer):
 		reset_trail()
 		last_peer=int(s.peer)

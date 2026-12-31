@@ -181,6 +181,7 @@ func public_view() -> Dictionary:
 		else: view.facility_closeout=receipt
 	if view.has("cargo"): view.cargo.erase("token")
 	view.get("five_day",{}).get("world",{}).get("cargo",{}).erase("token")
+	view.get("five_day",{}).get("world",{}).get("rain",{}).erase("token")
 	for hunt in view.get("five_day",{}).get("world",{}).get("door_hunts",{}).values():
 		hunt.erase("token")
 		for track in hunt.get("tracks",{}).values(): track.erase("token")

@@ -93,6 +93,7 @@ func run():
 	host.game.players.erase(remote)
 	host.game.players[replacement]=b
 	host.member_tokens[replacement]=owner
+	host.ready_peers[replacement]=true
 	b.peer_id=replacement
 	wake.measure(host,.071)
 	wake.advance(host,.071)
@@ -100,6 +101,7 @@ func run():
 	b.peer_id=remote
 	host.game.players.erase(replacement)
 	host.member_tokens.erase(replacement)
+	host.ready_peers.erase(replacement)
 	host.game.players[remote]=b
 	for actor in [b,g]: actor.impact.tick(actor,1.35)
 	var barrier=box(a.position+Vector3.RIGHT*4.2+Vector3.UP*1.4,Vector3(.28,3.15,30))

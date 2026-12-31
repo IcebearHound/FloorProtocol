@@ -53,6 +53,8 @@ class Block extends Node3D:
 	var fence_vault={"sessions":{}}
 	var chase_lanes={}
 	var players={}
+	var member_tokens={}
+	var ready_peers={}
 	var ui_block=false
 	var rides={"riders":{}}
 	var compound_gates={"gates":{}}
@@ -145,8 +147,12 @@ func saves():
 	expect(not Rules.valid(s),"no strike without locked direction")
 	s.lock=[3.,0.,7.]
 	expect(Rules.valid(JSON.parse_string(JSON.stringify(s))),"primitive network coordinates")
+	s.peer=23; s.token="x"
+	expect(not Rules.valid(s),"a malformed runner cannot own the trail")
+	s.token="a".repeat(64)
 	f.world.rain=s
 	var copy=model.public_view().five_day
+	expect(Rules.valid(s) and s.has("token") and not copy.world.rain.has("token"),"only the host knows the returning runner")
 	expect(Story.valid(JSON.parse_string(JSON.stringify(copy))) and copy.world.rain.mode=="rush","a peer sees the same windup")
 	copy.world.rain.lock[0]=97.
 	expect(s.lock[0]==3.,"a client presentation cannot steer the authoritative strike")
@@ -271,6 +277,36 @@ func guest_bell():
 	expect(back<-.85 and stage.coat.visible and Rules.hint(s,runner.peer_id).is_empty(),"a late snapshot faces backward without another attack prompt")
 	stage.free()
 
+func rejoin(day: String):
+	var owner="a".repeat(64)
+	var f={"event":day,"done":{"paper_map":true,"power":true},"world":{}}
+	site.model.data={"five_day":f,"seed":26141001}
+	walk=Walk.new(); walk.install(site)
+	site.member_tokens[runner.peer_id]=owner
+	walk.collect(day,runner.peer_id)
+	var s=JSON.parse_string(JSON.stringify(f.world.rain))
+	f.world.rain=s
+	expect(Rules.valid(s) and s.get("token")==owner,"the saved walk remembers who took the kit: "+day)
+	# Another player now has the old number. Neither they nor the original
+	# runner's restored pose behind the loading curtain leave a trail.
+	runner.position=Vector3(0.,0.,17.)
+	site.member_tokens[runner.peer_id]="b".repeat(64)
+	walk.tick(DT)
+	expect(s.mode=="track" and not s.has("first"),"a recycled ID cannot start the walk")
+	var returning=Runner.new(); returning.peer_id=23
+	site.add_child(returning); returning.add_child(returning.camera)
+	returning.position=Vector3(0.,0.,20.)
+	site.players[returning.peer_id]=returning
+	site.member_tokens[returning.peer_id]=owner
+	walk.tick(DT)
+	expect(not s.has("first") and s.mode=="track","no footprints before arrival")
+	site.ready_peers[returning.peer_id]=true
+	walk.tick(DT)
+	expect(s.peer==returning.peer_id and s.get("first")==[0.,0.,20.],"the same runner resumes on a new connection")
+	site.member_tokens.clear(); site.ready_peers.clear()
+	site.players.erase(returning.peer_id)
+	returning.free(); walk.free()
+
 func run(day: String,control: String):
 	site.hits=0
 	runner.position=Vector3.ZERO; runner.yaw=PI; runner.health=100.; runner.crouching=false
@@ -291,6 +327,7 @@ func run(day: String,control: String):
 		buddy.peer_id=23
 		site.add_child(buddy); buddy.add_child(buddy.camera)
 		site.players[buddy.peer_id]=buddy
+		site.ready_peers[buddy.peer_id]=true
 		runner.hidden=true
 		walk.tick(DT)
 		expect(s.peer==runner.peer_id and s.mode=="track","cover never transfers the pickup to a bystander")
@@ -388,6 +425,7 @@ func run(day: String,control: String):
 	if control=="resume_road": expect(resumed and started<s.lead+s.exit+1.3,"restoring the trail keeps the same approach distance")
 	if control=="buddy":
 		expect(started>32. and "held" in states and s.outcome=="distance","a teammate can cover the runner and never sees a spawn")
+		site.ready_peers.erase(buddy.peer_id)
 		site.players.erase(buddy.peer_id); buddy.queue_free()
 	if control=="sprint": expect(s.outcome in ["gate","distance","sidestep"],"sprint escaped")
 	if control in ["quiet","buddy"]: expect(checked,"exercised observation while moving: "+control)
@@ -590,6 +628,7 @@ func exercise():
 	await kerb()
 	await wick_lane()
 	await linked()
+	for day in [Rules.INK,Rules.ASH]: rejoin(day)
 	for trial in ["walk","sprint","glance","wall","ride","resume","resume_road","buddy"]: await run(Rules.INK,trial)
 	for trial in ["walk","sprint","still","barricade","quiet","dodge","wall","ride"]: await run(Rules.ASH,trial)
 	site.queue_free()

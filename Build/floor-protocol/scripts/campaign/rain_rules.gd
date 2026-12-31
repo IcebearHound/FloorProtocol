@@ -165,6 +165,7 @@ static func valid(s: Variant) -> bool:
 	for key in ["peer","age","time","exit","lead","pace","bell","warning","delay","noted","quiet","stare","force","rush","attempt"]:
 		var n=s.get(key)
 		if (not n is float and not n is int) or not is_finite(n) or n<0.: return false
+	if s.has("token") and (not s.token is String or s.token.length()!=64 or int(s.peer)==0): return false
 	if s.pace<5. or s.pace>8. or s.rush>2.4 or s.force>1. or s.stare>1.: return false
 	if s.exit>13. or s.lead>15. or s.warning>1.6 or s.delay>1.2 or s.bell>13.: return false
 	if s.has("first") and not point_ok(s.first): return false

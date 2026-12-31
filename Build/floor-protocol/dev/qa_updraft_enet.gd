@@ -54,6 +54,10 @@ func run():
 	slab(a.position+Vector3.UP*2.6,Vector3(4,.14,4))
 	await physics_frame
 	await physics_frame
+	host.ready_peers.erase(remote)
+	for i in 32: w.air.storm.tick(w,.05)
+	check(w.air.storm.front.is_empty() and w.air.storm.waiting==0.,"a restored outdoor position cannot call the storm during loading")
+	host.ready_peers[remote]=true
 	for i in 32:
 		w.air.tick(w,.05)
 		if not w.air.storm.front.is_empty(): break

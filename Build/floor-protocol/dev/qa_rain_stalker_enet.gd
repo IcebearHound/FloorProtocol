@@ -39,7 +39,14 @@ func run():
 	var hunt=w.air.stalker
 	hunt.tick(w,.05)
 	f.elapsed+=Score.window(seed_value,index).x+.1
+	host.ready_peers.erase(remote)
 	hunt.tick(w,.05)
+	w.air.wake.measure(host,.071)
+	check(hunt.row.is_empty() and not hunt.spent and not w.air.wake.strides.has(remote),"loading poses cannot start the umbrella or count as street crossings")
+	host.ready_peers[remote]=true
+	for i in 8:
+		hunt.tick(w,.05)
+		if not hunt.row.is_empty(): break
 	if not check(hunt.row.get("peer")==remote,"the guest owns the trail"): finish(); return
 	await sync(true)
 	var view=mirror.trail(guest)
