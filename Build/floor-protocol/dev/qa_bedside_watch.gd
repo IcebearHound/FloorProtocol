@@ -22,6 +22,8 @@ func route():
 	check(not care.rest.overlay.visible and not care.rest.sleeping() and p.camera.position.y>1.4,"dawn returns the player to standing")
 
 func inspect_bench(care) -> bool:
+	var pad=care.rest.pad
+	if not check(pad.visible and pad.is_ancestor_of(care.models.blanket) and pad.global_position.distance_to(c.targets.bath.global_position)<.5 and c.handbook.marker_title("bath").contains("坐垫"),"quilt, marker and the actual bathroom target share a wall"): return false
 	var loader=c.five_day.refuge_radio.washroom.get_node("TopLoader")
 	var shell=c.map.get_node("Buildings/A02/Washing_machine_02")
 	var lid=c.map.get_node("Buildings/A02/Washing_machine_d_02")
@@ -87,7 +89,7 @@ func aim(target: Node3D):
 				foot.y=arm.bottle_box.position.y
 				check(bounds.size.x<.23 and arm.palm_pose.origin.distance_to(wrist)<.15 and arm.lit_bottle.to_global(foot).distance_to(arm.palm_pose.origin)<.002,"original bottle base rests on the measured palm without a map-offset jump")
 		"bath":
-			if watched: return
+			if watched or not c.public.five_day.done.has("comfort"): return
 			check(c.five_day.hint("bath")=="[ E ] 靠墙歇到天亮","one watch action, without a plot spoiler or duplicate panel legend")
 			check(not c.services.notifications.seen.has("night-line:"+str(c.public.get("seed",0))),"no disconnection notice on approach or cancelled watch")
 			watched=true

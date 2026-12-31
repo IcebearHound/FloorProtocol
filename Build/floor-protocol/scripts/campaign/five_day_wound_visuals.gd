@@ -541,7 +541,7 @@ func visuals():
 		if not build_patient_arm(p): return
 	if meshes.is_empty(): return
 	if bedside:
-		if p.hidden or p.captured or p.downed or p.traversing or w.medical_care.rest.sleeping(): release_bottle(); return
+		if p.hidden or p.captured or p.downed or p.traversing or w.medical_care.rest.holding(): release_bottle(); return
 		if w.c.panel.visible or p.inventory.bag_open or p.monitor: release_bottle(); return
 		var phone=w.c.handbook.phone.camera_app
 		if is_instance_valid(phone) and phone.live: release_bottle(); return

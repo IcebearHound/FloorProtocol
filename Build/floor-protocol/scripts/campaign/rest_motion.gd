@@ -4,6 +4,7 @@ extends RefCounted
 ## forward direction (the opposite of the player's camera).
 const Style=preload("res://scripts/style_motion.gd")
 var bed: bool
+var low_seat=false
 var ward: bool
 var dining: bool
 var pull=Vector3.ZERO
@@ -44,6 +45,7 @@ func _init(origin: Vector3,initial_front: Vector3,item: Dictionary,lane: float=I
 	start=origin
 	from_yaw=atan2(initial_front.x,initial_front.z)
 	bed=item.bed
+	low_seat=item.has("floor_pad")
 	ward=item.key=="ward"
 	turn=item.yaw if bed else item.yaw+PI
 	axis=Basis(Vector3.UP,turn)
@@ -74,7 +76,8 @@ func _init(origin: Vector3,initial_front: Vector3,item: Dictionary,lane: float=I
 		floor_y=point.y-(.15 if sofa else .18)
 		# The two sofas share a rug but not a cushion height. The dining
 		# chairs use the upholstered TeaRoom seat, not its hidden proxy.
-		if sofa: surface=point.y+(.358 if "Armchair_15" in item.key else .328)
+		if low_seat: surface=floor_y+float(item.floor_pad)
+		elif sofa: surface=point.y+(.358 if "Armchair_15" in item.key else .328)
 		elif dining: surface=point.y+.44
 		else: surface=point.y+(.355 if chair==11 else .264)
 		edge=point
@@ -127,6 +130,7 @@ func pose(p,t: float,waiting: float=0.):
 	# Plant before loading the seat. The chest leads the descent and then
 	# settles back; on a bed the pelvis turns before the shoulders lower.
 	var stance=edge+Basis(Vector3.UP,seat_yaw).z*(.35 if bed else .41)
+	if low_seat and surface==floor_y: stance=start
 	if is_instance_valid(chair_mesh):
 		chair_mesh.global_position=chair_home+pull*smoothstep(.01,.44,age)
 		stance=edge+axis.x*entry_side*.28+axis.z*.09
@@ -141,6 +145,9 @@ func pose(p,t: float,waiting: float=0.):
 		hip=hip.lerp(finish,across)
 		heading-=entry_side*PI*.5*pivot
 	lean=.34*sin(sit*PI)+.065*sit
+	if low_seat:
+		# Load the good hand, then let the shoulders settle into the roll.
+		lean=.42*sin(sit*PI)+(.115 if surface==floor_y else -.097)*sit
 	forward=Basis(Vector3.UP,heading)
 	var body=forward*Basis(Vector3.RIGHT,-PI*.5*lie)
 	var root=hip-body*pelvis
@@ -246,6 +253,10 @@ func leg(e,chain: Dictionary,s: float):
 	var lift=smoothstep(.79,1.47,age-.105*s*entry_side) if bed else 0.
 	var span=upper+lower
 	var offset=lerpf(upper+.04*s,span-.045,lift)
+	if low_seat:
+		# Different lengths keep the knees off the injured wrist. Feet stay
+		# on the room floor, not at the height used by the dining clip.
+		offset=span*(.61+.065*s)
 	var at=hip+forward*Vector3(s*(.14+.015*lift),0,offset)
 	var ground=floor_y+foot.y
 	var seated=maxf(ground,edge.y+(thigh.y-pelvis.y)-lower-(.073 if bed else .128))
@@ -289,6 +300,15 @@ func arm(e,chain: Dictionary,side: String,s: float,body: Basis):
 		hand=hand.lerp(rest_at,lie)
 		fingers=fingers.lerp(Vector3(-s*.08,-1.,.025) if along_side else Vector3(-s,-.18,.05),lie)
 		normal=normal.lerp(Vector3(-s*.75,0,-.55) if along_side else Vector3.FORWARD,lie)
+	if low_seat:
+		# Support the dressed right arm across the bent thigh. Brace with
+		# the left palm only through the weight-bearing part of the descent.
+		var brace=sin(PI*sit) if s>0. else 0.
+		var lap_at=Vector3(.145,.216,.313) if s>0. else Vector3(-.08,.253,.265)
+		hand=hand.lerp(lap_at,load).lerp(Vector3(.263,-.127,.089),brace)
+		fingers=fingers.lerp(Vector3(-.57,-.29,.76) if s>0. else Vector3(.9,-.25,.27),load)
+		fingers=fingers.lerp(Vector3(.2,-.18,.97),brace)
+		normal=normal.lerp(Vector3.DOWN,load)
 	var elbow=Vector3(s*.49,-.65,-1.).lerp(Vector3(s*.46,-.32,-.48),lie)
 	var target=hip+body*hand
 	if is_instance_valid(phone):

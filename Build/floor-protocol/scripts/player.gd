@@ -233,6 +233,7 @@ func prepare_viewmodel(node: Node):
 func free_remote_walk() -> bool:
 	if lost or rail_phase!="" or not wind_lift.is_empty(): return false
 	if perch.active() and perch.rider: return false
+	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.poses.has(peer_id): return false
 	return not (hidden or captured or downed or traversing or lift_riding or death_until>game.state.get("elapsed",0)) and (collision_mask==9 or (collision_mask & Passage.BITS)!=0)
 
 func _process(delta):
@@ -519,7 +520,7 @@ func apply_mouse_look(motion: Vector2):
 	if restrained(): return
 	# The seated view temporarily faces the locked door. Never accumulate
 	# mouse travel to be applied all at once on standing up.
-	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.sleeping(): return
+	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.holding(): return
 	if shoulder.applied and not game.ui_block:
 		shoulder.aim(self,motion); return
 	# Unscaled screen pixels preserve sensitivity when canvas stretch changes.
@@ -577,7 +578,7 @@ func _physics_process(delta):
 	if local and turn_phase<1. and not restrained(): step_pivot(delta)
 	if (perch.active() or perch.amount>0.) and perch.physics(self,delta): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.furniture.pose(self,delta): return
-	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.pose(self): return
+	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.pose(self,delta): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.refuge.breach.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hatch_struggle.escape.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.night.pose(self): return

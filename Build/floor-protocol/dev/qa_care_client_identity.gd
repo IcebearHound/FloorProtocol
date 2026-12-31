@@ -150,7 +150,7 @@ func run():
 	w.c.public.five_day.world.medical_care=s
 	s.rotation.members[local_token].ready=true
 	tag=face.read(care,"bath")
-	check(tag.controls.size()==1 and tag.controls[0][1]=="rest_cancel" and care.rest.input(input) and w.c.requests==[["five_medical","rest_cancel"]],"ready identity has only the withdrawal action")
+	check(tag.controls.size()==1 and tag.controls[0][1]=="rest_cancel" and care.rest.input(input) and p.jump_consumed and w.c.requests==[["five_medical","rest_cancel"]],"ready identity has only the withdrawal action")
 	s.rotation.members={}
 	var lamp=face.read(care,"five_medical_lamp")
 	check(not lamp.fixed and lamp.controls.is_empty(),"lamp shows actual lamp state without offering a battery for a missing lamp")

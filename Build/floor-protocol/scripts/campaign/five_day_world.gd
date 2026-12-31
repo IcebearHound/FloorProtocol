@@ -490,6 +490,7 @@ func owns(key: String) -> bool:
 	if enabled() and reinforcement.rear_photo_offered(c.public,key): return true
 	# The receiver stays usable between programmes even when the only
 	# pending objective is the hatch. Its reader, not a task, owns E and left click.
+	if key=="bath" and enabled() and c.public.five_day.event=="D5-07": return true
 	if key=="pipe" and enabled() and (c.public.five_day.event in ["D5-05","E-01"] or refuge_radio.ringing(c.public)): return true
 	if enabled() and (key=="spider_dock" or preparation.robot.at_shutter(key)): return true
 	if key=="home_door" and c.public.five_day.event=="D4-01" and not c.public.five_day.done.has("open"): return true
@@ -737,7 +738,7 @@ func _interaction_hint(key: String) -> String:
 	if medical_care.supports_panel(key):
 		lines.append(("[ R ] " if key=="five_patient" else "[ 左键 ] ")+str({"five_patient":"照看伤者","five_medical_lamp":"检查手电","five_medical_card":"看伤情卡","five_medical_surface":"检查台面"}.get(key,"查看")))
 	var medical_hint=medical_care.hint(key)
-	if key=="five_patient" and not medical_hint.is_empty(): return medical_hint+"\n[ R ] 看伤情卡"
+	if key=="five_patient" and not medical_hint.is_empty(): return medical_hint
 	if not medical_hint.is_empty(): lines.push_front(medical_hint)
 	if key=="five_medical_power": return "[ E ] 看分电器" if c.public.five_day.branches.has("power_priority") else "[ E ] 切换供电"
 	var task=interaction.primary(key)

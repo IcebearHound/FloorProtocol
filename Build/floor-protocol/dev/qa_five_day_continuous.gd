@@ -3719,13 +3719,33 @@ func fifth_day_refuge_route():
 				await capture_endpoint("medical-tag")
 				key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 				if not check(not care.state().comfort and care.position_work.is_empty(),"inspecting and closing a tag never starts care"): return
-				await aim(c.targets.five_patient)
-				var sit=MOUSE_BUTTON_LEFT if bottles>0 else KEY_E
-				key(sit); key(sit,false); await step(60)
+				if not care.rest.at_pad(p):
+					key(KEY_E); key(KEY_E,false); await step(3)
+					if not check(care.position_work.is_empty() and not care.rest.holding(),"no invisible seat on top of the stock case"): return
+				if not await walk("blue quilt by the inner door",point("bath")): return
+				await aim(c.five_day.station_target("bath"))
+				if not check(care.rest.at_pad(p) and c.aim() in ["bath","five_patient"] and "靠墙坐稳" in c.five_day.hint(c.aim()),"the mat itself accepts E without carrying water"): return
+				var floor_y=p.global_position.y
+				key(KEY_E); key(KEY_E,false); await step(34)
+				if not check(care.rest.holding() and p.camera.position.y>1.05 and p.camera.position.y<1.61 and not care.state().comfort,"eyes descend with the hips before posture credit starts"): return
+				await capture_endpoint("medical-sitting-down")
+				await step(26)
 				if not check(not care.position_work.is_empty() and care.position_rig_ready(),"one contextual key starts the original injured avatar's real seated posture"): return
+				var placement=care.rest.pad.to_local(care.rest.poses[p.peer_id].motion.hip)
+				if not check(absf(placement.x)<.02 and absf(placement.z-care.rest.Mat.SEAT)<.02 and placement.y>.25 and placement.y<.34 and not c.five_day.wound_visuals.patient_arm.visible,"body settles on the real quilt, without the standing arm"): return
 				await capture_endpoint("medical-posture-care")
+				key(KEY_SPACE,true,true); await step(3); key(KEY_SPACE,false,true)
+				if not check(care.position_work.is_empty() and not care.state().comfort and p.velocity.y==0. and p.jump_buffer==0. and p.grounded,"Space during settling cancels without jumping or granting credit"): return
+				await step(43)
+				if not check(not care.rest.holding() and absf(p.global_position.y-floor_y)<.08 and p.equipment.rest_motion==null,"feet and standing rig return after interrupted support"): return
+				await aim(c.five_day.station_target("bath"))
+				key(KEY_E); key(KEY_E,false); await step(60)
 				if not await wait_story_fact("D5-07","comfort"): return
 				if not check(care.state().comfort and care.state().get("comfort_method","")=="position" and not care.state().water_spent and c.five_day.preparation.reserve.total(c.model.data,"water")==bottles and float(c.Nutrition.state(c.model.data,patient_id).hydration)<=before+.01 and c.public.five_day.injury.token==c.member_tokens.get(patient_id,"!"),"actual posture care comforts the same injured identity without creating or consuming water"): return
+				if not check(c.aim()=="bath" and c.five_day.hint(c.aim())=="[ E ] 靠墙歇到天亮","settling hands directly to the night action, not to the door or stock case"): return
+				key(KEY_SPACE,true,true); await step(3); key(KEY_SPACE,false,true)
+				if not check(care.state().comfort and p.grounded and p.jump_buffer==0. and p.velocity.y==0.,"standing after treatment keeps the completed care, without a second jump"): return
+				await step(43)
 		if not await walk("bathroom consent to rest after real medical care",point("bath")): return
 		await aim(c.five_day.station_target("bath")); key(KEY_E); key(KEY_E,false); await step(65)
 		var watch=c.five_day.medical_care.rest
@@ -3741,8 +3761,13 @@ func fifth_day_refuge_route():
 		key(KEY_F,false,true); await step(22)
 		if not check(watching and original_aim and not watch.display.peeking and watch.display.closed>.5,"holding F opens the lids onto the real door without changing standing aim; release closes them"): return
 		if not check(not c.panel.visible and watch.sleeping() and c.five_day.media.drip.playing and not c.ui.visible and not c.five_day.wound_visuals.patient_arm.visible,"the pipe remains audible without a wound, receipt or wall panel over the view"): return
-		key(KEY_SPACE); key(KEY_SPACE,false); await step(3)
-		if not check(not watch.state().active and not watch.sleeping() and p.camera.position.y>1.4,"Space withdraws only local consent and restores standing eye height"): return
+		key(KEY_SPACE,true,true); await step(3); key(KEY_SPACE,false,true)
+		if not check(not watch.state().active and not watch.sleeping() and watch.holding() and p.grounded and p.velocity.y==0. and p.jump_buffer==0. and not watch.state().get("line_waiting",false),"Space ends the shift and starts a grounded rise, not a jump or missed call"): return
+		await step(17)
+		if not check(watch.holding() and p.camera.position.y>1.05 and p.camera.position.y<1.62,"rise passes through a real middle frame"): return
+		await capture_endpoint("watch-rise")
+		await step(26)
+		if not check(not watch.holding() and not watch.state().active and not watch.sleeping() and p.camera.position.y>1.4 and p.velocity.y<=0. and p.jump_buffer==0.,"Space withdraws only local consent and restores standing eye height"): return
 		# A slow GL frame can batch several physics steps before any HUD
 		# presentation. Check the actual first rendered frame after release.
 		print("WATCH_RELEASE pre-draw hud=",c.ui.visible," shaft=",threshold.visible," glass=",threshold.glass.playing)

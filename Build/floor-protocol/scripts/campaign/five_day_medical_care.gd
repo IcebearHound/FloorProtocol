@@ -28,7 +28,6 @@ var lamp_audio_previous={}
 var supplies=Supplies.new()
 var handheld_seconds=0.0
 var position_work={}
-var position_camera={}
 const POSITION_SECONDS=2.0
 const BLEED_GRACE=60.0
 const BLEED_INTERVAL=15.0
@@ -44,7 +43,8 @@ func setup(world):
 	var bounds=machine.global_transform*machine.mesh.get_aabb()
 	lamp_support=AABB(bounds.position-c.ORIGIN,bounds.size)
 	surface=Vector3(bounds.get_center().x,bounds.end.y+.035,bounds.get_center().z)-c.ORIGIN
-	dirty=c.map.get_node("Entrances/A02_Bathroom").get_meta("shaft_center")+Vector3(-.46,.20,-1.36)
+	var shaft=c.map.get_node("Entrances/A02_Bathroom").get_meta("shaft_center")
+	dirty=shaft+Vector3(-.46,.20,-1.36)
 	var approach=w.approach("pipe")-c.ORIGIN
 	var top=Vector3(surface.x,lamp_support.end.y,surface.z)
 	clipboard=top+Vector3(-.155,.010,.180)
@@ -70,6 +70,7 @@ func setup(world):
 		var b=preload("res://scripts/asset_library.gd").new().bounds(model)
 		if b.size.length()>.001: model.scale=Vector3.ONE*(float(spec[3])/maxf(.01,b.size.length()))
 		model.position=spec[2]-Vector3(b.get_center().x,b.position.y,b.get_center().z)*model.scale; models[spec[0]]=model
+	rest.fit(shaft,models.blanket)
 	models.card=w.clinic.medical_card.paper
 	var torch=Props.create("flashlight",preload("res://scripts/asset_library.gd").new()); w.root.add_child(torch); models.flashlight=torch
 	place_fixed_flashlight()
@@ -258,6 +259,7 @@ func position_context(id: int) -> Dictionary:
 func position_rig_ready() -> bool:
 	var hurt=c.game.players.get(injured_id())
 	if position_work.is_empty() or not is_instance_valid(hurt) or not is_instance_valid(hurt.avatar.animation) or not is_instance_valid(hurt.avatar.model): return false
+	if not rest.seated(hurt.peer_id) or not is_instance_valid(hurt.equipment) or hurt.equipment.rest_motion!=rest.poses[hurt.peer_id].motion: return false
 	if hurt.avatar.animated_bones<=0 or not hurt.avatar.animation.is_playing() or hurt.avatar.animation.current_animation!="motion/seated" or hurt.avatar.model.position.y>=float(position_work.model_y)-.35: return false
 	var helper=c.game.players.get(int(position_work.helper))
 	if not is_instance_valid(helper): return false
@@ -272,14 +274,14 @@ func position_tick(delta: float):
 	if position_work.is_empty(): return
 	if state().get("comfort",false):
 		var hurt=c.game.players.get(injured_id())
-		if not is_instance_valid(hurt) or injured_id()!=int(position_work.patient) or hurt.downed or hurt.hidden or hurt.traversing or hurt.global_position.distance_to(position_work.patient_at)>.20 or rest.state().get("active",false):
+		if not is_instance_valid(hurt) or injured_id()!=int(position_work.patient) or hurt.downed or hurt.hidden or hurt.traversing or hurt.captured or not rest.at_pad(hurt) or rest.state().get("active",false):
 			end_position(); w.commit()
 		return
 	var id=int(position_work.helper); var patient_id=injured_id(); var who=position_context(id)
 	if who.is_empty() or patient_id!=int(position_work.patient) or c.member_tokens.get(id,"")!=position_work.helper_token or c.member_tokens.get(patient_id,"")!=position_work.patient_token:
 		end_position(); w.commit(); return
 	var helper=c.game.players[id]; var hurt=c.game.players[patient_id]
-	if helper.global_position.distance_to(position_work.helper_at)>.20 or hurt.global_position.distance_to(position_work.patient_at)>.20:
+	if (helper!=hurt and helper.global_position.distance_to(position_work.helper_at)>.20) or not rest.at_pad(hurt) or hurt.captured or helper.captured:
 		end_position(); w.commit(); return
 	# Only time actually spent in the original seated rig counts as settling.
 	if not position_rig_ready(): return
@@ -441,6 +443,13 @@ func request(id: int,value: String):
 			return
 		c.send_message(id,"先拿出已有手电并开灯，再在架上按 E 固定；挂过的手电保留剩余电量。")
 		return
+	if value=="rise":
+		if c.model.data.five_day.event!="D5-07" or position_work.is_empty() or id!=injured_id() or id!=int(position_work.patient): return
+		if rest.state().get("active",false): return
+		end_position()
+		if rest.state().get("members",{}).get(c.member_tokens[id],{}).get("ready",false): rest.request(id,false)
+		else: w.commit()
+		return
 	if value in ["rest_ready","rest_cancel"]: rest.request(id,value=="rest_ready"); return
 	if value=="handoff":
 		if c.model.data.five_day.event!="D5-07" or w.request_context(id,"injured_player").is_empty(): return
@@ -466,12 +475,14 @@ func request(id: int,value: String):
 		if c.model.data.five_day.event!="D5-07" or not position_work.is_empty() or position_context(id).is_empty(): return
 		if value=="support_position" and state().get("comfort_method","")!="position": return
 		var patient_id=injured_id(); var helper=c.game.players[id]; var hurt=c.game.players[patient_id]
-		if not is_instance_valid(hurt.avatar.animation) or not is_instance_valid(hurt.avatar.model) or hurt.avatar.animated_bones<=0: return
+		if not rest.at_pad(hurt):
+			c.send_message(id,"走到内门旁的蓝色坐垫前再坐下。" if hurt==helper else "让伤者先走到内门旁的蓝色坐垫前。")
+			return
+		if not is_instance_valid(hurt.avatar.animation) or not is_instance_valid(hurt.avatar.model) or hurt.avatar.animated_bones<=0 or not is_instance_valid(hurt.equipment): return
 		state()["comfort_method"]="position"
 		var neutral: Transform3D=hurt.avatar.model.get_meta("equipment_rest_transform",hurt.avatar.model.transform)
-		position_work={"helper":id,"patient":patient_id,"helper_token":c.member_tokens.get(id,""),"patient_token":c.member_tokens.get(patient_id,""),"helper_at":helper.global_position,"patient_at":hurt.global_position,"model_y":neutral.origin.y,"elapsed":0.0}
+		position_work={"helper":id,"patient":patient_id,"helper_token":c.member_tokens.get(id,""),"patient_token":c.member_tokens.get(patient_id,""),"helper_at":helper.global_position,"model_y":neutral.origin.y,"elapsed":0.0}
 		state()["comfort_support"]={"patient":patient_id,"helper":id}
-		hurt.avatar.play_action("seated",POSITION_SECONDS+1.2)
 		if helper!=hurt: helper.avatar.play_action("offer",POSITION_SECONDS+1.2)
 		w.commit(); return
 	if c.model.data.five_day.event!="D5-07" or w.request_context(id,"medical_surface").is_empty(): return
@@ -526,6 +537,8 @@ func input(event: InputEvent) -> bool:
 	if code==KEY_NONE: return false
 	if code not in [KEY_E,MOUSE_BUTTON_LEFT]: return false
 	var key=c.aim()
+	if code==KEY_E and key=="bath" and comfort_ready(c.public):
+		c.request("five_medical","settle"); return true
 	if code==KEY_E and key==BENCH:
 		var value=bench_action().value
 		if value=="record": return false # Standard aimed hold, including release and retry.
@@ -540,14 +553,9 @@ func input(event: InputEvent) -> bool:
 			c.request("five_medical","handoff"); return true
 		if code==KEY_E and (turn.needs_helper or turn.waiting or not turn.near): return true
 	if key=="five_patient" and comfort_ready(c.public):
-		var dry=Supplies.water_count(c.public)<1
-		if dry or (not bottle_in_hand() and c.public.five_day.world.medical_care.get("comfort_method","")=="position"):
-			if code==KEY_E: c.request("five_medical","settle" if dry else "support_position")
-			return true
-		if code==MOUSE_BUTTON_LEFT:
-			c.request("five_medical","settle"); return true
-		if bottle_in_hand():
+		if code==KEY_E and bottle_in_hand():
 			c.request("five_medical","give_water"); return true
+		c.request("five_medical","settle"); return true
 	if code==KEY_E and key=="five_medical_lamp":
 		if c.public.five_day.done.has("light") or w.Rules.available(c.public,w.Rules.find_task(c.public,"light")):
 			c.request("five_medical","fix_light"); return true
@@ -679,9 +687,13 @@ func next_step() -> Dictionary:
 		return {"key":BENCH,"title":"从急救台拿起图示卡" if job.value=="card" else "对准急救台，按住 E "+job.title}
 	if not f.branches.has("power_priority"): return {"key":BENCH,"title":"在急救台选择照明或监控"}
 	if not s.comfort:
-		var alone=int(f.injury.get("actor",0))==p.peer_id
-		var water=Supplies.water_count(c.public)>0
-		return {"key":"five_patient","title":("喝水，或靠墙坐稳" if alone else "递水，或扶同伴坐稳") if water else "靠墙坐稳" if alone else "扶同伴坐稳"}
+		var mine=int(f.injury.get("actor",0))==p.peer_id
+		if not s.get("comfort_support",{}).is_empty(): return {"key":"","title":"坐稳，缓一口气" if mine else "扶稳伤者，等他缓过来"}
+		if bottle_in_hand(): return {"key":"five_patient","title":"低头喝水" if mine else "把水递给伤者"}
+		if not mine and rest.at_pad(c.game.players.get(int(f.injury.get("actor",0)))): return {"key":"five_patient","title":"扶伤者坐稳"}
+		var step="到内门旁的蓝垫坐稳" if mine else "陪伤者到内门旁的蓝垫坐稳"
+		if Supplies.water_count(c.public)>0: step+="，或喝水" if mine else "，或递水"
+		return {"key":"bath","title":step}
 	if s.lamp_fixed and float(s.light_seconds)>0: return rest.watch_goal(s.get("rotation",{}))
 	return {"key":BENCH,"title":"在急救台固定手电"}
 
@@ -701,14 +713,11 @@ func hint(key: String) -> String:
 		var s=f.world.get("medical_care",{})
 		var self_care=int(f.injury.get("actor",0))==c.game.local_player.peer_id
 		var sit="靠墙坐稳" if self_care else "扶伤者坐稳"
-		if not s.get("comfort_support",{}).is_empty(): return "别动，等坐稳了再起身"
-		if Supplies.water_count(c.public)<1: return "[ E ] "+sit+" · 不用水"
-		if bottle_in_hand(): return ("[ E ] 喝一瓶水" if self_care else "[ E ] 递水 · 用一瓶")+"   [ 左键 ] "+sit
-		if s.get("comfort_method","")=="position": return "[ E ] "+sit+" · 不用水"
-		var bottle=s.get("supplies",{}).get("water",{}).get("mode","")
-		var water="台面上有水" if bottle=="clean" else "水在同伴手里" if bottle=="held" else "储备架上有水"
-		if int(Physical.owned(c.public,c.game.local_player.peer_id).get("care_water",0))>0: water="[ B ] 拿出床边饮水"
-		return "[ 左键 ] "+sit+" · 不用水   "+water
+		if not s.get("comfort_support",{}).is_empty(): return "[ 空格 ] 起身" if self_care else ""
+		if bottle_in_hand(): return "[ E ] 喝水" if self_care else "[ E ] 递水"
+		if is_instance_valid(rest.pad) and not rest.at_pad(c.game.players.get(int(f.injury.get("actor",0)))):
+			return "靠近内门旁的蓝垫" if self_care else "等伤者到蓝垫旁"
+		return "[ E ] "+sit
 	return ""
 func supports_panel(key: String) -> bool:
 	return c!=null and c.public.get("five_day",{}).get("event","")=="D5-07" and c.Layout.base_key(key) in DETAILS+[BENCH,"five_patient","bath"]
@@ -721,18 +730,8 @@ func panel(key: String) -> bool:
 func visuals():
 	if not is_instance_valid(lamp): return
 	var support=c.public.five_day.world.get("medical_care",{}).get("comfort_support",{})
-	for id in position_camera.keys():
-		if c.public.five_day.event=="D5-07" and int(support.get("patient",0))==int(id): continue
-		var p=c.game.players.get(id)
-		if is_instance_valid(p) and p.local: p.camera.position.y=float(position_camera[id])
-		position_camera.erase(id)
 	if c.public.five_day.event=="D5-07" and not support.is_empty():
 		var hurt=c.game.players.get(int(support.patient)); var helper=c.game.players.get(int(support.helper))
-		if is_instance_valid(hurt):
-			hurt.avatar.play_action("seated",POSITION_SECONDS+1.2)
-			if hurt.local:
-				if not position_camera.has(hurt.peer_id): position_camera[hurt.peer_id]=hurt.camera.position.y
-				hurt.camera.position.y=1.04
 		if is_instance_valid(helper) and helper!=hurt and not c.public.five_day.world.get("medical_care",{}).get("comfort",false): helper.avatar.play_action("offer",POSITION_SECONDS+1.2)
 	rest.visuals()
 	speech.visuals()
@@ -740,7 +739,7 @@ func visuals():
 	c.targets[BENCH].collision_layer=4 if active else 0
 	patient.collision_layer=4 if active and ((f.done.has("kit") and not f.done.has("dress")) or comfort_ready(c.public)) else 0
 	for key in models:
-		if key=="card": continue
+		if key in ["card","blanket"]: continue
 		if key!="medical_kit" or active: models[key].visible=active
 	if active:
 		w.clinic.medical_card.place("care",w.root,clipboard)
@@ -779,14 +778,8 @@ func visuals():
 		if int(id)!=int(f.injury.get("actor",0)): continue
 		var p=c.game.players[id]; patient.global_position=p.global_position+Vector3(.18,.85,0)
 		patient.set_meta("approach",w.root.to_local(p.global_position if p.local else p.global_position+Vector3(.65,0,0)))
-		if is_instance_valid(models.blanket):
-			models.blanket.visible=active and (not support.is_empty() or s.get("rotation",{}).get("active",false))
-			models.blanket.global_position=p.global_position+Vector3(0,.105,0)
 func restore():
-	for id in position_camera:
-		var p=c.game.players.get(id)
-		if is_instance_valid(p) and p.local: p.camera.position.y=float(position_camera[id])
-	position_camera={}; position_work={}
+	position_work={}
 	if is_instance_valid(fittings): fittings.restore()
 	rest.restore(); speech.restore(); supplies.restore(); handheld_seconds=0; spill=null; lamp=null; patient=null; fittings=null; models={}; lamp_audio_previous={}; lamp_support=AABB()
 static func valid(s: Variant) -> bool:

@@ -2161,18 +2161,21 @@ func dispatch_input(event: InputEvent) -> bool:
 	if has_meta("physical_pickup") and not game.ui_block and event.is_action_pressed("pause"):
 		remove_meta("physical_pickup"); return true
 	if (modal_key=="five_lower_stock" or five_day.preparation.reserve.packing.active()) and five_day.preparation.reserve.packing.input(five_day.preparation.reserve,event): return true
-	# A seated camera is not the collision body in the aisle. Do not let
-	# the same key press reach a door, cabinet, pickup or phone behind it.
-	if not game.ui_block and game.pointer.gameplay() and event is InputEventKey and event.pressed and (five_day.pizza.seated(game.multiplayer.get_unique_id()) or five_day.medical_care.rest.sleeping()):
-		var seated_key=event.physical_keycode if event.physical_keycode else event.keycode
-		if seated_key in [KEY_SPACE,KEY_ESCAPE]:
-			if five_day.medical_care.rest.sleeping(): return five_day.medical_care.rest.input(event)
-			if not event.echo: request("five_meal_cancel","")
-			return true
-		if seated_key==KEY_F:
-			if not event.echo and five_day.pizza.can_raise(game.multiplayer.get_unique_id()): request("five_meal_toast","")
-			return true
-		if seated_key in [KEY_E,KEY_Q,KEY_G,KEY_C,KEY_V,KEY_B,KEY_TAB,KEY_R,KEY_J,KEY_T,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6]: return true
+	# A seated camera must not operate the door behind the mat. The same
+	# input owner handles support, the night shift and rising from either.
+	var bedside=five_day.medical_care.rest
+	if not game.ui_block and game.pointer.gameplay() and (five_day.pizza.seated(game.multiplayer.get_unique_id()) or bedside.holding()):
+		if bedside.holding():
+			if bedside.input(event) or event is InputEventMouseButton: return true
+		if event is InputEventKey and event.pressed:
+			var seated_key=event.physical_keycode if event.physical_keycode else event.keycode
+			if seated_key in [KEY_SPACE,KEY_ESCAPE]:
+				if not bedside.holding() and not event.echo: request("five_meal_cancel","")
+				return true
+			if seated_key==KEY_F:
+				if not event.echo and five_day.pizza.can_raise(game.multiplayer.get_unique_id()): request("five_meal_toast","")
+				return true
+			if seated_key in [KEY_E,KEY_Q,KEY_G,KEY_C,KEY_V,KEY_B,KEY_TAB,KEY_R,KEY_J,KEY_T,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6]: return true
 	# A seated gaze can cross the archive or a delivery. It cannot
 	# operate them. Give Esc/Space to the seat before any of those handlers.
 	if event is InputEventKey and is_instance_valid(game.local_player) and not furniture.session(game.local_player.peer_id).is_empty():
@@ -2206,7 +2209,7 @@ func dispatch_input(event: InputEvent) -> bool:
 		if not game.pointer.gameplay() or game.pointer.blocked() or paused or failure: return false
 		var player=game.local_player
 		if not is_instance_valid(player) or player.hidden or player.downed or player.captured: return true
-		if not furniture.session(player.peer_id).is_empty() or five_day.pizza.seated(player.peer_id) or five_day.medical_care.rest.sleeping(): return true
+		if not furniture.session(player.peer_id).is_empty() or five_day.pizza.seated(player.peer_id) or five_day.medical_care.rest.holding(): return true
 		if player.shoulder.turn(player): return true
 		if is_instance_valid(handbook.markers) and handbook.markers.inspect(): return true
 	if Till.browse(self,event):return true
@@ -2340,6 +2343,8 @@ func query_aim() -> String:
 	var p=game.local_player; var camera=p.camera
 	if five_day.enabled():
 		if five_day.invitation.offered(public.five_day) and five_day.invitation.viewing_tea(p): return ""
+		if public.five_day.event=="D5-07" and five_day.medical_care.rest.holding():
+			return "bath" if five_day.medical_care.rest.role(public.five_day,p.peer_id)=="support" else ""
 		if public.five_day.event=="D5-07" and is_instance_valid(five_day.medical_care.patient) and five_day.medical_care.at_wrist(p): return "five_patient"
 		if public.five_day.event=="D5-06" and five_day.hatch_struggle.planted(): return five_day.hatch_struggle.local_edge
 		if public.five_day.event=="D2-03" and five_day.fuel.grip_target(p): return "five_fuel_cart"
@@ -3174,7 +3179,7 @@ func _process(delta: float):
 	# While seated, the cup and the stand-up key are the only controls.
 	# Do not put the aiming dot in the middle of the split in the pie.
 	var no_aim=is_instance_valid(game.local_player) and (wardrobe.hidden(game.local_player) or five_day.pizza.seated(game.local_player.peer_id))
-	crosshair.visible=not no_aim and camera_install.key.is_empty() and not panel.visible and not five_day.medical_care.rest.sleeping() and actions.talking.is_empty()
+	crosshair.visible=not no_aim and camera_install.key.is_empty() and not panel.visible and not five_day.medical_care.rest.holding() and actions.talking.is_empty()
 	if preload("res://scripts/campaign/five_day_hatch_escape.gd").trapped(public.get("five_day",{}),game.multiplayer.get_unique_id()):
 		campaign_inventory.slots.hide(); handbook.quickbar.hide(); crosshair.hide()
 	if handbook.phone.camera_app.live:
@@ -3835,7 +3840,7 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 			p.trail_accepted_at=now
 			p.yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4)
 			return
-	if EastSignal.running(model.data.get("five_day",{})) or slap.stunned(self,id) or (_five_day!=null and (five_day.alley.locked(model.data,id) or five_day.refuge.breach.fixed(id))):
+	if EastSignal.running(model.data.get("five_day",{})) or slap.stunned(self,id) or (_five_day!=null and (five_day.alley.locked(model.data,id) or five_day.refuge.breach.fixed(id) or five_day.medical_care.rest.fixed(model.data.get("five_day",{}),id))):
 		# Keep receiving heartbeats without banking travel time or steering
 		# the struck body from a packet already in flight at contact.
 		p.trail_accepted_at=now
@@ -3890,7 +3895,7 @@ func _correct_trail(epoch: int,revision: int,pos: Vector3):
 	if revision<=p.trail_revision: return
 	p.trail_revision=revision
 	p.campaign_pose_history.clear()
-	if p.downed or p.hidden or p.traversing or p.lift_riding or life_view.sleeping or not furniture.session(p.peer_id).is_empty() or fence_vault.pose(p): return
+	if p.downed or p.hidden or p.traversing or p.lift_riding or life_view.sleeping or not furniture.session(p.peer_id).is_empty() or five_day.medical_care.rest.holding() or fence_vault.pose(p): return
 	p.position=pos; p.target_pos=pos; p.last_safe=pos; p.velocity=Vector3.ZERO
 	send_pose(p)
 
