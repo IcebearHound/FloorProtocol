@@ -209,4 +209,12 @@ func run():
 func finish():
 	FileAccess.open(output.path_join("persistence-map-marks.json"),FileAccess.WRITE).store_string(JSON.stringify({"scope":"D1-05 fixture; native phone_map._gui_input clicks, host marker validation, automatic task completion, disk roundtrip and paper map after battery depletion; not full campaign","checks":checks,"failures":failures},"\t"))
 	print("STORY_MAP_MARKS checks=",checks.size()," failures=",failures.size())
-	c.stop(); game.queue_free(); await frames(2); await create_timer(.15).timeout; quit(0 if failures.is_empty() else 1)
+	# Retire the open paper map and the city's render assets through the
+	# normal shutdown fence before releasing shared material resources.
+	if failures.is_empty():
+		game.request_quit()
+		return
+	game.return_menu()
+	await game.campaign_loading.drain_requests()
+	await frames(2)
+	quit(1)

@@ -71,7 +71,7 @@ func run():
 	var floor_shape=CollisionShape3D.new(); floor_shape.shape=BoxShape3D.new(); floor_shape.shape.size=Vector3(40,.2,40); floor.add_child(floor_shape)
 	var service=SurroundingServices.new(); game.add_child(service); game.director=service; game.expedition=service
 	c.vitals.c=c; c.elevator.c=c; c.access.c=c; c.furniture.c=c; c.five_day.c=c; c.five_day.visitors.c=c
-	c.five_day.underground.lift.c=c
+	c.five_day.underground.c=c
 	c.model.begin_five_day(26141003); c.model.save_path="user://qa-story-d1-cargo-recovery.json"
 	State.FiveDay.enter(c.model,"D1-02")
 	c.model.data.five_day.history=["D1-01"]
