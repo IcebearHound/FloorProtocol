@@ -12,6 +12,7 @@ func check(value: bool,label: String):
 func _initialize(): call_deferred("run")
 
 func run():
+	doorstep_handoff()
 	var model=State.new(); model.begin(17)
 	for spec in [
 		["D1-02",["sms","parcel","pressure"],"invitation"],["D1-03",["ask"],"door"],
@@ -98,6 +99,58 @@ class LookGame extends Node:
 
 class TaskPeer extends Node3D:
 	var peer_id=1
+
+class Witness extends Node3D:
+	var downed=false
+	var hidden=false
+	var traversing=false
+	var looking=true
+
+class DoorProbe extends "res://scripts/campaign/five_day_invitation.gd":
+	# The real corridor, gaze and occlusion run in qa_five_day_danger_continuous.
+	func local_at(p) -> Vector3: return p.position
+	func guard(task: String,id: int) -> String:
+		if task=="threshold":
+			var p=c.game.players[id]
+			return "" if p.looking and at_threshold(p) else "out of sight"
+		if task=="enter": return "outside"
+		return super.guard(task,id)
+
+class Visit:
+	var choices=[]
+	func commit(): pass
+	func finish_task(_event,task,who): choices.append([task,who.id])
+
+func doorstep_handoff():
+	var model=State.new(); model.begin(17); Rules.enter(model,"D1-02")
+	var f=model.data.five_day
+	f.done={"sms":true,"parcel":true,"question":true,"threshold":true}
+	f.world={}
+	var host=Witness.new(); var guest=Witness.new()
+	var visit=Visit.new(); var probe=DoorProbe.new(); probe._world=weakref(visit)
+	probe.unit=Node3D.new()
+	probe.c={"model":model,"game":{"authority":true,"players":{1:host,3:guest}},"member_tokens":{1:"a".repeat(64),3:"b".repeat(64)}}
+	probe.initialize()
+	var s=probe.state(); s.observer=1; s.token=probe.c.member_tokens[1]
+	host.position=Vector3(2.,4.,0.) # same horizontal offset, one storey higher
+	guest.position=Vector3(1.1,0.,0.)
+	probe.tick(.2)
+	check(s.observer==0 and visit.choices.is_empty() and Rules.task_instruction(model.data,{},3).contains("重新看清茶杯"),"a returning observer upstairs cannot decide; one glance cannot silently take over")
+	probe.tick(.2); probe.tick(.2); guest.looking=false; probe.tick(.2)
+	guest.looking=true
+	for i in 3: probe.tick(.2)
+	check(s.observer==0,"looking away discards partial time")
+	probe.tick(.2)
+	check(s.observer==3 and visit.choices.is_empty(),"full gaze takes over without replaying the original clue")
+	probe.c.member_tokens[3]="c".repeat(64)
+	guest.position.x=1.55
+	probe.tick(.2)
+	check(s.observer==0 and visit.choices.is_empty(),"a reused peer number at the exit cannot claim a retreat")
+	guest.position.x=1.1
+	for i in 4: probe.tick(.2)
+	guest.position.x=1.55; probe.tick(.2)
+	check(visit.choices==[["retreat",3]],"only the new witness's actual backward step resolves the choice")
+	host.free(); guest.free(); probe.unit.free()
 
 class MapProbe extends "res://scripts/campaign/phone_ui.gd":
 	var opened=""

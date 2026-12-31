@@ -2,12 +2,15 @@ extends RefCounted
 ## Uses the authored Unit101 opening and the same host-owned aunt body.
 ## Observation, crossing and retreat are world facts, not dialogue buttons.
 const Tea=preload("res://scripts/campaign/upturned_cup.gd")
+const Reach=preload("res://scripts/interaction_reach.gd")
 const UNIT="Buildings/NPCResidence/Floor1/Unit101"
 const DOOR="npc_302"
 const CUP="five_aunt_empty_cup"
 const TASKS=["threshold","enter","retreat"]
 const APPROACH_SECONDS=6.0
 const FREE_SECONDS=1.1
+const OBSERVE_SECONDS=.8
+const RETREAT_AT=1.4
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
@@ -143,7 +146,17 @@ func offered(f: Dictionary) -> bool:
 func at_threshold(p) -> bool:
 	if not is_instance_valid(unit) or not is_instance_valid(p): return false
 	var at=local_at(p)
-	return absf(at.z)<=1.0 and absf(at.y)<=.6 and at.x<=1.7 and at.x>= -2.0
+	# Leave room for an actual step back after spotting the cup. Seeing
+	# the clue from the corridor must never choose retreat on the next tick.
+	return absf(at.z)<=1.0 and absf(at.y)<=.6 and at.x<=RETREAT_AT-.2 and at.x>= -2.0
+
+func witness_present(s: Dictionary) -> bool:
+	var id=int(s.observer)
+	var p=c.game.players.get(id)
+	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or s.token!=c.member_tokens.get(id,"!"): return false
+	var at=local_at(p)
+	# Include the exit step, not a reconnect spawn or the floor above 101.
+	return absf(at.y)<=.6 and absf(at.z)<=1.7 and at.x>=-2.0 and at.x<=RETREAT_AT+1.
 
 func viewing_tea(p) -> bool:
 	# An open frame still has a full-width interaction volume. Give the
@@ -188,10 +201,10 @@ func guard(task: String,id: int) -> String:
 	var at=local_at(p)
 	if task=="threshold":
 		if not door_open() or not at_threshold(p): return "从101开着的真实门口看向茶杯。"
-		if not is_instance_valid(cup) or not w.interaction.looking(p,c.targets.get(CUP)): return "看清屋内的茶杯，再决定是否进去。"
+		if not is_instance_valid(cup) or not w.interaction.looking(p,c.targets.get(CUP),false,null,Reach.LOOK_RANGE): return "看清屋内的茶杯，再决定是否进去。"
 		if not invitation_ready() or not cup_unobstructed(p): return "留意门后的脚步，再看清屋内的茶杯。"
 	elif task=="retreat":
-		if state().observer!=id or at.x<1.4: return "直接向门外后退即可离开。"
+		if state().observer!=id or at.x<RETREAT_AT or not witness_present(state()): return "直接向门外后退即可离开。"
 	elif task=="enter":
 		# Entry is a physical choice even when the optional cup observation was
 		# missed. Include the room interior so an already-inside save can recover.
@@ -325,26 +338,32 @@ func tick(delta: float):
 			c.send_message(p.peer_id,"手臂挣开了。门还开着，沿来路离开。","activity"); w.commit()
 		return
 	if f.branches.has("invitation") or not f.done.has("question"): return
-	if f.done.has("threshold") and (not c.game.players.has(int(s.observer)) or s.token!=c.member_tokens.get(int(s.observer),"!")):
-		# A new peer id may belong to the same returning identity. Otherwise a
-		# nearby teammate must actually observe the doorway before taking over.
-		for id in c.game.players:
-			if (not s.token.is_empty() and s.token==c.member_tokens.get(id,"")) or guard("threshold",id).is_empty():
-				s.observer=id; s.token=c.member_tokens.get(id,""); break
+	if f.done.has("threshold") and int(s.observer)>0 and not witness_present(s):
+		s.observer=0; s.token=""
+		w.commit()
+	var watching={}
 	for id in c.game.players:
 		var p=c.game.players[id]; var task=""
 		if p.downed or p.hidden or p.traversing: continue
 		if guard("enter",id).is_empty():
 			task="enter"
-		elif not f.done.has("threshold"):
+		elif not f.done.has("threshold") or int(s.observer)==0:
 			var token=str(c.member_tokens.get(id,""))
-			if guard("threshold",id).is_empty(): observation[token]=float(observation.get(token,0))+clampf(delta,0,.25)
-			else: observation.erase(token)
-			if float(observation.get(token,0))>=.8: task="threshold"
+			if token.is_empty() or not guard("threshold",id).is_empty(): continue
+			var witness=token+":"+str(p.get_instance_id())
+			watching[witness]=float(observation.get(witness,0))+clampf(delta,0,.25)
+			if float(watching[witness])<OBSERVE_SECONDS: continue
+			observation.clear()
+			if f.done.has("threshold"):
+				# Another resident can take over without granting the clue twice.
+				s.observer=id; s.token=token
+				w.commit(); return
+			task="threshold"
 		elif s.observer==id and s.token==c.member_tokens.get(id,""):
 			if guard("retreat",id).is_empty(): task="retreat"
 		if not task.is_empty():
 			w.finish_task("D1-02",task,{"id":id,"online":c.game.players.keys(),"station":"aunt_threshold","token":c.member_tokens.get(id,"")}); return
+	observation=watching
 
 func end_contact(s: Dictionary,aunt: Dictionary):
 	# Existing until/hit_at/effort clocks remain unchanged on contact loss.

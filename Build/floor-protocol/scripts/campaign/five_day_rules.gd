@@ -763,7 +763,8 @@ static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> Str
 	if f.event=="D1-02" and f.done.has("question") and not f.branches.has("invitation"):
 		var waiting=f.get("world",{}).get("actors",{}).get("aunt",{}).get("phase","")
 		if f.done.has("threshold"):
-			var witness=int(f.get("world",{}).get("invitation",{}).get("observer",0))
+			var witness=int(f.get("world",{}).get("invitation",{}).get("observer",-1))
+			if witness==0: return "回到 101 门外，重新看清茶杯"
 			if 0<peer and witness>0 and witness!=peer: return "在 101 门外接应同伴"
 			return "跨进去，还是往后退？"
 		if waiting in ["invitation_wait","invitation_approach"] and data.get("flags",{}).get("npc_302_open",false):

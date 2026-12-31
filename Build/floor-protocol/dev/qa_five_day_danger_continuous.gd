@@ -18,12 +18,14 @@ func invitation_threshold() -> bool:
 	if not check(is_instance_valid(invitation.unit) and is_instance_valid(invitation.cup),"actual Unit101 and original empty cup are available"): return false
 	if not await walk("public corridor outside actual 101 opening",invitation.entry+invitation.unit.global_basis.x*1.55-invitation.unit.global_basis.z*.4): return false
 	if not await wait_actor("aunt","invitation_wait",1800): return false
-	if not await walk_line("actual final 101 threshold step",invitation.entry+invitation.unit.global_basis.x*.85-invitation.unit.global_basis.z*.4): return false
+	if not await walk_line("actual final 101 threshold step",invitation.entry+invitation.unit.global_basis.x*1.08-invitation.unit.global_basis.z*.4,false,.09): return false
 	await aim(c.targets[invitation.CUP])
+	if not check(invitation.at_threshold(p) and not invitation.Reach.accessible(p,c.targets[invitation.CUP]),"the cup must be readable from the indicated doorstep without arm's reach"): return false
 	for i in 600:
 		if c.public.five_day.done.has("threshold") or c.failure: break
 		await step()
-	return check(c.public.five_day.done.has("threshold") and int(invitation.state().observer)==p.peer_id and not c.public.five_day.world.actors.aunt.chasing,"real cup sight and shadow preserve the final retreat choice")
+	await step(8)
+	return check(c.public.five_day.done.has("threshold") and not c.public.five_day.branches.has("invitation") and int(invitation.state().observer)==p.peer_id and not c.public.five_day.world.actors.aunt.chasing,"real cup sight and shadow preserve the final retreat choice")
 func invitation_cross_and_release() -> bool:
 	var invitation=c.five_day.invitation
 	# Use the opening's opposite side from her room-side waiting capsule.
