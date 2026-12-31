@@ -3,8 +3,10 @@ extends RefCounted
 const ITEMS=["battery","aid","lure","detector","tool","fuse"]
 const CAPACITY=24
 var game
+var pending_shift_fuses=0
 
 func reset():
+	pending_shift_fuses=0
 	game.state.containers={}
 	for key in game.state.loot:
 		game.state.containers[key]={"items":{game.state.loot[key]:1},"revision":0}
@@ -27,6 +29,9 @@ func close(p):
 	p.storage_key=""; p.inventory.bag_open=false
 
 func tick():
+	if pending_shift_fuses>0 and give_shift_fuses(pending_shift_fuses):
+		game.state.team_fuses+=pending_shift_fuses
+		pending_shift_fuses=0
 	for p in game.players.values():
 		if p.storage_key!="" and not valid(p,p.storage_key): close(p)
 		if p.has_meta("physical_container") and not valid(p,str(p.get_meta("physical_container")).get_slice(":",1)): p.remove_meta("physical_container")
@@ -111,6 +116,15 @@ func action(p,request: String,value: String) -> bool:
 	transfer(p,key,item,quantity,direction)
 	return true
 
+func give_shift_fuses(quantity: int) -> bool:
+	var host=game.players.get(1)
+	if not preload("res://scripts/campaign/physical_items.gd").live(host) or host.death_until>game.state.elapsed: return false
+	var held=host.inventory.amount("fuse",host)
+	if held+quantity>limit("fuse"): return false
+	host.inventory.counts.fuse=held+quantity
+	game.notify_player(1,"离线同伴的保险丝已转到你的背包。",4.)
+	return true
+
 # Only independent shifts discard a departing player's inventory. Campaign
 # checkpoints reconcile parked stock by identity instead. Do not touch a
 # fitted or dropped tube, or invalidate a teammate already browsing a rack.
@@ -127,20 +141,15 @@ func return_shift_fuses(p):
 		if due==0: break
 	# In a shift with every drawer full the host can receive the same
 	# pieces directly. They are still carried, so the team count stays put.
-	var host=game.players.get(1)
-	if due>0 and is_instance_valid(host) and host!=p and preload("res://scripts/campaign/physical_items.gd").live(host) and host.death_until<=s.elapsed:
-		var held=host.inventory.amount("fuse",host)
-		if held+due<=limit("fuse"):
-			p.inventory.counts.fuse-=due
-			host.inventory.counts.fuse=held+due
-			due=0
-			game.notify_player(1,"物资箱已满。离线同伴的保险丝已转到你的背包。",4.)
+	if due>0 and p.peer_id!=1 and give_shift_fuses(due):
+		p.inventory.counts.fuse-=due
+		due=0
 	# The host may be down or hiding. Use the same supported, visible
 	# ground placement as a G drop, on the shared B1 arrival floor.
 	if due>0:
 		var rows=s.get("ground",{})
 		var spawn=game.world.layout.SPAWN
-		for i in due:
+		for i in range(due):
 			if rows.size()>=game.ground.LIMIT: break
 			var at=game.ground.landing_at(p,rows,"fuse",spawn+Vector3.UP*.65,0.,spawn+Vector3.UP*1.64)
 			if at.is_empty(): break
@@ -149,6 +158,12 @@ func return_shift_fuses(p):
 			s.ground_serial=int(s.get("ground_serial",0))+1
 			rows[str(s.ground_serial)]=row
 			s.ground=rows
+			due-=1
+	# If all safe spots are obstructed, hold only the unplaced pieces
+	# until the host can receive them. They aren't carried in the meantime.
+	if due>0:
+		p.inventory.counts.fuse-=due; s.team_fuses-=due
+		pending_shift_fuses+=due
 	if p.inventory.counts.fuse==0 and p.inventory.equipped=="fuse": p.inventory.equipped="none"
 
 func transfer_fuses(p,delta: int):

@@ -433,6 +433,32 @@ func handoffs():
 		await tap(KEY_E)
 		settle()
 		check(not s.ground.has(loose) and bag.amount("fuse",p)==2 and s.team_fuses==2,"lobby_return_uses_an_ordinary_pickup")
+	# Leave one place in the floor ledger for the first tube only.
+	var old_ground=s.get("ground",{})
+	s.ground={}
+	for i in range(game.ground.LIMIT-1):
+		s.ground[str(i+1)]={"region":"facility","item":"battery","at":[50.+i,0.,0.],"yaw":0.}
+	s.ground_serial=s.ground.size()
+	game.roster[996]=game.roster[1].duplicate()
+	game._spawn_player(996)
+	game.players[996].inventory.counts.fuse=bag.amount("fuse",p)
+	bag.counts.fuse=0
+	p.downed=true
+	game._peer_disconnected(996)
+	game.storage.tick()
+	check(s.team_fuses==0 and game.storage.pending_shift_fuses==1 and s.ground.size()==game.ground.LIMIT and s.ground.get(str(s.ground_serial),{}).get("item")=="fuse","one_ground_slot_reserves_only_the_second_fuse")
+	p.downed=false
+	game.storage.tick(); game.storage.tick()
+	check(bag.amount("fuse",p)==1 and s.team_fuses==1 and game.storage.pending_shift_fuses==0,"recovered_host_receives_only_the_unplaced_fuse_once")
+	var last_id=str(s.ground_serial)
+	var landed=s.ground.get(last_id,{})
+	s.ground=old_ground
+	if landed.get("item")=="fuse":
+		s.ground[last_id]=landed
+		pose(game.world.layout.SPAWN,Ground.position(landed)+Vector3.UP*.09)
+		game.request_action("ground_take",last_id)
+		settle()
+		check(not s.ground.has(last_id) and s.team_fuses==2 and bag.amount("fuse",p)==2,"host_can_still_pick_up_the_landed_fuse")
 	s.containers=drawers
 	on_floor()
 	game.request_action("inventory_equip","flashlight"); settle()
