@@ -74,6 +74,7 @@ var incremental_scene=load("res://scripts/campaign/incremental_scene.gd").new()
 var preparation_save_attempts=0
 var player_motion_warmed=false
 var prepared_player_detail: Mesh
+var prepared_player_idle: WeakRef
 var integrated_pipelines=false
 var shadow_mode_submitted=false
 var equipment_profile=[]
@@ -874,6 +875,7 @@ func prepare_startup(ticket: int) -> bool:
 	if warm_platform and request_resources([PLATFORM],0)!=OK:
 		game.hud.notify("读取站台失败，请重新入住。",8); return false
 	if not await prepare_activation(ticket): return false
+	refresh_player_motion()
 	if warm_platform and not await read_resources([PLATFORM],ticket): return false
 	caption.text="槐荫里 · 住户"
 	await get_tree().process_frame
@@ -891,6 +893,8 @@ func prepare_player_avatar() -> Node3D:
 	avatar.hide(); avatar.process_mode=Node.PROCESS_MODE_DISABLED
 	prepared_map.add_child(avatar)
 	avatar.build(false,role,skin)
+	if startup_package_path.is_empty() and background_pipelines() and not Cache.recording:
+		prepared_player_idle=weakref(avatar.animation.get_animation("motion/idle"))
 	# The same passenger appears on the stair and on Night 07. A direct
 	# resume can miss every earlier encounter that compiled its materials.
 	# Borrow the hidden avatar's one frame, never the live street or roster.
@@ -906,6 +910,23 @@ func prepare_player_avatar() -> Node3D:
 	# renderer instances into a new player hierarchy after a lighting draw.
 	player_motion_warmed=true
 	return avatar
+
+# The source street fills the motion LRU with residents. The last fittings
+# can then evict the player's warmed library just before the roster uses it.
+# Touch only the original immutable clip's entry; never recreate a missing
+# key or bypass the live rig, pose and appearance signature in Motion.build.
+func refresh_player_motion():
+	if not prepared_player_idle: return
+	var idle=prepared_player_idle.get_ref()
+	prepared_player_idle=null
+	if not idle: return
+	var cache=load("res://scripts/actor_motion.gd").library_cache
+	for key in cache.keys():
+		var entry=cache[key]
+		if entry.library.get_animation("idle")==idle:
+			cache.erase(key)
+			cache[key]=entry
+			break
 
 func prepare_activation(ticket: int) -> bool:
 	var chapter=game.campaign
@@ -1327,7 +1348,20 @@ func begin(resume: bool=false):
 		# shadow atlas. Other backends already finished offscreen.
 		if game.campaign.map_kind=="home" and game.campaign.home_lighting.entry_pending:
 			if not await game.campaign.home_lighting.warmup(self,ticket): return
+		var props_frame=Engine.get_process_frames()
+		var props_start=Time.get_ticks_usec()
 		if not await finish_sensors(ticket): return
+		# A source entry without thermal pages can fit every field prop
+		# synchronously. Submit the restored equipment view and inset panels
+		# under the curtain before enabling the full-size street and shadows.
+		# An incremental sensor pass already provided that frame.
+		if (ticket==generation and not resume and game.practice and background_paused
+				and startup_package_path.is_empty() and game.campaign.map_kind=="home"
+				and props_frame==Engine.get_process_frames() and Time.get_ticks_usec()-props_start>=FRAME_BUDGET_US
+				and background_pipelines() and not Cache.recording and RenderingServer.render_loop_enabled
+				and get_window().mode!=Window.MODE_MINIMIZED and not game.quitting):
+			await get_tree().process_frame
+			if ticket!=generation or game.quitting: return
 		if ticket==generation: await first_sight(ticket)
 		if ticket==generation: finish(game.phase=="playing")
 		return
@@ -2345,6 +2379,7 @@ func relocate_prepared_map(result: Node3D):
 func discard_map():
 	street_details=null
 	prepared_player_detail=null
+	prepared_player_idle=null
 	page_positions.clear()
 	prepared_initial={}; activating_prepared=false
 	if is_instance_valid(prepared_map):
