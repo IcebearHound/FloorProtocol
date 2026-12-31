@@ -26,6 +26,7 @@ var erase: Button
 var confirm: Button
 var timeline: HBoxContainer
 var scrubbing=false
+var skip_hold
 var generation=0
 var rights=[]
 var recheck=0.
@@ -57,6 +58,7 @@ func action(parent: Control,title: String,callback: Callable,width: int) -> Butt
 	return button
 
 func show_tab(section: String):
+	skip_hold=null
 	for child in get_children():
 		remove_child(child); child.queue_free()
 	player=null; selected=-1; scrubbing=false
@@ -124,13 +126,18 @@ func build_stage():
 	caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	timeline=phone.apps.row(left)
 	play=action(timeline,"播放",toggle,100); play.name="MediaPlay"
+	if tab in ["录像","游戏 CG"]:
+		skip_hold=preload("res://scripts/media_skip.gd").mount(stage,c.game,skip_clip,toggle)
+		play.tooltip_text="轻按空格暂停或继续，长按空格跳过"
 	play.theme_type_variation="PhonePrimary"
 	progress=HSlider.new(); progress.name="MediaPosition"
 	progress.size_flags_horizontal=SIZE_EXPAND_FILL
 	progress.step=.01; progress.editable=false
 	progress.accessibility_name="播放进度"
 	timeline.add_child(progress)
-	progress.drag_started.connect(func(): scrubbing=true)
+	progress.drag_started.connect(func():
+		scrubbing=true
+		if skip_hold: skip_hold.reset())
 	progress.drag_ended.connect(end_scrub)
 	progress.value_changed.connect(locate)
 	stamp=phone.apps.text(timeline,"",18,Glass.BLUE)
@@ -197,6 +204,7 @@ func add_row(list: Control,i: int):
 	buttons.append(b)
 
 func release():
+	if skip_hold: skip_hold.reset()
 	if player:
 		stage.remove_child(player); player.queue_free(); player=null
 	scrubbing=false
@@ -246,6 +254,7 @@ func start(run: bool=true):
 		entry={"kind":"print","value":preload("res://scripts/campaign/archive_print.gd").recorded_frame(clip)}
 	player.setup(c,entry,camera.album)
 	if not run: player.pause(true)
+	elif skip_hold and timeline.visible and player.error.is_empty(): skip_hold.hint()
 	sync()
 
 func displayed(lens: String) -> Dictionary:
@@ -273,8 +282,15 @@ func identify(marker):
 		c.request("five_intrusion_view","start","phone")
 		c.request("five_intrusion_confirm","D4-03/record/entry:"+str(index),"phone")
 
+func skip_clip():
+	if not player or player.ended or interrupted() or scrubbing or not current(): return
+	player.pause(true)
+	player.finish()
+	sync()
+
 func toggle():
 	if selected<0 or not current() or not timeline.visible or play.disabled: return
+	if skip_hold: skip_hold.reset()
 	if is_motion_reel(entries[selected]):
 		select(selected)
 		return
@@ -283,7 +299,9 @@ func toggle():
 	elif player.paused and interrupted():
 		stamp.text="稍后再播放"
 		return
-	else: player.pause(not player.paused)
+	else:
+		if skip_hold and player.paused and player.elapsed==0.: skip_hold.hint()
+		player.pause(not player.paused)
 	sync()
 
 func picture_input(event: InputEvent):
@@ -297,6 +315,7 @@ func end_scrub(changed: bool):
 
 func locate(seconds: float):
 	if not player or not progress.editable: return
+	if skip_hold: skip_hold.reset()
 	if scrubbing: stamp.text=timecode(seconds)+"  /  "+timecode(player.duration)
 	elif current() and not interrupted():
 		player.seek(seconds)
@@ -307,6 +326,7 @@ func timecode(seconds: float) -> String:
 
 func sync():
 	if not player: return
+	if skip_hold and player.ended: skip_hold.reset()
 	play.disabled=not player.error.is_empty()
 	play.text="重播" if player.ended else "继续" if player.paused and player.elapsed>0 else "播放" if player.paused or play.disabled else "暂停"
 	progress.editable=not play.disabled and player.seekable and player.duration>0.
@@ -372,13 +392,21 @@ func _process(delta):
 	if recheck<=0.:
 		recheck=.25
 		if not current(): return
-	if not player or player.ended or player.paused or not player.error.is_empty(): return
-	if interrupted(): player.pause(true)
+	if not player or player.ended or not player.error.is_empty(): return
+	if player.paused and (not skip_hold or skip_hold.started<0): return
+	if interrupted():
+		if skip_hold and skip_hold.started>=0: skip_hold.reset()
+		if player.paused: return
+		player.pause(true)
 	else: player.advance(delta)
 	sync()
 
 func _input(event: InputEvent):
 	if not is_visible_in_tree() or tab=="相机照片" or not c.game.pointer.owns_focus(): return
+	if skip_hold and player and not player.ended and not play.disabled and timeline.visible:
+		if not scrubbing and not is_motion_reel(entries[selected]) and skip_hold.handle(event):
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_SPACE and selected>=0 and timeline.visible:
 		toggle()
 		get_viewport().set_input_as_handled()

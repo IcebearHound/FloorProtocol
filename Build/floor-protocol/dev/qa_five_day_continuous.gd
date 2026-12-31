@@ -1623,11 +1623,17 @@ func read_aunt_sms() -> bool:
 	key(KEY_ESCAPE); key(KEY_ESCAPE, false); await step(3)
 	return check(not c.panel.visible, "closing the read chat restores ordinary campaign control")
 
+func hold_skip():
+	key(KEY_SPACE)
+	await create_timer(1.10,true,false,true).timeout
+	key(KEY_SPACE,false)
+	await step(3)
+
 # On accelerated runs 101 playback can overlap either the phone check
 # or the return to the door. Exit through the same control in both cases.
 func leave_landing_footage() -> bool:
 	if not c.dialogue_audio.replay.active: return true
-	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
+	await hold_skip()
 	return check(not c.dialogue_audio.replay.active and not game.ui_block,"leaving 101 footage restores control")
 
 func phone(task_id: String) -> bool:
@@ -1818,7 +1824,7 @@ func save_checkpoint(tag: String="") -> bool:
 		if not c.life_view.sleeping: break
 		await step()
 	if c.five_day.tv.cinema.active:
-		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+		await hold_skip()
 	if c.panel.visible and c.modal_key!="pause" and not c.failure:
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	if c.failure or not c.actions.talking.is_empty(): return false
@@ -3444,8 +3450,7 @@ func fifth_day_blueprint_route():
 		if street_cut and not check(glance==4 and c.five_day.tv.qualified(1),"all twelve real viewing receipts survive the live cuts"): return
 		if fresh_programme:
 			if not check(saw_cinema and c.five_day.tv.qualified(1) and p.health==initial_health and float(c.Nutrition.state(c.model.data,1).hydration)>=initial_hydration-1,"restored actual pose anchors the full cinematic, viewing receipts and protected vitals"): return
-		# Pause only after the protected cinematic ends. Esc during that
-		# viewpoint cancels its session for the rest of this loaded scene.
+		# Wait through the entire protected viewpoint before opening pause.
 		if c.public.five_day.event=="D5-01" and not await boundary_checkpoint("D5-01"): return
 		if not await refuge_drink(): return
 		var shots=c.five_day.tv.programme_shots()
@@ -4394,6 +4399,8 @@ func check_watch_tape() -> bool:
 	await step(5); await capture_endpoint("safe07-rewind")
 	key(KEY_R); key(KEY_R,false)
 	if not check(tape.rolling and tape.frame==0,"R resumes from the first frame"): return false
+	await hold_skip()
+	if not check(not tape.rolling and tape.frame==tape.LAST and c.actions.talking=="alarm" and not c.public.evidence.has("morning_return"),"hold stops on the close-up without filing a report"): return false
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(5)
 	if not check(not is_instance_valid(tape) and c.public.stage=="morning" and not c.public.evidence.has("morning_return") and not game.ui_block and p.camera.current,"leaving the tape releases the camera, world, and pointer without reporting"): return false
 	key(KEY_E); key(KEY_E,false); await step(6)

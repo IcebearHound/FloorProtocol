@@ -95,6 +95,7 @@ func input(tv,event: InputEventMouse) -> bool:
 	if event.button_index!=MOUSE_BUTTON_LEFT: return false
 	if event.pressed:
 		if under==NONE: return false
+		panel.skip_hold.reset()
 		hand=under
 		grip=scale
 		var center=cap-Frame.AXES[hand]

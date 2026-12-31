@@ -63,13 +63,30 @@ func drag():
 	await get_tree().create_timer(.35).timeout
 	check(not panel.scrubbing and not panel.video.paused and absf(panel.video.stream_position-preview)<.9,"release seeks and resumes")
 
+func space(down: bool):
+	var event=InputEventKey.new()
+	event.physical_keycode=KEY_SPACE
+	event.pressed=down
+	get_viewport().push_input(event,true)
+
+func check_skip():
+	space(true); space(false)
+	check(panel.video.paused and not panel.ended,"short Space pauses the archive")
+	space(true)
+	await get_tree().create_timer(1.1,true,false,true).timeout
+	check(panel.ended and panel.clock==panel.duration,"hold ends the paused recording")
+	space(false)
+	check(panel.ended and panel.current==0,"release neither restarts nor changes channel")
+
 func _ready():
 	if check(ClassDB.class_exists("FFmpegVideoStream"),"FFmpeg class registered"):
 		add_child(panel); panel.build(self,true)
 		panel.start_playback()
 		for i in panel.CLIPS.size():
 			if not await play(i): break
-			if i==0: await drag()
+			if i==0:
+				await drag()
+				await check_skip()
 		panel.suspend_playback()
 		check(panel.video==null or panel.video.paused,"leaving television pauses playback")
 		panel.stop_playback(); panel.queue_free()

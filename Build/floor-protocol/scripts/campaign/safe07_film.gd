@@ -27,10 +27,9 @@ var aperture=1.
 var platform=0.
 var elapsed=0.
 var position_s=0.
-var hint=0.
+var skip_hold
 var serial=""
 var skipped=false
-var pad=false
 var picture=Rect2()
 
 func mount(owner):
@@ -51,6 +50,7 @@ func mount(owner):
 	glass.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	glass.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	glass.draw.connect(paint)
+	skip_hold=preload("res://scripts/media_skip.gd").mount(glass,game,skip)
 	resized.connect(fit)
 	fit()
 	set_process_input(false)
@@ -76,12 +76,12 @@ func latch():
 	serial="S-"+str(view.code)
 	if not view.get("wristbands",{}).is_empty():
 		serial=preload("res://scripts/campaign/replacement.gd").personal(view,game.multiplayer.get_unique_id()).serial
-	pad=not Input.get_connected_joypads().is_empty()
 	glass.queue_redraw()
 
 func roll():
 	if phase!=LATCHED: return
-	phase=SHOWING; hint=4.
+	phase=SHOWING
+	skip_hold.hint()
 	if is_instance_valid(player) and player.stream:
 		player.show(); player.play()
 		if not player.is_playing(): player.hide()
@@ -94,20 +94,14 @@ func has_picture() -> bool:
 
 func _input(event: InputEvent):
 	if phase!=SHOWING or not game.pointer.owns_focus(): return
-	var yes=false
-	if event is InputEventKey and event.pressed and not event.echo:
-		yes=event.keycode in [KEY_SPACE,KEY_ESCAPE] or event.physical_keycode==KEY_SPACE
-		pad=false
-	elif event is InputEventJoypadButton and event.pressed:
-		yes=event.button_index==JOY_BUTTON_A; pad=true
-	elif event is InputEventMouseButton and event.pressed:
-		var local=(get_local_mouse_position()-picture.position)*GATE.x/maxf(picture.size.x,1.)
-		yes=event.button_index==MOUSE_BUTTON_LEFT and hint>0. and Rect2(1090,615,190,105).has_point(local)
-		pad=false
-	elif not event is InputEventMouseMotion or event.relative.length()<2.: return
+	if skip_hold.handle(event):
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseMotion:
+		if event.relative.length()<2.: return
+	elif not event.is_pressed() or event.is_echo(): return
 	get_viewport().set_input_as_handled()
-	hint=3.
-	if yes: skip()
+	skip_hold.hint()
 
 func skip():
 	if phase!=SHOWING: return
@@ -116,11 +110,12 @@ func skip():
 
 func close_shutters():
 	if phase!=SHOWING: return
+	skip_hold.reset()
 	set_process_input(false)
 	if has_picture():
 		player.volume_db=-80.
 		player.paused=true
-	phase=CLOSING; hint=0.
+	phase=CLOSING
 
 func reveal(amount: float):
 	if phase!=REVEAL:
@@ -154,7 +149,6 @@ func _process(delta: float):
 		glass.queue_redraw()
 	if phase==SHOWING:
 		elapsed+=delta
-		hint=maxf(0.,hint-delta)
 		var end=NOTICE_SECONDS
 		if has_picture():
 			position_s=player.stream_position
@@ -192,8 +186,6 @@ func paint():
 			if at>5.17 and at<5.86: overprint(476)
 			if position_s>=BEDSIDE_TICKET.x and position_s<BEDSIDE_TICKET.y:
 				overprint(476,true)
-		if hint>0.:
-			Prompts.show_print(glass,Rect2(1100,640,138,45),Prompts.SKIP_PAD if pad else Prompts.SKIP,Color(Color.WHITE,minf(hint*2.,1.)))
 	if aperture<1.:
 		var half=size*.5/zoom
 		for side in [-1.,1.]:

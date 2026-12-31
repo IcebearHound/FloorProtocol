@@ -24,6 +24,7 @@ var resident=0
 var residents=[]
 var keys=[]
 var video
+var skip_hold
 var album=""
 var shown=false
 var cassette
@@ -51,6 +52,7 @@ func install(c):
 	c.panel.size=Vector2(1256,686)
 	c.panel.position=((c.panel.get_parent().size-c.panel.size)*.5).round()
 	c.panel_body.add_child(self)
+	skip_hold=preload("res://scripts/media_skip.gd").mount(self,c.game,skip_tape,play,Vector2(54,126))
 	for i in residents.size():
 		var place=Vector2(24+(i%2)*154,86+(i/2)*153)
 		var b=hotspot("Resident"+str(i+1),Rect2(place,Vector2(143,144)),residents[i][0]+"。"+residents[i][1],select.bind(i))
@@ -93,6 +95,7 @@ func hotspot(id: String,rect: Rect2,description: String,callback: Callable):
 	return hit
 
 func select(index: int,click=true):
+	skip_hold.reset()
 	shown=false
 	if video:
 		video.hide(); video.seek(0.,false)
@@ -139,6 +142,7 @@ func flip():
 	card.hide()
 	video.show()
 	video.seek(0.,true)
+	skip_hold.hint()
 	cassette.grab_focus()
 	refresh()
 
@@ -147,21 +151,29 @@ func refresh():
 	var hit=get_node_or_null("PausePicture")
 	if hit: hit.visible=shown
 	if shown:
+		if video.cursor>=video.RUN: skip_hold.reset()
 		transport[KEY_SPACE].rename_verb("暂停" if video.playing else "重播" if video.cursor>=video.RUN else "继续")
 		cassette.accessibility_name="V　回到通讯录"
 	else: cassette.accessibility_name="V　101 留存录像"
 	queue_redraw()
 
 func go(direction: int):
+	skip_hold.reset()
 	if shown: video.change(direction)
 
+func skip_tape():
+	if shown: video.seek(video.RUN,false)
+
 func play():
+	skip_hold.reset()
 	if shown: video.toggle()
 
 func rewind():
+	skip_hold.reset()
 	if shown: video.seek(0.,true)
 
 func key_input(event: InputEvent) -> bool:
+	if shown and video.cursor<video.RUN and skip_hold.handle(event): return true
 	if not event is InputEventKey or not event.pressed or event.alt_pressed or event.is_command_or_control_pressed(): return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if code==KEY_V:

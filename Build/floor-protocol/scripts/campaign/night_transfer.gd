@@ -3,6 +3,7 @@ const FieldInput=preload("res://scripts/field_mouse.gd")
 ## E-02 has one real platform and multiple passenger views. The world keeps
 ## custody of the toolbox, cards and seats; the host keeps each journey.
 const Line=preload("res://scripts/campaign/night_junction.gd")
+const OPEN_DOORS=10.4
 const Trial=preload("res://scripts/campaign/night_trial.gd")
 const Motion=preload("res://scripts/pad_motion.gd")
 const SURVIVAL=["revive_hold","offer_echo","answer_echo","release_life","recall","retry","save","menu","pause_vote","leave"]
@@ -19,6 +20,8 @@ var sent=0.
 var stick=Vector2.ZERO
 var projection={}
 var cinema_id=-1
+var skip_hold
+var skipped=false
 var frame=0.
 var receipt=0.
 var lens
@@ -315,12 +318,24 @@ func rescue_hint(j: Dictionary,p) -> String:
 		return "%s %s   ·   去 07 号门接入救援"%[ally.name_tag.left(8),state]
 	return "%s %s   ·   %s 赶往%s救援"%[ally.name_tag.left(8),state,key,where]
 
+func skip_receipt():
+	var j=current()
+	if j.is_empty() or j.film.is_empty() or j.film.serial!=cinema_id or c.paused or c.failure: return
+	# Never forge a seen receipt or advance another passenger's projector.
+	# The normal barrier still requires the same serial and all live tickets.
+	skipped=true
+	if c.solo_screening(): j.film.t=Line.MOVIE
+	lens.film.previous=Line.MOVIE
+
 func input(event: InputEvent,p) -> bool:
 	if not e or c.paused or c.failure or not e.active(c.public): return false
 	if p.downed or event.is_action("pause") or event.is_action("fullscreen"): return false
 	var key=FieldInput.pressed(event)
 	var j=junction(c.public)
 	if j.is_empty(): return false
+	if p.rail_phase=="film":
+		if is_instance_valid(skip_hold) and not skipped and frame<Line.MOVIE: skip_hold.handle(event)
+		return true
 	var token=identity(p.peer_id)
 	if (key==KEY_R or (key==KEY_E and p.rail_phase=="call")) and Line.needs_ride(j,token):
 		c.request("night_step",str(int(j.people[token].serial)),"return")
@@ -332,7 +347,7 @@ func input(event: InputEvent,p) -> bool:
 			c.request("night_rescue",str(ally.peer_id),str(int(row.serial)))
 			return true
 	if p.rail_phase in ["",Line.SAFE]: return false
-	if p.rail_phase=="film" or Trial.caught(j.people.get(identity(p.peer_id),{})): return true
+	if Trial.caught(j.people.get(identity(p.peer_id),{})): return true
 	if key==MOUSE_BUTTON_LEFT and (c.game.pointer.input(event) or c.game.pointer.blocked()): return true
 	if c.vitals.input(event): return true
 	if event is InputEventMouseMotion and c.game.pointer.gameplay(): p.screen_look(event.screen_relative)
@@ -400,6 +415,7 @@ func difference(p,ally) -> Vector3:
 # The chapter stops calling visuals() on pause or failure. Retire both
 # sheets even then, leaving the live room and the passenger's gaze intact.
 func suspend():
+	if is_instance_valid(skip_hold): skip_hold.reset()
 	if is_instance_valid(beacon): beacon.hide()
 	if is_instance_valid(lens) and lens.visible:
 		lens.suspend()
@@ -442,6 +458,8 @@ func visuals(s: Dictionary,delta: float):
 	if cinema_id!=-1 and (not show or not on_stage or j.film.is_empty()):
 		# A pause or a missing passenger must never hide a live platform.
 		g.campaign_loading.gate_approach(0.,true)
+		if is_instance_valid(skip_hold): skip_hold.reset()
+		if j.film.is_empty(): cinema_id=-1; skipped=false
 	if not on_stage or not show:
 		if lens: lens.suspend()
 		return
@@ -450,11 +468,18 @@ func visuals(s: Dictionary,delta: float):
 		lens.store=stock
 		c.add_child(lens)
 		lens.install()
+	var opening=not j.film.is_empty() and cinema_id!=j.film.serial
 	if not j.film.is_empty():
-		if cinema_id!=j.film.serial:
+		if opening:
 			cinema_id=int(j.film.serial)
-			frame=0.; receipt=0.
-		frame=minf(Line.MOVIE,frame+dt)
+			frame=0.; receipt=0.; skipped=false
+			if not is_instance_valid(skip_hold):
+				skip_hold=preload("res://scripts/media_skip.gd").mount(lens.guide,g,skip_receipt)
+			skip_hold.reset()
+		# Freeze on the open doors, not a black screen, during the other
+		# passengers' film. Retain the normal shutter and receipt handoff.
+		if skipped: frame=maxf(frame,maxf(OPEN_DOORS,float(j.film.t)))
+		else: frame=minf(Line.MOVIE,frame+dt)
 		receipt-=dt
 		# The last shot of the receipt sequence is the only safe cut.
 		# The end of the seated ride still has interactive stops ahead.
@@ -464,8 +489,8 @@ func visuals(s: Dictionary,delta: float):
 				e.sound_arrived=true
 				g.sound.effect("metro_arrival",-19.)
 			g.campaign_loading.gate_approach(remaining)
-		# A late peer actually watches the ending, rather than joining the
-		# host's last frame. Wait for both the screen and the authority clock.
+		# A late peer still gets their own reel. Even after a local cut,
+		# wait for both the screen and the authority clock.
 		if frame>=Line.MOVIE and j.film.t>=Line.MOVIE and receipt<=0. and not j.film.seen.has(token):
 			c.request.call_deferred("night_seen",str(cinema_id))
 			receipt=.65
@@ -475,6 +500,9 @@ func visuals(s: Dictionary,delta: float):
 		if not g.authority and not projection.is_empty():
 			Trial.place(camera,Trial.point(projection))
 	lens.present(self,j,token,person,camera,observing,dt)
+	if opening: skip_hold.hint()
+	if skipped and not j.film.is_empty() and j.film.t<OPEN_DOORS:
+		lens.guide.prompt="等待接应　%d 秒"%ceili(Line.MOVIE-j.film.t)
 	if not observing and not p.downed and row.phase in ["escape","gate","lock","stop","call"] and j.film.is_empty() and not g.pointer.gameplay() and not g.pointer.blocked():
 		lens.guide.prompt="点击鼠标左键恢复操作    ·    Esc 暂停"
 		lens.guide.progress=-1.
@@ -487,6 +515,7 @@ func clear():
 	for object in [lens,beacon,consist]:
 		if is_instance_valid(object): object.queue_free()
 	lens=null; beacon=null; consist=null
+	skip_hold=null; skipped=false
 	stock.release()
 	controls.clear(); projection={}
 	serial=-1; cinema_id=-1

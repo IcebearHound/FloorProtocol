@@ -204,6 +204,11 @@ func play_scene():
 	await shot("film")
 	if not await until(func():return journey.frame>=6.36,"watch through the name stamp"): return
 	await shot("stamp")
+	if not host:
+		key(KEY_SPACE)
+		await create_timer(1.1,true,false,true).timeout
+		key(KEY_SPACE,false)
+		if not check(journey.skipped and journey.frame>=journey.OPEN_DOORS and not j().film.is_empty() and j().film.seen.is_empty(),"guest skips locally without advancing the host or issuing early receipts"): return
 	if not await until(func():return journey.frame>=10.33,"see both leaves open"): return
 	await shot("opening")
 	if not await wait_for(func():return c.public.stage=="intake" and not p.traversing,"reception committed after both gate receipts",96.): return

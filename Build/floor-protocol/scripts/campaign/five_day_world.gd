@@ -828,6 +828,7 @@ func input(event: InputEvent) -> bool:
 	if enabled() and tv.cinema.input(event): return true
 	if enabled() and siege.input(event): return true
 	if not enabled() or c.failure or c.paused or not c.game.pointer.gameplay() or c.game.ui_block: return false
+	if night.view_input(event): return true
 	if window.emergency.input(event): return true
 	if skill_checks.input(event): return true
 	if delivery.input(event): return true
@@ -886,7 +887,6 @@ func input(event: InputEvent) -> bool:
 				var outage=c.aim()=="spider_dock" and not c.phone_power.chargers_powered(c.public)
 				c.message("底座停电了，机器狗需要换电池。" if outage else "机器狗没电了。",2.5,"activity")
 			return true
-		if code==KEY_C and not night.saved_cameras.is_empty(): night.skip_view(); return true
 		if code==KEY_E and c.aim()=="five_night_chicken" and Rules.bundle_lost(c.public.five_day): c.request("five_night_cargo","pickup"); return true
 		var aimed=c.aim()
 		if code==KEY_E and aimed.begins_with("five_fuel_") and fuel.press(aimed): return true

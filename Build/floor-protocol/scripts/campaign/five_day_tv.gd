@@ -141,6 +141,7 @@ func hold_playback():
 	if suspended: return
 	suspended=true
 	if is_instance_valid(ready_video): ready_video.paused=true
+	if cinema.active and is_instance_valid(cinema.skip_hold): cinema.skip_hold.reset()
 	if is_instance_valid(tuner): tuner.suspend()
 	if is_instance_valid(transport): transport.suspend()
 	if w: w.media.hold_playback()

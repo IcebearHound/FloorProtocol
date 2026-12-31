@@ -187,25 +187,30 @@ func dim_room(enabled: bool):
 	v.volume_db=-78.0 if enabled else stored_db
 	dimmed=enabled
 
+var skip_hold
+
 func toggle_film():
-	if is_instance_valid(film):
-		stop_film(); return
+	if is_instance_valid(film): return
 	stop_recording()
 	film=VideoStreamPlayer.new(); film.name="ReceiverReplay"
 	film.bus="Voice"; film.expand=true; film.stream=load(Film.Media.path(clip))
 	film.position=Vector2(50,171); film.size=Vector2(604,453)
 	film.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(film); film.finished.connect(stop_film)
+	skip_hold=preload("res://scripts/media_skip.gd").mount(film,radio.c.game,stop_film)
+	skip_hold.hint()
 	if clock_pair: clock_pair.hide()
 	prop.hide(); show_comparison(); dim_room(true); film.play()
-	shortcuts[KEY_R].rename_verb("停止回放")
+	shortcuts[KEY_R].hide()
 
 func stop_film():
 	if not is_instance_valid(film): return
+	skip_hold.reset()
+	skip_hold=null
 	film.stop(); film.queue_free(); film=null
 	if clock_pair: clock_pair.visible=not script_text.visible
 	prop.show(); dim_room(false); show_comparison()
-	shortcuts[KEY_R].rename_verb("重播原片")
+	shortcuts[KEY_R].show()
 
 func stop_recording():
 	if is_instance_valid(replay_audio):
@@ -223,8 +228,13 @@ func shutdown():
 	dim_room(false)
 
 func key_input(event: InputEvent) -> bool:
-	if not is_visible_in_tree() or not event is InputEventKey or not event.pressed: return false
+	if not is_visible_in_tree() or not event is InputEventKey: return false
+	if is_instance_valid(film) and skip_hold.handle(event): return true
+	if not event.pressed: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	if code==KEY_R and is_instance_valid(film):
+		skip_hold.hint()
+		return true
 	if shortcuts.has(code) and shortcuts[code].visible and not shortcuts[code].disabled:
 		if not event.echo: shortcuts[code].pressed.emit()
 		return true
@@ -382,7 +392,9 @@ func recall(dt: float):
 func _process(dt: float):
 	if not is_visible_in_tree(): return
 	var held=radio.playback_held()
-	if is_instance_valid(film): film.paused=held
+	if is_instance_valid(film):
+		film.paused=held
+		if held: skip_hold.reset()
 	if is_instance_valid(replay_audio): replay_audio.stream_paused=held
 	if held: return
 	if page=="dawn": refresh(radio.c.public)

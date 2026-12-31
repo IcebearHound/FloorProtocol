@@ -159,7 +159,10 @@ func d1_repair_tool() -> bool:
 	cut.start(); key(KEY_M); side_button(true); key(KEY_M,false)
 	if not check(cut.active and not cut.key_zoom and cut.side_zoom,"focus keys have independent holds"): return false
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); side_button(false)
-	if not check(not cut.active and not cut.side_zoom and not game.ui_block and not c.panel.visible,"first Escape dismisses the monitor only"): return false
+	key(KEY_SPACE); key(KEY_SPACE,false)
+	if not check(cut.active and not cut.side_zoom and not c.panel.visible,"Esc and tapping Space leave the monitor in place"): return false
+	await hold_skip()
+	if not check(not cut.active and cut.dismissed and not game.ui_block and not c.panel.visible,"holding Space dismisses only the monitor"): return false
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(2)
 	cut.start()
 	if not check(c.panel.visible and c.modal_key=="pause" and not cut.active,"next Escape belongs to pause"): return false

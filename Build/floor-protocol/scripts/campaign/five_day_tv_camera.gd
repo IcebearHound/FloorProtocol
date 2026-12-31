@@ -12,6 +12,7 @@ var subtitle_backing: ColorRect
 const Finder=preload("res://scripts/campaign/broadcast_viewfinder.gd")
 const Feeds=preload("res://scripts/campaign/broadcast_feeds.gd")
 var finder
+var skip_hold
 var feeds
 var source=""
 var channel=Feeds.MAIN
@@ -38,6 +39,7 @@ func setup(value):
 
 func input(event: InputEvent) -> bool:
 	if not active: return false
+	if skip_hold.handle(event): return true
 	if finder.scan_input(event): return true
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		step_channel(-1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1); return true
@@ -51,7 +53,7 @@ func input(event: InputEvent) -> bool:
 			tv.read_headlines(); return true
 		if code==KEY_R and not c.public.five_day.world.broadcast.finished:
 			tv.read_instead(); return true
-		if code in [KEY_C,KEY_ESCAPE]: finish(); return true
+		if code in [KEY_C,KEY_ESCAPE]: skip_hold.hint(); return true
 	return not (event is InputEventMouse or event.is_action_pressed("fullscreen"))
 
 func options(parent: Control) -> CheckBox:
@@ -79,8 +81,11 @@ func start(station: String=""):
 	camera=Camera3D.new(); camera.name="BroadcastNarrativeView"; camera.near=.008; camera.fov=42; camera.far=200; camera.cull_mask=1048571; camera.environment=c.environment; tv.w.root.add_child(camera); camera.current=true
 	layer=CanvasLayer.new(); layer.layer=121; tv.w.root.add_child(layer)
 	finder=Finder.new()
-	finder.install(layer,finish,focus)
+	finder.install(layer,Callable(),focus)
 	finder.link_live(tv,toggle_window,tv.read_instead,select_channel)
+	# Only leave this viewer. The emergency broadcast continues on the set.
+	skip_hold=preload("res://scripts/media_skip.gd").mount(finder,c.game,finish,Callable(),Vector2(32,113))
+	skip_hold.hint()
 	subtitle=finder.subtitle
 	subtitle_backing=finder.subtitle_backing
 	finder.apply_lens(false,false)
@@ -90,6 +95,7 @@ func start(station: String=""):
 func finish():
 	if not active: return
 	active=false; rejoin=false
+	skip_hold=null
 	# A tuner can start its own audio in the same input callback.
 	if is_instance_valid(tv.w.media.receiver): tv.w.media.receiver.stop()
 	if is_instance_valid(feeds):
@@ -136,6 +142,7 @@ func select_channel(index: int):
 	if not active or not tv.live() or index<0 or index>=Feeds.NAMES.size(): return
 	var elapsed=float(c.public.five_day.world.broadcast.elapsed)
 	if index==Feeds.NORTH and not can_look(elapsed-tv.LEAD): return
+	skip_hold.reset()
 	manual_until=elapsed-tv.LEAD+10.*tv.rate()
 	channel=index; focused=false
 	heartbeat=-1.

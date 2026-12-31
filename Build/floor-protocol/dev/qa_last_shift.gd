@@ -70,7 +70,8 @@ func screen(tag: String):
 	for key in (["pulse","double_bob"] if tag=="companion" else Film.PLATES[tag]):
 		check(film.art[key] is Texture2D,tag+": "+key)
 	await tap(KEY_ESCAPE)
-	check(is_instance_valid(film) and not film.holding,"a tap does not skip")
+	await tap(KEY_SPACE)
+	check(is_instance_valid(film) and film.skip_hold.started<0,"a tap does not skip")
 	var deadline=Time.get_ticks_msec()+46000
 	var gates=0
 	var next=1.6
@@ -80,6 +81,8 @@ func screen(tag: String):
 		if film.waiting:
 			await still(tag+"-stop"+str(gates))
 			var held=film.t
+			await tap(KEY_SPACE)
+			check(film.waiting and film.t==held and film.action==gates,"Space cannot double as a stopped-frame gesture")
 			await tap(KEY_J)
 			check(film.waiting and film.t==held,"J cannot steal a stopped frame")
 			if gates==1 or tag=="erased": await click(film)
@@ -100,10 +103,10 @@ func screen(tag: String):
 	await click(again)
 	await process_frame
 	check(has_group("last_shift_film"),"local replay: "+tag)
-	await key_event(KEY_ESCAPE,true)
+	await key_event(KEY_SPACE,true)
 	var until=Time.get_ticks_msec()+4500
 	while has_group("last_shift_film") and Time.get_ticks_msec()<until: await process_frame
-	await key_event(KEY_ESCAPE,false)
+	await key_event(KEY_SPACE,false)
 	check(not has_group("last_shift_film") and again.is_visible_in_tree() and before==receipt,"skip and replay leave the receipt intact")
 	h.clear_menu()
 	await process_frame; await process_frame

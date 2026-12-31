@@ -104,14 +104,12 @@ func _draw():
 	draw_circle(Vector2(19,y),5.,Color("111615"))
 	draw_circle(Vector2(19,y),3.,AMBER)
 	draw_string(Ink.BODY,Vector2(33,y+6),"昨夜  /  101 门前",HORIZONTAL_ALIGNMENT_LEFT,-1,16,LIGHT)
-	for x in range(162,int(size.x-286),5):
+	for x in range(162,int(size.x-190),5):
 		draw_line(Vector2(x,y-6),Vector2(x,y+6),Color("0c1314"),2)
 		draw_line(Vector2(x+1,y-6),Vector2(x+1,y+6),Color("424a48"))
 	if Caps.active:
-		Caps.glyph(self,Rect2(size.x-228,y-15,31,30),"LT",AMBER if held else LIGHT,held)
+		Caps.glyph(self,Rect2(size.x-132,y-15,31,30),"LT",AMBER if held else LIGHT,held)
 	else:
-		keycap(size.x-274,"M",keyboard)
-		keycap(size.x-230,"中键",mouse)
-	draw_string(Ink.BODY,Vector2(size.x-185,y+6),"松开缩回" if held else "按住放大",HORIZONTAL_ALIGNMENT_LEFT,-1,16,AMBER if held else LIGHT)
-	if not Caps.draw(self,Rect2(size.x-95,y-14,35,28),"Esc",LIGHT): keycap(size.x-96,"Esc",false)
-	draw_string(Ink.BODY,Vector2(size.x-51,y+6),"关闭",HORIZONTAL_ALIGNMENT_LEFT,-1,16,LIGHT)
+		keycap(size.x-178,"M",keyboard)
+		keycap(size.x-134,"中键",mouse)
+	draw_string(Ink.BODY,Vector2(size.x-89,y+6),"松开缩回" if held else "按住放大",HORIZONTAL_ALIGNMENT_LEFT,-1,16,AMBER if held else LIGHT)

@@ -15,6 +15,8 @@ const TRACKS=[
 	[Edit.ORDER_FILE,Edit.CALL,"Voice",false]
 ]
 var active=false
+var skipped=false
+var skip_hold
 var time=0.
 var camera: Camera3D
 var street_beacon: OmniLight3D
@@ -185,6 +187,8 @@ func start(meal):
 	layer.layer=121
 	scene.add_child(layer)
 	compose()
+	skip_hold=preload("res://scripts/media_skip.gd").mount(picture,c.game,skip)
+	if not skipped: skip_hold.hint()
 	# Keep the cast under the meal rather than under the temporary
 	# camera. Pausing drops the camera and audio, not all 42 fitted rigs.
 	if not is_instance_valid(arrivals):
@@ -258,6 +262,14 @@ func frame(c):
 	var screen=picture.get_viewport_rect().size
 	camera.fov=rad_to_deg(2.*atan(tan(deg_to_rad(lens*.5))*maxf(1.,screen.x/maxf(screen.y*SCOPE,1.))))
 
+func input(event: InputEvent) -> bool:
+	return active and not skipped and skip_hold.handle(event)
+
+func skip():
+	skipped=true
+	lips.clear()
+	for cue in cues: cue.player.stop()
+
 func present(meal,delta: float):
 	var c=meal.c
 	var f=c.public.five_day
@@ -278,6 +290,7 @@ func present(meal,delta: float):
 	# resync or a mid-call load seek the tape, never replay the first line.
 	var stamp=Edit.elapsed(f)
 	time=stamp if c.game.authority else clampf(time+delta,stamp,stamp+.115)
+	if skipped: time=Edit.LENGTH
 	# A late join or saved mid-call resumes normally, without requesting
 	# a second copy of the crowd that is about to be placed immediately.
 	if not upcoming.is_empty():
@@ -301,10 +314,17 @@ func present(meal,delta: float):
 		other.sample(time,meal.fittings.host)
 	aperture()
 	frame(c)
+	if skipped:
+		# Hold the player's view at the till until the shared crossing ends.
+		arrivals.hide()
+		caption.text="等待广播结束　%d 秒"%maxi(1,ceili(Edit.LENGTH-stamp))
+		caption.visible=not c.solo_screening()
+		return
 	arrivals.sample(time,camera)
 	mix(meal.fittings.host)
 
 func finish(c,release_cast: bool=false):
+	if release_cast: skipped=false
 	if release_cast and not upcoming.is_empty(): release_reads()
 	if is_instance_valid(arrivals):
 		arrivals.hide()
@@ -313,6 +333,7 @@ func finish(c,release_cast: bool=false):
 			arrivals=null
 	if not active: return
 	active=false
+	skip_hold=null
 	lips.clear()
 	for cue in cues:
 		if is_instance_valid(cue.player): cue.player.stop()

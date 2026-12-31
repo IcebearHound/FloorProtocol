@@ -76,7 +76,7 @@ func route():
 	check(not cut.at_window and not rack.visible and not is_instance_valid(rack.pose) and not cut.camera.attributes,"F puts everything back")
 	check(marks()==7 and gap.valid(JSON.parse_string(JSON.stringify(gap.state()))),"all three marks survive JSON")
 	check(not c.public.five_day.done.has("broadcast") and not c.public.five_day.done.has("siege"),"looking does not claim either task")
-	press_button(KEY_ESCAPE)
+	await hold_skip()
 	await step(12)
 	press_button(KEY_J)
 	await step(15)

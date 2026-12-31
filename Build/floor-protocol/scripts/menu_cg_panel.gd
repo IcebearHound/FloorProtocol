@@ -11,6 +11,7 @@ const CLIPS=[
 ]
 var hud
 var viewer: Control
+var skip_hold
 var heading: Label
 var source_tag: Label
 var caption: Label
@@ -99,6 +100,7 @@ func build(owner,embedded: bool=false):
 	black.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	viewer.gui_input.connect(picture_input)
 	viewer.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	skip_hold=preload("res://scripts/media_skip.gd").mount(viewer,hud.game,skip_clip,toggle_pause,Vector2(22,78))
 	# Keep the recording clear. Only pause, end or loss of signal brings
 	# back the source notes, and leave them above any decoder created later.
 	caption=label(viewer,"",22,Bloodlines.WARM)
@@ -119,7 +121,7 @@ func build(owner,embedded: bool=false):
 	var deck=strip(body,53,8)
 	button(deck,"",step.bind(-1),PREVIOUS).tooltip_text="上一段"
 	pause_button=button(deck,"暂停",toggle_pause,PAUSE); pause_button.name="PausePlayback"
-	pause_button.custom_minimum_size.x=144; pause_button.tooltip_text="空格  暂停 / 继续"
+	pause_button.custom_minimum_size.x=144; pause_button.tooltip_text="轻按空格暂停或继续，长按空格跳过"
 	button(deck,"",step.bind(1),NEXT).tooltip_text="下一段"
 	button(deck,"重播   R",replay,REPLAY)
 	status=label(deck,"",24,AMBER)
@@ -177,6 +179,7 @@ func button(parent: Node,text: String,action: Callable,icon: Texture2D=null) -> 
 	return result
 
 func stop_playback():
+	if skip_hold: skip_hold.reset()
 	freeze_still()
 	closing=true; media_enabled=false; set_process(false); set_process_input(false); current=-1
 	for player in players.values():
@@ -184,6 +187,7 @@ func stop_playback():
 	video=null
 
 func suspend_playback():
+	skip_hold.reset()
 	freeze_still()
 	media_enabled=false; set_process(false); set_process_input(false)
 	if scrubbing: scrubbing=false
@@ -196,6 +200,7 @@ func start_playback():
 
 func play_clip(index: int):
 	if closing: return
+	skip_hold.reset()
 	freeze_still()
 	if is_instance_valid(video):
 		video.paused=true; video.get_parent().hide()
@@ -251,6 +256,7 @@ func activate_current():
 	if video.is_playing(): video.stream_position=0.0
 	else: video.play()
 	video.paused=false; video.get_parent().show()
+	skip_hold.hint()
 	refresh()
 
 func step(direction: int): play_clip(current+direction)
@@ -258,19 +264,27 @@ func replay(): play_clip(current)
 
 func toggle_pause():
 	if error or waiting or scrubbing: return
+	skip_hold.reset()
 	if ended: replay(); return
 	freeze_still()
 	paused=not paused
 	if is_instance_valid(video): video.paused=paused
 	refresh()
 
+func skip_clip():
+	if not media_enabled or waiting or error or ended or scrubbing: return
+	video.paused=true
+	finish()
+
 func finish():
+	skip_hold.reset()
 	freeze_still()
 	ended=true; clock=duration
 	refresh()
 
 func begin_scrub():
 	if error or waiting or not is_instance_valid(video): return
+	skip_hold.reset()
 	freeze_still()
 	scrubbing=true; scrub_was_paused=paused
 	video.paused=true
@@ -287,6 +301,7 @@ func progress_changed(value: float):
 
 func seek_to(seconds: float,keep_paused: bool=false):
 	if waiting or error or not is_instance_valid(video): return
+	skip_hold.reset()
 	freeze_still()
 	# Seek once on release. FFmpeg performs the frame search on its decode thread.
 	clock=clampf(seconds,0,maxf(0,duration-.05)); ended=false; paused=keep_paused
@@ -341,7 +356,10 @@ func _process(delta: float):
 	refresh()
 
 func _input(event: InputEvent):
-	if not is_visible_in_tree() or hud==null or not hud.game.pointer.owns_focus(): return
+	if not media_enabled or not is_visible_in_tree() or hud==null or not hud.game.pointer.owns_focus(): return
+	if not (waiting or error or ended or scrubbing) and skip_hold.handle(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
 		if scrubbing: return

@@ -46,6 +46,7 @@ var track_plate=Desk.Glass.plate(Color("111e2d"),9)
 var tag_plate=Desk.Glass.plate(BASE,4)
 var retry_view=false
 var waiting="先用通讯录回拨社区"
+var skip_hold
 
 func build(c,inline_clip: bool,leave: Callable):
 	name="MotionRecognition"
@@ -82,6 +83,7 @@ func build(c,inline_clip: bool,leave: Callable):
 	glass.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	glass.mouse_default_cursor_shape=CURSOR_CROSS
 	glass.draw.connect(draw_glass)
+	skip_hold=preload("res://scripts/media_skip.gd").mount(glass,c.game,skip_tape,toggle)
 	glass.gui_input.connect(point_input)
 	glass.mouse_exited.connect(func(): pointer=Vector2(-1,-1); glass.queue_redraw())
 	track=Control.new()
@@ -145,7 +147,9 @@ func sync(clip: Dictionary,allowed: bool,done: bool,hint: String):
 		if scan.size()==2 and int(scan[0])<rows.size():
 			select(int(scan[0]))
 			if was_ready and is_instance_valid(sound): sound.effect("recorder_arm",-15)
-	if index<0 and not rows.is_empty(): display(0)
+	if index<0 and not rows.is_empty():
+		display(0)
+		skip_hold.hint()
 	if changed: redraw()
 
 func frame_at(seconds: float) -> int:
@@ -158,6 +162,7 @@ func set_playing(run: bool):
 
 func select(i: int):
 	if rows.is_empty(): return
+	skip_hold.reset()
 	set_playing(false)
 	i=clampi(i,0,rows.size()-1)
 	cursor=stamps[i]
@@ -169,6 +174,7 @@ func step(direction: int):
 
 func seek(seconds: float):
 	if rows.is_empty(): return
+	skip_hold.reset()
 	set_playing(false)
 	cursor=clampf(seconds,0.,duration)
 	display(frame_at(cursor))
@@ -176,13 +182,18 @@ func seek(seconds: float):
 
 func restart():
 	if rows.is_empty(): return
+	skip_hold.reset()
 	cursor=0.
 	display(0)
 	set_playing(true)
 	redraw()
 
+func skip_tape():
+	seek(duration)
+
 func toggle():
 	if rows.is_empty(): return
+	skip_hold.reset()
 	if not playing and cursor>=duration: restart(); return
 	set_playing(not playing)
 	redraw()
@@ -282,6 +293,7 @@ func track_input(event: InputEvent):
 	track.accept_event()
 
 func key_input(event: InputEvent) -> bool:
+	if not rows.is_empty() and cursor<duration and skip_hold.handle(event): return true
 	if not is_visible_in_tree() or not event is InputEventKey or event.alt_pressed or event.is_command_or_control_pressed(): return false
 	var key=event.physical_keycode if event.physical_keycode else event.keycode
 	if key not in [KEY_SPACE,KEY_R,KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D,KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE]: return false

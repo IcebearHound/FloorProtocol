@@ -55,10 +55,20 @@ func save_frame(tag: String):
 	await RenderingServer.frame_post_draw
 	check(root.get_texture().get_image().save_png(capture_dir.path_join("film-"+tag+".png"))==OK,"capture "+tag)
 
-func key(code: Key,held: bool=false):
+func key(code: Key,pressed: bool=true,echo: bool=false):
 	var event=InputEventKey.new()
-	event.pressed=true; event.keycode=code; event.echo=held
+	event.pressed=pressed; event.keycode=code; event.echo=echo
 	root.push_input(event)
+
+func hold_skip(film):
+	var start=Time.get_ticks_msec()
+	key(KEY_SPACE)
+	await create_timer(.43).timeout
+	key(KEY_SPACE,true,true)
+	check(film.phase==Movie.SHOWING and not film.skipped,"repeat neither submits nor cancels a hold")
+	while film.phase==Movie.SHOWING and Time.get_ticks_msec()-start<1600: await process_frame
+	check(film.skipped and loader.busy and Time.get_ticks_msec()-start>=1000,"one full hold skips before release and keeps the latch")
+	key(KEY_SPACE,false)
 
 func street(blocks: int):
 	var map=Node3D.new()
@@ -140,21 +150,41 @@ func run():
 		game.focused=false
 		key(KEY_SPACE)
 		game.focused=true
-		key(KEY_SPACE,true)
+		key(KEY_SPACE,true,true)
 		check(film.phase==Movie.SHOWING and not film.skipped,"ignore background input and key repeats")
-		key(KEY_SPACE)
-		check(film.skipped and loader.busy,"intentional skip keeps the latch")
-		await settled()
-		film=await play()
+		key(KEY_SPACE,false)
+		key(KEY_ESCAPE); key(KEY_ESCAPE,false)
+		var click=InputEventMouseButton.new()
+		click.position=film.picture.position+film.picture.size*Vector2(.91,.92)
+		click.button_index=MOUSE_BUTTON_LEFT; click.pressed=true
+		root.push_input(click,true)
+		click.pressed=false; root.push_input(click,true)
 		var pad=InputEventJoypadButton.new()
 		pad.button_index=JOY_BUTTON_A; pad.pressed=true
 		root.push_input(pad)
-		check(film.skipped,"controller skip")
+		pad.pressed=false; root.push_input(pad)
+		check(film.phase==Movie.SHOWING and not film.skipped,"no Escape, mouse hotspot or controller shortcut")
+		for i in 2:
+			key(KEY_SPACE)
+			await create_timer(.56).timeout
+			key(KEY_SPACE,false)
+		check(film.phase==Movie.SHOWING and not film.skipped,"partial presses cannot accumulate")
+		key(KEY_SPACE)
+		game.focused=false
+		await process_frame; await process_frame
+		game.focused=true
+		key(KEY_SPACE,true,true)
+		await create_timer(1.06).timeout
+		key(KEY_SPACE,false)
+		check(film.phase==Movie.SHOWING and not film.skipped,"focus loss cancels a hold until a fresh press")
+		await hold_skip(film)
 		await settled()
 		film=await play(500)
 		var ticket=loader.generation
 		var before=game.releases
+		key(KEY_SPACE)
 		loader.cancel()
+		key(KEY_SPACE,false)
 		await process_frame
 		check(ticket!=loader.generation and game.releases==before,"invalidate pending callbacks without a false arrival cue")
 		await settled()
@@ -166,7 +196,7 @@ func run():
 		await create_timer(.91).timeout
 		await save_frame("notice")
 		check(not film.has_picture() and film.aperture>.96,"written route without decoder")
-		key(KEY_ESCAPE)
+		await hold_skip(film)
 		await settled()
 		check(game.releases==before+1,"one door cue after the written route")
 		game.public.five_day.history.clear()

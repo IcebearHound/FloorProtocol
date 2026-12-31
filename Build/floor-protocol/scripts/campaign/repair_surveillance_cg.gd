@@ -9,6 +9,7 @@ const END_LINE=8
 var c
 var layer: CanvasLayer
 var overlay
+var skip_hold
 var view: SubViewport
 var visitor: Node3D
 var material: ShaderMaterial
@@ -71,6 +72,8 @@ func start():
 	overlay=preload("res://scripts/campaign/repair_replay_monitor.gd").new()
 	layer.add_child(overlay)
 	overlay.mount(view.get_texture(),material)
+	skip_hold=preload("res://scripts/media_skip.gd").mount(overlay.image,c.game,dismiss)
+	skip_hold.hint()
 	overlay.watching.connect(guard)
 	c.panel.visibility_changed.connect(guard)
 
@@ -253,9 +256,11 @@ func input(event: InputEvent) -> bool:
 		if event.button_index!=MOUSE_BUTTON_XBUTTON1 or not (event.pressed or side_zoom): return false
 		side_zoom=event.pressed
 		return true
+	if skip_hold.handle(event): return true
 	var key=event.physical_keycode if event.physical_keycode else event.keycode
-	if key==KEY_ESCAPE and event.pressed and not event.echo:
-		dismissed=true; close(); return true
+	if key==KEY_ESCAPE:
+		if event.pressed and not event.echo: skip_hold.hint()
+		return true
 	if key!=KEY_M: return false
 	if event.echo: return key_zoom
 	if event.pressed:
@@ -264,8 +269,14 @@ func input(event: InputEvent) -> bool:
 	key_zoom=event.pressed
 	return true
 
+func dismiss():
+	if active and can_watch():
+		dismissed=true
+		close()
+
 func close():
 	if not active: return
+	skip_hold=null
 	active=false; finishing=false; key_zoom=false; side_zoom=false; middle_zoom=false
 	if is_instance_valid(c) and is_instance_valid(c.panel) and c.panel.visibility_changed.is_connected(guard):
 		c.panel.visibility_changed.disconnect(guard)

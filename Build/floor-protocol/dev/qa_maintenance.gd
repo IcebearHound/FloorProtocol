@@ -92,10 +92,10 @@ func enter_carriage():
 		check(not is_instance_valid(movie),"no forced screening for a legacy receipt")
 		return
 	if not check(is_instance_valid(movie) and movie.playing(),"screen the completed receipt before its keepsakes"): return
-	await key_event(KEY_ESCAPE,true)
+	await key_event(KEY_SPACE,true)
 	var end=Time.get_ticks_msec()+5000
 	while is_instance_valid(movie) and Time.get_ticks_msec()<end: await process_frame
-	await key_event(KEY_ESCAPE,false)
+	await key_event(KEY_SPACE,false)
 	check(not is_instance_valid(movie) and h.carriage.nav[0].is_visible_in_tree(),"hold to skip returns control to the carriage")
 
 func click(control: Control,where: Vector2=Vector2.INF,button=MOUSE_BUTTON_LEFT):

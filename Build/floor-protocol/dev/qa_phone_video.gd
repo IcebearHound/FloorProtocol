@@ -151,6 +151,11 @@ func camera_checks(c):
 	if not check(press(app.play) and app.player.paused,"hold frame"): return
 	app.progress.value=app.progress.max_value*.8
 	check(app.player.current_frame>0,"seek while held")
+	var keys=preload("res://dev/pointer_phone_input.gd")
+	root.push_input(keys.field_event(KEY_SPACE),true)
+	await create_timer(1.1,true,false,true).timeout
+	root.push_input(keys.field_event(KEY_SPACE,false),true)
+	check(app.player.ended and app.player.paused and FileAccess.file_exists(path),"hold ends only the selected clip and preserves the file")
 	c.paused=true
 	if not check(press(app.tabs["游戏 CG"]),"switch to CG"): return
 	for n in 3: await process_frame

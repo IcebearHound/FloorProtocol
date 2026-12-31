@@ -40,6 +40,7 @@ var face: Node3D
 var face_height=0.0
 var saved_cameras={}
 var skip_camera=false
+var skip_hold
 var heard=0
 var trace: Node3D
 var heard_face=false
@@ -404,7 +405,12 @@ static func quiet_hud(view: Dictionary) -> bool:
 func protected_scene() -> bool:
 	return w and w.enabled() and door_view(c.model.data if c.game.authority else c.public)
 
+func view_input(event: InputEvent) -> bool:
+	if not is_instance_valid(skip_hold) or saved_cameras.is_empty(): return false
+	return skip_hold.handle(event)
+
 func skip_view():
+	if c.paused or c.failure or c.game.ui_block or not door_view(c.public): return
 	skip_camera=true
 	for p in c.game.players.values(): release_camera(p)
 
@@ -446,6 +452,8 @@ func pose(p) -> bool:
 	if not s.get("started",false) or float(s.get("scene",4))>=3: release_camera(p); return false
 	if p.local and not skip_camera and not saved_cameras.has(p.peer_id):
 		saved_cameras[p.peer_id]=[p.camera.transform,p.lamp.transform]
+		skip_hold=preload("res://scripts/media_skip.gd").mount(c.notice.get_parent(),c.game,skip_view)
+		c.panel.visibility_changed.connect(skip_hold.reset)
 	p.velocity=Vector3.ZERO; p.avatar.moving=false; p.avatar.locomotion="idle"
 	if p.local:
 		# The short door view must retain the player's actual switched-on torch.
@@ -453,7 +461,7 @@ func pose(p) -> bool:
 		p.arm_motion.conceal(); p.lamp.visible=p.effective_flashlight()
 		if not skip_camera:
 			# Let the existing beam find the movement below the broken catch.
-			# Its power stays under player control and C releases both poses.
+			# Its power stays under player control; release both poses together.
 			var t=smoothstep(.28,2.26,float(s.scene))
 			var catch_at=props.to_global(START.lerp(END,.5)+Vector3.UP*.61)
 			var crossing=chicken.global_position+Vector3.UP*.41
@@ -466,6 +474,10 @@ func pose(p) -> bool:
 
 func release_camera(p):
 	if saved_cameras.has(p.peer_id):
+		if is_instance_valid(skip_hold):
+			skip_hold.hide()
+			skip_hold.queue_free()
+			skip_hold=null
 		p.camera.transform=saved_cameras[p.peer_id][0]
 		p.lamp.transform=saved_cameras[p.peer_id][1]
 		saved_cameras.erase(p.peer_id)

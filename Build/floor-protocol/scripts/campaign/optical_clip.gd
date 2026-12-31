@@ -44,6 +44,8 @@ var pending_age=0.0
 var message=""
 var sound
 
+var skip_hold
+
 func build(c,compact: bool):
 	var box=StyleBoxFlat.new()
 	box.bg_color=BLACK; box.shadow_size=24; box.shadow_color=Color("000000aa")
@@ -68,6 +70,7 @@ func mount(c,parent: Control,compact: bool):
 	glass=Control.new(); feed.add_child(glass); glass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	glass.mouse_default_cursor_shape=CURSOR_CROSS
 	glass.draw.connect(draw_glass); glass.gui_input.connect(point_input)
+	skip_hold=preload("res://scripts/media_skip.gd").mount(glass,c.game,skip_tape,toggle)
 	glass.mouse_exited.connect(func():
 		if not keyboard: pointer=Vector2(-1,-1); glass.queue_redraw())
 	track=Control.new(); track.name="ContactSheet"; track.custom_minimum_size.y=64 if compact else 77
@@ -103,6 +106,7 @@ func source_index() -> int:
 	return source_indices[index]
 
 func set_frames(source: Array,textures: Array):
+	if rows.is_empty() and not textures.is_empty(): skip_hold.hint()
 	rows=source; images=textures
 	can_pair=rows.size()==images.size() and Evidence.possible(rows,false)
 	if not images.is_empty(): feed.texture=images[index]
@@ -119,18 +123,27 @@ func sync(allowed: bool,done: bool,pair: Array):
 	elif not credited: describe()
 
 func restart():
+	skip_hold.reset()
 	index=0; elapsed=0; watched=0; playing=true; comparing=false; message=""
 	if not images.is_empty(): feed.texture=images[0]
 	refresh()
 
+func skip_tape():
+	if images.is_empty() or comparing: return
+	select(images.size()-1)
+	elapsed=period
+	refresh()
+
 func toggle():
 	if images.is_empty(): return
+	skip_hold.reset()
 	if comparing or (not playing and index==images.size()-1 and elapsed>=period):
 		restart(); return
 	playing=not playing; message=""; refresh()
 
 func select(i: int):
 	if images.is_empty(): return
+	skip_hold.reset()
 	var next=clampi(i,0,images.size()-1)
 	if next!=index:
 		# Seeking does not earn time for the intervening images. The night
@@ -220,6 +233,7 @@ func describe():
 func refresh():
 	describe()
 	var ended=comparing or (not playing and index==images.size()-1 and elapsed>=period)
+	if ended: skip_hold.reset()
 	var verb="播放" if ended else "暂停" if playing else "继续"
 	if bindings[KEY_SPACE].caption!=verb: bindings[KEY_SPACE].rename_verb(verb)
 	bindings[KEY_R].visible=not ended and (not playing or credited)
@@ -263,6 +277,7 @@ func track_input(event: InputEvent):
 		select(int(floor(event.position.x*images.size()/track.size.x)))
 
 func key_input(event: InputEvent) -> bool:
+	if not images.is_empty() and not comparing and (playing or elapsed<period) and skip_hold.handle(event): return true
 	if not is_visible_in_tree() or not event is InputEventKey: return false
 	if event.is_command_or_control_pressed() or event.alt_pressed: return false
 	var key=event.physical_keycode if event.physical_keycode else event.keycode

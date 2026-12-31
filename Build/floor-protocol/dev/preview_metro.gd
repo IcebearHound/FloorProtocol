@@ -16,6 +16,10 @@ func _ready():
 
 func enter(game):
 	reparent(game)
+	if "--preview-skip" in OS.get_cmdline_user_args():
+		# -CheckSkip uses an unfocusable QA window, never the desktop keyboard.
+		game.pointer=preload("res://dev/pointer_phone_input.gd").new()
+		game.pointer.setup(game)
 	var c=game.campaign
 	game.campaign_loading.select_save_path("user://metro-preview.json")
 	var facility=OS.get_environment("FLOOR_PROTOCOL_METRO_PREVIEW")=="Facility"
@@ -164,6 +168,7 @@ func verify_arrival(game):
 	var projection_at=0
 	var graphics=DisplayServer.get_name()!="headless"
 	var early=graphics and "--preview-skip" in OS.get_cmdline_user_args()
+	var held_at=0
 	var skipped_at=0
 	var take_pictures=graphics and "--captures" in OS.get_cmdline_user_args() and OS.has_environment("FLOOR_PROTOCOL_QA_DIR")
 	var marks=[2.1,9.98,26.8,33.,37.1,44.,45.25,45.625,45.8,46.12,46.83]
@@ -195,10 +200,14 @@ func verify_arrival(game):
 					last_frame=film.position_s
 					if take_pictures and not marks.is_empty() and last_frame>marks[0]:
 						arrival_still("frame-"+str(marks.pop_front()))
-					if early and last_frame>1.:
-						film.skip()
-						skipped_at=now
-						ok=ok and film.skipped and loader.busy
+					if early and not held_at and last_frame>1.:
+						held_at=Time.get_ticks_msec()
+						get_viewport().push_input(preload("res://dev/pointer_phone_input.gd").field_event(KEY_SPACE),true)
+						ok=ok and not film.skipped
+				if early and film.skipped and not skipped_at:
+					skipped_at=now
+					ok=ok and held_at>0 and now-held_at>=1000 and loader.busy
+					get_viewport().push_input(preload("res://dev/pointer_phone_input.gd").field_event(KEY_SPACE,false),true)
 				if film.phase==film.REVEAL and film.aperture>.3 and not revealed:
 					revealed=true
 					if take_pictures: arrival_still("reveal")

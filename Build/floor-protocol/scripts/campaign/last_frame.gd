@@ -20,7 +20,7 @@ const LENGTH={"early":11.6,"companion":11.4,"south":12.2,"erased":13.8,"standin"
 const KNOCKS=[13.18,13.78,14.38]
 const HERE=[.36,1.18,2.,2.36,3.18,4.,4.36]
 const THERE=[.57,1.35,2.09,2.42,3.18,4.,4.36]
-const HOLD=.7
+const MediaSkip=preload("res://scripts/media_skip.gd")
 const CUES={
 	"early":[[.07,"radio",-16],[3.43,"step_heavy",-9,.75],[4.41,"desk_paper",-17],[7.17,"foil_press",-7,.73],[7.19,"door_knock",-16,.74]],
 	"companion":[[4.88,"metro_depart",-17],[6.81,"rain_tap",-16]],
@@ -43,8 +43,7 @@ var ambience=0.
 var waiting=false
 var action=0
 var knocks=0
-var holding=false
-var skipped=0.
+var skip_hold
 var pad=false
 var twin="double"
 
@@ -66,13 +65,15 @@ func install(h,parent: Control,page: Dictionary,done: Callable):
 		t=-lead
 	else: negatives(PLATES[finale])
 	name="LastShiftFilm"
-	accessibility_name=title+"。长按 Esc 跳过。"
+	accessibility_name=title+"。"+MediaSkip.HINT+"。"
 	size=Frame.REFERENCE
 	focus_mode=FOCUS_ALL
 	process_mode=PROCESS_MODE_ALWAYS
 	texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_to_group("last_shift_film")
 	parent.add_child(self)
+	skip_hold=MediaSkip.mount(self,hud.game,close,Callable(),Vector2(46,53))
+	skip_hold.hint()
 	if finale=="early":
 		tree_exiting.connect(func(): cut_bed.emit(),CONNECT_ONE_SHOT)
 	pad=Pad.active
@@ -90,33 +91,30 @@ func close():
 
 func _input(event: InputEvent):
 	if not playing() or not hud.game.pointer.owns_focus(): return
-	var skip=false
 	var use=false
 	if event is InputEventKey:
+		# Space is also ui_accept. It must never perform a stopped frame.
+		if skip_hold.handle(event):
+			get_viewport().set_input_as_handled()
+			return
 		if event.is_action("fullscreen") or event.alt_pressed or event.is_command_or_control_pressed(): return
-		skip=event.is_action("pause") or event.keycode==KEY_ESCAPE
 		use=event.is_action("ui_accept")
 		if not event.has_meta(&"field_pad"): pad=false
 	elif event is InputEventMouseButton:
-		skip=event.button_index==MOUSE_BUTTON_RIGHT
 		use=event.button_index==MOUSE_BUTTON_LEFT
 		pad=Pad.active
 	elif event is InputEventJoypadButton:
 		# Let already bound releases drain through FieldPad.
-		if not event.pressed and not holding: return
-		skip=event.button_index in [JOY_BUTTON_B,JOY_BUTTON_START]
+		if not event.pressed: return
 		use=event.button_index==JOY_BUTTON_A
 		pad=true
 	elif event is InputEventScreenTouch:
 		use=true
 	else: return
 	get_viewport().set_input_as_handled()
-	if event.is_echo(): return
-	if skip:
-		holding=event.is_pressed()
-		if not holding: skipped=0.
-	elif use and event.is_pressed() and waiting and not holding:
-		perform()
+	if event.is_echo() or not event.is_pressed() or skip_hold.started>=0: return
+	if use and waiting: perform()
+	else: skip_hold.hint()
 
 func perform():
 	var sounds={"south":"desk_paper","erased":"click","standin":"cloth"}
@@ -124,21 +122,14 @@ func perform():
 	hud.game.sound.effect(key,-14,.88,tree_exiting)
 	action+=1
 	waiting=false
-	accessibility_name=title
+	accessibility_name=title+"。"+MediaSkip.HINT+"。"
 	mouse_default_cursor_shape=CURSOR_ARROW
 
 func _process(delta: float):
 	if not playing(): return
-	if not hud.game.pointer.owns_focus():
-		holding=false; skipped=0.
-		return
+	if not hud.game.pointer.owns_focus(): return
 	var step=minf(.1,delta)
 	ambience+=step
-	if holding:
-		skipped+=step
-		if skipped>=HOLD:
-			close()
-			return
 	if not waiting:
 		var before=t
 		t+=step
@@ -147,7 +138,8 @@ func _process(delta: float):
 			t=stops[action][0]
 			waiting=true
 			mouse_default_cursor_shape=CURSOR_POINTING_HAND
-			accessibility_name=stops[action][1]+"。点击或按回车。"
+			accessibility_name=stops[action][1]+"。点击或按回车。"+MediaSkip.HINT+"。"
+			skip_hold.hint()
 		if t>=LENGTH[finale]:
 			close()
 			return
@@ -196,13 +188,6 @@ func _draw():
 		var ink=smoothstep(0.,.48,left)*(1.-smoothstep(1.44,2.12,left))
 		letter(Vector2(836,487),title,78,Color(MILK,ink),PEN,true)
 		draw_line(Vector2(817,552),Vector2(855,552),Color("d74c32",ink),4.)
-	if skipped>0. or (t+lead>.56 and t+lead<3. and not waiting) or waiting:
-		var hint="长按 B 跳过" if pad else "长按 Esc 跳过"
-		var at=Vector2(1531,884)
-		halo(at,Vector2(211,88),Color(DARK,.82))
-		letter(at+Vector2(0,8),hint,21,Color(MILK,.85),TYPE,true)
-		if holding:
-			draw_line(at+Vector2(-68,23),at+Vector2(-68+136.*skipped/HOLD,23),HONEY,3.)
 	matte()
 
 func invite(words: String,at: Vector2):

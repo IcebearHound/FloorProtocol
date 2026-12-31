@@ -31,7 +31,7 @@ func play_scene():
 		await take(KEY_D)
 	if not await wait_for(func():return paper().size()==2,"two drawings in one household",15.): return
 	if not check(int(paper()[reader])==(1 if host else 4) and cinema.at_window and cinema.finder.closeups.selection==(0 if host else 2),"each keeps the chosen subject"): return
-	await take(KEY_ESCAPE)
+	await hold_skip()
 	await take(KEY_J)
 	var notebook=c.five_day.carbon.page
 	if not check(is_instance_valid(notebook) and notebook.has_sketch() and notebook.show_sketch,"J after real ENet handoff"): return

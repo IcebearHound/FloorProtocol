@@ -55,6 +55,8 @@ var advancing=false
 const METAL=preload("res://assets/fieldwork/hammertone.png")
 const LENS=preload("res://assets/fieldwork/tuning_glass.png")
 
+var skip_hold
+
 func setup(owner_tv):
 	tv=owner_tv
 	var c=tv.c
@@ -93,6 +95,7 @@ func setup(owner_tv):
 	route_card=Control.new(); route_card.mouse_filter=MOUSE_FILTER_IGNORE
 	picture.add_child(route_card); route_card.size=picture.size; route_card.hide()
 	route_card.draw.connect(draw_route)
+	skip_hold=preload("res://scripts/media_skip.gd").mount(picture,c.game,skip_segment,toggle)
 	room=tv.w.media.speech
 	captions=RichTextLabel.new(); captions.name="Teletext"; add_child(captions)
 	Pad.watch(waiting_caption)
@@ -149,7 +152,9 @@ func button(code: int,key: String,verb: String,pos: Vector2,action: Callable):
 	return b
 
 func key_input(event: InputEvent) -> bool:
-	if not is_visible_in_tree() or not event is InputEventKey or not event.pressed: return false
+	if not is_visible_in_tree() or not event is InputEventKey: return false
+	if started and not tv.suspended and skip_hold.handle(event): return true
+	if not event.pressed: return false
 	if event.alt_pressed or event.is_command_or_control_pressed(): return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if code==KEY_ESCAPE or not buttons.has(code): return false
@@ -265,6 +270,7 @@ func play_digest():
 	load_segment(segment,true)
 
 func start_digest():
+	skip_hold.hint()
 	if not is_instance_valid(digest):
 		digest=preload("res://scripts/campaign/bulletin_stills.gd").new()
 		picture.add_child(digest)
@@ -287,11 +293,13 @@ func next_cut():
 		advancing=false
 	else:
 		started=false; playing=false
+		skip_hold.reset()
 		dim(tv.c.public.five_day.event=="D5-01")
 		buttons[KEY_SPACE].rename_verb("重听本段")
 		queue_redraw()
 
 func load_segment(index: int,brief=false):
+	skip_hold.reset()
 	if is_instance_valid(digest): digest.close()
 	if reel_button: reel_button.rename_verb("看快报")
 	set_continuous(false)
@@ -334,6 +342,7 @@ func dim(on: bool):
 
 func toggle():
 	if segment<0: return
+	skip_hold.reset()
 	if reading_digest():
 		if not started:
 			start_digest()
@@ -345,6 +354,7 @@ func toggle():
 		return
 	playing=not playing
 	route_card.hide()
+	if not started: skip_hold.hint()
 	if film:
 		priming=0; film.visible=true
 		if not started:
@@ -359,8 +369,16 @@ func toggle():
 	buttons[KEY_SPACE].rename_verb("暂停" if playing else "继续")
 	queue_redraw()
 
+func skip_segment():
+	if not started or tv.suspended: return
+	# Leave unread presets in the gap list; never advance the host receipt.
+	set_continuous(false)
+	if reading_digest(): load_segment(segment)
+	else: end_segment()
+
 func end_segment():
 	if not started: return
+	skip_hold.reset()
 	playing=false; started=false
 	if film: film.paused=true
 	if sound: sound.stop()
@@ -386,6 +404,7 @@ func transcript(force: bool=false):
 	captions.add_text(text.substr(offset+part.length()))
 
 func suspend():
+	skip_hold.reset()
 	if film: film.paused=true
 	if sound: sound.stream_paused=true
 	if reading_digest(): digest.pause(true)

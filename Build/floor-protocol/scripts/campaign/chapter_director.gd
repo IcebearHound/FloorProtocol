@@ -1080,7 +1080,7 @@ func refresh_story_notice(receipt: Dictionary):
 	# message which could arrive late or outlive the camera override.
 	if five_day.night.door_view(public) and not five_day.night.skip_camera:
 		notice_kind="door_view"; notice_time=.2
-		notice.text="咔嚓。插销断了。　 [ C ] 自由转头"
+		notice.text="咔嚓。插销断了。　长按空格自由转头"
 		notice.visible=not panel.visible and actions.talking.is_empty()
 		return
 	if notice_kind=="door_view":
@@ -2101,12 +2101,19 @@ func _notice(text: String,kind: String=""):
 
 var handling_input=false
 var input_aim_cache={}
+
+# Only an offline projection can cut its own clock. A host is still a
+# member of a shared screening, even if nobody else has connected yet.
+func solo_screening() -> bool:
+	return game.authority and game.practice and game.players.size()==1 and game.multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+
 # Before the mouse / pad adapters can open bags, operate the counter
 # again, or treat the turn as an inspection. Never swallow pause or F1.
 func diner_input(event: InputEvent) -> bool:
 	if _five_day==null or failure or paused or game.campaign_loading.busy: return false
 	if not EastSignal.running(public.get("five_day",{})): return false
 	if panel.visible and modal_key=="pause": return false
+	if five_day.pizza.cinema.input(event): return true
 	if event.is_action_pressed("pause") or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_START):
 		five_day.pizza.cinema.finish(self)
 		paused=game.practice

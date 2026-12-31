@@ -63,6 +63,8 @@ func run():
 	c.model.begin_five_day(26140929); c.model.save_game()
 	await game.campaign_loading.begin(true); await frames()
 	game.set_physics_process(false); game.set_process(false); c.set_process(false); game.local_player.set_physics_process(false)
+	game.pointer=preload("res://dev/pointer_phone_input.gd").new()
+	game.pointer.setup(game)
 	c.close_panel(); c.actions.finish(true)
 	# The morning visit unlocks the sliding door; otherwise the emergency
 	# release still moves the shutter but the courtyard route stays barred.
@@ -89,7 +91,14 @@ func run():
 	check(night.pose(p),"safe team receives brief actual-door camera scene")
 	var health=p.health
 	check(night.protected_scene() and not c.vitals.damage(p,25) and p.health==health,"host suppresses real damage during forced camera")
-	night.skip_view(); night.pose(p)
+	var keys=preload("res://dev/pointer_phone_input.gd")
+	night.view_input(keys.field_event(KEY_SPACE))
+	night.view_input(keys.field_event(KEY_SPACE,false))
+	check(not night.saved_cameras.is_empty(),"tap does not release the door camera")
+	night.view_input(keys.field_event(KEY_SPACE))
+	await create_timer(1.1,true,false,true).timeout
+	night.view_input(keys.field_event(KEY_SPACE,false))
+	night.pose(p)
 	check(night.saved_cameras.is_empty() and p.camera.position.is_equal_approx(camera.origin),"camera skip restores position and releases forced direction")
 	p.yaw+=.2; night.pose(p)
 	check(is_equal_approx(p.camera.rotation.y,p.yaw-p.rotation.y),"camera skip permits free mouse look during remaining scene")

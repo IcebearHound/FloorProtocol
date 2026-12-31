@@ -83,6 +83,8 @@ func route():
 	await create_timer(.35).timeout
 	if not check(master.video.stream_position>5 and not master.video.paused,"seek five seconds in the full recording"): return
 	await capture_endpoint("master")
+	await hold_skip()
+	if not check(master.ended and not master.video.is_playing(),"holding Space ends the full recording without leaving the deck"): return
 	await keypress(KEY_R)
 	for i in 6: await process_frame
 	deck=tv.tuner

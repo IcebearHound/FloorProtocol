@@ -36,7 +36,6 @@ var handset: ColorRect
 var picture: TextureRect
 var battery=-1
 var automatic=false
-var leave_key
 
 func scan_input(event: InputEvent) -> bool:
 	return is_instance_valid(closeups) and closeups.respond(event)
@@ -76,7 +75,7 @@ func install(parent: CanvasLayer,close: Callable,focus: Callable):
 	verbs.offset_right=-26
 	verbs.offset_top=14
 	focus_key=verb("Q","看近些",focus)
-	leave_key=verb("Esc","返回",close)
+	if close.is_valid(): verb("Esc","返回",close)
 	add_child(inset)
 	add_child(subtitle_backing)
 	subtitle_backing.add_child(subtitle)
@@ -93,8 +92,6 @@ func install(parent: CanvasLayer,close: Callable,focus: Callable):
 	apply_lens(true,false)
 
 func link_live(tv,toggle: Callable,record: Callable,select: Callable):
-	leave_key.rename_verb("退出全屏")
-	leave_key.tooltip_text="退出全屏后广播继续播放，可从电视或手机重新进入。"
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	window_key=verb("F","看窗外",toggle)
 	verbs.move_child(window_key,1)

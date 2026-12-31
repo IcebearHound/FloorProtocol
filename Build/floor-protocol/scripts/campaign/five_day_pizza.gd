@@ -105,12 +105,16 @@ func cancel(id: int):
 	if not s.get("active",false) or not s.seats.has(str(id)): return
 	stand(s); s.elapsed=0.0; w.commit()
 
+func reel_time(f: Dictionary) -> float:
+	if cinema.skipped and c.solo_screening(): return SignalTime.LENGTH
+	return SignalTime.elapsed(f)
+
 func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D3-03": return ""
 	var s=c.model.data.five_day.world.pizza
 	if task=="window":
 		var f=c.model.data.five_day
-		if not SignalTime.running(f) or SignalTime.elapsed(f)<SignalTime.LENGTH: return "广播响了。"
+		if not SignalTime.running(f) or reel_time(f)<SignalTime.LENGTH: return "广播响了。"
 	if task=="gather" and not together(): return "请让全队进入店内卡座旁。"
 	if task=="share" and (not s.active or float(s.elapsed)<MEAL_SECONDS or not together()): return "坐下分享这顿饭，按 Esc 可随时起身。"
 	return ""
@@ -136,7 +140,7 @@ func crossing(f: Dictionary,s: Dictionary):
 	# A save from the former window interaction may already have some
 	# residents in the street. Resume them without awarding a second box.
 	if not s.has("reel_at"): SignalTime.begin(f,int(s.get("initiator",0)))
-	var t=SignalTime.elapsed(f)
+	var t=reel_time(f)
 	Retreat.stage(w,t)
 	s.crossing=t>=Retreat.FIRST
 	if t<SignalTime.LENGTH or c.game.players.is_empty(): return

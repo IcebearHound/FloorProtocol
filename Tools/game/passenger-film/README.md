@@ -1,12 +1,12 @@
 # SAFE-07 车载《入住须知》
 
-从仓库根目录运行 `./Tools/game/Start-MetroPreview.ps1 -Stage Arrival`。预览从最后一名乘客过闸开始，用临时存档完成 E-02 到站交接。等转运回执盖章，就能看到《入住须知》。看完或按空格、Esc、手柄 A 跳过，车门对着接待台打开。想从站台上车，去掉 `-Stage Arrival`。
+从仓库根目录运行 `./Tools/game/Start-MetroPreview.ps1 -Stage Arrival`。预览从最后一名乘客过闸开始，用临时存档完成 E-02 到站交接。等转运回执盖章，就能看到《入住须知》。看完或连续按住空格 1 秒跳过，车门对着接待台打开。松开或切出窗口会清空进度；从回执镜头切到车载影片后，要松开再按才能跳过下一段。想从站台上车，去掉 `-Stage Arrival`。
 
 ## 正式发布时检查交接
 
 - `-Stage Arrival -Check` 无窗口跑到接待台前，核对过闸回执、存档、随身手机、物资保管凭据和车厢退出。无窗口服务器不创建播放器。
 - `-Stage Arrival -CheckViews` 要用工程锁定的 Godot 编辑器和独占渲染环境。检查回执镜头末尾已闭门、影片推进、关卡时钟停在落地时刻、放映结束后才恢复操作。日志 `ARRIVAL_FILM` 中 `lead_ms` 从提交交接算到开映，`max_frame_ms` 是播放时最长的帧间隔，分别须低于 4000 和 1000 毫秒。
-- `-Stage Arrival -CheckSkip` 在放映约一秒后跳过。接待区就绪且街区清理完毕才开门。日志中的 `after_skip_ms` 包括收拢车门、剩余清理和开门动画。
+- `-Stage Arrival -CheckSkip` 在放映约一秒后按下空格，检查长按满一秒才跳过。接待区就绪且街区清理完毕才开门。日志中的 `after_skip_ms` 包括收拢车门、剩余清理和开门动画。
 - 单独检查焦点、跳过、断开、无片提示和非列车转场：用同一编辑器在独立的测试配置目录运行 `--path Build/floor-protocol --windowed --audio-driver Dummy --script res://dev/qa_safe07_film.gd -- --full-reel`。去掉 `--full-reel` 可只查控制。成功输出 `SAFE07_FILM_OK`。
 
 `scripts/campaign/safe07_film.gd` 只负责画面、声音和本机操作。名单、床位、伤情和物资仍由章节在到站时一次交接。加载器先让旧街区退出物理世界，放映时再逐帧释放旧节点。视频自带字幕，单独看时餐票号码打码。

@@ -343,6 +343,14 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if task_id=="pack":
 		if not check(meal.fittings.box.is_visible_in_tree(),"real box on serving counter before pickup"): return false
 		stock=int(c.model.data.supplies.get("pizza",0))
+	if task_id=="window" and "--skip-screening" in OS.get_cmdline_user_args():
+		if not check(meal.cinema.active and c.solo_screening(),"offline counter screening is active"): return false
+		await hold_skip()
+		await step(12)
+		if not check(c.public.five_day.event=="D3-04" and c.public.five_day.gate_remaining<0 and not c.failure,"hold completes only the broadcast, before the gate countdown"): return false
+		if not check(not meal.cinema.active and p.camera.current and c.ui.visible and not game.pointer.screening,"hold restores the counter viewpoint and controls"): return false
+		var calls=c.public.dialogue_log.filter(func(row): return row.get("cinema","")=="east" and row.speaker=="社区广播")
+		return check(calls.size()==1 and int(c.model.data.supplies.pizza)==stock+1,"cut records one call and one pizza")
 	if not await super.physical(task_id,move_to_station): return false
 	match task_id:
 		"gather":
@@ -420,6 +428,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			check(int(c.model.data.supplies.pizza)==stock+1 and not meal.fittings.box.visible,"one box becomes one real inventory portion")
 			var film=meal.cinema
 			check(film.active and film.camera.current and game.ui_block and not c.ui.visible and not s.passed,"the film has the lens and controls at the counter")
+			key(KEY_SPACE); key(KEY_SPACE,false)
+			check(not film.skipped,"a tap cannot cut the call")
 			key(KEY_E); key(KEY_E,false); await step(4)
 			check(not c.panel.visible and not c.public.five_day.done.has("window") and c.public.five_day.gate_remaining<0,"another press cannot skip or start the timer")
 			check(wrist_at_cradle and phone_taken,"shopkeeper lifts the receiver to his ear and ringing stops: "+str(meal.fittings.receiver.wrist_error))

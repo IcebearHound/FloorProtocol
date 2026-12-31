@@ -42,6 +42,10 @@ func phone_feeds() -> bool:
 	var cut=tv.cinema
 	var home=c.channel
 	await keypress(KEY_ESCAPE)
+	await keypress(KEY_C)
+	await keypress(KEY_SPACE)
+	if not check(cut.active,"Esc, C and tapping Space do not cut the broadcast"): return false
+	await hold_skip()
 	await step(5)
 	if not check(tv.w.media.speech.playing and not tv.w.media.receiver.playing,"leaving the viewer restores room sound"): return false
 	# Use the chapter's actual pause path: no TV or media visuals are
@@ -88,7 +92,7 @@ func phone_feeds() -> bool:
 	if not check(cut.channel==Channels.CLINIC and not cut.focused,"new shot releases the old zoom"): return false
 	await keypress(KEY_1)
 	if not check(cut.finder.handset.visible and not cut.feeds.visible and tv.receipt(1).seconds!=seconds and not tv.qualified(1),"phone receives elapsed portions, not a completed programme"): return false
-	await keypress(KEY_ESCAPE)
+	await hold_skip()
 	await step(6)
 	return check(p.global_position.distance_to(before)<.1 and p.camera.current and c.channel==home and not cut.active and tv.live() and not tv.receiving(1) and c.phone_power.mode!="monitor","exit leaves the real operator, DVR and control intact")
 
@@ -106,7 +110,7 @@ func visit_receiver(tv,index: int) -> bool:
 	await keypress(KEY_F)
 	await keypress(KEY_F)
 	if not check(cut.camera.global_transform.is_equal_approx(expected) and not cut.at_window,"F returns to the same glass"): return false
-	await keypress(KEY_ESCAPE)
+	await hold_skip()
 	await step(5)
 	if not check(tv.w.media.speech.global_position.distance_to(screen.node.to_global(screen.point))<.02,"speaker follows the nearby set"): return false
 	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)

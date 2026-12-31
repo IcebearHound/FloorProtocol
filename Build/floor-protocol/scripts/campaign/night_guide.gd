@@ -99,6 +99,7 @@ func sync(route,j: Dictionary,token: String,row: Dictionary,room: Dictionary,p,o
 	if phase in ["lock","reverse"] or row.get("duty",false):
 		people="出站   %d / %d"%[turn.passed.size(),turn.spurs.size()]
 	match phase:
+		"film": prompt=""
 		"snatch","witness":
 			# Leave both sides of the doorway clear until the catch.
 			title=""
@@ -229,7 +230,9 @@ func _draw():
 	if phase=="film":
 		draw_rect(Rect2(0,0,w,h*.106),Color.BLACK)
 		draw_rect(Rect2(0,h*.894,w,h*.107),Color.BLACK)
-		if cinema>7.82:
+		if not prompt.is_empty():
+			text_at(Vector2(0,h*.954),prompt,22,WHITE,int(w))
+		elif cinema>7.82:
 			var alpha=smoothstep(7.82,8.63,cinema)*(1.-smoothstep(9.39,10.24,cinema))
 			text_at(Vector2(1,h*.954+2),"SAFE-07    /    地面接应处",24,Color(Color.BLACK,alpha),int(w))
 			text_at(Vector2(0,h*.954),"SAFE-07    /    地面接应处",24,Color(WHITE,alpha),int(w))

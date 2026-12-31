@@ -1,6 +1,6 @@
 extends "res://dev/qa_five_day_continuous.gd"
 ## Enter through the ordinary call and cabinet. After handing over, turn
-## back from the ordinary Esc replay exit and follow the tool using the
+## back from the hold-to-skip replay exit and follow the tool using the
 ## normal yaw/pitch controls. Keep the handoff position.
 const Repair=preload("res://scripts/campaign/five_day_repair_tool.gd")
 var shots=[["receive",.22],["stoop",2.66],["snip",3.76],["crimp",6.26],["seat",9.2],["tray",10.7]]
@@ -19,9 +19,8 @@ func watch():
 	var t=float(s.elapsed)*Repair.TAKE_SECONDS/Repair.SECONDS
 	if not peek and t>1.34 and c.dialogue_audio.replay.active:
 		peek=true
-		key(KEY_ESCAPE); key(KEY_ESCAPE,false)
-		await step(12)
-		check(not c.dialogue_audio.replay.active,"Esc returns to original cabinet; the work clock continues")
+		await hold_skip()
+		check(not c.dialogue_audio.replay.active,"Space returns to original cabinet; the work clock continues")
 		await aim(repair.visual)
 	if not is_instance_valid(repair.hands) or repair.hands.final_pose.is_empty(): return
 	var hands=repair.hands

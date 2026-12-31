@@ -20,6 +20,7 @@ var cord: MeshInstance3D
 var saw_closeup=false
 var glass: MeshInstance3D
 var tape
+var skip_hold
 var corridor: Corridor
 var back_glass: Material
 var preview_end=0.
@@ -178,6 +179,7 @@ func switch_corridor(c):
 
 func restore_channel():
 	if not on_corridor(): return
+	if is_instance_valid(skip_hold): skip_hold.reset()
 	dragging=false; hover=""; pressed=""
 	foot.stop()
 	glass.material_override=back_glass; back_glass=null
@@ -190,6 +192,7 @@ func restore_channel():
 func open(c,eye: Camera3D):
 	restore_channel()
 	actions=c.actions
+	skip_hold=preload("res://scripts/media_skip.gd").mount(actions.evidence_focus,c.game,skip_tape)
 	camera=eye; camera.fov=57
 	camera.global_position=to_global(Vector3(-.016,.112,1.642))
 	camera.look_at(to_global(Vector3(-.016,.091,.23)))
@@ -205,6 +208,9 @@ func update_tape(c):
 	project(tape,c.game.horror_fx)
 
 func project(source: SubViewport,effects: bool):
+	if is_instance_valid(skip_hold):
+		skip_hold.reset()
+		skip_hold.call_deferred("hint")
 	var material=ShaderMaterial.new(); var fx=Shader.new()
 	fx.code="""shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
@@ -237,6 +243,10 @@ func can_report() -> bool:
 	return saw_closeup and is_instance_valid(tape)
 
 func close():
+	if is_instance_valid(skip_hold):
+		skip_hold.hide()
+		skip_hold.queue_free()
+		skip_hold=null
 	restore_channel()
 	camera=null; actions=null; dragging=false; hover=""; pressed=""; dwell=0.
 	if is_instance_valid(tape):
@@ -251,6 +261,7 @@ func align_shuttle():
 	var frame=source.frame if is_instance_valid(source) else 0
 	if shown==frame: return
 	shown=frame
+	if frame>=Tape.LAST and is_instance_valid(skip_hold): skip_hold.reset()
 	shuttle.position.x=Parts.RACK.x+(float(frame)/Tape.LAST-.5)*SPAN
 
 func _process(delta: float):
@@ -292,6 +303,7 @@ func tick(at: Vector3,pitch: float,db: float):
 	snap.play()
 
 func strike(id: String):
+	skip_hold.reset()
 	var cap=caps[id]
 	pressed=id; dwell=.094
 	cap.position.z=Parts.KEYS[id][0].z+.021
@@ -327,6 +339,7 @@ func pick(pos: Vector3,ray: Vector3,hit: Vector3) -> String:
 	return ""
 
 func scrub(x: float):
+	if not dragging: skip_hold.reset()
 	var frame=roundi(((x-Parts.RACK.x)/SPAN+.5)*Tape.LAST)
 	var source=deck()
 	if dragging and source.frame==clampi(frame,0,Tape.LAST) and not source.rolling: return
@@ -336,8 +349,18 @@ func scrub(x: float):
 	source.seek(clampi(frame,0,Tape.LAST))
 	align_shuttle()
 
+func skip_tape():
+	# Stop on the close-up just like a manual seek. Reporting still needs
+	# a separate action on the primary channel.
+	var source=deck()
+	if not is_instance_valid(source) or dragging: return
+	source.seek(Tape.LAST)
+	align_shuttle()
+
 func input(event: InputEvent) -> bool:
 	if not is_instance_valid(camera): return false
+	var source=deck()
+	if is_instance_valid(source) and source.frame<Tape.LAST and not dragging and skip_hold.handle(event): return true
 	if event is InputEventKey and event.pressed and not event.alt_pressed and not event.is_command_or_control_pressed():
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
 		if key==KEY_Q:
