@@ -12,6 +12,12 @@ func owner_route():
 	if not open_room(): return
 	if preload("res://scripts/campaign/road_models.gd").installed_mask()!=0: write("fleet-installed")
 	write("open")
+	if not await wait_for(func():return marked("stalled") and game.network_session.registration_deadlines.size()==1,"host waits for registration",15.): return
+	var stalled=game.network_session.registration_deadlines.keys()[0]
+	game.network_session.registration_deadlines[stalled]=Time.get_ticks_msec()-1
+	if not await wait_for(func():return game.multiplayer.get_peers().is_empty(),"idle transport released without a registration",8.): return
+	check(game.roster.size()==1 and game.network_session.registration_deadlines.is_empty(),"registration deadline frees only the pending socket")
+	write("released")
 	if not await wait_for(func():return marked("denials") and game.multiplayer.get_peers().is_empty(),"all rejected connections released",25.): return
 	check(game.roster.size()==1 and game.connection_tokens.is_empty(),"no denied version, fleet or identity reserves a seat")
 	write("denials-cleared")
@@ -30,6 +36,7 @@ func owner_route():
 			if not await wait_for(func():return game.multiplayer.get_peers().is_empty(),"pending connection released",10.): return
 			write(event+"-left")
 	if not await wait_for(func():return marked("playing") and game.players.size()==2,"late arrival has a seat",25.): return
+	check(game.network_session.registration_deadlines.is_empty(),"accepted guest is not on the registration clock")
 	game.network_session.refresh()
 	game.broadcast("应急供电。")
 	if not await join_at("received"): return
@@ -59,6 +66,11 @@ func guest_route():
 	if not await wait_for(func():return marked("open"),"listening",45.): return
 	var address="127.0.0.1:"+str(port)
 	game.multiplayer.connected_to_server.disconnect(game._connected)
+	game.join_game(address)
+	if not await wait_for(func():return 1 in game.multiplayer.get_peers(),"connected without registering",8.): return
+	write("stalled")
+	if not await wait_for(func():return game.phase=="menu" and "登记超时" in game.network_error,"receive host registration timeout",8.): return
+	if not await wait_for(func():return marked("released"),"redial after stalled registration",8.): return
 	# Send the same registration RPC as an incompatible build. Redial from
 	# the returned form immediately, without waiting for a host-side timeout.
 	var fleet=preload("res://scripts/campaign/road_models.gd").installed_mask()

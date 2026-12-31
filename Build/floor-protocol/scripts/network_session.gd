@@ -8,6 +8,7 @@ var clock=0.0
 var generation=0
 var pending_reason=""
 var removing={}
+var registration_deadlines={}
 var invitation_address=""
 var local_choice=""
 var copy_invitation: Callable=DisplayServer.clipboard_set
@@ -42,6 +43,7 @@ func reset():
 	pending_reason=""
 	generation+=1; statuses.clear(); removing.clear(); invitation_address=""; local_choice=""; clock=0; revision+=1
 	checked.clear(); changed=false
+	registration_deadlines.clear()
 
 func blocked(token: String) -> bool:
 	return bans.has(token.sha256_text())
@@ -89,18 +91,37 @@ func moderate(id: int,ban: bool=false) -> bool:
 			if old==null: bans.erase(key)
 			else: bans[key]=old
 			game.hud.notify("无法保存封禁名单，请检查本地存储。",6); return false
-	removing[id]=true
 	var reason="你已被房主封禁。需要房主解除封禁后才能再次加入。" if ban else "你已被房主剔出游戏，可再次申请加入。"
 	_removed.rpc_id(id,reason)
+	disconnect_later(id,generation)
 	game._peer_disconnected(id)
 	game.hud.notify(("已封禁 " if ban else "已剔出 ")+member_name,5)
 	refresh()
-	disconnect_later(id,generation)
 	return true
 
+# Transport keepalives are not registration. An unregistered guest still
+# consumes one of the server's seven physical ENet connections.
+func begin_registration(id: int):
+	removing.erase(id)
+	registration_deadlines[id]=Time.get_ticks_msec()+game.ADMISSION_MS
+
+func registration_expired(id: int) -> bool:
+	if not registration_deadlines.has(id) or Time.get_ticks_msec()<registration_deadlines[id]: return false
+	refuse_registration(id,"等待登记超时，请重新加入房间。",8.)
+	return true
+
+func refuse_registration(id: int,reason: String,duration: float):
+	registration_deadlines.erase(id)
+	if not game.authority or game.roster.has(id) or removing.has(id) or id not in game.multiplayer.get_peers(): return
+	game._message.rpc_id(id,reason,duration)
+	disconnect_later(id,generation)
+
 func disconnect_later(id: int,epoch: int):
-	await get_tree().create_timer(.35).timeout
-	if epoch!=generation: return
+	# A redial can reuse the same peer number before the old grace period ends.
+	var grace=get_tree().create_timer(.35)
+	removing[id]=grace
+	await grace.timeout
+	if epoch!=generation or removing.get(id)!=grace: return
 	if game.multiplayer.multiplayer_peer is ENetMultiplayerPeer and id in game.multiplayer.get_peers():
 		game.multiplayer.multiplayer_peer.disconnect_peer(id)
 	removing.erase(id)
@@ -201,4 +222,7 @@ func _process(delta: float):
 	clock+=delta
 	# Coalesce a burst of button presses, then repeat on the normal status
 	# heartbeat so a missed packet cannot leave a stale lamp.
-	if clock>=1.0 or (changed and clock>=.10): clock=0; refresh()
+	if clock>=1.0 or (changed and clock>=.10):
+		clock=0
+		for id in registration_deadlines.keys(): registration_expired(id)
+		refresh()

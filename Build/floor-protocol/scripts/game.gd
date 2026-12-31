@@ -689,10 +689,12 @@ func _peer_connected(id):
 	# Keep the transport alive during that bounded loading pause.
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		multiplayer.multiplayer_peer.get_peer(id).set_timeout(32,ADMISSION_MS,ADMISSION_MS)
+		if authority and id>1: network_session.begin_registration(id)
 
 func _peer_disconnected(id):
 	# The host's final save already includes the whole party.
 	if phase=="closing" or not authority: return
+	network_session.registration_deadlines.erase(id)
 	if not roster.has(id) and not players.has(id): return
 	if is_instance_valid(campaign) and campaign.active: campaign.furniture.release(id,false)
 	if is_instance_valid(campaign): campaign.release_fridges(id)
@@ -767,39 +769,40 @@ func _sync_lobby():
 func _register_employee(employee_name: String,role: int,protocol_version: int=1,skin: String="",resume_token: String="",fleet_mask: int=0):
 	if not authority: return
 	var id=multiplayer.get_remote_sender_id()
+	if id<=1 or roster.has(id) or network_session.removing.has(id) or id not in multiplayer.get_peers(): return
+	if network_session.registration_expired(id): return
 	if protocol_version!=NETWORK_PROTOCOL:
-		_message.rpc_id(id,"房主使用联机协议 %s，请换用相同版本再连接。"%NETWORK_PROTOCOL,12)
+		network_session.refuse_registration(id,"房主使用联机协议 %s，请换用相同版本再连接。"%NETWORK_PROTOCOL,12)
 		return
 	var required=preload("res://scripts/campaign/road_models.gd").installed_mask()
 	if (fleet_mask & required)!=required:
-		_message.rpc_id(id,"缺少房主使用的街区车型。请换用包含相同车辆的完整游戏再加入。",12)
+		network_session.refuse_registration(id,"缺少房主使用的街区车型。请换用包含相同车辆的完整游戏再加入。",12)
 		return
-	if id<=1: return
-	if roster.has(id): return
 	if phase not in ["lobby","playing"]:
-		_message.rpc_id(id,"本局已结束。请等房主重新开房后再加入。",8); return
+		network_session.refuse_registration(id,"本局已结束。请等房主重新开房后再加入。",8); return
 	if multiplayer.multiplayer_peer.refuse_new_connections:
-		_message.rpc_id(id,"列车已关门，本局无法再加入。",8); return
+		network_session.refuse_registration(id,"列车已关门，本局无法再加入。",8); return
 	if resume_token.length()<32 or resume_token.length()>128:
-		_message.rpc_id(id,"缺少有效客户端身份，请使用当前版本。",8); return
-	if network_session.removing.has(id) or network_session.blocked(resume_token):
-		_message.rpc_id(id,"该客户端已被房主封禁，请联系房主解除封禁。",10); return
+		network_session.refuse_registration(id,"缺少有效客户端身份，请使用当前版本。",8); return
+	if network_session.blocked(resume_token):
+		network_session.refuse_registration(id,"该客户端已被房主封禁，请联系房主解除封禁。",10); return
 	if roster.size()>=8:
-		_message.rpc_id(id,"房间已满（8 / 8）。请等待空位后重试。",8)
+		network_session.refuse_registration(id,"房间已满（8 / 8）。请等待空位后重试。",8)
 		return
 	if resume_token==reconnect_token or resume_token in connection_tokens.values() or (is_instance_valid(campaign) and campaign.enabled and not campaign.token_available(id,resume_token)):
-		_message.rpc_id(id,"该战役身份仍在线，或缺少有效重连凭证。请使用独立客户端身份。",8)
+		network_session.refuse_registration(id,"该战役身份仍在线，或缺少有效重连凭证。请使用独立客户端身份。",8)
 		return
 	if is_instance_valid(campaign) and campaign.enabled and campaign.model.data.get("stage","")=="home" and campaign.model.data.get("five_day",{}).get("event","")=="E-02":
 		var transfer=campaign.model.data.five_day.world.get("evacuation",{})
 		var reserved=transfer.get("manifest",{}) if transfer.get("boarded",false) else transfer.get("junction",{}).get("crew",{})
 		if (transfer.get("boarded",false) or reserved.size()>=8) and not reserved.has(resume_token.sha256_text()):
-			_message.rpc_id(id,"接应车已经点名。请用原身份重连，或等全员到达 SAFE-07 后加入。",12)
+			network_session.refuse_registration(id,"接应车已经点名。请用原身份重连，或等全员到达 SAFE-07 后加入。",12)
 			return
 	if is_instance_valid(campaign) and campaign.enabled and not load("res://scripts/campaign/neighborhood_layout.gd").night_admission(campaign,resume_token):
-		_message.rpc_id(id,"正在夜袭，入口修复后可加入。本夜已参加的身份可使用原凭证重连。",12)
+		network_session.refuse_registration(id,"正在夜袭，入口修复后可加入。本夜已参加的身份可使用原凭证重连。",12)
 		return
 	roster[id]={"name":employee_name.strip_edges().left(16),"role":clampi(role,0,3),"skin":skin if cast.allowed(skin) else ""}
+	network_session.registration_deadlines.erase(id)
 	connection_tokens[id]=resume_token
 	if is_instance_valid(campaign) and campaign.enabled:
 		var saved=campaign.member_identity(resume_token)
