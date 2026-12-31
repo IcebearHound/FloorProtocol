@@ -42,21 +42,24 @@ func run():
 	var original=legacy.data.five_day.holds.module; original.progress=.75
 	Skill.ensure(original,str(old.token))
 	check(Rules.valid(legacy.data.five_day),"legacy valid in-flight alley needle remains readable")
-	var path="user://qa-alley-stable-work-current.json"; legacy.save_path=path; legacy.save_game()
+	var path="user://qa-alley-stable-work-%d.json"%Time.get_ticks_usec()
 	var loaded=State.new()
-	check(loaded.load_game(path),"actual saved unfinished alley work loads")
-	check(is_equal_approx(loaded.data.five_day.holds.module.progress,.75),"load preserves connector progress")
-	check(Rules.start_hold(loaded,"D2-04","module",context(loaded)).ok,"ordinary E resumes legacy work")
-	check(not loaded.data.five_day.holds.module.has("skill_check"),"resume retires legacy needle")
-	check(is_equal_approx(loaded.data.five_day.holds.module.progress,.75),"retiring needle does not restart work")
-	Rules.hold_tick(loaded,.25,{1:context(loaded)})
-	check(is_equal_approx(loaded.data.five_day.holds.module.progress,1),"resumed ordinary work advances")
+	var restored=legacy.save_game(path) and loaded.load_game(path) and not loaded.loaded_backup
+	for suffix in ["",".tmp",".bak"]:
+		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+	check(restored,"actual saved unfinished alley work loads")
+	if restored:
+		check(is_equal_approx(loaded.data.five_day.holds.module.progress,.75),"load preserves connector progress")
+		check(Rules.start_hold(loaded,"D2-04","module",context(loaded)).ok,"ordinary E resumes legacy work")
+		check(not loaded.data.five_day.holds.module.has("skill_check"),"resume retires legacy needle")
+		check(is_equal_approx(loaded.data.five_day.holds.module.progress,.75),"retiring needle does not restart work")
+		Rules.hold_tick(loaded,.25,{1:context(loaded)})
+		check(is_equal_approx(loaded.data.five_day.holds.module.progress,1),"resumed ordinary work advances")
 	var malformed=model(); Rules.start_hold(malformed,"D2-04","module",context(malformed))
 	Skill.ensure(malformed.data.five_day.holds.module,"a".repeat(64)); malformed.data.five_day.holds.module.skill_check.clock=INF
 	check(not Rules.valid(malformed.data.five_day),"compatibility still rejects malformed retired needle")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	await test_gate(m)
-	print("ALLEY_STABLE_WORK checks=",checks," failures=",failures.size()," scope=rules_save_and_gate_fixture")
+	print("ALLEY_STABLE_WORK checks=",checks," failures=",failures.size()," scope=rules_save_gate_and_reveal")
 	quit(0 if failures.is_empty() else 1)
 
 class Inventory extends RefCounted:
@@ -72,15 +75,16 @@ class Operator extends CharacterBody3D:
 	var traversing=false
 	var crouching=false
 	var monitor=false
-	var local=false
-	var focus_blocked=false
+	var lift_riding=false
+	var camera=Camera3D.new()
+	var target_yaw=0.
 	var pitch=0.
 	var yaw=0.
+	func _init():
+		add_child(camera); camera.position.y=1.64
+	func restrained() -> bool: return false
 class Street extends Node3D:
 	var players={}
-	var ui_block=false
-	func clear_line(a: Vector3,b: Vector3) -> bool:
-		return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,9)).is_empty()
 class Fixture extends RefCounted:
 	const ORIGIN=Vector3.ZERO
 	const Rules=preload("res://scripts/campaign/five_day_rules.gd")
@@ -90,7 +94,12 @@ class Fixture extends RefCounted:
 	var game=Street.new()
 	var actors={}
 	var target
-	func station_target(_station): return target
+	var targets={}
+	var public={}
+	func action_target(_station): return target
+	func spawn_actor(key: String,_person: int,at: Vector3,phase: String):
+		model.data.five_day.world.actors[key]={"phase":phase,"target":0,"yaw":PI,"until":0.}
+		actors[key].position=at
 
 func test_gate(m):
 	const Items=preload("res://scripts/campaign/physical_items.gd")
@@ -120,7 +129,8 @@ func test_gate(m):
 	check(not a.guard("D2-04","wedge",{}).is_empty(),"last teammate must be through before pulling")
 	other.position=a.GATE+Vector3(-.4,0,2)
 	check(a.guard("D2-04","wedge",{}).is_empty(),"all players clear the leaves before the pull")
-	var visitor=Operator.new(); w.map.add_child(visitor)
+	var visitor=preload("res://scripts/campaign/five_day_actor.gd").new()
+	w.map.add_child(visitor)
 	visitor.position=a.GATE+Vector3(1.55,0,-1.77)
 	w.actors["alley_figure"]=visitor
 	f.world.actors["alley_figure"]={"phase":"pursuit"}
@@ -138,26 +148,84 @@ func test_gate(m):
 	check(Rules.available(m.data,Rules.find_task(m.data,"escape")),"sprinting without a wedge is still possible")
 	f.done.escape=true
 	check(not Rules.available(m.data,Rules.find_task(m.data,"wedge")),"a late pull after reaching safety cannot consume another item")
-	p.position=a.PANEL+Vector3(1,-1,0); p.yaw=PI*.5
-	other.position=Vector3(-10,.5,-26)
-	check(not a.witnessed(),"a teammate still at home cannot trigger the actor's turn")
-	p.position=a.GATE+Vector3(0,0,-1.3)
-	check(a.witnessed(),"running from the cabinet starts the turn without a forced camera")
-	visitor.position=a.START
-	p.position=a.PANEL+Vector3(10.,-1.,0.)
-	p.yaw=atan2(p.position.x-a.START.x,p.position.z-a.START.z)+deg_to_rad(45.)
-	check(a.witnessed(),"clear oblique view outside the old cabinet bounds")
-	p.focus_blocked=true
-	check(not a.witnessed(),"no visual trigger from an open remote menu")
-	p.focus_blocked=false
-	var wall=StaticBody3D.new(); w.map.add_child(wall)
-	wall.position=p.position.lerp(a.START,.5)+Vector3.UP
-	var slab=CollisionShape3D.new(); slab.shape=BoxShape3D.new(); slab.shape.size=Vector3(.25,3,3)
-	wall.add_child(slab)
-	await physics_frame; await physics_frame
-	check(not a.witnessed(),"a solid wall still blocks both face and torso")
-	p.position=a.GATE+Vector3(2.,0.,-4.95); p.yaw=PI
-	check(a.witnessed(),"running along either side starts a turn sooner")
-	p.position=a.GATE+Vector3(-9.,0.,1.5)
-	check(not a.witnessed(),"the far side of the shop is not the exit lane")
+	f.done.erase("escape")
+	await reveal(w,a,visitor)
 	w.c=null; w.map.queue_free()
+
+func obstacle(parent: Node,at: Vector3,size: Vector3):
+	var body=StaticBody3D.new(); parent.add_child(body); body.position=at
+	var slab=CollisionShape3D.new(); slab.shape=BoxShape3D.new(); slab.shape.size=size
+	body.add_child(slab)
+
+func reveal(w,a,visitor):
+	# The switch, not a voluntary glance, starts the current reveal. Exercise
+	# the live actor's timed turn and swept movement, without a visual rig.
+	var m=w.model
+	var f=m.data.five_day
+	var p=w.game.players[2]
+	var other=w.game.players[1]
+	w.targets.home_door=w.target
+	m.connected_members={1:"host",2:"guest"}
+	p.position=a.START+Vector3.RIGHT*4.; p.yaw=0.
+	other.position=Vector3(-10,.5,-26)
+	visitor.collision_layer=2; visitor.collision_mask=9; visitor.can_jump=false
+	var hull=CollisionShape3D.new(); hull.shape=CapsuleShape3D.new()
+	hull.shape.height=1.68; hull.shape.radius=.26; hull.position.y=.87
+	visitor.add_child(hull); visitor.original_collider=hull
+	obstacle(w.map,a.START+Vector3(2.,-.1,0.),Vector3(10.,.2,6.))
+	obstacle(w.map,a.START+Vector3(2.,1.,0.),Vector3(.25,3.,3.))
+	a.effect("D2-04","light",{"id":2})
+	var row=f.world.actors.alley_figure
+	var s=f.world.alley
+	await physics_frame; await physics_frame
+	a.tick(.016); w.public=m.public_view()
+	check(s.lamps==1 and a.locked(w.public,2) and not a.locked(w.public,1),"only the switch operator is held from first light")
+	a.face_runner(p,.5)
+	check(is_zero_approx(p.yaw),"the dark interval does not spin the camera early")
+	other.position=a.GATE+Vector3(2.,0.,-4.95)
+	m.data.total_time=s.light_at+1.2
+	a.tick(.016); a.move("alley_figure",visitor,row,.016)
+	check(s.lamps==2 and row.phase=="wall","a teammate crossing the exit cannot trigger an early turn")
+	m.data.total_time=s.light_at+2.41
+	a.tick(.016); a.move("alley_figure",visitor,row,.016)
+	w.public=m.public_view(); a.face_runner(p,.5)
+	check(s.lamps==3 and row.phase=="turn" and absf(p.yaw-PI*.5)<.03,"third lamp reveals the figure even when the operator was facing away")
+	m.data.total_time=row.turned_at+1.43
+	a.move("alley_figure",visitor,row,.016)
+	check(row.phase=="rush" and a.locked(m.data,2),"the turn is followed by a locked rush")
+	var replacement=Operator.new(); w.map.add_child(replacement)
+	replacement.position=a.GATE+Vector3(-9.,0.,1.5)
+	w.game.players[2]=replacement; w.game.players[7]=p
+	m.connected_members={1:"host",2:"replacement",7:"guest"}
+	w.public=m.public_view()
+	var projected=w.public.five_day.world.alley
+	check(not projected.has("switch_owner") and projected.switched_by==7 and a.locked(w.public,7) and not a.locked(m.data,2),"reconnected operator alone is locked, without publishing the owner credential")
+	for i in 36:
+		m.data.total_time=row.rush_at+(i+1)/60.
+		a.move("alley_figure",visitor,row,1./60.)
+		await physics_frame
+	check(row.phase=="rush" and row.target==7 and visitor.position.x>a.START.x+.2 and visitor.position.x<a.START.x+2.,"the rush advances but cannot pass through a solid wall")
+	m.data.total_time=row.rush_at+2.61
+	a.move("alley_figure",visitor,row,.016)
+	check(row.phase=="pursuit" and not a.locked(m.data,7) and row.until>m.data.total_time,"a blocked rush releases controls before its first windup")
+	check(m.data.dialogue_log.back().actor==7 and a.escape_witness(s)==7,"the operator gets the chase line and the eventual escape receipt, not the first peer")
+	check(not a.guard("D2-04","escape",{}).is_empty(),"a released camera is not a safe return")
+	a.effect("D2-04","escape",{"id":7})
+	check(row.phase=="left" and s.switched_by==7 and not s.has("switch_owner"),"a finished chase retains the correct seat, not a reconnect credential")
+
+	# Reuse of an old seat during the rush cannot make the newcomer speak.
+	a.initialize("D2-04"); a.effect("D2-04","light",{"id":7})
+	row=f.world.actors.alley_figure
+	row.phase="rush"; row.rush_at=m.data.total_time
+	var lines=m.data.dialogue_log.size()
+	m.connected_members[7]="newcomer"
+	a.move("alley_figure",visitor,row,.016)
+	check(row.phase=="pursuit" and row.target==0 and m.data.dialogue_log.size()==lines,"missing operator releases immediately without borrowing a replacement's voice")
+	check(a.escape_witness(f.world.alley)==1,"the nearest survivor can still finish an unclaimed team escape")
+	var old=f.world.alley
+	old.erase("switch_owner"); old.switched_by=7
+	row.phase="rush"; row.target=7
+	visitor.position=p.position+Vector3.FORWARD*1.8
+	check(a.locked(m.data,7),"old unbound reveals retain their original target")
+	a.move("alley_figure",visitor,row,.016)
+	check(row.phase=="pursuit" and not a.locked(m.data,7),"near contact releases an unobstructed legacy rush without waiting for timeout")

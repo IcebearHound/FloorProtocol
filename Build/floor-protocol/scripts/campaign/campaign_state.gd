@@ -225,6 +225,11 @@ func public_view() -> Dictionary:
 	view.get("five_day",{}).get("world",{}).get("cargo",{}).erase("token")
 	preload("res://scripts/campaign/rain_rules.gd").project(view.get("five_day",{}).get("world",{}).get("rain",{}),connected_members)
 	view.get("five_day",{}).get("world",{}).get("lure",{}).erase("pilot_token")
+	var alley=view.get("five_day",{}).get("world",{}).get("alley",{})
+	if alley.has("switch_owner"):
+		var operator=connected_members.find_key(alley.switch_owner)
+		alley.switched_by=int(operator) if operator!=null else 0
+		alley.erase("switch_owner")
 	var drill=view.get("five_day",{}).get("world",{}).get("preparation",{})
 	drill.erase("siren_pilot"); drill.erase("fetch_pilot")
 	for hunt in view.get("five_day",{}).get("world",{}).get("door_hunts",{}).values():

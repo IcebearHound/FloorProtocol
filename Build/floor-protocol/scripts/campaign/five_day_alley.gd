@@ -191,12 +191,16 @@ func effect(event: String,task: String,who: Dictionary):
 		"cover": s.step=3
 		"light":
 			s.step=4; s.light_at=float(c.model.data.total_time); s["switched_by"]=int(who.id)
+			var owner=c.model.connected_members.get(int(who.id),"")
+			if not owner.is_empty(): s["switch_owner"]=owner
 			w.spawn_actor("alley_figure",1,START,"wall"); f.world.actors.alley_figure.yaw=-PI/2; f.world.actors.alley_figure.target=int(who.id); f.world.actors.alley_figure["exit_corner_passed"]=false
 		"wedge":
 			s.closing=true; s["pulled_at"]=float(c.model.data.total_time)
 			s["pulled_by"]=int(who.id)
 		"escape":
 			s.escaped=true
+			s["switched_by"]=operator_id(s)
+			s.erase("switch_owner")
 			var row=f.world.actors.alley_figure
 			row.phase="left"; row.moving=false
 			footprints.clear(); tracked=0
@@ -232,13 +236,20 @@ func in_gate_sweep(body,gate: Vector3,closed: float=0.) -> bool:
 	var nearest=axis*clampf(local.dot(axis),0.,3.35)
 	return nearest.distance_squared_to(local)<.52*.52
 
+# A reconnected operator can have a different seat. A replacement in the
+# old seat must not inherit the forced camera or the runner's spoken line.
+func operator_id(s: Dictionary,fallback: int=0) -> int:
+	if not s.has("switch_owner"): return int(s.get("switched_by",fallback))
+	var peer=c.model.connected_members.find_key(s.switch_owner)
+	return int(peer) if peer!=null else 0
+
 # The breaker operator is held from the switch throw, including the brief
 # darkness. Remote teammates elsewhere never have their view taken over.
 func locked(view: Dictionary,id: int) -> bool:
 	var f=view.get("five_day",{})
 	if f.get("event","")!="D2-04" or f.get("failed",false): return false
 	var row=f.world.get("actors",{}).get("alley_figure",{})
-	return row.get("phase","") in ["wall","turn","rush"] and int(row.target)==id
+	return id>0 and row.get("phase","") in ["wall","turn","rush"] and operator_id(f.world.get("alley",{}),int(row.get("target",0)))==id
 
 func face_runner(p,delta: float):
 	var s=c.public.five_day.world.alley
@@ -316,8 +327,21 @@ func tick(delta: float):
 		row.erase("tell"); row.moving=false; row.phase="pounding"
 		s["pound_at"]=now
 	if now-float(s.pound_at)<VANISH: return
-	var id=c.game.players.keys()[0]
+	var id=escape_witness(s)
 	w.finish_task("D2-04","escape",{"id":int(id),"online":c.game.players.keys(),"station":"home_door","token":c.member_tokens.get(id,""),"all_here":true})
+
+func escape_witness(s: Dictionary) -> int:
+	var id=operator_id(s)
+	if c.game.players.has(id): return id
+	# This is still a team escape if the operator left. The survivor by
+	# the door hears the last blow; no one impersonates the missing caller.
+	var closest=INF
+	for peer in c.game.players:
+		var gap=c.game.players[peer].global_position.distance_squared_to(c.targets.home_door.global_position)
+		if gap<closest:
+			closest=gap
+			id=int(peer)
+	return id
 
 func owns_actor(key: String) -> bool: return key=="alley_figure"
 
@@ -408,6 +432,7 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 	body.moving=false
 	if s.escaped or state.phase=="leaving": # Retire the walk-back in older saves.
 		state.phase="left"; body.velocity=Vector3.ZERO; return
+	if state.phase in ["wall","turn","rush"]: state.target=operator_id(s,int(state.get("target",0)))
 	if state.phase=="wall":
 		if not body.is_on_floor(): body.move_direct(body.global_position,delta)
 		if elapsed>=2.4:
