@@ -1,4 +1,5 @@
 extends SceneTree
+const Spoken=preload("res://scripts/dialogue/qwen_voice.gd")
 const Bank=preload("res://scripts/campaign/neighborhood_bank.gd")
 const Cash=Bank.Cash
 const Market=Bank.Market
@@ -68,8 +69,21 @@ func mutual_aid():
 		var job=State.Jobs.JOBS[key]
 		var before=d.funds
 		var count=d.supplies.get(job.item,0)
-		State.Jobs.visit(model,key)
+		var offer=State.Jobs.visit(model,key)
+		expect(Spoken.spoken_text(offer)==job.brief and "合计 ¥%d"%job.reward in offer,"neighbour keeps the recorded offer and subsidy: "+key)
+		var first=State.Jobs.label(d,key)
+		if key=="feeding":
+			for i in 2:
+				d.neighbor_jobs[key].completed=[i]
+				expect(("清水" if i==0 else "犬粮") in State.Jobs.label(d,key),"only the empty bowl remains")
+		if key=="laundry":
+			d.neighbor_jobs[key].completed=[0,1]
+			d.neighbor_jobs[key].ready_at=d.total_time+1
+			expect("1 秒" in State.Jobs.label(d,key),"wash countdown")
+			d.neighbor_jobs[key].ready_at=d.total_time
+			expect("取回" in State.Jobs.label(d,key),"wash ready")
 		d.neighbor_jobs[key].completed=range(job.steps)
+		expect(first!=State.Jobs.label(d,key) and State.Jobs.NOTES[key][0] in State.Jobs.label(d,key),"named handoff: "+key)
 		State.Jobs.visit(model,key)
 		State.Jobs.visit(model,key)
 		expect(job.reward>=60 and d.funds==before+job.reward and d.supplies[job.item]==count+1,"one neighbour payout: "+key)
@@ -77,8 +91,18 @@ func mutual_aid():
 		var job=State.Civic.JOBS[key]
 		var before=d.funds
 		var count=d.supplies.get(job.item,0)
-		State.Civic.act(model,"civic_visit",key,{})
-		d.civic_jobs[key].step=2
+		var actor={"id":1,"job_room_valid":true}
+		var offer=State.Civic.act(model,"civic_visit",key,actor)
+		expect(Spoken.spoken_text(offer)==Spoken.spoken_text(job.brief) and "合计 ¥%d"%job.reward in offer,"community voice and reward: "+key)
+		var first=State.Civic.label(d,key)
+		var next=State.Civic.act(model,"civic_work",State.Civic.target(key,0),actor)
+		expect(first!=State.Civic.label(d,key) and State.Civic.label(d,key) in next and "完成" not in next,"first stop points to the actual second action: "+key)
+		if job.mode=="carry":
+			State.Household.act(model,"home_drop","",actor)
+			expect(State.Civic.destination(d,key)=="errand_cargo" and "按 E 接手" in State.Civic.label(d,key),"grounded cargo takes priority: "+key)
+			State.Household.act(model,"home_pickup","",actor)
+		var finish=State.Civic.act(model,"civic_work",State.Civic.target(key,1),actor)
+		expect(job.speaker in finish and State.Civic.destination(d,key)==job.giver,"name the giver after both stops: "+key)
 		State.Civic.act(model,"civic_visit",key,{})
 		State.Civic.act(model,"civic_visit",key,{})
 		expect(job.reward>=60 and d.funds==before+job.reward and d.supplies[job.item]==count+1,"one community payout: "+key)

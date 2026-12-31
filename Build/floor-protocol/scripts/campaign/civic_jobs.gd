@@ -13,6 +13,18 @@ const JOBS={
 	"park":{"title":"公园清理落叶袋","giver":"civic_park","speaker":"园艺管理员","mode":"clean","tip":5,"reward":60,"item":"food","parcel":"落叶袋","brief":"叶子装好了，长椅边上两袋，帮我拎进维护箱就成。从步道走，别踩花。回来拿五块钱和一份吃的。"},
 	"gas":{"title":"加油站备件入库","giver":"gas_service","speaker":"加油站值班员","mode":"carry","tip":7,"reward":100,"item":"parts","parcel":"泵机滤芯箱","brief":"值班台这箱是泵机滤芯，封好的。替我搬到仓储点，送到了回来领七块钱，再给你份维修材料。"}
 }
+# A one-line invitation before acceptance, then the two actual stops.
+# Only acceptance plays the recorded offer and shows the subsidy.
+const STOPS={
+	"hospital":["担架得从这儿过，能帮我挪走那箱补给吗？","提起接诊台旁的急救物资箱","把箱子搬到大厅右边的收货处，认准棕色牌子"],
+	"diner":["后厨正端热锅出来，能把餐盒搬上交接架吗？","提起取餐桌上的封装餐盒","把餐盒送上交接架"],
+	"laundry":["门口那两袋包装又绊着人了。搭把手？","把门口的回收袋收进筐","门口还剩一袋，也收进筐"],
+	"security":["一边的灯亮了，另一边呢？能替我看看吗？","检查大门旁的门禁接点","再查大门另一边的接点"],
+	"water":["水泵那两盏灯，得亲眼看着它们都变绿。","检查水泵旁的控制开关","再查另一个开关，看灯亮没亮"],
+	"abandoned":["门里那箱档案要交出去。能搬吗？封条不能拆。","提起门里的封存档案箱","把档案箱放到门外的交接桌上"],
+	"park":["叶子装好两袋了。能帮我收走吗？别踩着花。","把长椅旁的落叶袋收进维护箱","长椅旁还剩一袋，也收进维护箱"],
+	"gas":["滤芯到了，我走不开。能帮我送进库吗？","提起值班台的泵机滤芯箱","把滤芯箱送到仓储点"]
+}
 const SALES={"hospital_pharmacy":["medicine","bandage","aid","defibrillator"],"diner_service":preload("res://scripts/campaign/food_catalog.gd").ITEMS,"gas_service":["parts","battery","powerbank","aid"]}
 static func state(v: Dictionary,key: String) -> Dictionary: return v.get("civic_jobs",{}).get(key,{})
 static func open(v: Dictionary) -> bool: return v.get("stage","")=="home" and int(v.get("day",8))<=5
@@ -41,9 +53,12 @@ static func label(v: Dictionary,key: String) -> String:
 	var job=state(v,key)
 	if job.get("paid",false): return "已领取奖励"
 	if not open(v): return "服务已暂停"
-	if job.is_empty(): return "到建筑内找委托人接取"
-	return "返回委托人交接" if job.step==2 else "现场进度 %s / 2"%job.step
+	if job.is_empty(): return "去找"+JOBS[key].speaker
+	if job.step==2: return "找%s领报酬"%JOBS[key].speaker
+	if destination(v,key)=="errand_cargo": return "对准地上的%s，按 E 接手"%JOBS[key].parcel
+	return STOPS[key][int(job.step)+1]
 static func verb(key: String,step: int) -> String:
+	if key=="park": return "把落叶袋收进维护箱"
 	if key=="hospital" and step==1: return "把急救物资箱交到收货处"
 	return ("提起" if step==0 else "放入交接处 · ")+JOBS[key].parcel if JOBS[key].mode=="carry" else "收进回收筐" if JOBS[key].mode=="clean" else "检查控制开关" if key=="water" else "检修门禁接点"
 static func act(s,action: String,value: String,who: Dictionary) -> String:
@@ -70,7 +85,7 @@ static func act(s,action: String,value: String,who: Dictionary) -> String:
 		if job.is_empty():
 			s.data.civic_jobs[value]={"step":0,"paid":false,"accepted_day":s.data.day}; return Voice.offer(j)
 		if job.paid: return Voice.CIVIC[value].repeat
-		if job.step<2: return Voice.CIVIC[value].pending+"\n[任务位置已标记在手机地图]"
+		if job.step<2: return Voice.CIVIC[value].pending+"\n[下一步] "+label(s.data,value)
 		job.paid=true; s.data.funds+=j.reward; s.data.supplies[j.item]=int(s.data.supplies.get(j.item,0))+1
 		s.fact("civic_"+value,j.speaker+" / "+j.title,"已交接，支付 ¥%s 和%s ×1。"%[j.reward,preload("res://scripts/campaign/item_catalog.gd").title(j.item)])
 		return Voice.receipt(Voice.CIVIC[value].done,j,preload("res://scripts/campaign/item_catalog.gd").title(j.item))
@@ -88,8 +103,7 @@ static func act(s,action: String,value: String,who: Dictionary) -> String:
 			s.data.cargo={}
 	job.step+=1
 	job.actor=int(who.get("id",1))
-	if key=="hospital" and step==0: return "把箱子搬到大厅右边的收货处。"
-	return "作业完成。"+("请回到工作人员处领取奖励。" if job.step==2 else "下一处已标记到手机地图。")
+	return ("办好了，" if job.step==2 else "")+label(s.data,key)+"。"
 static func valid(value: Variant) -> bool:
 	if not value is Dictionary: return false
 	for key in value:

@@ -9,7 +9,7 @@ func run():
 	box.position=Vector2(200,575); box.size=Vector2(1040,0); box.bottom_limit=865
 	screen.add_child(box); box.silent=true; box.enable_choices()
 	var jobs=load("res://scripts/campaign/neighborhood_jobs.gd")
-	box.present("小陈 · 202",jobs.JOBS.laundry.brief+"\n[委托] 限前两天办理，所需用品由委托人提供。","layout",false)
+	box.present("小陈 · 202",jobs.offer("laundry"),"layout",false)
 	box.details("","↑ / ↓ 选择 · Enter 确认 · 鼠标点击确认 · 空格 显示全文 · Esc 返回")
 	box.choices.set_options([
 		{"id":"talk","text":"聊聊近况"},

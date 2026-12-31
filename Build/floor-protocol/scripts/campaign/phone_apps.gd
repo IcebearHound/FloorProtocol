@@ -186,7 +186,7 @@ func tasks():
 	if layout.get_child_count()==0: text(c.panel_body,"暂无此类任务。",18,MUTED)
 
 func task_card(key: String,title: String,hint: String,icon: String,done: bool,unavailable: bool):
-	if task_filter=="进行中" and done or task_filter=="已完成" and not done: return
+	if task_filter=="进行中" and (done or unavailable) or task_filter=="已完成" and not done: return
 	var body=card(task_parent if is_instance_valid(task_parent) else c.panel_body)
 	var top=row(body); UI.image(top,icon,34); text(top,title,21)
 	text(body,"已完成" if done else "正在追踪" if c.handbook.tracked_job==key else "等待条件" if unavailable else "进行中",14,ACCENT if done else MUTED)

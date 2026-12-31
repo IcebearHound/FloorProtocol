@@ -53,16 +53,16 @@ func panel(c,key: String) -> bool:
 		var spec=Rules.JOBS[job]
 		c.heading(spec.speaker)
 		if assignment.is_empty():
-			c.paragraph(Rules.Voice.offer(spec))
-			c.option("我来帮忙  ·  ¥%d"%spec.reward,"civic_visit",job,key)
+			c.paragraph(Rules.STOPS[job][0])
+			c.option("我来帮忙  ·  ¥%d 和%s"%[spec.reward,c.campaign_inventory.Catalog.title(spec.item)],"civic_visit",job,key)
 		elif assignment.paid:
 			c.paragraph(Rules.Voice.CIVIC[job].repeat)
 		elif assignment.step==2:
 			c.paragraph("辛苦了！东西和工钱都给你留好了。")
 			c.option("收下 ¥%d 和%s"%[spec.reward,c.campaign_inventory.Catalog.title(spec.item)],"civic_visit",job,key)
 		else:
-			c.paragraph(Rules.Voice.CIVIC[job].pending)
-			c.option("在地图上指给我看","civic_visit",job,key)
+			c.paragraph(Rules.label(c.public,job)+"。")
+			c.option("再说一遍，要怎么做？","civic_visit",job,key)
 		handled=true
 	var parsed=Rules.parse_target(key)
 	if not parsed.is_empty(): c.option(Rules.verb(parsed[0],parsed[1]),"civic_work",key,key); handled=true

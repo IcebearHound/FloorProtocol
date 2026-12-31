@@ -163,7 +163,7 @@ func inventory_notes(key: String) -> String:
 	if key.ends_with("_key"): return "住户交付的房门钥匙。前往对应房门使用，完成屋内委托后返回交接。"
 	var cargo=str(c.public.get("cargo",{}).get("item",""))
 	if key=="parcel" and cargo.begins_with("civic:"):
-		return c.State.Civic.Voice.offer(c.State.Civic.JOBS[cargo.trim_prefix("civic:")])+"  ·  搬运途中按 G 可放下。"
+		return c.State.Civic.label(c.public,cargo.trim_prefix("civic:"))+"。\n按 G 放下，队友按 E 接手。"
 	return load("res://scripts/campaign/item_introduction.gd").description(key,c.public)
 func item_icon(key: String) -> Texture2D:
 	var cache_key=context+":"+key

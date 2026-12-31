@@ -13,6 +13,19 @@ const JOBS={
 	"radio":{"title":"老何的收音机","giver":"neighbor_5","person":5,"door":"npc_b_301","tip":8,"reward":120,"item":"water","verb":"安装备用电池并校准频道","steps":1,"brief":"早上没听见报时，才发现收音机没声了。203 钥匙你拿着，旁边有新电池，换上再帮我调准频道。八块钱，水也带一份回去。"},
 	"laundry":{"title":"一袋换洗衣物","giver":"neighbor_4","person":4,"door":"npc_a_402","tip":10,"reward":160,"item":"aid","verb":"操作洗衣机","steps":3,"brief":"还得麻烦你一趟。洗衣袋在 202 客厅，送到槐荫里路西边的洗衣店，靠街那排有台做了标记的机器，钱我付过了。洗好取出来带回给我，十块钱和急救用品算我的谢礼。"},
 	"feeding":{"title":"小黑的晚饭","giver":"pet_keeper","person":-2,"speaker":"寄养员 · 阿岚","door":"","tip":6,"reward":80,"item":"water","verb":"补充犬粮与清水","steps":2,"brief":"小陈跟我提过你。小黑的粮和水都备好了，能帮我添进院子里两个碗吗？添完来找我，给你六块钱和水。你要愿意一直照顾它，这次办完就能免费领养。"}}
+# Address, field action, and what changed after the last interaction.
+# These notes never replace the residents' recorded lines.
+const NOTES={
+	"sorting":["驿站小方","在驿站按面单把箱子上架","三箱都上架了"],
+	"cleaning":["101 张阿姨","清走 101 客厅的杂物","客厅的路腾出来了"],
+	"repair":["103 周师傅","用屋里的工具修好 103 备用设备的接点","两台设备的接点都接牢了"],
+	"plants":["102 林护士","用备好的水浇 102 窗边的花","三盆花都浇过了"],
+	"stock":["便利店许店长","把便利店的新货理上架","两箱新货都上架了"],
+	"tidying":["202 小陈","收好 202 的杂物篮","两篮东西都归好类了"],
+	"radio":["203 老何","给 203 的收音机换电池、调准频道","收音机又响了"],
+	"laundry":["202 小陈","去 202 客厅拿洗衣袋","衣服洗好了"],
+	"feeding":["寄养员阿岚","给院子里的小黑添粮和水","小黑的两个碗都装满了"]
+}
 const LAUNDRY_WAIT=20.0
 static func verb(key: String,step: int) -> String:
 	if key=="feeding": return "添入准备好的清水" if step==1 else "分装准备好的犬粮"
@@ -58,13 +71,22 @@ static func label(v: Dictionary,key: String) -> String:
 	var s=state(v,key)
 	if done(v,key): return "已领取奖励"
 	if not open(v): return "社区入户服务已暂停"
-	if not available(v,key): return "先完成包裹交接" if key==ORDER[0] else "等待前一位居民介绍"
-	if not s.get("accepted",false): return "找委托人接取"
+	if not available(v,key): return "先送完 101 的包裹" if key==ORDER[0] else "先办完「%s」"%JOBS[ORDER[ORDER.find(key)-1]].title
+	if not s.get("accepted",false): return "去找"+NOTES[key][0]
+	var count=s.completed.size()
+	if count==JOBS[key].steps:
+		return "把洗净的衣服交还 202 小陈" if key=="laundry" else "找%s领报酬"%NOTES[key][0]
 	if key=="laundry":
-		if s.completed.size()==2: return "清洗中 · 还需 %s 秒"%ceili(maxf(0,float(s.get("ready_at",0))-float(v.get("total_time",0)))) if float(s.get("ready_at",0))>float(v.get("total_time",0)) else "洗好了 · 去洗衣机取回"
-		return ["去 202 客厅拿取待洗衣物","带衣物去洗衣店启动清洗","","把洗净衣物交还小陈并领奖"][s.completed.size()]
-	if s.get("completed",[]).size()==JOBS[key].steps: return "返回委托人领取奖励"
-	return "现场进度 %s / %s"%[s.get("completed",[]).size(),JOBS[key].steps]
+		if count==1: return "去洗衣店，找临街那排有标记的机器"
+		if count==2:
+			var left=ceili(float(s.get("ready_at",0))-float(v.get("total_time",0)))
+			return "清洗中 · 还需 %s 秒"%left if left>0 else "洗好了 · 去洗衣机取回"
+	if key=="feeding" and count==1:
+		return "给小黑添清水" if 0 in s.completed else "给小黑添犬粮"
+	if count==0: return NOTES[key][1]
+	return NOTES[key][1]+" · %s / %s"%[count,JOBS[key].steps]
+static func offer(key: String) -> String:
+	return Voice.offer(JOBS[key])+"\n[限前两天] 用品已备好"
 static func visit(s,key: String) -> String:
 	if not JOBS.has(key): return "没有这项委托。"
 	var j=JOBS[key]
@@ -76,8 +98,8 @@ static func visit(s,key: String) -> String:
 	if job.is_empty():
 		job={"accepted":true,"completed":[],"paid":false}; s.data.neighbor_jobs[key]=job
 		if not j.door.is_empty(): s.data.flags[j.door+"_invited"]=true; s.data.flags[j.door+"_key"]=true
-		return Voice.offer(j)+"\n[委托] 限前两天办理，所需用品由委托人提供。"
-	if job.completed.size()<j.steps: return Voice.JOBS[key].pending%(j.steps-job.completed.size())+"\n[任务位置已标记在手机地图]"
+		return offer(key)
+	if job.completed.size()<j.steps: return Voice.JOBS[key].pending%(j.steps-job.completed.size())+"\n[下一步] "+label(s.data,key)
 	job.paid=true; s.data.funds+=j.reward; s.data.supplies[j.item]+=1
 	var adopted=Pets.grant(s.data,"dog",s.wallet_actor) if key=="feeding" else ""
 	if j.person>=0 and j.person not in s.data.saved_neighbors: s.data.saved_neighbors.append(j.person)
@@ -109,8 +131,9 @@ static func work(s,value: String,who: Dictionary={}) -> String:
 		if step==2 and float(s.data.total_time)<float(job.get("ready_at",INF)): return "清洗尚未结束，还需 %s 秒。"%ceili(float(job.ready_at)-float(s.data.total_time))
 		if step==1: job.ready_at=float(s.data.total_time)+LAUNDRY_WAIT
 	job.completed.append(step)
-	if key=="laundry": return ["待洗衣物已放入背包。手机已标记洗衣店。","已启动预付清洗程序，20 秒后可取回。","洗净衣物已放入背包。请交还 202 小陈领取报酬。"][step]
-	return j.verb+"，已完成 %s / %s。"%[job.completed.size(),j.steps]+("请回访委托人领取奖励。" if job.completed.size()==j.steps else "")
+	if job.completed.size()==j.steps: return NOTES[key][2]+"。"+label(s.data,key)+"。"
+	if key=="laundry" and step==1: return "小陈付过钱了。%d 秒后来取衣服。"%int(LAUNDRY_WAIT)
+	return label(s.data,key)
 static func valid(value: Variant) -> bool:
 	if not value is Dictionary: return false
 	for key in value:

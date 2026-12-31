@@ -32,7 +32,7 @@ static func act(s,action: String,value: String,who: Dictionary) -> String:
 		return "货物已稳妥放在脚边；对准按 E 可接手。"
 	if action=="home_pickup":
 		if d.cargo.is_empty() or int(d.cargo.get("holder",0))!=0: return "货物已经被队友拿走。"
-		d.cargo.holder=id; d.cargo.token=who.get("token",""); return "已接手。E 放下，送达目标后入库。"
+		d.cargo.holder=id; d.cargo.token=who.get("token",""); return "接稳了。按 G 放下，队友可以接手。"
 	if action=="home_diagram":
 		t.diagram=true
 		s.fact("home_circuit","设备房 / 公共配电图","楼道照明维修隔离开关："+CIRCUITS[int(d.seed)%3]+"。步骤：隔离该回路 → 更换熔断片 → 重新合闸试灯。其他回路暂时保持原状。")

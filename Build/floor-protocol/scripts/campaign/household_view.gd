@@ -45,7 +45,7 @@ func panel(key: String):
 				c.option("转入社区储备 · 放弃自用，返还 ¥1 运费","home_donate")
 		"errand_cargo":
 			c.heading("放在地上的货物")
-			c.option("接手搬运 · E 可放下","home_pickup")
+			c.option("接手搬运 · 按 G 放下","home_pickup")
 
 func update():
 	var c=chapter
