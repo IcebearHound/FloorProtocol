@@ -4,6 +4,7 @@ const EastSignal=preload("res://scripts/campaign/east_signal.gd")
 const ExitGate=preload("res://scripts/campaign/house_exit_gate.gd")
 const SupplyGain=preload("res://scripts/campaign/supply_gain.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
+const DoorSwing=preload("res://scripts/campaign/door_swing.gd")
 const Adverts=preload("res://scripts/campaign/advert_gaze.gd")
 const Focus=preload("res://scripts/interaction_focus.gd")
 const Walk=preload("res://scripts/remote_walk.gd")
@@ -2620,7 +2621,7 @@ func door_action(id: int,key: String,push: bool=false,source: String="",by_robot
 		send_message(id,"机器狗正在通过窗户，请稍候。"); return
 	var to_angle=0.0
 	if not model.flag(key+"_open") and pivot:
-		to_angle=float(pivot.get_meta("open_angle")) if pivot.get_meta("door_motion","") in ["overhead","shutter","sliding","bath_window"] else load("res://scripts/campaign/door_swing.gd").opening_angle(pivot,targets[key],operator_position)
+		to_angle=float(pivot.get_meta("open_angle")) if pivot.get_meta("door_motion","") in ["overhead","shutter","sliding","bath_window"] else DoorSwing.opening_angle(pivot,targets[key],operator_position)
 	model.data.flags[key+"_angle"]=to_angle
 	model.data.flags[key+"_open"]=not model.flag(key+"_open")
 	if by_robot: spiderbot.mark_action(id,"开门" if model.flag(key+"_open") else "关门")
@@ -2660,8 +2661,13 @@ func _door_cue(key: String,epoch: int,operator: int=0,cabinet: bool=false,quiet:
 	var pivot=door_pivot(key)
 	if not is_instance_valid(target) or not target.is_inside_tree() or not is_instance_valid(pivot) or not pivot.is_inside_tree(): return
 	if not is_instance_valid(map) or not map.is_ancestor_of(target) or not map.is_ancestor_of(pivot): return
+	# The reliable committed snapshot precedes this cue. Even a distant
+	# observer runs the same hinge; only the operator draws a hand.
+	var swing=null
+	if operator>0 and not quiet and map_kind=="home":
+		swing=DoorSwing.engage(pivot,bool(public.flags.get(key+"_open",false)),epoch)
 	if listener.global_position.distance_squared_to(target.global_position)>22.0*22.0: return
-	if operator>0 and listener.peer_id==operator: listener.arm_motion.contact.door(listener,pivot)
+	if operator>0 and listener.peer_id==operator: listener.arm_motion.contact.door(listener,pivot,swing)
 	if quiet or not is_instance_valid(game.sound): return
 	if public.get("five_day",{}).get("event","")=="D3-06":
 		if key=="garage_front": game.sound.spatial("slat_unroll",target.global_position,-17); return
@@ -3547,7 +3553,7 @@ func update_doors(delta: float):
 			Doors.advance_overhead(pivot,angle,delta)
 			Doors.update_navigation(pivot,open)
 			continue
-		Separation.advance(self,pivot,angle,delta)
+		DoorSwing.advance(self,pivot,angle,delta)
 		Doors.update_navigation(pivot,open)
 		if kind=="home_door":
 			for i in range(3):

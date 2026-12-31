@@ -123,6 +123,12 @@ var posed=false
 var extended
 var dressed
 var release_at=.203
+const RETURN=.25
+var unloading=false
+var start_aim=Transform3D.IDENTITY
+var start_curl=-1.
+var last_aim=Transform3D.IDENTITY
+var last_curl=0.
 
 # Run after the leaf and return spring, in the *same* process-group queue
 # as Skeleton3D. A regular call_deferred runs after that queue has drained:
@@ -170,6 +176,7 @@ func reset():
 	if extended!=null and is_instance_valid(extended.rig):
 		extended.rig.set_bone_pose_scale(extended.sleeve,Vector3.ONE)
 	extended=null; clip=""; posed=false; release_at=.203
+	unloading=false; start_curl=-1.
 
 func draw(view,reach):
 	view.fit_hand(view.player.equipment)
@@ -192,6 +199,9 @@ func fit(view,reach,palm,part,age: float):
 	var focal=cam.get_camera_projection().y.y
 	var plane=Vector3(0,1,-1./focal).normalized()
 	var pose=POSES[clip]
+	if reach.swing!=null:
+		fit_lever(view,reach,palm,part,age,plane,pose)
+		return
 	if age<=release_at+.093 or not posed:
 		var hardware=Transform3D(part.global_basis.orthonormalized()*face,part.to_global(reach.center))
 		var next=MIRROR*cam.get_camera_transform().affine_inverse()*hardware*MIRROR
@@ -230,12 +240,114 @@ func fit(view,reach,palm,part,age: float):
 	palm.pose_grip(aim,clip,curl)
 	if not sleeve(palm,plane):
 		reach.finish(); return
+	present(view,reach,palm,aim,wrist)
+
+func present(view,reach,palm,aim: Transform3D,wrist: Vector3):
 	view.driver_error=palm.bone_pose(palm.wrist).origin.distance_to(wrist)
 	if reach.stroke: view.grip_error=view.driver_error
+	var focal=view.player.camera.get_camera_projection().y.y
 	var ratio=focal/view.view_camera.get_camera_projection().y.y
 	var project=Transform3D(Basis.from_scale(Vector3(ratio,ratio,1.)),Vector3.ZERO)
+	# Only very distant jamb interactions exceed the equipment far plane.
+	# A uniform eye-space rescale preserves every projected contact pixel.
+	if -aim.origin.z>2.6: project.basis=project.basis.scaled(Vector3.ONE*(2.6/-aim.origin.z))
 	palm.model.global_transform=view.view_camera.get_camera_transform()*project*MIRROR*aim
 	palm.model.show()
+
+# A committed swing has a distinct reach, loaded arc and follow-through.
+# Solve in the spring frame, after both the leaf and the lever have moved.
+# In particular an incoming handle is farthest and most oblique on frame 1.
+func fit_lever(view,reach,palm,part: Node3D,age: float,plane: Vector3,pose: Array):
+	var eye=view.player.camera.get_camera_transform().affine_inverse()
+	if age<release_at+.078 or not posed:
+		var metal=Transform3D(part.global_basis.orthonormalized()*face,part.to_global(reach.center))
+		var next=MIRROR*eye*metal*MIRROR
+		if -next.origin.z<.14:
+			reach.finish(); return
+		var incidence=next.basis.z.dot(-next.origin.normalized())
+		if age>reach.swing.TAKE_UP and age<release_at and incidence<.035:
+			# Release a departing face before the wrist wraps through the
+			# slab. Never reject an approaching face for being edge-on.
+			if reach.swing.opening or (incidence<-.04 and incidence<seat.basis.z.dot(-seat.origin.normalized())):
+				unloading=true
+				release_at=age
+		seat=next
+		posed=true
+	var returning=age>release_at
+	var lift=smoothstep(0.,.168,age)
+	var lower=smoothstep(release_at+.052,release_at+RETURN,age)
+	var travel=lift*(1.-lower)
+	var load_grip=smoothstep(.102,.194,age)
+	if start_curl>=0.: load_grip=lerpf(start_curl,1.,load_grip)
+	var pressure=load_grip*(1.-smoothstep(release_at,release_at+.082,age))
+	var curl=pressure+.24*smoothstep(.34,1.,lower)
+	if start_curl<0.: curl+=.24*(1.-smoothstep(0.,.087,age))
+	var loose=1.-pressure
+	var aim=seat.translated_local(Vector3(0,.031,.061)*loose*loose)
+	var neutral=Basis.from_euler(Vector3(-.57,.21,.34))*Basis(turn(pose[1])).inverse()
+	var wrist=aim*pose[0]
+	if start_curl>=0. and age<.194:
+		# A reversal while loaded keeps the same grasp; a reversal halfway
+		# through withdrawal turns the wrist around from that exact pose.
+		wrist=(start_aim*pose[0]).lerp(wrist,lift)
+		aim.basis=start_aim.basis.slerp(seat.basis,lift)
+		travel=lerpf(start_curl,1.,lift)
+	else:
+		var rest=Vector3(.277,-.465,-.345)
+		# Ease the projected path too. Linear eye-space motion would put
+		# a distant wrist on the handle in the first few pixels of travel.
+		var weight=travel*rest.z/lerpf(minf(-.04,wrist.z),rest.z,travel)
+		var arc=sin(PI*travel)
+		wrist=rest.lerp(wrist,lerpf(travel,weight,.69))
+		wrist+=arc*(Vector3(.064,-.018,.105) if returning else Vector3(.073,.061,.037))
+		aim.basis=neutral.slerp(aim.basis,travel)
+	aim.origin=wrist-aim.basis*pose[0]
+	last_aim=aim; last_curl=curl
+	palm.pose_grip(aim,clip,curl)
+	coat(palm,plane,travel)
+	present(view,reach,palm,aim,wrist)
+
+# Counter the forearm at Wrist so fitting the elbow never offsets the pads.
+func fold_arm(palm,anchor: Transform3D,direction: Vector3,scale: float) -> Transform3D:
+	var fold=Quaternion(Vector3.DOWN,anchor.basis.inverse()*direction)
+	var rig=palm.rig
+	dressed=palm
+	palm.tailored=true
+	rig.set_bone_pose_position(palm.forearm,(fold*rig.get_bone_rest(palm.forearm).origin)*scale)
+	rig.set_bone_pose_rotation(palm.forearm,fold)
+	rig.set_bone_pose_scale(palm.forearm,Vector3.ONE*scale)
+	rig.set_bone_pose_rotation(palm.wrist,fold.inverse())
+	rig.set_bone_pose_scale(palm.wrist,Vector3.ONE/scale)
+	return palm.bone_pose(palm.forearm)
+
+# In the reflected working frame +X is the player's left. Lead the elbow
+# out and down, then bring it in as the wrist reaches the lever. The hand
+# and forearm retain their lengths even when the door is at full travel.
+func coat(palm,plane: Vector3,travel: float):
+	palm.fit_coat()
+	var anchor=palm.bone_pose(palm.socket)
+	var shoulder=Vector3(.32,-.48,-.11)
+	var line=(shoulder-anchor.origin).normalized()
+	var outside=Vector3(.87,-.83,0.).slide(line).normalized()
+	var lead=(line+outside*lerpf(1.08,.72,travel)).normalized()
+	var back=-anchor.basis.y
+	var direction=back.slerp(lead,minf(1.,.86/maxf(.001,back.angle_to(lead))))
+	const LENGTH=1.24
+	var elbow=fold_arm(palm,anchor,direction,LENGTH)
+	var upper=(shoulder-elbow.origin).normalized()
+	var bend=direction.angle_to(upper)
+	if bend>1.05: upper=direction.slerp(upper,1.05/bend)
+	# Keep the upper hem below the lower frustum edge, with room for
+	# the *whole* cross section. Never drop the pose to hide a shortfall.
+	var height=maxf(0.,plane.dot(elbow.origin)+.113)
+	var drop=clampf(height/.49,0.,.82)
+	if -upper.dot(plane)<drop:
+		upper=upper.slide(plane).normalized()*sqrt(1.-drop*drop)-plane*drop
+	var width=1.58+.23*smoothstep(.29,.84,height)
+	var length=maxf(.49,height/maxf(.01,-upper.dot(plane)))
+	var local=elbow.basis.orthonormalized().inverse()*upper
+	palm.rig.set_bone_pose_rotation(palm.sleeve,Quaternion(Vector3.DOWN,local))
+	palm.rig.set_bone_pose_scale(palm.sleeve,Vector3(width,length/.322,width)/LENGTH)
 
 # The cuff, the folds below it and the back of the elbow all keep their
 # cross section. Scale uniformly, counter it at Wrist, and solve the bend
@@ -249,16 +361,8 @@ func sleeve(palm,plane: Vector3) -> bool:
 	var back=-anchor.basis.y
 	var rest=Vector3(.39,-.69,.61).normalized().slerp(-plane,.78*effort)
 	var direction=back.slerp(rest,minf(.94,.87/maxf(.001,back.angle_to(rest))))
-	var fold=Quaternion(Vector3.DOWN,anchor.basis.inverse()*direction)
 	var rig=palm.rig
-	dressed=palm
-	palm.tailored=true
-	rig.set_bone_pose_position(palm.forearm,(fold*rig.get_bone_rest(palm.forearm).origin)*girth)
-	rig.set_bone_pose_rotation(palm.forearm,fold)
-	rig.set_bone_pose_scale(palm.forearm,Vector3.ONE*girth)
-	rig.set_bone_pose_rotation(palm.wrist,fold.inverse())
-	rig.set_bone_pose_scale(palm.wrist,Vector3.ONE/girth)
-	var elbow=palm.bone_pose(palm.forearm)
+	var elbow=fold_arm(palm,anchor,direction,girth)
 	var drop=(plane.dot(elbow.origin)+.069)/(.328*upper)
 	if drop>=1.: return false
 	var shoulder=(Vector3(.28,-.47,.05)-elbow.origin).normalized()

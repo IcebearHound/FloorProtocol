@@ -9,6 +9,10 @@ var cabinet_only="--cabinet-only" in OS.get_cmdline_user_args()
 func drill():
 	if c.panel.visible: c.close_panel()
 	c.actions.finish()
+	if "--bath-only" in OS.get_cmdline_user_args():
+		await bath_cycle()
+		for take in takes: verify(take)
+		return
 	var rig=c.wardrobe.cabinets.rig("cabinet_housea_side")
 	var arm=p.arm_motion
 	if not cabinet_only: await try_lock(arm)
@@ -17,6 +21,39 @@ func drill():
 	takes.clear()
 	await opposite_faces(rig,arm)
 	for take in takes: verify(take)
+	if not cabinet_only:
+		takes.clear()
+		await bath_cycle()
+		for take in takes: verify(take)
+
+# Same inside view for E in both directions. The hinge is on the right;
+# after opening, the ray still hits the jamb, not the distant lever.
+func bath_cycle():
+	var key="bath_door"
+	var pivot=c.door_pivot(key)
+	if not check(is_instance_valid(pivot) and pivot.has_node("ReturnSpring") and not c.model.flag(key+"_open"),"bathroom starts shut"): return
+	var spindle=pivot.get_node("ReturnSpring")
+	var arm=p.arm_motion
+	c.equip_owned_item(p.peer_id,"none")
+	await aim_at(spindle.to_global(Vector3(-.37,-1.006,-.91)),key)
+	for opening in [true,false]:
+		var label="room-bath-open" if opening else "room-bath-close"
+		if not check(c.aim()==key and c.model.flag(key+"_open")!=opening,"same ray ready: "+label): return
+		await inspect(spindle,label)
+		await create_timer(.45).timeout
+		check(c.model.flag(key+"_open")==opening and (absf(pivot.rotation.y)>1.45 if opening else absf(pivot.rotation.y)<.002),"leaf reaches its physical stop: "+label)
+		check(arm.contact.age<0. and not arm.driver_hand.visible() and not arm.driver_hand.tailored and is_instance_valid(arm.driver_hand.mesh) and arm.driver_hand.mesh.skin==arm.driver_hand.regular_skin,"working hand released and regular sleeve restored: "+label)
+	# Reverse during the loaded push without waiting for either end stop.
+	await tap(KEY_E)
+	for i in 180:
+		if absf(pivot.rotation.y)>.08: break
+		await process_frame
+	if not check(c.aim()==key and arm.driver_hand.visible() and arm.driver_hand.curl>.94,"same handle still loaded at reversal"): return
+	var before=arm.driver_hand.model.global_position
+	await tap(KEY_E)
+	check(not c.model.flag(key+"_open") and arm.driver_hand.visible() and arm.driver_hand.curl>.94 and arm.driver_hand.model.global_position.distance_to(before)<.16,"turn the loaded hand around without restarting from below the lens")
+	await create_timer(.92).timeout
+	check(absf(pivot.rotation.y)<.002 and arm.contact.age<0. and not arm.driver_hand.visible(),"reverse swing settles with no stale reach")
 
 func try_lock(arm):
 	var inside=c.Layout.home_point(c,"EntryInside","HouseA")
@@ -98,12 +135,17 @@ func latch_keys_visible() -> bool:
 func inspect(expected: Node3D,label: String):
 	var take={"label":label,"part":expected,"frames":{},"base":expected.global_basis,
 		"ages":[],"worst":0.,"late":"","binds":[],"names":[]}
+	if label.begins_with("room-"):
+		take["hinge"]=expected.get_parent().rotation.y
+		take["closing"]=label=="room-bath-close"
+		take["continuous"]=true
 	takes.append(take)
 	var record=observe.bind(take)
 	RenderingServer.frame_post_draw.connect(record)
 	await tap(KEY_E)
 	var last="withdraw" if label=="landline" or (cabinet_only and label=="cabinet") else "release"
-	for i in 90:
+	if take.has("hinge"): last="withdraw"
+	for i in 300:
 		if p.arm_motion.contact.age<0. or take.frames.has(last): break
 		await process_frame
 	RenderingServer.frame_post_draw.disconnect(record)
@@ -148,7 +190,18 @@ func observe(take: Dictionary):
 	if action.part!=take.part or t<=0.: return
 	take.ages.append(t)
 	var phase=""
-	if t>=.042 and t<.084: phase="reach"
+	if take.has("hinge"):
+		var moved=absf(take.part.get_parent().rotation.y-take.hinge)
+		var released=t-action.fitting.release_at
+		if t>=.065 and t<.14: phase="reach"
+		elif t>=.194 and moved<.048: phase="grip"
+		elif moved>.13 and released<0.:
+			phase="through" if take.closing and moved>.84 else "drive"
+		elif released>=.085 and released<.16: phase="release"
+		elif released>=.18: phase="withdraw"
+		if t>=.194 and released<0.:
+			take.continuous=take.continuous and arm.driver_hand.visible() and arm.driver_hand.curl>.94 and arm.driver_error<.003
+	elif t>=.042 and t<.084: phase="reach"
 	elif t>=.105 and t<.15: phase="grip"
 	elif t>=.15 and t<.194: phase="drive"
 	elif t>=.26 and t<.34: phase="release"
@@ -157,11 +210,12 @@ func observe(take: Dictionary):
 		elif t>=.37: phase="withdraw"
 	elif cabinet_only and take.label=="cabinet" and t>=.37: phase="withdraw"
 	var palm=arm.driver_hand if action.left else arm.hand
-	var loaded=phase in ["grip","drive"] and not take.frames.has(phase)
+	var loaded=phase in ["grip","drive","through"] and not take.frames.has(phase)
 	var palette=submitted(take,palm,t,loaded)
 	if phase.is_empty() or take.frames.has(phase) or (loaded and palette.is_empty()): return
 	var label=take.label
 	var frame={"age":t,"curl":palm.curl,"pose":take.part.global_transform}
+	if take.has("hinge"): frame["yaw"]=take.part.get_parent().rotation.y
 	if label=="cabinet":
 		frame["phone"]=arm.hand.visible() and arm.item_models.phone.visible
 		if not cabinet_only:
@@ -289,11 +343,12 @@ func verify(take: Dictionary):
 		var hardware=geometry(take)
 		if not hardware.is_empty():
 			var data=take.mesh.surface_get_arrays(0)
-			for phase in ["grip","drive"]:
+			for phase in ["grip","drive","through"]:
 				if not frames.has(phase): continue
 				check_sleeve(data,frames[phase],label+" "+phase)
 				verify_skin(data,frames[phase],hardware,label+" "+phase)
 	var count=6 if label=="landline" else (5 if cabinet_only and label=="cabinet" else 4)
+	if take.has("hinge"): count=6 if take.closing else 5
 	if not check(frames.size()==count and frames.has_all(["reach","grip","drive","release"]),"reach, grip, drive and open before retreat: "+label): return
 	if label=="cabinet":
 		if cabinet_only:
@@ -312,7 +367,15 @@ func verify(take: Dictionary):
 		check(frames.values().all(func(f): return f.matches),"the left sleeve uses the player's current jacket throughout")
 		check(middle.opening>=.42 and middle.opening<.68 and middle.curl<.24 and middle.back>0. and last.back>0.,"release the visible rim without flipping at half travel")
 		check(middle.cap_eye.x>loaded.cap_eye.x and last_eye.y<middle_eye.y-.095 and last_eye.z>middle_eye.z+.14,"right-moving knob, then the left wrist drops and comes home")
-	var motion=take.base.get_rotation_quaternion().angle_to(frames.grip.pose.basis.get_rotation_quaternion())
+	var moved=frames.grip
+	if take.has("hinge"):
+		moved=frames.drive
+		check(take.continuous and frames.has("withdraw") and absf(frames.grip.yaw-take.hinge)<.048,"close on the spindle before the swing and keep contact through the arc: "+label)
+		if take.closing:
+			check(frames.has("through") and absf(frames.through.yaw)<absf(frames.drive.yaw) and frames.through.curl>.94,"pull the same lever through the middle of the closing arc")
+		else:
+			check(absf(frames.drive.yaw)>absf(frames.grip.yaw)+.07,"push the lever away: "+label)
+	var motion=take.base.get_rotation_quaternion().angle_to(moved.pose.basis.get_rotation_quaternion())
 	print("WALK_PHASE ",label," times=",frames.values().map(func(f): return f.age)," curl=",frames.values().map(func(f): return f.curl)," rotation=",motion)
 	check(frames.reach.curl<.8 and frames.drive.curl>.94 and frames.release.curl<.24 and motion>.03,"pre-open, load the moving part, then release: "+label)
 
@@ -354,6 +417,8 @@ func check_sleeve(data: Array,frame: Dictionary,label: String):
 	var fold=axis.y.angle_to(frame.upper.basis.y)
 	print("WALK_SLEEVE ",label," wrist_cuff_fore_elbow_mm=",widths," fore_mm=",fore_mm," wrist_angle=",rad_to_deg(bend)," elbow_angle=",rad_to_deg(fold)," upper_in_band_mm=",upper_reach*1000.," back=",frame.back," hem_mm=",end*1000.)
 	check(widths[0]>51. and widths[1]>73. and widths[2]>86. and widths[3]>92. and widths.max()<151.,"deformed wrist, folded cuff, sleeve and elbow have volume: "+label)
+	if label.begins_with("room-"):
+		check(widths[1]>96. and widths[2]>110. and widths[3]>118.,"full cuff and tapered jacket through the elbow: "+label)
 	check(fore_mm>300. and fore_mm<361. and bend<.88 and end<0.,"bounded arm with its upper seam outside the view: "+label)
 
 func verify_skin(data: Array,frame: Dictionary,hardware: Dictionary,label: String):

@@ -12,6 +12,7 @@ var slot=""
 var left=false
 var stroke=false
 var closing_storage=false
+var swing
 var part: Node3D
 var center=Vector3.ZERO
 var loose_id=""
@@ -29,7 +30,7 @@ func finish():
 		if retired: loose.queue_free()
 		elif loose.is_inside_tree(): loose.global_position=loose.get_meta("landing")+rest
 	loose=null; part=null; loose_id=""; retired=false
-	age=-1.; heard=false; stroke=false; closing_storage=false
+	age=-1.; heard=false; stroke=false; closing_storage=false; swing=null
 
 func left_on_fitting() -> bool:
 	return age>=0. and left and not fitting.clip.is_empty() and is_instance_valid(part)
@@ -60,7 +61,7 @@ func engage(p,node: Node3D,point: Vector3,frame: Basis,grip: String):
 	fitting.face=frame
 	fitting.clip=grip
 
-func door(p,pivot: Node3D):
+func door(p,pivot: Node3D,motion_clock=null):
 	if not is_instance_valid(pivot) or not pivot.is_inside_tree(): return
 	var motion=pivot.get_meta("door_motion","")
 	if motion in ["overhead","bath_window"]: return
@@ -106,9 +107,26 @@ func door(p,pivot: Node3D):
 				if box.get_volume()>bounds.get_volume(): bounds=box; surface=mesh
 		if surface: press(p,pivot,bounds,0.,surface)
 		return
-	var reverse=spindle.to_local(p.camera.global_position).z<0.
+	var eye=p.camera.global_position
+	var side_z=spindle.to_local(eye).z
+	if motion_clock!=null and not motion_clock.opening and absf(side_z)<.14:
+		# At the edge of a fully open leaf both deflected handles can
+		# straddle the eye. Choose the face that comes into view on pull.
+		var local_eye=pivot.to_local(eye).rotated(Vector3.UP,clampf(pivot.rotation.y,-.22,.22))
+		side_z=spindle.to_local(pivot.to_global(local_eye)).z
+	var reverse=side_z<0.
 	if reverse: at.z=-at.z
+	# On a rapid reversal start at the wrist that's still on screen.
+	var continuing=motion_clock!=null and swing!=null and part==spindle and fitting.posed
+	var previous=fitting.last_aim
+	var pressure=fitting.last_curl
 	engage(p,spindle,at,Basis(Vector3.UP,PI if reverse else 0.),grip)
+	if age<0. or motion_clock==null: return
+	swing=motion_clock
+	fitting.release_at=swing.release_time()
+	if continuing:
+		fitting.start_aim=previous
+		fitting.start_curl=pressure
 
 func shutter(p,pivot: Node3D):
 	var hand=p.camera.global_position-Vector3.UP*.48
@@ -316,18 +334,33 @@ func draw(view,delta: float):
 	if stroke:
 		stroke=false
 		age=maxf(age,fitting.release_at)
+	var life=LIFE
+	if swing!=null:
+		if swing.cancelled:
+			finish(); return
+		# Follow the fixed-step leaf under a slow render rate. A clamped
+		# independent hand clock would still be reaching as the door shuts.
+		if age>0.: step=maxf(delta,swing.elapsed-age)
+		if not fitting.unloading: fitting.release_at=swing.release_time()
+		life=fitting.release_at+Fitting.RETURN
 	age+=step
-	if age>=LIFE or not is_instance_valid(part) or not part.is_inside_tree() or not available(p) or not is_instance_valid(p.equipment) or not p.equipment.palms.has("right"):
+	if age>=life or not is_instance_valid(part) or not part.is_inside_tree() or not available(p) or not is_instance_valid(p.equipment) or not p.equipment.palms.has("right"):
 		finish(); return
 	# A client's receipt can precede the equipment snapshot. Accept the
 	# one expected transition to empty, never a switch to another item.
 	if floor_item and not taking and p.inventory.equipped=="none": slot="none"
-	if epoch!=p.game.campaign.session_clock_epoch or Time.get_ticks_msec()-started>750 or stance.distance_squared_to(p.global_position)>1.44 or p.inventory.equipped!=slot:
+	var timeout=1300 if swing!=null else 750
+	if epoch!=p.game.campaign.session_clock_epoch or Time.get_ticks_msec()-started>timeout or stance.distance_squared_to(p.global_position)>1.44 or p.inventory.equipped!=slot:
 		finish(); return
 	if not floor_item:
 		# The moving grip is measured after the hinge and its spring tick.
 		var point=part.to_global(center)
 		if age<=fitting.release_at and (p.camera.is_position_behind(point) or not p.camera.is_position_in_frustum(point)):
+			# An open lever can start outside the picture even though the
+			# stationary jamb was a valid E. Let it enter on the return.
+			if swing!=null and not swing.opening and not fitting.posed: return
+			finish(); return
+		if swing!=null and not fitting.posed and age>fitting.release_at:
 			finish(); return
 		fitting.draw(view,self)
 		return

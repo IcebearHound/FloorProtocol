@@ -78,10 +78,16 @@ static func safe_side(p,pivot: Node3D,data: Dictionary) -> Vector3:
 	return Vector3.INF
 
 static func advance(c,pivot: Node3D,angle: float,delta: float,settle: bool=true):
-	var pose:=pivot.rotation
-	var yaw:=pose.y
+	var yaw:=pivot.rotation.y
 	if yaw==angle and not pivot.has_meta("door_separation"): return
 	var next:=move_toward(yaw,angle,maxf(0,delta)*2.5)
+	apply_yaw(c,pivot,next,settle and (is_equal_approx(next,angle) or is_equal_approx(yaw,next)))
+
+# An authored swing supplies its own eased yaw. Keep collision exceptions
+# and the final safe-side correction identical to the linear motor.
+static func apply_yaw(c,pivot: Node3D,next: float,settle: bool):
+	var pose:=pivot.rotation
+	var yaw:=pose.y
 	var moving:=not is_equal_approx(yaw,next)
 	# Compare at Node3D precision. A resting fractional target (e.g. PI/2)
 	# can otherwise dirty the leaf and every collider on every physics tick.
@@ -99,7 +105,6 @@ static func advance(c,pivot: Node3D,angle: float,delta: float,settle: bool=true)
 			for body in data.bodies: p.add_collision_exception_with(body)
 	if yaw!=pose.y: pivot.rotation=pose
 	if not settle: return # A caller may provide an interpolated angle each frame.
-	if moving and not is_equal_approx(next,angle): return
 	if data.passengers.is_empty(): return
 	var overlapping=[]
 	for entry in data.shapes:

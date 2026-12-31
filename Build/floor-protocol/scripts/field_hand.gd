@@ -37,6 +37,8 @@ var forearm: int
 var wrist: int
 var sleeve: int
 var tailored=false
+var regular_skin: Skin
+var coat_skin: Skin
 var costume=0
 var clip=""
 var curl=-1.
@@ -161,11 +163,26 @@ func match_sleeve(other):
 		finish.set_shader_parameter(key,other.finish.get_shader_parameter(key))
 	costume=other.costume
 
+# Cut a fuller sleeve across the forearm's two radial axes only. Scaling
+# the bone non-uniformly would shear the counter-rotating wrist and move
+# the pads. A private inverse bind keeps the fingers and shared GLB intact.
+func fit_coat():
+	if coat_skin==null:
+		regular_skin=mesh.skin
+		coat_skin=regular_skin.duplicate()
+		for i in coat_skin.get_bind_count():
+			if coat_skin.get_bind_bone(i)!=forearm and coat_skin.get_bind_name(i)!=&"Forearm": continue
+			var bind=coat_skin.get_bind_pose(i)
+			bind.basis=Basis.from_scale(Vector3(1.14,1.,1.23))*bind.basis
+			coat_skin.set_bind_pose(i,bind)
+	if mesh.skin!=coat_skin: mesh.skin=coat_skin
+
 # A new grip can inherit this hand before the previous gesture retires.
 # Restore its proportions once on handover, not between successive frames
 # of the same loaded pose (where the forearm translation is still scaled).
 func restore_sleeve():
 	if not tailored: return
+	if regular_skin!=null and mesh.skin==coat_skin: mesh.skin=regular_skin
 	for bone in [forearm,wrist,sleeve]:
 		rig.set_bone_pose_scale(bone,Vector3.ONE)
 	tailored=false
