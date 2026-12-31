@@ -102,10 +102,9 @@ func serve(visitor: Vector3,boxed: bool,after_stamp: float,advance: float,away: 
 	leave=away
 	travel=advance
 
-func wrist(side: String,pose: Transform3D,curl: float):
+func wrist(side: String,pose: Transform3D,folds: Vector3,depth: float):
 	var arm=chains[side]
-	# Actual support planes measured against the deformed 08 hand skins.
-	var contact=Vector3(.054 if side=="right" else .06,.086,0)
+	var contact=Vector3(depth,.086,0)
 	var basis=counter.global_basis*pose.basis
 	var goal=counter.to_global(pose.origin)-basis*contact
 	var outward=-1. if side=="right" else 1.
@@ -121,27 +120,44 @@ func wrist(side: String,pose: Transform3D,curl: float):
 	for i in arm.digits.size():
 		var joint=arm.digits[i]
 		rig.reset_bone_pose(joint)
-		orient(joint,Basis(-basis.z,[.54,.72,.28][i]*curl)*world_pose(joint).basis.orthonormalized())
+		orient(joint,Basis(-basis.z,folds[i])*world_pose(joint).basis.orthonormalized())
 	hand_error=maxf(hand_error,palm.origin.distance_to(goal))
 	arm.contact=contact
 
-func hand_pose(right: bool,parcel: Transform3D,show: float) -> Transform3D:
-	var s=-1. if right else 1.
-	var outward=Vector3.RIGHT*s
+func place_hand(side: String,parcel: Transform3D,pressure: float):
+	var right=side=="right"
 	# Once the tray is empty the left wrist rests on the top of the
 	# code reader. The other hand hangs behind the scale, not in the
 	# volume occupied by later loan cases and supplemental orders.
 	var idle=Transform3D(Basis(Vector3.DOWN,Vector3.BACK,Vector3.LEFT),Vector3(-.148,.278,-.217))
+	var relaxed=Vector3.ZERO
+	var depth=.06
 	if right:
 		var axis=Vector3(.02,-.82,.58).normalized()
 		var from=Vector3(-.668,.162+.008*sin(clock*2.3),-.363)
-		idle=Transform3D(Basis(-outward,axis,-outward.cross(axis)).orthonormalized(),from)
+		idle=Transform3D(Basis(Vector3.RIGHT,axis,Vector3.RIGHT.cross(axis)).orthonormalized(),from)
+		relaxed=Vector3(.54,.72,.28)*.31
+		depth=.054
+	if not on_scale and leave<0.:
+		wrist(side,idle,relaxed,depth)
+		return
 	var guide=Basis(Vector3.LEFT,Vector3.BACK,Vector3.UP)
+	var point=Vector3(.252,.049,-.081)
+	var load_depth=depth
+	var folds=Vector3.ZERO
 	if right:
 		guide=Basis(Vector3.DOWN,Vector3.BACK,Vector3.LEFT)*Basis(Vector3.RIGHT,-.24)
-	var point=Vector3(-.115,.156,-.078) if right else Vector3(.252,.056,-.085)
+		point=Vector3(-.115,.156,-.078)
+	else:
+		# 08 has just one Index chain. The thumb shares binds 1 and 2;
+		# roll it onto the high seam and curl the long pads back onto
+		# the side. Opening the heel compensates for the distal bend.
+		guide*=Basis(Vector3.RIGHT,-.257-.11*pressure)*Basis(Vector3.UP,.097+.014*pressure)
+		guide*=Basis(Vector3.BACK,.228+.057*pressure)
+		folds=Vector3(.085,.18,.245)+Vector3(.027,.055,.085)*pressure
+		load_depth=.063+.0018*pressure
 	var grip=parcel*Transform3D(guide,point)
-	if right and on_scale:
+	if right:
 		var tap=smoothstep(.01,.09,elapsed)*(1.-smoothstep(.09,.18,elapsed))
 		grip.origin.y+=.023*tap
 	if on_scale:
@@ -150,14 +166,28 @@ func hand_pose(right: bool,parcel: Transform3D,show: float) -> Transform3D:
 		# Clear the rear flap with the fingertips before laying the palm
 		# down. The other hand sweeps along the near side of the dial.
 		touch.origin+=Vector3(0,.205 if right else .065,-.142)*sin(PI*reach)
-		return touch
-	if leave<0.: return idle
-	var lift=Vector3(-.49+s*(.296+.035*show),.414-.031*s,-.13-.04*s)
-	var open=Transform3D(Basis(-outward,Vector3.BACK,-outward.cross(Vector3.BACK))*Basis(Vector3.UP,-.46*s),lift)
-	var to_open=smoothstep(.0,.36,leave)
-	var gesture=grip.interpolate_with(open,to_open)
-	gesture.origin.y+=.053*sin(to_open*PI)
-	return gesture.interpolate_with(idle,smoothstep(.93,1.48,leave))
+		wrist(side,touch,relaxed.lerp(folds,reach),lerpf(depth,load_depth,reach))
+		return
+	# The owner draws the box off the pan in .18 s. Clear the rising
+	# lid first, peel off the side, then fold each elbow back to its
+	# own station. Never park both palms facing the customer.
+	var t=clampf(leave/.145,0.,1.)
+	var clear=t*(2.-t)
+	var settle: float
+	if right:
+		grip.origin+=Vector3(.016,.096,-.147)*clear
+		settle=smoothstep(.103,.63,leave)
+		folds=Vector3(.18,.32,.21)*smoothstep(.09,.27,leave)
+	else:
+		grip.origin+=Vector3(.171,.009,-.161)*clear
+		settle=smoothstep(.065,.485,leave)
+		folds.x*=1.-smoothstep(.0,.072,leave)
+		folds.y*=1.-smoothstep(.022,.125,leave)
+		folds.z*=1.-smoothstep(.061,.173,leave)
+	var back=grip.interpolate_with(idle,settle)
+	var arc=Vector3(0,.045,-.098) if right else Vector3(0,.025,-.03)
+	back.origin+=arc*sin(PI*settle)
+	wrist(side,back,folds.lerp(relaxed,settle),lerpf(load_depth,depth,settle))
 
 func _process_modification_with_delta(_delta: float):
 	if not is_instance_valid(vest) or not is_instance_valid(counter): return
@@ -181,9 +211,9 @@ func _process_modification_with_delta(_delta: float):
 	var turn=Basis.from_euler(Vector3(pitch,yaw,.027*cos(clock*2.27)-.068*show))
 	orient(body.head,frame*turn*socket[body.head].basis.orthonormalized())
 	hand_error=0.
+	var pressure=smoothstep(.045,.28,elapsed)*(1.-.32*travel)
 	for side in chains:
-		var target=hand_pose(side=="right",pan,show)
-		wrist(side,target,(.31 if side=="right" else .0)*(1.-hands)*(1.-show))
+		place_hand(side,pan,pressure)
 
 func stitch():
 	if not is_instance_valid(vest) or not courier.visible: return

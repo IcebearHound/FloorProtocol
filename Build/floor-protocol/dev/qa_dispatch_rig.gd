@@ -10,6 +10,10 @@ var shift
 var box: Node3D
 var lid=INF
 var side_panel=INF
+var thumb_gap=INF
+var finger_gap=INF
+var thumb_ids={}
+var finger_ids={}
 var measured=0
 var failed=0
 var folder=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
@@ -43,19 +47,44 @@ func waiting_line():
 
 func _initialize(): call_deferred("run")
 
+# Derive the two pressure patches from the actual 08 palm charts, not
+# the rig target. Both use the same Index chain, including the thumb.
+func index_pads():
+	for panel in shift.palms.left.panels:
+		var mesh=panel[0] as ArrayMesh
+		if not mesh or mesh.surface_get_name(panel[1])!="garment": continue
+		var data=mesh.surface_get_arrays(panel[1])
+		var chart=data[Mesh.ARRAY_TEX_UV2]
+		var digit=data[Mesh.ARRAY_TEX_UV]
+		for i in panel[2]:
+			var slot=panel[2][i]
+			if chart[i].x>50. and chart[i].y< -105.: thumb_ids[slot]=true
+			if chart[i].y< -141. and digit[i].y<=20.: finger_ids[slot]=true
+
 func observe():
-	if not shift.on_scale: return
+	if not shift.on_scale and shift.leave<0.: return
 	lid=INF
 	side_panel=INF
+	thumb_gap=INF
+	finger_gap=INF
 	for side in ["right","left"]:
 		var wrist=shift.world_pose(shift.chains[side].hand)
 		var at=box.to_local(wrist.origin)
-		for v in shift.palm_points(side,box.global_basis):
-			var local=at+v
+		var points=shift.palm_points(side,box.global_basis)
+		for i in points.size():
+			var local=at+points[i]
+			if not shift.on_scale:
+				# Both hands must clear their old planes before the box
+				# reaches the crest of the owner's .18 s draw.
+				if side=="right": lid=minf(lid,local.y-.154)
+				else: side_panel=minf(side_panel,local.x-.251)
+				continue
 			if side=="right" and absf(local.x)<.25 and absf(local.z)<.18:
 				lid=minf(lid,local.y-.154)
 			elif side=="left" and absf(local.y)<.15 and absf(local.z)<.18:
 				side_panel=minf(side_panel,local.x-.251)
+				if thumb_ids.has(i): thumb_gap=minf(thumb_gap,local.x-.251)
+				if finger_ids.has(i): finger_gap=minf(finger_gap,local.x-.251)
 	measured+=1
 
 func sample(key: String,seat: float,away: float,at: Vector3,target: Vector3):
@@ -66,6 +95,16 @@ func sample(key: String,seat: float,away: float,at: Vector3,target: Vector3):
 	shift.serve(Vector3(.05,.56,1.27),box.visible,seat*.8,seat,away,.46)
 	for i in 4: await RenderingServer.frame_post_draw
 	var pass_pose=shift.hand_error<.006 and (not box.visible or (absf(lid)<.006 and absf(side_panel)<.006))
+	if box.visible:
+		pass_pose=pass_pose and absf(thumb_gap)<.005 and absf(finger_gap)<.005
+		print("SIDE_CONTACT ",key," thumb=",thumb_gap," pads=",finger_gap)
+	elif key=="peel":
+		pass_pose=pass_pose and lid>.062 and side_panel>.10
+	elif key=="tuck":
+		pass_pose=pass_pose and shift.final_pose.right.z< -.19 and shift.final_pose.left.z< -.13
+	elif key=="open":
+		pass_pose=pass_pose and shift.final_pose.left.distance_to(Vector3(-.148,.278,-.217))<.006
+		pass_pose=pass_pose and shift.final_pose.right.y<.205 and shift.final_pose.right.z< -.31
 	if not pass_pose: failed+=1
 	print("PASS " if pass_pose else "FAIL ",key," nearest skin to lid=",lid," / side=",side_panel," wrist residual=",shift.hand_error," taps=",shift.final_pose)
 	if not folder.is_empty():
@@ -114,13 +153,18 @@ func run():
 	box=Carton.aunt()
 	counter.add_child(box)
 	shift.cache_palms()
+	index_pads()
 	shift.rig.skeleton_updated.connect(observe)
 	print("DISPATCH rig ",shift.socket[shift.body.hips]," / ",shift.socket[shift.body.neck]," / ",shift.socket[shift.body.head])
 	waiting_line()
 	await sample("idle",0.,-1.,Vector3(-.45,.61,1.15),Vector3(-.43,.41,-.26))
 	await sample("waiting",0.,-1.,Vector3(-.3,.61,1.08),Vector3(-.56,.467,-.21))
+	await sample("side",0.,-1.,Vector3(.098,.594,.29),Vector3(-.429,.438,-.029))
 	await sample("tap",.43,-1.,Vector3(-.94,.946,.837),Vector3(-.574,.478,-.107))
 	await sample("pass",1.,-1.,Vector3(-.04,.62,.995),Vector3(-.55,.49,-.23))
+	await sample("pressure",1.,-1.,Vector3(.098,.594,.29),Vector3(-.382,.438,.084))
+	await sample("peel",1.,.09,Vector3(-.34,.579,.98),Vector3(-.41,.452,-.249))
+	await sample("tuck",1.,.31,Vector3(-.34,.579,.98),Vector3(-.41,.452,-.249))
 	await sample("open",1.,.58,Vector3(-.34,.579,.98),Vector3(-.41,.452,-.249))
 	shift.serve(Vector3.INF,false,0.,0.,-1.,1.)
 	if shift.active or shift.influence!=0.: failed+=1
