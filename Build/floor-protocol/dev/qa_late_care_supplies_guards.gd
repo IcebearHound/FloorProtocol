@@ -22,6 +22,8 @@ class Player extends CharacterBody3D:
 	var equipment=null
 	var focus_blocked=false
 	var light_on=true
+	var flashlight=true
+	var lamp=null
 	var game
 	var inventory=Bag.new()
 	var captured=false
@@ -64,6 +66,7 @@ class Context extends RefCounted:
 	var Reach=preload("res://scripts/interaction_reach.gd")
 	var messages=[]
 	var five_day={"hold_event":""}
+	func remember_member(_id: int,_persist: bool=true): pass
 	func equip_owned_item(id: int,key: String):
 		if preload("res://scripts/campaign/physical_items.gd").owned(model.data,id).has(key):
 			game.players[id].inventory.equipped=key
@@ -101,7 +104,47 @@ func reach(care,p,key,pair: bool=false):
 	if not held.is_empty(): p.inventory.equipped=preload("res://scripts/campaign/physical_items.gd").CARE[held]
 	care.supplies.request(p.peer_id,key,pair)
 
+func check_lamp_relay():
+	var w=World.new(); var care=Care.new(); w.care=care; care._world=weakref(w); care.c=w.c; care.supplies._care=weakref(care)
+	w.preparation=Preparation.new(); w.preparation.reserve.c=w.c
+	var a="lamp-owner".sha256_text(); var b="lamp-relief".sha256_text()
+	var p=Player.new(); var q=Player.new(); q.peer_id=2
+	w.c.game.players={1:p,2:q}; w.c.member_tokens={1:a,2:b}
+	var s={"clean":true,"dirty_separated":true,"lamp_fixed":false,"light_seconds":0.0,"opened":true,"consumed":true,"record":{"token":b,"time":45,"part":"前臂","used":[],"treated":true},"comfort":true,"water_spent":true,"priority":"light","outside_voice":false,"rested":false,"guidance":"card","light_method":"handheld"}
+	var reserve={"goods":{"battery":1},"gear":{},"radio_cell":true}
+	var bags={a:{"flashlight":1},b:{"flashlight":1}}
+	w.c.model=preload("res://scripts/campaign/campaign_state.gd").new()
+	w.c.model.data={"supplies":{"flashlight":2},"physical_items":{"members":{"1":a,"2":b},"bags":bags},"five_day":{"event":"D5-07","done":{"surface":true,"light":true},"world":{"medical_care":s,"reserve":reserve}}}
+	var stock=w.c.model.data.supplies
+	care.request(1,"fix_light"); care.request(1,"fix_light"); care.request(2,"take_light")
+	check(s.lamp_fixed and s.mounted_flashlight.token==a and stock.flashlight==1 and bags[a].flashlight==0 and p.inventory.equipped=="none" and reserve.goods.battery==1,"duplicate fixation and a different owner cannot detach the mounted torch")
+	s.light_seconds=47.5
+	care.request(1,"take_light"); care.request(1,"take_light")
+	check(not s.lamp_fixed and stock.flashlight==2 and bags[a].flashlight==1 and Care.valid(s),"only one original goes back on explicit retrieval, keeping old detached saves valid")
+	w.c.game.players.erase(1); w.c.member_tokens.erase(1)
+	care.request(2,"fix_light")
+	check(s.mounted_flashlight.token==b and s.lamp_fixed and s.light_seconds==1200. and bags[b].flashlight==0 and bags[a].flashlight==1 and stock.flashlight==1 and reserve.goods.battery==1 and care.rest.missing(s).is_empty(),"a second real torch can satisfy mandatory watch lighting after the first owner leaves")
+	s.light_seconds=123.
+	s=JSON.parse_string(JSON.stringify(s))
+	w.c.model.data.five_day.world.medical_care=s
+	check(Care.valid(s),"the active and returned cell clocks survive a JSON round trip")
+	var invalid=s.duplicate(true); invalid.returned_cells[a]=-1
+	check(not Care.valid(invalid),"a saved detached clock cannot be negative")
+	care.request(2,"take_light")
+	w.c.game.players[7]=p; w.c.member_tokens[7]=a; p.peer_id=7
+	p.inventory.equipped="flashlight"; p.flashlight=true
+	care.request(7,"fix_light")
+	check(s.lamp_fixed and s.light_seconds==47.5 and s.returned_cells[b]==123. and bags[a].flashlight==0 and bags[b].flashlight==1,"a reconnected owner gets their remaining time, not a fresh or borrowed cell")
+	care.request(7,"take_light")
+	w.c.game.players.erase(7); w.c.member_tokens.erase(7)
+	q.light_on=false
+	care.request(2,"fix_light"); care.request(2,"fix_light"); care.request(2,"take_light")
+	check(s.lamp_fixed and not s.has("mounted_flashlight") and reserve.goods.battery==0 and reserve.radio_cell and Care.valid(s) and care.rest.missing(s).is_empty(),"one spare cell lights the watch after a return; it is not a detachable personal torch")
+	check(not care.return_mounted_flashlight() and stock.flashlight==2 and bags[a].flashlight==1 and bags[b].flashlight==1,"ending the watch cannot return any extra torches")
+	p.free(); q.free()
+
 func run():
+	check_lamp_relay()
 	var w=World.new(); var care=Care.new(); w.care=care; care._world=weakref(w); care.c=w.c; care.surface=Vector3(0,1,0); care.supplies._care=weakref(care)
 	var token="patient".sha256_text(); var helper="helper".sha256_text()
 	var s={"clean":false,"dirty_separated":false,"lamp_fixed":false,"light_seconds":0.0,"opened":false,"consumed":false,"record":{},"comfort":false,"water_spent":false,"priority":"","outside_voice":false,"rested":false,"guidance":"card"}

@@ -68,7 +68,7 @@ static func read(owner,station: String) -> Dictionary:
 		if low: d.controls.append(["换电池","battery","medical_surface","用一节储备电池补充手电"])
 		var mounted=s.get("mounted_flashlight",{})
 		if mounted.get("mounted",false) and mounted.token==Identity.token(chapter,peer):
-			d.controls.append(["取回手电","fix_light","medical_lamp"])
+			d.controls.append(["取回手电","take_light","medical_lamp"])
 		elif not lamp and f.done.has("surface"):
 			d.controls.append(["固定手电","fix_light","medical_lamp"])
 	elif station=="five_patient":

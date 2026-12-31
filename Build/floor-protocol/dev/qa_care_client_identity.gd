@@ -4,11 +4,10 @@ const Base=preload("res://dev/qa_late_care_supplies_guards.gd")
 const Speech=preload("res://scripts/campaign/five_day_care_speech.gd")
 const Identity=preload("res://scripts/campaign/five_day_care_identity.gd")
 class ClientGame extends Base.Game:
-	var authority=false
 	var reconnect_token="care-local-client"
+	func _init(): authority=false
 class ClientContext extends Base.Context:
 	var Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
-	var five_day={"hold_event":""}
 	var aimed=""
 	var requests=[]
 	var paused=false
@@ -168,6 +167,11 @@ func run():
 	check(care.input(press) and w.c.requests==[["five_medical","fix_light"]],"same actual E input uses unchanged battery-guarded fixation request")
 	s.lamp_fixed=true
 	check(care.hint(w.c.aimed).is_empty(),"fixed lamp no longer offers fixation hint")
+	s.light_seconds=540.; s.mounted_flashlight={"mounted":true,"token":local_token}; w.c.requests=[]
+	check(face.read(care,w.c.aimed).controls[0][1]=="take_light" and care.input(press) and w.c.requests==[["five_medical","take_light"]],"the lamp panel and aimed retrieval use a separate request from fixation")
+	s.mounted_flashlight.token=remote_token
+	check(face.read(care,w.c.aimed).controls.is_empty(),"a helper cannot see the other owner's retrieval control")
+	s.erase("mounted_flashlight"); s.light_seconds=0.
 	s.lamp_fixed=false; f.event="E-01"
 	check(care.hint(w.c.aimed).is_empty(),"fixation hint is absent outside medical event")
 	f.event="D5-07"; f.done.erase("light")

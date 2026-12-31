@@ -29,6 +29,7 @@ var supplies=Supplies.new()
 var handheld_seconds=0.0
 var position_work={}
 const POSITION_SECONDS=2.0
+const CELL_SECONDS=1200.0
 const BLEED_GRACE=60.0
 const BLEED_INTERVAL=15.0
 const BLEED_DAMAGE=4.0
@@ -96,7 +97,7 @@ func initialize():
 	supplies.prepare()
 	c.model.data.power=0; c.remember_members(); c.model._checkpoint()
 	rest.initialize()
-func valid_mount_token(token: String) -> bool:
+static func valid_mount_token(token: String) -> bool:
 	if token.length()!=64: return false
 	for offset in token.length():
 		if token[offset] not in "0123456789abcdef": return false
@@ -114,23 +115,35 @@ func normalize_mounted_flashlight():
 			if is_instance_valid(p.lamp): p.lamp.visible=false
 func can_mount_flashlight(id: int) -> bool:
 	var p=c.game.players.get(id); var s=state(); var token=str(c.member_tokens.get(id,""))
-	if not is_instance_valid(p) or s.is_empty() or not valid_mount_token(token) or p.downed or p.hidden or p.traversing: return false
+	if not Physical.live(p) or s.is_empty() or s.lamp_fixed or not valid_mount_token(token): return false
 	if w.request_context(id,"medical_lamp").is_empty() or int(c.model.data.supplies.get("flashlight",0))<1 or not p.effective_flashlight() or not supplies.carried(token).is_empty(): return false
-	var mounted=s.get("mounted_flashlight",{})
-	return not s.get("lamp_fixed",false) and (mounted.is_empty() or not mounted.mounted and mounted.token==token)
+	return not c.model.data.has("physical_items") or int(c.model.data.physical_items.bags.get(token,{}).get("flashlight",0))>0
 func mount_flashlight(id: int) -> bool:
 	if not can_mount_flashlight(id): return false
 	var s=state(); var token=str(c.member_tokens[id]); var p=c.game.players[id]
 	if not c.model.spend_from("flashlight",1,token): return false
-	if not s.has("mounted_flashlight"):
-		# The existing bought torch already includes its installed cell.
-		# This is its finite mounted runtime, initialized once for this body.
-		s["mounted_flashlight"]={"token":token,"mounted":false}; s.light_seconds=1200.0
-	s.mounted_flashlight.mounted=true; s.lamp_fixed=true; s["light_method"]="fixed"
+	# Older saves keep the most recently returned torch's clock in the slot.
+	# A different member can use the empty clip without resetting either cell.
+	var charges=s.get("returned_cells",{})
+	if s.has("mounted_flashlight"): charges[s.mounted_flashlight.token]=s.light_seconds
+	s.light_seconds=charges.get(token,CELL_SECONDS)
+	charges.erase(token)
+	if charges.is_empty(): s.erase("returned_cells")
+	else: s["returned_cells"]=charges
+	s["mounted_flashlight"]={"token":token,"mounted":true}; s.lamp_fixed=true; s["light_method"]="fixed"
 	p.inventory.equipped="none"; p.flashlight=false
 	if is_instance_valid(p.lamp): p.lamp.visible=false
-	# Persist the disarmed owner before the ordinary reconnect restore runs.
-	c.remember_member(id)
+	# The enclosing task/commit persists the hand and lamp together.
+	c.remember_member(id,false)
+	return true
+func fix_light(id: int) -> bool:
+	var s=state()
+	if s.is_empty() or s.lamp_fixed: return false
+	if mount_flashlight(id): return true
+	if not expend("battery"): return false
+	# The stock lamp has no personal body to return at the end of the watch.
+	s.erase("mounted_flashlight")
+	s.lamp_fixed=true; s.light_seconds=CELL_SECONDS; s["light_method"]="fixed"
 	return true
 func return_mounted_flashlight() -> bool:
 	var s=state(); var mounted=s.get("mounted_flashlight",{})
@@ -359,8 +372,7 @@ func effect(task: String,who: Dictionary):
 		"light":
 			if s.lamp_fixed: pass
 			elif lamp_holder()>0: s["light_method"]="handheld"
-			elif mount_flashlight(int(who.id)): pass
-			elif not s.lamp_fixed and not s.has("mounted_flashlight") and expend("battery"): s.lamp_fixed=true; s.light_seconds=1200.0; s["light_method"]="fixed"
+			else: fix_light(int(who.id))
 		"kit":
 			s.opened=true
 			if s.guidance=="nurse": speech.queue("nurse_material")
@@ -423,21 +435,18 @@ func request(id: int,value: String):
 		return
 	if value=="card":
 		take_card(id); return
-	if value=="fix_light":
+	if value in ["fix_light","take_light"]:
 		if c.model.data.five_day.event!="D5-07" or w.request_context(id,"medical_lamp").is_empty(): return
-		var mounted=state().get("mounted_flashlight",{})
-		if mounted.get("mounted",false):
+		if value=="take_light":
+			var mounted=state().get("mounted_flashlight",{})
+			if not mounted.get("mounted",false): return
 			if mounted.token!=c.member_tokens.get(id,"!"): c.send_message(id,"这是同伴挂上的手电，等原持有者取回。"); return
 			if return_mounted_flashlight(): w.commit()
 			return
-		if state().get("lamp_fixed",false): return # Existing cell-powered saves stay valid.
+		if state().get("lamp_fixed",false): return
 		var first=not c.model.data.five_day.done.has("light")
 		if first and not w.Rules.available(c.model.data,w.Rules.find_task(c.model.data,"light")): return
-		var fixed=mount_flashlight(id)
-		# Preserve the original no-torch stock-lamp E path and old saves.
-		if not fixed and not state().has("mounted_flashlight") and expend("battery"):
-			state().lamp_fixed=true; state().light_seconds=1200.0; state()["light_method"]="fixed"; fixed=true
-		if fixed:
+		if fix_light(id):
 			if first: w.finish_task("D5-07","light",w.request_context(id,"medical_lamp"))
 			else: w.commit()
 			return
@@ -487,7 +496,7 @@ func request(id: int,value: String):
 		w.commit(); return
 	if c.model.data.five_day.event!="D5-07" or w.request_context(id,"medical_surface").is_empty(): return
 	if value=="dirty": c.send_message(id,"污染帆布属于另一侧，不能放到洁净面处理伤口。改取标明密封的敷料。"); return
-	if value=="battery" and state().lamp_fixed and state().light_seconds<300 and expend("battery"): state().light_seconds+=1200; w.commit()
+	if value=="battery" and state().lamp_fixed and state().light_seconds<300 and expend("battery"): state().light_seconds+=CELL_SECONDS; w.commit()
 	if value=="guidance_card": state().guidance="card"; c.model.fact("five_care_guidance","医院图示卡","护士站无法继续通话时，按已带回的图示卡处理；已完成的处理和消耗保留。"); w.commit()
 # One decision drives the prompt and the actual press. Never use the body of
 # the lamp, the paper or the bottle as an invisible shortcut to another step.
@@ -556,7 +565,8 @@ func input(event: InputEvent) -> bool:
 		c.request("five_medical","settle"); return true
 	if code==KEY_E and key=="five_medical_lamp":
 		if c.public.five_day.done.has("light") or w.Rules.available(c.public,w.Rules.find_task(c.public,"light")):
-			c.request("five_medical","fix_light"); return true
+			var mounted=c.public.five_day.world.medical_care.get("mounted_flashlight",{})
+			c.request("five_medical","take_light" if mounted.get("mounted",false) else "fix_light"); return true
 	return false
 # The hospital sheet is already on the washer. Take the same one as the
 # reserve drawer, without creating an extra copy in a second player's bag.
@@ -825,10 +835,15 @@ static func valid(s: Variant) -> bool:
 			if token[offset] not in "0123456789abcdef": return false
 	if s is Dictionary and s.has("mounted_flashlight"):
 		var mounted=s.mounted_flashlight
-		if not mounted is Dictionary or mounted.size()!=2 or not mounted.get("token") is String or mounted.token.length()!=64 or not mounted.get("mounted") is bool: return false
-		for offset in mounted.token.length():
-			if mounted.token[offset] not in "0123456789abcdef": return false
+		if not mounted is Dictionary or mounted.size()!=2 or not mounted.get("token") is String or not valid_mount_token(mounted.token) or not mounted.get("mounted") is bool: return false
 		if mounted.mounted!=s.get("lamp_fixed",false) or s.get("light_method","")!="fixed": return false
+	if s is Dictionary and s.has("returned_cells"):
+		var charges=s.returned_cells
+		if not charges is Dictionary or charges.size()>64: return false
+		for token in charges:
+			if not token is String or not valid_mount_token(token) or token==s.get("mounted_flashlight",{}).get("token",""): return false
+			var seconds=charges[token]
+			if not (seconds is int or seconds is float) or not is_finite(float(seconds)) or seconds<0 or seconds>100000: return false
 	if s is Dictionary and s.has("supplies") and not preload("res://scripts/campaign/five_day_care_supplies.gd").valid(s.supplies): return false
 	if s is Dictionary and s.has("light_method") and s.light_method not in ["fixed","handheld"]: return false
 	if s is Dictionary and s.has("speech_cues") and not preload("res://scripts/campaign/five_day_care_speech.gd").valid(s.speech_cues): return false
