@@ -331,7 +331,7 @@ static func preparation(d: Dictionary,focus: String) -> Array:
 		"alarm": return ["试响楼下的铃","试三秒。要是再扣上铜签，\n北巷也能听见。"]
 		"fetch","lure": return ["让机器狗取电池","取完能收工。多跑一段北巷，\n夜里它就能认路。"]
 		"cache": return ["备好过夜物资","一楼卫生间有内锁。\n万一出不去，得在那里过夜。"]
-		"rest": return ["入睡前集合","充好手机，留一节备用电池。\n机器狗留在座上充到 60%。"]
+		"rest": return ["入睡前集合","关好门，机器狗回座充到 60%。\n建议充好手机，备一节电池。"]
 		"board_latch": return ["保护后门玻璃","锁片挡撬。再扣铜签，\n它们就得绕去车库。"]
 		"board_release": return ["换掉锈锁罩","卷帘能再多挡三秒。"]
 	if focus.begins_with("board_") or focus=="windows": return ["封好门窗","西卧北窗单拉。客厅和卧室的\n联动帘，选一组就够。"]

@@ -21,7 +21,7 @@ static func valid(prep: Dictionary) -> bool:
 
 static func bedtime(f: Dictionary) -> String:
 	var seat=str(f.get("world",{}).get("preparation",{}).get("priority",""))
-	return "回卧室睡觉 · 今晚守"+NAME[seat] if seat in NAME else "可以上床了 · 铜签还没用"
+	return "回卧室睡觉 · 今晚守"+NAME[seat] if seat in NAME else "回卧室休息 · 铜签可选"
 
 static func seated(f: Dictionary,station: String) -> bool:
 	var s=f.get("world",{}).get("preparation",{})

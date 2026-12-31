@@ -3,7 +3,9 @@ extends RefCounted
 ## The two third-night beats advance into their own wake-up sequences.
 ## Other nights recheck the party and house at the end of the shot.
 const BEDS=["bed","bed_room_1","bed_room_2"]
+const ROOMS=["西卧室","南卧室","北卧室"]
 const NIGHTS=["D1-05","D2-04","D3-05","D3-06","D4-02","D4-04"]
+const HANDS_FULL="先放下手里的东西，再上床。"
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
@@ -24,6 +26,16 @@ static func clear_pending(data: Dictionary):
 func target(id: int) -> Node3D:
 	return c.targets.get(BEDS[int(c.Layout.assignment(c,id).room)])
 
+func bedroom_blocker() -> String:
+	for room in w.preparation.rooms():
+		var open=absf(c.door_pivot(w.intrusion.DOORS[room]).rotation.y)>.03
+		if room==0:
+			var other=absf(c.door_pivot("bedroom_door").rotation.y)>.03
+			if open and other: return "先关好西卧室的两扇门。"
+			if open or other: return "西卧室还有一扇门没关好。"
+		elif open: return "先关好"+ROOMS[room]+"的门。"
+	return ""
+
 func pending() -> Dictionary:
 	return c.model.data.five_day.world.get("preparation",{}).get("sleep",{})
 
@@ -31,21 +43,29 @@ func ready() -> bool:
 	var event=c.model.data.five_day.event
 	var sleep=pending()
 	if c.game.players.is_empty(): return false
-	if sleep.is_empty():
-		for id in c.game.players:
-			if not c.furniture.in_bed(id,event): return false
-		return true
+	if not sleep.is_empty(): return interruption(sleep).is_empty()
+	for id in c.game.players:
+		if not c.furniture.in_bed(id,event): return false
+	return true
+
+func interruption(sleep: Dictionary) -> String:
 	# The shot now owns the bodies. Their walking capsules have returned
 	# to the validated bedside exits; retain the live identity and reach
 	# checks until the host commits the morning.
-	if sleep.get("event","D4-02")!=event or sleep.members.size()!=c.game.players.size(): return false
+	if sleep.get("event","D4-02")!=c.model.data.five_day.event: return "过夜任务已更新，请重新上床。"
+	var changed="队伍成员有变，请全员重新上床。"
+	if c.game.players.is_empty() or sleep.members.size()!=c.game.players.size(): return changed
 	for id in c.game.players:
-		if sleep.members.get(str(id),null)!=c.member_tokens.get(id,""): return false
+		if sleep.members.get(str(id),null)!=c.member_tokens.get(id,""): return changed
 		var p=c.game.players[id]; var bed=target(id)
-		if not is_instance_valid(bed) or p.downed or p.hidden or p.captured or p.traversing or p.lift_riding or p.health<=0: return false
+		if p.downed or p.health<=0: return "有人倒地，先救起同伴。"
+		if p.captured: return "先救出被抓的同伴。"
+		if p.hidden or p.traversing or p.lift_riding: return "等所有人回到自己的床边。"
+		if not is_instance_valid(bed): return "床位有变，请确认卧室分配。"
 		var at=bed.get_parent().to_global(bed.get_meta("approach",bed.position))
-		if absf(p.global_position.y-at.y)>.7 or Vector2(p.global_position.x-at.x,p.global_position.z-at.z).length()>2.2: return false
-	return true
+		if absf(p.global_position.y-at.y)>.7 or Vector2(p.global_position.x-at.x,p.global_position.z-at.z).length()>2.2:
+			return "请靠近"+ROOMS[int(c.Layout.assignment(c,id).room)]+"的床边，再试一次。"
+	return ""
 
 func join(id: int):
 	var event=c.furniture.night_goal(c.model.data)
@@ -53,18 +73,24 @@ func join(id: int):
 	var p=c.game.players.get(id)
 	if not is_instance_valid(p) or c.model.data.get("furniture_sessions",{}).has(str(id)): return
 	if p.downed or p.hidden or p.traversing or p.captured or p.lift_riding or p.revive_target!=0 or p.health<=0: return
-	if p.carrying_cargo(): c.send_message(id,"先放下手里的东西，再上床。"); return
+	if p.carrying_cargo(): c.send_message(id,HANDS_FULL); return
 	var item=c.furniture.furniture.get(c.furniture.assigned(id))
-	if not item: return
-	c.furniture.enter(p,item,event)
+	if not item: c.send_message(id,"找不到分配的床位，请检查卧室分配。"); return
+	if not c.furniture.enter(p,item,event):
+		c.send_message(id,"这张床已满，请等同伴腾出位置。"); return
 	if c.game.players.size()==1: begin(event,id)
 	else: c.furniture.publish()
 
-func cancel(event: String,reason: String):
+func notify_party(reason: String):
+	# Peer 0 is a remote broadcast. Address the host (also the solo player) too.
 	for id in c.game.players:
-		if c.model.data.get("furniture_sessions",{}).get(str(id),{}).get("night","")==event:
-			c.furniture.release(id,false)
-	c.send_message(0,reason); c.furniture.publish()
+		c.send_message(id,reason)
+
+func cancel(event: String,reason: String):
+	# A solo refusal happens before posing. Keep the player where they pressed.
+	c.furniture.hand_over(event)
+	c.furniture.publish()
+	notify_party("还不能入睡："+reason)
 
 func begin(event: String,owner: int):
 	if not ready(): return
@@ -95,12 +121,13 @@ func tick():
 		if owner!=0 and c.furniture.night_goal(c.model.data)==f.event: begin(f.event,owner)
 		return
 	var owner=int(sleep.owner)
-	var who={"id":owner,"online":c.game.players.keys(),"station":"bed","all_here":ready(),"token":c.member_tokens.get(owner,"")}
-	var reason=w.world_guard(f.event,"rest",who) if who.all_here else "队伍或床位发生了变化，请重新上床。"
-	if f.event in ["D4-02","D4-04"] and not f.done.has("cache"): reason="先重新备齐储备箱。"
+	var reason=interruption(sleep)
+	var who={"id":owner,"online":c.game.players.keys(),"station":"bed","all_here":reason.is_empty(),"token":c.member_tokens.get(owner,"")}
+	if reason.is_empty(): reason=w.world_guard(f.event,"rest",who)
+	if reason.is_empty() and f.event in ["D4-02","D4-04"] and not f.done.has("cache"): reason="请重新核对一楼卫生间的储备箱。"
 	if not reason.is_empty():
 		f.world.preparation.sleep={}; c.model.data.sleep_scene.duration=0
-		c.send_message(0,"入睡已中断："+reason); w.commit(); return
+		w.commit(); notify_party("入睡已中断："+reason); return
 	if float(c.model.data.total_time)+.001<float(sleep.finish): return
 	w.finish_task(f.event,"rest",who)
 	# A precise interaction guard may have changed on the last tick.

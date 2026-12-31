@@ -85,6 +85,44 @@ func check_dock_power(prep: Dictionary):
 	check(device.battery==100. and prep.backup_seconds==remaining,"daytime mains restores charge without spending backup")
 	data.power=0; c.public=c.model.public_view()
 
+func check_bedside():
+	# Keep the returned robot and the solo host. Supply the unrelated
+	# shutter/stock prerequisites, then use the real bed transaction.
+	c.close_panel(); c.spiderbot.release(1)
+	var data=c.model.data; var f=data.five_day; var s=f.world.preparation
+	s.boarding={}
+	for site in c.five_day.preparation.boarding.TASKS: s.boarding[site]=true
+	f.done.windows=true; f.done.cache=true
+	f.items.medical_kit=true; f.items.portable_power=true
+	data.flags.radio_location="bathroom"
+	f.world.reserve={"gear":{"medical_kit":true,"portable_power":true},"goods":{"bread":2,"water":2,"parts":6},"radio_cell":true}
+	s.backup_connected=true; s.backup_seconds=1200.
+	data.spiderbot.battery=59.9; c.public=c.model.public_view()
+	await approach("bed")
+	var key=c.furniture.assigned(1)
+	var hint=c.furniture.bed_hint(key)
+	check("59%" in hint and "60%" in hint,"bedside shows current charge without rounding up to the threshold")
+	c.furniture.transact(1,"rest",key)
+	check(c.notice_time>0 and "机器狗" in c.notice.text and "60%" in c.notice.text,"blocked sleep reaches the solo host, not just remote clients")
+	check(c.furniture.session(1).is_empty() and c.five_day.preparation.sleep.pending().is_empty(),"a refused attempt leaves no bed vote")
+	data.spiderbot.battery=60.; c.public=c.model.public_view()
+	var west=c.door_pivot("bedroom_door")
+	c.door_pivot(c.five_day.intrusion.DOORS[0]).rotation.y=0.
+	west.rotation.y=.6
+	check("西卧室" in c.furniture.bed_hint(key),"exact charge threshold reveals the still-open second bedroom door")
+	c.furniture.transact(1,"rest",key)
+	check("西卧室" in c.notice.text and "一扇" in c.notice.text,"a retry reports the new blocker")
+	west.rotation.y=0.
+	for entrance in c.five_day.reinforcement.DOORS.values():
+		var pivot=c.door_pivot(entrance)
+		pivot.rotation.y=0.
+		if pivot.has_meta("opening"): pivot.set_meta("opening",0.)
+	var shutter=c.door_pivot("garage_front")
+	shutter.set_meta("opening",1.)
+	check("车库卷帘" in c.furniture.bed_hint(key),"identify the actual open entrance")
+	shutter.set_meta("opening",0.)
+	check("上床休息" in c.furniture.bed_hint(key),"clearing the last physical blocker restores the bed prompt")
+
 func run():
 	root.unfocusable=true
 	game=preload("res://dev/qa_isolated_game.gd").new(); root.add_child(game); await frames(); c=game.campaign
@@ -234,6 +272,7 @@ func run():
 		for shot in [["garage-dock",Vector3(-16,1.8,-20.8),Vector3(-15.7,.6,-25)],["lower-stock",lower.global_position-c.ORIGIN+Vector3(.08,1.06,2.34),lower.global_position-c.ORIGIN]]:
 			camera.global_position=c.ORIGIN+shot[1]; camera.look_at(c.ORIGIN+shot[2]); await frames(10); await RenderingServer.frame_post_draw; viewport.get_texture().get_image().save_png("res://qa/five-day-"+shot[0]+".png")
 		viewport.queue_free()
+	await check_bedside()
 	FileAccess.open("user://qa-practice-result.json" if "--assist" in OS.get_cmdline_user_args() else "res://qa/five-day-robot-practice.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"\t"))
 	print("FIVE_DAY_ROBOT_PRACTICE ",checks," checks ",failures.size()," failures")
 	game.return_menu(); game.queue_free(); await frames(); quit(0 if failures.is_empty() else 1)

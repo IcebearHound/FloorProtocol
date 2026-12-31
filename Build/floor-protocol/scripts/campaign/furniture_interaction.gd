@@ -149,10 +149,10 @@ func lane(p,item: Dictionary) -> float:
 		if slot not in taken: return slot
 	return INF
 
-func enter(p,item: Dictionary,night: String=""):
+func enter(p,item: Dictionary,night: String="") -> bool:
 	var shared=item.bed and item.key!="ward" and c.game.players.size()>1
 	var offset=lane(p,item) if shared else 0.
-	if not is_finite(offset): return
+	if not is_finite(offset): return false
 	var at=item.point+Basis(Vector3.UP,item.yaw).x*offset
 	var data=c.model.data
 	var row={"key":item.key,"point":[at.x,at.y,at.z],"exit":[p.position.x,p.position.y,p.position.z],"started":float(data.total_time),"yaw":item.yaw,"bed":item.bed}
@@ -163,6 +163,7 @@ func enter(p,item: Dictionary,night: String=""):
 	if not data.has("furniture_sessions"): data.furniture_sessions={}
 	data.furniture_sessions[str(p.peer_id)]=row
 	p.velocity=Vector3.ZERO
+	return true
 
 func in_bed(id: int,night: String) -> bool:
 	var data=c.model.data
@@ -212,9 +213,19 @@ func bed_hint(key: String) -> String:
 	if not furniture.has(key) or not furniture[key].bed: return ""
 	var night=night_goal(c.public)
 	if night.is_empty(): return ""
-	var own=assigned(c.game.local_player.peer_id)
+	var player=c.game.local_player
+	var own=assigned(player.peer_id)
 	if furniture.get(own,{}).get("key","")!=furniture[key].key: return "同伴的床 · 请回自己的卧室"
-	return "[ E ] 上床休息" if c.game.players.size()==1 else "[ E ] 上床  ·  %d/%d 已就位"%[waiting_count(c.public,night),c.game.players.size()]
+	if player.carrying_cargo(): return Sleep.HANDS_FULL
+	var reason=""
+	if night=="D4-02": reason=c.five_day.preparation.bedtime_blocker(c.public)
+	elif night=="D4-04": reason=c.five_day.preparation.sleep.bedroom_blocker()
+	# In co-op the first arrival can still lie down while others secure the house.
+	if c.game.players.size()>1:
+		var invite="[ E ] 上床  ·  %d/%d 已就位"%[waiting_count(c.public,night),c.game.players.size()]
+		return invite if reason.is_empty() else invite+"  ·  "+reason
+	if reason.is_empty(): return "[ E ] 上床休息"
+	return "[ E ] 再试一次" if c.notice_time>0. and reason in c.notice.text else reason
 
 func waiting(row: Dictionary) -> float:
 	if not row.bed or c.game.players.size()<=1: return 0.
@@ -297,8 +308,13 @@ func transact(id: int,value: String,key: String):
 	if not is_instance_valid(p): return
 	if value=="leave":
 		release(id); return
-	if value!="rest" or not furniture.has(key) or p.downed or p.hidden or p.captured or p.traversing or p.lift_riding or p.revive_target!=0 or p.health<=0 or p.carrying_cargo() or c.life_view.sleeping: return
-	if not c.Reach.accessible(p,c.targets[key],2.2): return
+	if value!="rest" or not furniture.has(key) or p.downed or p.hidden or p.captured or p.traversing or p.lift_riding or p.health<=0 or c.life_view.sleeping: return
+	if p.revive_target!=0 or p.carrying_cargo():
+		if furniture[key].bed: c.send_message(id,"先完成救助，再上床。" if p.revive_target!=0 else Sleep.HANDS_FULL)
+		return
+	if not c.Reach.accessible(p,c.targets[key],2.2):
+		if furniture[key].bed: c.send_message(id,"走近床边，避开遮挡再试。")
+		return
 	if not c.model.data.get("furniture_sessions",{}).get(str(id),{}).is_empty(): return
 	var night=night_goal(c.model.data) if furniture[key].bed else ""
 	if not night.is_empty():

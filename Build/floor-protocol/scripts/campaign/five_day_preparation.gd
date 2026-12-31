@@ -122,6 +122,24 @@ func rooms() -> Array:
 		if room not in result: result.append(room)
 	result.sort(); return result
 
+# Bedside previews read the replicated state. The host repeats the same
+# physical checks when everyone has settled and throughout the sleep shot.
+func bedtime_blocker(view: Dictionary) -> String:
+	var device=view.spiderbot
+	if not device.get("owned",false): return "先去驿站领取机器狗。"
+	if not device.paired or device.packed: return "到车库充电座按 E 放下并配对机器狗。"
+	if not is_instance_valid(c.spiderbot.actor) or c.spiderbot.actor.position.distance_to(robot.DOCK)>.85:
+		return "先把机器狗送回车库充电座。"
+	if float(device.battery)<Plan.MIN_ROBOT:
+		if not c.phone_power.chargers_powered(view):
+			return c.phone_power.outage_hint(view)+"。也可以靠近机器狗按 Q 换电池。"
+		return "机器狗电量 %d%%，留在充电座上充到 %d%%。"%[floori(device.battery),int(Plan.MIN_ROBOT)]
+	var bedroom=sleep.bedroom_blocker()
+	if not bedroom.is_empty(): return bedroom
+	for door in w.reinforcement.DOORS:
+		if w.reinforcement.opening(door)>.025: return "先"+w.reinforcement.Workflow.CLOSE[door]+"。"
+	return ""
+
 func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event=="D5-04" and task in ["cache","bar","gather"]:
 		var why=reserve.guard()
@@ -142,20 +160,14 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 		if preparation.get("bot_alarm",false): return "先关掉机器狗的警报。"
 		if task=="rest" and preparation.get("priority","")=="store" and reserve.amount()>reserve.CAPACITY-2*Plan.RATIONS: return "储备箱留四格，才放得下备用口粮。"
 		for key in ["bread","water"]:
-			if reserve.total(c.model.data,key)<c.game.players.size()*2: return "队伍人数或库存已变化，请先按每人两份补足面包和饮水。"
+			var gap=c.game.players.size()*2-reserve.total(c.model.data,key)
+			if gap>0: return "每人要留两份%s，全队还差 %d 份。"%[reserve.GOODS[key],gap]
 		var storage=reserve.guard()
 		if not storage.is_empty(): return storage
 	if task=="rest":
-		var device=c.model.data.spiderbot
-		if not device.packed and device.battery<Plan.MIN_ROBOT and not c.phone_power.chargers_powered(c.model.data):
-			return c.phone_power.outage_hint(c.model.data)+"。也可以靠近机器狗按 Q 换电池。"
-		if not device.get("owned",false) or not device.paired or device.packed or float(device.battery)<Plan.MIN_ROBOT or not is_instance_valid(c.spiderbot.actor) or c.spiderbot.actor.position.distance_to(robot.DOCK)>.85: return "把配过对的机器狗留在车库充电座，至少充到 60%。"
+		var reason=bedtime_blocker(c.model.data)
+		if not reason.is_empty(): return reason
 		if not sleep.ready(): return "等所有人都上了自己的床，再一起入睡。"
-		for room in rooms():
-			if absf(c.door_pivot(w.intrusion.DOORS[int(room)]).rotation.y)>.03: return "请先合上各自卧室的房门，再入睡。"
-		if 0 in rooms() and absf(c.door_pivot("bedroom_door").rotation.y)>.03: return "西卧室还有另一扇门未合实，请一起关好。"
-		for door in w.reinforcement.DOORS:
-			if w.reinforcement.opening(door)>.025: return "请先关好各处住宅入口，尤其演练时打开的车库卷帘。"
 	var optics=surveillance.guard(task)
 	return optics if not optics.is_empty() else robot.guard(task)
 
