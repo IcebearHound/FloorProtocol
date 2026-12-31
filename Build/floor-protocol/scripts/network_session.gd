@@ -17,6 +17,7 @@ var revision=0
 # A voluntary roll call, scoped to one lobby. Never part of a saved member
 # identity or the campaign loading barrier (ready_peers).
 var checked={}
+var requested_check=false
 var changed=false
 
 func setup(owner):
@@ -42,7 +43,7 @@ func reset():
 	tunnel.stop()
 	pending_reason=""
 	generation+=1; statuses.clear(); removing.clear(); invitation_address=""; local_choice=""; clock=0; revision+=1
-	checked.clear(); changed=false
+	checked.clear(); requested_check=false; changed=false
 	registration_deadlines.clear()
 
 func blocked(token: String) -> bool:
@@ -161,6 +162,9 @@ func forget(id: int):
 
 func report(value: bool):
 	if game.phase!="lobby": return
+	# Two taps can precede the same host heartbeat. Toggle the last intent,
+	# while the visible lamps and counts still come from the host.
+	requested_check=value
 	if game.authority: mark(1,value)
 	else: _report.rpc_id(1,value)
 

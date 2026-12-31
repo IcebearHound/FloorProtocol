@@ -74,6 +74,11 @@ func run():
 	check(game.network_session.has_reported(1) and part("NetworkPanel").total==1 and not part("NetworkPanel").echo,"single lamp")
 	await click(part("Handset")); await frames(6)
 	check(not game.network_session.has_reported(1) and not part("NetworkStartCampaign").disabled,"undo and voluntary start")
+	part("NetworkReady").pressed.emit()
+	part("Handset").pressed.emit()
+	game.network_session.refresh()
+	await frames()
+	check(not game.network_session.has_reported(1) and part("NetworkPanel").total==0,"second press cancels before the first status heartbeat")
 	var path=game.campaign.model.save_path
 	var saved=game.campaign_loading.resume_reader()
 	saved.begin_five_day(1947)

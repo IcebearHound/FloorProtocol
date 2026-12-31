@@ -355,7 +355,7 @@ func copy_address():
 
 func on_bell():
 	if game.phase=="lobby":
-		game.network_session.report(not game.network_session.has_reported(game.multiplayer.get_unique_id()))
+		game.network_session.report(not game.network_session.requested_check)
 	elif game.phase=="menu" and ringing<0: ring(true)
 
 func sync_lamps():

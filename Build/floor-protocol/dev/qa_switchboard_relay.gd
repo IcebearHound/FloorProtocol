@@ -84,8 +84,15 @@ func guest_route():
 
 func roll_call() -> bool:
 	if not await join_at("connected"): return false
+	if not host:
+		panel().on_bell()
+		panel().on_bell()
+	else:
+		var guest=game.multiplayer.get_peers()[0]
+		if not await wait_for(func():return not game.network_session.checked.get(guest,true),"guest can withdraw before the lamp heartbeat",8.): return false
+	if not await join_at("double-tap-checked"): return false
 	if not host and not await click_key("NetworkReady"): return false
-	if not await wait_for(func():return panel().total==1 and panel().led==not host and not game.network_session.has_reported(1),"guest operates own lamp only",8.): return false
+	if not await wait_for(func():return panel().total==1 and panel().led==(not host) and not game.network_session.has_reported(1),"guest operates own lamp only",8.): return false
 	if not await join_at("single"): return false
 	if not host and not await click_key("Handset"): return false
 	if not await wait_for(func():return panel().total==0,"both see cancellation",8.): return false
