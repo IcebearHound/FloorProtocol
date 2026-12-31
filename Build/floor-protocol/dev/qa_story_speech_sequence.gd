@@ -22,7 +22,7 @@ func run():
 			var resolved=Sequence.compose(catalog,str(rule.speaker),utterance)
 			var expected=[str(rule.prefix).strip_edges().sha256_text()+".wav"]
 			for pos in number.length():
-				var mark=["","，","","。"][pos] if key in ["repair_slip","repair_callback"] else ""
+				var mark=["","","。"][pos] if key=="safe07_registration" else ["","，","","。"][pos]
 				expected.append((Sequence.DIGITS[int(number[pos])]+mark).sha256_text()+".wav")
 			expected.append(str(rule.suffix).strip_edges().sha256_text()+".wav")
 			check(resolved.get("files",[])==expected,"every audible digit follows actual identifier in order: "+key+"/"+number)
@@ -34,7 +34,9 @@ func run():
 	for number in range(210,891):
 		var resolved=Sequence.compose(catalog,"接待员",Sequence.sentence("safe07_registration",str(number)))
 		var expected=[]
-		for digit in str(number): expected.append(Sequence.DIGITS[int(digit)].sha256_text()+".wav")
+		for pos in 3:
+			var syllable=Sequence.DIGITS[int(str(number)[pos])]+("。" if pos==2 else "")
+			expected.append(syllable.sha256_text()+".wav")
 		check(resolved.get("files",[]).size()==5 and resolved.files.slice(1,4)==expected,"every actual generated registration code retains its own three spoken digits: "+str(number))
 	var missing=catalog.duplicate(true); var rule=Sequence.RULES.repair_slip
 	missing.lines.erase((str(rule.speaker)+"\n"+"四。").sha256_text())

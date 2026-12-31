@@ -2526,7 +2526,7 @@ func dialogue(event: String,task: String) -> String:
 		"D1-05/paper_map": return "认得回去的路吧？这个拿着。纸质街区简图已放入随身记录，手机没电也能看。"
 		"D2-01/ask": return "快递。开下门。摄像头，两个。"+("还有块玻璃，都这儿了。" if c.model.data.five_day.order.glass else "都这儿了。")
 		"D2-01/label": return "旧食品面单：速冻披萨。"
-		"D2-01/station": return "到你门口了？不对吧，送件的刚走。你那件是个灰纸箱，尾号 "+codes.order+"。你再看看。"
+		"D2-01/station": return feedback.Sequences.sentence("order_callback",str(codes.order))
 		"D2-01/real_label": return "台阶上的灰纸箱，尾号 "+codes.order+"。昨晚的订单上也是这个号。"
 		"D2-01/receive": return "配送箱已收好，摄像头与订购物资已入库。"
 	return ""

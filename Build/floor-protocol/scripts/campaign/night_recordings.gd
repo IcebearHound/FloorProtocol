@@ -4,6 +4,8 @@ extends RefCounted
 const Tape=preload("res://scripts/campaign/night_line.gd")
 const DIR="res://assets/fieldwork/exchange/"
 const RATE=24000
+const DIGIT_TAKES=["digit","digit_hold","digit","digit_end"]
+const DIGIT_GAPS=[10,105,10,144]
 const CHANNEL="应急广播第一频道"
 
 static func splice(parts: Array) -> AudioStreamWAV:
@@ -26,11 +28,15 @@ static func splice(parts: Array) -> AudioStreamWAV:
 	stream.data=bytes
 	return stream
 
+# Leave the digit last in each filename: extension_cues reveals that
+# digit when its own PCM starts, including in a repeated pair like 1111.
 static func number(intro: String,value: String) -> Array:
-	var out=[intro,95]
-	for digit in value:
-		if digit in "0123456789": out.append("digit"+digit); out.append(32)
-	out.append(110)
+	var out=[intro,70]
+	if value.length()!=DIGIT_TAKES.size(): return []
+	for i in value.length():
+		if value[i] not in "0123456789": return []
+		out.append(DIGIT_TAKES[i]+value[i])
+		out.append(DIGIT_GAPS[i])
 	out.append(intro+"_tail")
 	return out
 

@@ -4,6 +4,7 @@ extends SceneTree
 const Call=preload("res://scripts/campaign/five_day_community_call.gd")
 const Speech=preload("res://scripts/dialogue/story_speech_sequence.gd")
 const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
+const Night=preload("res://scripts/campaign/night_recordings.gd")
 const Repair=preload("res://scripts/campaign/five_day_repair_tool.gd")
 
 class Pawn extends Node3D:
@@ -99,7 +100,26 @@ func check_handoff():
 	check(not receiver.mine and receiver.button.disabled,"stale incoming card cannot act as a callback")
 	receiver.free(); power.free(); local.free(); mate.free()
 
+func check_exchange_numbers():
+	for digits in ["0123","4567","8901","1111"]:
+		var calls={"codes":{"parcel":"HY-"+digits}}
+		var parts=Night.bleed_parts(calls,0)
+		var cues=Night.extension_cues(calls,"exchange_carbon")
+		var at=0.
+		var pos=0
+		for part in parts:
+			if part is int:
+				at+=part*.001
+				continue
+			if part.begins_with("digit"):
+				check(part==["digit","digit_hold","digit","digit_end"][pos]+digits[pos],"operator pair cadence: "+digits)
+				pos+=1
+				check(is_equal_approx(cues[pos][0],at) and cues[pos][1]=="尾号 "+digits.left(pos)+"·".repeat(4-pos),"operator reveals the actual digit on its cue: "+digits)
+			at+=load(Night.DIR+part+".wav").get_length()
+		check(pos==4 and is_equal_approx(Night.replay(calls,"exchange_carbon").get_length(),at),"same recorded readback on replay: "+digits)
+
 func run():
+	check_exchange_numbers()
 	check_handoff()
 	await check_cuts()
 	var visit=Visit.new(); var call=Call.new(); call.setup(visit)
@@ -142,7 +162,9 @@ func run():
 		var row=call.receipt(s)
 		var actual=Voice.lookup(row[0],row[1])
 		var expected=[]
-		for ch in digits: expected.append(Voice.lookup(Speech.NUMBER_VOICE,Speech.DIGITS[int(ch)]).file)
+		for pos in 4:
+			var part=Speech.DIGITS[int(digits[pos])]+["","，","","。"][pos]
+			expected.append(Voice.lookup(Speech.NUMBER_VOICE,part).file)
 		check(actual.get("files",[])==expected,"actual digits in order: "+digits)
 		take(row[0],row[1])
 	for text in ["012","12345","１２３４","1B33","-101","1234。"]:
@@ -150,7 +172,7 @@ func run():
 	check(Voice.lookup("你",Speech.INCIDENT+"1234").is_empty(),"no wrong speaker")
 	var opening=preload("res://scripts/campaign/five_day_story_feedback.gd").SPOKEN["D1-01/ask"][0]
 	take(opening[0],opening[1])
-	for key in ["repair_slip","repair_callback"]:
+	for key in ["repair_slip","repair_callback","order_callback"]:
 		var speaker=Speech.RULES[key].speaker
 		var numbers=["9180","1000","7008"]
 		for digit in "0123456789": numbers.append(digit.repeat(4))
@@ -166,6 +188,12 @@ func run():
 			check(clip.get("files",[]).slice(1,5)==files and files[0]!=files[1] and files[1]!=files[3],"linked digits and two distinct pair endings: "+speaker+number)
 			take(speaker,text)
 		check(Voice.lookup(speaker,Speech.sentence(key,"12A4")).is_empty(),"no partial ticket readback: "+speaker)
+	for digit in "0123456789":
+		var text=Speech.sentence("safe07_registration",digit.repeat(3))
+		var linked=Voice.lookup("接待员",Speech.DIGITS[int(digit)]).get("file","")
+		var final_take=Voice.lookup("接待员",Speech.DIGITS[int(digit)]+"。").get("file","")
+		check(linked!=final_take and Voice.lookup("接待员",text).get("files",[]).slice(1,4)==[linked,linked,final_take],"registration ends on its actual third digit: "+digit)
+		take("接待员",text)
 	take("周师傅",Repair.REQUEST)
 	for cue in Repair.WORK_LINES.values():
 		if not cue[1]: take("周师傅",cue[2])
