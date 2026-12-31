@@ -87,7 +87,10 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not await walk_target("station_medic","five_evac_medic",point("station_medic")): return false
 		if not await recover_record(): return false
 		move_to_station=false
-	return await super.physical(task_id,move_to_station)
+	if not await super.physical(task_id,move_to_station): return false
+	if task_id=="medical" and c.public.five_day.event=="E-02" and c.five_day.evacuation.route.carrying(c.public,p.peer_id):
+		if not check(p.inventory.equipped=="evac_toolbox" and not p.inventory.available("medical_record",p),"nurse keeps the only original and the carrier draws the case before opening the map"): return false
+	return true
 
 func recover_record() -> bool:
 	const Items=preload("res://scripts/campaign/physical_items.gd")
@@ -118,7 +121,7 @@ func recover_record() -> bool:
 func reclaim_evacuation_case() -> bool:
 	var e=c.five_day.evacuation
 	if e.route.carrying(c.public,1):
-		if not check(p.inventory.equipped=="evac_toolbox" and not c.panel.visible,"confirmation puts the original packed case back into the carrier's hand without opening the bag"): return false
+		if not check(p.inventory.equipped=="evac_toolbox" and not c.panel.visible,"closing the station map restores the original case without opening the bag"): return false
 	return await super.reclaim_evacuation_case()
 
 func aim(target: Node3D):

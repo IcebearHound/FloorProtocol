@@ -1460,6 +1460,13 @@ func publish_finished_task(event: String,task: String,who: Dictionary,_response:
 	initialize_event()
 	if event in ["D5-06","D5-07"] and c.model.data.five_day.event!=event:
 		c.remember_members(); c.model._checkpoint()
+	# Automatic train selection happens after crossing the doorway. Give
+	# the original carrier their case back when their card changes hands,
+	# before the platform checkpoint or a look at the map.
+	if event=="E-02" and task=="medical" and evacuation.route.carrying(c.model.data,actor):
+		var carrier=c.game.players.get(actor)
+		if is_instance_valid(carrier) and carrier.inventory.equipped=="none":
+			c.equip_owned_item(actor,"evac_toolbox",true)
 	if event=="E-02" and task=="medical" and evacuation.Release.wait_checkpoint(c.model.data):
 		# The nurse has the original card and all passengers are still on
 		# the platform. Never checkpoint a decoy, a seat or a divided party.
@@ -1467,9 +1474,8 @@ func publish_finished_task(event: String,task: String,who: Dictionary,_response:
 		c.model._checkpoint()
 	commit()
 	if event=="D5-06" and task=="bar": c.equip_owned_item(actor,"hatch_bar")
-	# On departure, restore the carrier's case after showing the two
-	# documents or consulting the station map. Never claim a grounded case.
-	if event=="E-02" and task in ["train","medical"] and evacuation.Checks.boarding_cleared(c.model.data.five_day):
+	# A previous platform save can still have a phone or drawing out.
+	if event=="E-02" and task=="train" and evacuation.Checks.boarding_cleared(c.model.data.five_day):
 		var p=c.game.players.get(actor)
 		if is_instance_valid(p) and p.inventory.equipped in ["none","phone","blueprint","plate_rubbing","medical_record"] and evacuation.route.carrying(c.model.data,actor):
 			c.equip_owned_item(actor,"evac_toolbox")

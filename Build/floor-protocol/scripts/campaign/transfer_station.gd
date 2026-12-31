@@ -9,6 +9,7 @@ const SHOW=["route","medical"]
 const ACT={"batch":"出示检修图","route":"出示检修图","terminal":"核对车次","medical":"递交伤情卡"}
 var handing=""
 var deadline=0.
+var show_until=0.
 var previous_done={}
 var _owner: WeakRef
 var e:
@@ -434,6 +435,13 @@ func pass_paper(now: float):
 		handing=""
 		return
 	if p.inventory.equipped!=document(handing) or p.inventory.busy(p): return
+	# The nurse takes the only original. Let the actual equip animation
+	# finish and the player see the card before the host removes it.
+	if handing=="medical":
+		if show_until==0.:
+			show_until=now+.7
+			deadline=show_until+1.
+		if now<show_until: return
 	handing=""
 	c.request("five_act","E-02/"+task.id,task.station)
 
@@ -455,6 +463,7 @@ func use(task: Dictionary):
 			return
 		if task.id!="batch" and p.inventory.equipped!=item:
 			handing=task.id
+			show_until=0.
 			deadline=float(c.public.total_time)+2.
 			c.request("equip_item",item)
 			return
