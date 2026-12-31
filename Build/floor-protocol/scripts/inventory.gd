@@ -56,6 +56,9 @@ func available(key: String,p) -> bool:
 	if key=="phone" and is_instance_valid(p.game.campaign) and p.game.campaign.enabled and p.game.campaign.phone_power.docked(p.peer_id): return false
 	return amount(key,p)>0 and (key in ORDER or (is_instance_valid(p.game.campaign) and p.game.campaign.active))
 
+func mobile_monitor_available(p) -> bool:
+	return p.battery>0 and available("terminal",p)
+
 func begin(p,value: String):
 	action=value; action_started=p.game.state.get("elapsed",0)
 	action_until=action_started+ACTION_LENGTHS.get(value,.6); serial+=1

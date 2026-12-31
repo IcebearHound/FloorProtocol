@@ -1577,9 +1577,10 @@ func _accept_input(id: int,packet: Dictionary):
 	p.badge=p.inventory.available("badge",p) and bool(packet.get("badge",false))
 	p.crouching=bool(packet.get("crouch",false))
 	p.flashlight=bool(packet.get("flashlight",true))
-	p.monitor=bool(packet.get("monitor",false)) and p.battery>0 and not p.captured
+	# A reliable terminal drop and a pose sent with the old inventory
+	# travel on different channels. Only a real desk can replace the handset.
 	p.stationary_monitor=bool(packet.get("stationary",false)) and _near(p,"security")
-	if p.stationary_monitor: p.monitor=bool(packet.get("monitor",false)) and not p.captured
+	p.monitor=bool(packet.get("monitor",false)) and not p.captured and (p.stationary_monitor or p.inventory.mobile_monitor_available(p))
 	p.channel=clampi(int(packet.get("channel",0)),0,7)
 	if p.station_latched and not packet.get("grasp",packet.get("hold",false)): p.station_latched=false
 	p.task_hold=bool(packet.get("hold",false)) and not p.captured and not p.inventory.bag_open and not p.inventory.busy(p)
@@ -1690,7 +1691,7 @@ func _apply_snapshot(payload: PackedByteArray):
 			p.target_yaw=s.yaw
 			p.pitch=s.get("pitch",0.0); p.flashlight=s.get("flashlight",false)
 			p.crouching=s.crouch
-		if p.local and p.battery<=0 and not p.stationary_monitor: p.monitor=false
+		if p.local and p.monitor and not p.stationary_monitor and not p.inventory.mobile_monitor_available(p): p.monitor=false
 	for key in state.get("doors",{}): world.doors[key].opened=state.doors[key]
 	if boot_args.has("--join-test") and state.get("net_supply_check",false) and net_test_stage==0 and is_instance_valid(local_player) and local_player.supplies.battery>0:
 		net_test_stage=1
@@ -1917,6 +1918,7 @@ func _action(id: int,action: String,value: String):
 				p.battery=minf(100,p.battery+40)
 			campaign.introduce_items(id,[{"key":"tool","flow":"repel" if p.role==1 else "charge","n":roundi(p.battery)}])
 			p.tool_charges-=1
+			if p.tool_charges==0 and p.inventory.equipped=="tool": p.inventory.equipped="none"
 			p.inventory.begin(p,"tool")
 
 func violate(p,amount: float,reason: String,announce: bool=true):

@@ -268,7 +268,20 @@ func drop_and_recover(key: String):
 	var row=s.get("ground",{}).get(id,{})
 	check(row.get("item","")==key and bag.amount(key,p)==amount-1 and bag.equipped=="none" and receipt("drop",key),"G_drops_one_"+key)
 	if row.is_empty(): return
-	if key=="tapes":
+	if key=="terminal":
+		game._accept_input(p.peer_id,{"monitor":true})
+		check(not p.monitor and p.battery>0,"stale_pose_cannot_use_a_dropped_terminal")
+		game._accept_input(p.peer_id,{"monitor":true,"stationary":true})
+		check(not p.monitor and not p.stationary_monitor,"a_station_flag_does_not_substitute_for_the_desk")
+		var charge=p.battery
+		p.battery=0.
+		check(approach("security"),"security_desk_reachable_without_terminal")
+		game._accept_input(p.peer_id,{"monitor":true,"stationary":true})
+		check(p.monitor and p.stationary_monitor,"fixed_desk_needs_neither_handset_nor_battery")
+		game._accept_input(p.peer_id,{})
+		p.battery=charge
+		on_floor()
+	elif key=="tapes":
 		check(row.get("tape","")==originals.back() and bag.tape_ids==[originals.front()] and s.tapes==archive,"dropping_last_original_keeps_all_team_evidence")
 	else:
 		check(s.team_fuses==fuses-1,"ground_fuse_is_not_a_carried_fuse")
@@ -287,6 +300,10 @@ func drop_and_recover(key: String):
 	await tap(KEY_E)
 	settle()
 	game.request_action("ground_take",id)
+	if key=="terminal":
+		game._accept_input(p.peer_id,{"monitor":true})
+		check(p.monitor and not p.stationary_monitor,"recovered_terminal_supports_mobile_monitoring")
+		game._accept_input(p.peer_id,{})
 	if key=="fuse":
 		game.guidance.refresh()
 		check(game.guidance.destination("loose_fuse_"+id).is_empty() and preload("res://scripts/shift_log.gd").checklist(game)[1][5]=="power","recovered_fuse_retires_the_pin_and_restores_the_breaker_stop")
@@ -309,6 +326,7 @@ func quest_items():
 		hold(2.9)
 		check(key in s.tapes and key in bag.tape_ids,"physical_original_archived_"+key)
 	check(bag.amount("fuse",p)==2 and s.team_fuses==2 and bag.amount("tapes",p)==2 and bag.tape_ids==s.tapes and s.tapes==Tapes.KEYS.slice(0,2),"quest_inventory_tracks_physical_fuses_and_originals",[bag.amount("fuse",p),s.team_fuses,bag.tape_ids,s.tapes])
+	await drop_and_recover("terminal")
 	if bag.amount("fuse",p)>0: await drop_and_recover("fuse")
 	if bag.tape_ids.size()==2: await drop_and_recover("tapes")
 	on_floor(); settle()
@@ -427,7 +445,11 @@ func handoffs():
 	var returned=bag.tape_ids+other.inventory.tape_ids
 	var archived=s.tapes.duplicate()
 	other.battery=10.
+	game._action(999,"inventory_equip","tool")
+	s.elapsed=maxf(s.elapsed,other.inventory.action_until)+.02
+	check(other.inventory.equipped=="tool","last_role_tool_in_hand")
 	game._action(999,"tool","")
+	check(other.inventory.equipped=="none" and other.held_item.desired(other)=="tool","last_tool_releases_hand_without_truncating_use")
 	game._peer_disconnected(999)
 	game._peer_disconnected(999)
 	check(returned.size()==2 and bag.tape_ids==returned and s.tapes==archived,"host_receives_only_physical_originals_once_without_repeating_the_reward")
