@@ -240,6 +240,9 @@ func _process(_delta):
 	x=clampf(x,18.-(size.x-box.size.x)*.5,screen.x-18.-(size.x+box.size.x)*.5)
 	box.position=Vector2(x+(size.x-box.size.x)*.5,top)
 	if lanes:
+		var dx=lanes.beside_hand(box,screen.x)
+		box.position.x+=dx
+		x+=dx
 		var obstacles=lanes.occupied(source.get_parent(),is_notice,false)
 		top=lanes.nearest(box,obstacles,screen.y-16.)
 	else:

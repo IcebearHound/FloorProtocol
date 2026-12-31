@@ -10,6 +10,7 @@ var card_top=INF
 var card_shift=0.
 var layout=""
 var signout=Rect2()
+var held=Rect2()
 
 # The optional top-right slot follows the same floor as the director.
 # The physical receiver and the dialogue skip key have their own priority.
@@ -40,7 +41,10 @@ static func bounds(surface: Control,item: Control) -> Rect2:
 func occupied(surface: Control,include_prompt: bool,include_notice: bool) -> Array[Rect2]:
 	var boxes: Array[Rect2]=[]
 	if signout.has_area(): boxes.append(signout)
-	for item in [c.actions.textbox,c.interaction_indicator,c.objective_hud,c.survival.close_call.caption,c.five_day.carbon.cue]:
+	if held.has_area(): boxes.append(held)
+	var caption=caption_bounds(surface)
+	if caption.has_area(): boxes.append(caption.grow(GAP))
+	for item in [c.interaction_indicator,c.objective_hud,c.survival.close_call.caption,c.five_day.carbon.cue]:
 		var area=bounds(surface,item)
 		if area.has_area(): boxes.append(area.grow(GAP))
 	if is_instance_valid(c.actions.observation_hint) and c.actions.observation_hint.is_visible_in_tree():
@@ -72,6 +76,80 @@ func occupied(surface: Control,include_prompt: bool,include_notice: bool) -> Arr
 	var receipt=bounds(surface,c.game.hud.achievements.receipt)
 	if receipt.has_area(): boxes.append(receipt.grow(GAP))
 	return boxes
+
+func caption_bounds(surface: Control) -> Rect2:
+	var line=c.actions.textbox
+	if not is_instance_valid(line) or not line.is_visible_in_tree(): return Rect2()
+	if not line.walking: return bounds(surface,line)
+	var local=surface.get_global_transform_with_canvas().affine_inverse()*line.get_global_transform_with_canvas()
+	return local*line.walk_rect()
+
+# The handset is composited from the hand camera; the carton is a world
+# mesh. Reserve only this player's visible prop, never a queued pickup or
+# the parcel in a teammate's arms.
+func held_bounds(surface: Control) -> Rect2:
+	var p=c.game.local_player
+	if not is_instance_valid(p) or not p.camera.current: return Rect2()
+	var eye: Camera3D=p.camera
+	var local=surface.get_global_transform_with_canvas().affine_inverse()
+	var part: MeshInstance3D
+	var arms=p.arm_motion
+	var box=c.five_day.parcel
+	if is_instance_valid(arms.lock_slip) and arms.lock_slip.clock.is_visible_in_tree() and arms.surface.is_visible_in_tree():
+		part=arms.lock_slip.get_parent().get_node("HandsetOLED")
+		eye=arms.view_camera
+		local=local*arms.surface.get_global_transform_with_canvas()*Transform2D.IDENTITY.scaled(arms.surface.size/Vector2(arms.viewport.size))
+	elif is_instance_valid(box) and p.inventory.equipped=="parcel" and c.five_day.carrying(c.public,p.peer_id):
+		part=box.get_node("SealedCarton")
+	if not is_instance_valid(part) or not part.is_visible_in_tree(): return Rect2()
+	var mesh=part.get_aabb()
+	var area=Rect2()
+	for i in 8:
+		var corner=part.to_global(mesh.get_endpoint(i))
+		if eye.is_position_behind(corner): return Rect2()
+		var at=local*eye.unproject_position(corner)
+		area=Rect2(at,Vector2.ZERO) if i==0 else area.expand(at)
+	if not area.intersects(Rect2(Vector2.ZERO,surface.size)): return Rect2()
+	return area.grow(GAP)
+
+# Prefer the space beside the phone to climbing over the pickup prompt.
+# Keep a steady centre while the hand sways; wide lines move up instead.
+func beside_hand(box: Rect2,width: float) -> float:
+	if held.position.x<=width*.5 or not box.intersects(held): return 0.
+	var edge=floorf(held.position.x-4.-box.size.x)
+	if edge<24.: return 0.
+	return clampf(roundf(width*.4-box.size.x*.5),24.,edge)-box.position.x
+
+func fit_walking(surface: Control):
+	var line=c.actions.textbox
+	held=Rect2()
+	if not is_instance_valid(line): return
+	# The director's other baselines, close-ups and calls own their frames.
+	if not c.active or c.game.ui_block or c.panel.visible or not c.actions.talking.is_empty() or signout.has_area() or line.field_baseline!=739. or line.on_line:
+		line.place_walk(false)
+		return
+	held=held_bounds(surface)
+	if not line.is_visible_in_tree() or line.bottom_limit<=0. or line.reply_height>0. or line.decorated or line.facts.visible:
+		line.place_walk(false)
+		return
+	var box=line.walk_rect()
+	var origin=line.position.x+box.position.x-line.walk_dx
+	box.position.y=line.position.y
+	var placed=walking_band(surface,box)
+	line.place_walk(true,placed.position.x-origin)
+	line.position.y=placed.position.y
+
+func walking_band(surface: Control,box: Rect2) -> Rect2:
+	box.position.x=roundf((surface.size.x-box.size.x)*.5)
+	box.position.y=minf(box.position.y,surface.size.y-16.-box.size.y)
+	box.position.x+=beside_hand(box,surface.size.x)
+	if held.has_area() and box.intersects(held):
+		var blocked: Array[Rect2]=[held]
+		var task=bounds(surface,c.objective_hud)
+		if task.has_area(): blocked.append(task.grow(GAP))
+		box.position.y=nearest(box,blocked,surface.size.y-16.)
+	box.position.y=maxf(12.,box.position.y)
+	return box
 
 # The 02 line keys stop being targets as soon as the call succeeds. Follow
 # the actual print, including on a restored shift, not the interaction ray.
@@ -120,17 +198,19 @@ func fit_signout(surface: Control):
 # Fit the held-action card after the walking subtitle, before the key rows.
 func fit_card(surface: Control):
 	fit_signout(surface)
+	fit_walking(surface)
 	var card=c.interaction_indicator
 	if not card.visible: return
 	var box=card.get_rect()
 	if layout==card.card_layout and is_equal_approx(card_top,card.offset_top):
 		box.position.y-=card_shift
 	var top=box.position.y
-	var caption=bounds(surface,c.actions.textbox)
-	if (caption.has_area() and box.intersects(caption.grow(GAP))) or (signout.has_area() and box.intersects(signout)):
+	var caption=caption_bounds(surface)
+	var prop=signout if signout.has_area() else held
+	if (caption.has_area() and box.intersects(caption.grow(GAP))) or (prop.has_area() and box.intersects(prop)):
 		var blocked: Array[Rect2]=[]
 		if caption.has_area(): blocked.append(caption.grow(GAP))
-		if signout.has_area(): blocked.append(signout)
+		if prop.has_area(): blocked.append(prop)
 		var task=bounds(surface,c.objective_hud)
 		if task.has_area(): blocked.append(task.grow(GAP))
 		top=nearest(box,blocked,surface.size.y-16.)

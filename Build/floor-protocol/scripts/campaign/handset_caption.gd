@@ -17,6 +17,37 @@ var next_sample=0
 var accent: Color
 var footer: HBoxContainer
 var track: Control
+var walking=false
+var walk_dx=0.
+var walk_feather: GradientTexture2D
+
+func _ready():
+	super()
+	# Only the fade changes. Keep the same dark centre under the first
+	# and last glyphs even when the backing no longer has wide wings.
+	walk_feather=feather.duplicate(true)
+	walk_feather.gradient.offsets=PackedFloat32Array([0,.03,.5,.97,1])
+	sort_children.connect(func():
+		if walk_dx!=0.: align_rows())
+	mast.resized.connect(queue_redraw)
+
+# The shaped lines include the unrevealed part of the sentence. The cut,
+# type size and advance stay fixed as it prints. Never resize the textbox:
+# replies, optical views and calls borrow its unshifted layout.
+func walk_rect() -> Rect2:
+	var span=minf(size.x,maxf(body.get_content_width(),mast.get_combined_minimum_size().x)+56.)
+	return Rect2(roundf((size.x-span)*.5)+walk_dx,0,span,size.y)
+
+func align_rows():
+	mast.get_parent().position.x=get_theme_stylebox("panel").get_margin(SIDE_LEFT)+walk_dx
+
+func place_walk(active: bool,dx:=0.):
+	if walking==active and walk_dx==dx: return
+	if walk_dx!=dx:
+		walk_dx=dx
+		align_rows()
+	walking=active
+	queue_redraw()
 
 func beside(audio,until: int,left_edge: float) -> bool:
 	var entry: Dictionary=audio.current
@@ -196,6 +227,10 @@ func draw_track():
 		if end>x0: track.draw_line(Vector2(x0,y),Vector2(end,y),accent,3.)
 
 func _draw():
+	if walking and not on_line and bottom_limit>0. and reply_height<=0.:
+		if dark_backing: draw_rect(walk_rect(),Color("040606f7"))
+		else: draw_texture_rect(walk_feather,walk_rect(),false)
+		return
 	if not on_line:
 		super()
 		return

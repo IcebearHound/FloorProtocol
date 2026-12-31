@@ -5,6 +5,24 @@ var collect_at_box=false
 var pickup_directions=""
 var pickup_slip=""
 var saw_collection=false
+var parcel_only="--parcel-only" in OS.get_cmdline_user_args()
+
+# Resume and stop at D1-02. Use the same phone, counter, lift, drop and
+# recovery as the continuous route, then let its ordinary save checks run.
+func route():
+	if not parcel_only:
+		await super.route()
+		return
+	if not check(qa_timing=="realtime" and DisplayServer.get_name()!="headless" and not OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT").is_empty(),"rendered parcel handoff at real speed"): return
+	if not check(current_endpoint()=="D1-02" and not c.public.five_day.done.has("sms") and p.inventory.equipped=="phone","real checkpoint before collection with phone in hand"): return
+	if not await phone("sms"): return
+	var original=game.subtitle_size
+	var dark=game.dark_subtitles
+	if "--large-captions" in OS.get_cmdline_user_args():
+		game.subtitle_size=2; game.dark_subtitles=true
+	var taken=await physical("parcel")
+	game.subtitle_size=original; game.dark_subtitles=dark
+	if taken: check(p.inventory.equipped=="parcel" and c.five_day.carrying(c.public,p.peer_id),"restored hands after the dropped parcel")
 
 func directions_retired() -> bool:
 	var row=c.field_calm.lanes.feedback
@@ -14,7 +32,51 @@ func directions_retired() -> bool:
 func capture_endpoint(tag: String="endpoint"):
 	if DisplayServer.get_name()!="headless" and tag in ["dispatch-consult","dispatch-directions","desk","stub","dropped"]:
 		RenderingServer.frame_post_draw.connect(check_parcel_prompt.bind(tag),CONNECT_ONE_SHOT)
+	if parcel_only and tag in ["hand-parcel","grip"]:
+		RenderingServer.frame_post_draw.connect(check_held_caption.bind(tag),CONNECT_ONE_SHOT)
 	await super.capture_endpoint(tag)
+
+func check_held_caption(tag: String):
+	var line=c.actions.textbox
+	var screen=line.get_parent()
+	var lanes=c.field_calm.lanes
+	var band=lanes.caption_bounds(screen)
+	var spoken=preload("res://scripts/campaign/five_day_story_feedback.gd").SPOKEN["D1-02/parcel"][0]
+	var width=maxf(line.body.get_content_width(),line.mast.size.x)
+	check(line.is_visible_in_tree() and line.walking and line.speaker.text==spoken[0] and line.body.get_parsed_text()==spoken[1] and line.hints.is_visible_in_tree(),"original courier line, name and skip control: "+tag)
+	check(line.body.get_theme_font_size("normal_font_size")==25+5*game.subtitle_size and line.dark_backing==game.dark_subtitles and line.body.get_content_height()<=line.body.size.y+2,"complete caption at selected size: "+tag)
+	check(Rect2(Vector2.ZERO,screen.size).encloses(band) and band.size.x>=width and band.size.x<=width+58. and absf(line.body.get_global_rect().get_center().x-band.get_center().x)<2.,"compact backing follows the actual row: "+tag)
+	var phone=tag=="hand-parcel"
+	var arms=p.arm_motion
+	var face=arms.lock_slip.get_parent().get_node("HandsetOLED") if phone else c.five_day.parcel.get_node("AuntWaybill/Adhesive")
+	var eye=arms.view_camera if phone else p.camera
+	var area=Rect2()
+	var half=face.mesh.size*.5
+	for i in 4:
+		var at=face.to_global(Vector3(-half.x if i%2==0 else half.x,-half.y if i<2 else half.y,0))
+		var point=eye.unproject_position(at)/eye.get_viewport().get_visible_rect().size*screen.size
+		area=Rect2(point,Vector2.ZERO) if i==0 else area.expand(point)
+	print("PARCEL_BAND ",tag," screen=",screen.size," font=",line.letter_size," band=",band," print=",area)
+	check(face.is_visible_in_tree() and area.has_area() and not area.grow(6.).intersects(band),"caption clears projected glass or 101 waybill: "+tag)
+	# Also probe a full-width four-line footprint against this actual pose.
+	# Never replace or complete the spoken line to do it.
+	var height=band.size.y+3.*line.body.get_line_height(0)
+	var wide=lanes.walking_band(screen,Rect2(0,line.field_baseline-height,line.size.x,height))
+	check(Rect2(Vector2.ZERO,screen.size).encloses(wide) and not wide.intersects(area.grow(6.)) and wide.size==Vector2(line.size.x,height),"full four-line measure clears the same pose without resizing: "+tag)
+	for row in [lanes.hints,lanes.feedback]:
+		if row.is_visible_in_tree(): check(not row.ink_rect().intersects(band) and not row.ink_rect().intersects(area),"keys and feedback clear both caption and print: "+tag)
+	if not phone:
+		var footer=c.handbook.quickbar.get_meta("action_footer_cues",[])
+		check(footer.any(func(row):return row.id==&"drop" and row.key=="G"),"drop key remains in the equipment bar")
+		return
+	check(c.item_intro.grip.docked and lanes.hints.is_visible_in_tree() and is_instance_valid(lanes.hints.pair),"combined E/T pickup remains visible")
+	var unread=c.handbook.phone.juxin.unread_counts()
+	var zhou=int(unread.get(c.five_day.phone_intro.CONTACT,0))
+	var aunt=int(unread.get("npc:张阿姨 · 通讯录",0))
+	var slip=arms.lock_slip
+	print("PARCEL_UNREAD repair=",zhou," aunt=",aunt," locked=",slip.count)
+	var note=slip.current==preload("res://scripts/campaign/lock_slip.gd").SMS
+	check(aunt==0 and slip.clock.is_visible_in_tree() and slip.count==zhou and (not note or slip.text=="%d条短信"%zhou),"the lock note matches the other conversation, not the read aunt thread")
 
 func check_parcel_prompt(tag: String):
 	var row=c.field_calm.lanes.feedback
@@ -32,6 +94,11 @@ func check_parcel_prompt(tag: String):
 				check(row.is_visible_in_tree() and row.signature==pickup_slip and reader.text in pickup_slip and "面单" in pickup_slip and "左边" not in pickup_slip,"live Q slip matches the reader without giving stale directions: "+tag)
 		"dropped":
 			check(c.aim_key=="five_cargo" and "[ E ] 捡起包裹" in c.prompt.text,"the unheld carton offers a ground pickup")
+			if parcel_only:
+				var screen=c.actions.textbox.get_parent()
+				var lanes=c.field_calm.lanes
+				var band=lanes.caption_bounds(screen)
+				check(not lanes.held.has_area() and (not band.has_area() or absf(band.get_center().x-screen.size.x*.5)<1.),"dropping releases the carrying lane")
 
 func watch_collection():
 	if saw_collection or not c.public.five_day.done.has("parcel"): return
