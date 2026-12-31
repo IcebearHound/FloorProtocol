@@ -15,6 +15,8 @@ const DOOR="service_Hospital_Door_swing"
 # and grips went through the half-open ward door despite the .72 m chassis.
 const CHAIR_SCALE=Vector3(.708,.835,.84)
 const CART_PICKUP_TITLE="门诊入口的物资车"
+const LESSONS=["surface","supplies","record"]
+const TASKS_WITH_GRIP=["trolley","wheelchair"]+LESSONS
 var CART_START:
 	get: return Space.point(c,"B01",Vector3(-80.65,.04,-49))
 var CART_ROUTE:
@@ -41,6 +43,7 @@ var printed
 var extension_view
 var intercom
 var active_key=""
+var grip_tokens={}
 var fittings: Node3D
 var sheet: MeshInstance3D
 var nurse: Node3D
@@ -100,6 +103,7 @@ func body(title: String,size: Vector3) -> CharacterBody3D:
 	return node
 
 func restore():
+	grip_tokens.clear()
 	close_extension()
 	retire_sheet()
 	if is_instance_valid(phone): phone.restore()
@@ -159,14 +163,21 @@ func follow_grip(player,input: Vector2,delta: float) -> Vector2:
 
 func initialize(event: String):
 	if event!="D3-02": return
+	grip_tokens.clear()
 	var f=c.model.data.five_day
 	var bed_at=Space.point(c,"B01",Vector3(-76.7,.04,-45.4))
 	f.world["clinic"]={"cart":[CART_START.x,CART_START.y,CART_START.z],"cart_leg":0,"cart_owner":0,"chair":[CHAIR_START.x,CHAIR_START.y,CHAIR_START.z],"chair_leg":0,"chair_owner":0,"chair_yaw":0.0,"bed":[bed_at.x,bed_at.y,bed_at.z],"bed_crossing":false,"bed_clear":false,"collected":false,"delivered":false,"isolated":false,"surface":false,"supplies":false,"recorded":false,"kit":false}
 	w.set_door(DOOR,true)
 
-func guard(event: String,task: String,_who: Dictionary) -> String:
+func guard(event: String,task: String,who: Dictionary) -> String:
 	if event!="D3-02": return ""
 	var s=c.model.data.five_day.world.clinic
+	if task=="kit":
+		# Taking the case ends this visit for everyone. A teammate may skip
+		# a paused sample, but not interrupt the person still watching it.
+		for lesson in LESSONS:
+			var hold=c.model.data.five_day.holds.get(lesson,{})
+			if int(hold.get("actor",0))!=int(who.id) and live_grip(lesson,hold): return "同伴正在看示范，等他松手后再拿应急包。"
 	if task=="trolley" and int(s.cart_leg)<CART_ROUTE.size(): return "握住黄把手，往大厅右边推。找棕色的“收货处”牌子。"
 	if task=="extension" and (not s.isolated or c.model.flag(DOOR+"_open")): return "先关好隔离门。"
 	if task=="lane" and not s.bed_clear: return "站在走廊侧边，让急救床完整通过。"
@@ -174,21 +185,28 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if task=="door" and not w.interaction.closed(DOOR): return "等隔离门合实，先移开门扇旁的阻挡。"
 	return ""
 
+func live_grip(task: String,hold: Dictionary) -> bool:
+	if hold.is_empty() or hold.get("released",false): return false
+	var actor=int(hold.actor); var input=w.inputs.get(actor,{})
+	if input.get("event","")!="D3-02" or input.get("task","")!=task or not input.get("held",false) or float(c.model.data.total_time)-float(input.get("at",-100))>.3: return false
+	var who=w.request_context(actor,hold.station)
+	return not who.is_empty() and who.get("token","")==grip_tokens.get(task,"")
+
 func prepare_hold(event: String,task: String,who: Dictionary):
-	if event!="D3-02" or task not in ["trolley","wheelchair","surface","supplies","record"]: return
+	if event!="D3-02" or task not in TASKS_WITH_GRIP: return
 	var f=c.model.data.five_day; var hold=f.holds.get(task,{})
 	var job=w.Rules.find_task(c.model.data,task); var id=int(who.get("id",0))
-	if f.event!=event or f.failed or hold.is_empty() or job.is_empty() or not w.Rules.available(c.model.data,job): return
+	if f.event!=event or f.failed or job.is_empty() or not w.Rules.available(c.model.data,job): return
 	var station=str(job.station)
 	if id<=0 or who.get("station","")!=station or w.request_context(id,station).is_empty(): return
-	var primary=int(hold.actor)
-	if primary==id: return
-	var input=w.inputs.get(primary,{})
-	var live=input.get("event","")==event and input.get("task","")==task and input.get("held",false) and float(c.model.data.total_time)-float(input.get("at",-100))<=.3
-	if live and not w.request_context(primary,station).is_empty(): return
-	# Preserve the actual trolley pose and the nurse's demonstrated work when
-	# a released or disconnected operator is replaced by a validated teammate.
-	hold.actor=id; w.inputs.erase(primary)
+	var primary=int(hold.get("actor",0))
+	if primary>0 and primary!=id:
+		if live_grip(task,hold): return
+		hold.actor=id
+		if w.inputs.get(primary,{}).get("task")==task: w.inputs.erase(primary)
+	# Only the live pulse is personal. Parking and the demonstration survive
+	# a reload, but a slot reused by a different resident inherits no pulse.
+	grip_tokens[task]=who.get("token","")
 
 func route_fraction(start: Vector3,route: Array,leg: int,at: Vector3) -> float:
 	if leg>=route.size(): return 1.0
@@ -273,6 +291,11 @@ func inputs(delta: float,held: Dictionary):
 	var f=c.model.data.five_day
 	if f.event!="D3-02" or not f.world.has("clinic"): return
 	var s=f.world.clinic
+	for id in held.keys():
+		var task=held[id].task
+		if task not in TASKS_WITH_GRIP or held[id].get("token","")==grip_tokens.get(task,""): continue
+		held.erase(id)
+		if w.inputs.get(id,{}).get("task")==task: w.inputs.erase(id)
 	for pair in [["trolley","cart",cart,CART_ROUTE,CART_START],["wheelchair","chair",chair,CHAIR_ROUTE,CHAIR_START]]:
 		var pushers=[]
 		for id in held.keys():

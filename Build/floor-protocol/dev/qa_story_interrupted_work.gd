@@ -23,8 +23,9 @@ class FixtureWorld extends RefCounted:
 	var c
 	var inputs={}
 	var contexts={1:true,2:true}
+	var identities={}
 	func request_context(id: int,station: String) -> Dictionary:
-		return {"id":id,"station":station,"online":c.game.players.keys()} if contexts.get(id,false) and c.game.players.has(id) else {}
+		return {"id":id,"station":station,"online":c.game.players.keys(),"token":identities.get(id,"")} if contexts.get(id,false) and c.game.players.has(id) else {}
 	func set_door(_key: String,_open: bool): pass
 class RecoveryClaimFixture extends "res://scripts/campaign/five_day_recovery.gd":
 	# Test only claim ownership. Real threat/closed-door/material guards remain
@@ -145,6 +146,37 @@ func handoff(module,event: String,task: String,method: String):
 		module.boarding.effect(task)
 		for id in affected: module.boarding.effect(id)
 		check(int(current.board_kits)==10-affected.size() and current.boarding.size()==affected.size() and affected.all(func(id):return current.boarding.get(id.trim_prefix("board_"),false) and f.done.has(id) and not f.holds.has(id)),event+"/"+task+" releases its exact frames once, retiring competing holds")
+
+func clinic_relay(clinic):
+	world.identities={1:"a".repeat(64),2:"b".repeat(64)}
+	for task in ["surface","supplies","record"]:
+		var job=prepare("D3-02",task); var f=campaign.model.data.five_day
+		f.world.clinic={}
+		var guest=world.request_context(2,job.station); var host=world.request_context(1,job.station)
+		guest.merge({"event":"D3-02","task":task,"held":true,"at":10.0})
+		clinic.prepare_hold("D3-02",task,guest)
+		check(Rules.start_hold(campaign.model,"D3-02",task,guest).ok,task+" guest reaches the nurse first")
+		world.inputs[2]=guest
+		Rules.hold_tick(campaign.model,.2,world.inputs)
+		clinic.prepare_hold("D3-02",task,host)
+		check(not Rules.start_hold(campaign.model,"D3-02",task,host).ok and not clinic.guard("D3-02","kit",host).is_empty(),task+" a second arrival cannot replace a live grip or take the case out of the demonstration")
+		if task=="surface":
+			# Pre-intercom saves in the first stroke use this hold as proof
+			# that the original sequence has already reached the nurse.
+			f.done.erase("visit_line")
+		Rules.tick(campaign.model,.1,[1])
+		check(f.holds.get(task,{}).get("released",false) and not Rules.hands_busy(f,2),task+" offline work releases the hand without dropping the sample")
+		if not f.holds.has(task): continue
+		f.holds=JSON.parse_string(JSON.stringify(f.holds))
+		if task=="surface": check(Rules.prior_lesson(f),"an interrupted legacy visit does not restart the upstairs errand")
+		check(clinic.guard("D3-02","kit",host).is_empty(),task+" optional case pickup is free after a release")
+		clinic.prepare_hold("D3-02",task,host)
+		check(Rules.start_hold(campaign.model,"D3-02",task,host).ok and f.holds[task].actor==1 and not f.holds[task].released and f.holds[task].progress==.2 and not world.inputs.has(2),task+" the next resident resumes precisely the saved progress")
+		check(Rules.hands_busy(f,1) and not Rules.hands_busy(f,2),task+" only the new operator is busy")
+		Rules.hold_tick(campaign.model,.1,{})
+		check(not Rules.hands_busy(f,1) and f.holds[task].progress==.2,task+" looking away releases both hands without discarding the lesson")
+	world.identities.clear()
+
 func partial_bank(module):
 	prepare("D4-02","board_north")
 	var f=campaign.model.data.five_day
@@ -181,6 +213,7 @@ func run():
 	preparation.boarding.w=world; preparation.boarding.c=campaign
 	var recovery=RecoveryClaimFixture.new(); recovery.w=world; recovery.c=campaign
 	for task in ["surface","supplies","record"]: handoff(clinic,"D3-02",task,"prepare_hold")
+	clinic_relay(clinic)
 	handoff(group,"D4-01","slit","claim_work")
 	handoff(preparation,"D4-02","alarm","claim_work")
 	for task in ["west_front","south","west","east","north","entry_side","north_room","release"]: handoff(preparation,"D4-02","board_"+task,"claim_work")
@@ -205,11 +238,21 @@ func run():
 	clinic.inputs(.1,{})
 	check(not f.holds.has("trolley") and int(f.world.clinic.cart_owner)==0 and clinic.cart.position==pose,"releasing trolley stops and releases custody without moving it")
 	partner.position=clinic.cart.position+Vector3(.2,0,-1.2)
-	check(Rules.start_hold(campaign.model,"D3-02","trolley",claimant(job,2)).ok,"replacement operator claims the released trolley")
-	who=claimant(job,2); who.task="trolley"; who.held=true
+	world.identities[2]="b".repeat(64)
+	who=world.request_context(2,job.station); who.task="trolley"; who.held=true
+	clinic.prepare_hold("D3-02","trolley",who)
+	check(Rules.start_hold(campaign.model,"D3-02","trolley",who).ok,"replacement operator claims the released trolley")
 	for i in 12:
 		clinic.inputs(.1,{2:who}); Rules.hold_tick(campaign.model,.1,{2:who}); await physics_frame
 	check(clinic.cart.position.z>pose.z+.5 and float(f.holds.get("trolley",{}).get("progress",-1))>partial,"replacement operator resumes same physical trolley route after obstruction clears")
+	pose=clinic.cart.position
+	world.identities[2]="c".repeat(64)
+	who=world.request_context(2,job.station); who.task="trolley"; who.held=true
+	world.inputs[2]={"task":"trolley"}
+	var pending={2:who}
+	clinic.inputs(.1,pending)
+	check(pending.is_empty() and not world.inputs.has(2) and not f.holds.has("trolley") and f.world.clinic.cart_owner==0 and clinic.cart.position==pose,"a reused peer number cannot keep pushing with the previous operator's pulse")
+	world.identities.clear()
 	var fuel=preload("res://scripts/campaign/five_day_fuel.gd").new(); fuel.w=world; fuel.c=campaign
 	fuel.cart=body(Vector3(.7,.8,.7),1); fuel.gate=AnimatableBody3D.new(); scene.add_child(fuel.gate)
 	job=prepare("D2-03","cart"); f=campaign.model.data.five_day

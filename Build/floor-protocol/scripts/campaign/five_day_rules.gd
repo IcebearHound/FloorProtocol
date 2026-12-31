@@ -893,6 +893,7 @@ static func guard(model,event_id: String,task_id: String,who: Dictionary) -> Dic
 # These jobs preserve work at the fixture, not a permanent claim by a peer.
 # Moving props, helper teams and patient work have their own handoff rules.
 static func shared_work(event_id: String,task_id: String) -> bool:
+	if event_id=="D3-02": return task_id in ["surface","supplies","record"]
 	return event_id+"/"+task_id in ["D1-03/board","D2-01/glass","D2-02/latch","D2-03/charge","D3-06/wrap","D3-06/glass","D3-06/bolt"]
 
 # A saved partial job still names its last operator. Only a live claim
