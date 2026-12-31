@@ -69,6 +69,8 @@ class Comb:
         self.top = dict(silver=14., bun=7., wave=11., part=16., crop=5., temples=5.,
                         bob=14., sweep=11., fringe=14.)[self.style]
         self.part = rad(dict(silver=17., bun=4., part=-3., bob=-7., sweep=25.).get(self.style,0.))
+        if self.close_part and self.style=='part':
+            self.part = rad(9.)
 
     def line(self, a):
         k = np.degrees(abs(a))
@@ -132,6 +134,8 @@ class Comb:
             # strip of bare cap between two rows of dark cut ends.
             distance = np.arcsin(d[...,0])-self.part
             tint = tint*(1.-.405*np.exp(-(distance/.174)**2)*ease(-.65,-.18,d[...,2]))
+            if self.style=='silver':
+                tint *= .83-.17*(1.-ease(.0,.24,t))
         uv = np.stack((np.broadcast_to(np.arange(89)*5,lat.shape),lat),axis=-1)
         self.chunks.append((p.reshape(-1,3), quads(23,89), d.reshape(-1,3),
                             uv.reshape(-1,2), np.zeros((d.size//3,2)),tint.ravel()))
@@ -200,6 +204,10 @@ class Comb:
             if self.style=='silver':
                 extra += (3.5+1.4*toss())*np.sin(2.1*np.pi*t-.52*toss())
                 a += .105*np.sin(1.8*np.pi*t+.4*toss()+1.7*a)
+                if self.close_part and layer==2:
+                    # Keep the temple wisps in contact as the wave
+                    # curls over the sideburn.
+                    extra -= 7.*(1.-ease(1.17,1.45,np.minimum(end,2.*np.pi-end)))
                 d = direction(a,b)
             extra -= 6.*(1.-ease(0.,.22,t))
             self.locks(self.at(d,extra),d,([16.,12.,2.0][layer])*(1.+.43*toss()),fine=layer==2)
@@ -228,21 +236,23 @@ class Comb:
             elif layer>=3: extra -= ease(.66,.98,t)*2.
             self.locks(self.at(d,extra),d,[19,18,16,10,2.8][layer]*(1.+.34*toss()),fine=layer==4)
 
-    def dress_part(self, hand, layer, start, t, u, v, extra):
+    def dress_part(self, hand, layer, lane, start, t, u, v, extra):
         # Space the roots along the part rather than letting a random
         # pair take the same path and leave an open notch at the brow.
-        lane = np.linspace(-.58,.943,len(start))[:,None]
         phase = lane*18. + hand*1.71 + layer*1.35
         u -= .052*np.sin(7.*t+start)
         v += .67*(lane-start)*(1.-ease(.13,.36,t))
+        front = ease(.18,.91,lane)
         if self.style=='part':
-            # Stagger the two courses over the forehead. The inner one
-            # runs under the curl, above the skin and the sunken cap rim.
-            front = ease(.13,1.02,lane)
-            brow = lane-.55*t**2+front*(.285*np.sin(np.pi*t)+.177*np.sin(2.44*t)-.035*(1.-t))
-            v += .84*(brow-v)*front*(1.-ease(.26,.52,t))
-            if layer!=1:
-                v -= .061*front*(1.-ease(.07,.245,t))
+            # One long fall across the forehead and a short return
+            # over the opposite temple, rather than mirrored curtains.
+            sweep = .295 if hand<0 else .068
+            brow = lane-.48*t*t-.05*(1.-t)+sweep*np.sin(np.pi*t)
+            brow += .033*np.sin(phase+3.6*t)*np.sin(np.pi*t)
+            v += .92*front*(brow-v)
+        else:
+            # The grey wave rolls into the roots in several courses.
+            v += front*(.052+.06*np.sin(phase*.62+3.*t))*np.sin(np.pi*t)
         if layer!=1:
             # Rise through the cap within a few mm of the part, then
             # gradually join the longer arc. The two sides interleave.
@@ -251,7 +261,48 @@ class Comb:
             u += (lift-u)*(1.-ease(0.,.29,t))
             root = -1.62+.58*np.cos(phase)+.47*layer+52.*t
             extra += (root-extra)*(1.-ease(.065,.27,t))
+        # Hold the curl on the skull. An airborne tube at the far
+        # temple reads as a gap when the key light comes from behind.
+        extra *= 1.-(.57+.23*hand)*front*ease(.03,.29,t)
+        # Set the fine layer into the wave rather than tracing a loose
+        # second silhouette above it. Tuck the far ends over the ear.
+        crown = (1.-front)*np.sin(np.pi*t)
+        extra -= crown*([1.4,4.2,4.3][layer]+.43*extra)
+        extra -= 4.5*crown*(1.-ease(-.58,-.29,lane))
+        extra -= 4.3*ease(.61,.96,t)
         return u,v,extra
+
+    def forelocks(self, hand, layer, t, path, up, width):
+        # Re-use the front of the inner course and its wisps. Each pair
+        # gives the azimuth and elevation of a tip sliding down the skull,
+        # not a screen-space cut across the whole front of the wave.
+        if self.style=='silver':
+            tips = [(-1.08,.235),(-.81,.365),(-.57,.497),(-.38,.565),(-.14,.536),(.09,.595)]
+            if hand>0: tips = [(1.12,.22),(.97,.323),(.715,.387),(.525,.478),(.345,.554)]
+        else:
+            tips = [(-1.11,.19),(-.93,.267),(-.68,.225),(-.55,.332),(-.36,.297),(-.16,.397)]
+            if hand>0: tips = [(1.11,.22),(.96,.307),(.77,.258),(.57,.306),(.39,.421)]
+        fine = layer==2
+        n = len(tips)*(3 if fine else 1)
+        lon, lat = np.repeat(tips,3 if fine else 1,axis=0).T[:,:,None]
+        seed = np.arange(n)[:,None]*2.38+hand
+        if fine:
+            lon += .044*np.sin(seed)
+            lat -= .038+.054*np.cos(seed*.79)
+        # Lift off the parting, then curl back towards the temple. The
+        # shorter side follows the head instead of hovering over the ear.
+        a0 = self.part+.06+.24*lon+.033*np.sin(seed)
+        b0 = .88+.094*np.cos(seed*.53)
+        wave = np.sin(np.pi*t)
+        a = a0+(lon-a0)*t+(.058+.026*np.cos(seed))*hand*wave
+        b = b0+(lat-b0)*t+(.056+.045*np.cos(seed))*wave
+        d = direction(a,b)
+        lift = (3.6+.92*np.cos(seed)+.85*fine)*wave + 2.4*t - 1.7*(1.-t)
+        if hand>0:
+            lift -= 3.4*ease(.0,.28,self.coverage(a,b))
+        path[-n:] = self.at(d,lift)
+        up[-n:] = d
+        width[-n:] = (2.1 if fine else 9.6)*(1.+.24*np.sin(seed))
 
     def parted(self):
         for hand in (-1.,1.):
@@ -259,7 +310,8 @@ class Comb:
                 n = 29 if layer<2 else 64
                 toss = lambda: self.random.uniform(-1.,1.,(n,1))
                 t = np.linspace(0.,1.,19)[None,:]
-                start = np.linspace(-.58,.943,n)[:,None] + .06*toss()
+                lane = np.linspace(-.58,.943,n)[:,None]
+                start = lane + .06*toss()
                 front = ease(.13,1.02,start)
                 u0 = self.part + .05*toss()
                 u1 = hand*(1.33+.12*toss())
@@ -293,10 +345,22 @@ class Comb:
                     v -= front*.045*(1.-t)
                 v += front*toss()*.037*np.sin(np.pi*t)
                 if self.close_part:
-                    u,v,extra = self.dress_part(hand,layer,start,t,u,v,extra)
+                    u,v,extra = self.dress_part(hand,layer,lane,start,t,u,v,extra)
                 d = across(u,v)
-                self.locks(self.at(d,extra),d,[15.,11.,1.6][layer]*(1.+.38*toss()),
-                           fine=layer==2,parted=self.close_part)
+                path = self.at(d,extra)
+                width = [15.,11.,1.6][layer]*(1.+.38*toss())
+                shade = 1.
+                if self.close_part:
+                    if layer:
+                        self.forelocks(hand,layer,t,path,d,width)
+                    if self.style=='silver':
+                        # Darker low courses, lifted tufts of silver and
+                        # a soft band of contact where they overlap.
+                        tone = [.84,.66,.92][layer]+.144*np.sin(20.*lane+hand+layer)
+                        shade = (tone*(1.-.27*(1.-ease(.04,.35,t))))[...,None]
+                    else:
+                        shade = (.95+.106*np.sin(17.*lane+1.2*layer+hand))[...,None]
+                self.locks(path,d,width,shade,fine=layer==2,parted=self.close_part)
 
     def hairline(self):
         # Short wisps comb up from the forehead, across the edge of the
@@ -316,8 +380,16 @@ class Comb:
             b0 = self.line(a0) + spread*toss()
             a = a0 + (.31+.084*toss())*t*np.tanh((a0-self.part)*7.)
             b = b0 + (.32+.064*toss())*t + .055*np.sin(2.5*t)
-        d = direction(a,b)
         extra = -2.+(6.+1.5*toss())*ease(.0,.37,t)+3.*np.sin(np.pi*t)-4.*ease(.5,.89,t)
+        if self.close_part:
+            # Turn the short growth into the over-comb. A tuft
+            # pointing straight up across it draws a false seam.
+            front = 1.-ease(.64,1.24,abs(a0))
+            sweep = np.where(a0<self.part,-1.,1.)
+            a += front*(a0-a+sweep*(.54+.076*np.cos(11.*a0))*t**1.26)
+            b += front*(b0-b+.19*t+.063*np.sin(np.pi*t))
+            extra -= front*(2.8+3.*t)
+        d = direction(a,b)
         self.locks(self.at(d,extra),d,1.16+.57*toss(),fine=True)
 
     def tendrils(self):
