@@ -4,6 +4,7 @@ render_mode cull_disabled, specular_schlick_ggx;
 // One 600 mm grid across all four slabs, both landings and the stair treads.
 // Nothing hovers over the original floor or fights its depth at grazing angles.
 uniform vec3 site_origin;
+uniform vec3 gallery_frame = vec3(1.,0.,0.);
 uniform sampler2D wear : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stone : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec2 desk = vec2(19.68,-71.95);
@@ -22,6 +23,7 @@ varying vec3 metres;
 
 void vertex() {
 	metres = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz - site_origin;
+	metres.xz = metres.xz*gallery_frame.x + gallery_frame.yz;
 }
 float rand_at(vec2 cell) {
 	vec3 q = fract(cell.xyx * vec3(.1031,.1030,.0973));

@@ -4,11 +4,17 @@ extends RefCounted
 const Motion=preload("res://scripts/player_motion_guard.gd")
 const CENTRE=.60
 const HOLD=.85
-const TURN=PI*.5
+const Gallery=preload("res://scripts/campaign/bridge_gallery.gd")
+const HALF_TURN=Basis(Vector3.LEFT,Vector3.UP,Vector3.FORWARD)
 var still={}
 var bend: Vector3
+var second: Vector3
+var seam: float
+var repeat_frame: Transform3D
+var gallery: Gallery
 
 func setup(r):
+	close()
 	still.clear()
 	# The two maps share the same west-to-north elbow, at different chainages.
 	bend=Vector3(-27.,-10.,-45.) if r.e.Space.active(r.e.c) else Vector3(-30.,r.at.y,-55.5)
@@ -16,6 +22,26 @@ func setup(r):
 		if point.x<r.end.x and absf(point.z-r.at.z)<.1:
 			bend=point
 			break
+	# Walk west, north, then east. The straight after the second right
+	# shares its sightline with the original approach to the first right.
+	second=bend+Vector3.FORWARD*9.
+	var length=r.end.x-bend.x
+	var next_bend=second+Vector3.RIGHT*length
+	seam=second.x+length*.5
+	repeat_frame=Transform3D(HALF_TURN,next_bend-HALF_TURN*bend)
+
+func sync(r,enabled: bool):
+	if enabled==is_instance_valid(gallery): return
+	if not enabled:
+		close()
+		return
+	gallery=Gallery.new()
+	r.props.add_child(gallery)
+	gallery.build(r,bend,second,repeat_frame)
+
+func close():
+	if is_instance_valid(gallery): gallery.free()
+	gallery=null
 
 static func active(f: Dictionary) -> bool:
 	return f.event=="E-01" and f.done.has("open") and not f.done.has("bridge")
@@ -95,7 +121,7 @@ static func clue(r,token: String,lap: int) -> String:
 	var c=r.e.c
 	var s=r.state()
 	var f=c.model.data.five_day
-	if lap==2: return "又是这个弯。回头听，桥上的脚步声还没停。"
+	if lap==2: return "又是这个弯。转身往回走，桥上还有脚步声。"
 	if not f.done.has("steps"): return "回到铁门前，站定看着铁网三秒，再从黄标上桥。"
 	if absent(s,c): return "有人还留在桥那头。等离线的同伴用原身份回来过桥。"
 	if c.game.players.size()==1 and s.crossings.get(token,0)!=3:
@@ -109,28 +135,20 @@ static func clue(r,token: String,lap: int) -> String:
 	if not s.cargo.crossed: return "人齐了，箱子没过。回黄标处把工具箱提在手上，停稳再过桥。"
 	return "别往前走了。带上工具箱，在桥尾等所有人站到一起。"
 
-func beyond(point: Vector3) -> bool:
-	var d=point-bend
-	return absf(d.x)<1.55 and d.z<=-2.65 and d.z> -17. and d.y>-.35 and d.y<2.3
+func in_gallery(point: Vector3,width: float) -> bool:
+	var d=point-second
+	return d.x>=-width and point.x<=2.*seam-second.x+width and absf(d.z)<=width and d.y>-.35 and d.y<2.3
 
-func landing(r,p,point: Vector3) -> Vector3:
+func fold(r,p,token: String,point: Vector3,previous: Vector3):
+	if point.x<seam or point.x<previous.x or not in_gallery(point,r.half_width): return
+	if p.downed or p.traversing or p.hidden or p.captured or p.lift_riding: return
 	var c=r.e.c
-	var probe=c.residential_space.standing_probe(p)
-	var lane=clampf(bend.x-point.x,-.72,.72)
-	for back in [.82,1.59,2.36,3.13]:
-		for z in [lane,0.,-.77,.77]:
-			var at=c.ORIGIN+r.end+Vector3(-back,.012,z)
-			# A partner may have returned this same tick, before broadphase.
-			if c.game.players.values().any(func(other): return other!=p and other.global_position.distance_squared_to(at)<.46): continue
-			if c.residential_space.supported(c,at) and c.residential_space.can_walk_away(c,probe,at): return at
-	return Vector3.INF
-
-func fold(r,p,token: String,point: Vector3):
-	if not beyond(point) or p.downed or p.traversing or p.hidden or p.captured or p.lift_riding: return
-	var c=r.e.c
+	# The half-turn is its own inverse. Keep the exact lane, height and
+	# overshoot; if another resident is here, walk a little farther first.
+	var at=c.ORIGIN+repeat_frame*point
+	if c.game.players.values().any(func(other): return other!=p and other.global_position.distance_squared_to(at)<.36): return
+	if not p.get_world_3d().direct_space_state.intersect_shape(p.motion_guard.motion_query(at,p),1).is_empty(): return
 	if p.perch.active(): c.shoulders.leave(c,p.peer_id)
-	var at=landing(r,p,point)
-	if not at.is_finite(): return
 	var s=r.state()
 	var lap=mini(3,int(s.turns.get(token,0))+1)
 	s.turns[token]=lap
@@ -148,14 +166,26 @@ func fold(r,p,token: String,point: Vector3):
 	if not p.local and not c.game.practice:
 		c._bridge_turn.rpc_id(p.peer_id,c.session_clock_epoch,p.trail_revision,at,words)
 
-static func place(c,p,revision: int,at: Vector3,words: String):
-	var stride=Vector3(p.velocity.x,0,p.velocity.z).rotated(Vector3.UP,TURN)
+func place(c,p,revision: int,at: Vector3,words: String):
+	# Retain the fraction of a stride predicted while the host's seam
+	# acknowledgement was in flight. The next pose gets the normal sweep.
+	if p.local:
+		var predicted=c.ORIGIN+repeat_frame*(p.global_position-c.ORIGIN)
+		if predicted.distance_to(at)<.32: at=predicted
+	var stride=HALF_TURN*p.velocity
+	var facing=p.rotation.y+PI
 	var bob=p.bob
+	var clock=p.foot_clock
+	var guard=p.motion_guard
+	var air=[p.grounded,guard.air_since,guard.takeoff_y,guard.peak_y]
 	p.trail_revision=revision
-	Motion.place(p,at,p.yaw+TURN)
-	p.velocity=stride.limit_length(5.6)
+	Motion.place(p,at,wrapf(p.yaw+PI,-PI,PI))
+	p.face_yaw(facing)
+	p.velocity=stride
 	p.bob=bob
+	p.foot_clock=clock
+	p.grounded=air[0]; guard.air_since=air[1]; guard.takeoff_y=air[2]; guard.peak_y=air[3]
+	p.reset_physics_interpolation()
 	if not p.local: return
 	if is_instance_valid(p.camera): p.camera.reset_physics_interpolation()
-	c.game.sound.spatial("other_release",at+Vector3(1.,1.2,0.),-15)
 	if not words.is_empty(): c.message(words,6.,"bridge_turn")

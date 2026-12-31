@@ -4,6 +4,7 @@ render_mode cull_disabled, specular_schlick_ggx;
 // All heights and coursing belong to the station, not to its imported
 // mesh sections. Staggered ceramic returns stay plumb on both stairs.
 uniform vec3 site_origin;
+uniform vec3 gallery_frame = vec3(1.,0.,0.);
 uniform sampler2D wear : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D porcelain : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform bool ceiling = false;
@@ -11,6 +12,7 @@ varying vec3 metres;
 
 void vertex() {
 	metres = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz - site_origin;
+	metres.xz = metres.xz*gallery_frame.x + gallery_frame.yz;
 }
 
 float kiln(vec2 cell) {

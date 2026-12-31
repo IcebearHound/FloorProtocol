@@ -296,6 +296,8 @@ func _process(delta):
 				# and interaction range stay at their simulation coordinates.
 				avatar_position+=basis.inverse()*(remote_walk.shown-position)
 	if avatar.position!=avatar_position: avatar.position=avatar_position
+	if not local and route and is_instance_valid(route.passage.gallery):
+		route.passage.gallery.present_mate(route,self)
 	if perch.active() or perch.amount>0.:
 		perch.render(self,delta)
 		if perch.active(): return

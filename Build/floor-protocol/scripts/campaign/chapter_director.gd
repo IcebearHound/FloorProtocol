@@ -681,7 +681,7 @@ func _bridge_turn(epoch: int,revision: int,at: Vector3,words: String):
 	if not active or epoch!=session_clock_epoch or not is_instance_valid(game.local_player): return
 	var p=game.local_player
 	if revision<=p.trail_revision: return
-	preload("res://scripts/campaign/bridge_passage.gd").place(self,p,revision,at,words)
+	five_day.evacuation.route.passage.place(self,p,revision,at,words)
 	send_pose(p)
 
 @rpc("authority","call_remote","reliable")
@@ -3821,6 +3821,7 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 			p.remote_walk.reset()
 			var turned=public.get("five_day",{}).get("event","")=="E-01" and p.position.distance_squared_to(pose[0])>16.
 			if not p.local and five_day.enabled() and (turned or five_day.seventh.inside(p.position)!=five_day.seventh.inside(pose[0]) or five_day.fuel.passage.inside(p.position)!=five_day.fuel.passage.inside(pose[0])):
+				if turned: p.face_yaw(pose[1])
 				p.position=pose[0]; p.reset_physics_interpolation()
 		# The independent walk channel may already be ahead of this reliable
 		# baseline. Keep the inventory and interactions, not its older stride.

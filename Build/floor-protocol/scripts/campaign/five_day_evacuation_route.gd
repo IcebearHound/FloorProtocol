@@ -233,6 +233,10 @@ func bind_case(p,palm: Vector3):
 	case.global_position=palm-case.global_basis*case_grip.position
 	var bounds: AABB=case.get_meta("box_bounds")
 	case_contact={"peer":p.peer_id,"ticks":Time.get_ticks_msec(),"point":case.global_transform*bounds.get_center()-e.c.ORIGIN-Vector3.UP*.05}
+	# The physical case stays with its carrier, even while a following
+	# observer sees that same hand in the matching stretch of corridor.
+	if is_instance_valid(passage.gallery) and passage.gallery.images.has(p):
+		case_contact.point=passage.repeat_frame*case_contact.point
 	if e.c.game.authority:
 		var cargo=state().get("cargo",{})
 		if cargo.get("mode","")=="held" and cargo.get("holder","")==e.c.member_tokens.get(p.peer_id,"!"):
@@ -244,8 +248,8 @@ func bind_case(p,palm: Vector3):
 func land_case(cargo: Dictionary,p=null):
 	# Project the last observed box centre onto a real standing surface. The
 	# original box bottom, rather than the pawn origin, supplies drop height.
-	var bounds: AABB=case.get_meta("box_bounds"); var center=case.global_transform*bounds.get_center()
-	if case_contact.is_empty(): center=e.c.ORIGIN+Vector3(cargo.position[0],cargo.position[1]+.05,cargo.position[2])
+	var bounds: AABB=case.get_meta("box_bounds")
+	var center=e.c.ORIGIN+Vector3.UP*.05+case_contact.get("point",Vector3(cargo.position[0],cargo.position[1],cargo.position[2]))
 	var query=PhysicsRayQueryParameters3D.create(center+Vector3.UP*.08,center-Vector3.UP*3,9)
 	var excluded: Array[RID]=[]
 	if is_instance_valid(case_body): excluded.append(case_body.get_rid())
@@ -597,7 +601,7 @@ func tick(delta: float):
 		moving=moving or (distance>.003 and distance<.4 and point.z< -33 and point.z> -39)
 		if crossing:
 			passage.walk(self,p,token,point,previous,delta,contact)
-			passage.fold(self,p,token,point)
+			passage.fold(self,p,token,point,previous)
 	if not s.support.is_empty():
 		var patient_token=c.model.data.five_day.injury.get("token","")
 		if not pair.near(injured_player()) or (s.crossings.get(patient_token,0)==3 and s.crossings.get(s.support,0)==3): s.support=""
@@ -661,6 +665,7 @@ func bridge_sound(c):
 
 func visuals():
 	var c=e.c; var visible=e.active(c.public); props.visible=visible
+	passage.sync(self,visible and Passage.active(c.public.five_day))
 	ensure_hands()
 	var bridge_layer=1 if visible else 0
 	for solid in solids:

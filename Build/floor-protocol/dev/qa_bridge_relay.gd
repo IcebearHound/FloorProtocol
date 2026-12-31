@@ -117,15 +117,31 @@ func play_scene():
 	if "--bridge-bend" in OS.get_cmdline_user_args() and not await repeat_corner(): return
 	await bridge_walk()
 
-# Same E-01 checkpoint, before the normal two-body crossing. Only the
-# guest walks on ahead. No changes to the clock, positions or route ledger.
+# Same E-01 checkpoint. The carrier waits three laps, then follows the
+# guest to watch the join. No changes to the clock, positions or ledger.
 func repeat_corner() -> bool:
 	var bank=p.global_position
 	var generation=p.trail_revision
 	var token=evac.identity(c.public,p.peer_id)
+	var first=c.ORIGIN+bridge.passage.bend
+	var second=c.ORIGIN+bridge.passage.second
+	var seam=c.ORIGIN.x+bridge.passage.seam
 	if host:
-		if not await wait_for(func():return marked("three-bends"),"guest returns on foot",150.): return false
+		if not await wait_for(func():return marked("fourth-right"),"guest reaches the fourth repeat",180.): return false
 		if not check(p.trail_revision==generation and p.global_position.distance_to(bank)<.2 and c.notice_kind!="bridge_turn","waiting carrier stays put and receives no private hint"): return false
+		if not await walk_line("follow to first right",first): return false
+		if not await walk_line("watch from second right",second): return false
+		p.yaw=-PI*.5; p.pitch=-.12
+		await step(5)
+		await shot("leader-before")
+		write("watching")
+		if not await wait_for(func():return absf(other().global_position.z-first.z)<1. and absf(other().avatar.global_position.z-second.z)<1.,"leader is still in sight across the join",8.): return false
+		await shot("leader-after")
+		write("seen")
+		if not await walk_line("retrace the north leg",first): return false
+		if not await walk_line("carry the case back on foot",bank,false,.055): return false
+		if not check(p.trail_revision==generation and not route_data().cargo.crossed,"retracing the bends never folds or credits the unsupported carrier"): return false
+		write("carrier-back")
 	else:
 		var line=Vector3(0.,0.,bank.z-c.ORIGIN.z-bridge.at.z)
 		if not await walk_line("keep moving across all ten planks",c.ORIGIN+bridge.end+line+Vector3.LEFT*.55): return false
@@ -136,21 +152,38 @@ func repeat_corner() -> bool:
 		if not await wait_for(func():return route_data().get("steady",{}).has(token),"guest earns a real stop",5.): return false
 		if not await walk_line("guest alone clears the bridge",c.ORIGIN+bridge.end+line+Vector3.LEFT*.5): return false
 		if not await wait_for(func():return route_data().crossings.get(token,0)==3,"only guest has crossed",5.): return false
-		for lap in [1,2,3]:
-			if not await walk_line("same turn "+str(lap),c.ORIGIN+bridge.passage.bend): return false
-			p.yaw=0.; p.pitch=0.
+		for lap in [1,2,3,4]:
+			if not await walk_line("first right "+str(lap),first): return false
+			var lane=.42 if lap%2==1 else -.42
+			if not await walk_line("second right "+str(lap),second+Vector3.BACK*lane,false,.06): return false
+			if not check(p.trail_revision==generation,"walk the entire north leg before any fold"): return false
+			if not await walk_line("inside the eastbound corridor",Vector3(seam-1.,second.y,second.z+lane),false,.08): return false
+			if not check(p.trail_revision==generation,"both turns are physical"): return false
+			p.yaw=-PI*.5; p.pitch=-.12
+			await step(2)
+			if lap==1: await shot("facing-next-bend")
+			if lap==4:
+				write("fourth-right")
+				if not await wait_for(func():return marked("watching"),"carrier follows on foot",75.): return false
 			Input.action_press("forward")
-			var folded=await wait_for(func():return p.trail_revision>generation and p.global_position.distance_to(c.ORIGIN+bridge.end)<3.,"northbound walk returns westbound",7.)
+			var folded=await wait_for(func():return p.trail_revision>generation,"continue facing the same bend",5.)
 			Input.action_release("forward")
 			if not folded: return false
+			if not check(p.trail_revision==generation+1 and p.velocity.x<-.2 and absf(angle_difference(p.yaw,PI*.5))<.06 and absf(p.pitch+.12)<.03,"forward stride and gaze continue through the join"): return false
+			if not check(absf(p.global_position.z-first.z+lane)<.2 and absf(p.global_position.x-seam)<1.2 and p.global_position.distance_to(c.ORIGIN+bridge.end)>seam-first.x-1.2,"same side of the corridor, not the end of the bridge"): return false
+			if lap==1: await shot("still-facing-next-bend")
 			generation=p.trail_revision
 			await step(15)
-			if not check(absf(angle_difference(p.yaw,PI*.5))<.12 and route_data().turns.get(token,0)==lap and route_data().crossings[token]==3,"one fold per lap, earned crossing survives"): return false
+			if not check(route_data().turns.get(token,0)==mini(3,lap) and route_data().crossings[token]==3,"loop outlasts the hints, earned crossing survives"): return false
 			if lap==1 and not check(c.notice_kind!="bridge_turn","first bend has no explanation"): return false
-			if lap>1 and not check(c.notice.is_visible_in_tree() and c.notice_kind=="bridge_turn" and c.notice.text.contains("又是这个弯" if lap==2 else "搀扶"),"private hint matches lap and missing patient"): return false
+			if lap>1 and not check(c.notice.is_visible_in_tree() and c.notice_kind=="bridge_turn" and c.notice.text.contains("转身往回走" if lap==2 else "搀扶"),"private hint matches lap and missing patient"): return false
 			await shot("bend-"+str(lap))
+		if not await wait_for(func():return marked("seen"),"carrier sees the fourth turn",8.): return false
+		if not await walk_line("turn around and walk back to the bridge",c.ORIGIN+bridge.end+line+Vector3.LEFT*1.5): return false
+		await shot("bridge-behind")
 		if not await walk_line("return to the patient",bank,false,.055): return false
-		write("three-bends")
+		if not check(p.trail_revision==generation,"walking back never starts a lap"): return false
+		if not await wait_for(func():return marked("carrier-back"),"carrier returns with the case",75.): return false
 	return await join_at("retry")
 
 func contacts(where: String):
@@ -247,7 +280,7 @@ func bridge_walk():
 	if "--bridge-bend" in OS.get_cmdline_user_args():
 		var generation=p.trail_revision
 		if not await walk_line("unsealed elbow",c.ORIGIN+bridge.passage.bend): return
-		if not await walk_line("beyond the old fold",c.ORIGIN+bridge.passage.bend+Vector3.FORWARD*4.): return
-		if not check(p.trail_revision==generation and c.notice_kind!="bridge_turn","whole team passes the same corner normally"): return
+		if not await walk_line("continue straight past the false second right",c.ORIGIN+bridge.passage.second+Vector3.FORWARD*3.): return
+		if not check(not is_instance_valid(bridge.passage.gallery) and p.trail_revision==generation and c.notice_kind!="bridge_turn","whole team reaches the original stair approach"): return
 	await shot("station")
 	await join_at("end")

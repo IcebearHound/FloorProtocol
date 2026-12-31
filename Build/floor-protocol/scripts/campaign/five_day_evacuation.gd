@@ -349,8 +349,10 @@ func all_aboard() -> bool:
 func route_position(pos: Vector3) -> bool:
 	if not active(c.model.data) or state().get("boarded",false): return false
 	var at=pos-c.ORIGIN
+	if route.Passage.active(c.model.data.five_day) and route.passage.in_gallery(at,route.half_width): return true
 	return preload("res://scripts/campaign/huaiyin_metro_layout.gd").contains(c.map,pos) or AABB(Vector3(-22,-11,-57),Vector3(27,4,32)).has_point(at)
 func restore_position(pos: Vector3,fallback: Vector3) -> Vector3:
+	if route.Passage.active(c.model.data.five_day): route.passage.sync(route,true)
 	if not Space.active(c): pos=c.ORIGIN+Station.clear_window(pos-c.ORIGIN)
 	var local=pos-c.ORIGIN
 	# Prefer the actual standing platform over its lower rail-edge lip. A
@@ -642,6 +644,7 @@ func visuals(delta: float=0):
 func restore():
 	journey.clear()
 	visuals_initialized=false; visuals_active=false
+	route.passage.close()
 	route.clear_hands()
 	if is_instance_valid(lane) and is_instance_valid(lane.gate_mark): lane.gate_mark.show()
 	if is_instance_valid(stranger): stranger.queue_free()

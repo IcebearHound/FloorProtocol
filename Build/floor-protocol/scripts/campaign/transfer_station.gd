@@ -27,6 +27,7 @@ var code: Label3D
 var train_tag: Node3D
 var tracks
 var route_marks=[]
+var gallery_details=[]
 var plate_lamps=[]
 var ceiling=[]
 var line: AudioStreamPlayer3D
@@ -60,11 +61,12 @@ func direction(at: Vector3,yaw: float,key: int):
 	Signs.fit(sign,key,Vector3(0,0,.035),Vector2(2.032,.535))
 	lit(plate(sign,Vector3(0,.322,.064),Vector3(1.83,.021,.091),PAPER),PAPER)
 	light(sign,Vector3(0,.368,.487),Color("fff2dd"),.52,3.2)
+	return sign
 
 func approach_lights():
 	# Wall positions measured in the original maintenance tunnel and at
 	# the foot of the public stair. No barricades or waypoint colliders.
-	direction(Vector3(-31.297,-7.63,-55.53),PI*.5,Signs.RECEPTION)
+	gallery_details.append(direction(Vector3(-31.297,-7.63,-55.53),PI*.5,Signs.RECEPTION))
 	direction(Vector3(-30,-7.63,-75.227),0.,Signs.STAIRS)
 	direction(Vector3(-3.66,-3.54,-73.7),-PI*.5,Signs.PLATFORM)
 	Signs.fit(self,Signs.NORTH_TURN,Vector3(-3.624,-3.54,-73.7),Vector2(2.044,.413),PI*.5)
@@ -76,6 +78,7 @@ func approach_lights():
 	# not in the opening where the passage doglegs towards the steps.
 	for spec in [[Vector3(-23.45,-9.3055,-54.108),PI,9.916],[Vector3(-31.392,-9.3055,-65.249),PI*.5,15.982]]:
 		var root=mount(self,spec[0],spec[1])
+		if spec[1]==PI: gallery_details.append(root)
 		var length=spec[2]
 		plate(root,Vector3(0,.75,0),Vector3(length,.145,.018),TEAL)
 		plate(root,Vector3(0,.69,.011),Vector3(length,.014,.007),GOLD)
@@ -97,6 +100,7 @@ func approach_lights():
 				light(floor_tag,Vector3(0,.038,.31),Color("ffad53"),.29,1.91)
 	for at in [Vector3(-29.99,-6.64,-57.25),Vector3(-29.99,-6.64,-70.75)]:
 		var lintel=mount(self,at)
+		if at.z> -60.: gallery_details.append(lintel)
 		for side in [-1,1]:
 			plate(lintel,Vector3(1.348*side,-1.15,0),Vector3(.064,2.97,.27),CAST)
 			for i in 4:
