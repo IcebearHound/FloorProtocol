@@ -117,7 +117,42 @@ func owner_route():
 				c.five_day.transact(1,"five_act","E-02/batch","station_receiver")
 				check(c.public.five_day.done.has("batch"),"live station check")
 		check(c.social.cents()==money,"no replayed personal receipts")
-		check(Jump.jump(c,"E-02","intake",c.session_clock_epoch).is_empty() and c.public.stage=="intake" and c.public.flags.custody_receipt,"final skip uses reception handoff")
+		if not check(Jump.jump(c,"E-02","intake",c.session_clock_epoch).is_empty() and c.public.stage=="intake" and c.public.flags.custody_receipt,"final skip uses reception handoff"): return
+		await safe07_route()
+
+func safe07_route():
+	if not await wait_for(func():return not game.campaign_loading.busy,"reception ready",60.): return
+	c.phone_power.ensure(1).level=0.
+	c.public=c.model.public_view()
+	await f10()
+	if not check(control("DebugTab任务") and control("DebugSkip") and control("DebugTaskPoint") and not control("DebugTaskPoint").disabled,"F10 with a flat handset keeps travel and skip"): return
+	if not await press("DebugTaskPoint"): return
+	if not check(not c.panel.visible and Jump.current(c)=="intake" and c.developer_tools.teleport.can_return(c),"travel without advancing the queue"): return
+	await f10()
+	var epoch=c.session_clock_epoch
+	if not await press("DebugSkip") or not await press("DebugConfirm"): return
+	if not check(Jump.current(c)=="medical" and c.model.has_fact("receipt") and not c.model.flag("medical"),"one counter, not the whole intake"): return
+	if not check(not Jump.jump(c,"medical","eat",epoch).is_empty(),"stale confirmation rejected"): return
+	var copy=c.State.new()
+	if not check(copy.load_game(c.model.save_path+".before-jump") and copy.data.stage=="intake" and not copy.flag("register"),"pre-skip wristband is recoverable"): return
+	for group in Jump.Safe.SECTIONS:
+		for mission in Jump.Safe.SECTIONS[group]:
+			var reason=Jump.jump(c,Jump.current(c),mission,c.session_clock_epoch)
+			if not check(reason.is_empty(),"SAFE-07 jump "+mission+" "+reason): return
+			p=game.local_player
+			if not await wait_for(func():return not game.campaign_loading.busy,"ready "+mission,60.): return
+			await step(5)
+			if not check(Jump.current(c)==mission and not c.failure,"playable "+mission): return
+			if not check(copy.load_game(c.model.save_path) and not copy.loaded_backup and copy.data.stage==c.public.stage and copy.data.has("facility_snapshot")!=c.active,"primary readback "+mission): return
+			if mission=="exit": check(game.objectives_done(),"archive can leave")
+			if mission=="campaign_service": check(c.facility_story.route_ready(),"maintenance can leave")
+	await f10()
+	if not check(control("DebugSkip").disabled and game.phase=="playing","debug never grants an ending"): return
+	if not pick(control("DebugDay"),2) or not pick(control("DebugMission"),"D2-01"): return
+	if not await press("DebugJump") or not await press("DebugConfirm"): return
+	p=game.local_player
+	check(c.active and Jump.current(c)=="D2-01" and not is_instance_valid(c.facility_story),"return to residential play")
+	check(copy.load_game(c.model.save_path+".before-jump") and copy.data.has("facility_snapshot"),"platform remains recoverable")
 
 func rejected_projection() -> bool:
 	# The new day inherits shared supplies. A bad inherited count is not a

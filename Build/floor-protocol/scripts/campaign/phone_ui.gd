@@ -4,6 +4,7 @@ const UI=preload("res://scripts/icon_ui.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const HomeLink=preload("res://scripts/campaign/home_link.gd")
+const DebugStory=preload("res://scripts/campaign/phone_debug_story.gd")
 const APPS=[["juxin","巨信"],["camera","相机"],["video","视频"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["stocks","股市"],["arcline","弧光 4S"],["drone","载具与设备"],["network","联机管理"],["achievements","成就"],["settings","设置"]]
 const WIDE_APPS=["drone","map","news","records","monitor","gate_monitor","spiderbot","gallery","video","network"]
 const DOCK=["juxin","shop","map","video","camera"]
@@ -109,7 +110,8 @@ func signature() -> int:
 	if c.handbook.page=="pocket": return int(can_open_unpowered("map"))
 	if c.handbook.page in ["achievements","video"]: return int(c.phone_power.level()>0)
 	if c.handbook.page=="debug" and c.developer_tools.section=="任务":
-		return hash([c.session_clock_epoch,c.public.get("five_day",{}).get("event","")])
+		var train=c.game.state.get("metro",{})
+		return hash([c.session_clock_epoch,DebugStory.Story.current(c),train.get("stage"),train.get("cycle"),not c.game.guidance.selected.is_empty()])
 	if c.handbook.page=="terminal": return hash(HomeLink.readout(c))
 	if c.handbook.page=="shop" and is_instance_valid(apps.market_shelf):
 		var f=c.public.five_day
@@ -366,12 +368,14 @@ func reset_layout(reset_theme: bool=true):
 
 func can_open_unpowered(page: String) -> bool:
 	if page=="map": return c.five_day.enabled() and c.public.five_day.items.get("paper_map",false)
-	return page in ["home","inventory","fridge","pocket"]
+	return page in ["home","inventory","fridge","pocket","debug"]
 
 # The bag and paper copy share the handbook panel, not the phone's
 # custody, lock, power draw or networked reading pose.
 func needs_phone(page: String) -> bool:
-	if page in ["pocket","inventory","fridge"]: return false
+	# F10 uses the same glass as the pinned app, but never takes the
+	# handset off a charger or opens the player's other locked apps.
+	if page in ["pocket","inventory","fridge","debug"]: return false
 	if page=="map" and (not c.phone_power.carried() or c.phone_power.level()<=0):
 		return not can_open_unpowered("map")
 	return true
@@ -513,7 +517,7 @@ func open(page: String,sound: bool=true):
 	c.panel.material=null
 	c.ui.show(); backdrop.present(c.active and page in ["monitor","gate_monitor","spiderbot","drone"],c.panel,c.game.campaign_loading,page=="inventory")
 	trace_response("clear_and_show")
-	var bag=not digital and page!="map"
+	var bag=page in ["inventory","fridge","pocket"]
 	var paper_map=page=="map" and not digital
 	var screen=c.panel.get_parent().size
 	if screen.x<100: screen=Vector2(1440,900)
@@ -560,6 +564,7 @@ func open(page: String,sound: bool=true):
 	c.panel_body.add_child(top)
 	if page not in ["home","pocket"]:
 		var back=button("",func():
+			if page=="debug" and not c.phone_power.carried(): c.close_panel(); return
 			if back_in_page(): return
 			# The handset may have been dropped from this very bag.
 			var parent=kit_destination(page)
@@ -1363,8 +1368,7 @@ func debug_page():
 		var toggle=apps.action(room,"关闭队员调试" if tools.shared else "允许队员调试",tools.toggle_share)
 		toggle.name="DebugShare"
 	var tabs=apps.row(c.panel_body)
-	var sections=["补给","传送","角色"]
-	if c.five_day.enabled(): sections.append("任务")
+	var sections=["补给","传送","角色","任务"]
 	if tools.section not in sections: tools.section="补给"
 	for section in sections:
 		var tab=apps.action(tabs,section,debug_section.bind(section))
@@ -1374,7 +1378,7 @@ func debug_page():
 		"补给": debug_supplies()
 		"传送": debug_travel()
 		"角色": debug_character()
-		"任务": preload("res://scripts/campaign/phone_debug_story.gd").new().mount(self)
+		"任务": DebugStory.new().mount(self)
 
 func debug_section(section: String):
 	c.developer_tools.section=section
@@ -1432,7 +1436,7 @@ func debug_values():
 
 func debug_travel():
 	var travel=c.developer_tools.teleport
-	apps.text(c.panel_body,travel.status,16)
+	apps.text(c.panel_body,travel.status if not travel.status.is_empty() else "选择地点后传送；自动寻找附近可站立的位置。",16)
 	var destinations=travel.destinations(c); var picker=OptionButton.new(); picker.name="TeleportDestination"; picker.custom_minimum_size.y=42; picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL; picker.fit_to_longest_item=false
 	for row in destinations:
 		picker.add_item(row.title); picker.set_item_metadata(picker.item_count-1,row.key)

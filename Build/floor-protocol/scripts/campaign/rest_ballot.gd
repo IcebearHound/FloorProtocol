@@ -4,7 +4,10 @@ extends RefCounted
 const Caps=preload("res://scripts/pad_caps.gd")
 
 static func act(c,id: int,verb: String):
-	if not c.game.authority or c.game.practice or not c.active or c.failure or not c.game.players.has(id): return
+	if not c.game.authority or c.game.practice or not c.enabled or c.failure or not c.game.players.has(id): return
+	if not c.active and (not c.phone_facility.active() or c.game.subway.frozen()): return
+	var was_paused=c.paused
+	var hands=count(c)
 	if c.paused:
 		if verb not in ["resume",""]: return
 		c.paused=false
@@ -18,7 +21,14 @@ static func act(c,id: int,verb: String):
 			c.paused=true
 			c.votes.clear()
 	else: return
-	c.sync_state()
+	if c.active: c.sync_state()
+	else: announce(c,was_paused,hands)
+
+static func announce(c,was_paused: bool,hands: int):
+	if c.game.hud.modal=="settings": return
+	if was_paused and not c.paused: c.game.hud.notify("世界已恢复。",3)
+	elif (c.paused and not was_paused) or (hands==0 and count(c)>0):
+		c.game.hud.notify(stream(c).strip_edges(),5)
 
 static func count(c) -> int:
 	if c.game.authority: return c.votes.size()
@@ -44,5 +54,7 @@ static func stream(c) -> String:
 
 static func submit(c,shown: String):
 	# Act only on the verb visible on this player's copy of the ticket.
-	if c.modal_key!="pause" or shown!=button(c): return
-	c.request("pause_vote","resume" if c.paused else "withdraw" if cast(c) else "support","pause")
+	if shown!=button(c): return
+	var verb="resume" if c.paused else "withdraw" if cast(c) else "support"
+	if c.active and c.modal_key=="pause": c.request("pause_vote",verb,"pause")
+	elif c.phone_facility.active() and c.game.hud.modal=="settings": c.game.request_action("pause_vote",verb)

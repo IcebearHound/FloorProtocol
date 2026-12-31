@@ -135,13 +135,15 @@ func play_scene():
 	# The facility uses the Game snapshots and its own inventory rather
 	# than the street's stock projection. Exercise both sides of the handoff.
 	if host:
-		c.model.data.stage="facility"
-		c.sync_state()
-		c.enter_facility()
-	if not await wait_for(func():return not c.active and c.phone_facility.active(),"facility handoff",15.): return
+		var story=preload("res://scripts/campaign/developer_story.gd")
+		var reason=story.jump(c,story.current(c),"facility",c.session_clock_epoch)
+		if not check(reason.is_empty(),"host jumps the party into the facility "+reason): return
+	if not await wait_for(func():return c.phone_facility.active() and game.state.get("campaign_mode",false) and not game.campaign_loading.busy,"facility handoff",60.): return
+	p=game.local_player
 	await step(30)
 	await f10()
 	if not await join_at("facility"): return
+	if host and not await press("DebugTab补给"): return
 	if host and not await press("DebugShare"): return
 	if not await wait_for(func():return tools.shared and control("DebugItem")!=null,"facility permissions replicated",8.): return
 	var fuses=game.state.team_fuses
@@ -152,4 +154,23 @@ func play_scene():
 		if not await wait_for(func():return c.social.cents()==balance+1000,"guest facility wallet credited",6.): return
 	if not await wait_for(func():return game.state.team_fuses==fuses+1 and game.players[peer].inventory.amount("fuse",game.players[peer])==1,"guest facility fuse replicated",7.): return
 	if host: check(c.social.cents()==balance and p.inventory.amount("fuse",p)==0,"facility grants do not land on host")
+	if not await press("DebugTab任务"): return
+	if not check((control("DebugSkip")!=null)==host and (control("DebugJump")!=null)==host,"shared tools never grant plot control"): return
+	await f10()
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false)
+	await step(12)
+	var sheet=game.hud.modal_controls.find_child("WatchBreak",true,false)
+	if not check(sheet and sheet.vote and (sheet.save!=null)==host,"same ticket, host-only save"): return
+	if not await join_at("ticket"): return
+	if host and not await opening_click(sheet.vote,"request pause"): return
+	if not await wait_for(func():return not c.paused and sheet.vote.text==("撤回投票" if host else "同意暂停"),"one vote keeps the floor live",8.): return
+	if not await join_at("one-vote"): return
+	if not host and not await opening_click(sheet.vote,"accept pause"): return
+	if not await wait_for(func():return game.facility_paused() and sheet.vote.text=="恢复世界","both clients frozen",8.): return
+	var frozen_at=game.state.elapsed
+	await step(24)
+	if not check(game.state.elapsed==frozen_at,"clock held through snapshots"): return
+	if not await join_at("held"): return
+	if not host and not await opening_click(sheet.vote,"guest resume"): return
+	if not await wait_for(func():return not game.facility_paused() and game.state.elapsed>frozen_at,"guest resumes both clocks",8.): return
 	await join_at("done")

@@ -575,7 +575,7 @@ func _physics_process(delta):
 		shoulder.unwind(self)
 		if pace.latched or pace.seconds>0.:
 			if game.ui_block or not game.pointer.gameplay() or downed or hidden or captured or traversing or lift_riding: pace.reset()
-	if game.solo_clock_held(): return
+	if game.solo_clock_held() or game.facility_paused(): return
 	# The shared pressure front owns both the sweep and the camera until contact.
 	if not wind_lift.is_empty(): return
 	# The body stays at its doorway/seat. Only the branch accepts steps.

@@ -1155,7 +1155,8 @@ func _input(event):
 	# Keep letter keys available for their live keyboard tester.
 	if hud.modal=="settings" and event is InputEventKey and event.pressed:
 		var page_key=event.physical_keycode if event.physical_keycode else event.keycode
-		if page_key in [KEY_PAGEUP,KEY_PAGEDOWN] and load("res://scripts/watch_break.gd").shortcut(hud.modal_controls,event):
+		var watch=phase=="playing" and campaign.enabled and not campaign.active
+		if (page_key in [KEY_PAGEUP,KEY_PAGEDOWN] or watch) and load("res://scripts/watch_break.gd").shortcut(hud.modal_controls,event):
 			get_viewport().set_input_as_handled(); return
 	if hud.modal==hud.CAMPAIGN_OVERWRITE:
 		if hud.input_campaign_overwrite(event): get_viewport().set_input_as_handled()
@@ -1296,9 +1297,11 @@ func toggle_monitor():
 	else: hud.notify("终端电量耗尽。安保室可免费查看并充电。",4)
 	sound.ui("open" if local_player.monitor else "close")
 
-# The chapter handles its own Esc menu and shared pause votes. The facility
-# (including the train) uses the HUD settings sheet instead. Losing focus is
-# independent of both menus: never dismiss one or take the mouse on return.
+# The HUD owns the same pause sheet after the facility handoff. Focus
+# loss only holds solo time; it must never cast a vote for a network peer.
+func facility_paused() -> bool:
+	return campaign.enabled and not campaign.active and campaign.paused
+
 func solo_clock_held() -> bool:
 	if not practice or phase!="playing" or campaign_loading.busy: return false
 	return hud.modal=="settings" or not pointer.owns_focus()
@@ -1315,6 +1318,10 @@ func _physics_process(delta):
 		return
 	if phase!="playing": return
 	if is_instance_valid(campaign_loading) and campaign_loading.busy: return
+	if facility_paused():
+		# Keep sending the vote and its release even when world time stops.
+		if authority: send_field_snapshot(delta)
+		return
 	if solo_clock_held():
 		# Standalone shifts present the rescue strip here, above the HUD.
 		if not campaign.enabled and ui_block: campaign.vitals.view.present(campaign,local_player,false)
@@ -1342,6 +1349,7 @@ func _physics_process(delta):
 			var p=local_player
 			var packet={"grounded":p.grounded,"pos":p.position,"revision":p.position_revision,"yaw":p.yaw,"pitch":p.pitch,"busy":ui_block or hud.rules_visible or not pointer.gameplay(),"badge":p.badge,"crouch":p.crouching,"flashlight":p.flashlight,"monitor":p.monitor,"stationary":p.stationary_monitor,"channel":p.channel,"hold":pointer.gameplay() and not hud.rules_visible and Input.is_action_pressed("interact") and not ui_block and not p.inventory.busy(p),"target":p.aim_target() if not ui_block else ""}
 			if state.get("campaign_mode",false):
+				packet["field_epoch"]=campaign.session_clock_epoch
 				packet["grasp"]=Input.is_action_pressed("interact")
 				if p.turn_phase<1. and packet.target=="exit": packet.hold=false
 			if p.hidden: packet["quiet"]=not packet.busy and Input.is_action_pressed("sprint")
@@ -1530,10 +1538,11 @@ func _walk_frame(round_seed: int,epoch: int,sequence: int,keys: PackedInt32Array
 func _input_packet(packet: Dictionary):
 	# A late facility packet can't supply the next street's aim or busy bit.
 	if not authority or (is_instance_valid(campaign) and campaign.active): return
+	if packet.has("field_epoch") and packet.field_epoch!=campaign.session_clock_epoch: return
 	_accept_input(multiplayer.get_remote_sender_id(),packet)
 
 func _accept_input(id: int,packet: Dictionary):
-	if not players.has(id): return
+	if not players.has(id) or facility_paused(): return
 	var p=players[id]
 	if p.restrained(): return
 	if subway.frozen(): return
@@ -1619,7 +1628,12 @@ func _player_snapshots() -> Dictionary:
 		if p.has_meta("physical_container"): data[id]["storage_intent"]=p.get_meta("physical_container")
 		data[id].merge({"storage_key":p.storage_key,"storage_serial":p.storage_serial,"health":p.health,"hurt_until":p.hurt_until,"downed":p.downed,"revive_target":p.revive_target,"revive_progress":p.revive_progress,"revive_echo":p.revive_echo,"life":campaign.vitals.Life.snapshot(p)})
 		data[id].merge({"gaze":p.gaze,"safe_until":p.safe_until,"hide_pressure":p.hide_pressure})
-		if id==1 and is_instance_valid(campaign) and campaign.enabled and campaign.developer_tools.shared: data[id]["debug_shared"]=true
+		if id==1 and is_instance_valid(campaign) and campaign.enabled:
+			if campaign.developer_tools.shared: data[id]["debug_shared"]=true
+			if not campaign.active:
+				data[id]["field_epoch"]=campaign.session_clock_epoch
+				if not campaign.votes.is_empty(): data[id]["pause_hands"]=campaign.votes.keys()
+				if campaign.paused: data[id]["paused"]=true
 	return data
 
 @rpc("authority","call_remote","unreliable_ordered",2)
@@ -1642,6 +1656,10 @@ func _apply_snapshot(payload: PackedByteArray):
 	if not decoded is Array or decoded.size()!=2: return
 	if not decoded[0] is Dictionary or not decoded[1] is Dictionary: return
 	if not state.is_empty() and decoded[0].get("seed",0)!=state.get("seed",0): return
+	# Debug jumps keep the seed but restart the snapshot sequence. A packet
+	# from the old floor must not displace the new world's first baseline.
+	var field_epoch=decoded[1].get(1,{}).get("field_epoch")
+	if field_epoch!=null and field_epoch!=campaign.session_clock_epoch: return
 	if not Sliding.unpack(world,decoded[0]): return
 	last_snapshot_sequence=sequence
 	state=decoded[0]
@@ -1651,7 +1669,13 @@ func _apply_snapshot(payload: PackedByteArray):
 		if not players.has(id): continue
 		var p=players[id]
 		var s=poses[id]
-		if id==1 and is_instance_valid(campaign) and campaign.enabled and not campaign.active: campaign.developer_tools.receive_access(s.get("debug_shared",false))
+		if id==1 and is_instance_valid(campaign) and campaign.enabled and not campaign.active:
+			campaign.developer_tools.receive_access(s.get("debug_shared",false))
+			var was_paused=campaign.paused
+			var hands=campaign.Rest.count(campaign)
+			campaign.public["pause_hands"]=s.get("pause_hands",[])
+			campaign.paused=s.get("paused",false)
+			campaign.Rest.announce(campaign,was_paused,hands)
 		p.exposure=s.exposure
 		p.quiet_rule.cue=s.get("quiet_cue","")
 		campaign.vitals.Life.apply(p,s.get("life",[]))
@@ -1849,6 +1873,10 @@ func _action_rpc(action: String,value: String):
 
 func _action(id: int,action: String,value: String):
 	if phase!="playing" or not players.has(id): return
+	if action=="pause_vote":
+		if campaign.enabled and not campaign.active: campaign.Rest.act(campaign,id,value)
+		return
+	if facility_paused(): return
 	var p=players[id]
 	if p.restrained(): return
 	if p.downed or p.revive_target!=0 or p.captured or p.death_until>state.elapsed or subway.frozen(): return

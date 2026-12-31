@@ -3,7 +3,7 @@ extends RefCounted
 ## destination, previous position and capsule clearance for that player.
 var previous={}
 var selected="spawn"
-var status="选择地点后传送；自动寻找附近可站立的位置。"
+var status=""
 const BUILDINGS={"HouseA":"共用住所","SecurityBooth":"保安亭 · 侧门外","ParcelStation":"快递站","SixTwelve":"便利店","Hospital":"医院","NPCResidence":"居民公寓","UtilityRoom":"设备房","Diner":"餐厅","Laundry":"洗衣店","GasStation":"加油站","AbandonedHouse":"旧屋"}
 const TARGETS={"records":"保安亭 · 门卫身前","parcel_desk":"快递站 · 收件台","shop":"便利店 · 收银台","hospital_reception":"医院 · 接诊处","hospital_pharmacy":"医院 · 药房","gas_service":"加油站 · 值班台","pet_keeper":"宠物寄养点","transport":"公交集合点","civic_park":"公园 · 园艺管理员"}
 
@@ -41,10 +41,8 @@ func destinations(c,id: int=0) -> Array:
 
 func task_key(c) -> String:
 	if c.active: return c.handbook.destination()
-	var tasks=c.game.guidance.catalogue()
-	var key=c.game.guidance.selected
-	if key.is_empty() and not tasks.is_empty(): key=tasks[0].key
-	return key
+	c.game.guidance.refresh()
+	return c.game.guidance.selected
 func task_point(c) -> Vector3:
 	var key=task_key(c)
 	var targets=c.targets if c.active else c.game.world.targets
@@ -104,4 +102,4 @@ func resolve(c,p,key: String,task: String) -> Dictionary:
 func place(p,safe: Vector3,yaw: float):
 	preload("res://scripts/player_motion_guard.gd").place(p,safe,yaw)
 func reset():
-	previous={}; selected="spawn"; status="选择地点后传送；自动寻找附近可站立的位置。"
+	previous={}; selected="spawn"; status=""

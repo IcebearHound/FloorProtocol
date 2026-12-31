@@ -126,10 +126,20 @@ func facility_exit(ending: bool):
 	var stamp
 	if not ending:
 		await press_pause()
-		if game.hud.modal!="settings": check(false,"facility settings opened"); return
+		var sheet=game.hud.modal_controls.find_child("WatchBreak",true,false)
+		if game.hud.modal!="settings" or not sheet: check(false,"facility opens the campaign pause ticket"); return
+		check(sheet.header.heading=="已暂停" and not sheet.vote and sheet.resume_key.is_visible_in_tree(),"same solo landing instead of graphics settings")
+		var elapsed=game.state.elapsed
+		await typed(KEY_E)
+		check(game.hud.modal_controls.find_child("DetailPage",true,false).is_visible_in_tree(),"E opens graphics from facility ticket")
+		await typed(KEY_Q)
+		check(sheet.is_visible_in_tree() and sheet.header.heading=="已暂停" and game.state.elapsed==elapsed,"Q returns without advancing the floor")
 		stamp=game.hud.modal_controls.find_child("SaveStamp",true,false)
-		if not stamp: check(false,"host can see the facility save receipt"); return
-		leave=stamp.get_parent()
+		leave=game.hud.modal_controls.find_child("PauseLeave",true,false)
+		if not stamp or not leave or stamp.get_parent()!=sheet.save: check(false,"separate save receipt and exit"); return
+		await click(sheet.save); await frames(5)
+		var saved=c.State.new()
+		check(not stamp.failed and game.hud.modal=="settings" and saved.load_game(book) and not saved.loaded_backup and saved.data.has("facility_snapshot"),"save current playable floor without leaving")
 	var lock=ProjectSettings.globalize_path(book+".bak.tmp")
 	var primary=FileAccess.get_file_as_bytes(book)
 	var backup=FileAccess.get_file_as_bytes(book+".bak")

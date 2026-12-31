@@ -15,6 +15,7 @@ const MUTED=Color("c6bfb1")
 const KEYS=["health","hunger","hydration","phone"]
 const TITLES=["生命","饱食","水分","手机电量"]
 var c
+var facility=false
 var header: Heading
 var context: Label
 var brief=VBoxContainer.new()
@@ -153,6 +154,7 @@ static func shortcut(body: Control,event_key: InputEvent) -> bool:
 
 func mount(chapter,holder,mast,location,switches,stack,tools,footer):
 	c=chapter; header=mast; context=location
+	facility=not c.active
 	tabs=switches; pages=stack; bar=tools
 	name="WatchBreak"
 	mouse_filter=MOUSE_FILTER_IGNORE
@@ -241,6 +243,19 @@ func cast_vote():
 	Rest.submit(c,vote.text)
 	refresh()
 
+func save_progress():
+	if not facility:
+		c.request("save","","pause")
+		return
+	if c.game.authority and c.phone_facility.active() and c.facility_story.can_write_rolling_checkpoint():
+		c.game.sound.ui("open" if c.facility_story.checkpoint() else "error")
+
+func leave():
+	# The lower floors save a rolling world and private bags together.
+	# return_menu keeps this sheet open when that write fails.
+	if facility: c.game.return_menu()
+	else: c.request("menu" if c.game.authority else "leave","","pause")
+
 # Change the orientation and order of the live controls, not their owners.
 # A player's vote, the save receipt and the same deck survive every page turn.
 func show_page(index: int):
@@ -310,7 +325,9 @@ func hold_retry(dt: float) -> bool:
 	return true
 
 func _process(dt):
-	if not c.panel.visible or c.modal_key!="pause": return
+	if facility:
+		if not c.phone_facility.active() or c.game.hud.modal!="settings": return
+	elif not c.panel.visible or c.modal_key!="pause": return
 	if retry_available and hold_retry(dt): return
 	next_read-=dt
 	if next_read>0.: return
@@ -324,7 +341,9 @@ func set_title(line: String):
 
 func refresh():
 	var solo=c.game.practice
-	var live=not c.paused
+	var live=not c.paused and not (facility and solo)
+	if facility and save:
+		save.disabled=not c.facility_story.can_write_rolling_checkpoint()
 	var status="已暂停" if not live else "值班中"
 	var room="单人调查" if solo else "%d 人联机"%c.game.players.size()
 	var head=c.handbook.phone.time_text() if c.public.stage=="home" else "SAFE-07"
@@ -349,7 +368,14 @@ func refresh():
 	var places=c.field_heading.text
 	var line=c.instrument.field_line
 	var note=""
-	if story:
+	if facility:
+		var g=c.game
+		var train=g.subway.active()
+		key="platform" if train else "facility"
+		places="末班车 · 站台" if train else g.world.layout.at(p.position).title
+		line=g.guidance.current().get("label",g.subway.objective() if train else "核对交接记录")
+		if save and save.disabled: note="当前保留上一个可继续的存档。"
+	elif story:
 		var reader=Notes.reader_for(c)
 		var row=Notes.live_key(f,reader)
 		if entry.get("source")!=row:
@@ -410,6 +436,9 @@ func update_brief(places: String,line: String,hint: String,note: String):
 		label.visible=not label.text.is_empty()
 
 func footer_note(story: bool) -> String:
+	if facility:
+		var left=ceili(c.game.state.remaining)
+		return "撤离倒计时   %02d:%02d"%[left/60,left%60]
 	if c.instrument.remaining>=0: return "东门剩余   00:%02d"%c.instrument.remaining
 	if c.task_progress_bar.visible and not c.task_progress.text.is_empty(): return c.task_progress.text
 	if c.instrument.mode=="walk" and c.instrument.meters>0:

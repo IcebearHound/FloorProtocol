@@ -314,9 +314,14 @@ func _send_boot():
 	for id in peers: _boot.rpc_id(id,view)
 
 @rpc("authority","call_remote","reliable")
-func _boot(view: Dictionary):
+func _boot(view: Dictionary,save_entry: bool=true):
 	votes.clear()
 	developer_tools.reset()
+	# A mission jump can cross the facility boundary in either direction
+	# without returning to the desk. Retire the old story on every peer.
+	if is_instance_valid(facility_story):
+		if not facility_story.is_queued_for_deletion(): facility_story.dispose()
+		facility_story=null
 	if not game.authority: developer_tools.shared=view.get("debug_shared",false)
 	slap.reset()
 	shoulders.reset(self)
@@ -352,6 +357,14 @@ func _boot(view: Dictionary):
 	furniture.reset(prepared_start)
 	safe07.reset()
 	signatures.reset()
+	# Only a live crossing can carry the lift and its passengers downstairs.
+	# Rebooting intake also needs the original closed sensor doors, not a
+	# second set of service fixtures bound to their last animated poses.
+	if is_instance_valid(map) and (view.stage=="facility" or map_kind=="intake"):
+		if is_instance_valid(handbook.phone.camera_app): handbook.phone.camera_app.discard_prepared(map)
+		if map_kind=="home" and _home_lighting!=null: _home_lighting.reset()
+		map.queue_free()
+		map=null; map_kind=""; targets.clear(); door_nodes.clear()
 	dialogue_audio.reset()
 	life_view.reset()
 	item_intro.pending.clear(); item_intro.current={}
@@ -469,7 +482,7 @@ func _boot(view: Dictionary):
 	if game.authority:
 		for id in game.players: vitals.bind(game.players[id],member_tokens.get(id,""))
 		rebalance_team()
-	if public.stage=="facility": enter_facility(); return
+	if public.stage=="facility": enter_facility(save_entry); return
 	close_panel()
 
 func boot_failed():
@@ -2276,7 +2289,7 @@ func dispatch_input(event: InputEvent) -> bool:
 	if not actions.talking.is_empty() and actions.mandatory(): return actions.input(event)
 	if spiderbot.input(event): return true
 	if is_instance_valid(switchboard) and switchboard.input(event): return true
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F10:
+	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode if event.physical_keycode else event.keycode)==KEY_F10 and not failure:
 		if modal_key=="handbook" and handbook.page=="debug": close_panel()
 		else: developer_tools.open()
 		return true
@@ -3670,7 +3683,15 @@ func rebuild_threat_nav():
 func _campaign_ready(epoch: int):
 	if epoch!=session_clock_epoch: return
 	var id=multiplayer.get_remote_sender_id()
-	if not game.authority or not active or not game.players.has(id): return
+	if not game.authority or not enabled or not game.players.has(id): return
+	# A direct facility boot replaces the street's ready set too. Restore
+	# the guest's phone and wallet without sending a residential spawn.
+	if not active:
+		if public.stage=="facility" and is_instance_valid(facility_story):
+			ready_peers[id]=true
+			social.stamps.erase(id); social.publish()
+			phone_power.publish()
+		return
 	ready_peers[id]=true
 	if public.get("five_day",{}).get("event","")=="D5-06":
 		five_day.hatch_struggle.waiting.erase(id)
@@ -4214,7 +4235,7 @@ func clear_optics():
 	for v in optical_views.values(): v.queue_free()
 	optical_views.clear(); optical_samples.clear(); optical_cadence=Cadence.new(); camera_view=null; cameras.clear()
 
-func enter_facility():
+func enter_facility(save_entry: bool=true):
 	var by_lift=map_kind=="intake" and public.has("safe07_dispatch")
 	var arriving_car=safe07.transfer.cabin if by_lift else null
 	var departure={}
@@ -4237,6 +4258,7 @@ func enter_facility():
 	if _spiderbot!=null: _spiderbot.reset()
 	survival.cooldowns.clear()
 	developer_tools.reset(true)
+	votes.clear()
 	active=false; paused=false; close_panel(); ui.hide()
 	if map_kind=="intake": game.campaign_loading.crossing("facility","SAFE-07 交接区",by_lift)
 	# The whole reception is retiring. Sever its thermal registry once,
@@ -4284,7 +4306,7 @@ func enter_facility():
 	facility_story.setup(arriving_car)
 	if not game.authority: return
 	if not model.data.has("facility_snapshot"):
-		facility_story.checkpoint()
+		if save_entry: facility_story.checkpoint()
 	elif not facility_story.restore():
 		# Never checkpoint the just-built, empty scene over a rejected resume.
 		enabled=false

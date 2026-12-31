@@ -263,12 +263,9 @@ func return_parked_fuses(s: Dictionary) -> bool:
 			s.team_fuses-=1
 	return s.team_fuses!=carried
 
-func checkpoint() -> bool:
-	injury_pending=false
-	if not can_write_rolling_checkpoint(): return false
-	# A failed disk write must not become a synchronous retry every tick.
-	var saving_task=task_pending
-	task_pending=false
+# The pre-jump backup needs the same live world, not the last autosave.
+# Capturing it must not publish a review page or rotate the primary save.
+func capture_snapshot() -> Dictionary:
 	if game.state.get("metro",{}).get("stage","floor")=="floor": Retry.record(game.state)
 	chapter.model.data["facility_peers"]={}
 	for id in chapter.member_tokens:
@@ -286,6 +283,15 @@ func checkpoint() -> bool:
 	snapshot.erase("wristbands")
 	snapshot.erase("replacement")
 	chapter.model.data["facility_snapshot"]=Marshalls.raw_to_base64(var_to_bytes(snapshot))
+	return snapshot
+
+func checkpoint() -> bool:
+	injury_pending=false
+	if not can_write_rolling_checkpoint(): return false
+	# A failed disk write must not become a synchronous retry every tick.
+	var saving_task=task_pending
+	task_pending=false
+	var snapshot=capture_snapshot()
 	if not chapter.model.save_game():
 		if saving_task: game.hud.notify("任务已完成，但进度保存失败。请稍后再保存。",6)
 		else: game.hud.notify("进度保存失败。"+chapter.model.error,7)
@@ -503,7 +509,7 @@ func _process(delta: float):
 	if game.phase!="playing" or not chapter.enabled or chapter.active: return
 	chapter.phone_facility.tick(delta)
 	if game.world.targets.has("campaign_service"): game.world.targets.campaign_service.title=str(game.world.targets.campaign_service.area.get_meta("title"))+(" · 可集合撤离" if route_ready() else " · 需供电、泵房旁路和转运名单")
-	if game.authority and not game.solo_clock_held():
+	if game.authority and not chapter.paused and not game.solo_clock_held():
 		save_clock+=delta
 		cooldown=maxf(0.,cooldown-delta)
 		var mark=Review.section(game.state)

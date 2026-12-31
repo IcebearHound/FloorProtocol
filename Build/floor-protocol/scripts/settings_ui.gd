@@ -661,7 +661,7 @@ static func campaign_actions(sheet: Break,resume: Callable,graphics: Button):
 	sheet.resume_key=action(actions,"继续游戏",resume,true)
 	sheet.resume_key.name="PauseResume"
 	if c.game.authority:
-		sheet.save=action(actions,"保存进度",func(): c.request("save","","pause"))
+		sheet.save=action(actions,"保存进度",sheet.save_progress)
 		var stamp=preload("res://scripts/deposit_imprint.gd").new()
 		sheet.save.add_child(stamp)
 		stamp.listen(c)
@@ -681,30 +681,25 @@ static func campaign_actions(sheet: Break,resume: Callable,graphics: Button):
 	if not c.game.practice:
 		sheet.vote=action(actions,Break.Rest.button(c),sheet.cast_vote)
 		sheet.vote.name="RestBallot"
-	action(actions,"保存并返回主菜单" if c.game.authority else "离开房间",func(): c.request("menu" if c.game.authority else "leave","","pause"))
+	action(actions,"保存并返回主菜单" if c.game.authority else "离开房间",sheet.leave).name="PauseLeave"
 
 static func build(h):
 	var panel=PanelContainer.new()
 	panel.name="BloodlinesSettings"
 	var play=h.game.phase=="playing"
+	var c=h.game.campaign
+	var facility=play and is_instance_valid(c) and c.enabled and not c.active and is_instance_valid(c.facility_story)
 	panel.position=Vector2.ZERO
 	panel.size=Vector2(1440,900)
 	panel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	panel.add_theme_stylebox_override("panel",Appearance.panel())
+	panel.add_theme_stylebox_override("panel",Appearance.panel(facility))
 	h.modal_controls.add_child(panel)
-	var footer=content(panel,h.game,h.close_modal,"")
+	var footer=content(panel,h.game,h.close_modal,"",c if facility else null)
 	footer.get_parent().find_child("SettingsGuide",true,false).fit_panel(panel,false)
+	if facility: return
 	if play:
 		var actions=HBoxContainer.new()
 		footer.add_child(actions)
 		action(actions,"继续游戏",h.close_modal,true)
-		var leave=action(actions,"返回主菜单",h.game.return_menu)
-		var c=h.game.campaign
-		if h.game.authority and is_instance_valid(c) and c.enabled and not c.active and is_instance_valid(c.facility_story):
-			# The facility uses regular Settings, not the home pause sheet.
-			# Keep a failed receipt on the control that retries the write.
-			leave.alignment=HORIZONTAL_ALIGNMENT_LEFT
-			var stamp=preload("res://scripts/deposit_imprint.gd").new()
-			leave.add_child(stamp)
-			stamp.listen(c)
+		action(actions,"返回主菜单",h.game.return_menu)
 	else: footer.hide()
