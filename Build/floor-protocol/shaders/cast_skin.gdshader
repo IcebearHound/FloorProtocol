@@ -244,12 +244,16 @@ void fragment() {
 			albedo *= 1.+.19*sin(strand+2.*grain(floor(UV2*vec2(.3,1.2))))*(1.-smoothstep(1.7,3.4,fwidth(strand)))*pigment*arch*portrait;
 		}
 		if (eye>0. && micro>0.) {
-			// Short tapered growth at the scalp boundary uses the same
-			// mask as the groom, including at the temples and part.
-			float comb = UV2.x+.37*UV2.y*sin(UV2.x*.025);
-			float fringe = sin(4.7*comb+.63*sin(1.67*comb));
+			// Keep the fitted follicle boundary, including receding
+			// temples. Sweep out from the brow in sculpt space. Resolve
+			// the soft root first and individual hairs only up close.
+			float comb = UV2.x-.23*(UV2.y-51.)*sin(UV2.x*.031);
+			float group = 2.13*comb+.58*sin(.79*comb+.17*UV2.y);
+			float strand = 6.94*comb+.95*sin(group)+.15*UV2.y;
+			float fringe = .67*sin(group)*(1.-smoothstep(1.,3.,fwidth(group)));
+			fringe += .66*sin(strand)*(1.-smoothstep(1.,3.,fwidth(strand)));
 			float soft = roots*(1.-roots);
-			roots = clamp(roots+soft*(.68*fringe*grain_mask-.43*micro),0.,1.);
+			roots = clamp(roots+soft*(.16+fringe)*micro,0.,1.);
 		}
 		albedo = mix(albedo, root_tone.rgb*.5, roots);
 		// Shallow texture relief, in metres in view space. The highlights

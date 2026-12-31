@@ -1,6 +1,7 @@
 extends SceneTree
 ## Run with the project renderer. Exercise both actor entry points, a real
 ## wardrobe cycle and simultaneous expressions on a shared character mesh.
+## --hair-study only: full-resolution black / silver / brown comb comparison.
 const Staff=preload("res://scripts/staff_avatar.gd")
 const Residents=preload("res://scripts/campaign/residential_cast.gd")
 const Cast=preload("res://scripts/cast.gd")
@@ -14,11 +15,53 @@ func check(ok: bool,label: String):
 
 func _initialize(): call_deferred("run")
 
-func photograph(label: String):
+func photograph(label: String,lossy: bool=true):
 	for i in 4: await RenderingServer.frame_post_draw
 	if folder!="":
 		var img=view.get_texture().get_image()
-		check(img.save_webp(folder.path_join(label+".webp"),true,.96)==OK,"saving "+label)
+		check(img.save_webp(folder.path_join(label+".webp"),lossy,.96)==OK,"saving "+label)
+
+func hair_study(camera: Camera3D):
+	# One frame, one pair of lights and the same mm per pixel across
+	# the three imported heads. No MSAA to conceal broken hair tips.
+	view.msaa_3d=Viewport.MSAA_DISABLED
+	view.size=Vector2i(2160,800)
+	camera.size=.32
+	camera.position=Vector3(0.,1.65,1.13)
+	var heads=[]
+	var ward=load("res://scripts/campaign/clinic_handover.gd")
+	for key in [Residents.SKINS[2],Residents.SKINS[0],ward.SKIN]:
+		var actor=Staff.new()
+		view.add_child(actor)
+		actor.build_double(key)
+		var face: MeshInstance3D=actor.detailed_face
+		if not face:
+			check(false,"missing portrait "+key)
+			continue
+		var slot=face.mesh.surface_find_by_name("hair")
+		var comb=face.get_active_material(slot) as ShaderMaterial if slot>=0 else null
+		check(comb and comb.shader==preload("res://shaders/cast_hair.gdshader"),"fitted comb "+key)
+		var rig: Skeleton3D=actor.skeleton
+		for i in rig.get_bone_count():
+			if actor.Motion.tag(rig.get_bone_name(i))!="head": continue
+			var rest=rig.get_bone_global_pose(i)
+			var mouth: Transform3D=face.mesh.get_meta(&"lip_socket")
+			var centre=rig.global_transform*rest*mouth*Vector3(0.,.091,-.082)
+			actor.position+=Vector3((heads.size()-1)*.284,1.65,0.)-centre
+			heads.append([rig,i,rest])
+			break
+	check(heads.size()==3,"three fitted heads")
+	for shot in [["front",0.,0.],["side",.79,0.],["down",.08,.56],["step",.095,.575],["range",.08,.56]]:
+		if shot[0]=="range":
+			view.size=Vector2i(1440,640)
+			camera.size=.59
+		var turn=Basis.from_euler(Vector3(shot[2],shot[1],0.))
+		for item in heads:
+			var rig: Skeleton3D=item[0]
+			var rest: Transform3D=item[2]
+			var pose=Transform3D(rig.global_basis.inverse()*turn*rig.global_basis*rest.basis,rest.origin)
+			rig.set_bone_global_pose(item[1],pose)
+		await photograph("groom-"+shot[0],false)
 
 func check_mouth(actor):
 	var face=Face.new(); actor.add_child(face); face.set_process(false); face.bind(actor)
@@ -89,6 +132,13 @@ func run():
 	camera.environment=env
 	var light=DirectionalLight3D.new(); light.rotation_degrees=Vector3(-31,-38,0); light.light_energy=1.45; view.add_child(light)
 	var rim=DirectionalLight3D.new(); rim.rotation_degrees=Vector3(-12,139,0); rim.light_energy=1.9; rim.light_color=Color("acd6fb"); view.add_child(rim)
+	if "--hair-study" in OS.get_cmdline_user_args():
+		if folder.is_empty(): check(false,"set FLOOR_PROTOCOL_QA_DIR for hair portraits")
+		else: await hair_study(camera)
+		view.free()
+		print("CAST_HAIR_OK" if failures.is_empty() else str(failures))
+		quit(0 if failures.is_empty() else 1)
+		return
 	var count=0
 	var entries=Cast.employees()
 	for entry in entries:
