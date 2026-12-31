@@ -12,6 +12,7 @@ class Walker extends CharacterBody3D:
 	var downed=false
 	var crouching=false
 	var avatar={"locomotion":"walk"}
+	var camera: Camera3D
 
 class Stage extends Node3D:
 	var local_player=Walker.new()
@@ -98,6 +99,23 @@ func run():
 			boots.peer(other,story)
 		check(game.sound.voice_serial==baseline,"remote contacts suppressed: "+condition)
 		if condition in ["hidden","captured","downed","lift_riding","traversing"]: other.set(condition,false)
+	# Follow a teammate in the vault, over thirty metres from our body.
+	# A ray from the body crosses the slab, one from the relay does not.
+	p.camera=Camera3D.new(); p.add_child(p.camera); p.camera.position=Vector3.UP*1.64
+	var relay=Camera3D.new(); game.add_child(relay)
+	relay.position=Vector3(32.,-1.36,1.); relay.make_current()
+	other.avatar.locomotion="walk"
+	other.position=Vector3(31.,-3.,0.); other.target_pos=other.position
+	boots.peer(other,story)
+	for i in 12:
+		other.position.x+=.1; other.target_pos=other.position
+		boots.peer(other,story)
+	check(game.sound.voice_serial==baseline+1 and is_equal_approx(game.sound.voices.back().volume_db,-23.),"relay hears an unoccluded vault footstep")
+	p.camera.make_current()
+	for i in 18:
+		other.position.x+=.1; other.target_pos=other.position
+		boots.peer(other,story)
+	check(game.sound.voice_serial==baseline+1,"release immediately restores the local footstep radius")
 	game.queue_free()
 	await process_frame
 	print("TREAD_ROOM ",checks," checks; ",errors," failures")

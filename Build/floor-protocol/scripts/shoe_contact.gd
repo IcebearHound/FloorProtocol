@@ -3,6 +3,7 @@ extends RefCounted
 ## forecourt must repeat the particular heel that touched the ground.
 const FLOORS=["board","tile","tarmac","soil","water","vault"]
 const PREFIX="step_"
+const Listener=preload("res://scripts/player_hearing.gd")
 var recent=""
 var last_variant=-1
 var last_at=Vector3.INF
@@ -100,11 +101,13 @@ func peer(p,c):
 	if not p.grounded or p.lift_riding or p.hidden or p.captured or p.traversing or p.downed or not p.visible or c.paused or c.failure or p.position.distance_squared_to(p.target_pos)>9.:
 		phase=.32
 		return
-	if not is_instance_valid(c.game.local_player) or c.game.local_player.global_position.distance_squared_to(at)>256.: return
+	if not is_instance_valid(c.game.local_player): return
+	var origin=Listener.spatial_origin(c.game.local_player)
+	if origin.distance_squared_to(at)>256.: return
 	var fast=p.avatar.locomotion=="run"
 	if not tread(distance,p.crouching,fast): return
 	var cue=choose(p,c)
 	if cue.is_empty(): return
 	var db=-34. if p.crouching else (-19. if fast else -23.)
-	if not c.game.clear_line(at+Vector3.UP,c.game.local_player.global_position+Vector3.UP): db-=9.
+	if not c.game.clear_line(at+Vector3.UP,origin): db-=9.
 	c.game.sound.spatial(cue,at+Vector3.UP*.08,db)

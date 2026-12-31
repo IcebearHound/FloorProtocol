@@ -7,6 +7,7 @@ const MOMENTS=["brute_draw","attic_lintel","attic_slit","attic_draw","attic_dart
 const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
 const Chapter=preload("res://scripts/campaign/five_day_rules.gd")
 const HEIGHT=Vector3(0,1.47,0)
+const Listener=preload("res://scripts/player_hearing.gd")
 var cast={}
 var attached={}
 var best={}
@@ -73,7 +74,7 @@ func update(fx):
 	var at=b.actor.global_position+HEIGHT
 	# One obstruction query on onset, never a ray for every actor or frame.
 	# Keep committed attacks clear even during a last-second dodge.
-	if b.rank<2 and not g.clear_line(g.local_player.global_position+HEIGHT,at): gain-=5.
+	if b.rank<2 and not g.clear_line(Listener.spatial_origin(g.local_player),at): gain-=5.
 	fx.spatial("enemy_"+b.role+"_"+b.cue,at,gain,b.actor)
 	next_breath=fx.clock+3.1
 	if b.rank>0: next_call=fx.clock+1.08
@@ -154,7 +155,7 @@ func observe(fx,actor,role: String,mode: String,now: float,target: int,generatio
 		part.breathe=now+9.8+float(id%7)*.71
 	else: return
 	var listener=fx.game.local_player
-	var distance=listener.global_position.distance_to(actor.global_position)
+	var distance=Listener.spatial_origin(listener).distance_to(actor.global_position+HEIGHT)
 	if distance>(10.5 if rank==0 else 21.): return
 	# Among a group prefer the swing aimed at this peer, then the closest.
 	var score=rank*50.+(24. if target==listener.peer_id else 0.)-distance

@@ -104,15 +104,21 @@ func run():
 	var side=await sample(PI*.5,Vector3(5.,2.,0.))
 	check(cabin.x> -60. and cabin.distance_to(chase)<.35 and cabin.distance_to(side)<.35,"steady engine through orbit and rear view")
 	check(p.hearing.global_position.is_equal_approx(seat),"seat, not boom, owns distance")
+	check(Player.Hearing.spatial_origin(p).is_equal_approx(seat),"effect culling stays at the seat across a camera orbit")
 	print("HEARING_ENGINE dB ",cabin,chase,side)
 	car.set_cabin_mix(false); p.traversing=false; room.rides.riders.clear()
 	check(car.sound.Low.panning_strength>0.,"engine regains direction on exit")
-	var observer=Camera3D.new(); room.add_child(observer); observer.make_current()
+	p.camera.position=head
+	var observer=Camera3D.new(); room.add_child(observer)
+	observer.position=Vector3(33.,1.64,-6.); observer.make_current()
 	await physics_frame; await physics_frame
 	check(not p.hearing.is_current(),"release to spectator camera")
-	p.camera.position=head; p.camera.make_current()
+	check(Player.Hearing.spatial_origin(p).is_equal_approx(observer.global_position),"effect culling follows the spectator relay")
+	check(Player.Hearing.position_for(p).is_equal_approx(head),"a remote feed cannot extend physical dialogue reach")
+	p.camera.make_current()
 	await physics_frame; await physics_frame
 	check(p.hearing.is_current() and p.hearing.global_position.is_equal_approx(head),"walking ear restored")
+	check(Player.Hearing.spatial_origin(p).is_equal_approx(head),"effect range returns to the walking ear")
 	AudioServer.remove_bus_effect(0,slot)
 	media.restore(); room.free()
 	print("PLAYER_HEARING failures=",failures)

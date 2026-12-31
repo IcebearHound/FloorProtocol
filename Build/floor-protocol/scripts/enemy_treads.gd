@@ -4,6 +4,7 @@ extends RefCounted
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Uniform=preload("res://scripts/campaign/night_uniform.gd")
 const Shoe=preload("res://scripts/shoe_contact.gd")
+const Listener=preload("res://scripts/player_hearing.gd")
 const Motion=preload("res://scripts/actor_motion.gd")
 const SCREEN=&"Beyond door"
 const LEVEL={"brute":-15.,"listener":-20.,"watcher":-17.,"stalker":-18.,
@@ -111,7 +112,8 @@ func land(fx,role: String,mode: String,at: Vector3,side: int,count: int,body=nul
 	var g=fx.game
 	var ear=g.local_player
 	if fx.samples.is_empty() or g.phase!="playing" or not is_instance_valid(ear): return
-	if ear.global_position.distance_squared_to(at)>22.*22.: return
+	var origin=Listener.spatial_origin(ear)
+	if origin.distance_squared_to(at)>22.*22.: return
 	var loading=g.get("campaign_loading")
 	if loading and loading.busy: return
 	if role=="borrower":
@@ -131,7 +133,7 @@ func land(fx,role: String,mode: String,at: Vector3,side: int,count: int,body=nul
 		"inspect": db-=2.; pitch*=.967
 	# Sample the door only on contact. Do not drag a planted sound along
 	# with its owner, or low-pass a later warning that borrows the slot.
-	var blocked=not g.clear_line(ear.global_position+Vector3.UP*1.34,at+Vector3.UP*.68)
+	var blocked=not g.clear_line(origin,at+Vector3.UP*.68)
 	fx.play_point(key,at,db-(6. if blocked else 0.),mix,pitch,null,blocked)
 
 func porter(fx,actor,m: Dictionary):

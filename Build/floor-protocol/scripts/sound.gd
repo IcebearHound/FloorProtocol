@@ -1,6 +1,7 @@
 extends Node
 signal skill_check_cue(kind: String)
 const Hearing=preload("res://scripts/nearby_sounds.gd")
+const Listener=preload("res://scripts/player_hearing.gd")
 const Wall=preload("res://scripts/through_wall.gd")
 var wall: Wall
 const Echo=preload("res://scripts/seventh_echo.gd")
@@ -303,10 +304,13 @@ func spatial(key: String,pos: Vector3,volume: float=-10,source: Node3D=null):
 
 func play_point(key: String,pos: Vector3,volume: float,stream: AudioStream,pitch: float,source: Node3D,screened: bool,priority: int=-1):
 	# Inaudible sources do not consume a voice or displace nearby feedback.
-	if is_instance_valid(game.local_player) and game.local_player.global_position.distance_to(pos)>22: return
+	var distance=INF
+	if is_instance_valid(game.local_player):
+		distance=Listener.spatial_origin(game.local_player).distance_to(pos)
+		if distance>22.: return
 	var p=take_effect_voice(spatial_pool,key,effect_priority(key) if priority<0 else priority)
 	if p==null: return
-	if is_instance_valid(game.local_player) and game.local_player.global_position.distance_to(pos)<14:
+	if distance<14.:
 		duck_for_cue(key,stream.get_length())
 	p.stream=stream
 	p.bus=Treads.SCREEN if screened else &"SFX"

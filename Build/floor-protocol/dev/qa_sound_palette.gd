@@ -92,6 +92,7 @@ func run():
 			footfalls()
 			await mix()
 			interactions()
+			relay_cues(camera,listener)
 			feedback()
 			await rooms()
 			await incidents()
@@ -285,6 +286,26 @@ func interactions():
 		leaf.latch(sound,at,release)
 		var key="spindle_return" if release else "spindle_stop"
 		check(sound.voices.back().stream==sound.samples[key] and sound.voices.back().global_position==at,"spindle side and motion: "+key)
+
+func relay_cues(camera: Camera3D,listener: AudioListener3D):
+	var relay=Camera3D.new(); room.add_child(relay)
+	relay.position=Vector3(32.,1.64,0.)
+	listener.clear_current(); relay.make_current()
+	var step=Vector3(32.,.08,-2.)
+	var latch=Node3D.new(); room.add_child(latch); latch.position=step
+	var serial=sound.voice_serial
+	sound.spatial("door",room.local_player.global_position)
+	check(sound.voice_serial==serial and not World.play(chapter,room,"lock_cam"),"no slots for the unattended room")
+	sound.treads.land(sound,"watcher","walk",step,0,1)
+	check(sound.voice_serial==serial+1 and sound.voices.back().global_position==step,"both tread and pooled distance gates use the relay")
+	check(World.play(chapter,latch,"lock_cam"),"mechanism pool follows the same listening point")
+	var enemy=Sound.EnemyVoices.new()
+	enemy.observe(sound,latch,"watcher","strike",1.,0)
+	check(enemy.best.get("actor")==latch,"the nearby attack reaches the relay's cue selection")
+	camera.make_current(); listener.make_current()
+	sound.spatial("door",step)
+	check(sound.voice_serial==serial+1,"the remote room loses its voice when observation ends")
+	latch.free(); relay.free()
 
 func feedback():
 	var ui=sound.ui_audio

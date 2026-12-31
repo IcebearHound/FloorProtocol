@@ -3,6 +3,7 @@ extends Node
 signal cue_played(key: String,source_id: int)
 const POOL_SIZE=4
 const MAX_DISTANCE=12.0
+const Listener=preload("res://scripts/player_hearing.gd")
 # Each transition has its own recording. Use the same key in the mixer
 # and in the motion callback; only the moving prop changes playback speed.
 const CUES={
@@ -25,13 +26,14 @@ static func play(chapter,source: Node3D,key: String,height:=.55,pitch:=1.) -> bo
 	var listener=game.get("local_player")
 	if not listener is Node3D or not is_instance_valid(listener) or not listener.is_inside_tree(): return false
 	var at=source.global_position+Vector3.UP*height
-	if listener.global_position.distance_squared_to(at)>MAX_DISTANCE*MAX_DISTANCE or not CUES.has(key): return false
+	var origin=Listener.spatial_origin(listener)
+	if origin.distance_squared_to(at)>MAX_DISTANCE*MAX_DISTANCE or not CUES.has(key): return false
 	var sound=game.get("sound")
 	if not sound is Node or not sound.is_inside_tree() or not sound.get("samples") is Dictionary or not sound.samples.has(key): return false
 	var audio=sound.get_node_or_null("WorldInteractionAudio")
 	if not is_instance_valid(audio):
 		audio=load("res://scripts/world_interaction_audio.gd").new(); audio.name="WorldInteractionAudio"; sound.add_child(audio)
-	return audio.emit_cue(sound.samples[key],key,source.get_instance_id(),at,listener.global_position,pitch)
+	return audio.emit_cue(sound.samples[key],key,source.get_instance_id(),at,origin,pitch)
 
 func _ready():
 	for i in POOL_SIZE:

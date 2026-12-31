@@ -19,6 +19,15 @@ static func position_for(p) -> Vector3:
 	var camera=p.get("camera")
 	return camera.global_position if is_instance_valid(camera) else p.global_position+Vector3.UP*1.6
 
+# Spatial effects are culled before Godot mixes them. Match sync_view():
+# an observer or device lens takes over, but a chase boom never moves
+# the rider's ears. Physical interactions still use position_for().
+static func spatial_origin(p) -> Vector3:
+	if p.is_inside_tree():
+		var lens=p.get_viewport().get_camera_3d()
+		if is_instance_valid(lens) and lens!=p.get("camera"): return lens.global_position
+	return position_for(p)
+
 func ear_position() -> Vector3:
 	var p=get_parent()
 	if p.traversing and is_instance_valid(p.game.campaign) and p.game.campaign.active:
