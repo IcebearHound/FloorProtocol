@@ -14,13 +14,16 @@ var eye=Vector3(0,.6,1.7)
 var attention=0.
 var on_scale=false
 var travel=0.
+var delivery=Transform3D.IDENTITY
+var rail=0.
 var elapsed=0.
 var leave=-1.
 var clock=0.
 var look_at_mark=Vector3.ZERO
 var final_pose={}
 
-static func slide(value: float) -> Transform3D:
+static func slide(value: float,offer:=Transform3D.IDENTITY) -> Transform3D:
+	if offer!=Transform3D.IDENTITY: return Transform3D.IDENTITY.interpolate_with(offer,value)
 	# Overhang the edge of the pan by a finger breadth; the box never
 	# leaves its support until the holder actually draws it.
 	return Transform3D(Basis(Vector3.UP,-.083*value),Vector3(.052,0,.093)*value)
@@ -145,10 +148,14 @@ func place_hand(side: String,parcel: Transform3D,pressure: float):
 	var point=Vector3(.252,.049,-.081)
 	var load_depth=depth
 	var folds=Vector3.ZERO
+	var stroke=travel*rail
 	if right:
 		guide=Basis(Vector3.DOWN,Vector3.BACK,Vector3.LEFT)*Basis(Vector3.RIGHT,-.24)
-		point=Vector3(-.115,.156,-.078)
+		# Turn the lid from the back edge as the left palm steers the
+		# end panel. Keep the customer's half of both seams free.
+		point=Vector3(-.115,.156,-.078).lerp(Vector3(.144,.156,-.147),stroke)
 	else:
+		point.z-=.05*stroke
 		# 08 has just one Index chain. The thumb shares binds 1 and 2;
 		# roll it onto the high seam and curl the long pads back onto
 		# the side. Opening the heel compensates for the distal bend.
@@ -168,7 +175,7 @@ func place_hand(side: String,parcel: Transform3D,pressure: float):
 		touch.origin+=Vector3(0,.205 if right else .065,-.142)*sin(PI*reach)
 		wrist(side,touch,relaxed.lerp(folds,reach),lerpf(depth,load_depth,reach))
 		return
-	# The owner draws the box off the pan in .18 s. Clear the rising
+	# The owner draws the box off the pan. Clear the rising
 	# lid first, peel off the side, then fold each elbow back to its
 	# own station. Never park both palms facing the customer.
 	var t=clampf(leave/.145,0.,1.)
@@ -191,7 +198,7 @@ func place_hand(side: String,parcel: Transform3D,pressure: float):
 
 func _process_modification_with_delta(_delta: float):
 	if not is_instance_valid(vest) or not is_instance_valid(counter): return
-	var pan=Transform3D(Basis.IDENTITY,SCALE)*slide(travel)
+	var pan=Transform3D(Basis.IDENTITY,SCALE)*slide(travel,delivery)
 	var hands=1. if on_scale else 1.-smoothstep(0.,.46,leave) if leave>=0. else 0.
 	var show=smoothstep(.08,.68,leave)*(1.-smoothstep(.74,1.15,leave))
 	# Read the code as the customer enters, lift the eyes to greet them,
@@ -200,8 +207,17 @@ func _process_modification_with_delta(_delta: float):
 	var check_slip=smoothstep(.0,.19,elapsed)*(1.-smoothstep(.31,.69,elapsed))*hands
 	var lean=.055+.11*hands+.064*travel*hands+.049*check_slip+.007*sin(2.53*clock)
 	var frame=counter.global_basis
-	var torso=Basis.from_euler(Vector3(lean,-.094*hands+.02*sin(clock*1.8),.032*hands))
-	orient(body.spine,frame*Basis(Vector3.RIGHT,lean*.42)*socket[body.spine].basis.orthonormalized())
+	var stroke=travel*rail*(1.-smoothstep(.012,.35,leave))
+	if stroke>0.:
+		# Lean from the waist, not the dialogue root or its selection
+		# capsule. The original two-link arms keep their actual lengths.
+		var root=world_pose(rig.get_bone_parent(body.hips)) if rig.get_bone_parent(body.hips)>=0 else rig.global_transform
+		var at=counter.to_local(actor.to_global(socket[body.hips].origin))
+		at+=Vector3(-.035,.008,.163)*stroke
+		rig.set_bone_pose_position(body.hips,root.affine_inverse()*counter.to_global(at))
+	var turn=.40*delivery.basis.z.x*stroke
+	var torso=Basis.from_euler(Vector3(lean+.40*stroke,-.094*hands+.02*sin(clock*1.8)+turn,.032*hands))
+	orient(body.spine,frame*Basis(Vector3.RIGHT,lean*.42+.745*stroke)*socket[body.spine].basis.orthonormalized())
 	orient(body.chest,frame*torso*socket[body.chest].basis.orthonormalized())
 	look_at_mark=Vector3(.015,.19,-.204).lerp(eye,greet).lerp(pan.origin+Vector3.UP*.19,.74*check_slip)
 	var aim=frame.inverse()*(counter.to_global(look_at_mark)-world_pose(body.head).origin)

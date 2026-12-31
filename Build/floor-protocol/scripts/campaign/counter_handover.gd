@@ -25,6 +25,8 @@ var last_slide=0.
 # two rendered hand skins have closed on it, independently of slot time.
 var receiving=false
 var seated_at=-1.
+var delivery=Transform3D.IDENTITY
+var extension=0.
 const Audio=preload("res://scripts/world_interaction_audio.gd")
 const SET_DOWN=.235
 var carrier=-1
@@ -46,7 +48,9 @@ func reset():
 	if is_instance_valid(clerk): clerk.close_shift()
 	clerk=null
 	counter=null
+	balance.extend(0.,Vector3.ZERO)
 	balance=Balance.new()
+	delivery=Transform3D.IDENTITY; extension=0.
 	pending=0
 	receiver=0
 	receiving=false; seated_at=-1.
@@ -157,6 +161,11 @@ func sync(c,ready: bool,cargo: Dictionary,delta: float):
 		here=at.z>-.12 and at.length_squared()<6.76
 	var offered_here=pending!=0
 	timing(holder,ready,here,is_instance_valid(owner) and owner.inventory.equipped=="parcel",delta)
+	if ready or (release<0. and pending==0):
+		if extension>0.: balance.extend(0.,Vector3.ZERO)
+		delivery=Transform3D.IDENTITY; extension=0.
+	elif pending!=0 and not offered_here and owner.local and not owner.dev_third_person and owner.camera.current:
+		offer_to(counter.to_local(owner.global_position))
 	if receiver==0 or release<0.:
 		receiving=false; seated_at=-1.
 	elif offered_here:
@@ -170,6 +179,13 @@ func sync(c,ready: bool,cargo: Dictionary,delta: float):
 		var interrupted=owner.downed or owner.captured or owner.hidden or owner.traversing
 		if cut or interrupted or release>.58 or (seated_at<0. and release>.24):
 			receiving=false; receiver=0
+	# An immediate T can overtake the presentation stroke. Finish the
+	# supported offer with the clerk's hands still on it, not a free slide.
+	if delivery!=Transform3D.IDENTITY:
+		if receiving and last_slide<1.:
+			offered+=delta
+			release=0.
+		last_slide=smoothstep(.022,.424,offered)
 	post_light(c,ready or pending!=0)
 	if not is_instance_valid(clerk): return
 	var extra=c.five_day.delivery.station_parcel
@@ -184,8 +200,30 @@ func sync(c,ready: bool,cargo: Dictionary,delta: float):
 		balance.weigh(Balance.BREAD,0.,delta)
 	else:
 		balance.weigh(Balance.EMPTY,0.,delta)
+	if delivery!=Transform3D.IDENTITY:
+		var out=extension*last_slide
+		var stroke=Shift.slide(last_slide,delivery)
+		var mark=Vector3(stroke.origin.x,stroke.origin.z-out,stroke.basis.get_euler().y)
+		var retract=0. if balance.load_kind==Balance.AUNT else 1.
+		if balance.load_kind==Balance.EMPTY: retract=smoothstep(.008,.228,balance.elapsed)
+		balance.extend(out*(1.-retract),mark)
+	clerk.delivery=delivery
+	clerk.rail=extension/.397
 	var eye=customer(c.game.players.values(),owner) if clerk.courier.visible else Vector3.INF
-	clerk.serve(eye,ready or pending!=0,offered,last_slide,release,delta)
+	clerk.serve(eye,ready or pending!=0 or (receiving and last_slide<1.),offered,last_slide,release,delta)
+
+# Fix the offer once at receipt. Only the existing weighing surface
+# advances on its runners; the label turns towards the standing customer.
+func offer_to(at: Vector3):
+	var x=clampf((at.x-Balance.CENTER.x)*.21,0.,.14)
+	var dx=at.x-Balance.CENTER.x-x
+	extension=clampf(at.z-Balance.CENTER.z-.127-sqrt(maxf(.48,.87*.87-dx*dx)),0.,.397)
+	if extension<.015:
+		extension=0.
+		return
+	var z=.127+extension
+	var angle=clampf(atan2(dx,at.z-Balance.CENTER.z-z),0.,.78)
+	delivery=Transform3D(Basis(Vector3.UP,angle),Vector3(x,0.,z))
 
 func customer(queue: Array,holder) -> Vector3:
 	var eye=Vector3.INF
@@ -208,14 +246,16 @@ func handoff(parcel: Node3D,owner,c):
 	if pending!=owner.peer_id and receiver!=owner.peer_id: return
 	var desk=c.targets.parcel_desk
 	var at=desk.global_position-c.ORIGIN+Carton.SCALE_CENTER+Vector3.UP*Carton.HEIGHT
-	var pan=Transform3D(Basis(Vector3.UP,PI),at)*Shift.slide(last_slide)
+	var pan=Transform3D(Basis(Vector3.UP,PI),at)*Shift.slide(last_slide,delivery)
 	if pending==owner.peer_id:
 		parcel.visible=true
 		parcel.transform=pan
 		return
 	var gear=owner.held_item
 	var draw=counter.to_local(parcel.global_position)
-	if draw.z<.64 or draw.z>1.54 or absf(draw.x)>.62:
+	var distant=draw.z<.64 or draw.z>1.54 or absf(draw.x)>.62
+	if receiving: distant=draw.distance_to(Shift.SCALE+delivery.origin)>1.65
+	if distant:
 		receiving=false; receiver=0
 		return
 	if receiving:

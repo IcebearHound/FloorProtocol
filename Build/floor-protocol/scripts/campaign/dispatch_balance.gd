@@ -9,6 +9,7 @@ const FACE=Basis(Vector3.RIGHT,-.322)
 const DIAL=Vector3(-.049,.098,.227)
 const AXIS=DIAL+FACE*Vector3(0,-.042,.008)
 const DAMP=.82
+const Rail=preload("res://scripts/campaign/casting_surface.gd")
 enum { EMPTY, AUNT, SUPPLEMENT, BREAD }
 var pan: MeshInstance3D
 var pointer: MeshInstance3D
@@ -17,12 +18,36 @@ var load_kind=-1
 var elapsed=DAMP
 var advance=-1.
 var former=0.
+var rails: MeshInstance3D
+var extension=0.
 
 func bind(counter: Node3D):
 	pan=counter.get_node_or_null("WeighPlaten")
 	pointer=counter.get_node_or_null("PostalNeedle")
+	rails=counter.get_node_or_null("PlatenRunners")
 	load_kind=-1
 	advance=-1.
+
+# Runner channels sit on the two spring pistons and slide under the
+# original steel platen. No change in load, collision or pointer height.
+func extend(metres: float,seat: Vector3):
+	if not is_instance_valid(pan): return
+	if metres==extension: return
+	extension=metres
+	pan.position.z=CENTER.z+metres
+	pan.set_instance_shader_parameter(&"delivery",seat if metres>0. else Vector3.ZERO)
+	if not is_instance_valid(rails):
+		var metal=Rail.new()
+		for side in [-1.,1.]:
+			var at=Vector3(.131*side,0.,0.)
+			metal.soft(at,Vector3(.089,.019,.437),.008,Rail.SHADE,Rail.ZINC)
+			for edge in [-1.,1.]:
+				metal.box(at+Vector3(.037*edge,.01,0.),Vector3(.009,.009,.421),Rail.LIGHT,Rail.ZINC)
+			for end in [-1.,1.]:
+				metal.stud(at+Vector3(0,.009,.198*end),.61,Basis.IDENTITY)
+		rails=metal.mount(pan.get_parent(),"PlatenRunners",1,17.)
+	rails.position=CENTER+Vector3(0,.193,metres*.5)
+	rails.visible=metres>0.
 
 func indicate(value: float):
 	reading=value

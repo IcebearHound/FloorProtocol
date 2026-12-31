@@ -7,6 +7,19 @@ var last_pose=Transform3D.IDENTITY
 var hand_mesh: Mesh
 var binds=[]
 var inherited=false
+var offered_frames=0
+var carried_on_pan=true
+var reached=true
+var side_queue="--counter-side" in OS.get_cmdline_user_args()
+
+func walk_target(label: String,key_name: String,to: Vector3) -> bool:
+	if not await super.walk_target(label,key_name,to): return false
+	if not side_queue or key_name!="parcel_desk": return true
+	var station=c.map.get_node("Dispatch/Counter")
+	var mark=station.to_global(Vector3(-.65,-1.13,1.28))
+	if not await walk_line("join queue beside the scale",mark,false,.093): return false
+	await step(12)
+	return check(station.to_local(p.global_position).x<-.48,"approach the other side with ordinary movement")
 
 func draw_pickup(key_name: String) -> bool:
 	if key_name!="parcel": return await super.draw_pickup(key_name)
@@ -15,15 +28,36 @@ func draw_pickup(key_name: String) -> bool:
 	RenderingServer.frame_post_draw.disconnect(watch_load)
 	return taken
 
+# The extended tray itself now crosses z=.22. Retain the original
+# duplicate check, but don't label a stationary loaded tray "clear".
+func transfer():
+	if c.five_day.dispatch.receiver==p.peer_id and c.five_day.dispatch.bearing_weight():
+		if p.held_item.shows("cargo") and counter.to_local(box.global_position).z<.32: copy_visible=true
+		return
+	super.transfer()
+
 func save_stage(label: String):
 	if pictures.has(label): return
 	pictures[label]=root.get_texture().get_image()
 
+func reach_shape(palm,lens: Camera3D,frame: Transform3D,tag: String):
+	var wrist=palm.bone_pose(palm.wrist)
+	var elbow=palm.bone_pose(palm.forearm).origin
+	var shoulder=palm.bone_pose(palm.sleeve)*Vector3(0,-.345,0)
+	var fore=(frame*wrist.origin).distance_to(frame*elbow)
+	var upper=(frame*shoulder).distance_to(frame*elbow)
+	var eye=(frame*lens.global_position).distance_to(frame*wrist.origin)
+	var a=lens.unproject_position(wrist.origin)
+	var b=lens.unproject_position(elbow)
+	var end=lens.unproject_position(shoulder)
+	var height=lens.get_viewport().get_visible_rect().size.y
+	var cut=b.lerp(end,clampf((height-b.y)/maxf(.001,end.y-b.y),0.,1.))
+	var ratio=a.distance_to(b)/maxf(1.,b.distance_to(cut))
+	print("COUNTER_REACH ",tag," wrist_m=",eye," forearm_m=",fore," upper_m=",upper," projected=",a.distance_to(b)/height," ratio=",ratio)
+	reached=reached and eye<.87 and absf(fore-.268)<.002 and upper<.405 and a.distance_to(b)>.16*height and ratio>.49
+
 func watch_load():
 	if inherited or not is_instance_valid(box): return
-	if p.inventory.equipped!="parcel":
-		last_pose=box.global_transform
-		return
 	var tray=counter.get_node("WeighPlaten")
 	var shell=box.get_node("SealedCarton")
 	var deck=tray.get_aabb()
@@ -39,6 +73,15 @@ func watch_load():
 			gap=minf(gap,height)
 			if absf(height)<=.002 and absf(v.x)<deck.end.x-.01 and absf(v.z)<deck.end.z-.01: on_deck+=1
 	var at=counter.to_local(box.global_position)
+	if p.inventory.equipped!="parcel":
+		if shift.on_scale and shift.travel>.04 and shift.travel<.99:
+			offered_frames+=1
+			var guide=box.to_local(counter.to_global(shift.final_pose.left))
+			var guiding=absf(guide.x-.252)<.009 and absf(guide.y)<.15 and absf(guide.z)<.16
+			carried_on_pan=carried_on_pan and on_deck>=2 and guiding and shift.hand_error<.009
+			if shift.travel>.48: save_stage("offer")
+		last_pose=box.global_transform
+		return
 	var arms=p.arm_motion
 	var pair=p.equipment.push
 	var closeup=arms.overlay.visible and arms.surface.visible and arms.hand.visible() and arms.driver_hand.visible()
@@ -66,8 +109,13 @@ func watch_load():
 				skin.append(basis*palm.rig.get_bone_global_pose(bone)*mesh.skin.get_bind_pose(i))
 			hand_mesh=mesh.mesh
 			shot.skins.append(skin)
-		if not moved and arms.hand.curl>=.999: save_stage("seat")
-		if moved and gap>.002: save_stage("rise")
+		if not moved and shift.leave>=.047 and arms.hand.curl<.9: save_stage("open")
+		var tag="seat" if not moved and arms.hand.curl>=.999 else "rise" if moved and gap>.002 else ""
+		if not tag.is_empty() and not pictures.has(tag):
+			save_stage(tag)
+			for palm in [arms.driver_hand,arms.hand]: reach_shape(palm,lens,frame,tag)
+			shot["eye"]=box.to_local(p.camera.global_position)
+		if moved and gap>.035: save_stage("draw")
 		if at.z>.72 and at.y<.29: save_stage("in")
 	elif original:
 		# Use the eye skeleton, not the full body's requested wrist targets.
@@ -95,7 +143,7 @@ func watch_load():
 		inherited=gaps.max()<6. and copies.has_all(["left","right"]) and pair.targets.size()==2
 		shot["fitted"]=inherited
 
-func pads(data: Array,skin: Array,side: float) -> Vector2:
+func pads(data: Array,skin: Array,side: float,eye: Vector3) -> Vector2:
 	var vertices=data[Mesh.ARRAY_VERTEX]
 	var joints=data[Mesh.ARRAY_BONES]
 	var weights=data[Mesh.ARRAY_WEIGHTS]
@@ -103,6 +151,8 @@ func pads(data: Array,skin: Array,side: float) -> Vector2:
 	var stride=int(joints.size()/vertices.size())
 	var contacts={"IndexTip":INF,"MiddleTip":INF,"RingTip":INF,"LittleTip":INF,"Wrist":INF}
 	var clearance=INF
+	var hand_points=0
+	var body=AABB(Vector3(-.249,-.149,-.179),Vector3(.498,.298,.358))
 	for i in vertices.size():
 		if uv[i].y>=.1875: continue
 		var v=Vector3.ZERO
@@ -116,17 +166,24 @@ func pads(data: Array,skin: Array,side: float) -> Vector2:
 			total+=weights[k]
 		if total<=0.: continue
 		v/=total
+		if eye.is_finite() and binds[joints[main]]!="Wrist" and body.intersects_segment(eye,v)==null:
+			hand_points+=1
 		if absf(v.y)>.15 or absf(v.z)>.18: continue
 		# The seam tape is only 59 mm wide; the exposed paper is 1 mm inset.
 		var distance=v.x*side-(Grip.RIM if absf(v.z)<.0295 and v.y>.015 else .25)
 		clearance=minf(clearance,distance)
 		var name=binds[joints[main]]
 		if contacts.has(name): contacts[name]=minf(contacts[name],absf(distance))
+	if eye.is_finite():
+		print("COUNTER_REACH side=",side," exposed_digit_vertices=",hand_points)
+		reached=reached and hand_points>550
 	return Vector2(contacts.values().max(),clearance)*1000.
 
 func route():
 	if not check(qa_timing=="realtime" and DisplayServer.get_name()!="headless","rendered real-time counter transfer"): return
 	await super.route()
+	print("COUNTER_RUNNERS side=",side_queue," moving_frames=",offered_frames," supported=",carried_on_pan)
+	check(carried_on_pan and offered_frames>0 and absf(counter.get_node("WeighPlaten").position.z-shift.SCALE.z)<.001,"clerk and original tray bear on moving offer; runners return home")
 	if not check(hand_mesh!=null and not motion.is_empty(),"observed both rendered Carry meshes"): return
 	var data=hand_mesh.surface_get_arrays(0)
 	var continuous=true
@@ -136,7 +193,8 @@ func route():
 		var gaps=[]
 		var fitted=shot.get("fitted",false)
 		if shot.skins.size()==2:
-			gaps=[pads(data,shot.skins[0],-1.),pads(data,shot.skins[1],1.)]
+			var eye=shot.get("eye",Vector3.INF)
+			gaps=[pads(data,shot.skins[0],-1.,eye),pads(data,shot.skins[1],1.,eye)]
 			fitted=maxf(gaps[0].x,gaps[1].x)<3. and minf(gaps[0].y,gaps[1].y)>-1.
 		var supported=shot.on>=2 and not shot.moved
 		if not supported:
@@ -147,7 +205,8 @@ func route():
 		if not shot.only or shot.margin<0.: continuous=false
 		print("COUNTER_SUPPORT t=",shot.t," center=",shot.at," pan_mm=",shot.gap*1000.," bearings=",shot.on," (pad_max,clearance)_mm=",gaps," sleeve_mm=",shot.margin*1000.," fitted=",fitted)
 	check(continuous and pressed and lifted and inherited,"one carton, bilateral skin contact before departure and through the original carrying palms")
-	for label in ["seat","rise","in"]:
+	check(reached,"both exposed hands, arm lengths and projected forearms at closure and first lift")
+	for label in ["offer","open","seat","rise","draw","in"]:
 		if not check(pictures.has(label),"normal camera: "+label): continue
 		var path=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT").get_basename()+"-counter-"+label+"-detail.webp"
 		check(pictures[label].save_webp(path,true,.94)==OK,"write counter-"+label)
