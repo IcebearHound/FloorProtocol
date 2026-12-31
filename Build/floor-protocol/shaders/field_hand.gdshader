@@ -12,6 +12,22 @@ uniform float grip = 0.0;
 uniform bool taking_parcel = false;
 uniform mat4 carton_from_eye;
 
+// Only the left hand on a distant returning lever. Local X is the bore.
+// A scale about that bore projects like leaning the eye along its ray.
+// Keep the entire contact cylinder (16 mm plus clearance) at world scale.
+uniform vec4 lever_projection = vec4(0.0);
+
+void vertex() {
+	if (lever_projection.w > 0.0) {
+		// Rest distance from the wrist, in metres, positive up the sleeve.
+		float along = (0.5 - UV.y) * 0.4;
+		float free_hand = smoothstep(0.021, 0.046, length(VERTEX.yz));
+		float lean = smoothstep(-0.16, 0.02, along) * max(free_hand, smoothstep(0.0, 0.05, along));
+		float upper = clamp((along - 0.268) / 0.322, 0.0, 1.0);
+		VERTEX = (VERTEX - upper * lever_projection.xyz) / (1.0 - lean * lever_projection.w);
+	}
+}
+
 float speckle(vec3 p) {
 	p = fract(p * vec3(.1031, .1030, .0973));
 	p += dot(p, p.yxz + 33.33);

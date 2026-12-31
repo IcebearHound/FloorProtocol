@@ -182,7 +182,9 @@ func fit_coat():
 # of the same loaded pose (where the forearm translation is still scaled).
 func restore_sleeve():
 	if not tailored: return
-	if regular_skin!=null and mesh.skin==coat_skin: mesh.skin=regular_skin
+	if regular_skin!=null and mesh.skin==coat_skin:
+		mesh.skin=regular_skin
+		finish.set_shader_parameter("lever_projection",Vector4.ZERO)
 	for bone in [forearm,wrist,sleeve]:
 		rig.set_bone_pose_scale(bone,Vector3.ONE)
 	tailored=false

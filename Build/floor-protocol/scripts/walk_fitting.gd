@@ -338,7 +338,7 @@ func coat(palm,plane: Vector3,travel: float):
 	# straight line. Lead sideways with the elbow, then tuck it in as the
 	# grip approaches the lower edge of the view. Never zoom the camera.
 	var reach_out=smoothstep(.46,1.06,plane.dot(anchor.origin)) if pull else 0.
-	if reach_out>0.: lead=lead.slerp(Vector3(.97,-.43,.44).normalized(),reach_out)
+	if reach_out>0.: lead=lead.slerp(Vector3(.78,-.64,.41).normalized(),reach_out)
 	var back=-anchor.basis.y
 	var direction=back.slerp(lead,minf(1.,.86/maxf(.001,back.angle_to(lead))))
 	const LENGTH=1.24
@@ -349,7 +349,7 @@ func coat(palm,plane: Vector3,travel: float):
 	# Keep the upper hem below the lower frustum edge, with room for
 	# the *whole* cross section. Never drop the pose to hide a shortfall.
 	var height=maxf(0.,plane.dot(elbow.origin)+.113)
-	var drop=clampf(height/.49,0.,.82+.07*reach_out)
+	var drop=clampf(height/.49,0.,.82+.125*reach_out)
 	if -upper.dot(plane)<drop:
 		upper=upper.slide(plane).normalized()*sqrt(1.-drop*drop)-plane*drop
 	var width=1.58+.23*smoothstep(.29,.84,height)+.05*reach_out
@@ -357,6 +357,16 @@ func coat(palm,plane: Vector3,travel: float):
 	var local=elbow.basis.orthonormalized().inverse()*upper
 	palm.rig.set_bone_pose_rotation(palm.sleeve,Quaternion(Vector3.DOWN,local))
 	palm.rig.set_bone_pose_scale(palm.sleeve,Vector3(width,length/.322,width)/LENGTH)
+	if pull:
+		# Lean the working arm's projection towards the bore, not the
+		# player's camera. The approaching handle takes over continuously
+		# at normal reach. Take the excess back out of the upper sleeve so
+		# the hem ends just below frame at the new apparent elbow depth.
+		var bore=palm.mesh.global_transform
+		var lean=clampf(1.-.89/maxf(.89,-bore.origin.z),0.,.54)*smoothstep(.38,.81,plane.dot(anchor.origin))
+		var take_in=clampf(plane.dot(bore.origin)*lean/maxf(.01,-upper.dot(plane)),0.,length-.49)
+		var tuck=bore.basis.inverse()*upper*take_in
+		palm.finish.set_shader_parameter("lever_projection",Vector4(tuck.x,tuck.y,tuck.z,lean))
 
 # The cuff, the folds below it and the back of the elbow all keep their
 # cross section. Scale uniformly, counter it at Wrist, and solve the bend

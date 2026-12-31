@@ -44,6 +44,7 @@ func bath_cycle():
 		await create_timer(.45).timeout
 		check(c.model.flag(key+"_open")==opening and (absf(pivot.rotation.y)>1.45 if opening else absf(pivot.rotation.y)<.002),"leaf reaches its physical stop: "+label)
 		check(arm.contact.age<0. and not arm.driver_hand.visible() and not arm.driver_hand.tailored and is_instance_valid(arm.driver_hand.mesh) and arm.driver_hand.mesh.skin==arm.driver_hand.regular_skin,"working hand released and regular sleeve restored: "+label)
+		check(arm.driver_hand.finish.get_shader_parameter("lever_projection")==Vector4.ZERO,"retire the working lens with the sleeve: "+label)
 	# Reverse during the loaded push without waiting for either end stop.
 	await tap(KEY_E)
 	for i in 180:
@@ -557,6 +558,8 @@ func check_contour(frame: Dictionary,label: String):
 	var right=wrist.x
 	var end=-1
 	var minimum=w
+	var incoming=label.begins_with("room-bath-close")
+	var spine=PackedVector2Array()
 	if Rect2i(0,0,w,h).has_point(wrist):
 		for y in range(wrist.y,h):
 			var seed=(left+right)>>1
@@ -568,6 +571,7 @@ func check_contour(frame: Dictionary,label: String):
 			while left>0 and image.get_pixel(left-1,y).a>=.6: left-=1
 			while right<w-1 and image.get_pixel(right+1,y).a>=.6: right+=1
 			minimum=mini(minimum,right-left+1)
+			if incoming: spine.append(Vector2((left+right+1)*.5,y+.5))
 			end=y
 	var fore=frame.wrist.origin.lerp(frame.fore.origin,.57)
 	var center=on_layer(frame,fore)
@@ -582,6 +586,27 @@ func check_contour(frame: Dictionary,label: String):
 	print("WALK_CONTOUR ",label," wrist_px=",wrist," last_row=",end," narrowest_px=",minimum," fore_px=",width," apparent_mm=",diameter)
 	check(end==h-1 and minimum>=.015*h,"unbroken opaque sleeve from the wrist through the frame edge: "+label)
 	check(diameter>82.,"actual rendered forearm has cloth volume: "+label)
+	if incoming: check_pull_span(spine,Vector2(wrist),h,label)
+
+# Measure the rendered proportions independently of the bone palette and
+# the arm lens. The elbow is the largest outward turn of the opaque sleeve
+# centreline, excluding the wrist and the bottom crop from the chord.
+func check_pull_span(spine: PackedVector2Array,wrist: Vector2,h: int,label: String):
+	var inset=roundi(.025*h)
+	if not check(spine.size()>2*inset,"visible sleeve span for the return stroke: "+label): return
+	var start=spine[inset]
+	var axis=start.direction_to(spine[-1-inset])
+	var elbow=start
+	var offset=0.
+	for i in range(inset,spine.size()-inset):
+		var distance=axis.cross(spine[i]-start)
+		if distance>offset:
+			offset=distance
+			elbow=spine[i]
+	var fore=wrist.distance_to(elbow)
+	var upper=elbow.distance_to(spine[-1])
+	print("WALK_PULL_SPAN ",label," elbow_px=",elbow," fore_px=",fore," upper_px=",upper," turn_px=",offset)
+	check(offset>.025*h and fore>.185*h and upper<2.15*fore,"the visible forearm carries the pull without a long straight upper sleeve: "+label)
 
 # Sample the transparent hand layer at projected points on the real cap
 # or sleeve. A well-aligned fist that hides the entire fitting still fails.
