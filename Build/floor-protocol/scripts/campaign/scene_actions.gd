@@ -427,7 +427,9 @@ const REPLIES={
 }
 
 func response(option: Dictionary) -> String:
-	if option.action=="five_delivery": return "打给驿站" if option.value=="callback" else c.five_day.delivery.REFUSAL if option.value=="reject" else option.text
+	if option.action=="five_delivery":
+		var verb=option.value.get_slice(":",0)
+		return "打给驿站" if verb=="callback" else c.five_day.delivery.REFUSAL if verb=="reject" else option.text
 	if option.action=="five_act":
 		if option.value=="D4-02/water":
 			var quote=c.State.FiveDay.Run.quote(c.public,"water",c.game.players.size(),int(c.social.money()))

@@ -110,7 +110,7 @@ func appointment(via: String):
 	body.global_position=c.Layout.home_point(c,"Visitor")+Vector3(0,0,.39)
 	c.public=c.model.public_view()
 	var funds=d.funds
-	if via=="menu": c.request("five_delivery","admit","visitor")
+	if via=="menu": c.request("five_delivery",delivery.visit_id(order,"admit"),"visitor")
 	elif via=="ajar":
 		w.set_door("home_door",true,p.peer_id); delivery.tick(.016)
 	else: key(KEY_E)

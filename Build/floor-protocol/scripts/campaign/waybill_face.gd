@@ -10,6 +10,7 @@ var contents: Label
 var status=""
 var ring
 var refuse
+var appointment=""
 var next
 var elapsed=0.
 
@@ -25,8 +26,11 @@ func open(source,station: String):
 	if pickup:
 		next=action(KEY_1,"下一张",turn)
 	else:
-		ring=action(KEY_1,"回拨驿站",operate.bind("five_delivery","callback","phone"))
-		refuse=action(KEY_2,"隔门拒收",operate.bind("five_delivery","reject",station),"保持关门，拒收来访",Ink.RED)
+		var row=delivery.current_visit(c.public.five_day.get("delivery",{}))
+		if row.get("status","")!="door": c.close_panel(); return
+		appointment=delivery.visit_id(row,"callback")
+		ring=action(KEY_1,"回拨驿站",operate.bind("five_delivery",appointment,"phone"))
+		refuse=action(KEY_2,"隔门拒收",operate.bind("five_delivery",delivery.visit_id(row,"reject"),station),"保持关门，拒收来访",Ink.RED)
 	refresh()
 
 func turn():
@@ -57,15 +61,19 @@ func refresh():
 	else:
 		var visit=orders.visit
 		var actor=f.world.get("actors",{}).get(delivery.ACTOR,{})
-		var row=orders.orders.filter(func(item):return int(item.id)==int(visit.get("order",-1)))
-		if visit.is_empty() or row.is_empty(): c.close_panel(); return
-		serial=row[0].number
+		var row=delivery.current_visit(orders)
+		if row.get("status","")!="door" or delivery.visit_id(row,"callback")!=appointment: c.close_panel(); return
+		serial=row.number
 		var waiting=actor.get("phase","") in ["waiting","backing","leaving","left"]
 		ring.visible=waiting
-		refuse.visible=waiting and not actor.get("chasing",false) and row[0].status not in ["claimed","refunded"]
+		refuse.visible=waiting and not actor.get("chasing",false)
 		counter="HOUSE"
-		contents.text=str(visit.get("observed","已看清，记录见手机。")) if visit.get("examined",false) else "订购物品："+delivery.describe(row[0].goods)
-		status="脚步还在靠近…" if not waiting else "看清箱子上的单号再签收" if not visit.get("examined",false) else "已回拨 · 去门边核对实物" if visit.get("checked",false) else "留着门闩，先打给驿站"
+		contents.text=str(visit.get("observed","已看清，记录见手机。")) if visit.get("examined",false) else "订购物品："+delivery.describe(row.goods)
+		if not waiting: status="脚步还在靠近…"
+		elif not visit.get("examined",false): status="放下面单，看清纸箱上的单号"
+		elif not visit.get("checked",false): status="先回拨驿站，核对单号"
+		elif actor.phase=="backing": status="等快递员退开"
+		else: status="已回拨 · 放下面单后按 E 取件"
 	contents.size=Vector2(maxf(size.x-113,470.),0)
 	# Label's first layout can still report one glyph per line. Measure the
 	# printed width, not the transient minimum of a just-mounted label.

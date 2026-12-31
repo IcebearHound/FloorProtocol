@@ -335,31 +335,40 @@ func observe(delta: float) -> bool:
 	if not operating(d): observed.clear(); return false
 	var rows=s.orders.filter(func(row): return row.status=="station")
 	var first=rows[0] if not rows.is_empty() else {}
+	if first.is_empty() and s.visit.is_empty(): observed.clear(); return false
+	# Keep only uninterrupted sight of this slip on this visit. A disconnect,
+	# a queue change or a second courier cannot inherit partial exposure.
+	var previous=observed
+	observed={}
 	for id in c.game.players:
 		var token=str(c.member_tokens.get(id,""))
 		if token.is_empty(): continue
 		var source="station/"+str(first.get("id",0))+"/"+token
 		if not first.is_empty() and not first.get("station_examined",false) and seeing_label(int(id),PICKUP,station_label):
-			observed[source]=float(observed.get(source,0))+clampf(delta,0,.25)
+			observed[source]=float(previous.get(source,0))+clampf(delta,0,.25)
 			if float(observed[source])>=OBSERVE_SECONDS: first["station_examined"]=true; changed=true
-		else: observed.erase(source)
 		if s.visit.is_empty() or s.visit.examined: continue
 		var row=order(d,int(s.visit.order)); var actor=d.five_day.world.actors.get(ACTOR,{})
 		if row.is_empty() or row.status not in ["reserved","door"] or actor.get("chasing",false) or actor.get("phase","") not in ["waiting","backing","leaving","left"]: continue
-		var optical=w.visitors.peek.observing(int(id),"extra/"+str(row.id))
+		var optical=w.visitors.peek.observing(int(id),w.visitors.peek.extra_task(row))
 		var physical=row.status=="door" and seeing_label(int(id),PACKAGE,label)
-		source="door/"+str(row.id)+"/"+token
+		source=visit_id(row,"door")+"/"+token
 		if optical or physical:
-			observed[source]=float(observed.get(source,0))+clampf(delta,0,.25)
+			observed[source]=float(previous.get(source,0))+clampf(delta,0,.25)
 			if float(observed[source])>=OBSERVE_SECONDS:
 				s.visit.examined=true; s.visit["observed"]=clue(d); c.model.fact("extra_waybill_"+str(row.id)+"_"+str(row.attempts),"现场面单",str(s.visit.observed)); changed=true
-		else: observed.erase(source)
 	return changed
 static func question(visit: Dictionary) -> String:
 	return "怎么是披萨？" if visit.get("box","")=="旧食品保温箱" else "面单朝上吗？"
 
-static func question_id(row: Dictionary) -> String:
-	return "ask:%d:%d"%[int(row.id),int(row.attempts)]
+static func visit_id(row: Dictionary,verb: String) -> String:
+	return "%s:%d:%d"%[verb,int(row.id),int(row.attempts)]
+
+static func current_visit(s: Dictionary) -> Dictionary:
+	if s.get("visit",{}).is_empty(): return {}
+	for row in s.orders:
+		if int(row.id)==int(s.visit.order) and row.status in ["reserved","door"]: return row
+	return {}
 
 func request(id: int,value: String,station: String):
 	var d=c.model.data; var s=state(d); var verb=value.get_slice(":",0); var argument=value.get_slice(":",1); var response=""; var title="预约包裹"
@@ -388,19 +397,20 @@ func request(id: int,value: String,station: String):
 		response=claim(c.model,row)
 	elif verb in ["ask","examine","reject","admit","callback","door_claim"]:
 		if s.visit.is_empty(): c.send_message(id,"当前没有额外预约来访。"); return
-		var visit=s.visit; var row=order(d,int(visit.order)); var actor=d.five_day.world.actors.get(ACTOR,{})
+		var visit=s.visit; var row=current_visit(s); var actor=d.five_day.world.actors.get(ACTOR,{})
+		if row.is_empty() or value!=visit_id(row,verb):
+			c.send_message(id,"这次预约已变化，请重新核对订单。"); return
 		if (verb in ["admit","ask"] or station=="visitor") and not Feedback.Door.parcel_at_eye(d.five_day):
 			c.send_message(id,"门外的来访已经换了。上一单请在手机订单里核对。"); return
 		var retained=not visit.mimic and row.status=="door" and actor.get("phase","") in ["waiting","leaving","left"]
 		if not operating(d) or (visit.event!=d.five_day.event and not retained): c.send_message(id,"剧情与配送时段已更新，请关闭旧面板重新核对订单。"); return
-		if row.status in ["claimed","refunded"] and verb!="callback": c.send_message(id,"该订单已经完成，不能再次领取或退回驿站。"); return
 		if actor.get("chasing",false) and verb!="callback": c.send_message(id,"来人还在追。避开它的视线，躲好十秒。"); return
 		if verb!="callback" and (station not in ["visitor","home_door",PACKAGE] or not reachable(id,station)): c.send_message(id,"请到原家门内侧或实际门边包裹前操作。"); return
 		if actor.get("phase","") not in ["waiting","backing","leaving","left"]: c.send_message(id,"来人还在路上或危险尚未隔断，请先保持距离。"); return
 		match verb:
 			"examine": return # Only real sight or the native optical session records the waybill.
 			"ask":
-				if station!="visitor" or value!=question_id(row) or not visit.examined or visit.get("asked",false): return
+				if station!="visitor" or not visit.examined or visit.get("asked",false): return
 				if actor.phase!="waiting" or row.status not in ["reserved","door"]: return
 				visit.asked=true
 				var answer=Feedback.SPOKEN["D2-01/carton" if visit.mimic else "D2-01/delivery_spoken"][0]
@@ -414,10 +424,12 @@ func request(id: int,value: String,station: String):
 				response+="\n"+describe(row.goods)
 				c.model.fact("extra_callback_"+str(row.id)+"_"+str(row.attempts),"原通讯录 · 快递站",response)
 			"reject":
-				actor.chasing=false; actor.phase="leaving"; row.status="station"; response="货留在驿站了。可自提或再约，不用再付。"; mirror_checkpoint(c.model)
+				if actor.phase!="left": actor.phase="leaving"
+				row.status="station"; response="货留在驿站了。可自提或再约，不用再付。"; mirror_checkpoint(c.model)
 			"admit":
+				if actor.phase!="waiting": return
 				if visit.mimic:
-					if actor.phase!="waiting" or row.status!="reserved": return
+					if row.status!="reserved": return
 					w.Hunt.admit(w,[ACTOR],id)
 					response="门外那人冲进来了。真货还在驿站。"
 				else:
@@ -475,9 +487,12 @@ func hint(key: String) -> String:
 		if boxes.is_empty(): return "[ 左键 ] 查待取件"
 		return ("[ E ] 取柜台包裹" if boxes[0].get("station_examined",false) else "看清纸箱面单")+"   [ 左键 ] 看取件联"
 	if key==PACKAGE:
-		var visit=c.public.five_day.get("delivery",{}).get("visit",{})
-		if not visit.is_empty():
-			return ("[ E ] 取门边包裹" if visit.get("examined",false) else "看清纸箱面单")+"   [ 左键 ] 核对面单"
+		var s=c.public.five_day.get("delivery",{})
+		if current_visit(s).get("status","")!="door": return ""
+		if not s.visit.examined: return "看清纸箱面单   [ 左键 ] 看取件联"
+		if not s.visit.checked: return "[ 左键 ] 打开取件联，回拨驿站"
+		if c.public.five_day.world.actors.get(ACTOR,{}).get("phase","")=="backing": return "等快递员退开。"
+		return "[ E ] 取门边包裹   [ 左键 ] 看取件联"
 	return ""
 func input(event: InputEvent) -> bool:
 	var code=FieldInput.pressed(event)
@@ -489,7 +504,7 @@ func input(event: InputEvent) -> bool:
 		c.request("five_delivery","rush:"+str(int(first_express(c.public.five_day.delivery).id)),RUSH)
 		return true
 	if code==KEY_E:
-		if key==PACKAGE: c.request("five_delivery","door_claim",PACKAGE)
+		if key==PACKAGE: c.request("five_delivery",visit_id(current_visit(c.public.five_day.delivery),"door_claim"),PACKAGE)
 		else:
 			for row in c.public.five_day.get("delivery",initial()).orders:
 				if row.status=="station": c.request("five_delivery","pickup:"+str(row.id),PICKUP); break
@@ -511,12 +526,12 @@ func panel(key: String) -> bool:
 		if s.visit.examined and not c.actions.gathering:
 			# Display only observed text, never the host's hidden classification.
 			c.paragraph(str(s.visit.get("observed","已看清，记录见手机。")))
-		c.option("独立回拨原快递站号码","five_delivery","callback","phone")
-		c.option("保持关门，拒收来访","five_delivery","reject",key)
+		var row=current_visit(s)
+		c.option("独立回拨原快递站号码","five_delivery",visit_id(row,"callback"),"phone")
+		if actor.get("chasing",false): return true
+		c.option("保持关门，拒收来访","five_delivery",visit_id(row,"reject"),key)
 		if s.visit.examined and not s.visit.get("asked",false) and actor.get("phase","")=="waiting" and not actor.get("chasing",false):
-			var row=order(c.public,int(s.visit.order))
-			if row.get("status","") in ["reserved","door"]:
-				c.option(question(s.visit),"five_delivery",question_id(row),key)
+			c.option(question(s.visit),"five_delivery",visit_id(row,"ask"),key)
 	return true
 func end_hunt():
 	var d=c.model.data; var s=state(d)
@@ -546,7 +561,7 @@ func tick(delta: float):
 				# A delivered box stays on the real porch after the daytime event.
 				if actor.get("phase","")!="left": actor.phase="left"; changed=true
 			else:
-				if row.status not in ["claimed","refunded"]: row.status="station"
+				if row.status in ["reserved","door"]: row.status="station"
 				if not actor.is_empty(): actor.phase="left"; actor.chasing=false
 				s.visit={}; changed=true
 		elif actor.get("phase","")=="waiting" and s.visit.mimic and c.model.flag("home_door_open"):
@@ -554,7 +569,9 @@ func tick(delta: float):
 			if actor.chasing: changed=true
 		elif actor.get("phase","")=="left":
 			if row.status!="door":
-				if row.status not in ["claimed","refunded"]: row.status="station"
+				# The household can rebook this same order before the old
+				# visitor reaches the street. Do not cancel that new queue.
+				if row.status=="reserved": row.status="station"
 				s.visit={}; changed=true
 		if not s.visit.is_empty() and s.visit.examined: s.visit["observed"]=clue(d)
 	if not operating(d):
@@ -688,8 +705,9 @@ func render_shop(apps):
 	apps.market_shelf.mount(apps)
 
 func order_verification(apps,parent: Control,s: Dictionary):
-	if s.visit.is_empty(): return
-	var verify=apps.action(parent,"回拨原驿站核验",c.request.bind("five_delivery","callback","phone"),"call")
+	var row=current_visit(s)
+	if row.is_empty(): return
+	var verify=apps.action(parent,"回拨原驿站核验",c.request.bind("five_delivery",visit_id(row,"callback"),"phone"),"call")
 	verify.accessibility_name="独立回拨本次预约的原快递站号码"
 	if s.visit.get("observed","")!="": apps.text(parent,"现场记录："+str(s.visit.observed))
 

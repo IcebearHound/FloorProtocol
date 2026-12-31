@@ -30,6 +30,8 @@ func remove(id: int):
 	sessions.erase(id)
 func reset():
 	for id in sessions.keys(): remove(int(id))
+static func extra_task(row: Dictionary) -> String:
+	return "extra/%d/%d"%[int(row.id),int(row.attempts)]
 func current_task(view: Dictionary) -> String:
 	var f=view.get("five_day",{}); var world=f.get("world",{})
 	if f.get("event","")=="D1-01" and v.w.Rules.available(view,v.w.Rules.find_task(view,"slip")) and world.get("actors",{}).get("repair",{}).get("phase","")=="waiting": return "D1-01/slip"
@@ -39,7 +41,7 @@ func current_task(view: Dictionary) -> String:
 	if not extra.is_empty() and not extra.get("examined",false) and int(view.get("day",5))<5 and preload("res://scripts/campaign/door_conversation.gd").parcel_at_eye(f):
 		var actor=world.get("actors",{}).get("optional_courier",{})
 		for row in ledger.get("orders",[]):
-			if int(row.id)==int(extra.order) and row.status in ["reserved","door"] and not actor.get("chasing",false) and actor.get("phase","") in ["waiting","backing","leaving","left"]: return "extra/"+str(row.id)
+			if int(row.id)==int(extra.order) and row.status in ["reserved","door"] and not actor.get("chasing",false) and actor.get("phase","") in ["waiting","backing","leaving","left"]: return extra_task(row)
 	return ""
 func watching(id: int) -> bool:
 	if not can_watch(id): return false

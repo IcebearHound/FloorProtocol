@@ -6,6 +6,7 @@ var failures=[]
 class LocalDelivery extends "res://scripts/campaign/five_day_delivery.gd":
 	func reachable(_id: int,_key: String) -> bool: return true
 	func phone_allowed(_id: int) -> bool: return true
+	func seeing_label(_id: int,key: String,_face: Label3D) -> bool: return key==PICKUP
 class Host extends RefCounted:
 	var model
 	var game={"players":{1:{}}}
@@ -84,15 +85,17 @@ func run():
 	check(not m.public_view().five_day.delivery.visit.has("mimic"),"public snapshot contains no hidden visitor identity")
 	before=m.data.supplies.battery; module.request(1,"pickup:1",Delivery.PICKUP)
 	check(m.data.supplies.battery==before,"station request cannot steal door shipment before its verification")
-	module.request(1,"door_claim","visitor")
+	var claim_id=Delivery.visit_id(s.orders[0],"door_claim")
+	var reject_id=Delivery.visit_id(s.orders[0],"reject")
+	module.request(1,claim_id,"visitor")
 	check(m.data.supplies.battery==before and s.orders[0].status=="door","a conversation is not physical collection")
-	module.request(1,"door_claim",Delivery.PACKAGE)
+	module.request(1,claim_id,Delivery.PACKAGE)
 	check(m.data.dialogue_log.back().kind=="activity" and m.data.dialogue_log.back().speaker.contains(s.orders[0].number),"one order receipt, not an NPC line")
-	module.request(1,"door_claim",Delivery.PACKAGE); module.request(1,"reject","visitor"); module.request(1,"pickup:1",Delivery.PICKUP)
+	module.request(1,claim_id,Delivery.PACKAGE); module.request(1,reject_id,"visitor"); module.request(1,"pickup:1",Delivery.PICKUP)
 	check(m.data.supplies.battery==before+1 and s.orders[0].status=="claimed","request-level claim/reject/pickup replay cannot reopen terminal order")
 	s.orders[0].status="reserved"; s.visit.mimic=true; m.data.five_day.world.actors[Delivery.ACTOR].phase="waiting"; m.data.five_day.world.actors[Delivery.ACTOR].chasing=true
-	module.request(1,"reject","visitor"); check(m.data.five_day.world.actors[Delivery.ACTOR].chasing,"fake pursuit cannot be cancelled with a reject button")
-	s.visit.event="D3-02"; module.request(1,"admit","visitor"); check(world.opened==0,"stale visit panel cannot open a later story event door")
+	module.request(1,reject_id,"visitor"); check(m.data.five_day.world.actors[Delivery.ACTOR].chasing,"fake pursuit cannot be cancelled with a reject button")
+	s.visit.event="D3-02"; module.request(1,Delivery.visit_id(s.orders[0],"admit"),"visitor"); check(world.opened==0,"stale visit panel cannot open a later story event door")
 	s.orders[0].status="station"; s.visit={}; m.data.five_day.world.actors[Delivery.ACTOR].phase="left"; m.data.five_day.world.actors[Delivery.ACTOR].chasing=false
 	old=m.data.funds; m.data.day=5; module.tick(.1); module.tick(.1)
 	check(s.orders[0].status=="refunded" and m.data.funds==old+int(s.orders[0].paid),"Day5 stop returns the entire remaining payment exactly once")
@@ -101,11 +104,55 @@ func run():
 	var saved=JSON.parse_string(JSON.stringify(m.data)); check(m.valid(saved),"optional ledger serializes into a valid real campaign schema")
 	Delivery.state(m.data).orders[0].goods.battery=-1; check(not m.valid(m.data),"negative or malformed optional inventory cannot load")
 	refund_to_absent_buyer()
+	rebook()
 	var directory=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if directory.is_empty(): directory="res://qa"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
 	FileAccess.open(directory.path_join("optional-delivery-20261002-rules.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"scope":"rule and request guards; explicit event, visitor identity, reach and inventory fixtures, not a campaign walk"},"\t"))
 	print("OPTIONAL_DELIVERY_RULES ",checks," checks ",failures.size()," failures"); quit(0 if failures.is_empty() else 1)
+
+func rebook():
+	var m=model(); var host=Context.new(); host.model=m
+	var world=World.new(); world.c=host
+	var module=LocalDelivery.new(); module.w=world; module.c=host
+	Delivery.add(m,"battery"); Delivery.checkout(m,str(Delivery.state(m.data).revision))
+	m.data.day=3; Delivery.arrive(m)
+	var s=Delivery.state(m.data); var row=s.orders[0]; var funds=m.data.funds
+	host.member_tokens[1]="a".repeat(64)
+	for i in 4: module.observe(.25)
+	host.game.players.erase(1); module.observe(.1)
+	host.game.players[1]={}; module.observe(.25)
+	check(not row.get("station_examined",false),"a rejoin cannot finish an interrupted glimpse of the counter label")
+	for i in 4: module.observe(.25)
+	check(row.get("station_examined",false),"a continuous look after rejoining still examines the counter label")
+	host.member_tokens.clear(); host.game.players[2]={}
+	module.dispatch(m,1)
+	var caller=m.data.five_day.world.actors[Delivery.ACTOR]
+	caller.phase="waiting"; s.visit.mimic=false; row.status="door"
+	var old=row.duplicate(true)
+	module.request(1,Delivery.visit_id(old,"reject"),"visitor")
+	module.dispatch(m,1)
+	check(row.status=="queued" and caller.phase=="leaving","the household can rebook while the first courier is walking away")
+	module.request(2,Delivery.visit_id(old,"reject"),Delivery.PACKAGE)
+	check(row.status=="queued","a teammate's late rejection cannot erase a new reservation")
+	m.data.five_day.delivery=JSON.parse_string(JSON.stringify(s)); s=Delivery.state(m.data); row=s.orders[0]
+	caller.phase="left"; module.tick(.1)
+	check(row.status=="reserved" and row.attempts==2 and m.data.funds==funds,"a saved rebooking dispatches once after departure without paying again")
+	caller=m.data.five_day.world.actors[Delivery.ACTOR]
+	caller.phase="backing"; row.status="door"; s.visit.examined=true; world.commit()
+	check("[ E ]" not in module.hint(Delivery.PACKAGE) and "回拨" in module.hint(Delivery.PACKAGE),"reading the waybill alone never promises E collection")
+	module.request(2,Delivery.visit_id(old,"callback"),"phone")
+	check(not s.visit.checked,"old phone action cannot verify the replacement visitor")
+	module.request(1,Delivery.visit_id(row,"callback"),"phone")
+	check(s.visit.checked and "退开" in module.hint(Delivery.PACKAGE),"station callback and actual retreat are independent")
+	caller.phase="waiting"; world.commit()
+	module.request(2,Delivery.visit_id(old,"door_claim"),Delivery.PACKAGE)
+	module.request(2,Delivery.visit_id(old,"admit"),"visitor")
+	module.request(2,Delivery.visit_id(old,"reject"),"visitor")
+	check(row.status=="door" and world.opened==0 and "[ E ]" in module.hint(Delivery.PACKAGE),"old handoff actions cannot claim, admit or return today's package")
+	m.data.five_day.event="D3-01"; module.tick(.1)
+	module.request(2,Delivery.visit_id(row,"admit"),"visitor")
+	check(not s.visit.is_empty() and row.status=="door" and caller.phase=="left" and world.opened==0,"retaining a real delivery does not bypass the hospital visitor's locked door")
 
 func refund_to_absent_buyer():
 	var buyer="b".repeat(64); var collector="c".repeat(64)

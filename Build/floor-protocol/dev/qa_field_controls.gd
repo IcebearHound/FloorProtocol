@@ -160,7 +160,8 @@ func inserts():
 	await press(KEY_1)
 	check(slip.serial=="HY-EX-0503" and orders.orders[0].status=="station" and not orders.orders[0].get("station_examined",false),"paging slips never examines a box or claims the queue out of turn")
 	c.close_panel()
-	orders.visit={"order":6,"examined":false,"observed":"QA-HIDDEN"}
+	orders.orders[1].status="door"; orders.orders[1].attempts=1
+	orders.visit={"order":6,"examined":false,"checked":false,"observed":"QA-HIDDEN"}
 	world.actors={"optional_courier":{"phase":"waiting"}}
 	c.open_panel("five_extra_package"); await frames()
 	slip=c.panel_body.get_child(-2)
@@ -169,7 +170,9 @@ func inserts():
 	orders.visit.examined=true; await create_timer(.4).timeout
 	check(slip.contents.text==orders.visit.observed,"observed physical label appears without reopening the slip")
 	await capture_view("parcel")
-	c.close_panel()
+	orders.orders[1].attempts+=1
+	await create_timer(.4).timeout
+	check(not c.panel.visible,"a replacement delivery closes the old waybill rather than retargeting its buttons")
 	f.event="D5-05"; f.done={"wire":true,"archive":true,"radio":true}; f.branches={}
 	c.handbook.open("tasks"); await frames(29)
 	await capture_view("signals")
