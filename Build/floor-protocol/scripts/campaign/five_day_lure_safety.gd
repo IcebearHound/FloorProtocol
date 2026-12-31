@@ -38,15 +38,25 @@ func move(body: CharacterBody3D,state: Dictionary,delta: float) -> bool:
 	body.pursuit.present_target(c,body,p,1.45)
 	return true
 
+# A monitor break is not time missing. Match the original resident, even
+# when their new connection has a different number. This grants no inputs.
+func update_pilot(s: Dictionary,roster: Dictionary,players: Dictionary,delta: float) -> bool:
+	var token=s.get("pilot_token","")
+	if not token.is_empty():
+		for id in players:
+			if roster.get(id,"")==token and viable(players[id]):
+				s["pilot"]=int(id); s["uncontrolled"]=0.0
+				return false
+	s["uncontrolled"]=float(s.get("uncontrolled",0))+delta
+	return true
+
 func tick(delta: float):
 	var f=c.model.data.five_day; var s=f.world.lure; var bot=c.spiderbot.actor; var robot=c.model.data.spiderbot
 	if s.source!="bot" or not is_instance_valid(bot) or f.done.has("signal"): return
 	var now=float(c.model.data.total_time)
 	if not c.spiderbot.sessions.is_empty():
-		s["pilot"]=int(c.spiderbot.sessions.keys()[0]); s["pilot_token"]=c.member_tokens.get(int(s.pilot),""); s["uncontrolled"]=0.0
-	else: s["uncontrolled"]=float(s.get("uncontrolled",0))+delta
-	var pilot=c.game.players.get(int(s.get("pilot",0)))
-	var lost=not viable(pilot) or s.get("pilot_token","!")!=c.member_tokens.get(int(s.get("pilot",0)),"")
+		s["pilot"]=int(c.spiderbot.sessions.keys()[0]); s["pilot_token"]=c.member_tokens.get(int(s.pilot),"")
+	var lost=update_pilot(s,c.member_tokens,c.game.players,delta)
 	# Deliberately releasing controls to watch the yard or close doors is
 	# normal solo play. Only loss of the pilot identity, packing or low charge
 	# invokes the fallback; elapsed idle time alone never recalls the threats.

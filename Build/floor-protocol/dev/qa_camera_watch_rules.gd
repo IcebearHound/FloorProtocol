@@ -23,6 +23,7 @@ func check(ok: bool,title: String):
 func _initialize():
 	test_phone_entry()
 	test_lure_recovery()
+	test_lure_identity()
 	test_night_faults()
 	line.rng.seed=1157
 	var ids=[4273,14,81,5221,7,9,133,72]
@@ -169,6 +170,32 @@ func test_night_faults():
 	check(Shift.night_fault(view).is_empty(),"the planned loss of signal is not a fault")
 	entry.seed=43
 	check(not Shift.usable_entry(view,"backup"),"a foreign checkpoint is not an option")
+
+class Resident extends RefCounted:
+	var downed=false
+	var hidden=false
+	var captured=false
+	var traversing=false
+
+func test_lure_identity():
+	var resident=Resident.new()
+	var s={"pilot":7,"pilot_token":"r","uncontrolled":0.}
+	var lure=preload("res://scripts/campaign/five_day_lure.gd").new()
+	var safety=lure.safety
+	check(not safety.update_pilot(s,{7:"r"},{7:resident},16.) and s.uncontrolled==0.,"watching the yard cannot spend a disconnect grace period")
+	check(safety.update_pilot(s,{7:"other"},{7:resident},.1) and is_equal_approx(s.uncontrolled,.1),"a new resident at the old number cannot keep the pilot slot")
+	check(not safety.update_pilot(s,{84:"r"},{84:resident},.1) and s.pilot==84 and s.uncontrolled==0.,"the same pilot reconnects with a new number")
+	resident.captured=true
+	check(safety.update_pilot(s,{84:"r"},{84:resident},3.1) and s.uncontrolled>3.,"a captured operator cannot suppress the alarm fallback")
+	check(lure.fresh({"at":3.,"pulse":5.8},6.) and not lure.fresh({"at":3.,"pulse":5.2},6.) and not lure.fresh({"pulse":8.},6.),"live observations cannot borrow expired or future heartbeats")
+	var model=State.new(); model.begin_five_day(73)
+	var world=model.data.five_day.world
+	world.lure=s; world.actors={"intruder_0":{"human_target":84,"human_token":"r"}}
+	for moving in [false,true]:
+		for i in 4: world.actors["extra_"+str(i)]={"moving":moving}
+		var snapshot=model.public_view().five_day.world
+		check(snapshot.lure.pilot==84 and not snapshot.lure.has("pilot_token") and snapshot.actors.intruder_0.human_target==84 and not snapshot.actors.intruder_0.has("human_token"),"cached and moving projections carry peer numbers only")
+		check(s.pilot_token=="r" and world.actors.intruder_0.human_token=="r","publishing cannot erase host identity")
 
 func test_lure_recovery():
 	var lure=preload("res://scripts/campaign/five_day_lure.gd").new()

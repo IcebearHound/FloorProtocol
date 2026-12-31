@@ -119,6 +119,13 @@ func _history_projection(source: Array) -> Array:
 	return value
 
 func _actor_projection(source: Dictionary) -> Dictionary:
+	# Remove host chase identities before either caching or bulk-copying.
+	var copied=false
+	for key in source:
+		if not source[key].has("human_token"): continue
+		if not copied: source=source.duplicate(); copied=true
+		source[key]=source[key].duplicate()
+		source[key].erase("human_token")
 	var previous=projection_cache.get("actor_tree",{})
 	if not previous.is_empty() and previous.value==source: return previous.value
 	var moving=0
@@ -182,6 +189,7 @@ func public_view() -> Dictionary:
 	if view.has("cargo"): view.cargo.erase("token")
 	view.get("five_day",{}).get("world",{}).get("cargo",{}).erase("token")
 	view.get("five_day",{}).get("world",{}).get("rain",{}).erase("token")
+	view.get("five_day",{}).get("world",{}).get("lure",{}).erase("pilot_token")
 	for hunt in view.get("five_day",{}).get("world",{}).get("door_hunts",{}).values():
 		hunt.erase("token")
 		for track in hunt.get("tracks",{}).values(): track.erase("token")

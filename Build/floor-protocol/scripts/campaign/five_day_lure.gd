@@ -376,11 +376,9 @@ func tick(delta: float):
 	if not downstairs(): s.heard_lower=false
 	for id in sessions.keys():
 		var session=sessions[id]
-		var p=c.game.players.get(int(id))
-		var valid=is_instance_valid(p) and not p.downed and not p.hidden and not p.traversing and float(c.phone_power.state(int(id)).get("level",100))>0 and (c.phone_power.household_link(int(id)) or c.phone_power.online(int(id)))
-		if (not valid if session.key=="yard" else not valid_listener(int(id))) or session.token!=c.member_tokens.get(int(id),"!") or session.get("epoch",-1)!=s.epoch or float(c.model.data.total_time)-float(session.get("pulse",session.at))>.65: sessions.erase(id); continue
+		if not watching(int(id),session.key) or session.token!=c.member_tokens.get(int(id),"!") or session.get("epoch",-1)!=s.epoch or not fresh(session,float(c.model.data.total_time)):
+			sessions.erase(id); continue
 		if session.key=="yard":
-			if not HOUSEHOLD.camera_online(c.model.data,"yard"): sessions.erase(id); continue
 			# Record only bodies genuinely visible in the active optical frustum,
 			# with a clear ray. An offscreen crossed-exit flag is not evidence.
 			if float(c.model.data.total_time)-float(session.at)>=1.5 and c.optical_views.has("yard"):
@@ -389,7 +387,7 @@ func tick(delta: float):
 					for key in w.intrusion.members():
 						var body=w.actors[key]; var point=body.global_position+Vector3.UP
 						if f.world.actors[key].get("crossed_exit",false) and camera.is_position_in_frustum(point) and c.game.clear_line(camera.global_position,point) and key not in s.outside_seen: s.outside_seen.append(key)
-		elif not clear_room(int(session.key.trim_prefix("room"))) or not HOUSEHOLD.camera_online(c.model.data,session.key): sessions.erase(id)
+		elif not clear_room(int(session.key.trim_prefix("room"))): sessions.erase(id)
 		elif float(c.model.data.total_time)-float(session.at)>=2 and session.key not in s.clear_views:
 			s.clear_views.append(session.key); w.commit()
 	natural_listening(delta)
@@ -425,8 +423,18 @@ func natural_listening(delta: float):
 			w.finish_task("D4-04","clear",{"id":int(id),"online":c.game.players.keys(),"station":"bedroom_monitor","all_here":false,"token":token})
 			break
 
-func valid_listener(id: int) -> bool:
-	return bedroom(id) and float(c.phone_power.state(id).get("level",100))>0 and (c.phone_power.household_link(id) or c.phone_power.online(id)) and c.game.players[id].global_position.distance_to(c.ORIGIN+w.preparation.ALARM)<w.preparation.ALARM_RADIUS
+# A host can check its actual viewport. A guest must still be present in
+# this world and renewing the live feed; archived clips use a separate path.
+func watching(id: int,key: String) -> bool:
+	if not Shift.live(c,id,key): return false
+	if id==c.game.multiplayer.get_unique_id():
+		if live_monitor_channel()!=key: return false
+	elif not c.ready_peers.has(id): return false
+	return key=="yard" or (key.begins_with("room") and can_hear(id))
+
+static func fresh(session: Dictionary,now: float) -> bool:
+	var gap=now-float(session.get("pulse",session.get("at",-1.)))
+	return gap>=0. and gap<=.65
 
 func viewed(id: int,action: String,key: String):
 	if not active() or key=="listen": return
@@ -436,15 +444,12 @@ func viewed(id: int,action: String,key: String):
 		if session.get("key","")==key and session.get("token","!")==token: sessions.erase(id)
 		return
 	if action not in ["start","pulse","confirm"]: return
-	if not c.phone_power.household_link(id) and not c.phone_power.online(id): sessions.erase(id); return
 	var f=c.model.data.five_day; var s=f.world.lure
-	var player=c.game.players.get(id)
-	if not is_instance_valid(player) or player.downed or player.hidden or player.traversing or float(c.phone_power.state(id).get("level",100))<=0 or token.is_empty(): sessions.erase(id); return
-	if not c.model.data.cameras.has(key) or not HOUSEHOLD.camera_online(c.model.data,key): sessions.erase(id); return
+	if token.is_empty() or not watching(id,key): sessions.erase(id); return
 	if key=="yard":
-		if not f.done.has("handoff") or f.done.has("outside"): return
+		if not f.done.has("handoff") or f.done.has("outside"): sessions.erase(id); return
 	else:
-		if not Shift.ready(f) or not valid_listener(id) or key not in f.world.intrusion.rooms.map(func(room): return "room"+str(room)): sessions.erase(id); return
+		if not Shift.ready(f) or key not in f.world.intrusion.rooms.map(func(room): return "room"+str(room)): sessions.erase(id); return
 		if not clear_room(int(key.trim_prefix("room"))):
 			sessions.erase(id)
 			if action=="start": c.send_message(id,"门外还有人，继续看监控。")
@@ -457,10 +462,10 @@ func viewed(id: int,action: String,key: String):
 		# Keep the old confirmation contract for existing callers; current UI
 		# earns evidence only through the live feed's continuous heartbeats.
 		if key=="yard": return
-		if not same or now-float(session.get("at",now))<2:
+		if not same or not fresh(session,now) or now-float(session.get("at",now))<2:
 			c.send_message(id,"继续观察门前画面或辨听楼下动静。"); return
 		s.clear_views.append(key); w.commit(); return
-	if action=="start" or not same or now-float(session.get("pulse",session.get("at",now)))>.65:
+	if action=="start" or not same or not fresh(session,now):
 		# The feed may already be open when a visitor leaves the doorway.
 		# Count only from the first qualifying live heartbeat, not from opening.
 		sessions[id]={"key":key,"at":now,"pulse":now,"token":token,"epoch":s.epoch}
