@@ -2437,7 +2437,7 @@ func query_aim() -> String:
 	hit=preload("res://scripts/campaign/physical_items.gd").at_front_door(p,q,hit)
 	if five_day.enabled() and not hit.is_empty() and hit.collider is Area3D and hit.collider.get_meta("campaign_target","")==five_day.repair_tool.CABINET:
 		var rig=wardrobe.cabinets.rig(five_day.repair_tool.CABINET)
-		if is_instance_valid(rig) and rig.opening>.92:
+		if is_instance_valid(rig) and rig.reached_opening(1.):
 			var inner_q=PhysicsRayQueryParameters3D.create(q.from,q.to,13); inner_q.collide_with_areas=true; inner_q.exclude=[p.get_rid(),hit.collider.get_rid()]
 			var inner_hit=p.get_world_3d().direct_space_state.intersect_ray(inner_q)
 			if not inner_hit.is_empty() and inner_hit.collider is Area3D and inner_hit.collider.get_meta("campaign_target","") in ["five_router","five_window_boards"]: hit=inner_hit

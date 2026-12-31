@@ -118,6 +118,7 @@ const POSES={
 }
 var clip=""
 var face=Basis.IDENTITY
+var pull=false
 var seat=Transform3D.IDENTITY
 var posed=false
 var extended
@@ -176,7 +177,7 @@ func reset():
 	if extended!=null and is_instance_valid(extended.rig):
 		extended.rig.set_bone_pose_scale(extended.sleeve,Vector3.ONE)
 	extended=null; clip=""; posed=false; release_at=.203
-	unloading=false; start_curl=-1.
+	unloading=false; start_curl=-1.; pull=false
 
 func draw(view,reach):
 	view.fit_hand(view.player.equipment)
@@ -284,13 +285,16 @@ func fit_lever(view,reach,palm,part: Node3D,age: float,plane: Vector3,pose: Arra
 	if start_curl<0.: curl+=.24*(1.-smoothstep(0.,.087,age))
 	var loose=1.-pressure
 	var aim=seat.translated_local(Vector3(0,.031,.061)*loose*loose)
+	# Hook lower for the return stroke. Roll about the bore itself; the
+	# clearance vector and the face test still belong to the door panel.
+	if pull: aim.basis*=Basis(Vector3.RIGHT,.49)
 	var neutral=Basis.from_euler(Vector3(-.57,.21,.34))*Basis(turn(pose[1])).inverse()
 	var wrist=aim*pose[0]
 	if start_curl>=0. and age<.194:
 		# A reversal while loaded keeps the same grasp; a reversal halfway
 		# through withdrawal turns the wrist around from that exact pose.
 		wrist=(start_aim*pose[0]).lerp(wrist,lift)
-		aim.basis=start_aim.basis.slerp(seat.basis,lift)
+		aim.basis=start_aim.basis.slerp(aim.basis,lift)
 		travel=lerpf(start_curl,1.,lift)
 	else:
 		var rest=Vector3(.277,-.465,-.345)
@@ -330,6 +334,11 @@ func coat(palm,plane: Vector3,travel: float):
 	var line=(shoulder-anchor.origin).normalized()
 	var outside=Vector3(.87,-.83,0.).slide(line).normalized()
 	var lead=(line+outside*lerpf(1.08,.72,travel)).normalized()
+	# On a distant pull the two arm segments used to project onto one
+	# straight line. Lead sideways with the elbow, then tuck it in as the
+	# grip approaches the lower edge of the view. Never zoom the camera.
+	var reach_out=smoothstep(.46,1.06,plane.dot(anchor.origin)) if pull else 0.
+	if reach_out>0.: lead=lead.slerp(Vector3(.97,-.43,.44).normalized(),reach_out)
 	var back=-anchor.basis.y
 	var direction=back.slerp(lead,minf(1.,.86/maxf(.001,back.angle_to(lead))))
 	const LENGTH=1.24
@@ -340,10 +349,10 @@ func coat(palm,plane: Vector3,travel: float):
 	# Keep the upper hem below the lower frustum edge, with room for
 	# the *whole* cross section. Never drop the pose to hide a shortfall.
 	var height=maxf(0.,plane.dot(elbow.origin)+.113)
-	var drop=clampf(height/.49,0.,.82)
+	var drop=clampf(height/.49,0.,.82+.07*reach_out)
 	if -upper.dot(plane)<drop:
 		upper=upper.slide(plane).normalized()*sqrt(1.-drop*drop)-plane*drop
-	var width=1.58+.23*smoothstep(.29,.84,height)
+	var width=1.58+.23*smoothstep(.29,.84,height)+.05*reach_out
 	var length=maxf(.49,height/maxf(.01,-upper.dot(plane)))
 	var local=elbow.basis.orthonormalized().inverse()*upper
 	palm.rig.set_bone_pose_rotation(palm.sleeve,Quaternion(Vector3.DOWN,local))

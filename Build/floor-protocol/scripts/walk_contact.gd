@@ -120,9 +120,21 @@ func door(p,pivot: Node3D,motion_clock=null):
 	var continuing=motion_clock!=null and swing!=null and part==spindle and fitting.posed
 	var previous=fitting.last_aim
 	var pressure=fitting.last_curl
-	engage(p,spindle,at,Basis(Vector3.UP,PI if reverse else 0.),grip)
+	var handle_face=Basis(Vector3.UP,PI if reverse else 0.)
+	var pull=motion_clock!=null and not motion_clock.opening and spindle.name==&"ReturnSpring"
+	if continuing:
+		# A second E reverses the hinge, not the grip already under load.
+		at=center
+		handle_face=fitting.face
+		pull=fitting.pull
+	elif pull and reverse:
+		# Index towards the free end on this face. Seat the little finger
+		# by the inner bead, leaving the end of the porcelain visible.
+		at.x+=.015
+	engage(p,spindle,at,handle_face,grip)
 	if age<0. or motion_clock==null: return
 	swing=motion_clock
+	fitting.pull=pull
 	fitting.release_at=swing.release_time()
 	if continuing:
 		fitting.start_aim=previous

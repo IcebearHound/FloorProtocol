@@ -2,6 +2,7 @@ extends "res://dev/qa_hallway_hud.gd"
 ## Capture normal play with the moving fittings. Keep image encoding and
 ## skin evaluation outside both the short pulse and the cancellation.
 const Surface=preload("res://scripts/campaign/five_day_evacuation_hands.gd")
+const Command=preload("res://scripts/field_prompt.gd")
 var takes=[]
 var latch_reply=""
 var cabinet_only="--cabinet-only" in OS.get_cmdline_user_args()
@@ -73,6 +74,7 @@ func phone_pull(rig,arm) -> bool:
 	await aim_at(rig.exit_position()+rig.global_basis*Vector3(.50,0,.15),"cabinet_housea_side")
 	if not check(c.aim()=="cabinet_housea_side" and p.held_item.shows("phone"),"service door, right hand occupied"): return false
 	check(c.icon_hints.is_visible_in_tree() and "[ E ] 检修柜" in c.prompt.text,"show the cabinet key before reaching")
+	check(cabinet_key_visible(),"the live cabinet E chip is on screen before reaching")
 	if not cabinet_only:
 		var row=c.field_calm.lanes.feedback
 		check(c.notice_kind==c.actions.LATCH_NOTICE+"home_door" and c.notice_time>0. and not latch_reply.is_empty() and row.is_visible_in_tree() and row.signature==latch_reply,"looking away and taking out the phone keep the latch reply readable")
@@ -89,14 +91,29 @@ func phone_pull(rig,arm) -> bool:
 	await process_frame
 	await process_frame
 	check(arm.contact.age<0. and not arm.driver_hand.visible(),"changing equipment cancels the reach, not the cabinet motor")
+	var key=c.aim()
+	var visible_key=cabinet_key_visible()
+	print("WALK_CANCEL aim=",key," hud=",c.aim_key," prompt=",c.prompt.text," chip=",visible_key," opening=",rig.opening," yaw=",rig.get_node("RightDoor").rotation.y," layer=",rig.get_node("Interaction").collision_layer)
 	check(c.icon_hints.is_visible_in_tree() and "[ E ] 检修柜" in c.prompt.text,"cancellation restores the key before the motor stops")
+	check(visible_key and key==rig.key and c.aim_key==key and not rig.reached_opening(1.),"visible E still targets the moving service door after stowing the phone")
+	var cancelled=root.get_texture().get_image() if DisplayServer.get_name()!="headless" else null
 	await create_timer(.67).timeout
 	check(rig.opening>.92,"cabinet completes independently")
+	check(rig.reached_opening(1.) and rig.get_node("Interaction").collision_layer==0,"physical stop frees the ray to the cabinet interior")
+	if cancelled: check(cancelled.save_png(dir.path_join("walk-cabinet-cancel.png"))==OK,"normal lens: walk-cabinet-cancel")
 	c._door_cue("home_door",c.session_clock_epoch-1,p.peer_id)
 	c._door_cue("home_door",c.session_clock_epoch,p.peer_id+1)
 	c._door_cue("garage_front",c.session_clock_epoch,0,false,true)
 	check(arm.contact.age<0.,"a stale cue or a teammate's door cannot take either hand")
 	return true
+
+func cabinet_key_visible() -> bool:
+	for chip in c.icon_hints.get_children():
+		if not chip is Command or chip.binding!="E" or chip.text!="检修柜": continue
+		if chip.unavailable or not chip.is_visible_in_tree(): continue
+		var box=chip.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,chip.size)
+		if box.has_area() and root.get_visible_rect().encloses(box): return true
+	return false
 
 func opposite_faces(rig,arm):
 	# Start from the previous accepted open cabinet. Re-close it before
@@ -419,6 +436,14 @@ func check_sleeve(data: Array,frame: Dictionary,label: String):
 	check(widths[0]>51. and widths[1]>73. and widths[2]>86. and widths[3]>92. and widths.max()<151.,"deformed wrist, folded cuff, sleeve and elbow have volume: "+label)
 	if label.begins_with("room-"):
 		check(widths[1]>96. and widths[2]>110. and widths[3]>118.,"full cuff and tapered jacket through the elbow: "+label)
+	if label.begins_with("room-bath-close") and frame.has("overlay"):
+		# A real 3D fold can still read as a rod when the segments project
+		# onto the same line. Measure both axes in the normal lens.
+		var joint=on_layer(frame,frame.fore.origin)
+		var shoulder=on_layer(frame,frame.upper*(Vector3.DOWN*.12))
+		var angle=rad_to_deg(absf((joint-on_layer(frame,wrist)).angle_to(shoulder-joint)))
+		print("WALK_PULL ",label," wrist=",on_layer(frame,wrist)," elbow=",joint," screen_bend_deg=",angle)
+		check(angle>19. and angle<85.,"visible elbow bend on the incoming arc: "+label)
 	check(fore_mm>300. and fore_mm<361. and bend<.88 and end<0.,"bounded arm with its upper seam outside the view: "+label)
 
 func verify_skin(data: Array,frame: Dictionary,hardware: Dictionary,label: String):

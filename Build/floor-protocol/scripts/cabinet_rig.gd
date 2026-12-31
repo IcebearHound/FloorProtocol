@@ -167,15 +167,16 @@ func advance(goal: float,delta: float,occupant: int=0):
 			preload("res://scripts/world_interaction_audio.gd").play(chapter,self,cue+("open" if goal>opening else "close"))
 	var next=move_toward(opening,goal,minf(.025,maxf(0,delta))*1.8)
 	opening=next
-	# Once the real network cabinet is open, its broad front hotspot must
-	# leave the opening clear so the router and pliers can be reached.
-	if preload("res://scripts/campaign/cabinet_policy.gd").network(key):
-		get_node("Interaction").collision_layer=0 if opening>.92 else 4
 	for leaf in leaves:
 		var angle=leaf_angle(leaf.side,opening)
 		if is_instance_valid(chapter):
 			preload("res://scripts/campaign/door_separation.gd").advance(chapter,leaf.node,angle,delta,is_equal_approx(opening,goal))
 		elif leaf.node.rotation.y!=angle: leaf.node.rotation.y=angle
+	# The 110-degree service leaf lags the requested opening (2.5 rad/s).
+	# Keep its E target until the actual hinge stops, even if the player
+	# puts away the phone mid-pull. Then let the ray into the cabinet.
+	if preload("res://scripts/campaign/cabinet_policy.gd").network(key):
+		get_node("Interaction").collision_layer=0 if reached_opening(1.) else 4
 	for i in drawers.size():
 		var drawer=drawers[i]
 		var fraction=opening if int(get_meta("selected_drawer",-1)) in [-1,i] else 0.0
