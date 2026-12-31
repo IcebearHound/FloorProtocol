@@ -146,6 +146,10 @@ func run():
 	p.inventory.equipped="medical_card"
 	c.public.five_day.injury={"actor":2}; c.public.five_day.done={"kit":true}
 	check(Physical.treating(c,2,"five_patient") and not Physical.treating(c,2,"five_lower_stock"),"patient workspace has priority only on the patient")
+	c.public.five_day.done.dress=true
+	check(Physical.give_target(c,p)==0,"after dressing the original card cannot be given back to the patient to fill")
+	c.public.five_day.injury={"actor":1}
+	check(Physical.give_target(c,p)==2,"an uninjured helper can still receive the sheet")
 	c.game.players.clear()
 	var report={"status":"passed" if failures.is_empty() else "failed","checks":checks,"failures":failures,"observations":observations,"chapter_source":chapter_source.resource_path,"scope":"Native physics over production Chapter.aim, Physical.aimed and unchanged Reach; authored stock dimensions plus synthetic multi-layer areas, work destinations and explicit cabinet proxy. No main-map E, render or ENet proof. Direct reserve requests are valid even when HUD prefers the small supply."}
 	for arg in OS.get_cmdline_user_args():

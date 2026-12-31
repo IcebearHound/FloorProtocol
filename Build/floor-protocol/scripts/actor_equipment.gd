@@ -424,7 +424,7 @@ func portrait_lens():
 func orient_grip(side: String,frame_override: Variant=null):
 	if not palms.has(side) or carrying: return
 	if side=="right" and frame_override==null and (current_item in Props.ON_PALM or (current_item=="pizza" and pizza_equipment_pose())): orient_pizza_grip(); return
-	if side=="right" and Document.supports(current_item):
+	if side=="right" and frame_override==null and Document.supports(current_item):
 		var face=Document.reading_basis(actor)
 		var frame=face*Document.pinch()
 		var chain=chains.right
@@ -637,6 +637,11 @@ func _process_modification_with_delta(_delta: float):
 	if not carrying and chains.has("right") and Grip.supports(current_item):
 		grip_pose.pose(self)
 		return
+	if current_item=="medical_card" and not carrying and is_instance_valid(chapter) and chapter.active:
+		var writing=items[current_item].get_node("BedsideWriting")
+		if writing.sync(chapter,player.peer_id,_delta,false) and chains.has("left") and chains.has("right"):
+			writing.world_hands(self)
+			return
 	for side in chains:
 		if side=="left" and not carrying and current_item!="terminal": continue
 		var sign_x=signf(actor.to_local(world_pose(chains[side].arm).origin).x)
@@ -737,6 +742,9 @@ func sync_items(final_pose: bool=false):
 		if Document.supports(key):
 			if not final_pose: continue
 			if is_instance_valid(player.game.campaign) and player.game.campaign.active: Document.update(item,player.game.campaign.public)
+			if key=="medical_card" and chains.has("left"):
+				var writing=item.get_node("BedsideWriting")
+				if writing.visible and writing.pen.visible: continue # Both wrists already solved about the writing surface.
 			Document.present(self,item,key)
 			continue
 		if key=="flashlight":

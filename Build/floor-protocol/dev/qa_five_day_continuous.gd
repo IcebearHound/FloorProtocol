@@ -1483,6 +1483,23 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 					clinic_captured=true
 					print("CLINIC_DEMONSTRATION_FRAME task=",task_id," phase=",c.five_day.clinic.demo.phase," progress=",c.five_day.clinic.demo.progress," card_visible=",c.five_day.clinic.card.is_visible_in_tree()," nurse=",c.five_day.clinic.nurse.global_transform)
 					await capture_endpoint("hospital-demo-"+task_id)
+				if event=="D5-07" and task_id=="record" and not medical_captured and float(c.public.five_day.holds.get("record",{}).get("progress",0))>=1.05:
+					medical_captured=true
+					if not check(c.public.five_day.world.medical_care.record.is_empty() and p.inventory.equipped=="medical_card","writing is unfinished with the original sheet still equipped"): return false
+					if DisplayServer.get_name()!="headless":
+						var sheet=p.arm_motion.item_models.medical_card
+						var ink=sheet.get_node("BedsideWriting")
+						if not check(ink.is_visible_in_tree() and ink.pen.is_visible_in_tree() and ink.ink.get_surface_count()>0 and ink.minute==int(c.public.five_day.injury.time) and p.arm_motion.hand.visible() and p.arm_motion.driver_hand.visible(),"visible ink, pen and two hands follow the actual injury time"): return false
+						var first_tip=ink.pen.position
+						await capture_endpoint("card-time")
+						await step(12)
+						if not check(first_tip.distance_to(ink.pen.position)>.001 and ink.pen.position.is_equal_approx(ink.nib),"the pen travels along the ink path"): return false
+					key(work_key,false,true); await step(5)
+					var written=c.public.five_day.holds.record.progress
+					await step(20)
+					if not check(written==c.public.five_day.holds.record.progress and c.public.five_day.holds.record.released and not c.public.five_day.done.has("record"),"release stops writing without completing the card"): return false
+					await capture_endpoint("card-paused")
+					key(work_key,true,true); await step()
 				if event=="D5-07" and task_id=="dress" and not medical_captured and float(c.public.five_day.holds.get("dress",{}).get("progress",0))>=3.0:
 					medical_captured=true
 					if not await capture_medical_processing(original_injury_token):
@@ -1498,6 +1515,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 						key(KEY_E,true,true); await step()
 			if event=="D4-02" and task_id=="alarm" and not check(tested_beacon,"alarm gave physical feedback during the hold"): return false
 			if event=="D5-07" and task_id=="dress" and not check(medical_captured,"actual dressing captures an unfinished treatment frame"): return false
+			if event=="D5-07" and task_id=="record" and not check(medical_captured,"partial writing was visible before completion"): return false
 	elif event=="D3-03" and task_id=="share":
 		await step(8*60)
 	elif event in ["D1-05","D2-04","D4-02","D4-04"] and task_id=="rest":

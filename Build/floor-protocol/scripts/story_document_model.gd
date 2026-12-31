@@ -91,6 +91,9 @@ static func create(key: String,library) -> Node3D:
 		provider.paper.name="OriginalIllustratedMedicalCard"; root.set_meta("medical_document_provider",provider)
 		root.set_meta("asset_source","res://assets/library/office/paper_single_sheet.glb")
 		if key=="medical_record": Stock.record(provider,TYPES[key])
+		else:
+			var writing=preload("res://scripts/campaign/medical_handwriting.gd").new()
+			writing.name="BedsideWriting"; writing.hide(); root.add_child(writing)
 		return root
 	# All copies retain the indexed office sheet underneath the print.
 	var source=library.instantiate("office/paper_single_sheet"); source.name="OriginalPaperSheet"

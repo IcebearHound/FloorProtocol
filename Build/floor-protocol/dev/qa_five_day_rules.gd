@@ -363,6 +363,9 @@ func golden_path(branch: String,count: int):
 				continue
 		if chosen.is_empty(): check(false,"unreachable progression "+event+" "+branch); break
 		var who=context(chosen); who.online=range(1,count+1)
+		if event=="D5-07" and chosen.id=="record" and count>1:
+			check(not Rules.start_hold(m,event,"record",who).ok,"the patient cannot start a group record")
+			who.id=2; who.token="b".repeat(64)
 		if event=="D2-03" and chosen.id=="rollcall": who.extension=Rules.Forecourt.crew(m.data.five_day)
 		if event=="D3-02" and chosen.id=="visit_line":
 			var f=m.data.five_day
@@ -373,7 +376,7 @@ func golden_path(branch: String,count: int):
 		if chosen.id=="seventh": roll(m,who.online)
 		if chosen.mode!="interact":
 			Rules.start_hold(m,event,chosen.id,who)
-			var inputs={1:who.duplicate(true)}; inputs[1].held=true; inputs[1].task=chosen.id
+			var inputs={who.id:who.duplicate(true)}; inputs[who.id].held=true; inputs[who.id].task=chosen.id
 			for i in ceili(float(chosen.seconds)/.25): Rules.hold_tick(m,.25,inputs)
 		if event=="D4-01" and chosen.id=="slit":
 			check(not Rules.act(m,event,chosen.id,who).ok,"hold alone cannot prove departure")
@@ -481,6 +484,19 @@ func edge_cases():
 	check(not care_loaded.valid(bad_care),"malformed saved caregiver token is rejected")
 	bad_care=care_loaded.data.duplicate(true); bad_care.five_day.holds.dress.released="false"
 	check(not care_loaded.valid(bad_care),"malformed saved caregiver release is rejected")
+	var bedside=care_loaded.data.five_day
+	bedside.holds.clear(); bedside.done.dress=true
+	bedside.injury={"actor":1,"token":"a".repeat(64),"time":67,"part":"前臂","treated":true}
+	var pen={"id":7,"station":"medical_card","online":[1,7],"token":caregiver,"task":"record","held":true}
+	check(not Rules.act(care_loaded,"D5-07","record",pen).ok,"a single request cannot sign the sheet")
+	check(Rules.start_hold(care_loaded,"D5-07","record",pen).ok,"the caregiver starts a real writing hold")
+	Rules.hold_tick(care_loaded,.25,{7:pen}); Rules.hold_tick(care_loaded,.25,{})
+	Rules.tick(care_loaded,.25,[1,3])
+	check(bedside.holds.record.released and bedside.holds.record.progress==.25,"departing writer leaves the ink intact")
+	pen.id=3; pen.online=[1,3]; pen.token=bedside.injury.token
+	check(not Rules.start_hold(care_loaded,"D5-07","record",pen).ok,"patient token cannot write under a new peer id")
+	pen.token=substitute.token
+	check(Rules.start_hold(care_loaded,"D5-07","record",pen).ok and bedside.holds.record.actor==3 and bedside.holds.record.progress==.25,"a new helper resumes the original sheet")
 	m=fresh(); Rules.enter(m,"D5-06")
 	for i in 20: Rules.tick(m,.25,[1],1)
 	check(m.data.five_day.pressure==0,"held pressure prevents hatch failure")

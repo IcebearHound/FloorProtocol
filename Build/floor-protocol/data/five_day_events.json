@@ -2619,7 +2619,8 @@
             "dress"
           ],
           "required": true,
-          "mode": "interact"
+          "mode": "hold",
+          "seconds": 4.5
         },
         {
           "id": "power_light",

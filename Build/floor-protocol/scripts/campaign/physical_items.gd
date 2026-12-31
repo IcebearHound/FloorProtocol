@@ -560,10 +560,12 @@ static func task_guard(w,event: String,task: String,id: int) -> String:
 		if w.c.model.data.five_day.world.get("medical_care",{}).get("comfort_method","water")=="position": return ""
 		key="care_water"
 	if event+"/"+task=="D5-07/record":
-		var data=w.c.model.data; var card=int(owned(data,id).get("medical_card",0))
+		var data=w.c.model.data
 		for token in data.get("physical_items",{}).get("bags",{}):
 			if token!=str(w.c.member_tokens.get(id,"")) and int(data.physical_items.bags[token].get("medical_card",0))>0: return "原医疗卡在队友背包里，请先交回后填写。"
-		if not held(w.c,id,"medical_card"): return "先从背包或储备区取出原医疗卡，拿在手里对准记录处按 E。"
+		if not held(w.c,id,"medical_card"): return "拿稳图示卡，对准急救台按住 E 填写。"
+		if not aimed(w.c.game.players[id],w.action_target("medical_card")): return "靠近急救台，对准台面继续填写。"
+		return ""
 	if event+"/"+task=="D3-02/trolley":
 		if not w.c.model.data.five_day.world.get("clinic",{}).get("crate_loaded",false): return "先拿出密封医疗箱，对准用品车按 E 放上车，再握住把手推车。"
 		return ""
@@ -635,8 +637,16 @@ static func bank_refusal(source: Dictionary,receiver: Dictionary) -> String:
 	if int(receiver.get("bank_uses",0))>0 or receiver.get("source","")=="bank": return "队友手里的充电宝还没用完，暂时不能接这块。"
 	return ""
 
+static func patient_card(view: Dictionary,to: int) -> bool:
+	var f=view.get("five_day",{})
+	if f.get("event","")!="D5-07" or not f.get("done",{}).has("dress") or f.done.has("record"): return false
+	var patient=str(f.injury.get("token",""))
+	var target=str(view.get("physical_items",{}).get("members",{}).get(str(to),""))
+	return patient==target if not patient.is_empty() and not target.is_empty() else int(f.injury.get("actor",0))==to
+
 static func transfer(c,id: int,to: int,key: String) -> bool:
 	if not c.game.authority or id==to or key in ["none","phone","repair_pliers"] or not c.member_tokens.has(id) or not c.member_tokens.has(to): return false
+	if key=="medical_card" and patient_card(c.model.data,to): return false
 	var p=c.game.players.get(id); var other=c.game.players.get(to)
 	if not live(other) or not held(c,id,key) or peer_target(c,p)!=to: return false
 	var world=c.model.data.get("five_day",{}).get("world",{})
@@ -696,8 +706,12 @@ static func transfer(c,id: int,to: int,key: String) -> bool:
 	# Receiving never equips automatically. Old held-work ownership is released.
 	p.inventory.equipped="none"; p.inventory.begin(p,"interact")
 	if c.model.data.has("five_day"):
-		for task in c.model.data.five_day.holds.keys():
-			if task!="dress" and int(c.model.data.five_day.holds[task].get("actor",0))==id: c.model.data.five_day.holds.erase(task)
+		var f=c.model.data.five_day
+		for task in f.holds.keys():
+			if int(f.holds[task].get("actor",0))!=id: continue
+			if f.event=="D5-07" and task=="record":
+				f.holds.record.released=true # The ink belongs to the sheet, not the old hand.
+			elif task!="dress": f.holds.erase(task)
 	c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.model.save_game(); c.sync_state()
 	c.introduce_items(id,[{"key":key,"flow":"give"}])
 	c.introduce_items(to,[{"key":key,"count":1}])
@@ -707,6 +721,7 @@ static func give_target(c,p) -> int:
 	if item in ["none","phone","repair_pliers"] or p.inventory.bag_open or p.monitor: return 0
 	var to=peer_target(c,p)
 	if to==0 or int(owned(c.public,p.peer_id).get(item,0))<=0: return 0
+	if item=="medical_card" and patient_card(c.public,to): return 0
 	if item=="evac_toolbox":
 		var route=c.public.five_day.world.evacuation.route
 		var evac=c.five_day.evacuation

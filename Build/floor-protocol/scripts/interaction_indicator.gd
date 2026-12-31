@@ -245,7 +245,7 @@ func layout_card(data: Dictionary):
 		return
 	# Keep the nurse's demonstration and the wounded forearm visible while
 	# the player works. The ordinary hold panel stays beside these actions.
-	var beside_care=(data.get("event","")=="D3-02" and data.get("id","") in ["surface","supplies","record"]) or (data.get("event","")=="D5-07" and data.get("id","")=="dress")
+	var beside_care=(data.get("event","")=="D3-02" and data.get("id","") in ["surface","supplies","record"]) or (data.get("event","")=="D5-07" and data.get("id","") in ["dress","record"])
 	var push=data.get("kind","")=="push_route"
 	var caption_visible=is_instance_valid(campaign_caption) and campaign_caption.is_visible_in_tree()
 	var by_caption=push and caption_visible

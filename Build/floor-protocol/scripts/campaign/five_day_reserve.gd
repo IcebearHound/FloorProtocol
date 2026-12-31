@@ -167,6 +167,8 @@ func request(id: int,value: String):
 		if key=="parts": Physical.record_parts(data,c.member_tokens[id],1)
 	elif value.begins_with("gear_take:"):
 		if key not in gear_names() or not s.gear.get(key,false): return
+		if key=="medical_card" and data.five_day.event=="D5-07" and data.five_day.done.has("dress") and w.medical_care.writer_id()!=id:
+			c.send_message(id,"把图示卡留给负责记录的队友。"); return
 		if key=="well_tools":
 			var tools=w.underground.tools_line.state()
 			if tools.get("mode","")!="stored" or str(c.member_tokens.get(id,"")).is_empty(): return

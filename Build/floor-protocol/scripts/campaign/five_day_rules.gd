@@ -621,6 +621,9 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 		return "留在屋里，等他们走远" if data.five_day.get("world",{}).get("group_visit",{}).get("slit",false) else "把侧窗帘拉严"
 	if data.five_day.event=="D5-07":
 		var care=data.five_day.world.get("medical_care",{})
+		if task.id=="record" and peer>0 and care.has("recorder"):
+			if int(care.recorder)!=peer: return "等队友填好伤情卡"
+			return "拿好图示卡，对准急救台按住 E 填写"
 		if task.id=="comfort":
 			if not care.get("comfort_support",{}).is_empty(): return "别动，等坐稳"
 			if int(data.five_day.injury.get("actor",0))!=peer: return "给伤者递水，或扶他坐稳"
@@ -867,6 +870,10 @@ static func guard(model,event_id: String,task_id: String,who: Dictionary) -> Dic
 	if int(who.get("id",0))<=0 or (who.get("station","")!=task.station and not phone_replay and not proof): return result(false,"请到操作位置。")
 	var online=who.get("online",[int(who.id)])
 	if int(who.id) not in online: return result(false,"操作者已经离线。")
+	if event_id=="D5-07" and task_id=="record":
+		var patient=str(f.injury.get("token",""))
+		var self_care=patient==who.get("token","") if not patient.is_empty() and not str(who.get("token","")).is_empty() else int(f.injury.get("actor",0))==int(who.id)
+		if online.size()>1 and self_care: return result(false,"稳住手臂，伤情卡由队友填写。")
 	return result(true,"")
 
 static func start_hold(model,event_id: String,task_id: String,who: Dictionary) -> Dictionary:
@@ -875,15 +882,15 @@ static func start_hold(model,event_id: String,task_id: String,who: Dictionary) -
 	var task=find_task(model.data,task_id)
 	if task.get("mode","interact")=="interact": return result(false,"此处不需要持续操作。")
 	var holds=model.data.five_day.holds
-	# Bandage work stays on the patient. A disconnected caregiver can resume
+	# Bandage work stays on the patient and ink on the card. A caregiver can resume
 	# with their new peer, or another online caregiver can take over safely.
-	if event_id=="D5-07" and task_id=="dress" and holds.has(task_id):
+	if event_id=="D5-07" and task_id in ["dress","record"] and holds.has(task_id):
 		var hold=holds[task_id]; var token=str(who.get("token",""))
 		if hold.get("released",false) or int(hold.actor) not in who.get("online",[]) or (not token.is_empty() and hold.get("token","!")==token): hold.actor=int(who.id)
 	if holds.has(task_id) and int(holds[task_id].actor)!=int(who.id): return result(false,"同伴正在操作这个位置。")
 	if not holds.has(task_id): holds[task_id]={"actor":int(who.id),"progress":0.0,"station":str(task.station)}
 	if SkillCheck.retired(event_id,task_id): holds[task_id].erase("skill_check")
-	if event_id=="D5-07" and task_id=="dress":
+	if event_id=="D5-07" and task_id in ["dress","record"]:
 		# Older saves may carry the retired needle; keep their bedside progress.
 		holds[task_id].erase("skill_check")
 		holds[task_id]["released"]=false
@@ -904,6 +911,7 @@ static func hold_tick(model,delta: float,validated_inputs: Dictionary):
 		# Taking a hand off a rod keeps the work, not a suspended rod
 		# or a frozen operator. Observers use the same validated signal.
 		if f.event=="D5-06" and key in ["bar","pin"]: hold.engaged=engaged
+		if f.event=="D5-07" and key=="record" and not engaged: hold.released=true
 		if not engaged:
 			continue # Medical care preserves progress on a safe interruption.
 		var task=find_task(model.data,key)
@@ -1398,7 +1406,7 @@ static func tick(model,delta: float,online: Array,pressure_held: int=0):
 		# Reinsertable module and cargo remain in story custody, never vanish.
 		f.branches.bypass_restored=false
 	for key in f.holds.keys():
-		if f.event=="D5-07" and key=="dress": continue
+		if f.event=="D5-07" and key in ["dress","record"]: continue
 		if int(f.holds[key].actor) not in online: f.holds.erase(key); f.grace=maxf(float(f.grace),5.0)
 	if float(f.wire_finished_at)>=0 and not f.correction_published and Film.correction_offset(f)>=0.0:
 		f.correction_published=true

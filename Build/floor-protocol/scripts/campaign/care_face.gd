@@ -32,7 +32,10 @@ static func directions(owner,s: Dictionary,peer: int) -> Array:
 		if turn.needs_helper: return ["请队友包扎你的前臂","靠近队友，保持手臂不动。"]
 		if turn.waiting: return [turn.who+"正在包扎","等队友缠好绷带，或接手继续。"]
 		return ["医疗包已打开","低头对准前臂，按住 E 包扎。" if turn.patient else "靠近伤员，对准前臂按住 E 包扎。"]
-	if s.get("record",{}).is_empty(): return ["伤口已包扎","在急救台按 E 拿卡，再按 E 填写。"]
+	if s.get("record",{}).is_empty():
+		var job=owner.record_turn()
+		if job.value=="wait": return [job.title,"等记录完成后再分配电力。"]
+		return ["伤口已包扎","对准急救台按 E 拿卡，再按住 E 填写。" if job.value=="card" else "按住 E 填写，松开停笔。"]
 	return ["伤情已记录","天亮时把记录交给接诊人员。"]
 
 static func read(owner,station: String) -> Dictionary:

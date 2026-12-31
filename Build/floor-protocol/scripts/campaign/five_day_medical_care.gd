@@ -154,6 +154,69 @@ func has_helper(patient_id: int) -> bool:
 		if int(id)!=patient_id and is_instance_valid(ally) and not ally.downed and not ally.captured: return true
 	return false
 
+# Authority only. The original sheet takes precedence over the last dresser,
+# so passing it to a different helper also passes the job. Never assign the
+# patient while another player is connected, even if that player is down.
+func writer_id(preferred: int=0) -> int:
+	var patient_id=injured_id()
+	if preferred==0: preferred=int(state().get("recorder",0))
+	var bags=c.model.data.get("physical_items",{}).get("bags",{})
+	var next=0
+	for id in c.game.players:
+		var p=c.game.players[id]
+		var token=str(c.member_tokens.get(id,""))
+		if token.is_empty() or not Physical.live(p): continue
+		if int(id)==patient_id and c.game.players.size()>1: continue
+		if int(bags.get(token,{}).get("medical_card",0))>0: return int(id)
+		if next==0 or id==preferred or (next!=preferred and id<next): next=int(id)
+	return next
+
+func assign_record():
+	var f=c.model.data.five_day
+	if not f.done.has("dress") or f.done.has("record"): return
+	var writer=writer_id()
+	var s=state()
+	s["recorder"]=writer
+	var hold=f.holds.get("record",{})
+	if not hold.is_empty() and (int(hold.actor)!=writer or hold.get("token","")!=c.member_tokens.get(writer,"")):
+		hold.released=true
+		var old=int(hold.actor)
+		if w.inputs.get(old,{}).get("task")=="record": w.inputs.erase(old)
+	if writer==0: return
+	# Solo -> co-op, a legacy save, or a disconnected writer whose bag went
+	# back to an injured host. Move the one real sheet, never mint a spare.
+	var bags=c.model.data.get("physical_items",{}).get("bags",{})
+	for token in bags:
+		if int(bags[token].get("medical_card",0))<=0 or token==c.member_tokens[writer]: continue
+		bags[token]["medical_card"]=0
+		Physical._clear_saved_hand(c.model.data,token,"medical_card")
+		var owner=c.member_tokens.find_key(token)
+		if owner!=null and c.game.players.has(owner):
+			var p=c.game.players[owner]
+			if p.inventory.equipped=="medical_card": p.inventory.equipped="none"
+			c.send_message(owner,"图示卡已放回急救台，交给队友填写。")
+		w.preparation.reserve.state().gear["medical_card"]=true
+		w.commit()
+		break
+
+# All peers read the host's assignment, not a client-local token table.
+func record_turn() -> Dictionary:
+	var f=c.public.five_day; var me=c.game.local_player
+	var writer=int(f.world.medical_care.get("recorder",me.peer_id if c.game.players.size()==1 else 0))
+	var hold=f.holds.get("record",{})
+	if writer!=me.peer_id or (c.game.players.size()>1 and me.peer_id==int(f.injury.get("actor",0))):
+		var other=c.game.players.get(writer)
+		var title="等队友恢复行动后填卡"
+		if is_instance_valid(other) and other!=me:
+			var who=str(other.name_tag).left(7)
+			title=who+"正在填写伤情卡" if int(hold.get("actor",0))==writer and not hold.get("released",false) else "由"+who+"填写伤情卡"
+		return {"value":"wait","title":title}
+	if me.inventory.equipped!="medical_card":
+		var hint=Physical.custody_hint(c.public,me.peer_id,"medical_card","图示卡")
+		if not hint.is_empty(): return {"value":"wait","title":hint}
+		return {"value":"card","title":"拿起图示卡"}
+	return {"value":"record","title":"继续填写伤情卡" if float(hold.get("progress",0))>0 else "填写伤情卡"}
+
 # A newly arrived helper takes over a solo/legacy wrap at the same progress.
 # Losing a helper must not leave a live but incapacitated owner on the hold.
 func update_wound(delta: float):
@@ -266,7 +329,9 @@ func guard(task: String,id: int) -> String:
 		if not supplies.ready(): return "密封用品离开了洁净台面，先放回再继续处理。"
 		if not ready_light(id) or not s.opened: return "照明或密封用品未就位，包扎进度暂停。"
 		if c.game.players[id].global_position.distance_to(c.game.players[patient_id].global_position)>1.9: return "请靠近伤者前臂，在无遮挡处稳定处理。"
-	if task=="record" and not s.consumed: return "完成处理后记录实际已用物品。"
+	if task=="record":
+		if not s.consumed: return "完成处理后记录实际已用物品。"
+		if id!=writer_id(): return "请让负责记录的队友填写伤情卡。"
 	if task=="power_camera" and float(f.world.get("preparation",{}).get("backup_seconds",0))<=0: return "监控备用电源已耗尽，可选择保留独立照明。"
 	if task=="comfort" and s.get("comfort_method","water")=="water" and Supplies.water_count(c.model.data)<1 and not s.water_spent: return "没水了。对准伤者按 E 扶稳，不用水。"
 	if task=="comfort" and injured_id()==0: return "等原伤者回到照料位置。"
@@ -299,11 +364,13 @@ func effect(task: String,who: Dictionary):
 			if s.guidance=="nurse": speech.queue("nurse_material")
 		"dress":
 			s.erase("bleed_in")
+			s["recorder"]=writer_id(int(who.id))
 			if not s.consumed:
 				s.consumed=true; w.preparation.reserve.state().gear.medical_kit=false
 				var used=f.injury.get("used",[]).duplicate(); used.append_array(["密封敷料","包扎用品"]); f.injury["used"]=used
 				if s.guidance=="nurse": speech.queue("nurse_record")
 		"record":
+			s.erase("recorder")
 			s.record={"token":f.injury.token,"time":f.injury.time,"part":f.injury.part,"used":f.injury.get("used",[]).duplicate(),"treated":true}
 		"power_light":
 			s.priority="light"
@@ -339,6 +406,7 @@ func tick(delta: float):
 			var who={"id":holder,"token":c.member_tokens.get(holder,""),"online":c.game.players.keys(),"station":"medical_lamp","all_here":false}
 			w.finish_task("D5-07","light",who)
 	update_wound(delta)
+	assign_record()
 	if s.lamp_fixed: s.light_seconds=maxf(0,float(s.light_seconds)-delta)
 	rest.tick(delta)
 	speech.tick()
@@ -429,9 +497,7 @@ func bench_action() -> Dictionary:
 			return {"title":"拆开医疗包","value":"kit"}
 		if not Supplies.pickup(layout).is_empty(): return {"title":"查看取物位置","value":"guide"}
 	elif f.done.has("dress"):
-		if not f.done.has("record"):
-			if wants_card(): return {"title":"拿起图示卡","value":"card"}
-			return {"title":"填写伤情卡","value":"record"}
+		if not f.done.has("record"): return record_turn()
 		if not f.branches.has("power_priority"): return {"title":"分配剩余电力","value":"power"}
 		if not s.comfort and layout.get("water",{}).get("mode")=="clean" and Supplies.water_available(c.public,s):
 			return {"title":"拿起饮水","value":"move:five_care_water"}
@@ -439,17 +505,18 @@ func bench_action() -> Dictionary:
 
 func bench_hint() -> String:
 	var action=bench_action()
+	if action.value=="wait": return action.title+"   [ 左键 ] 急救台"
+	if action.value=="record": return "[ 按住 E ] "+action.title+"   [ 左键 ] 急救台"
 	var hint="[ E ] "+str(action.title)
 	return hint if action.value=="guide" else hint+"   [ 左键 ] 急救台"
 
-func use_bench():
-	var value=bench_action().value
+func use_bench(value: String):
 	match value:
+		"wait": return
 		"guide": c.open_panel(BENCH)
 		"lamp": c.open_panel("five_medical_lamp")
 		"power": c.open_panel("five_medical_power")
 		"kit": c.request("five_act","D5-07/kit","medical_surface")
-		"record": c.request("five_act","D5-07/record","medical_card")
 		_: c.request("five_medical",value)
 
 func input(event: InputEvent) -> bool:
@@ -460,7 +527,9 @@ func input(event: InputEvent) -> bool:
 	if code not in [KEY_E,MOUSE_BUTTON_LEFT]: return false
 	var key=c.aim()
 	if code==KEY_E and key==BENCH:
-		use_bench(); return true
+		var value=bench_action().value
+		if value=="record": return false # Standard aimed hold, including release and retry.
+		use_bench(value); return true
 	if code==KEY_E and key=="five_medical_card" and wants_card():
 		c.request("five_medical","card"); return true
 	if key=="five_patient" and c.public.five_day.done.has("kit") and not c.public.five_day.done.has("dress"):
@@ -487,11 +556,12 @@ func input(event: InputEvent) -> bool:
 # reserve drawer, without creating an extra copy in a second player's bag.
 func wants_card() -> bool:
 	var done=c.public.five_day.done
-	return done.has("dress") and not done.has("record") and c.game.local_player.inventory.equipped!="medical_card"
+	return done.has("dress") and not done.has("record") and record_turn().value=="card"
 
 func take_card(id: int):
 	var f=c.model.data.five_day
 	if f.event!="D5-07" or not f.done.has("dress") or f.done.has("record"): return
+	if id!=writer_id(): c.send_message(id,"把图示卡留给负责记录的队友。"); return
 	var p=c.game.players.get(id); var token=str(c.member_tokens.get(id,""))
 	if not is_instance_valid(p) or token.length()!=64 or w.request_context(id,"medical_card").is_empty(): return
 	if not Physical.aimed(p,c.targets[BENCH]) or p.inventory.busy(p): return
@@ -604,7 +674,9 @@ func next_step() -> Dictionary:
 		if turn.offered: return {"key":"five_patient","title":"等同伴接手，或继续包扎" if turn.mine else "接过绷带，继续包扎"}
 		return {"key":"five_patient","title":"低头，按住 E 包扎手臂" if turn.patient else "靠近伤员，按住 E 包扎前臂"}
 	if not f.done.has("record"):
-		return {"key":BENCH,"title":"从急救台拿起图示卡" if wants_card() else "在急救台填写伤情卡"}
+		var job=record_turn()
+		if job.value=="wait": return {"key":"","title":job.title}
+		return {"key":BENCH,"title":"从急救台拿起图示卡" if job.value=="card" else "对准急救台，按住 E "+job.title}
 	if not f.branches.has("power_priority"): return {"key":BENCH,"title":"在急救台选择照明或监控"}
 	if not s.comfort:
 		var alone=int(f.injury.get("actor",0))==p.peer_id
@@ -718,6 +790,9 @@ func restore():
 	if is_instance_valid(fittings): fittings.restore()
 	rest.restore(); speech.restore(); supplies.restore(); handheld_seconds=0; spill=null; lamp=null; patient=null; fittings=null; models={}; lamp_audio_previous={}; lamp_support=AABB()
 static func valid(s: Variant) -> bool:
+	if s is Dictionary and s.has("recorder"):
+		var id=s.recorder
+		if not (id is int or id is float) or not is_finite(float(id)) or id<0 or id>2147483647 or id!=floor(id): return false
 	if s is Dictionary and s.has("bleed_in"):
 		var left=s.bleed_in
 		if not (left is int or left is float) or not is_finite(float(left)) or left<0. or left>BLEED_GRACE: return false

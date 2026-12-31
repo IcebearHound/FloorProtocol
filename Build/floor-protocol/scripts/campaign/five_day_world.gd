@@ -1702,6 +1702,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 			if input.event=="D1-03" and input.task=="board" and not window.emergency.guard(int(id)).is_empty(): continue
 			if input.event=="D2-02" and input.task=="latch" and not laundry.can_slide(who): continue
 			if input.event in ["D5-06","D5-07"] and not world_guard(input.event,input.task,who).is_empty(): continue
+			if input.event=="D5-07" and input.task=="record" and not preload("res://scripts/campaign/physical_items.gd").task_guard(self,input.event,input.task,id).is_empty(): continue
 			if input.event=="D4-02" and input.task in ["board_bath","board_latch"] and not preparation.boarding.guard(input.task).is_empty(): continue
 			if input.event=="D4-04" and not lure.recovery.work_guard(input.task,int(id)).is_empty(): continue
 			if input.event=="D5-03" and not underground.repair.guard(input.task,int(id)).is_empty(): continue

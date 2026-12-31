@@ -143,4 +143,27 @@ func play_scene():
 	var used=c.public.five_day.injury.used
 	check(used.count("密封敷料")==1 and used.count("包扎用品")==1,"single consumption")
 	check(care_state().consumed and c.public.five_day.injury.treated and bandage().is_empty() and not c.panel.visible,"treated without menu")
+	var care=c.five_day.medical_care
+	if not check(care.next_step().key==("" if host else care.BENCH) and (int(care_state().recorder)==p.peer_id)!=host,"only the uninjured guest receives the card objective"): return
+	if not await focus_on(care.BENCH): return
+	if host:
+		await take()
+		c.request("five_medical","card")
+		c.request("five_hold","D5-07/record","medical_card")
+		await step(8)
+		if not check(p.inventory.equipped!="medical_card" and not c.public.five_day.holds.has("record") and c.public.five_day.world.reserve.gear.get("medical_card",false),"patient cannot take the sheet or start writing"): return
+	if not await join_at("card-ready"): return
+	if not host:
+		await take()
+		if not await wait_for(func():return p.inventory.equipped=="medical_card" and not p.inventory.busy(p),"guest draws the original sheet"): return
+		key(KEY_E)
+	if not await wait_for(func():return float(c.public.five_day.holds.get("record",{}).get("progress",0))>.9,"guest writes on the card",12.): return
+	var actor=int(c.public.five_day.holds.record.actor)
+	check(actor!=int(c.public.five_day.injury.actor) and (actor==p.peer_id)!=host and care_state().record.is_empty(),"both peers see one writer and an unfinished record")
+	await shot("writing")
+	if not await wait_for(func():return c.public.five_day.done.has("record"),"guest finishes the card",14.): return
+	if not host: key(KEY_E,false)
+	check(care_state().record.token==c.public.five_day.injury.token and care_state().record.used==used,"guest recorded the patient, not the writer")
+	var items=preload("res://scripts/campaign/physical_items.gd")
+	check(int(items.owned(c.public,p.peer_id).get("medical_record",0))==int(not host) and not c.public.five_day.holds.has("record"),"only the writer carries the signed original")
 	await join_at("end")

@@ -82,6 +82,7 @@ static func campaign(c,key: String) -> Dictionary:
 		task=w.Rules.find_task(c.public,w.local_hold)
 		if not w.Rules.available(c.public,task): return {}
 	if task.is_empty() or task.get("mode","")!="hold" or str(f.event)=="D5-07" and str(task.id)=="rest": return {}
+	if f.event=="D5-07" and task.id=="record" and w.medical_care.bench_action().value!="record": return {}
 	# Pressure edges and escape have their own physical input owners above.
 	if str(f.event)=="D5-06" and str(task.id) in ["press","release"]: return {}
 	var button=w.work_button(key,task.id)

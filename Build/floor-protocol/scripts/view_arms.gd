@@ -427,6 +427,11 @@ func update_pose(delta: float,running: bool):
 			model.transform=preload("res://scripts/story_document_model.gd").first_person_pose()
 			model.position+=shift+lower+Vector3(.02,.015,-.035)*reach
 			if is_instance_valid(chapter) and chapter.active: preload("res://scripts/story_document_model.gd").update(model,chapter.public)
+			if key=="medical_card" and is_instance_valid(chapter) and chapter.active:
+				var writing=model.get_node("BedsideWriting")
+				if writing.sync(chapter,player.peer_id,delta,true):
+					var ready=Transform3D(Basis.from_euler(Vector3(-.2,-.08,.037)),Vector3(.020,.005,-.285))
+					model.transform=model.transform.interpolate_with(ready,smoothstep(0.,1.,writing.rise))
 		if model.visible and Props.Gear.supports(key):
 			var center=Vector3(.176,-.14,-.395) if key!="terminal" else Vector3(.209,-.133,-.505)
 			model.transform=Transform3D(Basis.from_euler(Vector3(-.24,-.25,.09)),center+shift+lower)
@@ -958,6 +963,11 @@ func bind_sleeve(equipment,serving: String="",portion: Node3D=null):
 
 func carry_hand(equipment,key: String,shown: Node3D):
 	prepare_hand(equipment)
+	if key=="medical_card":
+		var writing=shown.get_node("BedsideWriting")
+		if writing.visible and writing.pen.visible:
+			writing.view_hands(self)
+			return
 	if key=="portable_power": station_grip.hold(self,shown)
 	else: grip_error=hand.carry(key,shown,player.held_item.lowered)
 	player.held_arms.show()
