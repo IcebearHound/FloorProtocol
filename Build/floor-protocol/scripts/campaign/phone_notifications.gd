@@ -26,6 +26,9 @@ const RING_INTERVAL=4700
 signal silence_ring
 var services
 var entries=[]
+# A checkpoint can issue the same dialogue number or seal the other side
+# of a reel. Each local receipt keeps its own text and read state.
+var record_copies={}
 # Session-scoped peer IDs must never reopen another player’s private chat after reconnecting.
 var live_threads={}
 var inbox_filter="全部"
@@ -67,6 +70,7 @@ const FIELD_RECORDS=[
 const CALL_FACTS=["exchange_carbon","exchange_101","five_repair_callback","five_aunt_callback","five_community_callback","five_courier_station","five_hospital_callback","five_group_callback","five_rear_detail","five_release_detail"]
 func reset():
 	inbox_filter="全部"; expanded_notice=""; entries.clear(); live_threads.clear(); seen.clear(); pending.clear(); primed=false; robot_online=false
+	record_copies.clear()
 	next_toast_at=0
 	waiting=""; ring_event=""; ring_count=0; ring_next=0; shelved=false
 	clear_toast()
@@ -224,12 +228,51 @@ func dismiss_toast():
 	)
 func sender_key(person: String,identity: String="") -> String:
 	return identity if not identity.is_empty() else person.get_slice(" · ",0).strip_edges()
+
+static func record_slot(key: String) -> String:
+	if key.begins_with("dialogue:"): return Records.normalize(key.get_slice("#",0))
+	if key.begins_with("fact:line_") and preload("res://scripts/campaign/night_line.gd").ROLLS.has(key.get_slice("#",0).trim_prefix("fact:line_")):
+		return key.get_slice("#",0)
+	return ""
+
+func record_key(slot: String,person: String,body: String) -> String:
+	if record_copies.has(slot):
+		for item in record_copies[slot]:
+			if item.person==person and item.body==body: return item.key
+	# The two tape sides have durable IDs even after the 150-row inbox
+	# evicts an old preview. Their link to the archive remains unsuffixed.
+	if slot.begins_with("fact:line_") and person.right(1) in ["A","B"]:
+		if not seen.has(slot) or seen.has(slot+"#A") or seen.has(slot+"#B"):
+			return slot+"#"+person.right(1)
+	if not record_copies.has(slot): return slot
+	var suffix=seen.size()
+	while seen.has(slot+"#"+str(suffix)): suffix+=1
+	return slot+"#"+str(suffix)
+
+func index_record(item: Dictionary):
+	var slot=record_slot(str(item.key))
+	if slot.is_empty(): return
+	if item.key==slot and slot.begins_with("fact:line_") and str(item.person).right(1) in ["A","B"]:
+		seen[slot+"#"+str(item.person).right(1)]=true
+	if str(item.key).ends_with(".0"): seen[slot]=true; seen[item.key]=true
+	if not record_copies.has(slot): record_copies[slot]=[]
+	record_copies[slot].append(item)
+
 func push(key: String,title: String,body: String,page: String,person: String="社区值守",banner: bool=true,identity: String="",request: String=""):
+	var slot=record_slot(key)
+	if not slot.is_empty(): key=record_key(slot,person,body)
 	if seen.has(key): return
 	seen[key]=true; serial+=1
 	var c=services.c
 	entries.push_front({"key":key,"title":title,"body":body,"page":page,"person":person,"read":false,"day":c.public.get("day",1),"time":Time.get_time_string_from_system().left(5)})
-	if entries.size()>150: live_threads.erase(entries.pop_back().key)
+	index_record(entries.front())
+	if entries.size()>150:
+		var expired=entries.pop_back()
+		live_threads.erase(expired.key)
+		var old_slot=record_slot(expired.key)
+		if record_copies.has(old_slot):
+			record_copies[old_slot].erase(expired)
+			if record_copies[old_slot].is_empty(): record_copies.erase(old_slot)
 	services.revision+=1
 	if primed and banner and not c.phone_power.preference("quiet"):
 		# Keep all receipts in history, but do not read obsolete balances
@@ -261,11 +304,16 @@ func save():
 	if services.album.is_empty(): return
 	var file=FileAccess.open(services.album+"/notifications.json",FileAccess.WRITE)
 	if file: file.store_string(JSON.stringify({"entries":entries,"seen":seen}))
+func restore_entries(data):
+	if not data is Dictionary or not data.get("entries") is Array or not data.get("seen") is Dictionary: return
+	entries=data.entries; seen=data.seen
+	record_copies.clear()
+	for item in entries: index_record(item)
+
 func init():
 	var path=services.album+"/notifications.json"
 	if FileAccess.file_exists(path):
-		var data=JSON.parse_string(FileAccess.get_file_as_string(path))
-		if data is Dictionary and data.get("entries") is Array and data.get("seen") is Dictionary: entries=data.entries; seen=data.seen
+		restore_entries(JSON.parse_string(FileAccess.get_file_as_string(path)))
 	balance=services.c.social.cents()
 	observe(); primed=true
 func incoming_call(c) -> String:
@@ -394,12 +442,13 @@ func observe():
 		# History can arrive several utterances ahead of the audible caption queue.
 		# Once audible, that line has a single presentation in the scene.
 		var key="dialogue:"+str(line.get("id",index))
+		var previous=serial
+		push(key,str(actor)+" 与 "+str(line.speaker),str(line.text),"dialogue",str(line.speaker),false)
 		# The pizzeria leaves a recorded invitation, not an answerable task.
 		# Offer the saved message once, never when restoring the log.
-		if primed and not seen.has(key) and d.get("five_day",{}).get("event","")=="D3-03" and line.speaker==c.five_day.pizza.CALLER and alerts_enabled(c):
+		if primed and serial!=previous and d.get("five_day",{}).get("event","")=="D3-03" and line.speaker==c.five_day.pizza.CALLER and alerts_enabled(c):
 			interrupt_preview(true)
 			pending.push_front(["电话留言",str(line.text),"voicemail",str(line.speaker),key])
-		push(key,str(actor)+" 与 "+str(line.speaker),str(line.text),"dialogue",str(line.speaker),false)
 	observe_sms(d.get("five_day",{}).get("messages",[]))
 	# Retire stale story previews without reading them. Peer requests
 	# still have a recipient waiting for a reply after the chase.
@@ -524,6 +573,10 @@ func read_transcript(fact: String):
 	if toast_page=="evidence" and toast_sender==key: clear_toast()
 	if not pending.is_empty():
 		pending=pending.filter(func(row): return row[2]!="evidence" or row.size()<5 or row[4]!=key)
+	if record_copies.has(key):
+		var current=services.facts().get(fact,{})
+		if current.is_empty(): return
+		key=record_key(key,str(current.source),str(current.text))
 	for entry in entries:
 		if entry.key==key and not entry.read:
 			entry.read=true; save(); services.revision+=1
@@ -681,7 +734,8 @@ func inbox() -> Array:
 	var known={}
 	for note in messages: known[sms_key(note)]=true
 	for item in entries:
-		var key=Records.normalize(str(item.key))
+		var slot=record_slot(str(item.key))
+		var key=slot if not slot.is_empty() else Records.normalize(str(item.key))
 		if five and key.begins_with("notice:"): continue
 		var group=key
 		var archive=false
@@ -704,6 +758,8 @@ func inbox() -> Array:
 			shelter=Records.shelter_fact(source) or facts.get(source,{}).has("registration")
 			title=Records.LABELS.get(source,title.trim_prefix("新证据 · "))
 			archive=not facts.has(source)
+			if not archive and not slot.is_empty():
+				archive=facts[source].source!=item.person or facts[source].text!=item.body
 		if item.page=="wallet":
 			target=key
 			var record=Passbook.find(services.c.social.own.get("ledger",[]),key)
@@ -714,12 +770,16 @@ func inbox() -> Array:
 			title=Textbox.display_name(str(item.person))
 			# After log eviction or a branch rewind the original alert may be
 			# all that remains. Never open an unrelated line in its place.
-			archive=not history.rows.has(key) or history.rows[key].entry.text!=item.body
+			archive=not history.rows.has(key) or history.rows[key].entry.text!=item.body or history.rows[key].entry.speaker!=item.person
 			if not archive:
 				var reel=history.rows[key].reel
 				shelter=reel.day==0
 				group=reel.ids[0]
 				title=reel.title
+		if archive and not slot.is_empty():
+			# A stale first sentence must not absorb the active reel's later replies.
+			target="archive:"+str(item.key)
+			group=target
 		if not groups.has(group): groups[group]={"title":title,"target":target,"items":[],"archive":archive,"shelter":shelter}
 		groups[group].items.append(item)
 		if known.has(key) and leads.has(title): groups[group]["preview"]=leads[title]

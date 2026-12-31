@@ -4,6 +4,7 @@ extends SceneTree
 const Notice=preload("res://scripts/campaign/phone_notifications.gd")
 const State=preload("res://scripts/campaign/campaign_state.gd")
 const Glass=preload("res://scripts/campaign/lock_slip.gd")
+const Tape=preload("res://scripts/campaign/night_line.gd")
 var checks=0
 var failures=0
 
@@ -18,6 +19,55 @@ func observe(tray,item):
 class ChargedPhone:
 	func preference(_key): return false
 	func level(): return 100
+
+class Archive:
+	var c={"public":{}}
+	var album=""
+	var revision=0
+	func facts(): return c.public.evidence
+
+func file_reel(tray,view: Dictionary):
+	tray.services.c.public=view
+	var tape=view.evidence.line_parcel
+	tray.push("fact:line_parcel",tape.source,tape.text,"evidence",tape.source,false)
+	for line in view.dialogue_log:
+		tray.push("dialogue:"+str(line.id),line.speaker,line.text,"dialogue",line.speaker,false)
+
+func check_rewind():
+	var tray=Notice.new()
+	tray.services=Archive.new()
+	var run=State.new(); run.begin(773)
+	run.fact("five_aunt_sms","取件人","门牌")
+	var before=run.data.duplicate(true)
+	verify(Tape.restore(run,{"level":100.},"parcel","A")=="","seal side A")
+	run.record_dialogue("甲","收到了。",1,"door")
+	var first=run.public_view()
+	file_reel(tray,first)
+	var old=JSON.parse_string(JSON.stringify({"entries":tray.entries,"seen":tray.seen}))
+	old.entries[0].key="dialogue:1.0"; old.seen.erase("dialogue:1"); old.seen["dialogue:1.0"]=true
+	old.entries[1].key="fact:line_parcel"; old.seen.erase("fact:line_parcel#A"); old.seen["fact:line_parcel"]=true
+	tray.reset(); tray.restore_entries(old); file_reel(tray,first)
+	verify(tray.entries.size()==2,"an old numeric conversation id still points to the same receipt")
+	run.data=before
+	verify(Tape.restore(run,{"level":100.},"parcel","B")=="","after retry seal side B")
+	run.record_dialogue("乙","收到了。",2,"door")
+	run.record_dialogue("乙","还有一份。",2,"door")
+	var second=run.public_view()
+	file_reel(tray,second)
+	var rows=tray.inbox()
+	var calls=rows.filter(func(row):return not row.archive and row.items.front().page=="dialogue")
+	verify(rows.size()==4 and rows.filter(func(row):return row.archive).size()==2,"old side A and the old speaker stay separate local originals")
+	verify(calls.size()==1 and calls[0].items.size()==2 and calls[0].items.all(func(item):return item.person=="乙"),"the new reel includes only its own speakers")
+	tray.read_transcript("line_parcel")
+	var heard=tray.entries.filter(func(item):return item.read)
+	verify(heard.size()==1 and heard[0].body==second.evidence.line_parcel.text,"reading B does not clear A")
+	var saved=JSON.parse_string(JSON.stringify({"entries":tray.entries,"seen":tray.seen}))
+	tray.reset(); tray.restore_entries(saved); file_reel(tray,first); file_reel(tray,second)
+	verify(tray.entries.size()==5 and tray.unread()==4,"switching branches after restart preserves each local read receipt once")
+	for i in 150: tray.push("fixture:"+str(i),"","","tasks","",false)
+	var count=tray.serial
+	file_reel(tray,first); file_reel(tray,second)
+	verify(tray.serial==count,"evicted previews do not ring a second time")
 
 func check_story_previews(tray):
 	tray.reset()
@@ -91,6 +141,7 @@ func _initialize():
 	var disk=JSON.parse_string(FileAccess.get_file_as_string("user://notifications.json"))
 	verify(disk.entries.size()==1 and disk.entries[0].read and disk.seen.has(restored),"write back a single stable key")
 	check_story_previews(tray)
+	check_rewind()
 	label.free()
 	print("INBOX %d checks %d failures"%[checks,failures])
 	quit(1 if failures else 0)
