@@ -2010,7 +2010,7 @@ func diner_input(event: InputEvent) -> bool:
 
 func input(event: InputEvent) -> bool:
 	if sharing_robot_feed(): return true
-	if active and is_instance_valid(campaign_inventory.belt): campaign_inventory.belt.interrupt(event)
+	if active and is_instance_valid(campaign_inventory.belt) and campaign_inventory.belt.input_during_turn(campaign_inventory,event): return true
 	if (event is InputEventKey or event is InputEventMouseButton) and not event.is_echo():
 		var hold_code=FieldInput.code(event)
 		if _five_day!=null and hold_code==five_day.hold_key(five_day.hold_event,five_day.local_hold): five_day.clear_hold_attempt()
@@ -2059,8 +2059,7 @@ func dispatch_input(event: InputEvent) -> bool:
 			var bench=panel_body.get_node_or_null("PhotoBench")
 			if bench and bench.key_input(event): return true
 		if campaign_inventory.bag_input(event): return true
-		if modal_key=="handbook" and handbook.page=="inventory" and event.is_action_pressed("pause") and handbook.phone.exit_inspection(): return true
-		if modal_key=="handbook" and handbook.page=="juxin" and event.is_action_pressed("pause") and handbook.phone.juxin.close_tools(): return true
+		if modal_key=="handbook" and event.is_action_pressed("pause") and handbook.phone.back_in_page(): return true
 		if modal_key=="handbook" and five_day.enabled() and five_day.phone.call_key(self,event): return true
 		if modal_key=="item_intro":
 			var register=panel_body.get_node_or_null("ResidentRegister")

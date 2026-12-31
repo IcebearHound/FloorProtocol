@@ -39,6 +39,7 @@ var backdrop: MonitorHood
 var content_signature=0
 var network_seen=false
 var pickup_page=""
+var kit_trail: Array[String]=[]
 var return_gear=""
 var return_boot=-1
 var return_peer=0
@@ -290,6 +291,8 @@ func prepare_first_stack():
 		return
 
 func closed(teardown: bool=false):
+	kit_trail.clear()
+	cancel_inventory_drag()
 	if is_instance_valid(c.panel_body) and c.panel_body.has_node("PhoneVideo"): c.clear_panel()
 	juxin.outbound.clear()
 	c.aircraft.screen.leave()
@@ -363,9 +366,42 @@ func can_open_unpowered(page: String) -> bool:
 # custody, lock, power draw or networked reading pose.
 func needs_phone(page: String) -> bool:
 	if page in ["pocket","inventory","fridge"]: return false
-	if page=="map" and (c.phone_power.docked() or c.phone_power.level()<=0):
+	if page=="map" and (not c.phone_power.carried() or c.phone_power.level()<=0):
 		return not can_open_unpowered("map")
 	return true
+
+# Esc pops only a page the player actually entered from another kit page.
+# Direct B still closes in one step. Redrawing a page must not push it twice.
+func track_kit(page: String,digital: bool):
+	var previous=c.handbook.page
+	if digital or not c.panel.visible or c.modal_key!="handbook" or page=="pocket":
+		kit_trail.clear()
+	elif previous!=page:
+		if page in kit_trail: kit_trail.resize(kit_trail.find(page))
+		elif previous=="pocket" or (previous=="inventory" and page=="map"): kit_trail.append(previous)
+		else: kit_trail.clear()
+
+# Dismiss the detail before its owner. Keep direct task entry (e.g.
+# network settings) a one-Esc exit; Tab always puts the whole kit away.
+func back_in_page() -> bool:
+	var page=c.handbook.page
+	if page=="inventory" and (cancel_inventory_drag() or exit_inspection()): return true
+	if page in ["inventory","map"] and not kit_trail.is_empty():
+		open(kit_trail.back()); return true
+	if page=="juxin": return juxin.close_tools()
+	if page=="achievements":
+		var album=c.panel_body.get_node_or_null("PhoneAchievements")
+		return is_instance_valid(album) and album.shrink_print()
+	if page=="shop" and is_instance_valid(apps.market_shelf) and apps.market_shelf.view=="photo": return apps.market_shelf.back()
+	if page=="news" and news.selected>=0: news.back(); return true
+	if page=="settings" and settings.section in ["about","pad"]: settings.back(); return true
+	return false
+
+func kit_destination(page: String) -> String:
+	if page not in ["inventory","map"]: return ""
+	if not kit_trail.is_empty(): return kit_trail.back()
+	if c.phone_power.away_from_dock() or c.phone_power.dropped(): return "pocket"
+	return ""
 
 func open(page: String,sound: bool=true):
 	response_profile={}; response_mark=Time.get_ticks_usec() if OS.get_environment("FLOOR_PROTOCOL_RESPONSE_PROBE")=="1" else 0
@@ -460,6 +496,7 @@ func open(page: String,sound: bool=true):
 	juxin.clear_chrome()
 	apps.entry=null; apps.chat_body=null; apps.composer=null; apps.shop_search=null; apps.market_shelf=null
 	lock.field=null; lock.dots=null; lock.message=null; lock.pin_submit=Callable()
+	track_kit(page,digital)
 	c.actions.finish(); c.handbook.page=page; c.modal_key="handbook"; c.clear_panel(); c.panel.show(); c.game.ui_block=true; c.game.pointer.suspend()
 	trace_response("release_previous_view")
 	c.panel.material=null
@@ -511,19 +548,20 @@ func open(page: String,sound: bool=true):
 	if bag: InventorySkin.apply(top)
 	c.panel_body.add_child(top)
 	if page not in ["home","pocket"]:
-		var to_pocket=page in ["inventory","map"] and c.phone_power.away_from_dock()
 		var back=button("",func():
-			if page=="inventory" and exit_inspection(): return
-			if to_pocket: open("pocket"); return
+			if back_in_page(): return
+			# The handset may have been dropped from this very bag.
+			var parent=kit_destination(page)
+			if not parent.is_empty(): open(parent); return
 			if page=="arcline" and c.panel_body.get_node("ArcGallery").back(): return
-			if page=="achievements" and c.panel_body.get_node("PhoneAchievements").shrink_print(): return
 			if page=="shop" and is_instance_valid(apps.market_shelf) and apps.market_shelf.back(): return
-			if page=="news" and news.selected>=0: news.back(); return
 			if page=="settings" and not settings.section.is_empty(): settings.back(); return
 			if juxin.linked(page): juxin.return_from_app(); return
 			open("home"),42)
 		var destination="返回巨信" if juxin.linked(page) else "主屏幕"
-		if to_pocket: destination="随身物品"
+		match kit_destination(page):
+			"pocket": destination="随身物品"
+			"inventory": destination="随身背包"
 		if page=="settings" and not settings.section.is_empty() or page=="news" and news.selected>=0: destination="返回"
 		back.name="PhoneBack"; back.set_meta("ui_cue","cancel")
 		UI.decorate(back,"back",destination,true); apps.Glass.circle(back,"back"); top.add_child(back)
@@ -686,6 +724,7 @@ func pocket():
 		entry.pressed.connect(open.bind(key))
 		choices.add_child(entry)
 	var hint="手机在"+c.phone_power.dock_location()
+	if c.phone_power.dropped(): hint="收起后按 "+Action.Pad.label("Tab")+" 找手机"
 	if not has_map: hint+="，取回后可查看电子地图。"
 	apps.text(c.panel_body,hint,17,apps.MUTED).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
@@ -935,8 +974,16 @@ func inventory():
 	inv.refresh_slots(); trace_response("inventory_slots_refresh")
 	refresh_inventory_detail()
 	trace_response("inventory_reuse_refresh")
+func cancel_inventory_drag() -> bool:
+	if not is_instance_valid(inventory_view) or not inventory_view.is_visible_in_tree(): return false
+	var viewport=inventory_view.get_viewport()
+	if not viewport.gui_is_dragging(): return false
+	viewport.gui_cancel_drag()
+	return true
+
 func retain_inventory_view():
 	if not is_instance_valid(inventory_view) or inventory_view.get_parent()!=c.panel_body: return
+	cancel_inventory_drag()
 	exit_inspection()
 	inventory_view.hide(); inventory_preview_box.hide()
 	inventory_preview_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
@@ -1132,7 +1179,7 @@ func refresh_inventory_detail():
 	# Opening the bag can cancel the prop early, but not the host's
 	# short handling interval after filling a bottle or eating.
 	var waiting=0.
-	if c.active and inventory_use.visible and selected_item not in ["phone","blueprint","flashlight","powerbank"]:
+	if c.active and inventory_use.visible and selected_item not in ["phone","blueprint","paper_map","flashlight","powerbank"]:
 		waiting=inv.handling_left()
 	if inventory_use.disabled!=(waiting>0):
 		inventory_use.disabled=waiting>0
@@ -1146,6 +1193,7 @@ func refresh_inventory_detail():
 	match selected_item:
 		"phone": use_id=&"phone"
 		"blueprint": use_id=&"read"; use_label="展开图纸"
+		"paper_map": use_id=&"read"; use_label="展开纸质地图"
 		"rattle" when c.active:
 			use_id=&"stow" if equipped=="rattle" else &"equip"
 			use_label="收起响瓶" if equipped=="rattle" else "拿出响瓶"
@@ -1425,7 +1473,10 @@ func tick():
 		debug_values()
 		return
 	if c.handbook.page=="inventory":
-		if c.campaign_inventory.contents()!=c.campaign_inventory.cached_contents: c.campaign_inventory.reconcile()
+		if c.campaign_inventory.contents()!=c.campaign_inventory.cached_contents:
+			c.campaign_inventory.reconcile()
+			var back=c.panel_body.get_node_or_null("PhoneAppHeader/PhoneBack")
+			if back and kit_destination("inventory")=="pocket": back.tooltip_text="随身物品"
 		refresh_inventory_detail(); return
 	if c.handbook.page=="tasks" and c.phone_facility.route_tasks_active():
 		var plan=c.panel_body.get_node_or_null("EvacuationDesk")

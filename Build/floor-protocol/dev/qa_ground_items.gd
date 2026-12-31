@@ -16,6 +16,50 @@ func settle():
 func capture(label: String):
 	if DisplayServer.get_name()!="headless": await floor_test.shot(label)
 
+func dropped_kit(bag: Dictionary):
+	var phone=c.handbook.phone
+	var inv=c.campaign_inventory
+	await tap(KEY_B)
+	if not check(c.panel.visible and c.handbook.page=="inventory" and not inv.contents().has("phone"),"B still opens the physical bag"): return
+	var back=c.panel_body.find_child("PhoneBack",true,false)
+	if not check(is_instance_valid(back) and back.is_visible_in_tree(),"available back control without a phone"): return
+	await click(back)
+	var map_entry=c.panel_body.find_child("Open_map",true,false)
+	if not check(c.handbook.page=="pocket" and is_instance_valid(map_entry) and map_entry.disabled,"no paper copy yet; back is not a dead home link"): return
+	# Stage the shop grant while keeping the real handset on the ground.
+	c.model.data.five_day.items.paper_map=true
+	bag.paper_map=1
+	c.sync_state()
+	await settle()
+	map_entry=c.panel_body.find_child("Open_map",true,false)
+	if not check(is_instance_valid(map_entry) and not map_entry.disabled,"the pocket updates when the paper copy arrives"): return
+	await click(map_entry)
+	await settle()
+	check(c.handbook.page=="map" and c.panel_body.has_node("NeighborhoodMap") and not is_instance_valid(phone.wide_status),"paper map opens, not an electronic screen")
+	c.handbook.open("camera")
+	check(c.handbook.page=="map" and not phone.camera_app.live,"the floor phone still cannot be used")
+	await tap(KEY_ESCAPE)
+	if not check(c.panel.visible and c.handbook.page=="pocket","Esc returns to the kit without opening pause"): return
+	var entry=c.panel_body.find_child("Open_inventory",true,false)
+	if not check(is_instance_valid(entry) and entry.is_visible_in_tree(),"available bag entry after folding the map"): return
+	await click(entry)
+	var slot=inv.order.find("paper_map")
+	if not check(slot>=0 and slot<inv.bag_buttons.size() and inv.bag_buttons[slot].is_visible_in_tree(),"selectable paper copy in the bag"): return
+	await click(inv.bag_buttons[slot])
+	if not check(phone.selected_item=="paper_map" and phone.inventory_use.is_visible_in_tree(),"paper map has a real use action"): return
+	await tap(KEY_E)
+	check(c.handbook.page=="map" and c.phone_power.mode=="standby" and not phone.device.raised and c.social.local_pose.is_empty(),"E unfolds the map without waking the dropped phone")
+	phone.open("map",false)
+	await tap(KEY_ESCAPE)
+	check(c.handbook.page=="inventory" and phone.selected_item=="paper_map","one Esc returns to the same bag selection after a map redraw")
+	await tap(KEY_ESCAPE)
+	check(c.panel.visible and c.handbook.page=="pocket","second Esc returns to the physical kit")
+	await tap(KEY_ESCAPE)
+	check(not c.panel.visible and not game.ui_block and not c.paused and c.phone_power.dropped() and p.inventory.equipped=="none","third Esc returns to the field with the phone still on the ground")
+	c.model.data.five_day.items.erase("paper_map")
+	bag.erase("paper_map")
+	c.sync_state()
+
 func drill():
 	var id=p.peer_id
 	var data=c.model.data
@@ -114,11 +158,20 @@ func drill():
 		if key=="phone":
 			var finder=c.campaign_inventory.quiet_hud.finder
 			finder.remaining=0.; finder.hide()
+			var notices=c.services.notifications
+			var queued=["取件","测试取件码","messages","张阿姨","ground-kit"]
+			notices.pending.push_front(queued)
+			notices.next_toast_at=0
+			notices.advance_pending()
+			check(queued in notices.pending and not is_instance_valid(notices.toast),"a pending notification cannot obscure the handset bearing")
+			notices.pending.erase(queued)
 			var goal=c.handbook.tracked_place
 			await tap(KEY_TAB); await settle()
 			check(not c.panel.visible,"phone cannot open from floor")
 			check(finder.target=="handset" and finder.is_visible_in_tree() and finder.remaining>0. and c.handbook.tracked_place==goal,"Tab points to the dropped phone instead of a charger without replacing a pin")
 			await capture("phone-bearing")
+			await dropped_kit(bag)
+			if c.panel.visible or c.paused: return
 		if key=="flashlight": check(not p.flashlight,"dropped flashlight is not still lit in hand")
 		if key=="powerbank":
 			var lamp=game.ground.visuals.values()[0].get_node("Aluminium")

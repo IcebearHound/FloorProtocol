@@ -86,6 +86,35 @@ func interrupted_work():
 	await settled("food")
 	check(p.inventory.equipped=="food" and inv.contents()==stock and c.model.data.five_day.holds.get("board_latch")==latch,"reverse keeps progress and stock intact")
 
+# Deliver the second edge in the same input pass. Waiting a rendered frame
+# before T/G/right-click would let a slow machine miss the preview entirely.
+func pending_actions():
+	var inv=c.campaign_inventory
+	var stock=inv.contents().duplicate()
+	p.health=p.max_health()-35.
+	var health=p.health
+	for code in [KEY_ESCAPE,KEY_G,KEY_T,MOUSE_BUTTON_RIGHT]:
+		inv.equip("aid")
+		await settled("aid")
+		await create_timer(.5).timeout
+		if not check(inv.has_inventory_use("aid") and p.inventory.equipped=="aid","old stack is usable medicine"): return
+		var serial=p.inventory.serial
+		wheel(-1)
+		if not check(inv.belt.deadline>0 and inv.belt.choice=="repair_pliers","preview a different occupied stack"): return
+		for down in [true,false]:
+			if code==MOUSE_BUTTON_RIGHT:
+				var event=InputEventMouseButton.new()
+				event.button_index=MOUSE_BUTTON_RIGHT; event.pressed=down
+				root.push_input(event,true)
+			else:
+				root.push_input(preload("res://dev/pointer_phone_input.gd").field_event(code,down),true)
+		if code==KEY_ESCAPE:
+			check(not inv.belt.visible and not c.paused and not c.panel.visible and p.inventory.equipped=="aid" and p.inventory.serial==serial,"Esc cancels only the pending wheel")
+		else:
+			await settled("repair_pliers")
+			check(p.inventory.equipped=="repair_pliers" and p.inventory.serial==serial+1,"one change, no old-stack action: "+str(code))
+		check(inv.contents()==stock and p.health==health,"no stale dose or dropped item: "+str(code))
+
 func drill():
 	if "--interrupted-work" in OS.get_cmdline_user_args():
 		await interrupted_work()
@@ -124,6 +153,12 @@ func drill():
 	var water=inv.bag_buttons[packed.find("water")]
 	await click(water)
 	check(phone.selected_item=="water","click uses original slot index")
+	var drag=TextureRect.new()
+	drag.texture=inv.item_icon("water")
+	water.force_drag({"kind":"bag","index":water.slot_index,"item":"water"},drag)
+	if not check(root.gui_is_dragging(),"start an inventory drag"): return
+	await tap(KEY_ESCAPE)
+	if not check(not root.gui_is_dragging() and c.panel.visible and c.handbook.page=="inventory" and inv.order==packed and inv.quick==quick,"Esc cancels only the drag, preserving both slot lists"): return
 	await tap(KEY_4)
 	check(inv.quick[3]=="water" and not water.visible and phone.selected_item=="water","binding a filtered pocket promotes its stack")
 	await click(phone.inventory_quick_slots[3])
@@ -156,4 +191,5 @@ func drill():
 	wheel(1)
 	check(not inv.belt.visible,"hiding cannot start a change")
 	p.hidden=false
+	await pending_actions()
 	print("FIELD_BELT checks=",floor_test.checks.size()," failures=",floor_test.failed)

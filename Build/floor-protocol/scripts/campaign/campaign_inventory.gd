@@ -100,6 +100,7 @@ func has_inventory_use(key: String,after_handling: bool=false) -> bool:
 		return true
 	# For hands-only equipment, the old Use path merely printed a sentence.
 	# Keep all actual Use/equip entry points; surface the actual action here.
+	if key=="paper_map": return not c.handbook.phone.needs_phone("map")
 	if key in ["phone","blueprint","flashlight","powerbank","drone","drone_cell"]: return true
 	if c.public.get("stage","")!="home": return false
 	var p=c.game.local_player
@@ -180,6 +181,8 @@ func use(key: String):
 	if key in ["drone","drone_cell"] and c.active: c.handbook.open("drone"); return
 	if not c.active and not has_inventory_use(key): return
 	if key=="phone": c.handbook.phone.select_phone(); return
+	if key=="paper_map" and c.active and has_inventory_use(key):
+		c.handbook.open("map"); return
 	if key=="rattle" and c.active:
 		var holder=c.game.local_player
 		if not is_instance_valid(holder): return
@@ -519,6 +522,7 @@ func quick_cue(held: String) -> Dictionary:
 			if Action.Pad.active and not Action.Pad.cursor: return Action.cue(&"use","LMB+E","LT + RT 掷出响瓶","掷响瓶")
 			return Action.cue(&"use","RMB|T","右键 / T 掷出响瓶","掷响瓶")
 		return Action.cue(&"equip","T","T 拿出响瓶","拿出响瓶")
+	if held=="paper_map" and c.active and has_inventory_use(held): return Action.cue(&"read","T","T 展开纸质地图","展开地图")
 	if held=="blueprint" and player.inventory.amount(held,player)>0: return Action.cue(&"read","RMB","右键展开旧检修图纸")
 	if held=="powerbank":
 		# The dial owns both connection and countdown. E returns to the scene

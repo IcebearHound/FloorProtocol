@@ -14,6 +14,8 @@ var checks=0
 var failures=0
 var dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 class Eyes extends Node:
+	var downed=false
+	var recall_dials=[]
 	var captured=false
 	var death_until=0.
 	var peer_id=1
@@ -47,6 +49,7 @@ class Chapter extends Node:
 	var rides={"riders":{}}
 	var dialogue_audio={"replay":{"active":false}}
 class HUD extends Node:
+	var rules_visible=false
 	var modal=""
 class Session extends Node:
 	var pointer=Gate.new()
@@ -54,6 +57,7 @@ class Session extends Node:
 	var hud=HUD.new()
 	var campaign_loading={"busy":false,"foreground_claimed":false}
 	var local_player=Eyes.new()
+	var spectator
 	var phase="playing"
 	var ui_block=false
 	var sensitivity=.0019
@@ -113,6 +117,12 @@ func keyboard(code: int):
 		Input.parse_input_event(event)
 		Input.flush_buffered_events()
 
+func escape_overlay():
+	var before=game.taps.size()
+	keyboard(KEY_ESCAPE)
+	await settle()
+	check(game.taps.size()==before and not pad.receiver.opened and not pad.typist.opened and not Caps.active,"physical Esc takes over only the top pad interaction")
+
 func device_handoff():
 	# Tab opens the handset during a field interaction. Releasing the
 	# already depressed trigger must not choose the button under the reticle.
@@ -141,6 +151,10 @@ func device_handoff():
 	check(pad.receiver.opened and not game.taps.has(KEY_V),"rearming with View cannot inherit a held RT")
 	if pad.receiver.opened: tap(JOY_BUTTON_B)
 	button.hide()
+	tap(JOY_BUTTON_BACK)
+	await escape_overlay()
+	keyboard(KEY_ESCAPE)
+	check(game.taps.count(KEY_ESCAPE)==1,"a fresh Esc reaches the underlying handler once")
 
 	# A stick easing back to centre is not an instruction to take the
 	# screen back from the mouse or scroll the page under its pointer.
@@ -334,6 +348,10 @@ func run():
 	await snap("type")
 	tap(JOY_BUTTON_B); await settle()
 	check(not pad.typist.opened and address.text.is_empty() and pad.desk.active,"cancel edits and restore pointer")
+	tap(JOY_BUTTON_Y); tap(JOY_BUTTON_A); await settle()
+	check(pad.typist.opened and not address.text.is_empty(),"a second edit is pending")
+	await escape_overlay()
+	check(address.text.is_empty() and address.has_focus(),"physical Esc restores the same original text and editor as pad B")
 	tap(JOY_BUTTON_Y); await settle()
 	tap(JOY_BUTTON_A); tap(JOY_BUTTON_START); await settle()
 	check(not pad.typist.opened and address.text.length()>0 and not game.taps.has(KEY_ESCAPE),"finish editing without pause")

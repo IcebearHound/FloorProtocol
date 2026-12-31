@@ -143,17 +143,25 @@ func preview(inv,items: Array,stock: Dictionary,animate: bool):
 
 func input_during_turn(inv,event: InputEvent) -> bool:
 	if not visible: return false
+	if inv.c.game.ui_block or inv.c.panel.visible:
+		cancel(); return false
+	var item_action=false
 	if event is InputEventKey and event.pressed and not event.echo:
 		var code=event.physical_keycode if event.physical_keycode else event.keycode
-		if code==KEY_N: return false
-		# Never spend or drop an item that has already vanished from
-		# the preview. Finish changing the hand; require a fresh edge.
-		if deadline and code in [KEY_T,KEY_G]:
+		if code==KEY_N and not inv.c.active: return false
+		if code==KEY_ESCAPE and deadline:
+			cancel(); return true
+		item_action=code in [KEY_T,KEY_G]
+	elif event is InputEventMouseButton and event.pressed:
+		# At home the left button operates scenery, not the item in hand.
+		item_action=event.button_index==MOUSE_BUTTON_RIGHT or (not inv.c.active and event.button_index==MOUSE_BUTTON_LEFT)
+	if item_action:
+		# Confirm the preview once. While a guest waits for the host's
+		# equip snapshot, never send a use/drop for the previous stack.
+		var p=inv.c.game.local_player
+		if deadline or (choice!=origin and is_instance_valid(p) and p.inventory.equipped==origin):
 			tick(inv,Time.get_ticks_msec(),true)
 			return true
-	if deadline and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
-		tick(inv,Time.get_ticks_msec(),true)
-		return true
 	interrupt(event)
 	return false
 

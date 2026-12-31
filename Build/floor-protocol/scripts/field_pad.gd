@@ -208,6 +208,13 @@ func input(event: InputEvent) -> bool:
 	if not button and not motion:
 		if pad<0: return false
 		if event is InputEventKey and event.pressed and not event.echo:
+			# Taking over with Esc must cancel just the top pad interaction,
+			# not also close its parent screen or pause the world beneath it.
+			var code=event.physical_keycode if event.physical_keycode else event.keycode
+			if code==KEY_ESCAPE and (receiver.opened or typist.opened or (desk.has_press() and get_viewport().gui_is_dragging())):
+				if typist.opened: typist.edge(JOY_BUTTON_B,true)
+				stop()
+				return true
 			# The pad owns gameplay while the desktop cursor is released.
 			# Let a physical Z use the lit shortcut without losing that focus
 			# before the chapter can recheck the target, or capturing the mouse.

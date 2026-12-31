@@ -25,7 +25,9 @@ func stamps() -> bool:
 	if not check(album.selected=="leaves" and album.picture.texture_normal!=null and album.rows[5].visible,"six street records and a preview print"): return false
 	if not await tap("InspectPrint"): return false
 	if not check(album.spread.vertical and not album.grid.visible and album.picture.size.y>300,"enlarged print stays in the handset"): return false
-	if not await tap("PhoneBack") or not check(part("PhoneAchievements")==album and album.grid.visible and not album.spread.vertical,"return to the same page"): return false
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+	if not check(c.panel.visible and part("PhoneAchievements")==album and album.grid.visible and not album.spread.vertical and album.selected=="leaves","Esc shrinks only the print"): return false
+	if not await tap("InspectPrint") or not await tap("PhoneBack") or not check(part("PhoneAchievements")==album and album.grid.visible and not album.spread.vertical,"return to the same page"): return false
 	if not await tap("StampSection5") or not await tap("StampRow5"): return false
 	if not check(album.selected=="passage" and album.condition.text==ledger.description("passage").replace("\n","") and album.picture.visible==ledger.unlocked.has("passage"),"sealed records do not reveal artwork or the answer"): return false
 	if not await tap("StampSection0"): return false
@@ -166,7 +168,9 @@ func purchase() -> bool:
 	if not check(is_instance_valid(part("ProductNotes_powerbank")) and part("ProductNotes_powerbank").is_visible_in_tree() and part("DeliveryBasket").goods=={"sandwich":1},"inspecting an item's use and capacity never adds it"): return false
 	if not await tap("MarketSave_powerbank") or not await tap("ProductZoom"): return false
 	if not check(shelf.view=="photo" and apps.market_saved.has("powerbank"),"enlarged artwork and the saved item refer to the same product"): return false
-	if not await tap("ProductFullImage") or not await tap("PhoneBack"): return false
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+	if not check(c.panel.visible and shelf.view=="detail" and shelf.target=="powerbank" and part("DeliveryBasket").goods=={"sandwich":1},"Esc shrinks the product photo without losing the basket"): return false
+	if not await tap("ProductZoom") or not await tap("ProductFullImage") or not await tap("PhoneBack"): return false
 	if not await tap("MarketLibrary") or not check(is_instance_valid(part("MarketItem_powerbank")) and not part("MarketItem_water"),"saved list contains only the selected product"): return false
 	if not await tap("MarketLibrary_足迹") or not check(apps.market_recent.front()=="powerbank","recently viewed products retain order"): return false
 	if not await tap("PhoneBack") or not await tap("Add_powerbank"): return false
@@ -231,8 +235,8 @@ func other_apps() -> bool:
 	if not check(part("ReadNews_1").is_visible_in_tree() and not part("ReadNews_0").is_visible_in_tree() and not is_instance_valid(part("ReadNews_2")),"search returns the matching story and no future issues"): return false
 	if not await tap("ReadNews_1") or not await tap("SaveNews_1"): return false
 	if not check(handset.news.selected==1 and 1 in handset.news.read_ids and 1 in handset.news.bookmarks,"opening and saving a report keep the selected article"): return false
-	if not await tap("PhoneBack"): return false
-	if not check(part("NewsSearch").text=="103" and part("SaveNews_1").text.begins_with("已收藏"),"back restores the filter and bookmark"): return false
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+	if not check(c.panel.visible and is_instance_valid(part("NewsSearch")) and part("NewsSearch").text=="103" and part("SaveNews_1").text.begins_with("已收藏"),"back restores the filter and bookmark"): return false
 	if not await tap("PhoneBack") or not await opening_click(handset.device.network_tap,"home network indicator"): return false
 	if not check(handset.settings.section=="network","signal bars open Wi-Fi and cellular settings"): return false
 	if not await tap("PhoneBack") or not await tap("PhoneBack"): return false
@@ -249,6 +253,10 @@ func other_apps() -> bool:
 	var market=c.five_day.delivery
 	if not check(market.order_stock(fleet,"drone")==12 and not market.available(fleet,"drone"),"the stock displayed on the shelf and the host limit both count deployed and dropped aircraft"): return false
 	if not await tap("PhoneBack") or not await tap("Open_settings"): return false
+	if not await tap("Settings_操作与辅助") or not await tap("Settings_手柄"): return false
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+	if not check(c.panel.visible and handset.settings.section=="controls" and is_instance_valid(part("Settings_手柄")),"Esc from controller tuning returns to the controls section"): return false
+	if not await tap("PhoneBack"): return false
 	await edit(part("PhoneSettingsSearch"),"电池")
 	var results=handset.settings.groups.back()[1]
 	if not await opening_click(results.find_child("Settings_电池",true,false),"open battery from settings search"): return false

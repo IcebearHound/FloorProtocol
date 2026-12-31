@@ -84,6 +84,11 @@ static func urgent_scene(view: Dictionary) -> bool:
 
 func advance_pending():
 	var c=services.c
+	# A banner hides the direction finder. Keep unread previews queued
+	# until the owner retrieves the phone instead of masking Tab's result.
+	if c.phone_power.dropped():
+		interrupt_preview(true)
+		return
 	if is_instance_valid(toast) or pending.is_empty() or reading_scene() or Time.get_ticks_msec()<next_toast_at or c.phone_power.level()<=0 or c.phone_power.preference("quiet"): return
 	if Lanes.hold_post(c): return
 	var next=pending.pop_front()
@@ -139,7 +144,8 @@ func quick_open_input(event: InputEvent) -> bool:
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if code!=KEY_TAB or not event.pressed or event.ctrl_pressed or event.alt_pressed or event.meta_pressed or event.shift_pressed: return false
 	var c=services.c
-	if c.phone_power.away_from_dock(): return false # Tab belongs to the physical kit, not the preview.
+	# The kit and the dropped-phone locator both own Tab before the banner.
+	if c.phone_power.dropped() or c.phone_power.away_from_dock(): return false
 	if not c.game.pointer.focused or c.game.phase!="playing" or c.paused or c.failure or c.life_view.sleeping or c.actions.mandatory() or c.dialogue_audio.replay.active: return false
 	if is_instance_valid(c.game.speech) and c.game.speech.is_open(): return false
 	if not c.ui.visible: return false
@@ -560,6 +566,7 @@ func open_notification(page_key: String,person: String,identity: String="") -> b
 	var c=services.c
 	if c.actions.mandatory() or c.phone_power.level()<=0 or (c.panel.visible and c.modal_key=="pause"): return false
 	var phone=c.handbook.phone
+	if c.phone_power.dropped(): return false
 	if c.phone_power.docked() and not c.phone_power.can_pickup():
 		c.message("手机在充电座上，请靠近后按 E 或 TAB 拿起。")
 		return false
