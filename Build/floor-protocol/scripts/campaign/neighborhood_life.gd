@@ -53,4 +53,5 @@ static func install(map: Node3D,layer: int):
 	map.set_meta("thermal_refits",refits)
 	pieces.free()
 	if map.has_node(LOBBY):
+		preload("res://scripts/campaign/clinic_gallery.gd").install(map,map.get_node(LOBBY),map.get_node(LABS),meshes)
 		preload("res://scripts/campaign/clinic_windows.gd").furnish(map)

@@ -262,10 +262,18 @@ def dispensary():
     row, place = seat(lobby,2)
     with row, place: folded(CHECKS,.399,.272)
     with at((10.009,0,7.15),(0,-Q,0)):
-        plate(2,0,2.014,.191,.895)
-        # Cartons, paperwork and the central medicine tray stay in place.
+        # Seat 03 in the hanging channel itself. The original wide silver
+        # extrusion stays; the unnumbered paper insert is withdrawn on fit.
+        plate(2,0,2.285,.355,1.338)
         for s in BOTH:
-            rod(ALLOY,STEEL,(s*.373,2.11,.161),(s*.373,2.211,.073),.009)
+            x=s*.864
+            box(GLAZE,BLUE,(x,2.285,.327),(.374,.35,.022))
+            for j in range(5):
+                box(PAINT,'526779',(x,2.211+.037*j,.339),(.235,.011,.009))
+            box(ALLOY,STEEL,(s*.682,2.285,.338),(.011,.351,.03))
+            for y in (2.149,2.421):
+                rod(ALLOY,ZINC,(s*1.012,y,.338),(s*1.012,y,.345),.012,8,True)
+        # Cartons, paperwork and the central medicine tray stay in place.
         with at((-.806,1.05,.281)):
             for j in range(5):
                 with at((.006*j,.011*j,0),(0,.076*sin(j),0)):
@@ -591,6 +599,7 @@ def laundry():
 
 
 def bake():
+    from gallery import concourse, collection
     mill.FOLDER=OUT
     for name in ('effects.png','windows.png','labs.png','desk.png','keybed.png','clinic_forms.png'):
         mill.import_card(OUT/name)
@@ -610,7 +619,8 @@ def bake():
         ('Samples',samples), ('Paediatrics',paediatrics), ('Records',records),
         ('Station',rounds), ('Family',family), ('Bedside',bedside), ('Night',night),
         ('Bedroom',bedroom), ('Living',living), ('Mail',mail), ('Diner',diner),
-        ('Grocer',grocer), ('Laundry',laundry)]:
+        ('Grocer',grocer), ('Laundry',laundry),
+        ('PublicGallery',concourse), ('SampleReturn',collection)]:
         stock.reset('rounds/'+key)
         draw()
         # All finishes of a batch share UV and colour channels. Weld only

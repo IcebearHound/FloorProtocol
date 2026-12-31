@@ -135,6 +135,8 @@ static func install(c):
 			Work.new().bind(actor,c.targets[key],roles[key],c.map)
 	if DisplayServer.get_name()!="headless":
 		var lobby=c.map.get_node(LOBBY)
+		if preload("res://scripts/campaign/clinic_gallery.gd").install(c.map,lobby,labs):
+			c.handbook.phone.camera_app.sync_refits(c.map)
 		for i in Waiting.NAMES.size():
 			if not lobby.has_node(Waiting.NAMES[i]): Waiting.new().install(lobby,i)
 		var ward=c.map.get_node(Handover.ROOM)

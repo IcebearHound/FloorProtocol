@@ -63,7 +63,11 @@ blender --background --factory-startup -t 3 --python-exit-code 1 --python "$src/
 
 工位另用两张 ImageGen 原画。`rounds.py` 按 `keybed.png` 原图的分缝为每台键盘切出 73 个独立键帽。`clinic_forms.png` 上方是检验报告，左下是采血登记，右下是西药处方。改图时保持分区和朝向，改台面或换人时一并核对 `clinic_desk_work.gd` 的指腹落点。工作副本没有交互或交易逻辑。
 
+`rounds.py` 调用 `gallery.py`，将门厅吊顶、药柜收边和 205 洗手耗材、后柜分为两批。03 使用 `windows.png` 第三行，装回原吊框。`clinic_gallery.gd` 只从门厅印刷面中撤下旧药房牌，保留同批收货处；改 `Art_signs_lobby` 时需同步核对两个面的坐标。旧街区若已预装日用品，首次绑定窗口时补装这两批并更新药房，不重新布置座椅和接待台。
+
 ## 统一验收入口
+
+只看问路到取药、205 入口的光学变化：隔离存档及 `FLOOR_PROTOCOL_QA_DIR`，用 `--resolution 1600x900 --script res://dev/qa_clinic_gallery.gd -- --development --five-day-dev`。看 `CLINIC_GALLERY_OK` 和 `clinic-gallery.json`；对照 `open-hall`、`turn-from-01`、`blue-line`、`03-open` 和 `03-closed`，03 只出现一组，凭单提示、药师铭牌和收货处各自清楚。再从 `205-door`、`04-05-queue` 走近看两席，检查 `205-stock` 后架落台、纸巾与洗手液不穿门，`04-05-paused` 落闸后留空。
 
 对照 `01-02-queue` 和 `04-05-queue`：从脚印沿视线向上应能依次看到一米线、办事口、当班人员和唯一一组编号牌。近看 01 左侧仍可取社区物资，02 在岗人员为蓝色套装，04、05 无护栏横跨窗台。再看 `home-sofa` 的沙发扶手与搭巾。
 
