@@ -137,6 +137,34 @@ func pending_actions():
 		await settled(next)
 		check(p.inventory.equipped==next and c.five_day.local_hold.is_empty(),"no old-stack charge or world hold on release")
 
+func stowed_actions():
+	var inv=c.campaign_inventory
+	inv.belt.cancel()
+	var stock=inv.contents().duplicate()
+	inv.assign("quick",0,{"item":"food"})
+	await tap(KEY_1)
+	await settled("food")
+	if not check(inv.has_inventory_use("food") and p.inventory.equipped=="food" and "phone" in inv.order,"usable soup on the first key, handset in the bag"): return
+	inv.assign("quick",1,{"item":"battery"})
+	inv.assign("quick",0,{"item":"battery"})
+	check(inv.quick[inv.selected]=="battery" and inv.quick[1]=="food" and inv.use_target(p.inventory.equipped)=="food","the held meal wins over a same-frame belt swap")
+	inv.assign("quick",0,{"item":"food"})
+	wheel(-1)
+	await settled("none")
+	if not check(p.inventory.equipped=="none" and inv.quick[inv.selected]=="food" and inv.quick_cue("none").key.is_empty(),"stowing retires the old Use cue"): return
+	await tap(KEY_T)
+	if not check(inv.contents()==stock and p.inventory.equipped=="none","T cannot eat from a stowed pocket"): return
+	await tap(KEY_TAB)
+	await tap(KEY_TAB)
+	if not check(not c.panel.visible and p.inventory.equipped=="phone" and inv.use_target("phone")=="phone","reading an unbound phone never arms soup"): return
+	# Bind the handset and press T before the next frame can update selected.
+	inv.assign("quick",1,{"item":"phone"})
+	check(inv.quick[inv.selected]=="food" and inv.quick[1]=="phone","old highlight still points at food")
+	for down in [true,false]:
+		root.push_input(preload("res://dev/pointer_phone_input.gd").field_event(KEY_T,down),true)
+	await process_frame
+	check(c.panel.visible and c.handbook.phone.device.raised and inv.contents()==stock,"same-frame T reopens the phone without spending food")
+
 func drill():
 	if "--interrupted-work" in OS.get_cmdline_user_args():
 		await interrupted_work()
@@ -150,6 +178,7 @@ func drill():
 	var packed=inv.order.duplicate()
 	var quick=inv.quick.duplicate()
 	var original=p.inventory.serial
+	check(inv.use_target("none")=="phone","the initial phone shortcut remains available with empty hands")
 	wheel(1); wheel(1)
 	check(inv.belt.visible and inv.belt.choice=="aid" and p.inventory.serial==original,"fast flick previews two detents, no intermediate equip")
 	var shown_items=inv.belt.detents.duplicate()
@@ -214,4 +243,5 @@ func drill():
 	check(not inv.belt.visible,"hiding cannot start a change")
 	p.hidden=false
 	await pending_actions()
+	await stowed_actions()
 	print("FIELD_BELT checks=",floor_test.checks.size()," failures=",floor_test.failed)

@@ -115,7 +115,7 @@ func arrange():
 # Only the native second press can request use. Wait for the button's
 # release so dragging a stack never uses it, even after a quick first click.
 func press_slot(slot:Button,event:InputEvent):
-	if not (event is InputEventMouseButton or event is InputEventKey) or not event.is_pressed(): return
+	if not event.is_pressed(): return
 	double_item=""
 	if not event is InputEventMouseButton or event.button_index!=MOUSE_BUTTON_LEFT or not event.double_click: return
 	if Pad.active or event.ctrl_pressed or event.shift_pressed or event.alt_pressed or event.meta_pressed: return
@@ -124,7 +124,7 @@ func press_slot(slot:Button,event:InputEvent):
 func select_slot(slot:Button):
 	var use_item=not double_item.is_empty() and double_item==slot.item
 	double_item=""
-	if slot.was_dragged or not available(): return
+	if not slot.take_click() or not available(): return
 	phone.selected_item=slot.item
 	phone.refresh_inventory_detail()
 	if use_item and phone.inventory_use.visible and not phone.inventory_use.disabled:

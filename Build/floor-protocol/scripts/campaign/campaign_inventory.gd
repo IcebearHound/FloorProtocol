@@ -519,10 +519,14 @@ func use_target(held: String) -> String:
 		if held in ["","none"]: return ""
 		var p=c.game.local_player
 		return held if is_instance_valid(p) and p.inventory.available(held,p) else ""
-	if c.active and held=="rattle": return held
-	if c.active and held not in ["none","phone"] and not quick.has(held):
-		return held if has_inventory_use(held) or held=="flashlight" else ""
-	return quick[selected]
+	# A belt swap can precede tick()'s highlight update. Always resolve a
+	# drawn item (including an unbound handset) from the hand itself.
+	if held not in ["","none"]:
+		return held if held=="rattle" or quick.has(held) or has_inventory_use(held) else ""
+	# The wheel leaves the last number selected when stowing. T can still
+	# open the phone or draw a prop, never spend a stowed supply.
+	var shortcut=quick[selected]
+	return shortcut if shortcut=="phone" or use_places_in_hand(shortcut) else ""
 
 func quick_cue(held: String) -> Dictionary:
 	var item=use_target(held)
@@ -560,7 +564,7 @@ func quick_cue(held: String) -> Dictionary:
 	# The held object name is real state, not a function label.
 	if held not in ["none","blueprint"] and not quick.has(held) and cached_contents.get(held,0)>0:
 		return Action.cue(&"held","","手中 · "+item_title(held),item_title(held))
-	if not c.active and item.is_empty(): return Action.cue(&"")
+	if item.is_empty() and (not c.active or not quick[selected].is_empty()): return Action.cue(&"")
 	return Action.cue(&"empty_slot") if item.is_empty() else Action.cue(&"","",item_title(item),item_title(item))
 func attach_backpacks():
 	for p in c.game.players.values():

@@ -1108,7 +1108,7 @@ func build_inventory_view(loading=null,ticket: int=0):
 		var slot=inv.make_slot("",0,i,"quick",Vector2(74,82),true); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL; bar.add_child(slot)
 		inventory_quick_slots.append(slot)
 		slot.pressed.connect(func():
-			if slot.was_dragged or c.handbook.page!="inventory" or c.get_viewport().gui_is_dragging(): return
+			if not slot.take_click() or c.handbook.page!="inventory" or c.get_viewport().gui_is_dragging(): return
 			if slot.item.is_empty():
 				if slot.offered.is_empty() or slot.offered!=selected_item: return
 				inv.assign("quick",slot.slot_index,{"item":selected_item})

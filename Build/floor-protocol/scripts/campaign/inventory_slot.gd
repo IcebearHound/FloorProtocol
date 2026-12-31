@@ -11,6 +11,7 @@ var item=""
 var slot_index=0
 var kind="bag"
 var was_dragged=false
+var press_stack=[]
 var key_number: Label
 var item_image: TextureRect
 var quantity: Label
@@ -38,6 +39,7 @@ func keycap(index: int):
 # refrigerator and storage containers also use this slot script.
 func line_pocket():
 	pocket=true
+	button_down.connect(func(): press_stack=[item,offered])
 	mouse_default_cursor_shape=CURSOR_POINTING_HAND
 	item_image.offset_top=6; item_image.offset_bottom=-25
 	item_image.offset_left=12; item_image.offset_right=-12
@@ -74,6 +76,16 @@ func offer(key: String):
 
 func previewing() -> bool:
 	return item.is_empty() and preview_icon!=null and is_hovered() and not get_viewport().gui_is_dragging()
+
+# Sorting and quick transfers repaint the same Button under a held mouse
+# or pad cursor. An empty belt loop also has an identity: its offered stack.
+func same_stack() -> bool:
+	return press_stack.is_empty() or press_stack==[item,offered]
+
+func take_click() -> bool:
+	var valid=not was_dragged and same_stack()
+	press_stack.clear()
+	return valid
 
 func _draw():
 	if not pocket: return
@@ -131,11 +143,13 @@ func show_task_reminder(hint: String):
 	task_marker.show()
 func _get_drag_data(_at: Vector2):
 	if item.is_empty() or kind in ["storage","shared"]: return null
+	if pocket and (was_dragged or not same_stack()): return null
 	was_dragged=true
 	inventory.c.game.sound.ui("move")
 	var preview=TextureRect.new(); preview.texture=inventory.item_icon(item); preview.custom_minimum_size=Vector2(60,60); preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; preview.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; set_drag_preview(preview)
 	return {"item":item,"kind":kind,"index":slot_index}
 func _gui_input(event: InputEvent):
+	if pocket and event.is_action_pressed(&"ui_accept"): was_dragged=false
 	if not event is InputEventMouseButton or not event.pressed or kind not in ["bag","quick"]: return
 	if item.is_empty():
 		if event.button_index==MOUSE_BUTTON_LEFT: was_dragged=event.shift_pressed
