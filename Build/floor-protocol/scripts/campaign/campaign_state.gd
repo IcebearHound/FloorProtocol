@@ -66,22 +66,28 @@ var connected_members={}
 var wallet_actor=""
 var wallet_baseline=0
 var wallet_legacy=0
-var wallet_log_start=0
+var wallet_receipt: Variant
 const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
 func begin_wallet(token: String):
 	if token.is_empty() or not wallet_actor.is_empty(): return
-	wallet_actor=token; wallet_legacy=int(data.get("funds",0)); wallet_log_start=mini(99,data.get("wallet_log",[]).size())
+	wallet_actor=token; wallet_legacy=int(data.get("funds",0))
+	var ledger=data.get("wallet_log",[])
+	wallet_receipt=null if ledger.is_empty() else ledger.back()
 	data.funds=int(Accounts.ensure(data,token).cents/100); wallet_baseline=int(data.funds)
 func settle_wallet():
 	if wallet_actor.is_empty(): return
 	var delta=(int(data.funds)-wallet_baseline)*100
 	if delta==0: return
 	var ledger=data.get("wallet_log",[])
-	var title=str(ledger.back().get("title","社区交易")) if ledger.size()>wallet_log_start else "社区交易"
+	# At capacity every new transaction replaces a row without growing
+	# the ledger. Two receipts can also have exactly the same contents.
+	var latest=null if ledger.is_empty() else ledger.back()
+	var title=str(latest.title) if latest!=null and not is_same(latest,wallet_receipt) else "社区交易"
 	Accounts.credit(data,wallet_actor,delta,title)
-	wallet_baseline=int(data.funds); wallet_log_start=ledger.size()
+	wallet_baseline=int(data.funds); wallet_receipt=latest
 func end_wallet():
-	settle_wallet(); wallet_actor=""; data.funds=wallet_legacy
+	if wallet_actor.is_empty(): return
+	settle_wallet(); wallet_actor=""; data.funds=wallet_legacy; wallet_receipt=null
 
 func _freeze_projection(value):
 	if value is Dictionary:
@@ -307,14 +313,13 @@ func act(action: String,value: String="",who: Dictionary={}) -> String:
 		var spec=Jobs.JOBS[value] if action=="job_visit" else Civic.JOBS[value]
 		task_completed.emit(spec.title,int(who.get("id",0)))
 	if int(data.funds)!=before_funds:
-		if not data.has("wallet_log"): data.wallet_log=[]
-		data["wallet_serial"]=int(data.get("wallet_serial",0))+1
-		data.wallet_log.append({"day":data.day,"delta":int(data.funds)-before_funds,"balance":int(data.funds),"title":("采购 · "+preload("res://scripts/campaign/item_catalog.gd").title(value)) if action=="buy" else Jobs.JOBS[value].title if action=="job_visit" and Jobs.JOBS.has(value) else "邻里委托奖励"})
-		if action=="pet": data.wallet_log.back().title="宠物接回 · "+Companions.NAMES.get(value.get_slice(":",1),"寄养点")
-		if action=="civic_buy": data.wallet_log.back().title="现场采购 · "+preload("res://scripts/campaign/item_catalog.gd").title(value)
-		if action=="civic_visit" and Civic.JOBS.has(value): data.wallet_log.back().title=Civic.JOBS[value].title
-		data.wallet_log.back()["id"]=data.wallet_serial
-		if data.wallet_log.size()>100: data.wallet_log.pop_front()
+		var title="邻里委托奖励"
+		if action=="buy": title="采购 · "+preload("res://scripts/campaign/item_catalog.gd").title(value)
+		elif action=="job_visit" and Jobs.JOBS.has(value): title=Jobs.JOBS[value].title
+		elif action=="pet": title="宠物接回 · "+Companions.NAMES.get(value.get_slice(":",1),"寄养点")
+		elif action=="civic_buy": title="现场采购 · "+preload("res://scripts/campaign/item_catalog.gd").title(value)
+		elif action=="civic_visit" and Civic.JOBS.has(value): title=Civic.JOBS[value].title
+		Accounts.record_yuan(data,int(data.funds)-before_funds,title,true)
 	if action in ["talk","help","intake","morning","job_visit","civic_visit","civic_info"] or action=="pet" and (value=="intro" or value.begins_with("buy:")):
 		var speaker="社区交谈"
 		var body=response

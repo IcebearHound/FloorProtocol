@@ -2,6 +2,21 @@ extends RefCounted
 const DOCK=Vector3(6.5,.07,-5.6)
 const RELAYS=["duct_relay","landing_relay"]
 const RANGE=60.0
+const REPORT_YUAN=160
+
+# The dock checks reach. Complete the receipt before observers of the
+# task signal can publish the new balance to the resident's phone.
+static func settle_report(model,id: int) -> bool:
+	var s=model.data.spiderbot
+	if s.paid or s.packed or not RELAYS.all(func(key): return key in s.checked): return false
+	s.paid=true
+	model.data.funds+=REPORT_YUAN
+	model.data.supplies.parts+=1
+	preload("res://scripts/campaign/phone_accounts.gd").record_yuan(model.data,REPORT_YUAN,"窗外检修报告")
+	model.fact("spiderbot_report","物业检修回执","本栋窗边与室外继电器正常。已支付 ¥%d 和维修材料。"%REPORT_YUAN)
+	model.task_completed.emit("窗外检修报告已交付",id)
+	return true
+
 static func initial() -> Dictionary:
 	return {"owned":false,"paired":false,"packed":true,"destroyed":false,"position":[DOCK.x,DOCK.y,DOCK.z],"yaw":-PI/2,"battery":100.0,"operator":0,"token":"","lamp":true,"checked":[],"paid":false,"speed":0.0}
 static func valid(s: Variant) -> bool:

@@ -2,6 +2,21 @@ extends RefCounted
 ## Integer cents, keyed by the existing reconnect identity. Only the host writes.
 const INITIAL_CENTS=380000
 const MAX_SERIAL=9223372036854775807
+# The campaign keeps whole-yuan receipts oldest first. This is distinct
+# from each resident's newest-first ledger in cents. The save reader
+# accepts at most 100 of each, including in the retry snapshot.
+static func append_receipt(data: Dictionary,row: Dictionary):
+	if not data.has("wallet_log"): data.wallet_log=[]
+	data.wallet_log.append(row)
+	if data.wallet_log.size()>100: data.wallet_log.pop_front()
+
+static func record_yuan(data: Dictionary,delta: int,title: String,numbered:=false):
+	var row={"day":data.day,"delta":delta,"balance":data.funds,"title":title}
+	if numbered:
+		data["wallet_serial"]=int(data.get("wallet_serial",0))+1
+		row["id"]=data.wallet_serial
+	append_receipt(data,row)
+
 static func ensure(data: Dictionary,token: String,legacy_host_resume: bool=false) -> Dictionary:
 	var legacy_cents=legacy_balance_cents(data) if legacy_host_resume and not token.is_empty() else -1
 	if not data.has("personal_wallets"): data.personal_wallets={}

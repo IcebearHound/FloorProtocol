@@ -33,7 +33,5 @@ static func buy(model,offer: String) -> String:
 	if model.data.funds<price: return "余额不足，试试巡线或从巨信钱包借款。"
 	if not model.data.has("upgrades"): model.data.upgrades={}
 	model.data.funds-=price; model.data.upgrades[key]=tier+1
-	if not model.data.has("wallet_log"): model.data.wallet_log=[]
-	model.data.wallet_log.append({"day":model.data.day,"delta":-price,"balance":model.data.funds,"title":"团队训练 · "+NAMES[key]+" Lv."+str(tier+1)})
-	if model.data.wallet_log.size()>100: model.data.wallet_log.pop_front()
+	preload("res://scripts/campaign/phone_accounts.gd").record_yuan(model.data,-price,"团队训练 · "+NAMES[key]+" Lv."+str(tier+1))
 	return NAMES[key]+"已提升至 %s 级，全队生效。"%(tier+1)

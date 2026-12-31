@@ -5,6 +5,7 @@ const VERSION=2
 const Porch=preload("res://scripts/campaign/porch_motion.gd")
 const Visit=preload("res://scripts/campaign/visit_line.gd")
 const Work=preload("res://scripts/campaign/five_day_workflow.gd")
+const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
 const Survey=preload("res://scripts/campaign/well_survey.gd")
 const Run=preload("res://scripts/campaign/last_supply_run.gd")
 const Tape=preload("res://scripts/campaign/night_line.gd")
@@ -81,7 +82,7 @@ static func begin(model):
 	# Only new investigations issue personal rations, including after a checkpoint retry.
 	model.data.five_day.starter_rations=true
 	model.data.stage="home"; model.data.day=1; model.data.clock=0.0
-	model.data.funds=preload("res://scripts/campaign/phone_accounts.gd").INITIAL_CENTS/100
+	model.data.funds=Accounts.INITIAL_CENTS/100
 	model.data.home_tasks={"intro_required":false,"power_route":"balanced"}
 	model.data.visitor=2; model.data.cargo={}
 	close_other_exits(model.data)
@@ -1081,8 +1082,7 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 	var bounty=BOUNTIES.get(event_id+"/"+task_id,[])
 	if not bounty.is_empty() and not f.failed and int(who.id)>0 and not model.wallet_actor.is_empty():
 		model.data.funds+=bounty[1]
-		if not model.data.has("wallet_log"): model.data.wallet_log=[]
-		model.data.wallet_log.append({"day":model.data.day,"delta":bounty[1],"balance":model.data.funds,"title":"社区悬赏 · "+bounty[0]})
+		Accounts.record_yuan(model.data,bounty[1],"社区悬赏 · "+bounty[0])
 		message+="  ·  "+bounty[0]+" +¥"+str(bounty[1])
 	if event_id=="D4-02" and task_id in ["food","water"]:
 		message=f.counter_sale.text
@@ -1141,9 +1141,7 @@ static func pay_night_vendor(data: Dictionary,task: String):
 	var title="便利店 · 手电筒" if task=="flashlight" else "槐荫驿站 · 住宅防护"
 	if quote.cover>0: title+="（社区补 ¥%d）"%quote.cover
 	data.funds-=quote.due
-	if not data.has("wallet_log"): data.wallet_log=[]
-	data.wallet_log.append({"day":data.day,"delta":-quote.due,"balance":data.funds,"title":title})
-	if data.wallet_log.size()>100: data.wallet_log.pop_front()
+	Accounts.record_yuan(data,-quote.due,title)
 
 static func special_guard(model,event_id: String,task_id: String,who: Dictionary) -> Dictionary:
 	var f=model.data.five_day
@@ -1253,8 +1251,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 			evidence(model,"repair_callback",label,"维修单尾号 "+f.codes.repair+"，周师傅今天上门查宽带。")
 		"D1-01/network":
 			f.branches.network_repaired=true; model.data.funds+=20
-			if not model.data.has("wallet_log"): model.data.wallet_log=[]
-			model.data.wallet_log.append({"day":model.data.day,"delta":20,"balance":model.data.funds,"title":"协助修复住宅网络"})
+			Accounts.record_yuan(model.data,20,"协助修复住宅网络")
 		"D1-01/pliers": f.branches.network_repaired=true
 		"D1-02/sms":
 			evidence(model,"aunt_sms","通讯录：张阿姨 · 三条带时间戳短信","我在城西，今天回不去。取件码 "+f.codes.parcel+"。先放你家，别放101门口。")

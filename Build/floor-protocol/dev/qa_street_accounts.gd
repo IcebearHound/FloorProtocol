@@ -98,7 +98,27 @@ func switched_payment_party(changed: int,mode: String):
 	expect(desk.account(sender).cents==Cash.INITIAL_CENTS-175 and desk.account(target).cents==Cash.INITIAL_CENTS+175,"a new transfer settles exactly once: "+label)
 	desk.free()
 
+func inspection_receipts():
+	var robot=preload("res://scripts/campaign/spiderbot_rules.gd")
+	var model=State.new()
+	model.begin(4193)
+	var data=model.data
+	var actor="9".repeat(64)
+	var account=Cash.ensure(data,actor)
+	var s=data.spiderbot
+	s.owned=true; s.paired=true; s.packed=false; s.checked=["duct_relay"]
+	var stock=data.supplies.parts
+	model.begin_wallet(actor)
+	expect(not robot.settle_report(model,9),"incomplete inspection cannot pay")
+	s.checked.append("landing_relay")
+	expect(robot.settle_report(model,9) and not robot.settle_report(model,9),"only the first complete report pays")
+	model.end_wallet()
+	expect(account.cents==Cash.INITIAL_CENTS+16000 and account.ledger.size()==1 and account.ledger.front().delta==16000,"inspection pays the operator 160 yuan")
+	expect(data.wallet_log.size()==1 and data.wallet_log.back().delta==160 and data.supplies.parts==stock+1,"the communal receipt uses yuan, not cents or the former tariff")
+	expect(data.evidence.spiderbot_report.text.contains("¥160") and account.ledger.front().title==data.wallet_log.back().title,"the phone receipt agrees with the repair slip")
+
 func earnings_and_training():
+	inspection_receipts()
 	var model=State.new()
 	model.begin_five_day(4193)
 	var d=model.data
@@ -107,12 +127,15 @@ func earnings_and_training():
 	var a=Cash.ensure(d,actor)
 	Rules.enter(model,"D1-02")
 	d.five_day.done={"sms":true,"parcel":true}
+	for i in 100: Cash.record_yuan(d,1,"old "+str(i),true)
 	var who={"id":1,"station":"phone"}
 	model.begin_wallet(actor)
 	expect(Rules.act(model,"D1-02","private_call",who).ok,"original number verifies caller")
 	expect(not Rules.act(model,"D1-02","private_call",who).ok,"no repeat bounty")
 	model.end_wallet()
 	expect(a.cents==398000 and a.ledger.front().delta==18000 and other.cents==380000,"bounty to investigator")
+	expect(d.wallet_log.size()==100 and d.wallet_log.front().id==2 and d.wallet_log.back().delta==180,"a full log can still accept a bounty")
+	expect(a.ledger.front().title==d.wallet_log.back().title and model.valid(d),"the latest bounty survives save validation")
 	for tier in 3:
 		var offer="speed:"+str(tier)
 		for attempt in 2:

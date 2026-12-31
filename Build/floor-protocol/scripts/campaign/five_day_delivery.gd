@@ -106,9 +106,7 @@ static func checkout(model,revision: String,express: bool=false) -> String:
 	s.orders.append({"id":s.serial,"number":number,"day":int(d.day),"delivery_day":int(d.day)+(0 if express else 1),"goods":s.cart.duplicate(),"paid":cost,"tariff":3 if express else 2,"express":express,"status":"express" if express else "ordered","attempts":0,"payer_wallet":model.wallet_actor})
 	s.cart={}; s.revision+=1
 	if express: Route.dispatch(s.orders.back(),d.total_time)
-	if not d.has("wallet_log"): d.wallet_log=[]
-	d.wallet_log.append({"day":d.day,"title":("无人机急送 · " if express else "网购 · ")+number+"（含运费）","delta":-cost,"balance":d.funds})
-	if d.wallet_log.size()>100: d.wallet_log.pop_front()
+	Accounts.record_yuan(d,-cost,("无人机急送 · " if express else "网购 · ")+number+"（含运费）")
 	mirror_checkpoint(model,-cost)
 	if express: return "已付 ¥%d（含无人机急送 ¥%d）· %s 从驿站起飞，约 8 秒到达住宅上空。"%[cost,EXPRESS,number]
 	return "订单 "+number+" 已付款 ¥%s；第%s天到驿站，默认自提。需送到门口请用原通讯录预约，来访仍需核验。"%[cost,int(d.day)+1]
@@ -158,9 +156,7 @@ static func refund(model,row: Dictionary,amount: int,reason: String) -> bool:
 		# A pre-wallet save still has a single communal balance.
 		for data in states:
 			data.funds+=amount
-			if not data.has("wallet_log"): data.wallet_log=[]
-			data.wallet_log.append({"day":data.day,"title":title,"delta":amount,"balance":data.funds})
-			if data.wallet_log.size()>100: data.wallet_log.pop_front()
+			Accounts.record_yuan(data,amount,title)
 		return true
 	# A retry can have a different balance. Stage only the affected wallets;
 	# a refused credit must not consume the goods or credit either one twice.
@@ -192,9 +188,7 @@ static func mirror_checkpoint(model,funds_delta: int=0,goods: Dictionary={}):
 	cp.five_day["delivery"]=ledger
 	if model.wallet_actor.is_empty(): cp.funds=int(cp.funds)+funds_delta
 	if funds_delta!=0 and not model.data.get("wallet_log",[]).is_empty():
-		if not cp.has("wallet_log"): cp.wallet_log=[]
-		cp.wallet_log.append(model.data.wallet_log[-1].duplicate(true))
-		if cp.wallet_log.size()>100: cp.wallet_log.pop_front()
+		Accounts.append_receipt(cp,model.data.wallet_log[-1].duplicate(true))
 	# Live pickup reconciles against the signer before saving. Mirror only
 	# these goods to that same resident, not their whole post-checkpoint bag.
 	var signer=str(model.wallet_actor)

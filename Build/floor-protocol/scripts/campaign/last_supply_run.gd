@@ -121,10 +121,9 @@ static func checkout(model,task: String,people: int,buyer: int=0) -> String:
 		f.counter_sale["dispatch"]=true
 		refresh(data,people)
 	if ticket.paid>0:
-		if not data.has("wallet_log"): data.wallet_log=[]
 		var title=("驿站代取 · " if task=="desk" else "饭店 · " if task=="food" else "便利店 · ")+ticket.items
 		if ticket.credit>0: title+="（另赊 ¥%d）"%ticket.credit
-		data.wallet_log.append({"day":data.day,"delta":-ticket.paid,"balance":data.funds,"title":title})
+		preload("res://scripts/campaign/phone_accounts.gd").record_yuan(data,-ticket.paid,title)
 		f.counter_sale["wallet_title"]=title
 	return f.counter_sale.text
 

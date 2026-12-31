@@ -50,10 +50,7 @@ static func checkout(model,version: String) -> String:
 			d.phone_orders.append({"id":d.order_serial,"batch":d.checkout_serial,"day":d.day,"delivery_day":int(d.day)+1,"item":item,"price":int(Catalog.DEFINITIONS[item].price),"shipping":SHIPPING if count==1 else 0,"status":"ordered","house":"HouseA"})
 			count-=1
 	d.team_cart={}; d.cart_revision+=1
-	if not d.has("wallet_log"): d.wallet_log=[]
-	d["wallet_serial"]=int(d.get("wallet_serial",0))+1
-	d.wallet_log.append({"id":d.wallet_serial,"day":d.day,"delta":-total,"balance":d.funds,"title":"团队网购（含运费 ¥%s）"%SHIPPING})
-	if d.wallet_log.size()>100: d.wallet_log.pop_front()
+	preload("res://scripts/campaign/phone_accounts.gd").record_yuan(d,-total,"团队网购（含运费 ¥%s）"%SHIPPING,true)
 	return "团队订单已付款 ¥%s（含运费 ¥%s），第 %s 天到达驿站。"%[total,SHIPPING,int(d.day)+1]
 static func dispatch(model,house: String) -> String:
 	tick(model)

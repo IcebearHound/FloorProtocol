@@ -33,6 +33,7 @@ func check_provisions():
 	var wallet=State.Accounts.ensure(data,buyer)
 	wallet.cents=537
 	var shared=data.funds
+	for i in 100: State.Accounts.record_yuan(data,1,"old "+str(i))
 	model.begin_wallet(buyer)
 	data.supplies.water=2; data.supplies.battery=1; data.supplies.bread=1
 	f.world.reserve={"goods":{"water":2,"bread":1,"parts":1}}
@@ -54,6 +55,7 @@ func check_provisions():
 		"sale agrees with quote and exact credit")
 	check(data.supplies.bread==3 and f.world.reserve.goods.bread==1,"only the two missing loaves enter loose stock")
 	model.settle_wallet()
+	check(data.wallet_log.size()==100 and data.wallet_log.back().delta==-5 and wallet.ledger[0].title==f.counter_sale.wallet_title,"a full campaign ledger rolls over in whole yuan")
 	check(wallet.cents==37 and wallet.ledger.size()==1 and wallet.ledger[0].delta==-500 and wallet.ledger[0].balance==37,"only the five paid yuan leave the wallet; keep the 37 fen")
 	check(not Rules.act(model,"D4-02","food",bread).ok and f.counter_sale.serial==1 and f.shopping_credit==13,"duplicate purchase cannot take a second credit")
 	Rules.Run.refresh(data,3)
