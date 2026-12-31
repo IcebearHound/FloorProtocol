@@ -6,6 +6,7 @@ const Ground=preload("res://scripts/campaign/rain_ground.gd")
 const Sheet=preload("res://scripts/campaign/rain_backwash.gd")
 const Tread=preload("res://shaders/rain_tread.gdshader")
 const GRAIN=preload("res://assets/fieldwork/carriage_condensation.png")
+const STEP_WINDOW=.26
 var c
 var coat: Keeper
 var sheet: Sheet
@@ -165,6 +166,9 @@ func arrival(chapter,row: Dictionary):
 	c=chapter
 	slot=row.slot
 	age=row.t
+	# The replicated soles still need drawing, but don't replay an old
+	# draw, recoil or release on arrival. The opening has its own cue gate.
+	if row.phase!="watch" and age-row.since>=STEP_WINDOW: phase=row.phase
 	side=1. if slot%2 else -1.
 	visitor(row.origin,atan2(row.way.x,row.way.z)+side*1.76)
 
@@ -194,7 +198,7 @@ func follow_trail(row: Dictionary,p,dt: float):
 		footfalls=mark[0]
 		impression(mark[2],mark[3],mark[4],1. if footfalls%2==0 else -1.,false)
 		stamped.append(mark[1])
-		if footfalls==row.count and age-mark[1]<.26:
+		if footfalls==row.count and age-mark[1]<STEP_WINDOW:
 			c.game.sound.spatial(Ground.splash(footfalls),mark[2],-8. if phase=="draw" else -11.)
 	var wet=1.-smoothstep(.1,2.58,t) if phase=="dry" else 1.
 	var beam=.89 if p.effective_flashlight() else .07

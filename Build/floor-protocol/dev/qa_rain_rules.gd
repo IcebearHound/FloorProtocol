@@ -277,6 +277,35 @@ func guest_bell():
 	expect(back<-.85 and stage.coat.visible and Rules.hint(s,runner.peer_id).is_empty(),"a late snapshot faces backward without another attack prompt")
 	stage.free()
 
+func guest_cues():
+	for age in [.74,.05]:
+		var recent=age<.1
+		var stage=Walk.Stage.new()
+		var s=Rules.route(Rules.INK,133)
+		s.peer=runner.peer_id; s.at=[0.,0.,-1.]; s.yaw=0.; s.echo=[0.,0.,0.]
+		s.mode="hit"; s.time=age; s.outcome="caught"
+		site.cues.clear()
+		stage.start(site,s)
+		for i in 2: stage.present(s,DT)
+		expect(site.cues.filter(func(v):return v[0]=="attack_grab").size()==int(recent),"a late arrival never replays a keeper hit")
+		stage.free()
+		var trail=Walk.Director.Street.new()
+		site.add_child(trail)
+		var row={"slot":1,"t":2.+age,"since":2.,"phase":"draw","origin":Vector3.FORWARD*12.,
+			"way":Vector3.BACK,"count":1,"steps":[[1,1.,Vector3.FORWARD*3.,Vector3.UP,Vector3.BACK]]}
+		site.cues.clear()
+		trail.arrival(site,row)
+		for i in 2: trail.follow_trail(row,runner,DT)
+		expect(trail.steps.size()==1 and site.cues.filter(func(v):return v[0]=="enemy_umbrella_draw").size()==int(recent),"old soles remain visible without replaying the draw")
+		trail.free()
+	for age in [.44,.83]:
+		var stage=Walk.Stage.new()
+		var s=Rules.route(Rules.ASH,133)
+		s.at=[0.,0.,-2.]; s.yaw=0.; s.mode="call"; s.time=age
+		stage.start(site,s)
+		expect(stage.double_toll==(age<.65),"only a future second toll survives arrival")
+		stage.free()
+
 func rejoin(day: String):
 	var owner="a".repeat(64)
 	var f={"event":day,"done":{"paper_map":true,"power":true},"world":{}}
@@ -625,6 +654,7 @@ func exercise():
 	await guest_turn()
 	guest_footing()
 	guest_bell()
+	guest_cues()
 	await kerb()
 	await wick_lane()
 	await linked()

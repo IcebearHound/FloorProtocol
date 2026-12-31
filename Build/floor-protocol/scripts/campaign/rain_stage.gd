@@ -6,6 +6,8 @@ const Ground=preload("res://scripts/campaign/rain_ground.gd")
 const Rules=preload("res://scripts/campaign/rain_rules.gd")
 const Ink=preload("res://scripts/campaign/rain_backwash.gd")
 const BELL=preload("res://assets/five-day/authored/supper-bell.wav")
+const CUE_WINDOW=.3
+const SECOND_TOLL=.65
 var c
 var coat: Keeper
 var shadow: Ink
@@ -33,6 +35,13 @@ func start(world,s: Dictionary):
 	c=world.c
 	world.root.add_child(self)
 	white=s.event==Rules.ASH
+	# A saved or late first pose is not a new attack. Start in the current
+	# mode; only a second toll still ahead of us belongs to this listener.
+	if s.time>=CUE_WINDOW:
+		mode=s.mode
+		if mode=="call":
+			wave=s.time
+			double_toll=s.get("quiet",0)==0 and s.time<=SECOND_TOLL
 	coat=Keeper.new()
 	add_child(coat)
 	coat.dress(white)
@@ -98,7 +107,7 @@ func signal_mode(s: Dictionary):
 		"hit": fx.spatial("attack_grab",at,-15.)
 		"retreat":
 			if s.has("veer"):
-				if s.time<.3: fx.spatial("sleeve_swish",at,-11.)
+				if s.time<CUE_WINDOW: fx.spatial("sleeve_swish",at,-11.)
 			else:
 				fx.spatial("cloth",at,-12.)
 				if s.outcome in ["silence","gate"]: fx.spatial("rain_tap",at+Vector3.UP*.37,-9.)
@@ -200,7 +209,7 @@ func present(s: Dictionary,delta: float):
 	if white:
 		listen_back(s,dt)
 		pulse(runner,gap)
-	if mode=="call" and double_toll and s.time>.65:
+	if mode=="call" and double_toll and s.time>SECOND_TOLL:
 		double_toll=false
 		ring(.523,-8.)
 	if bronze.playing: bronze.global_position=coat.chime.global_position
