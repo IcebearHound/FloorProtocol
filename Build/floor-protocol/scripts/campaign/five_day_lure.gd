@@ -142,11 +142,21 @@ func tick_doors(delta: float,signal_cut: bool=false):
 		w.Rules.fail(c.model,"它们回来了。没关严："+w.Rules.Work.door_list(f)+"。从检查点重试。","four_doors")
 		w.commit()
 
-func start_fixed():
+# Neither a spent battery nor a second activation may inherit a partial
+# siren test, camera heartbeat, controller or all-clear from the last lure.
+# The earned co-op watch award, like the battery charge, is persistent.
+func reset_attempt(source: String):
 	var f=c.model.data.five_day; var s=f.world.lure
-	s.source="fixed"; s.epoch=int(s.epoch)+1; s.clear_views=[]; s.heard_lower=false; sessions={}; hearing={}
-	s["away_index"]=0; s["minimum_lure_complete"]=false
-	f.world.preparation.alarm_on=true; f.world.preparation.bot_alarm=false
+	for task in ["clear","bot","handoff","outside","distance"]: f.done.erase(task)
+	s.source=source; s.epoch=int(s.epoch)+1; s.clear_views=[]; s.heard_lower=false
+	s.outside_seen=[]; s["bot_sound_seconds"]=0.; s["away_index"]=0; s["minimum_lure_complete"]=false
+	s.erase("pilot"); s.erase("pilot_token"); s.erase("uncontrolled")
+	sessions.clear(); hearing.clear()
+	f.world.preparation.alarm_on=source=="fixed"; f.world.preparation.bot_alarm=false
+
+func start_fixed():
+	var f=c.model.data.five_day
+	reset_attempt("fixed")
 	for key in w.intrusion.members():
 		var actor=f.world.actors[key]; actor.chasing=false; actor["human_target"]=0
 		actor.erase("hunt_post") # A new alarm supersedes the old guard post.
@@ -202,7 +212,6 @@ func request(id: int,value: String):
 		if not why.is_empty(): c.send_message(id,why); return
 		if not f.done.has("fixed"): return
 		start_fixed()
-		for task in ["clear","bot","handoff","outside","distance"]: f.done.erase(task)
 		w.commit()
 	elif value in ["bot","outside","distance","signal"]:
 		var p=c.game.players.get(id)
@@ -228,6 +237,22 @@ func robot_action(id: int,action: String) -> bool:
 		c.spiderbot.mark_action(id,"切换机器狗警报"); w.commit()
 	return true
 
+static func descent(room: int,lower: Vector3) -> Array:
+	return ([Vector3(7.55,3.8,-21.46)] if room<2 else [])+[Vector3(7.55,3.8,-18.65),Vector3(4,2.15,-18.65),Vector3(4,2.15,-20),Vector3(7.1,.57,-20),Vector3(7.1,.57,-21.65),lower]
+
+# A recall through the garage or an interrupted chase can rejoin the route
+# below the first landing. move_direct walks in XZ: an upstairs point on a
+# different floor can never be reached from directly underneath it.
+static func descent_entry(route: Array,at: Vector3) -> int:
+	if at.y>=3.45: return 0
+	var next=1; var best=INF
+	for i in range(1,route.size()):
+		var foot=Geometry3D.get_closest_point_to_segment(at,route[i-1],route[i])
+		var gap=foot.distance_squared_to(at)
+		if gap<=best:
+			best=gap; next=i
+	return next
+
 func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float) -> bool:
 	if not active(): return false
 	if safety.move(body,state,delta): return true
@@ -240,8 +265,10 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float) -> b
 		# navigation path. Its nearest polygon can otherwise cut this corner.
 		var approach=[Space.point(c,"A02",Vector3(-9.35,3.85,-25.4)),Space.point(c,"A02",Vector3(-9.35,3.85,-22.6))]
 		if Space.active(c):
-			var route=([Vector3(7.55,3.8,-21.46)] if int(state.room)<2 else [])+[Vector3(7.55,3.8,-18.65),Vector3(4,2.15,-18.65),Vector3(4,2.15,-20),Vector3(7.1,.57,-20),Vector3(7.1,.57,-21.65),LOWER[int(state.room)]]
-			var leg=mini(int(state.get("stair_leg",0)),route.size()-1)
+			var route=descent(int(state.room),LOWER[int(state.room)])
+			if not state.has("stair_leg") or (int(state.stair_leg)==0 and body.position.y<3.45):
+				state["stair_leg"]=descent_entry(route,body.position)
+			var leg=mini(int(state.stair_leg),route.size()-1)
 			body.move_direct(c.ORIGIN+route[leg],delta)
 			if body.near(c.ORIGIN+route[leg],.18): state["stair_leg"]=leg+1
 		elif int(state.lure_leg)<approach.size() and body.position.y>3.2:
@@ -320,9 +347,8 @@ func tick(delta: float):
 		if prep.get("priority","")=="siren": load*=w.preparation.Plan.ALARM_LOAD
 		prep.alarm_energy=maxf(0,float(prep.alarm_energy)-delta*w.preparation.ALARM_DRAIN*load)
 		if prep.alarm_energy<=0:
-			prep.alarm_on=false; s.source="none"; s.heard_lower=false
+			reset_attempt("none")
 			for key in w.intrusion.members(): f.world.actors[key].phase="lure_return"
-			f.done.erase("clear")
 			c.send_message(0,"固定警报电量耗尽，威胁正在返回。合上卧室门；更换警报电池需要实际到达设备。可重试本夜检查点。"); w.commit()
 	# A confirmation is invalid if a threat returns, or a camera loses power.
 	for key in s.clear_views.duplicate():
@@ -398,7 +424,7 @@ func viewed(id: int,action: String,key: String):
 	if key=="yard":
 		if not f.done.has("handoff") or f.done.has("outside"): return
 	else:
-		if not f.done.has("fixed") or not valid_listener(id) or key not in f.world.intrusion.rooms.map(func(room): return "room"+str(room)): sessions.erase(id); return
+		if not Shift.ready(f) or not valid_listener(id) or key not in f.world.intrusion.rooms.map(func(room): return "room"+str(room)): sessions.erase(id); return
 		if not clear_room(int(key.trim_prefix("room"))):
 			sessions.erase(id)
 			if action=="start": c.send_message(id,"门外还有人，继续看监控。")

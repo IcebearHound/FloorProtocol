@@ -22,6 +22,7 @@ func check(ok: bool,title: String):
 
 func _initialize():
 	test_phone_entry()
+	test_lure_recovery()
 	line.rng.seed=1157
 	var ids=[4273,14,81,5221,7,9,133,72]
 	var housing={}
@@ -124,6 +125,27 @@ func _initialize():
 	check(line.board.phase=="fault","doing nothing triggers the host deadline")
 	print("WATCH RELAY ",checks," assertions, ",failures," failures")
 	quit(1 if failures else 0)
+
+func test_lure_recovery():
+	var lure=preload("res://scripts/campaign/five_day_lure.gd").new()
+	for room in 3:
+		var lower=Vector3(4.4+room*.8,.57,-21.55)
+		var route=lure.descent(room,lower)
+		check(lure.descent_entry(route,Vector3(6.,3.85,-21.4))==0,"bedroom departure still uses the upper hall")
+		var landing=lure.descent_entry(route,Vector3(4.,2.15,-19.3))
+		check(route[landing]==Vector3(4.,2.15,-20.),"an interrupted chase rejoins the middle landing")
+		check(lure.descent_entry(route,lower+Vector3(-1,0,0))==route.size()-1,"garage return goes to the speaker, never the upper floor")
+	var s={"source":"fixed","epoch":7,"clear_views":["room0"],"heard_lower":true,"bot_sound_seconds":1.6,"pilot":9}
+	var prep={"alarm_on":true,"bot_alarm":true,"alarm_energy":0.,"watch":{"D4-04":2}}
+	var f={"event":"D4-04","world":{"lure":s,"preparation":prep},"done":{"fixed":true,"watch":true,"clear":true,"bot":true}}
+	lure.c={"model":{"data":{"five_day":f}}}
+	lure.sessions[9]={"epoch":7}; lure.hearing[9]={"seconds":2.}
+	lure.reset_attempt("none")
+	check(not prep.alarm_on and not prep.bot_alarm and s.source=="none" and s.clear_views.is_empty() and not s.heard_lower,"a spent cell suspends both cues and invalidates the old all-clear")
+	check(f.done=={"fixed":true,"watch":true} and s.bot_sound_seconds==0. and not s.has("pilot") and lure.sessions.is_empty() and lure.hearing.is_empty(),"no stale driver, evidence or partial siren across the outage")
+	prep.alarm_energy=100.
+	lure.reset_attempt("fixed")
+	check(Shift.ready(f) and s.epoch>7 and prep.watch["D4-04"]==2,"a new physical lure retains the earned watch")
 
 func test_phone_entry():
 	var model=State.new()

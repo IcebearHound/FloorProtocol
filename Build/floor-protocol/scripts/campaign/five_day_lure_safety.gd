@@ -53,13 +53,19 @@ func tick(delta: float):
 	var emergency=robot.packed or robot.battery<10 or (lost and float(s.get("uncontrolled",0))>3)
 	if emergency and not f.done.has("close") and float(f.world.preparation.alarm_energy)>0 and bot.position.distance_to(w.preparation.ALARM)<w.preparation.ALARM_RADIUS and w.lure.fixed_audible():
 		w.lure.start_fixed()
-		for task in ["clear","bot","handoff","outside","distance"]: f.done.erase(task)
 		s["recovery_reason"]="controller" if lost else "battery" if robot.battery<10 else "idle"
 		var notice="诱导控制中断，固定警报已接管。先确认它们回到楼下，再接手遥控。"
 		if robot.battery<10 and not robot.packed:
 			notice="固定警报已接管。趁机器狗还有电，开回车库充电。底座断电可换电池。"
 			if robot.battery<=0: notice="固定警报已接管。确认安全后，带电池靠近机器狗按左键更换。"
 		c.send_message(0,notice); w.commit(); return
+	# Out of range (or after the doors close) the speaker cannot take over.
+	# A departed pilot must not keep the remaining crew assigned to doors.
+	if lost and float(s.get("uncontrolled",0))>3 and int(s.get("pilot",0))!=0:
+		s["pilot"]=0; s.erase("pilot_token")
+		if f.done.has("outside") and not f.done.has("distance") and not robot.packed and robot.battery>0:
+			c.send_message(0,"遥控已断开。按 Tab 接管机器狗，让它继续鸣笛。")
+		w.commit()
 	# A short stagger creates a real driving opportunity before the authored
 	# minimum-distance outcome. No teleport, replacement bot or free battery.
 	if not f.done.has("distance") and now>=float(s.get("escape_cooldown",0)) and f.world.preparation.get("bot_alarm",false):
