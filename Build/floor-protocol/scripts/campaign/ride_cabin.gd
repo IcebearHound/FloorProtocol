@@ -8,8 +8,8 @@ const Glass=preload("res://shaders/ride_glass.gdshader")
 const PadMotion=preload("res://scripts/pad_motion.gd")
 const REAR=preload("res://scripts/campaign/shoulder_check.gd").ACTION
 const EYE_NEAR=.028
-const HINT="ride_view"
 static var offered=false
+var hint_until=0.
 var active=false
 var rear=false
 var gaze=Vector2.ZERO
@@ -122,23 +122,17 @@ func prepare_glass(model: Node3D):
 			finishes[stock]=inside
 		panes.append({"pane":pane,"inside":finishes[stock],"prior":null})
 
-# The split dashboard owns C/G. Only teach the extra hold once, with the
-# chapter's own key chip, and get out of the way when it is used.
+# Teach the hold in the instrument footer, never in a separate notice.
 func hint(c,rec: Dictionary) -> bool:
-	if c.notice_time>0. or not c.notice.visible or not c.actions.talking.is_empty(): return false
 	if not c.game.ride_first_person:
 		if not rec.eye: return false
-		c.message("离开障碍后恢复跟车",1.8,HINT)
+		hint_until=rec.time+1.8
 	else:
 		if offered or not rec.boarded: return false
 		offered=true
 		if rec.v.car and rec.seat!=0 and rec.v.seats[0]!=0: return false
-		c.message("[ 按住 Alt ] 回望",2.,HINT)
+		hint_until=rec.time+2.
 	return true
-
-func clear_hint(c):
-	if is_instance_valid(c) and c.notice_kind==HINT and is_instance_valid(c.notice):
-		c.notice.text=""; c.notice_kind=""; c.notice_time=0.
 
 func input(p,rec: Dictionary,event: InputEvent) -> bool:
 	if not event is InputEventKey: return false
@@ -153,7 +147,7 @@ func input(p,rec: Dictionary,event: InputEvent) -> bool:
 	gaze=Vector2(opening_yaw,0.); glance=Vector2.ZERO; idle=0.; returning=false
 	rearm=Input.is_action_pressed(REAR)
 	var chapter=p.game.campaign
-	clear_hint(chapter)
+	hint_until=0.
 	if p.game.save_settings()!=OK:
 		chapter.message("视角已切换，偏好未能保存。",2.2)
 	elif not hint(chapter,rec):
@@ -180,7 +174,7 @@ func advance(p,rec: Dictionary,dt: float):
 	if interrupted or not held: rearm=held
 	if held and not rearm and not rear:
 		offered=true
-		clear_hint(chapter)
+		hint_until=0.
 	rear=held and not rearm
 	if not rear: glance=Vector2.ZERO
 	if interrupted or rear: return
@@ -269,6 +263,7 @@ func present(p,rec: Dictionary,fraction: float,pose: Transform3D):
 		# A parked passenger can move to the wheel without dismounting.
 		# The authority keeps the same record but changes its seat and hip.
 		fit_car(rec)
+		hint_until=0.
 		rearm=Input.is_action_pressed(REAR)
 	if not rec.boarded: posed_seat=-1
 	if not rec.boarded or not pose_ready(p,rec) or not p.game.ride_first_person:
@@ -361,5 +356,4 @@ func close(p,_rec: Dictionary):
 	if is_instance_valid(p.equipment) and p.equipment.modification_processed.is_connected(posed):
 		p.equipment.modification_processed.disconnect(posed)
 	if active: release(p)
-	clear_hint(p.game.campaign)
 	p.shoulder.reset(); p.study.reset()

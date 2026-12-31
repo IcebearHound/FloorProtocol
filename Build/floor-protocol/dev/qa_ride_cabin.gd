@@ -87,7 +87,7 @@ func board_view():
 	Input.action_press(Rear); await step(4); await after_lens()
 	check(view.rear and p.camera.global_basis.z.dot(v.frame.basis.z)<-.9 and not eye_skin.visible,"hold rear without a 180 degree spin")
 	await step(2)
-	check(instruments(rec,true,true) and c.notice_kind!=view.HINT,"board rear label replaces the one-time hold hint")
+	check(instruments(rec,true,true) and rides.gauge.view_tip.is_empty() and rides.gauge.controls().begins_with("松开") and c.notice_kind!="ride_view","board rear label replaces the one-time hold hint in the HUD")
 	rides.Rider.look(p,rec,Vector2(-150,33))
 	Input.action_release(Rear); await step(4); await after_lens()
 	check(not view.rear and view.gaze==prior and skin_visible(),"release restores the exact prior gaze")

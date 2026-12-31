@@ -256,12 +256,16 @@ func paint(canvas: Control):
 		var arrow=PackedVector2Array([back-side,tip,back+side])
 		canvas.draw_polyline(arrow,SHADOW,6.,true)
 		canvas.draw_polyline(arrow,LIGHT,3.,true)
-	Ink.shade(canvas,Rect2(baseline-Vector2(3,14),Vector2(width+6,38)))
-	var rim=diamond(badge,19.)
-	canvas.draw_colored_polygon(rim,Color("101929de"))
-	canvas.draw_polyline(rim,Color(SHADOW,.8),4.,true)
-	canvas.draw_polyline(rim,LIGHT,1.6,true)
-	Signs.stamp(canvas,badge,"steps" if mode==Mode.WALK else "route",19,LIGHT)
+	if mode==Mode.WALK:
+		Ink.shade(canvas,Rect2(baseline-Vector2(3,14),Vector2(width+6,38)))
+		var rim=diamond(badge,19.)
+		canvas.draw_colored_polygon(rim,Color("101929de"))
+		canvas.draw_polyline(rim,Color(SHADOW,.8),4.,true)
+		canvas.draw_polyline(rim,LIGHT,1.6,true)
+		Signs.stamp(canvas,badge,"steps",19,LIGHT)
+	else:
+		Signs.stamp(canvas,badge+Vector2(0,1),"route",26,SHADOW)
+		Signs.stamp(canvas,badge,"route",24,Color("55e2ff"))
 	for row in 2:
 		var text=instruction if row else caption
 		var pos=baseline+Vector2.DOWN*22*row
