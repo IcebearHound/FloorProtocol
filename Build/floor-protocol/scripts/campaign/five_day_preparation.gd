@@ -125,23 +125,70 @@ func rooms() -> Array:
 func robot_home(device: Dictionary) -> bool:
 	return device.get("owned",false) and device.paired and not device.packed and is_instance_valid(c.spiderbot.actor) and c.spiderbot.actor.position.distance_to(robot.DOCK)<=.85
 
-# Bedside previews read the replicated state. The host repeats the same
-# physical checks when everyone has settled and throughout the sleep shot.
-func bedtime_blocker(view: Dictionary) -> String:
+# The sleep rule still accepts a returned, sufficiently charged robot.
+# Only promise an increase in charge when it actually touches the contacts.
+func robot_step(view: Dictionary,peer: int=0) -> Dictionary:
 	var device=view.spiderbot
-	if not device.get("owned",false): return "先去驿站领取机器狗。"
-	if not device.paired or device.packed: return "到车库充电座按 E 放下并配对机器狗。"
+	if not device.get("owned",false):
+		return {"key":"parcel_desk","title":"先去驿站领取机器狗。","short":"到驿站领取"}
+	if device.packed or not device.paired:
+		if device.get("inventory_holder","")=="ground":
+			return {"key":"spider_dock","title":"先按 E 捡回地上的机器狗，再放上车库充电座。","short":"先捡回机器狗"}
+		var holder=device.get("inventory_holder","")
+		var members=view.get("physical_items",{}).get("members",{})
+		if peer>0 and members.has(str(peer)) and not holder.is_empty() and holder!=members[str(peer)]:
+			return {"key":"spider_dock","title":"机器狗在队友的背包里，请队友拿出来放上车库充电座。","short":"请队友放上充电座"}
+		return {"key":"spider_dock","title":"从背包拿出机器狗，对准车库充电座按 E 放下。","short":"放上车库充电座"}
+	if view.five_day.world.get("preparation",{}).get("bot_alarm",false):
+		return {"key":"","phone":"spiderbot","title":"按 Tab 打开机器狗遥控，按 R 关闭鸣笛。","short":"遥控时按 R 停止鸣笛"}
 	if not robot_home(device):
-		return "先把机器狗送回车库充电座。"
-	if float(device.battery)<Plan.MIN_ROBOT:
-		if not c.phone_power.chargers_powered(view):
-			return c.phone_power.outage_hint(view)+"。也可以靠近机器狗按左键换电池。"
-		return "机器狗电量 %d%%，留在充电座上充到 %d%%。"%[floori(device.battery),int(Plan.MIN_ROBOT)]
+		if float(device.battery)<=0:
+			return {"key":"spiderbot","title":"机器狗没电了。到机身旁按 E 收起，放回车库充电座。","short":"收回机器狗充电"}
+		return {"key":"spider_dock","phone":"spiderbot","title":"按 Tab 遥控机器狗，开回车库充电座。","short":"把机器狗开回车库"}
+	if float(device.battery)>=Plan.MIN_ROBOT: return {}
+	var charge=floori(device.battery)
+	var goal=int(Plan.MIN_ROBOT)
+	if not c.phone_power.chargers_powered(view):
+		return {"key":"pantry","title":c.phone_power.outage_hint(view)+"。也可以靠近机器狗按左键换电池。","short":"充电座断电 · 去厨房"}
+	if not c.spiderbot.dock_contact(device):
+		return {"key":"spider_dock","title":"机器狗 %d%%，没接上电。按 E 收起再放回底座，充到 %d%%。"%[charge,goal],"short":"对准充电座 · %d%%"%charge}
+	return {"key":"spider_dock","title":"机器狗正在充电，当前 %d%%，至少要充到 %d%%。"%[charge,goal],"short":"充电中 · %d%% / %d%%"%[charge,goal]}
+
+func stock_full(view: Dictionary) -> bool:
+	return view.five_day.world.get("preparation",{}).get("priority","")=="store" and reserve.amount(view)>reserve.CAPACITY-2*Plan.RATIONS
+
+func open_entrances() -> Array:
+	var pending=[]
+	for door in w.reinforcement.Workflow.DOOR_KEYS:
+		if w.reinforcement.opening(door)>.025: pending.append(door)
+	return pending
+
+# Resolve a bed pin on demand. Never turn a prerequisite into a new pin:
+# the next door or the player's own bed takes over as soon as it is clear.
+func bedtime_step(view: Dictionary,peer: int=0) -> Dictionary:
+	var step=robot_step(view,peer)
+	if not step.is_empty(): return step
+	if stock_full(view):
+		return {"key":"five_lower_stock","title":"给储备箱腾出四格放面包和水，或对准箱子按 R 取消加强。"}
+	# A new room after a late join can invalidate the cameras without
+	# invalidating a well-stocked box. Follow the same real sockets as before.
+	if not view.five_day.done.has("cameras"):
+		for site in surveillance.required():
+			if view.cameras.has(site): continue
+			if not view.five_day.done.has("pickup"): return {"key":"parcel_desk","title":"先去驿站补领摄像头。"}
+			return {"key":"five_camera_console","title":"打开手机「家庭」，补装"+str(surveillance.SITES[site][3])+"摄像头。"}
+	var warning=surveillance.power_warning(view.five_day.world.get("preparation",{}),view.cameras.size())
+	if not warning.is_empty(): return {"key":"pantry","title":warning}
+	var entrances=open_entrances()
+	if not entrances.is_empty():
+		var door=entrances[0]
+		return {"key":"five_frame_"+door,"title":"先"+w.reinforcement.Workflow.CLOSE[door]+"。"}
 	var bedroom=sleep.bedroom_blocker()
-	if not bedroom.is_empty(): return bedroom
-	for door in w.reinforcement.DOORS:
-		if w.reinforcement.opening(door)>.025: return "先"+w.reinforcement.Workflow.CLOSE[door]+"。"
-	return ""
+	if not bedroom.is_empty(): return {"key":"bed","title":bedroom}
+	return {}
+
+func bedtime_blocker(view: Dictionary,peer: int=0) -> String:
+	return bedtime_step(view,peer).get("title","")
 
 func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event=="D5-04" and task in ["cache","bar","gather"]:
@@ -159,8 +206,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if task=="alarm" and float(c.model.data.five_day.world.preparation.get("alarm_seconds",0))<2.95: return "按住 E，让警报响满 3 秒。"
 	if task in ["cache","rest"]:
 		var preparation=c.model.data.five_day.world.preparation
-		if preparation.get("bot_alarm",false): return "先关掉机器狗的警报。"
-		if task=="rest" and preparation.get("priority","")=="store" and reserve.amount()>reserve.CAPACITY-2*Plan.RATIONS: return "请给储备箱腾出四格放面包和水，或对准箱子按 R 取消加强。"
+		if task=="cache" and preparation.get("bot_alarm",false): return "打开机器狗遥控，按 R 关闭鸣笛。"
 		for key in ["bread","water"]:
 			var gap=c.game.players.size()*2-reserve.total(c.model.data,key)
 			if gap>0: return "每人要留两份%s，全队还差 %d 份。"%[reserve.GOODS[key],gap]

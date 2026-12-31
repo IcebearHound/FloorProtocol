@@ -218,7 +218,7 @@ func bed_hint(key: String) -> String:
 	if furniture.get(own,{}).get("key","")!=furniture[key].key: return "同伴的床 · 请回自己的卧室"
 	if player.carrying_cargo(): return Sleep.HANDS_FULL
 	var reason=""
-	if night=="D4-02": reason=c.five_day.preparation.bedtime_blocker(c.public)
+	if night=="D4-02": reason=c.five_day.preparation.bedtime_blocker(c.public,player.peer_id)
 	elif night=="D4-04": reason=c.five_day.preparation.sleep.bedroom_blocker()
 	# In co-op the first arrival can still lie down while others secure the house.
 	if c.game.players.size()>1:

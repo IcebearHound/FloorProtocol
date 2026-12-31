@@ -31,12 +31,17 @@ func entry_page(phone) -> String:
 	# The ringing receiver and free reservation are native Home controls.
 	if f.event+"/"+task.id in ["D1-04/incoming","D2-04/call","D4-02/order"]: return "home"
 	if f.event=="D4-02" and task.id=="cameras": return "terminal"
-	if f.event=="D4-02" and task.id=="lure":
-		var bot=chapter.public.get("spiderbot",{})
-		if not bot.get("paired",false) or bot.get("packed",true) or bot.get("destroyed",false): return "home"
-		return "spiderbot"
+	if f.event=="D4-02" and task.id in ["lure","rest"]:
+		return "spiderbot" if robot_remote(chapter,task) else "home"
 	if Rules.guide_station(f,task) not in STATIONS: return "home"
 	return task_page(phone,f,task)
+
+static func robot_remote(chapter,task: Dictionary) -> bool:
+	if chapter.public.five_day.event!="D4-02": return false
+	if task.get("id","")=="rest": return chapter.five_day.preparation.robot_step(chapter.public).has("phone")
+	if task.get("id","")!="lure": return false
+	var bot=chapter.public.get("spiderbot",{})
+	return bot.get("paired",false) and not bot.get("packed",true) and not bot.get("destroyed",false) and float(bot.get("battery",100))>0
 
 func step_page(phone,step: Dictionary) -> String:
 	match step.get("phone",""):
@@ -371,7 +376,9 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 		task=task.duplicate()
 		task.station=Rules.guide_station(f,task)
 	var step=c.handbook.fifth_day_step() if f.event=="D5-03" or (f.event=="D5-04" and task.id=="delay") else {}
-	var words=step.get("title",Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id()))
+	# Keep tracking the bed itself so the pin follows the live blockers.
+	var bedtime=c.five_day.preparation.bedtime_step(c.public,c.game.multiplayer.get_unique_id()) if f.event=="D4-02" and task.id=="rest" else {}
+	var words=bedtime.get("title",step.get("title",Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id())))
 	if c.inquiry.current(c.public) and not compact:
 		words=c.inquiry.source_title(f,task,words)
 	var notes=[]
@@ -384,7 +391,9 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 		face.mount(tile,apps,task,words,notes)
 		return tile
 	if compact:
-		if not step.is_empty():
+		if not bedtime.is_empty():
+			if c.targets.has(bedtime.key): notes.append(c.handbook.marker_title(bedtime.key))
+		elif not step.is_empty():
 			if not step.key.is_empty() and c.targets.has(step.key): notes.append(c.handbook.marker_title(step.key))
 		elif Rules.guide_station(f,task) in STATIONS:
 			if task.station=="phone_shop" and not apps.phone.online():
@@ -401,7 +410,9 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 			elif not action.is_empty() and action.id==task.id and action.mode=="hold" and Workflow.zone(f.event,task.id)!="":
 				var amount=float(held.get("progress",0))
 				notes.append("按住 "+preload("res://scripts/field_mouse.gd").caption(c.five_day.hold_key(f.event,task.id))+(" · %d%%"%mini(100,roundi(amount/float(action.get("seconds",1))*100)) if amount>0 else ""))
-	if step.has("phone"):
+	if bedtime.has("phone"):
+		button.call("遥控机器狗",apps.phone.open.bind("spiderbot"))
+	elif step.has("phone"):
 		var labels={"terminal":"打开家庭","monitor":"打开监控","settings":"网络设置"}
 		button.call(labels[step.phone],func(): apps.phone.open(step_page(apps.phone,c.handbook.fifth_day_step())))
 	elif not step.get("key","").is_empty():

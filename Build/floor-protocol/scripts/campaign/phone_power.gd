@@ -154,7 +154,9 @@ func needed_dock() -> String:
  if not is_instance_valid(c.targets.get(key)): return ""
  var workflow=preload("res://scripts/campaign/five_day_workflow.gd")
  var task=c.task_focus.current(c) if c.public.five_day.event in workflow.WORK_EVENTS else c.State.FiveDay.primary(c.State.FiveDay.tasks(c.public))
- return key if task.get("station","") in c.five_day.phone.STATIONS else ""
+ if task.is_empty(): return ""
+ if c.five_day.phone.robot_remote(c,task): return key
+ return key if c.State.FiveDay.guide_station(c.public.five_day,task) in c.five_day.phone.STATIONS else ""
 
 func dock_location() -> String:
  var pad=c.targets.get(str(state().get("source","")))

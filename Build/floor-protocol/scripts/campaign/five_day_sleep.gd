@@ -82,9 +82,7 @@ func join(id: int):
 	else: c.furniture.publish()
 
 func notify_party(reason: String):
-	# Peer 0 is a remote broadcast. Address the host (also the solo player) too.
-	for id in c.game.players:
-		c.send_message(id,reason)
+	c.send_message(0,reason)
 
 func cancel(event: String,reason: String):
 	# A solo refusal happens before posing. Keep the player where they pressed.

@@ -49,6 +49,12 @@ func destination() -> String:
 		var frame=c.State.FiveDay.Work.next_door(c.public.five_day)
 		return "five_frame_"+frame if not frame.is_empty() else ""
 	var key=unscoped_destination()
+	if key=="bed" and c.public.get("five_day",{}).get("event","")=="D4-02" and c.public.five_day.done.has("cache"):
+		var step=c.five_day.preparation.bedtime_step(c.public,c.game.multiplayer.get_unique_id())
+		if step.has("phone") and c.phone_power.away_from_dock():
+			var dock=c.phone_power.needed_dock()
+			if not dock.is_empty(): return dock
+		key=step.get("key","bed")
 	if key=="five_side_window" and c.public.get("five_day",{}).get("event","")=="D1-03":
 		var boards=c.five_day.window.emergency
 		var kit=boards.destination(c.public)
@@ -178,7 +184,7 @@ func map_pin_position(pin) -> Vector3:
 	return c.map.to_global(point) if point.is_finite() else Vector3.INF
 
 func marker_title(key: String) -> String:
-	if key.begins_with("five_frame_") and c.State.FiveDay.Work.sealing(c.public.get("five_day",{})):
+	if key.begins_with("five_frame_") and (c.State.FiveDay.Work.sealing(c.public.get("five_day",{})) or c.public.get("five_day",{}).get("event","")=="D4-02"):
 		return c.State.FiveDay.Work.DOOR_NAMES[key.trim_prefix("five_frame_")]
 	if key=="home_door" and running_home(): return "家门" if c.public.five_day.world.alley.get("arrived",false) else "跑回家"
 	if key in c.State.Civic.Archive.PLACES and c.five_day.enabled():
@@ -197,11 +203,14 @@ func marker_title(key: String) -> String:
 # A pinned job keeps its real station identity. A loose required item changes
 # only the approach, not task state, the map pin or the authority to use it.
 func missing_item(key: String) -> Dictionary:
-	if key=="" or tracked_place!=key or tracked_event.is_empty() or tracked_event!=c.public.get("five_day",{}).get("event","") or map_route_mode=="pin": return {}
-	if c.public.get("physical_items",{}).get("ground",{}).is_empty(): return {}
+	if key=="" or map_route_mode=="pin" or c.public.get("physical_items",{}).get("ground",{}).is_empty(): return {}
 	var player=c.game.local_player
 	if not is_instance_valid(player): return {}
 	var gear=preload("res://scripts/campaign/physical_items.gd")
+	var event=c.public.get("five_day",{}).get("event","")
+	if event=="D4-02" and c.Layout.base_key(key) in ["bed","spider_dock"] and c.public.spiderbot.get("inventory_holder","")=="ground":
+		return gear.loose(c.public,player.peer_id,"spiderbot",player.global_position)
+	if tracked_place!=key or tracked_event.is_empty() or tracked_event!=event: return {}
 	if key==c.State.Civic.Archive.DESK:
 		return gear.loose(c.public,player.peer_id,c.State.Civic.Archive.FILE,player.global_position)
 	for task in c.State.FiveDay.available_rows(c.public):
@@ -233,6 +242,8 @@ func navigation_destination() -> Dictionary:
 	var key=destination()
 	if key.is_empty():
 		if waiting_for_departure(): return {"title":"留在屋里，等他们走远"}
+		if c.five_day.enabled() and c.public.five_day.event=="D4-02" and c.task_focus.current(c).get("id","")=="rest":
+			return {"title":c.direct_goal()}
 		if c.five_day.enabled() and c.public.five_day.event=="D1-02":
 			var pickup=c.five_day.counter_pickup.goal(c.five_day)
 			if not pickup.is_empty(): return {"title":pickup}

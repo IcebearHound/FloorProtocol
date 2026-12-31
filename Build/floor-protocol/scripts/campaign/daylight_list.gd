@@ -3,22 +3,19 @@ extends RefCounted
 const Cover=preload("res://assets/night_round/prepared.png")
 const Marks=preload("res://scripts/campaign/wayfinding.gd")
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
-const Plan=preload("res://scripts/campaign/house_priority.gd")
 const Work=preload("res://scripts/campaign/five_day_workflow.gd")
 
 # Motion packets do not always change the story revision. Refresh the open
 # sheet only when a displayed value changes, not on each step of the robot.
 static func live_status(c) -> Dictionary:
-	var device=c.public.spiderbot
-	var home=c.five_day.preparation.robot_home(device)
-	var shut=0
-	for key in Work.DOOR_KEYS:
-		if c.five_day.reinforcement.opening(key)<=.025: shut+=1
+	var prep=c.five_day.preparation
+	var robot=prep.robot_step(c.public,c.game.multiplayer.get_unique_id())
+	var pending=prep.open_entrances()
 	var system=c.five_day.preparation.surveillance
 	var reserve=c.public.five_day.world.get("preparation",{})
 	var enough=system.power_warning(reserve,c.public.cameras.size()).is_empty()
 	var online=system.required().all(func(key): return c.public.cameras.has(key) and system.Household.camera_online(c.public,key))
-	return {"home":home,"charge":floori(device.battery) if home else 0,"shut":shut,
+	return {"robot":robot,"pending":pending,"bedroom":prep.sleep.bedroom_blocker(),"full":prep.stock_full(c.public),
 		"crew":c.game.players.size(),"enough":enough,"online":online}
 
 static func rows(c) -> Array:
@@ -33,10 +30,8 @@ static func rows(c) -> Array:
 	var cameras="安装机位  %d / %d"%[installed,required.size()]
 	if done.has("cameras") and installed==required.size():
 		cameras="厨房接备用电源" if not connected else "厨房补电 · 至少 3 分钟" if not live.enough else "检查离线机位"
-	var ready=live.home and live.charge>=Plan.MIN_ROBOT
-	var charge="放上车库充电座 · %d%%"%int(Plan.MIN_ROBOT)
-	if live.home: charge="充至 %d%% · 当前 %d%%"%[int(Plan.MIN_ROBOT),live.charge]
-	elif c.public.spiderbot.get("paired",false) and not c.public.spiderbot.get("packed",true): charge="回座充至 %d%%"%int(Plan.MIN_ROBOT)
+	var doors="已关 %d / %d"%[Work.DOOR_KEYS.size()-live.pending.size(),Work.DOOR_KEYS.size()]
+	if not live.pending.is_empty(): doors+=" · "+Work.CLOSE[live.pending[0]]
 	var supplies="每人面包、饮水各两份"
 	if done.has("food"): supplies="补足饮水"
 	elif done.has("water"): supplies="补足面包"
@@ -49,6 +44,7 @@ static func rows(c) -> Array:
 		if box.get("gear",{}).get("medical_kit",false) and box.get("gear",{}).get("portable_power",false):
 			var missing=needs.parts-goods.get("parts",0)
 			stock="补齐维修材料 × %d"%missing if missing>0 else "放好收音机并装电池" if not box.get("radio_cell",false) else "在卫生间封箱"
+	if live.full: stock="腾出四格或按 R 取消加强"
 	return [
 		["route","出门路线","确认南侧人行门开放",done.has("route")],
 		["parcel","应急设备","到驿站取件" if done.has("order") else "手机预约，驿站领取",done.has_all(["order","pickup"])],
@@ -56,9 +52,9 @@ static func rows(c) -> Array:
 		["window","封窗","西卧北窗 ＋ 一组联动帘" if panes==0 else "再拉一组联动帘" if not Work.bank_done(done) else "拉下西卧北窗木帘",done.has("windows")],
 		["cctv","联防监控",cameras,done.has("cameras") and connected and live.enough and live.online],
 		["alarm","楼下警报","按住 E 试响 3 秒",done.has("alarm")],
-		["radio","一楼储备箱",stock,done.has("cache")],
-		["robot","机器狗",charge,ready],
-		["door","关好入口","已关 %d / %d"%[live.shut,Work.DOOR_KEYS.size()],live.shut==Work.DOOR_KEYS.size()],
+		["radio","一楼储备箱",stock,done.has("cache") and not live.full],
+		["robot","机器狗",live.robot.get("short",""),live.robot.is_empty()],
+		["door","关好入口",doors,live.pending.is_empty()],
 	]
 
 static func show_list(apps):
@@ -120,4 +116,5 @@ static func show_list(apps):
 			tick.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			row.add_child(tick)
 	if complete==lines.size():
-		apps.text(page,"上楼后关好卧室门，各自上床休息。",17,Glass.BLUE)
+		var bedroom=c.five_day.preparation.sleep.bedroom_blocker()
+		apps.text(page,bedroom if not bedroom.is_empty() else "门都关好了，回各自的床上休息。",17,Glass.BLUE)

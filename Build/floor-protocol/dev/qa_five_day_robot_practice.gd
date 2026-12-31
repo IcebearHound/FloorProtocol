@@ -92,7 +92,7 @@ func check_bedside():
 	var data=c.model.data; var f=data.five_day; var s=f.world.preparation
 	s.boarding={}
 	for site in c.five_day.preparation.boarding.TASKS: s.boarding[site]=true
-	f.done.windows=true; f.done.cache=true
+	for task in ["board_west_front","board_south","board_west","board_north_room","windows","cache"]: f.done[task]=true
 	f.items.medical_kit=true; f.items.portable_power=true
 	data.flags.radio_location="bathroom"
 	f.world.reserve={"gear":{"medical_kit":true,"portable_power":true},"goods":{"bread":2,"water":2,"parts":6},"radio_cell":true}
@@ -100,12 +100,35 @@ func check_bedside():
 	data.spiderbot.battery=59.9; c.public=c.model.public_view()
 	await approach("bed")
 	var key=c.furniture.assigned(1)
+	c.handbook.tracked_place="bed"; c.handbook.tracked_event=f.event
+	c.handbook.map_route_mode="task"
+	var list=preload("res://scripts/campaign/daylight_list.gd")
+	var dock=c.spiderbot.dock()
+	bot.position=dock+Vector3(.3,0,0)
+	check("没接上电" in c.direct_goal() and c.handbook.destination()=="spider_dock","a bed pin follows the misaligned robot instead of offering an idle wait")
+	check("对准" in list.live_status(c).robot.get("short",""),"the open checklist distinguishes near from charging")
+	bot.position=dock
 	var hint=c.furniture.bed_hint(key)
 	check("59%" in hint and "60%" in hint,"bedside shows current charge without rounding up to the threshold")
 	c.furniture.transact(1,"rest",key)
 	check(c.notice_time>0 and "机器狗" in c.notice.text and "60%" in c.notice.text,"blocked sleep reaches the solo host, not just remote clients")
 	check(c.furniture.session(1).is_empty() and c.five_day.preparation.sleep.pending().is_empty(),"a refused attempt leaves no bed vote")
-	data.spiderbot.battery=60.; c.public=c.model.public_view()
+	data.spiderbot.battery=60.; s.bot_alarm=true; c.public=c.model.public_view()
+	check("按 R" in c.direct_goal() and c.five_day.phone.entry_page(c.handbook.phone)=="spiderbot" and not list.live_status(c).robot.is_empty(),"a sounding robot is not marked ready just because it is charged")
+	var phone=c.phone_power.ensure(1)
+	phone.source="charger_3"
+	check(c.handbook.destination()==phone.source and "取回手机" in c.direct_goal(),"even a pinned bed first points back to the local handset for remote control")
+	s.bot_alarm=false; s.backup_seconds=1.; c.public=c.model.public_view()
+	check(c.phone_power.needed_dock().is_empty(),"an unrelated trip for reserve power does not force phone retrieval")
+	phone.source=""
+	check(c.handbook.destination()=="pantry" and "补电" in c.furniture.bed_hint(key),"monitor reserve can run low after sealing the box")
+	s.backup_seconds=1200.; s.priority="store"; f.world.reserve.goods.parts=89; c.public=c.model.public_view()
+	check(c.handbook.destination()=="five_lower_stock" and list.live_status(c).full,"a full reinforced box needs four free spaces before sleep")
+	f.world.reserve.goods.parts=6; s.priority=""; c.public=c.model.public_view()
+	for entrance in c.five_day.reinforcement.DOORS.values():
+		var pivot=c.door_pivot(entrance)
+		pivot.rotation.y=0.
+		if pivot.has_meta("opening"): pivot.set_meta("opening",0.)
 	var west=c.door_pivot("bedroom_door")
 	c.door_pivot(c.five_day.intrusion.DOORS[0]).rotation.y=0.
 	west.rotation.y=.6
@@ -113,15 +136,17 @@ func check_bedside():
 	c.furniture.transact(1,"rest",key)
 	check("西卧室" in c.notice.text and "一扇" in c.notice.text,"a retry reports the new blocker")
 	west.rotation.y=0.
-	for entrance in c.five_day.reinforcement.DOORS.values():
-		var pivot=c.door_pivot(entrance)
-		pivot.rotation.y=0.
-		if pivot.has_meta("opening"): pivot.set_meta("opening",0.)
 	var shutter=c.door_pivot("garage_front")
 	shutter.set_meta("opening",1.)
 	check("车库卷帘" in c.furniture.bed_hint(key),"identify the actual open entrance")
+	var before=list.live_status(c)
+	check(c.handbook.destination()=="five_frame_shutter" and "车库卷帘" in c.direct_goal(),"bed navigation identifies the actual downstairs leaf")
 	shutter.set_meta("opening",0.)
-	check("上床休息" in c.furniture.bed_hint(key),"clearing the last physical blocker restores the bed prompt")
+	var inner=c.door_pivot("hall_door")
+	inner.rotation.y=.6
+	check(c.handbook.destination()=="five_frame_inner" and before.pending!=list.live_status(c).pending,"different doors with the same open count invalidate the checklist")
+	inner.rotation.y=0.
+	check("上床休息" in c.furniture.bed_hint(key) and c.handbook.destination()==key and c.handbook.tracked_place=="bed","clearing the last blocker restores the original bedroom pin")
 
 func run():
 	root.unfocusable=true

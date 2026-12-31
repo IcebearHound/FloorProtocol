@@ -90,9 +90,10 @@ func state() -> Dictionary:
 static func total(data: Dictionary,item: String) -> int:
 	return int(data.supplies.get(item,0))+int(data.get("five_day",{}).get("world",{}).get("reserve",{}).get("goods",{}).get(item,0))
 
-func amount() -> int:
+func amount(view: Dictionary={}) -> int:
+	var goods=state().goods if view.is_empty() else view.five_day.world.get("reserve",{}).get("goods",{})
 	var count=0
-	for n in state().goods.values(): count+=int(n)
+	for n in goods.values(): count+=int(n)
 	return count
 
 func transfer(item: String,deposit: bool,count: int=1):
