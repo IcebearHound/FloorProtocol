@@ -180,6 +180,55 @@ float working_sleeve(inout vec3 base, vec2 chart, float d, float bare, float amo
 	return amount*(bare*(1.73*tendon-1.35*fold)+2.35*lip);
 }
 
+// Long white shirt. The old garment UVs include a *second*, mottled tie
+// all the way to the belt. UV2's front projection fades above that belt.
+// Anchor the new blade to the original shirt island, not the fading dye.
+float tie_front(vec2 texel) {
+	return (1.-smoothstep(13.,18.,abs(texel.x-331.2))) *
+		smoothstep(326.,345.,texel.y)*(1.-smoothstep(436.5,438.,texel.y));
+}
+
+// Keep the knot and the pocket in place. Fit the entire striped silk
+// below the knot, leaving a small filter margin inside the bottom tile.
+vec2 shirt_panel(vec2 coord, vec2 cut, vec2 chart, vec2 seam, bool lapel) {
+	if (lapel) {
+		// Cut both leaves from uninterrupted cotton beside the placket.
+		return vec2(-.34+abs(seam.x)*.00065,.43+seam.y*.0024);
+	}
+	float blade = 1.-smoothstep(46.,64.,abs(chart.x));
+	float silk = .278+.785*max(0.,cut.y-.278);
+	return vec2(coord.x,mix(coord.y,min(.974,silk),blade*step(.278,cut.y)));
+}
+
+vec3 tie_tip(vec3 silk, vec3 cotton, vec2 texel, vec2 chart, out float face) {
+	// V-shaped turned edge over the waistband. Retain the old belt,
+	// never the spotted backing inside the two lower corners.
+	float edge = texel.y+.82*abs(texel.x-331.2)-436.35;
+	float aa = clamp(.55*fwidth(edge),.26,1.8);
+	float point = 1.-smoothstep(-aa,aa,edge);
+	float width = mix(16.,40.,smoothstep(242.,377.,chart.y));
+	face = (1.-smoothstep(-1.5,.42,edge))*(1.-smoothstep(width-6.,width+1.,abs(chart.x+1.5)));
+	float seam = .11*fillet(edge+.82,.42)-.39*fillet(edge-.53,1.04);
+	return mix(cotton,silk,point)*(1.+seam);
+}
+
+// The closed cuffs have no exposed-arm G field. Measure from the wrist
+// ring along the rest forearm; neither the ring nor a finger is displaced.
+float shirt_cuff(inout vec3 base, vec2 chart, float detail) {
+	vec2 q = vec2(abs(chart.x)-421.,chart.y-589.);
+	float d = dot(q,vec2(-.511,-.86));
+	float across = dot(q,vec2(.86,-.511));
+	float pressed = 1.-smoothstep(43.,48.,d);
+	float turn = fillet(d-8.,6.2)-1.4*fillet(d-3.,2.4);
+	float join = fillet(d-39.,5.)-1.5*fillet(d-46.,2.85);
+	float fold = fillet(d-64.,21.)*thread(.157*d+.068*across+.84*sin(.084*across));
+	float stitch = fillet(d-11.,.93)+fillet(d-36.,1.);
+	float cloth = .143*turn+.176*join+.118*fold-.135*stitch;
+	base = mix(base,fabric.rgb,.33*pressed*detail);
+	base *= 1.+detail*(cloth-.18*fillet(d,4.));
+	return detail*(.76*turn+1.17*join+.93*fold-.23*stitch);
+}
+
 // Recut the cardigan from its own lace panel instead of stretching the
 // flat pink FBX texels over the shoulder. UV2 is the rest pose in mm.
 // Reflect only within the unbroken knit, clear of buttons and neckline.
@@ -227,12 +276,14 @@ void vertex() {
 void fragment() {
 	vec2 cut = vec2(UV2.x/422., (UV2.y - drop)/486.);
 	vec2 coord = clamp(cut, vec2(-.488,.009), vec2(.488,.986));
+	if (style==40 && UV2.y>0.) coord = shirt_panel(coord,cut,UV2,UV,COLOR.b<.5);
 	vec3 cloth = texture(tailoring, panel.xy + coord * panel.zw).rgb;
 	float hem = 1. - smoothstep(.76,.987,cut.y);
 	float valid = style < 0 ? 0. : smoothstep(.00065,.004,max(cloth.r,max(cloth.g,cloth.b)));
 	vec3 base;
 	float dye = COLOR.r;
 	float skin = 0.;
+	float silk = 0.;
 	float plate = 0.;
 	float close_layer = 1.-smoothstep(2.9,7.8,length(VERTEX));
 	float working = counter_cut.w>0. ? 1.-smoothstep(2.15,3.55,-VERTEX.z) : 0.;
@@ -318,6 +369,11 @@ void fragment() {
 			}
 			base *= 1.-.16*seam;
 		}
+		if (style==40) {
+			float roll = .102*fillet(UV.y-5.,4.2)-.224*fillet(UV.y,1.84);
+			float press = fillet(UV.y-14.,10.)*thread(.085*UV.x+.14*UV.y);
+			base *= 1.+close_layer*(roll+.064*press-.124*fillet(UV.y-3.65,.88));
+		}
 		base *= COLOR.g * (.93 + .046*thread(UV.x*3.2)*thread(UV.y*2.9));
 	} else {
 		flesh *= 1. + .045*pores(UV2*.18) + .087*pores(UV2*1.52);
@@ -349,7 +405,17 @@ void fragment() {
 			float cotton = (1.-coat)*smoothstep(.15,.37,base.g)*(1.-smoothstep(48.,63.,side));
 			base = mix(base,shirt*.89,cotton);
 		}
-		base = mix(base, cloth, COLOR.a * valid * hem);
+		float bib = COLOR.a*valid*hem;
+		if (style==40) {
+			vec2 texel = UV*512.;
+			float blade = tie_front(texel);
+			vec3 cotton = mix(fabric.rgb*.87,base,smoothstep(436.,437.65,texel.y));
+			vec3 tucked = tie_tip(cloth,cotton,texel,UV2,silk);
+			silk *= blade*close_layer;
+			cloth = mix(cloth,tucked,blade);
+			bib = max(bib,blade);
+		}
+		base = mix(base,cloth,bib);
 		if (style==2) {
 			float x = abs(UV2.x);
 			float hem_y = min(288.-1.11*x,137.+x*1.17);
@@ -427,7 +493,8 @@ void fragment() {
 	if (UV2.y > 0. && COLOR.b > .5 && close_layer > 0.) {
 		float weave = thread(UV2.x*2.34+UV2.y*.83)*thread(UV2.y*3.1);
 		float folded = tension(UV2,drop) * (style==0 ? .48 : 1.);
-		float cloth_mask = (1.-skin)*smoothstep(106.,168.,UV2.y)*(1.-smoothstep(678.,754.,UV2.y));
+		// Keep the shirt's broad drag folds from crossing onto the silk.
+		float cloth_mask = (1.-skin)*smoothstep(106.,168.,UV2.y)*(1.-smoothstep(678.,754.,UV2.y))*(1.-.72*silk);
 		fibre = (.041*weave + .107*folded)*cloth_mask*close_layer;
 		base *= 1.+fibre;
 		// Contact at the cuff, colour at the elbow and a broad tendon
@@ -438,7 +505,9 @@ void fragment() {
 		float runner = thread(UV2.y*.077+abs(UV2.x)*.019);
 		base *= mix(vec3(1.),vec3(1.03,.965,.94)*(1.-.13*compression+.036*runner)*mix(vec3(1.),vec3(.94,.87,.86),elbow),arm*skin*close_layer);
 		float planes = 0.;
-		if (working>0. && COLOR.g>.32) {
+		if (style==40 && abs(UV2.x)>314. && UV2.y>437.) {
+			planes = shirt_cuff(base,UV2,close_layer);
+		} else if (working>0. && COLOR.g>.32) {
 			planes = working_sleeve(base,UV2,(COLOR.g-.5)*284.,skin,working);
 		} else if (arm*skin>0. && -VERTEX.z<2.6) {
 			// Preserve the cuff field. Subtle change of hue and paired
@@ -455,7 +524,7 @@ void fragment() {
 		// Differentiate height in view metres, then project the slope
 		// back into the tangent plane (no tangents in the skinned atlas).
 		float h = (.013*folded+.00041*weave)*cloth_mask + .00125*runner*arm*skin;
-		h = .19*h + .001*planes;
+		h = .19*h + .001*planes + .00135*silk;
 		vec3 dx = dFdx(VERTEX);
 		vec3 dy = dFdy(VERTEX);
 		vec3 slope = dx*dFdx(h)/max(1.e-8,dot(dx,dx)) + dy*dFdy(h)/max(1.e-8,dot(dy,dy));
@@ -468,8 +537,8 @@ void fragment() {
 		SPECULAR = .18+.2*plate;
 		RIM = .1;
 	} else {
-		ROUGHNESS = mix(cloth_roughness-fibre*.26,.62,skin)-.24*plate;
-		SPECULAR = mix(.19,.29,skin)+.09*plate;
+		ROUGHNESS = mix(cloth_roughness-fibre*.26,.62,skin)-.24*plate-.19*silk;
+		SPECULAR = mix(.19,.29,skin)+.09*plate+.045*silk;
 		if (skin>0. && working>0.) {
 			// A satin nail catches a broader highlight than polished plastic.
 			ROUGHNESS += .028*working*skin+.085*plate;

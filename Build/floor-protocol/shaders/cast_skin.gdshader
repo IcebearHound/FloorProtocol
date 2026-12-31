@@ -183,6 +183,18 @@ void fragment() {
 		}
 		albedo = mix(tone, albedo, COLOR.r);
 		float grain_mask = (1.-smoothstep(.45,1.5,footprint))*portrait;
+		vec2 socket = vec2(abs(UV2.x)-33.,UV2.y);
+		float lid = 1.-smoothstep(.4,1.,length(socket/vec2(21.,10.)));
+		if (lid>0. && portrait>0. && crooked_smile==0. && thirst==0.) {
+			// On high-contrast plates the photographed orbital fold sits
+			// under a second, sculpted shadow. Return a little cheek bounce
+			// where they overlap. Keep the socket interior, brows, actual
+			// lash strip and the entire moving cornea on their own masks.
+			float pigment = 1.-smoothstep(.055,.32,albedo.r/max(.024,tone.r));
+			float overlap = smoothstep(.15,.44,COLOR.g)*(1.-smoothstep(.72,.98,COLOR.g));
+			float lift = lid*portrait*COLOR.r*pigment*overlap;
+			albedo = mix(albedo,tone*vec3(.44,.39,.36),.34*lift);
+		}
 		albedo *= COLOR.g;
 		albedo = mix(albedo, vec3(.018,.004,.007), min(1.,COLOR.a*1.7));
 		float roots = min(1.,eye * 3.4)*.86;
@@ -211,9 +223,7 @@ void fragment() {
 		float lip = 1.-smoothstep(.2,1.,length(vec2(UV2.x,UV2.y+68.)/vec2(30.,12.)));
 		// Vascular warmth reaches the cheekbone, not the beard, whites
 		// or lip cavity. Keep pigmentation tied to each portrait.
-		vec2 socket = vec2(abs(UV2.x)-33.,UV2.y);
 		float flush = 1.-smoothstep(.1,1.,length((socket+vec2(-8.,26.))/vec2(26.,21.)));
-		float lid = 1.-smoothstep(.4,1.,length(socket/vec2(21.,10.)));
 		float blood = (.77*flush+.58*lid+.51*nose+.68*lip)*COLOR.r*(1.-COLOR.a);
 		albedo *= mix(vec3(1.),vec3(1.05,.963,.946),blood);
 		if (micro>0. && lip>0.) {
