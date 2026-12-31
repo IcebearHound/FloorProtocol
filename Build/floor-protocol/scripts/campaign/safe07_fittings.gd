@@ -169,7 +169,7 @@ func meal_ticket(holder: Node3D,code: String,signer: String="") -> Node3D:
 func sync(view: Dictionary):
 	var morning=view.stage=="morning"
 	var row=view.get("safe07",{}).get("live",{}).get(str(multiplayer.get_unique_id()),{})
-	var assigned=int(row.get("bed",-1)) if row.get("meal",false) and not morning else -1
+	var assigned=int(row.get("bed",-1)) if not morning and view.flags.get("meal",false) and row.get("meal",false) else -1
 	var state=[morning,view.evidence.has("morning_log"),view.evidence.has("morning_stub"),assigned]
 	if last_state==state: return
 	last_state=state

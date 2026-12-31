@@ -29,6 +29,7 @@ static func brief(view: Dictionary,key: String,patient: String="") -> Array:
 				return ["核对早餐名单","昨晚是十二份。配餐员说，\n早饭还按同一张单子领。"]
 		if facts.has("medic"): return ["认一认门外的人","陈医生说过，八点去隔离区。\n八点二十，门外却是他的声音。"]
 		return ["听听门外的动静","有人自称陈医生，想让你开门。"]
+	var live=view.get("safe07",{}).get("live",{})
 	match key:
 		"register":
 			if "E-02" in f.get("history",[]): return ["抵达 SAFE-07","清晨上的车，下车时天都黑了。\n物资在 B-07，签收后留好副联。"]
@@ -40,7 +41,11 @@ static func brief(view: Dictionary,key: String,patient: String="") -> Array:
 		"meal":
 			if facts.has("medic"): return ["先吃口热饭","今晚留观，陈医生值夜班。\n八点去隔离区，林护士接班。"]
 			return ["领取晚餐","体检结束了，先吃饭再去寝室。"]
-		"safe_meal_table": return ["吃完晚餐","配餐员让你把单子收好。\n明早还得用。"]
+		"safe_meal_table":
+			if live.size()>1: return ["吃完自己的晚餐","每人领一碗，轮流在蓝餐垫上吃。\n收好餐票，明早还得用。"]
+			return ["吃完晚餐","配餐员让你把单子收好。\n明早还得用。"]
+	if key.is_empty() and view.stage=="intake" and not view.get("flags",{}).get("meal",false) and Intake.dinners_finished(live)>0:
+		return ["等同伴吃完","把蓝餐垫让给同伴。\n大家吃完，寝室区才开门。"]
 	if view.get("sleep_scene",{}).has("safe07_points"): return ["安心过夜","门禁落锁，走廊里有人值守。"]
 	if facts.has("meal"): return ["按床号找寝室","腕带和餐票上是同一个号。\n今晚这批人，一共十二位。"]
 	return ["安顿下来","交接区按床号安排今晚的住处。"]
@@ -78,7 +83,10 @@ static func step(view: Dictionary,peer: int,inside: bool) -> Dictionary:
 		for i in fields.size():
 			if not row.get(fields[i],false):
 				var station=CARE[i]
+				if station[0]=="safe_meal_table" and action!=station[0] and Intake.table_busy(view):
+					return point(station[0],station[1],"同伴正在吃饭，等蓝餐垫空出来")
 				return point(station[0],station[1],station[3] if action==station[0] else station[2])
+		if not view.flags.get("meal",false): return point("","餐厅",Intake.dinner_wait(view))
 	var bed=int(row.get("bed",-1))
 	if bed<0 or bed>=Intake.BED_KEYS.size(): return point("","寝室","等候分配床位")
 	var room="西寝室" if Intake.Knock.room_for(bed)=="safe_room_left" else "东寝室"

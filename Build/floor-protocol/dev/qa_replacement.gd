@@ -122,6 +122,40 @@ func late_beds():
 	ward.refresh_live()
 	check(resident.bed==bed and ward.profile(6).bed!=bed and not ward.refresh_live(),"a lobby newcomer cannot take a saved bed on the first refresh")
 
+func dinner_roll():
+	var host=State.new()
+	host.begin(944)
+	var members={1:"1".repeat(64),2:"2".repeat(64)}
+	host.connected_members=members
+	var players={1:true,2:true}
+	var ward=Intake.new()
+	ward.c={"model":host,"member_tokens":members,"game":{"players":players,"roster":{}}}
+	host.transition("intake")
+	for field in ["register","medical","meal"]: host.data.flags[field]=true
+	ward.migrate()
+	ward.refresh_live()
+	check(not host.flag("meal") and not ward.profile(1).meal_taken and not ward.profile(2).meal,"a legacy party receipt cannot feed two new wristbands")
+	var first=ward.profile(1)
+	first.meal_taken=true; first.meal=true
+	ward.profile(2).meal_taken=true
+	ward.refresh_live()
+	host.act("intake","meal")
+	check(not host.flag("meal") and not host.has_fact("meal"),"the old counter shortcut cannot complete the last bowl")
+	host.data.flags.meal=true
+	host.act("sleep")
+	check(host.data.stage=="intake","even a stale team flag cannot bypass a full bowl")
+	var guest=members[2]
+	members.erase(2); players.erase(2)
+	ward.refresh_live()
+	check(ward.care_complete() and host.has_fact("meal"),"an offline diner does not hold the party")
+	members[38]=guest; players[38]=true
+	ward.refresh_live()
+	var view=host.public_view()
+	check(not ward.care_complete() and Guide.step(view,38,false).key=="safe_meal_table" and "1/2" in Guide.step(view,1,false).text,"a returning diner keeps the bowl, not the shared receipt")
+	members[38]="3".repeat(64)
+	ward.refresh_live()
+	check(not ward.profile(38).meal_taken and not host.flag("meal") and ward.profile(1).meal,"a replacement cannot inherit the bowl or eat for the first resident")
+
 func resume_ward(returning: bool):
 	var host=State.new()
 	host.begin(944)
@@ -211,6 +245,7 @@ func legacy():
 func _initialize():
 	for count in range(1,9): reconnect(count)
 	late_beds()
+	dinner_roll()
 	resume_ward(false)
 	resume_ward(true)
 	breakfast(false)

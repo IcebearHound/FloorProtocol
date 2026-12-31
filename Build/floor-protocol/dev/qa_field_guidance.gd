@@ -51,9 +51,14 @@ func run():
 		var id=bed+1
 		var row={"bed":bed,"register":false,"medical":false,"meal_taken":false,"meal":false,"ready":false}
 		view.safe07.live[str(id)]=row
+		view.flags.meal=false
+		if bed>0:
+			var waiting=Guide.step(view,1,true)
+			check(waiting.key.is_empty() and "%d/%d"%[bed,id] in waiting.text,"no bed waypoint until the new diner finishes")
 		for pair in [["register","register"],["medical","medical"],["meal_taken","meal"],["meal","safe_meal_table"]]:
 			check(Guide.step(view,id,false).key==pair[1],"personal next desk %d: %s"%[id,pair[1]])
 			row[pair[0]]=true
+		view.flags.meal=true
 		var door="safe_room_left" if bed in [0,1,4,5] else "safe_room_right"
 		view.flags[door+"_open"]=true
 		check(Guide.step(view,id,false).key==door,"find own room %d"%id)

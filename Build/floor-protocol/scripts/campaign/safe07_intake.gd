@@ -109,6 +109,7 @@ static func valid(data: Dictionary) -> bool:
 		if not row is Dictionary: return false
 		for field in ["register","medical","meal_taken","meal","ready"]:
 			if not row.get(field) is bool: return false
+		if row.meal and not row.meal_taken: return false
 		if not valid_mark(row): return false
 		var bed=row.get("bed")
 		if not (bed is int or bed is float) or not is_finite(float(bed)) or bed!=floor(float(bed)) or bed<0 or bed>7 or slots.has(int(bed)): return false
@@ -202,8 +203,7 @@ func setup(chapter):
 
 func migrate():
 	if c.model.data.has("safe07"): return
-	# Legacy checkpoint completion is preserved; new arrivals have no such
-	# flags and must sign, be examined, collect a bowl, and eat it in person.
+	# Preserve the old counter stamps. A shared receipt is not a personal meal.
 	var flags=c.model.data.flags
 	c.model.data["safe07"]={"version":VERSION,"profiles":{},"live":{},"activities":{},"legacy":{"register":bool(flags.get("register",false)),"medical":bool(flags.get("medical",false)),"meal":bool(flags.get("meal",false))}}
 
@@ -216,7 +216,12 @@ func profile(id: int) -> Dictionary:
 	var s=c.model.data.safe07
 	if not s.profiles.has(stable):
 		var legacy=s.legacy
-		s.profiles[stable]={"register":legacy.register,"medical":legacy.medical,"meal_taken":legacy.meal,"meal":legacy.meal,"bed":-1,"injury":{}}
+		# Only a pre-profile night already spent here is past dinner. Never
+		# copy the previous party's meal onto a new wristband during intake.
+		var stage=c.model.data.stage
+		var saved_night=stage=="safe_night" and c.model.data.get("members",{}).get(stable,{}).get("stage","")=="safe_night"
+		var ate=legacy.meal and (stage=="morning" or saved_night)
+		s.profiles[stable]={"register":legacy.register,"medical":legacy.medical,"meal_taken":ate,"meal":ate,"bed":-1,"injury":{}}
 	return s.profiles[stable]
 
 func live_row(id: int) -> Dictionary:
@@ -254,13 +259,34 @@ func refresh_live() -> bool:
 		next[str(id)].serial=bands[str(id)].serial
 		if row.get("rested_sticks",false): next[str(id)].rested_sticks=true
 	s.live=next
+	var was_fed=c.model.flag("meal")
 	if c.model.data.stage=="intake": refresh_care_flags()
-	return previous!=next
+	return previous!=next or was_fed!=c.model.flag("meal")
+
+static func dinners_finished(live: Dictionary) -> int:
+	var count=0
+	for peer in live:
+		var row=live[peer]
+		if row.get("meal_taken",false) and row.get("meal",false): count+=1
+	return count
+
+static func dinner_wait(view: Dictionary) -> String:
+	var live=view.safe07.live
+	var count=dinners_finished(live)
+	if count==live.size(): return "等同伴入场"
+	return "已吃完 %d/%d，等同伴用餐"%[count,live.size()]
 
 func refresh_care_flags():
-	var rows=c.model.data.safe07.live.values()
-	for field in ["register","medical","meal"]:
-		c.model.data.flags[field]=not rows.is_empty() and rows.all(func(row):return row[field])
+	var live=c.model.data.safe07.live
+	var assigned=not live.is_empty() and live.size()==c.game.players.size()
+	var rows=live.values()
+	for field in ["register","medical"]:
+		c.model.data.flags[field]=assigned and rows.all(func(row):return row[field])
+	c.model.data.flags.meal=assigned and dinners_finished(live)==live.size()
+	# A departing diner may also be the last outstanding one. Keep the
+	# shared evidence separate from each person's bowl and nutrition.
+	if c.model.flag("meal") and not c.model.has_fact("meal"):
+		c.model.fact("meal","晚餐票 · 12",c.model.dinner_text())
 
 func care_complete() -> bool:
 	return c.model.flag("register") and c.model.flag("medical") and c.model.flag("meal")
@@ -338,7 +364,7 @@ func perform(id: int,action: String,value: String,station: String):
 	if value=="take":
 		if row.meal_taken: c.send_message(id,"配餐员：你那一份已经领过了，端到餐桌上慢慢吃。"); return
 	if value=="eat" and (not row.meal_taken or row.meal):
-		c.send_message(id,"先到配餐员面前领热饭。" if not row.meal_taken else "热饭吃完了，回寝室休息吧。"); return
+		c.send_message(id,"先到配餐员面前领热饭。" if not row.meal_taken else "你已经吃完这份热饭了。"); return
 	if c.Household.carrying(c.model.data,id): c.send_message(id,"先把手中的东西放下。"); return
 	work[id]={"token":token(id),"action":value,"station":station,"elapsed":0.0,"position":c.game.players[id].global_position}
 	c.model.data.safe07.activities[str(id)]={"action":value,"station":station,"started":float(c.model.data.total_time)}
@@ -374,7 +400,6 @@ func finish_work(id: int,task: Dictionary):
 			var n=c.Nutrition.state(c.model.data,id)
 			n.hunger=minf(100,float(n.hunger)+55); n.hydration=minf(100,float(n.hydration)+45)
 			p.health=minf(p.max_health(),p.health+12); p.stamina=p.max_stamina(); c.vitals.remember(p)
-			c.model.fact("meal","晚餐票 · 12",c.model.dinner_text())
 			c.game.sound.spatial("cloth",p.global_position,-27)
 	var title={"register":"签收保管清单","medical":"入区体检","take":"领取晚餐","eat":"用完晚餐"}
 	c.model.task_completed.emit(title[task.action],id)
@@ -403,6 +428,7 @@ func settle(id: int,station: String):
 	var row=profile(id); var bed=int(row.bed)
 	if bed<0 or station!=BED_KEYS[bed]: c.send_message(id,"这张床留给同伴，你的床在另一侧。"); return
 	if not row.register or not row.medical or not row.meal: c.send_message(id,"先核对清单、检查伤口并吃过热饭，再安心睡觉。"); return
+	if not ready.has(id) and not c.model.flag("meal"): c.send_message(id,dinner_wait(c.model.data)); return
 	if not inside_room(c.game.players[id],bed): return
 	if not door_closed(room_for(bed)): c.send_message(id,"先亲手关好寝室门，再上床休息。"); return
 	if ready.has(id):
@@ -428,6 +454,7 @@ func begin_sleep():
 	# This is the sole legacy stage transition. All individual care, physical
 	# door closure and fresh bed consent have already passed the host checks.
 	if c.model.data.stage=="intake": c.model.act("sleep","",{"id":1,"station":"sleep"})
+	if c.model.data.stage!="safe_night": return
 	c.model.data["sleep_scene"]={"serial":float(c.model.data.total_time),"started":float(c.model.data.total_time),"duration":7.2,"nightmare":false,"station":"sleep","owner":0,"safe07_points":points,"beds":c.furniture.hand_over("ward")}
 	ready.clear(); commit(); c.update_stage()
 
@@ -470,12 +497,15 @@ func tick(delta: float):
 	if is_instance_valid(transfer) and transfer.follow(c): return
 	visuals(delta)
 
+static func table_busy(view: Dictionary) -> bool:
+	return view.safe07.get("activities",{}).values().any(func(job):return job.action=="eat")
+
 # The empty seat is personal. A second guest still uses the real mat and
 # cannot be interrupted or have their meal marked on someone else's behalf.
 static func can_mark(view: Dictionary,row: Dictionary) -> bool:
 	if view.stage!="intake" or not row.get("meal",false) or not row.get("meal_taken",false): return false
 	if row.get("rested_sticks",false) or row.get("ready",false): return false
-	return not view.safe07.activities.values().any(func(item):return item.action=="eat")
+	return not table_busy(view)
 
 func hint(key: String) -> String:
 	if not enabled(): return ""
@@ -514,10 +544,13 @@ func station_hint(key: String) -> String:
 	if key=="meal": return offer(key,"[ E ] 接过碗和餐票") if not row.get("meal_taken",false) else ""
 	if key=="safe_meal_table":
 		if row.get("meal",false): return offer(key,"[ 左键 ] 在对面的碗上横放筷子") if can_mark(c.public,row) else ""
-		return offer(key,"[ E ] 放下饭碗吃饭") if row.get("meal_taken",false) else "先到配餐台领饭"
+		if not row.get("meal_taken",false): return "先到配餐台领饭"
+		if table_busy(c.public): return "同伴正在吃饭，稍等一下"
+		return offer(key,"[ E ] 放下饭碗吃饭")
 	if key in BED_KEYS:
 		if BED_KEYS.find(key)!=int(row.get("bed",-1)): return "同伴的床"
 		if not row.get("meal",false): return "吃过热饭，再回床边休息"
+		if not row.get("ready",false) and not c.public.flags.get("meal",false): return dinner_wait(c.public)
 		if c.public.flags.get(room_for(int(row.bed))+"_open",false): return "先从里面关好寝室门"
 		return "[ Esc ] 起身" if row.get("ready",false) else offer(key,"[ E ] 上床休息")
 	return ""

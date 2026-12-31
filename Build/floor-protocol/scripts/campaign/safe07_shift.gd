@@ -177,7 +177,7 @@ func sync(c):
 	var view=c.public
 	if shift!=view.stage: set_shift(c)
 	var row=c.safe07.live_row(c.game.multiplayer.get_unique_id())
-	var slot=int(row.get("bed",-1)) if row.get("meal",false) and shift!="morning" else -1
+	var slot=int(row.get("bed",-1)) if shift!="morning" and view.flags.get("meal",false) and row.get("meal",false) else -1
 	if assigned_slot!=slot:
 		for i in bedside.size(): bedside[i].visible=i==slot
 		assigned_slot=slot

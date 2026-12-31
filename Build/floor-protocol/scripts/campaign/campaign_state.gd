@@ -340,6 +340,9 @@ func _record_history(kind: String,speaker: String,body: String,actor: int,statio
 	if data.dialogue_log.size()>200: data.dialogue_log.pop_front()
 
 func act(action: String,value: String="",who: Dictionary={}) -> String:
+	# Once wristbands exist, only the host's physical service jobs can
+	# stamp them. The old single-step counter must not set a party flag.
+	if action=="intake" and data.has("safe07"): return "请本人到窗口办理。"
 	if action=="morning" and value=="alarm" and data.has("safe07_dispatch"): return ""
 	var before_funds=int(data.funds)
 	var job=Jobs.state(data,value) if action=="job_visit" else Civic.state(data,value) if action=="civic_visit" else {}
@@ -479,6 +482,10 @@ func _act(action: String,value: String="",who: Dictionary={}) -> String:
 		return {"register":"登记号 %s，东西存 B-07，按清单可以取回。陈医生在右边。"%serial,"medical":"伤口处理好了，今晚好好休息。我明早八点到九点在隔离区复诊，公共区有事找林护士。","meal":"这一批十二个人，名单对上了。给，热的，小心烫。配餐单自己收着，明早还按这张核对。寝室今晚有独立门禁，可以睡个整觉。"}[value]
 	if action=="sleep" and stage=="intake":
 		if not flag("register") or not flag("medical") or not flag("meal"): return "先完成登记、体检和用餐，再到寝室休息。"
+		if data.has("safe07"):
+			var live=data.safe07.live
+			if live.is_empty() or preload("res://scripts/campaign/safe07_intake.gd").dinners_finished(live)!=live.size():
+				return "等大家都吃完晚餐，再回寝室。"
 		transition("safe_night")
 		task_completed.emit("全员入住寝室",0)
 		return "门禁落了锁，走廊有人值守。今晚可以安心睡觉了。"

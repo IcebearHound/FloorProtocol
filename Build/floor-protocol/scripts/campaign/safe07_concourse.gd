@@ -51,7 +51,8 @@ func setup(c):
 
 func permits(c,id: int,door: int,z: float) -> bool:
 	if c.public.stage!="intake": return true
-	if door==WING: return z<0. or c.safe07.live_row(id).get("meal",false)
+	# Always allow the way back out, including after a late arrival.
+	if door==WING: return z<0. or (c.public.flags.get("meal",false) and c.safe07.live_row(id).get("meal",false))
 	if door==SOUTH: return z<0. or c.safe07.live_row(id).get("medical",false)
 	return true
 

@@ -112,8 +112,22 @@ func ward_route():
 		c.door_pivot(key).rotation.y=0.
 	for id in game.players:
 		var row=ward.profile(id)
-		for field in ["register","medical","meal_taken","meal"]: row[field]=true
+		for field in ["register","medical","meal_taken"]: row[field]=true
+		row.meal=id!=8
 	ward.commit()
+	ward_bed(1)
+	if not check(ward.ready.is_empty() and c.furniture.session(1).is_empty() and "7/8" in c.safe_guidance().text,"seven dinners and one full bowl cannot open the beds"): return
+	if not check(not ward.hall.permits(c,1,ward.Hall.WING,1.) and ward.hall.permits(c,1,ward.Hall.WING,-1.),"ward entrance waits but exit stays free"): return
+	var last=game.players[8]
+	var mat=preload("res://scripts/campaign/safe07_route.gd").APPROACH.safe_meal_table
+	last.global_position=c.map.to_global(mat+Vector3.UP*.02); last.target_pos=last.position
+	c.ready_peers[8]=true
+	ward.perform(8,"safe07","eat","safe_meal_table")
+	if not check(ward.work.has(8) and not c.model.flag("meal"),"the last diner has started but not finished"): return
+	c.model.data.total_time+=ward.DURATIONS.eat
+	ward.tick(ward.DURATIONS.eat)
+	c.ready_peers.erase(8)
+	if not check(ward.live_row(8).meal and c.model.flag("meal") and ward.hall.permits(c,1,ward.Hall.WING,1.),"last personal dinner clears the ward entrance"): return
 	ward_bed(1)
 	await step_rest(2.4)
 	if not check(ward.ready.has(1) and c.public.stage=="intake" and is_instance_valid(c.furniture.handset()),"SAFE-07 waits with handset"): return
