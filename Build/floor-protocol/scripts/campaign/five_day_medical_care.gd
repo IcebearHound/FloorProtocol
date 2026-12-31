@@ -231,8 +231,26 @@ func record_turn() -> Dictionary:
 		return {"value":"card","title":"拿起图示卡"}
 	return {"value":"record","title":"继续填写伤情卡" if float(hold.get("progress",0))>0 else "填写伤情卡"}
 
-# A newly arrived helper takes over a solo/legacy wrap at the same progress.
-# Losing a helper must not leave a live but incapacitated owner on the hold.
+func owns_wrap(hold: Dictionary,token: String) -> bool:
+	return token.length()==64 and hold.get("token","")==token
+
+func can_keep_wrap(hold: Dictionary,token: String,patient_id: int) -> bool:
+	var actor=int(hold.actor)
+	return owns_wrap(hold,token) and Physical.live(c.game.players.get(actor)) and (actor!=patient_id or not has_helper(patient_id))
+
+func release_wrap(hold: Dictionary):
+	var actor=int(hold.actor)
+	hold["released"]=true
+	if w.inputs.get(actor,{}).get("task")=="dress": w.inputs.erase(actor)
+
+# A reused peer number does not own the previous hand or its last pulse.
+# Keep the wrap itself on the patient, including progress from older saves.
+func release_stale_wrap(patient_id: int):
+	var hold=c.model.data.five_day.get("holds",{}).get("dress",{})
+	if hold.is_empty() or hold.get("released",false): return
+	if not can_keep_wrap(hold,c.member_tokens.get(int(hold.actor),""),patient_id):
+		release_wrap(hold)
+
 func update_wound(delta: float):
 	if not c.game.authority: return
 	var f=c.model.data.five_day; var s=state()
@@ -240,12 +258,7 @@ func update_wound(delta: float):
 	var id=injured_id()
 	f.injury.actor=id
 	if f.injury.get("treated",false) or f.done.has("dress") or f.get("failed",false): return
-	var hold=f.holds.get("dress",{})
-	if not hold.is_empty() and not hold.get("released",false):
-		var actor=int(hold.actor); var owner=c.game.players.get(actor)
-		if not is_instance_valid(owner) or owner.downed or owner.captured or (actor==id and has_helper(id)):
-			hold.released=true
-			w.inputs.erase(actor)
+	release_stale_wrap(id)
 	var hurt=c.game.players.get(id)
 	if not is_instance_valid(hurt) or hurt.downed or hurt.captured or delta<=0.: return
 	# Only the host's live bedside time counts. Store the remainder before
@@ -338,6 +351,9 @@ func guard(task: String,id: int) -> String:
 	if task=="kit" and not f.items.get("medical_kit",false): return "请将医院取得的密封医疗包取到操作面。"
 	if task=="dress":
 		var patient_id=injured_id()
+		# A helper's request can arrive between a roster change and the next tick.
+		release_stale_wrap(patient_id)
+		if not Physical.live(c.game.players.get(id)) or str(c.member_tokens.get(id,"")).length()!=64: return "恢复行动后再接手包扎。"
 		if patient_id==0: return "伤者身份不在线，请等原伤者重新连接；不会把伤势转给新队员。"
 		if id==patient_id and has_helper(patient_id): return "稳住手臂，让队友靠近你，按住 E 包扎。"
 		if not Physical.live(c.game.players[patient_id]): return "先让伤者恢复行动。"
@@ -463,8 +479,8 @@ func request(id: int,value: String):
 	if value=="handoff":
 		if c.model.data.five_day.event!="D5-07" or w.request_context(id,"injured_player").is_empty(): return
 		var hold=c.model.data.five_day.holds.get("dress",{})
-		if hold.is_empty() or int(hold.actor)!=id: return
-		hold["released"]=true; w.inputs.erase(id); w.commit(); return
+		if hold.is_empty() or hold.get("released",false) or int(hold.actor)!=id or not owns_wrap(hold,c.member_tokens.get(id,"")): return
+		release_wrap(hold); w.commit(); return
 	if value in ["water","position"]:
 		if c.model.data.five_day.event!="D5-07" or position_context(id).is_empty(): return
 		if value=="water" and Supplies.water_count(c.model.data)<1:
@@ -625,18 +641,20 @@ func dressing_turn() -> Dictionary:
 	var f=c.public.five_day; var me=c.game.local_player
 	var hold=f.holds.get("dress",{}); var id=int(hold.get("actor",0))
 	var owner=c.game.players.get(id)
-	var hurt=c.game.players.get(int(f.injury.get("actor",0)))
+	var patient_id=int(f.injury.get("actor",0)); var hurt=c.game.players.get(patient_id)
 	var needs_helper=hurt==me and has_helper(me.peer_id)
-	var released=hold.get("released",false) or (id!=0 and (not is_instance_valid(owner) or owner.downed or owner.captured or (owner==hurt and has_helper(id))))
-	var waiting=id!=0 and id!=me.peer_id and not released
+	var token=Identity.token(c,id)
+	var mine=id==me.peer_id and owns_wrap(hold,token)
+	var released=hold.get("released",false) or (id!=0 and not can_keep_wrap(hold,token,patient_id))
+	var waiting=id!=0 and not mine and not released
 	var near=Physical.live(hurt) and me.global_position.distance_to(hurt.global_position)<=1.9
 	var pass_to=false
-	if near and id==me.peer_id and not released and float(hold.get("progress",0))>0:
+	if near and mine and not released and float(hold.get("progress",0))>0:
 		for ally in c.game.players.values():
 			if ally!=me and ally!=hurt and Physical.live(ally) and ally.global_position.distance_to(hurt.global_position)<=1.9:
 				pass_to=true; break
 	var who=str(owner.name_tag).left(7) if waiting else ""
-	return {"waiting":waiting,"offered":released,"mine":id==me.peer_id,"handoff":pass_to,"who":who,"near":near,"patient":hurt==me,"needs_helper":needs_helper}
+	return {"waiting":waiting,"offered":released,"mine":mine,"handoff":pass_to,"who":who,"near":near,"patient":hurt==me,"needs_helper":needs_helper}
 
 func dress_hint() -> String:
 	var turn=dressing_turn()

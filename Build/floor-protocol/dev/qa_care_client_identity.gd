@@ -51,17 +51,28 @@ func check_bedside_turns(w,care,p,remote,local_token,remote_token):
 	check(care.input(e) and w.c.requests==[["five_act","D5-07/kit","medical_surface"]],"one E requests only kit opening")
 	w.c.requests.clear()
 	f.done.erase("light"); s.lamp_fixed=false; s.light_seconds=0.; s.supplies=saved
-	f.holds.dress={"progress":1.5,"actor":p.peer_id}
+	f.holds.dress={"progress":1.5,"actor":p.peer_id,"token":local_token}
 	check(not care.dressing_turn().handoff,"a patient is not a spare caregiver")
 	var other=Player.new(); other.peer_id=37; root.add_child(other); other.position=remote.position
 	w.c.game.players[37]=other
 	check(care.dressing_turn().handoff,"a third, nearby player can take over")
+	var previous="previous-caregiver".sha256_text()
+	f.holds.dress.token=previous
+	var turn=care.dressing_turn()
+	check(turn.offered and not turn.mine and not turn.handoff and care.dress_hint()=="[ 按住 E ] 接手包扎","a reused local slot gets a takeover prompt, never the former helper's controls")
+	f.holds.dress.token=local_token
 	other.position.x=3.1
 	check(not care.dressing_turn().handoff,"no unreachable handoff")
-	f.holds.dress.actor=37
+	f.holds.dress.actor=37; f.holds.dress.token=previous
+	s.rotation.live[previous]=37
 	check(care.dressing_turn().waiting,"another caregiver owns the ongoing treatment")
+	s.rotation.live.erase(previous)
+	var replacement="replacement-caregiver".sha256_text()
+	s.rotation.live[replacement]=37
+	check(care.dressing_turn().offered and not care.dressing_turn().waiting,"a replacement on the former helper's remote slot does not block other helpers")
+	s.rotation.live.erase(replacement)
 	w.c.game.players.erase(37); other.queue_free()
-	f.holds.dress.actor=remote.peer_id
+	f.holds.dress.actor=remote.peer_id; f.holds.dress.token=remote_token
 	check(care.dressing_turn().offered,"an old solo hold becomes available to the new helper")
 	w.c.game.local_player=remote
 	f.done.kit=true; w.c.aimed="five_patient"

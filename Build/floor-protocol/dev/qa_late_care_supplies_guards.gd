@@ -77,6 +77,7 @@ class World extends RefCounted:
 	var preparation
 	var care
 	var commits=0
+	var inputs={}
 	func commit(): commits+=1
 	func finish_task(_event,task,who):
 		if care.guard(task,who.id).is_empty(): c.model.data.five_day.done[task]=true; care.effect(task,who)
@@ -142,6 +143,34 @@ func check_lamp_relay():
 	check(s.lamp_fixed and not s.has("mounted_flashlight") and reserve.goods.battery==0 and reserve.radio_cell and Care.valid(s) and care.rest.missing(s).is_empty(),"one spare cell lights the watch after a return; it is not a detachable personal torch")
 	check(not care.return_mounted_flashlight() and stock.flashlight==2 and bags[a].flashlight==1 and bags[b].flashlight==1,"ending the watch cannot return any extra torches")
 	p.free(); q.free()
+
+func check_dressing_relay(w,care):
+	var c=w.c; var f=c.model.data.five_day
+	var former=c.member_tokens[2]; var relief="other-dresser".sha256_text()
+	var helper=Player.new(); helper.peer_id=3; root.add_child(helper); helper.position=Vector3(-.15,0,1.2)
+	c.game.players[3]=helper; c.member_tokens[3]=relief
+	c.model.data.stage="home"; f.version=w.Rules.VERSION; f.done.kit=true
+	var held={"actor":2,"progress":2.25,"station":"injured_player","released":false,"token":former}
+	f.holds={"dress":held}
+	var who={"id":3,"task":"dress","held":true,"station":"injured_player","token":relief,"online":[1,2,3]}
+	w.inputs[2]={"task":"dress"}
+	care.update_wound(0.)
+	check(not held.released and w.inputs.has(2) and not w.Rules.start_hold(c.model,"D5-07","dress",who).ok,"a live original dresser retains exclusive work")
+	c.member_tokens[2]="replacement-on-same-peer".sha256_text()
+	care.request(2,"handoff")
+	check(not held.released and w.inputs.has(2),"a reused peer number cannot offer the old helper's bandage")
+	care.update_wound(0.)
+	check(held.released and not w.inputs.has(2) and held.progress==2.25 and held.token==former,"a reused number releases the stale pulse, not the work")
+	# Also cover a new request arriving before the first wound tick.
+	held.released=false; w.inputs[2]={"task":"dress"}
+	check(care.guard("dress",3).is_empty() and w.Rules.start_hold(c.model,"D5-07","dress",who).ok and not w.inputs.has(2) and held.actor==3 and held.token==relief and held.progress==2.25,"another helper can take over immediately with the full wrap intact")
+	w.Rules.hold_tick(c.model,.25,{3:who})
+	w.inputs[3]={"task":"dress"}; care.request(3,"handoff")
+	check(held.released and not w.inputs.has(3) and held.progress==2.5,"the new helper can progress and explicitly hand off")
+	held.released=false; held.erase("token")
+	care.update_wound(0.)
+	check(held.released and held.progress==2.5,"an unbound legacy wrap is available without guessing an owner")
+	f.holds.clear(); c.member_tokens[2]=former; c.member_tokens.erase(3); c.game.players.erase(3); helper.free()
 
 func run():
 	check_lamp_relay()
@@ -251,6 +280,7 @@ func run():
 	w.c.game.players.erase(2)
 	check(care.guard("dress",1).is_empty(),"sole remaining patient can finish the wound")
 	w.c.game.players[2]=light
+	check_dressing_relay(w,care)
 	check(Care.beam_geometry(Vector3(0,1,1),Vector3.FORWARD,Vector3(0,1,0)) and not Care.beam_geometry(Vector3(0,1,4),Vector3.FORWARD,Vector3(0,1,0)),"care beam respects actual bedside distance")
 	for item in Supplies.KEYS:
 		var object=supply_model(item); root.add_child(object); care.models[item]=object; care.supplies.resting_bases[item]=object.basis
