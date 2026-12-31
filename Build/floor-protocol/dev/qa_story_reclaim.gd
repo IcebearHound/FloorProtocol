@@ -32,6 +32,7 @@ func sample():
 func _initialize():
 	parcel_cameras()
 	repair_kits()
+	clinic_cargo()
 	fuel_pack()
 	var c=sample()
 	var data=c.model.data
@@ -233,7 +234,35 @@ func repair_kits():
 	Physical.record_parts(data,guest,1)
 	check(Physical.reclaim_story_items(c) and ledger.bags[guest].parts==2,"the explicit case withdrawal covers only the actually broken side window")
 
+func clinic_cargo():
+	for state in ["carried","crate_loaded","delivered"]:
+		var c=sample(); var data=c.model.data; var ledger=data.physical_items
+		data.five_day.event="D3-02"
+		data.five_day.world.clinic={"collected":true,"crate_loaded":state=="crate_loaded","delivered":state=="delivered"}
+		ledger.ground={"1":{"region":"home","item":"clinic_crate","at":[1,0,1]},"2":{"region":"home","item":"water","at":[2,0,1]}}
+		ledger.ground_serial=2
+		if state!="carried":
+			ledger.bags[guest].clinic_crate=1
+			data.members[guest]={"personal_inventory":{"equipped":"clinic_crate"}}
+		check(Physical.reclaim_story_items(c)==(state!="carried"),"only a sealed trolley or signed delivery retires loose duplicates")
+		check(ledger.ground.has("2") and ledger.ground.has("1")==(state=="carried") and ledger.ground_serial==(2 if state=="carried" else 3),"ground revision and unrelated loot survive clinic migration")
+		if state!="carried": check(ledger.bags[guest].clinic_crate==0 and data.members[guest].personal_inventory.equipped=="none","no duplicate crate in the returning resident's hand")
+		check(not Physical.reclaim_story_items(c),"clinic cargo cleanup is idempotent")
+
 func fuel_pack():
+	for collected in [false,true]:
+		var old=sample(); var restored=old.model.data
+		var f=restored.five_day
+		f.event="D2-03"; f.done={"isolate":true}
+		f.world={"fuel":{"collected":collected},"reserve":{"gear":{"portable_power":true}}}
+		f.items={"tester":true,"portable_power":true,"strap":true}
+		var original=restored.physical_items.bags.duplicate(true)
+		Physical.reconcile(old,7); Physical.reconcile(old,1)
+		check(f.done.has("power")==collected and restored.physical_items.bags==original,"only an actual empty fuel tray restores the pickup; no kit reissued")
+		check(Physical.custody_hint(restored,1,"portable_power","电源").contains("储备箱"),"the charge station points back to the early deposit")
+		f.world.reserve.gear.erase("portable_power")
+		restored.physical_items.bags[guest].portable_power=1
+		check(Physical.custody_hint(restored,1,"portable_power","电源").contains("队友"),"the early deposit hint follows the actual withdrawal")
 	for step in ["power","isolate","module","ground"]:
 		var c=sample()
 		var data=c.model.data

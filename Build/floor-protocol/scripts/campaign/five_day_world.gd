@@ -561,9 +561,8 @@ func charge_blocker_hint(task: Dictionary) -> String:
 		if p.inventory.equipped!="portable_power": return "[ E ] 拿出便携电源"
 		if p.inventory.bag_open or p.monitor or p.inventory.busy(p): return "拿稳便携电源后再充电"
 		return ""
-	for peer in c.game.players:
-		if peer!=p.peer_id and int(bags.get(str(members.get(str(peer),"")),{}).get("portable_power",0))>0:
-			return "便携电源由队友携带 · 请让携带者来充电"
+	var source=preload("res://scripts/campaign/physical_items.gd").custody_hint(c.public,p.peer_id,"portable_power","便携电源")
+	if not source.is_empty(): return source
 	return "身上没有便携电源 · 先取回电源再充电"
 
 func _interaction_hint(key: String) -> String:
@@ -735,7 +734,7 @@ func _interaction_hint(key: String) -> String:
 			var p=c.game.local_player
 			if int(physical.owned(c.public,p.peer_id).get(part,0))<=0:
 				var title=c.campaign_inventory.receipt_title(part)
-				if path in ["D2-01/glass","D3-02/trolley"]:
+				if path in ["D2-01/glass","D3-02/trolley","D4-02/power","D4-02/alarm"]:
 					var source=physical.custody_hint(c.public,p.peer_id,part,title)
 					if not source.is_empty(): return source
 				return "需要"+title

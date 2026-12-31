@@ -190,6 +190,23 @@ func adapter_checks(p):
 	check(reserve.state().gear.get("medical_kit",false) and Physical.owned(c.model.data,p.peer_id).get("medical_kit",0)==0,"aimed reserve deposit moves original kit out of bag")
 	reserve.request(p.peer_id,"gear_take:medical_kit"); check(not reserve.state().gear.has("medical_kit") and Physical.owned(c.model.data,p.peer_id).get("medical_kit",0)==1,"E reserve withdrawal restores exactly one owned kit")
 	var night=c.model.data.five_day
+	# Before the patrol, "power" means receipt at the fuel window, not wiring.
+	var initial_done=night.done.duplicate(true)
+	for early in [true,false]:
+		c.model.data.day=2; night.event="D2-03"; night.done={"isolate":true,"power":true}
+		night.items.portable_power=true
+		if early: night.world.erase("preparation")
+		else: night.world.preparation={}
+		Physical.bag(c.model.data,token).portable_power=1
+		p.inventory.equipped="portable_power"; p.inventory.action_until=0
+		reserve.store_gear("portable_power",p.peer_id)
+		c.public=c.model.public_view()
+		check(c.five_day.charge_blocker_hint({"id":"charge"}).contains("储备箱"),"charger routes the real unit to its early case deposit")
+		p.inventory.equipped="none"
+		reserve.request(p.peer_id,"gear_take:portable_power")
+		check(night.done.has("power") and not reserve.state().gear.has("portable_power") and Physical.owned(c.model.data,p.peer_id).portable_power==1,"D2 withdrawal never reopens a spent fuel tray")
+		check(night.world.has("preparation")!=early,"D2 withdrawal does not create a wiring job")
+	c.model.data.day=4; night.done=initial_done
 	night.event="D4-03"; night.items.portable_power=true
 	night.world.preparation={"backup_seconds":37.5,"backup_connected":false}
 	Physical.bag(c.model.data,token).portable_power=1
@@ -200,6 +217,9 @@ func adapter_checks(p):
 	reserve.store_gear("portable_power",p.peer_id)
 	check(night.world.preparation.backup_connected and night.world.preparation.backup_seconds==37.5 and reserve.state().gear.get("portable_power",false) and not Physical.owned(c.model.data,p.peer_id).get("portable_power",0),"reconnect the unique held supply once, without refilling it")
 	night.event="D4-02"; p.inventory.equipped="none"
+	night.done.power=true; c.public=c.model.public_view()
+	reserve.request(p.peer_id,"gear_take:portable_power")
+	check(not night.done.has("power") and not night.world.preparation.backup_connected and night.world.preparation.backup_seconds==37.5,"D4 withdrawal must reopen wiring without spending or filling the unit")
 	var restored=c.model.data.duplicate(true); restored.physical_items.erase("migrated"); restored.physical_items.bags[token].medical_kit=0; restored.five_day.world.reserve.gear.medical_kit=true
 	c.model.data=restored; Physical.reconcile(c,p.peer_id); check(Physical.owned(c.model.data,p.peer_id).get("medical_kit",0)==0,"legacy migration does not clone stored gear")
 	c.model.data=saved.duplicate(true); var f=c.model.data.five_day; f.event="D1-05"; var paper=c.five_day.Rules.find_task(c.model.data,"paper_map")

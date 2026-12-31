@@ -38,6 +38,10 @@ func blocked(task: String) -> String:
 		if c.public.flags.get(doors[frame]+"_open",false) or recovery.w.reinforcement.opening(frame)>.025:
 			return "维修前先"+recovery.w.Rules.Work.CLOSE[frame]
 	if int(Items.owned(c.public,p.peer_id).get("parts",0))<1:
+		var goods=c.public.five_day.world.get("reserve",{}).get("goods",{})
+		if int(goods.get("parts",0))<1:
+			var source=Items.custody_hint(c.public,p.peer_id,"parts","维修材料")
+			if not source.is_empty(): return source
 		return ("修卷帘" if task=="repair_shutter" else "修内门")+"需材料 ×1 · 一楼卫生间取"
 	return ""
 

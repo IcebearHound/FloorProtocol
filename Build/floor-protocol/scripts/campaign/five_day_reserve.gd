@@ -176,9 +176,11 @@ func request(id: int,value: String):
 		else: Physical.bag(data,c.member_tokens[id])[key]=1
 		s.gear.erase(key)
 		if key=="portable_power":
-			disconnected=data.five_day.world.preparation.get("backup_connected",false)
-			data.five_day.world.preparation["backup_connected"]=false
-			data.five_day.done.erase("power")
+			var prep=data.five_day.world.get("preparation",{})
+			disconnected=prep.get("backup_connected",false)
+			if disconnected: prep.backup_connected=false
+			# D2's identically named task is the one-time fuel-counter pickup.
+			if data.five_day.event=="D4-02": data.five_day.done.erase("power")
 	elif value=="radio":
 		var location=c.Domestic.radio_location(data)
 		if location=="living": c.send_message(id,"收音机在客厅电视柜上。"); return

@@ -140,6 +140,16 @@ static func reclaim_story_items(c,returned=null) -> bool:
 	var bags=data.physical_items.bags
 	var destination=bags[host]
 	var moved=false
+	# Old duplicated hospital crates could also have been dropped before
+	# saving. A loaded or delivered cart owns the only shipment.
+	var clinic=day.get("world",{}).get("clinic",{})
+	if clinic.get("crate_loaded",false) or clinic.get("delivered",false):
+		var ground=data.physical_items.get("ground",{})
+		for key in ground.keys():
+			if ground[key].item!="clinic_crate": continue
+			ground.erase(key)
+			data.physical_items.ground_serial=int(data.physical_items.get("ground_serial",0))+1
+			moved=true
 	# During the D4 loan a departing installer must not strand the team's
 	# remaining cameras in an offline bag. Never issue replacements for them.
 	var loan=day.event=="D4-02" and day.get("done",{}).has("order")
@@ -271,6 +281,9 @@ static func loose(view: Dictionary,peer: int,item: String,from=Vector3.ZERO) -> 
 # an offline bag or a former peer id, identifies a possible handoff.
 static func custody_hint(view: Dictionary,peer: int,item: String,title: String) -> String:
 	if int(owned(view,peer).get(item,0))>0: return ""
+	var f=view.get("five_day",{})
+	if item=="portable_power" and f.get("event","") in ["D2-03","D4-02"] and f.get("world",{}).get("reserve",{}).get("gear",{}).get(item,false):
+		return title+"在一楼卫生间 · 左键打开储备箱取回"
 	var ledger=view.get("physical_items",{})
 	if not loose(view,peer,item).is_empty(): return title+"在地上 · 按 E 捡回"
 	for id in ledger.get("members",{}):
@@ -288,7 +301,10 @@ static func custody_hint(view: Dictionary,peer: int,item: String,title: String) 
 		return title+"在无人机上 · 请操控者卸货后再捡起"
 	for key in ledger.get("freight",{}):
 		for row in ledger.freight[key]:
-			if row.item==item: return title+("在机器狗上" if key=="spiderbot" else "在车上")+" · 到设备旁用手机卸货"
+			if row.item!=item: continue
+			var where=title+("在机器狗上" if key=="spiderbot" else "在车上")
+			if f.get("event","")=="D4-04": return where+" · 手机「载具与设备」查货舱"
+			return where+" · 到设备旁用手机卸货"
 	return ""
 
 static func sources(w):
@@ -435,6 +451,12 @@ static func reconcile(c,actor: int=0):
 	if data.supplies.has("drone") or ledger.has("airlift") or ledger.has("hangars"): AirPower.reconcile(ledger)
 	issue_flashlights(data,ledger)
 	release_spent(c,ledger)
+	# A previous case withdrawal could erase D2's pickup under D4's wiring
+	# key. Restore only a proven receipt; the attendant cannot issue it again.
+	var story=data.get("five_day",{})
+	if story.get("event","")=="D2-03" and story.get("done",{}).has("isolate") and not story.done.has("power"):
+		if story.get("items",{}).get("portable_power",false) and story.get("world",{}).get("fuel",{}).get("collected",false):
+			story.done.power=true
 	# Migrate already acquired flag-only objects once, without duplicating them.
 	if not ledger.has("migrated"):
 		ledger.migrated=true
@@ -468,8 +490,11 @@ static func reconcile(c,actor: int=0):
 	# which already persisted a duplicate before the migration guard existed.
 	var clinic_state=data.get("five_day",{}).get("world",{}).get("clinic",{})
 	if clinic_state.get("crate_loaded",false) or clinic_state.get("delivered",false):
-		for carried in ledger.bags.values():
-			if carried.has("clinic_crate"): carried.clinic_crate=0
+		for owner in ledger.bags:
+			var carried=ledger.bags[owner]
+			if int(carried.get("clinic_crate",0))>0:
+				carried.clinic_crate=0
+				_clear_saved_hand(data,owner,"clinic_crate")
 static func live(p) -> bool:
 	return is_instance_valid(p) and not p.downed and not p.hidden and not p.traversing and not p.captured
 # The lid and the story props share a shelf. Use the same allowlist for
