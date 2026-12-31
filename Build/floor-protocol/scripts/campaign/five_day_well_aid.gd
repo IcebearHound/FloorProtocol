@@ -77,10 +77,8 @@ func move(body,actor: Dictionary,delta: float):
 	body.travel_speed=1.45 if s.alarm_on else .8; body.travel(c,goal,delta)
 	if body.global_position.distance_to(goal)<.25: s.waypoint=clampi(int(s.waypoint)+(1 if inward else -1),0,ROUTE.size()-1)
 	actor.phase="well_approach" if inward else "well_alarm" if s.alarm_on else "well_wait"
-	for p in c.game.players.values():
-		if p.downed or p.hidden or p.traversing or body.global_position.distance_to(p.global_position)>1.25: continue
-		if c.residential_space.inside_home(c,p.global_position): continue
-		body.pursuit.present_target(c,body,p,1.25)
+	# street_hunt owns sight, pursuit and melee even before the module
+	# is inserted; this patrol resumes when the runner breaks contact.
 func visuals():
 	if not is_instance_valid(sound): return
 	var f=c.public.five_day; var s=f.world.get("well_aid",{})

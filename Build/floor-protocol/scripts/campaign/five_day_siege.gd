@@ -21,6 +21,7 @@ var neighbours=preload("res://scripts/campaign/street_hesitation.gd").new()
 var sessions={}
 var next_pulse=0.0
 var saved_ui=true
+var street=preload("res://scripts/campaign/street_hunt.gd").new()
 
 func setup(world):
 	_world=weakref(world); c=w.c
@@ -36,6 +37,7 @@ func available() -> bool:
 	return c.public.five_day.world.get("siege",{}).get("deployed",false)
 
 func restore():
+	street.clear()
 	footing.clear()
 	neighbours.clear()
 	close_peek(); sessions={}; last_time=-INF
@@ -101,22 +103,15 @@ func deploy():
 	s.deployed=true; w.commit()
 
 func move(body,state: Dictionary,delta: float):
-	# Unassigned neighbours still react to exposed people on the street.
-	# Door responders already took the host's normal pursuit path.
-	var target=null
-	for p in c.game.players.values():
-		if p.downed or p.hidden or p.traversing: continue
-		# Distant people cannot be acquired. Keep current home/visibility checks
-		# for every in-range candidate, without retaining targets across ticks.
-		if body.global_position.distance_to(p.global_position)<4 and not c.residential_space.inside_home(c,p.global_position) and c.game.clear_line(body.global_position+Vector3.UP*1.2,p.global_position+Vector3.UP*1.2): target=p; break
-	if target!=null:
-		body.travel_speed=2.7; body.move_direct(target.global_position,delta)
-		body.pursuit.present_target(c,body,target,1.4)
-	else:
-		var origin=Vector3(state.home[0],state.home[1],state.home[2])+c.ORIGIN
-		# Refuge pressure can leave this body indoors, away from its exterior home.
-		if body.global_position.distance_to(origin)>.12: body.travel_speed=1; body.travel(c,origin,delta)
-		else: body.velocity=Vector3.ZERO; body.moving=false
+	var origin=Vector3(state.home[0],state.home[1],state.home[2])+c.ORIGIN
+	# Refuge pressure can leave this body indoors, away from its exterior home.
+	if body.global_position.distance_to(origin)>.12:
+		body.travel_speed=1; body.travel(c,origin,delta)
+		return
+	body.velocity=Vector3.ZERO; body.moving=false
+	var focus=w.underground.aid.SPEAKER if c.model.data.five_day.world.get("well_aid",{}).get("alarm_on",false) else aperture
+	var to=focus-body.position
+	body.rotation.y=rotate_toward(body.rotation.y,atan2(to.x,to.z),delta*2.6)
 
 func view_pose() -> Transform3D:
 	return Transform3D(Basis.looking_at(Vector3(-.29,-.056,1).normalized()),c.ORIGIN+view_origin)

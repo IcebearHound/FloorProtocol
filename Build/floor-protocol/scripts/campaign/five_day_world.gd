@@ -1744,6 +1744,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 
 func move_actors(delta: float):
 	var f=c.model.data.five_day
+	siege.street.scan(self)
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if c.loading_trace_ticks>0 else null
 	for key in f.world.actors:
 		var state=f.world.actors[key]
@@ -1767,6 +1768,7 @@ func move_actors(delta: float):
 		elif Hunt.returning(self,body,state,delta): pass
 		elif invitation.move(key,body,state,delta): pass
 		elif refuge.move(key,body,state,delta): pass
+		elif (siege.owns(key) or key==underground.aid.ACTOR) and siege.street.pursue(self,key,body,state,delta): pass
 		elif state.chasing:
 			chase(key,body,state,delta)
 		# This disjoint crowd prefix need not visit every task actor predicate.

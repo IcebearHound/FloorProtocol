@@ -83,6 +83,10 @@ func request(id: int,action: String):
 	if action=="call":
 		if int(s.owner)!=0 or absf(s.height-geometry.CENTER.y)<.015 or not c.Reach.accessible(p,c.targets[CALL],2.2): return
 		if not sweep_clear(s.height,geometry.CENTER.y): c.send_message(id,"请让开检修井盖与空舱升起的范围，再按左键呼叫。"); return
+		# Calling the empty cage couples its load for the return trip if
+		# nobody dispatched it indoors. Do not override a moving recall.
+		var line=w.underground.tools_line.state()
+		if line.get("mode","")=="ready": line.mode="outbound"
 		s.door_goal=0.0; s.resetting=true; w.commit(); return
 	if action=="door":
 		if not landing(s.height) or (int(s.owner)!=0 and (int(s.owner)!=id or s.token!=c.member_tokens.get(id,""))): return

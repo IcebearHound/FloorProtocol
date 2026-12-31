@@ -30,7 +30,7 @@ func setup(world):
 	w.underground.well.fitted(mesh,body,Vector3(.32,.28,.57),Vector3(-.16,-.14,-.285)); mesh.free()
 	preload("res://scripts/campaign/guide_chest.gd").fit(body,Vector3.UP*.14,Vector3(.32,.28,.57),false)
 	var collision=CollisionShape3D.new(); shape=BoxShape3D.new(); shape.size=Vector3(.34,.30,.59); collision.shape=shape; body.add_child(collision)
-	w.anchor(KEY,"侧院工具箱 · 可回收",START,START+Vector3(.65,-1.42,0))
+	w.anchor(KEY,"检修工具箱 · 井口导索",START,START+Vector3(.65,-1.42,0))
 	c.targets[KEY].reparent(body,false); c.targets[KEY].position=Vector3.ZERO; c.targets[KEY].set_meta("approach",Vector3(.65,-1.42,0)); c.targets[KEY].get_child(0).shape.size=shape.size
 	guide=Node3D.new(); guide.name="ExteriorToolGuide"; w.root.add_child(guide); guide.position=START+Vector3.UP*Gantry.DROP
 	guide.basis=Basis.looking_at(-(END-START).normalized(),Vector3.UP)
@@ -66,16 +66,46 @@ func initialize():
 	if f.event in ["D4-02","D5-01","D5-02","D5-03"] and state().is_empty(): f.world.well_tools={"progress":0.0,"mode":"ready","holder":0,"token":"","blocked":false}
 func request(id: int,action: String):
 	var p=c.game.players.get(id); var f=c.model.data.five_day; var s=state()
-	if f.event not in ["D5-03","D5-04"] or s.is_empty() or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return
+	if f.event not in ["D5-03","D5-04"] or s.is_empty() or not can_receive(p): return
 	if action=="take":
-		if s.mode in ["taken","stored"] or str(c.member_tokens.get(id,"")).is_empty() or not c.Reach.accessible(p,c.targets[KEY],2.2): return
+		if s.mode not in ["ready","outbound","returning","at_well"] or not c.Reach.accessible(p,c.targets[KEY],2.2): return
 		if not preload("res://scripts/campaign/physical_items.gd").aimed(p,c.targets[KEY],2.2): return
-		s.mode="taken"; s.holder=id; s.token=c.member_tokens.get(id,""); s.blocked=false; f.items.well_tools=true
+		stow(id,s)
 	elif action in ["send","recall"]:
 		if not w.underground.watch.permitted(c.model.data,p) or s.mode in ["taken","stored"]: return
 		s.mode="outbound" if action=="send" else "returning"; s.blocked=false
 	else: return
 	w.commit()
+
+func can_receive(p) -> bool:
+	return is_instance_valid(p) and not (p.downed or p.hidden or p.traversing or p.captured or p.lift_riding or p.restrained()) and not str(c.member_tokens.get(p.peer_id,"")).is_empty()
+
+func stow(id: int,s: Dictionary):
+	s.mode="taken"; s.holder=id; s.token=c.member_tokens[id]; s.blocked=false
+	c.model.data.five_day.items.well_tools=true
+
+# The case used to block the one-person lane. Catch it at arm's length
+# on the way to the cage, including if the runner overtakes the carriage.
+# A person behind the garage wall or below the cover can't take delivery.
+func pass_to_runner(s: Dictionary) -> bool:
+	var at=c.ORIGIN+START.lerp(END,float(s.progress))
+	# On restore, wait for the matching physical sensor before testing LOS.
+	if body.global_position.distance_squared_to(at)>.0025: return false
+	var nearest=1.04*1.04
+	var receiver=0
+	for p in c.game.players.values():
+		var gap=p.global_position-at
+		var distance=gap.x*gap.x+gap.z*gap.z
+		if distance>nearest or absf(gap.y)>1.8 or not can_receive(p): continue
+		if distance==nearest and receiver!=0 and p.peer_id>receiver: continue
+		if not c.Reach.accessible(p,c.targets[KEY],1.25): continue
+		receiver=p.peer_id; nearest=distance
+	if receiver==0: return false
+	stow(receiver,s)
+	c.send_message(receiver,"接住了检修工具箱，已收入背包。","activity")
+	w.commit()
+	return true
+
 func reset_attempt():
 	var s=state()
 	if s.is_empty(): return
@@ -86,6 +116,8 @@ func tick(delta: float):
 	if s.mode=="taken":
 		if not c.game.players.has(int(s.holder)) or s.token!=c.member_tokens.get(int(s.holder),"!") or c.game.players[int(s.holder)].downed: reset_attempt()
 		return
+	if c.model.data.five_day.event=="D5-03" and s.mode in ["ready","outbound","at_well"]:
+		if pass_to_runner(s): return
 	if s.mode not in ["outbound","returning"]: return
 	var next=move_toward(float(s.progress),1.0 if s.mode=="outbound" else 0.0,clampf(delta,0,.1)*.9/START.distance_to(END))
 	var from=START.lerp(END,float(s.progress)); var to=START.lerp(END,next)

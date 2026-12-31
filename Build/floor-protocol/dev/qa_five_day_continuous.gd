@@ -3504,13 +3504,16 @@ func fifth_day_well_route():
 		# Use the surveyed east lane beside the original cage, retaining the
 		# real wall, paving, lid and narrow single-person enclosure.
 		if not await walk("north mouth of service-side narrow lane",c.ORIGIN+Vector3(geo.CENTER.x,.2,-18.2)): return
-		# The delivered physical case occupies this one-person approach. Pick
-		# it up from its near side before walking to the cage seal.
-		if u.tools_line.state().get("mode","") not in ["taken","stored"]:
-			if not await walk("near side of actual delivered toolbox",c.ORIGIN+geo.CENTER+Vector3(0,0,2.1)): return
-			await aim(c.targets[u.tools_line.KEY]); key(KEY_E); key(KEY_E,false); await step(3)
-			if not check(c.public.five_day.items.get("well_tools",false) and not game.ui_block and c.modal_key!="item_intro","normal E stows delivered toolbox without arresting movement in narrow lane"): return
+		# The case is visible as it comes off the guide, but the actual
+		# destination remains the cage. Walk through without a pickup key.
+		if u.tools_line.state().mode=="at_well":
+			if not await walk("near side of actual delivered toolbox",c.ORIGIN+geo.CENTER+Vector3(0,0,2.8)): return
+			await aim(c.targets[u.tools_line.KEY])
 		if not await walk("actual external maintenance cage landing",c.ORIGIN+geo.CENTER+Vector3(0,0,1.2)): return
+		for i in 600:
+			if u.tools_line.state().mode!="outbound" or c.failure: break
+			await step()
+		if not check(c.public.five_day.items.get("well_tools",false) and u.tools_line.state().holder==p.peer_id and not game.ui_block and c.modal_key!="item_intro","passing the delivered case stows it without E, a detour or a modal"): return
 		if absf(lift.state().height-geo.CENTER.y)>.015:
 			await aim(c.targets[lift.CALL])
 			if not check(c.aim()==lift.CALL,"normal ray selects the fixed outdoor service-well call point"): return

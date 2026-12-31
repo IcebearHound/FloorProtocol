@@ -326,15 +326,20 @@ func next_step(f,p) -> Dictionary:
 	if not f.done.has("cage"):
 		var line=f.world.get("well_tools",{})
 		var mode=line.get("mode","")
-		if line.get("blocked",false): return {"title":"绳索卡住了，去取工具箱","key":u.tools_line.KEY}
-		if mode in ["ready","returning"] and c.residential_space.inside_home(c,p.global_position):
-			return {"title":"在指示窗送出工具箱","key":"five_bypass_indicator"}
-		if mode in ["ready","returning","outbound","at_well"]:
-			return {"title":"到车库外的窄路取工具箱","key":u.tools_line.KEY}
+		# The work is at the shaft. Only the indoor operator needs the
+		# dispatch controls. Never lead a runner back to the trolley.
+		if c.residential_space.inside_home(c,p.global_position):
+			var can_ring=f.items.get("fixed_alarm",false) and f.world.get("preparation",{}).get("alarm_energy",0)>0
+			if can_ring and not f.world.get("well_aid",{}).get("alarm_on",false):
+				return {"title":"在指示窗开外墙喇叭，引开伪人","key":"five_bypass_indicator"}
+			if mode in ["ready","returning"]:
+				return {"title":"从指示窗把工具箱送到井口","key":"five_bypass_indicator"}
+		if mode=="outbound" and line.get("blocked",false) and c.Reach.accessible(p,c.targets[u.tools_line.KEY],2.2):
+			return {"title":"导索受阻，顺手接住工具箱","key":u.tools_line.KEY}
 		if car.resetting: return {"title":"给空舱让路","key":lift.CALL}
 		if not top:
 			var near=p.global_position.distance_to(c.ORIGIN+u.well.CENTER)<3.
-			return {"title":"叫回空舱" if near else "沿车库外的窄路去检修井","key":lift.CALL}
+			return {"title":"叫回空舱" if near else "沿车库西墙去检修井","key":lift.CALL}
 		return {"title":"走进维护舱" if car.door_goal>0 else "拉开舱门","key":lift.CONTROL if car.door_goal>0 else lift.DOOR}
 	if returning and top and s.get("surfaced",false): return {"title":"带着拓印回屋","key":"home_door"}
 	if returning and (u.watch.checked or lift.inside(p,car.height,1.12)):

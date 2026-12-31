@@ -236,7 +236,9 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				if f.get("world",{}).get("well_repair",{}).get("call_sent",false):
 					return ["锁紧地铁闸","「好了，上来吧。」\n可最后一段还没锁上。"]
 				return ["锁紧地铁闸","电接上了。等红针回到原位，\n再转动红轮锁紧闸门。"]
-			return ["给地铁闸送电","井下有备用供电线路。\n维护舱一次只能坐一个人。"]
+			if not d.has("cage"):
+				return ["给地铁闸送电","屋里开警报、送工具。\n只派一人沿西墙下井。"]
+			return ["给地铁闸送电","井下有备用供电线路。\n先看铭牌，别接错线。"]
 		"D5-04":
 			if d.has("bar"): return ["守住避难间","黄环横杆顶住了旧锁座。\n还差卫生间这道门。"]
 			if d.has("cache"):

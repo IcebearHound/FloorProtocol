@@ -466,6 +466,27 @@ func crowd_drill():
 	if not check(not rows[lead].has("hunt_post") and not rows[lead].chasing and f.event=="D5-01","cover releases the street actor without completing a story task"): return
 	f.event="D5-03"
 	w.set_door("home_door",false)
+	c.public=c.model.public_view(); c.update_doors(2.)
+	# The screenshot route: already outside with no handle event. There
+	# must be a response well before the old four-metre proximity check.
+	var lane=w.underground.aid.ROUTE[1]
+	stand(c.ORIGIN+lane,0.)
+	var street=w.siege.street
+	f.world.well_aid.alarm_on=true
+	d.total_time+=.2; street.scan(w)
+	check(street.tracks.is_empty(),"the working alarm buys distance on the service lane")
+	f.world.well_aid.alarm_on=false
+	d.total_time+=.2; street.scan(w)
+	if not check(not street.tracks.is_empty() and street.tracks.size()<=2,"bounded sight pursuit without another door activation or an inserted module"): return
+	var observer=street.tracks.keys()[0]
+	var watcher=w.actors[observer]; var before=watcher.global_position
+	check(before.distance_to(p.global_position)>4. and rows[observer].target==p.peer_id and rows[observer].chasing,"the first turn belongs to a real distant listener")
+	for frame in 60:
+		d.total_time+=1./60.; w.move_actors(1./60.); await step()
+	check(watcher.global_position.distance_to(p.global_position)<before.distance_to(p.global_position)-.25,"a visible runner draws physical pursuit")
+	stand(c.Layout.home_point(c,"Bathroom"),0.)
+	d.total_time+=.2; street.scan(w)
+	check(street.tracks.is_empty() and not rows[observer].chasing,"losing sight inside returns the crowd to its posts")
 	var at=c.targets.garage_front.global_position
 	at.y=c.ORIGIN.y+.175
 	stand(at+Vector3.FORWARD,PI)

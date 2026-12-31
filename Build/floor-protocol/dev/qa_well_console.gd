@@ -24,9 +24,9 @@ func aim(target: Node3D):
 		check(parts[11].get_node("Escutcheon").is_visible_in_tree() and u.door.get_node("TwinGuides").is_visible_in_tree(),"the pull travels on a real link between fixed runners")
 		await capture_endpoint("shutter")
 	if target==c.targets.five_well_toolbox:
-		var approach=target.get_parent().to_global(target.get_meta("approach"))
-		check(c.handbook.destination()=="five_well_toolbox" and approach.distance_to(p.position)<.4,"route follows the moving toolbox down to the accessible paving")
-		check(c.aim()=="five_well_toolbox" and c.five_day.hint(c.aim()).begins_with("[ E ]"),"marked case is still a real pickup under the reticle")
+		var lift=c.five_day.underground.lift
+		check(c.handbook.destination() in [lift.CALL,lift.DOOR],"guidance stays on the cage instead of the moving box")
+		check(c.aim()=="five_well_toolbox" and c.five_day.hint(c.aim()).begins_with("[ E ]"),"the optional manual pickup remains available before reaching the case")
 		var shell=target.get_parent().get_node("Tooling07/Drawbolts")
 		check(shell.is_visible_in_tree(),"draw catches and 07 are present on the actual moving guide load")
 		await capture_endpoint("case")
