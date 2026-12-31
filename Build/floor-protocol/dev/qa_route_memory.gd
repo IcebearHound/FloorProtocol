@@ -124,6 +124,28 @@ func round_trip(known: int):
 	rig.mix_inputs()
 	check(motion.is_zero_approx() and not practice.can_follow(f) and not practice.following(c.public.spiderbot),"end of the known route always returns control")
 
+func reverse_before_return():
+	var f=lane(3)
+	var prep=f.world.preparation
+	var away=course.lure.AWAY
+	bot.position=away[1].lerp(away[0],.5)
+	practice.tick(.05)
+	check(practice.recorded(prep)==3 and practice.navigation().target==away[1],"reversing changes the daytime bearing, not the recording")
+	practice.robot_action(1,"inspect")
+	var home=practice.return_route(prep)
+	check(home[rig.sessions[1].pilot.next]==away[0] and practice.navigation().target==away[0],"a late request uses the bend towards the garage, not the furthest recorded point")
+	check(prep.return_index==0 and not practice.guard("lure").is_empty(),"choosing a shorter approach cannot deliver the robot")
+	bot.position=practice.ROUTE[-1]
+	practice.tick(.05)
+	var earned=prep.return_index
+	rig.submit(1,Vector3.RIGHT)
+	bot.position=away[0].lerp(away[1],.5)
+	practice.tick(.05)
+	rig.submit(1,Vector3.ZERO)
+	practice.robot_action(1,"inspect")
+	check(earned>2 and prep.return_index==earned and home[rig.sessions[1].pilot.next]==away[0],"reconnect the reverse route after manual takeover without losing progress")
+	check(practice.navigation().target==away[0] and practice.recorded(prep)==3,"the lens and pilot rejoin on the same leg")
+
 func run():
 	rig.c=c; c.spiderbot=rig
 	course.lure.c=c
@@ -140,6 +162,7 @@ func run():
 	practice.tick(.05)
 	check(practice.completed(manual.world.preparation) and practice.guard("lure").is_empty(),"manual shutter crossing and docking complete a short return")
 	for n in 6: round_trip(n)
+	reverse_before_return()
 	var f=lane(1)
 	practice.robot_action(1,"inspect")
 	var prep=f.world.preparation

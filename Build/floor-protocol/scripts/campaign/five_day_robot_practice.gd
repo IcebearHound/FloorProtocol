@@ -126,6 +126,13 @@ static func rejoin_leg(at: Vector3,points: Array,earned: int) -> int:
 	var leg=passed_bends(at,points,0)
 	return mini(earned,leg-1) if leg>0 else earned
 
+# The furthest bend is a recording, not a live position. A driver may
+# reverse partway before asking for a return or take over midway through
+# one. Pick the inbound bend here without awarding a checkpoint.
+static func home_leg(at: Vector3,points: Array,earned: int) -> int:
+	var current=passed_bends(at,points,0)
+	return current if current>0 else mini(earned,points.size()-1)
+
 func can_follow(f: Dictionary,gap: float=-1.) -> bool:
 	if f.event!="D4-04" or not f.done.has("outside") or f.done.has("distance"): return false
 	var prep=f.world.preparation
@@ -160,7 +167,7 @@ func toggle_return(id: int,s: Dictionary):
 	if turning:
 		s["turn_back"]=int(s.get("escape_index",0))
 		s["return_index"]=0
-	var next=0 if s.get("cargo",false) else mini(int(s.get("return_index",0)),return_route(s).size()-1)
+	var next=0 if s.get("cargo",false) else home_leg(spider.actor.position,return_route(s),int(s.get("return_index",0)))
 	spider.sessions[id].pilot={"next":next,"best":INF,"stall":0.0}
 	spider.mix_inputs()
 	if turning: w.commit()
@@ -337,7 +344,9 @@ func robot_action(id: int,action: String) -> bool:
 	if not f.done.has("power"): c.send_message(id,"先接好厨房备用电源。"); return true
 	if action=="inspect":
 		if s.get("cargo",false) or s.get("lure_tested",false): toggle_return(id,s); return true
-		if not can_lift(s,bot): return true
+		if not can_lift(s,bot):
+			if s.get("bot_alarm",false): c.send_message(id,"先让机器狗在侧院试鸣满 3 秒，再按 E 回充。")
+			return true
 		s["cargo"]=true; c.spiderbot.mark_action(id,"取回电池"); w.commit(); return true
 	if action=="alarm":
 		if not alarm_available(s,bot): return true
@@ -491,7 +500,7 @@ func navigation() -> Dictionary:
 		var progress=int(s.get("return_index",0)); var home=return_route(s)
 		if progress>=home.size() and c.spiderbot.dock_contact(c.public.spiderbot):
 			return {"mode":"home","title":"已停靠","alarm":sounding}
-		return waypoint(guide,"自动回充" if auto else "返回车库",home,progress)
+		return waypoint(guide,"自动回充" if auto else "返回车库",home,home_leg(bot.position,home,progress))
 	var state=f.world.get("lure",{}) if night else s
 	if night and f.done.has("handoff") and not sounding:
 		return {"mode":"stay","title":"按 R 恢复鸣笛","alarm":false}
@@ -502,7 +511,7 @@ func navigation() -> Dictionary:
 			if gap>=ALARM_RADIUS: return {"mode":"stay","title":"沿原路开回","detail":"队尾听不见鸣笛","alarm":true}
 			if gap>=ALARM_RADIUS-2.: return {"mode":"stay","title":"等队尾跟上","alarm":true,"auto":auto,"night":true}
 			if i>=w.lure.AWAY.size() and at_lane_end(bot.position): return {"mode":"stay","title":"留在巷尾","alarm":sounding}
-			i=rejoin_leg(bot.position,[ROUTE[-1]]+w.lure.AWAY,i)
+		i=rejoin_leg(bot.position,[ROUTE[-1]]+w.lure.AWAY,i)
 		guide.recorded=recorded(s)
 		var title="沿路线行驶" if auto else "北巷" if night else "录制夜间路线"
 		return waypoint(guide,title,w.lure.AWAY,i)
