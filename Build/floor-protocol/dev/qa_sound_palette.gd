@@ -1,5 +1,6 @@
 extends SceneTree
 ## Run with --headless --audio-driver Dummy --script res://dev/qa_sound_palette.gd -- --audio-qa
+## Append --print-cue-only for just the phone achievement print and button cue routing.
 ## No scene, save game, renderer, or speaker output is required.
 const Sound=preload("res://scripts/sound.gd")
 const UI=preload("res://scripts/ui_sound.gd")
@@ -67,6 +68,13 @@ func run():
 	Engine.max_fps=60
 	root.audio_listener_enable_3d=true
 	root.add_child(room)
+	if "--print-cue-only" in OS.get_cmdline_user_args():
+		await print_cue()
+		sound.free(); chapter.free(); room.free()
+		await process_frame
+		print("PRINT_CUE checks=",checks," failures=",failures)
+		quit(1 if failures else 0)
+		return
 	room.sound=sound; sound.game=room
 	room.local_player=Listener.new(); room.add_child(room.local_player)
 	var camera=Camera3D.new(); room.local_player.add_child(camera); camera.make_current()
@@ -92,6 +100,49 @@ func run():
 	await process_frame
 	print("SOUND_PALETTE checks=",checks," failures=",failures)
 	quit(1 if failures else 0)
+
+func print_cue():
+	var ui=UI.new()
+	ui.game=room
+	room.add_child(ui)
+	var cues=[]
+	ui.cue_accepted.connect(func(key,group):
+		if key!="hover": cues.append([key,group]))
+	var print_key=TextureButton.new()
+	print_key.name="InspectPrint"
+	print_key.texture_normal=load("res://assets/achievements/twice_due.webp")
+	print_key.ignore_texture_size=true
+	print_key.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	print_key.size=Vector2(108,108)
+	room.add_child(print_key)
+	await cue_click(print_key,cues,"confirm")
+	print_key.tooltip_text="收起插画"
+	await cue_click(print_key,cues,"cancel")
+	print_key.set_meta("ui_cue","open")
+	print_key.set_meta("ui_group",&"print")
+	await cue_click(print_key,cues,"open",&"print")
+	print_key.free()
+	var back=Button.new()
+	back.text="返回"; back.size=Vector2(108,48)
+	room.add_child(back)
+	await cue_click(back,cues,"cancel")
+
+func cue_click(button: BaseButton,cues: Array,expected: String,group: StringName=&""):
+	# Let automatic binding and the normal click cooldown finish.
+	await create_timer(.12).timeout
+	cues.clear()
+	var at=button.get_global_transform_with_canvas()*(button.size*.5)
+	var move=InputEventMouseMotion.new()
+	move.position=at; move.global_position=at
+	root.push_input(move,true)
+	for pressed in [true,false]:
+		var event=InputEventMouseButton.new()
+		event.button_index=MOUSE_BUTTON_LEFT; event.pressed=pressed
+		event.position=at; event.global_position=at
+		root.push_input(event,true)
+	await process_frame
+	await process_frame
+	check(cues==[[expected,group]],"%s: expected %s/%s, got %s"%[button.get_class(),expected,group,str(cues)])
 
 func catalogue():
 	var warmed=Sound.startup_streams()

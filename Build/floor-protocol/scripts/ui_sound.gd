@@ -96,8 +96,10 @@ func _pressed(control_id: int,frame: int,fallback: String):
 		if control.disabled: return
 		key=str(control.get_meta("ui_cue","open" if control is OptionButton else "confirm"))
 		if not control.has_meta("ui_cue"):
+			# TextureButton and other BaseButtons can have a tooltip but no caption.
+			var caption=control.text if control is Button else ""
 			for word in ["返回","关闭","收起","取消","继续游戏","完成","×"]:
-				if word in control.text or word in control.tooltip_text: key="cancel"; break
+				if word in caption or word in control.tooltip_text: key="cancel"; break
 	play(key,control.get_meta("ui_group",&"") if is_instance_valid(control) else &"")
 
 func _submitted(frame: int,key: String):
