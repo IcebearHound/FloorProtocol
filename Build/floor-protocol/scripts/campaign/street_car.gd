@@ -86,6 +86,28 @@ func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
 		audio_setup()
 	relocate(initial)
 
+# Keep the contact in the interpolated axle plane, never on the pitching
+# hull. A rounded floor pan still covers both sills and the front lip where
+# the generic radial patch has already faded. No projection onto walls.
+func ground_shadow():
+	var contact=preload("res://scripts/campaign/forecourt_contact.gd")
+	var ax: Vector4=spec.axles
+	var centre: float=spec.hull.y
+	var feet=Vector3(ax.x,ax.z-centre,ax.w-centre)
+	var half=Vector2(spec.hull.x*.48,spec.size.z*.476)
+	var tread=Vector2(clampf(rubber[0].get_aabb().size.x*.51,.095,.157),ax.y*.46)
+	var shade=MeshInstance3D.new()
+	shade.name="TyreContacts"
+	shade.mesh=ArrayMesh.new()
+	contact.press(shade.mesh,feet,half,ax.y*1.55,tread)
+	# RideSpace already raises the tyre plane 4 mm above the support.
+	shade.position=Vector3(0.,.002-contact.FILM,centre)
+	shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shade.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	shade.set_meta(&"optical_only",true)
+	shade.visibility_range_end=30.
+	visuals.add_child(shade)
+
 func audio_setup():
 	# Only the first non-Elva needs to resolve the shared road and door sounds.
 	if code!="elva" and sounds.is_empty():

@@ -68,7 +68,9 @@ static func install(map: Node3D):
 		for n in slot.get_children():
 			if n is MeshInstance3D and str(n.name).begins_with("NormalCar1"): n.hide()
 		var stock=pool[CURB[i]]
-		if stock.scene: stock.mount(slot,Color(FINISHES[i]),source.layers)
+		if stock.scene:
+			var saloon=stock.mount(slot,Color(FINISHES[i]),source.layers)
+			if i==3 and stock.model=="bwckoerier": pressed_covers(saloon)
 		Stock.registration(slot,FLEET[i],stock.scene!=null,source.layers)
 		# B03 already has painted bays and scuffs in its own parking sheet.
 		if wear and i>0:
@@ -90,6 +92,19 @@ static func install(map: Node3D):
 				Street.detail(shape,24.)
 				shape.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			slot.add_child(shape)
+
+# The fourth parked wagon has closed, perforated steel covers. Keep the
+# factory badge, vents, axle pivots and all LODs. Only these four wheels
+# use the darker stamp, not the shared material or the customer's paint.
+static func pressed_covers(saloon: Node3D):
+	var stock=saloon.get_node("FL").get_active_material(0) as ShaderMaterial
+	var cover=ShaderMaterial.new()
+	cover.shader=preload("res://shaders/kerb_wheel.gdshader")
+	cover.set_shader_parameter("atlas",stock.get_shader_parameter("atlas"))
+	for wheel in Stock.WHEELS:
+		saloon.get_node(wheel).material_override=cover
+	var satin=Stock.Paint.pigment({"rim":"7b838c","rim_finish":"satin"},true)
+	saloon.get_node("Distant").set_instance_shader_parameter("rim_coat",satin)
 
 func bake() -> ArrayMesh:
 	var mesh=ArrayMesh.new()

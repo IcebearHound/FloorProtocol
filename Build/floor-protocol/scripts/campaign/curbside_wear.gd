@@ -87,9 +87,14 @@ func service_yard():
 	line(2.31,0.,0.)
 
 func plaza(origin: Vector3):
-	# Existing sloped entrance of the old station. The stone stays visible.
-	line(62.26-origin.z,0.,0.,.15)
-	line(64.76-origin.z,.49,0.)
+	# On the back court the car reversed in. Stop the short rub on the
+	# level brick, before the shop wall, not at the old northern ramp.
+	if origin.z>79.76:
+		line(-3.89,0.,0.)
+		line(-2.41,.34,0.)
+	else:
+		line(62.26-origin.z,0.,0.,.15)
+		line(64.76-origin.z,.49,0.)
 	line(-1.6,.71,0.)
 	line(1.23,.58,0.)
 	line(2.35,0.,0.)
