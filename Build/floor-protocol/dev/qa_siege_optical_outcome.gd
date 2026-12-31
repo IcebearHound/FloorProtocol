@@ -93,6 +93,23 @@ func handset_checks():
 	tv.request(1,"cinema_stop","")
 	check(not tv.receiving(1),"closing a phone releases the session")
 
+func uninterrupted_programme():
+	reset_fixture()
+	var tv=w.tv
+	tv.initialize("D5-01")
+	tv.request(1,"cinema","")
+	check(tv.state().elapsed==tv.LEAD and absf(tv.remaining(tv.state())-147.564)<.001,"start directly on the 1.3x programme")
+	for frame in 590:
+		c.model.data.total_time+=.25
+		tv.request(1,"cinema_pulse","")
+		tv.tick(.25)
+	check(not tv.state().finished and tv.remaining(tv.state())<.07,"still on air after 147.5 seconds")
+	c.model.data.total_time+=.1
+	tv.request(1,"cinema_pulse","")
+	tv.tick(.1)
+	check(tv.state().finished and tv.qualified(1) and c.model.data.five_day.done.has("broadcast"),"an uninterrupted single feed earns the broadcast without inspecting incidents")
+	check(s.state().observed.is_empty() and c.model.data.five_day.event=="D5-01","no fabricated street observation")
+
 func observe(seconds: float):
 	for i in ceili(seconds/.25):
 		c.model.data.total_time+=.25; pulse(); s.tick(.25)
@@ -127,6 +144,7 @@ func run():
 	root.add_child(p); w.c=c; w.siege=s; s.c=c; s._world=weakref(w)
 	w.tv.c=c; w.tv.w=w; w.interaction.setup(w)
 	handset_checks()
+	uninterrupted_programme()
 	reset_fixture()
 	captions()
 	var task=Rules.find_task(c.model.data,"siege")

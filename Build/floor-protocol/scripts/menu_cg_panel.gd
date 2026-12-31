@@ -207,7 +207,7 @@ func play_clip(index: int):
 	heading.text=clip.title; caption.text=clip.description; stamp.text="CH   %02d"%(current+1)
 	source_tag.text=clip.tag
 	for i in rows.size(): rows[i].set_pressed_no_signal(i==current)
-	duration=12.0 if current==0 else Media.duration(clip.kind)
+	duration=12.0 if current==0 else Media.playback_duration(clip.kind)
 	progress.max_value=duration
 	waiting=true
 	activate_current()

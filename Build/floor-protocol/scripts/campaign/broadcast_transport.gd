@@ -11,6 +11,15 @@ var buttons={}
 var length=0.
 var ended=false
 var mark=-1.
+var resume_playback=false
+
+func suspend():
+	resume_playback=is_instance_valid(video) and video.is_playing() and not video.paused
+	if resume_playback: video.paused=true
+
+func resume():
+	if resume_playback and is_instance_valid(video): video.paused=false
+	resume_playback=false
 
 func setup(owner_tv,player: VideoStreamPlayer,heading: String):
 	tv=owner_tv; video=player; title=heading

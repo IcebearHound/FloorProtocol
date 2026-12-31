@@ -7,6 +7,8 @@ const Feeds=preload("res://scripts/campaign/broadcast_feeds.gd")
 const SIGNAL=Color("ff8466")
 const AMBER=Color("ffcb83")
 const TEXT_SIZE=27
+const KEYS=preload("res://assets/fieldwork/broadcast_keys.png")
+const KEY_TOP=[31,246,456,666]
 var verbs=HBoxContainer.new()
 var subtitle_backing=ColorRect.new()
 var subtitle=Label.new()
@@ -33,6 +35,8 @@ var carrier: ColorRect
 var handset: ColorRect
 var picture: TextureRect
 var battery=-1
+var automatic=false
+var leave_key
 
 func scan_input(event: InputEvent) -> bool:
 	return is_instance_valid(closeups) and closeups.respond(event)
@@ -72,7 +76,7 @@ func install(parent: CanvasLayer,close: Callable,focus: Callable):
 	verbs.offset_right=-26
 	verbs.offset_top=14
 	focus_key=verb("Q","看近些",focus)
-	verb("Esc","返回",close)
+	leave_key=verb("Esc","返回",close)
 	add_child(inset)
 	add_child(subtitle_backing)
 	subtitle_backing.add_child(subtitle)
@@ -88,7 +92,10 @@ func install(parent: CanvasLayer,close: Callable,focus: Callable):
 	inset.hide()
 	apply_lens(true,false)
 
-func link_live(tv,toggle: Callable,record: Callable,select: Callable,mobile: bool):
+func link_live(tv,toggle: Callable,record: Callable,select: Callable):
+	leave_key.rename_verb("退出全屏")
+	leave_key.tooltip_text="退出全屏后广播继续播放，可从电视或手机重新进入。"
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	window_key=verb("F","看窗外",toggle)
 	verbs.move_child(window_key,1)
 	record_key=verb("R","选段",record)
@@ -101,16 +108,17 @@ func link_live(tv,toggle: Callable,record: Callable,select: Callable,mobile: boo
 	inset.size=Vector2(256,192)
 	inset.position=Vector2(36,142)
 	inset.hide()
-	if mobile:
-		handset=backdrop()
-		handset.color=Color("060a0c")
-		picture=TextureRect.new()
-		handset.add_child(picture)
-		picture.mouse_filter=MOUSE_FILTER_IGNORE
-		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		picture.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-		picture.offset_top=132; picture.offset_bottom=-90
+	# The living room, bedrooms and handset all sample the actual broadcast
+	# output in full screen. A wall or sleeping player cannot cover the lens.
+	handset=backdrop()
+	handset.color=Color("06080e")
+	picture=TextureRect.new()
+	handset.add_child(picture)
+	picture.mouse_filter=MOUSE_FILTER_IGNORE
+	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	picture.offset_top=132; picture.offset_bottom=-90
 	carrier=backdrop()
 	carrier.material=ShaderMaterial.new()
 	carrier.material.shader=preload("res://shaders/broadcast_carrier.gdshader")
@@ -139,13 +147,14 @@ func backdrop() -> ColorRect:
 	return mat
 
 func place_stations():
-	var pitch=clampf(floorf((size.x-60.)/stations.size()),94.,110.)
+	var pitch=minf(floorf((size.x-48.)/stations.size()),124.)
 	var origin=roundf((size.x-pitch*stations.size())*.5)
 	for i in stations.size():
 		stations[i].position=Vector2(origin+i*pitch+2,80)
 		stations[i].size=Vector2(pitch-4,42)
 
-func tune(index: int,time: float,reduced: bool,charge: int):
+func tune(index: int,time: float,reduced: bool,charge: int,cycling: bool):
+	automatic=cycling
 	channel=index; airtime=time; battery=charge
 	if handset:
 		handset.visible=channel==Feeds.MAIN
@@ -197,19 +206,17 @@ func draw_stations():
 		var b=stations[i]
 		var r=b.get_rect()
 		var selected=i==channel
-		var color=Color("162326") if selected else Color("88918f") if b.disabled else Ink.INK
-		draw_rect(r,AMBER if selected else Color("344343f6") if b.is_hovered() else Color("0a1218df"))
-		draw_string(Ink.INDEX,r.position+Vector2(10,29),str(i+1),HORIZONTAL_ALIGNMENT_LEFT,-1,20,color if selected else Ink.WARM)
-		draw_string(Ink.BODY,r.position+Vector2(21,28),Feeds.NAMES[i],HORIZONTAL_ALIGNMENT_CENTER,r.size.x-30,18,color)
-		if Feeds.motion(i,airtime):
-			draw_circle(r.position+Vector2(r.size.x-9,9),4,Color("a02a20") if selected else SIGNAL)
+		var source=Rect2(38+887*(i%2),KEY_TOP[i/2],812,202)
+		var tint=Color.WHITE if selected or b.is_hovered() else Color(.74,.77,.83) if not b.disabled else Color(.5,.51,.54)
+		draw_texture_rect_region(KEYS,Rect2(r.position+Vector2(1,1),r.size-Vector2(2,6)),source,tint)
+		if selected:
+			draw_line(Vector2(r.position.x+12,r.end.y-1),r.end-Vector2(12,1),AMBER,3.,true)
 	var edge=stations.back().get_rect().end
-	if size.x-edge.x>=163 and not (street and focused):
-		draw_rect(Rect2(edge.x+9,80,142,42),Color("0a1218df"))
-		draw_circle(edge+Vector2(22,-21),4,SIGNAL)
-		draw_string(Ink.BODY,edge+Vector2(32,-15),"异动   滚轮切换",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Ink.INK)
+	if size.x-edge.x>=170 and not (street and focused):
+		var hint="自动轮播" if automatic else "固定机位"
+		draw_string(Ink.BODY,Vector2(edge.x+14,108),hint+" · 滚轮切换",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Ink.INK)
 	if battery>=0:
-		draw_string(Ink.BODY,Vector2(36,107),"手机  ·  电量 %d%%"%battery,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Ink.INK)
+		draw_string(Ink.BODY,Vector2(342,47),"手机  %d%%"%battery,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Ink.INK)
 	if not remote: return
 	var base=inset.position+Vector2(0,inset.size.y)
 	var clock=maxi(0,floori(airtime))
@@ -223,7 +230,9 @@ func _draw():
 		draw_circle(Vector2(42,39),6,SIGNAL)
 		draw_string(Ink.BODY,Vector2(58,47),"直播",HORIZONTAL_ALIGNMENT_LEFT,-1,19,SIGNAL)
 		draw_string(Ink.INDEX,Vector2(117,48),"%02d:%02d"%[left/60,left%60],HORIZONTAL_ALIGNMENT_LEFT,-1,24,Ink.INK)
-		draw_string(Ink.BODY,Vector2(194,47),title,HORIZONTAL_ALIGNMENT_LEFT,-1,20,Ink.INK)
+		draw_string(Ink.BODY,Vector2(194,47),title,HORIZONTAL_ALIGNMENT_LEFT,230,20,Ink.INK)
+		if stations.front().position.x>=193 and not (street and focused):
+			draw_string(Ink.BODY,Vector2(34,107),"退出全屏后继续播报",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Ink.INK)
 		for i in track_size:
 			var bar=Rect2(36+i*22,64,18,3)
 			draw_rect(bar,Color("9dabb060"))

@@ -56,6 +56,7 @@ static func timestamp(seconds: float) -> String:
 
 static func subtitles(codes: Dictionary) -> String:
 	var result=""
+	var rate=Media.MAIN_RATE if Media.matches(codes) else 1.
 	for shot in shots(codes):
-		result+="%s\n%s --> %s\n%s\n\n"%[shot.id,timestamp(shot.start),timestamp(shot.end),format_text(shot.narration,codes)]
+		result+="%s\n%s --> %s\n%s\n\n"%[shot.id,timestamp(shot.start/rate),timestamp(shot.end/rate),format_text(shot.narration,codes)]
 	return result

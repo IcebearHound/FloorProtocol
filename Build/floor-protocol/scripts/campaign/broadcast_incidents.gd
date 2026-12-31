@@ -8,15 +8,17 @@ const Layers=preload("res://scripts/render_layers.gd")
 const LAYER=1<<15
 enum {CARRIER,COPY,WOMAN,REFLECTION,MEDIC,PATIENT}
 const SKIN=[2,2,0,0,1,3]
+const Look=preload("res://scripts/campaign/phone_face_pose.gd")
 var cast={}
+var looks={}
 var cartons=[]
 var stains
 
 func _ready():
 	var fill=OmniLight3D.new()
 	fill.light_cull_mask=LAYER
-	fill.light_color=Color("c1e5df")
-	fill.light_energy=1.2
+	fill.light_color=Color("d0d9f5")
+	fill.light_energy=.64
 	fill.omni_range=6.
 	fill.position=Vector3(.8,2.4,2.1)
 	add_child(fill)
@@ -33,30 +35,45 @@ func isolate(root: Node):
 		root.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 	for child in root.get_children(): isolate(child)
 
-func play(slot: int,at: Vector3,yaw: float,clip: String,time: float,tilt:=0.,roll:=0.) -> Transform3D:
+# Keep the soles planted and the arms in the original captured idle.
+# The head modifier is applied after the animation; no accumulated turns.
+func actor(slot: int,at: Vector3,yaw: float,t: float,look:=Vector2.ZERO,stride:=0.):
 	if not cast.has(slot):
 		var person=Staff.new()
-		person.set_meta("visitor_tell",true)
 		add_child(person)
 		person.remove_from_group("dialogue_actors")
-		person.build(false,3,Wardrobe.RESIDENTS[SKIN[slot]])
 		person.set_process(false)
+		person.mount_model(false,3,Wardrobe.RESIDENTS[SKIN[slot]])
+		person.animation=Staff.Motion.build(person,false,true).player
 		person.animation.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		Wardrobe.imitation(person)
+		person.install_detail()
+		if slot in [CARRIER,COPY]: Wardrobe.dress(person,Wardrobe.VEST)
+		if slot==MEDIC: Wardrobe.dress(person,Wardrobe.FOB)
+		var head=Look.new()
+		person.skeleton.add_child(head)
+		head.setup(person)
+		looks[slot]=head
 		isolate(person)
 		cast[slot]=person
 	var rig=cast[slot]
 	rig.show()
-	rig.transform=Transform3D(Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,tilt)*Basis(Vector3.BACK,roll),at)
+	rig.transform=Transform3D(Basis(Vector3.UP,yaw),at)
+	looks[slot].turn=look
 	var animation=rig.animation
-	var track="motion/"+clip
-	if animation.current_animation!=track: animation.play(track,0.)
-	var length=animation.get_animation(track).length
-	animation.seek(fposmod(time,length) if clip in Staff.Motion.LOOPS else clampf(time,0.,length-.001),true)
-	return rig.transform
+	var clip="motion/walk" if stride>0. else "motion/idle"
+	if animation.current_animation!=clip: animation.play(clip,0.)
+	var take=animation.get_animation(clip)
+	var phase=t*.42+slot*1.73
+	if stride>0.:
+		var step=Staff.Motion.Style.stride("walk")*float(take.get_meta("leg_scale",1.))
+		phase=stride*take.length/step
+	animation.seek(fposmod(phase,take.length),true)
 
-# Both slips read 101. As the announcer asks listeners to verify companions,
-# the men change places. After they disappear the parcels keep queuing.
+func absent(slot: int):
+	if cast.has(slot): cast[slot].hide()
+
+# A second courier stops behind the first. The two parcels stay where
+# they were set down even when the queue disappears.
 func queue_at_post(t: float):
 	if cartons.is_empty():
 		for i in 2:
@@ -65,102 +82,76 @@ func queue_at_post(t: float):
 	for i in 2:
 		var side=2*i-1
 		var slot=CARRIER if i==0 else COPY
-		var walk=smoothstep(3.6,7.5,t) if i else 1.
-		var gone=t>=94. and t<154.
-		var leave=smoothstep(88.,94.,t)
-		var step=1.-smoothstep(154.,157.,t)
-		var at=Vector3(side*.53,0,-.52-4.*(1.-walk))
-		var yaw=0.
-		if t>=62. and t<94.:
-			at.x*=-1.
-			yaw=side*PI*.5*(1.-smoothstep(66.,66.55,t))
-			at.z+=leave*1.5
-		elif t>=154.:
-			at.z+=1.1*step
-			yaw=PI*(1.-smoothstep(158.,158.4,t)) if t<179. else 0.
-			if t>=179.: at=Vector3(side*.32,0,1.55)
-		cartons[i].show()
-		if gone:
-			if cast.has(slot): cast[slot].hide()
-			var crawl=smoothstep(113.+i,117.+i,t)
-			cartons[i].position=Vector3(side*.53,.13,.58+1.1*crawl)
-			cartons[i].rotation.y=-side*.18*crawl
-		else:
-			var moving=walk<1. or (t>88. and t<94.) or (t>=154. and step>0.)
-			var frame=play(slot,at,yaw,"carry" if moving else "carry_idle",t)
-			cartons[i].transform=frame.translated_local(Vector3(0,1.08+.012*sin(t*3.),.38))
+		cartons[i].visible=i==0 or t>=62.
+		cartons[i].position=Vector3(side*.43,.13,.34 if t<114. else .86)
+		cartons[i].rotation.y=-side*.18
+		if t>=94. and t<154.:
+			absent(slot)
+			continue
+		var distance=clampf((t-3.2)*.92,0.,3.3) if i else 3.3
+		var at=Vector3(side*.48,0.,-.39-(3.3-distance)-.46*i)
+		if t>=154.: at=Vector3(side*.44,0.,-.17 if t<179. else .38)
+		var turn=smoothstep(61.9+i*.74,63.+i*.74,t)-smoothstep(66.,67.,t)
+		var look=Vector2(-side*.48*turn,-.16*smoothstep(154.1,155.5,t))
+		actor(slot,at,-side*.11,t,look,distance if distance>0. and distance<3.3 else 0.)
 
-# At machine 04 the second face comes down from above the first one.
-# Each loss of sync leaves less distance between the duplicate and the lens.
+# One woman turns toward a noise. After the signal breaks the same
+# woman is still there behind her, repeating the turn a beat late.
 func wash(t: float):
-	var turn=smoothstep(24.7,25.25,t)
-	var sway=.07*sin(t*1.7)
-	var down=smoothstep(21.,26.,t)
-	var foot=Vector3(.28,0,.04)
-	var hanging=Vector3(-.81+sway,4.99-1.83*down,.13)
-	if t>=48.:
-		foot=Vector3(-1.42,0,.2)
-		hanging=Vector3(.51+sway,3.24,.55)
-	if t>=107.:
-		hanging=Vector3(1.23,3.37+sway,1.02)
-	if t>=143.:
-		foot=Vector3(-.35,3.15-sway,0)
-		hanging=Vector3(.6,3.24+sway,.26)
-	if t>=186.:
-		foot=Vector3(.25,0,.04)
-		hanging=Vector3(1.89,3.76,1.62)
-	var inverted=t>=143. and t<186.
-	play(WOMAN,foot,lerpf(PI,.85,turn),"crouch_idle" if t>=48. and t<107. else "idle",t,0.,PI if inverted else 0.)
-	play(REFLECTION,hanging,.85,"offer" if t>=107. else "idle",t,0.,PI+sway)
+	var first=Vector3(.28,0,.04)
+	var second=Vector3(-1.04,0,.16)
+	var glance=smoothstep(23.7,24.9,t)-smoothstep(27.5,29.,t)
+	if t>=143.: absent(WOMAN)
+	else: actor(WOMAN,first,1.39,t,Vector2(-.56*glance,-.07*glance))
+	if t<48.:
+		absent(REFLECTION)
+		return
+	if t>=107.: second=Vector3(-.19,0,1.01)
+	if t>=186.: second=Vector3(.89,0,1.06)
+	var echo=smoothstep(48.6,49.8,t)-smoothstep(53.,54.,t)
+	var lens=smoothstep(107.2,108.7,t)
+	actor(REFLECTION,second,1.4,t-1.2,Vector2(-.56*echo-.3*lens,-.24*lens))
 
-# The patient stands up without bending a knee. The medic falls, then
-# rises the same way when the broadcaster starts giving first-aid advice.
+# Different depths and eyelines: a nurse stops to listen, then looks
+# behind her. The patient vanishes before the spot is checked. In the
+# next pass he is back, facing the lens where she used to stand.
 func ward(t: float):
-	var rise=smoothstep(39.8,40.6,t)
-	var fallen=smoothstep(76.3,77.12,t)-smoothstep(121.8,122.42,t)
-	var approach=smoothstep(164.,167.,t)
-	var turn=smoothstep(123.,124.2,t)
-	var patient=Vector3(.05+.41*rise,.21*(1.-rise),-.12+1.48*approach)
-	var medic=Vector3(-.45+.65*approach,.21*fallen,.12+1.25*approach)
-	var clip="attack" if t>=76. and t<76.65 else "walk" if approach>0. and approach<1. else "injured_guard"
-	play(PATIENT,patient,lerpf(-PI*.5,.31,turn)+.49*(1.-rise),clip,t-76.,-PI*.5*(1.-rise))
-	var tending="crouch_idle" if t<40. else "bandage_helper" if t<76.3 else "idle"
-	play(MEDIC,medic,lerpf(PI*.5,.31,turn)-.78*fallen,tending,t,-PI*.5*fallen,.14*turn)
-	spill(Vector3(-.37,1.33,.12),Vector3(-1.15,0,-.5),t-76.3,0.,t-76.3)
+	var desk=Vector3(-.56,0,.28)
+	var hall=Vector3(.45,0,-.73)
+	if t<122.:
+		var check=smoothstep(40.,41.3,t)-smoothstep(44.,45.2,t)
+		var listen=smoothstep(76.45,77.3,t)
+		actor(MEDIC,desk,.97,t,Vector2(-.46*check+.58*listen,.11-.21*check))
+	else: absent(MEDIC)
+	if t<76.3:
+		var notice=smoothstep(40.95,42.,t)
+		actor(PATIENT,hall,-.36,t,Vector2(.56*notice,-.13*notice))
+	elif t>=122.:
+		var lift=smoothstep(122.25,123.6,t)
+		var distance=clampf((t-164.)*.64,0.,.91)
+		var step=Vector3(sin(.65),0,cos(.65))*distance
+		actor(PATIENT,desk+step,.65,t,Vector2(0.,.19-.44*lift),distance if distance<.91 else 0.)
+	else: absent(PATIENT)
 
-# A rush, two impacts and a long drag back down the service lane. The
-# return pass runs backwards over the stain. The second rush changes sides.
+# The impact is heard across a cut, not acted out in close-up. Only a
+# dark mark remains until the missing resident walks past it again.
 func alley(t: float):
-	var second=t>=134.
-	var age=t-(135.3 if second else 15.3)
-	var side=-1. if second else 1.
-	var rush=smoothstep(-2.1,-.33,age)
-	var fallen=smoothstep(0.,.81,age)
-	var drag=3.65*smoothstep(13.7,19.4,age)
-	var strike=age+.3 if age<2. else age-2.8
-	var clip="attack" if strike>=0. and strike<.65 else "run" if rush>0. and rush<1. else "crouch_idle" if fallen>0. else "idle"
-	var assailant=Vector3(-.12*side,0,-.51-4.*(1.-rush)-drag)
-	var victim=Vector3(.26*side,.22*fallen,.22-drag)
-	if t>=85. and t<134.:
-		var retreat=smoothstep(85.,87.6,t)
-		victim=Vector3(.2,0,2.-retreat*4.2)
-		play(PATIENT,victim,-.2,"run" if retreat<1. else "injured_guard",-t)
-		play(CARRIER,Vector3(-.7,0,.35),-.21,"offer",t)
-	elif t>=174.:
-		play(CARRIER,Vector3(-1.16,0,3.04),-.37,"windup",.56,.1,.23)
-		play(PATIENT,victim,PI,"idle",t,-PI*.5)
+	if t<15.3:
+		var distance=clampf((t-12.1)*1.06,0.,3.4)
+		actor(PATIENT,Vector3(.22,0,.9),-.54,t,Vector2(-.41*smoothstep(14.,14.8,t),0.))
+		actor(CARRIER,Vector3(-.24,0,-3.1+distance),0.,t,Vector2.ZERO,distance)
 	else:
-		play(CARRIER,assailant,.44*side,clip,strike if clip=="attack" else t)
-		play(PATIENT,victim,PI,"injured_guard" if age<0. else "idle",t,-PI*.5*fallen)
-	var spray=Vector3(.16*side,1.36,.07)
-	var since=age
-	if age>=3.1:
-		since-=3.1
-		spray.y=.39
-	spill(spray,Vector3(.27*side,0,1.03),age,drag,since)
-
-func spill(wound: Vector3,ground: Vector3,age: float,drag: float,spray: float):
-	if age<0.:
+		if t>=85. and t<134.:
+			var walk=clampf((t-84.6)*.93,0.,3.4)
+			actor(PATIENT,Vector3(.23,0,-1.58+walk),0.,t,Vector2(-.52*smoothstep(86.,87.6,t),-.12),walk if walk<3.4 else 0.)
+		else: absent(PATIENT)
+		if t>=85. and t<134.: absent(CARRIER)
+		else:
+			var at=Vector3(-.63,0,-.46)
+			if t>=134.: at=Vector3(.56,0,.36)
+			if t>=174.: at=Vector3(-.73,0,2.18)
+			actor(CARRIER,at,-.4,t,Vector2(.38-.42*smoothstep(16.,17.6,t),.25-.42*smoothstep(17.,18.6,t)))
+	if t<15.3:
 		if stains: stains.hide()
 		return
 	if not stains:
@@ -168,4 +159,4 @@ func spill(wound: Vector3,ground: Vector3,age: float,drag: float,spray: float):
 		add_child(stains)
 		isolate(stains)
 	stains.show()
-	stains.present(wound,ground,age,drag,spray)
+	stains.present(t-15.3)

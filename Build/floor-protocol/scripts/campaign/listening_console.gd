@@ -297,7 +297,7 @@ func refresh(view: Dictionary):
 		else: indicator="待命记录"
 	elif page=="archive":
 		if recorded:
-			caption=Film.frame(minf(t,Film.Media.MAIN_DURATION-.05),f.codes).get("subtitle","")
+			caption=Film.frame(minf(t*Film.Media.MAIN_RATE,Film.Media.MAIN_DURATION-.05),f.codes).get("subtitle","")
 		else: indicator="白天留存   /   电视"
 	elif not playing and t>=duration:
 		indicator="播出结束"
@@ -386,7 +386,7 @@ func _process(dt: float):
 	if memory and is_instance_valid(radio.band): recall(dt)
 	var cursor=Caps.pointer_at(self)/size*2.-Vector2.ONE
 	prop.inspect(age,cursor.limit_length(),level())
-	if is_instance_valid(film): film.paused=radio.c.paused or radio.c.failure
+	if is_instance_valid(film): film.paused=radio.c.paused or radio.c.failure or radio.w.tv.suspended
 	if is_instance_valid(replay_audio): replay_audio.stream_paused=radio.c.paused or radio.c.failure
 
 func level() -> float:
@@ -425,7 +425,7 @@ func _draw():
 		draw_line(Vector2(695,304),Vector2(1320,304),Color("55726c"),2)
 		draw_line(Vector2(695,304),Vector2(695+625*clampf(checked/duration,0,1),304),accent,2)
 		return
-	var playing_time=Film.Media.MAIN_DURATION if page=="archive" and is_instance_valid(film) else duration
+	var playing_time=Film.Media.playback_duration("main") if page=="archive" and is_instance_valid(film) else duration
 	var fraction=clampf(seconds/playing_time,0,1)
 	var digits="%02d:%02d   /   %02d:%02d"%[floori(minf(seconds,playing_time))/60,floori(minf(seconds,playing_time))%60,ceili(playing_time)/60,ceili(playing_time)%60]
 	draw_string(Registry.INDEX,Vector2(1076,366),digits,HORIZONTAL_ALIGNMENT_RIGHT,239,19,Registry.MUTED)

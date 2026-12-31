@@ -41,7 +41,7 @@ func route():
 	for frame in frames: peak=maxf(peak,absf(frame.x))
 	if not check(peak>.005,"audible original on Voice: "+str(peak)): return
 	var at=deck.film.stream_position
-	var start=deck.shots[3].start
+	var start=deck.shots[3].start/tv.Media.MAIN_RATE
 	if not check(deck.playing and at>=start+.25 and at<start+2.5 and voice.volume_db<-70,"the real film starts at the selected in-point and the room yields"): return
 	await capture_endpoint("playing")
 	await keypress(KEY_SPACE)

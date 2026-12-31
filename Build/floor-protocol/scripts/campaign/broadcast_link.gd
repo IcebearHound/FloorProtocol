@@ -31,7 +31,7 @@ func refresh():
 	if not f.world.has("broadcast") or not is_instance_valid(tv.viewport):
 		hide(); return
 	var live=tv.live()
-	var left=maxi(0,ceili(tv.LEAD+tv.duration()-float(f.world.broadcast.elapsed)))
+	var left=maxi(0,ceili(tv.remaining(f.world.broadcast)))
 	var blocked=live and not tv.can_receive()
 	if left==seconds and live==on_air and blocked==disabled: return
 	seconds=left

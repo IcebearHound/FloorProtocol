@@ -1,9 +1,11 @@
 extends RefCounted
-## Shared wall-clock programme; each identity retains its own information receipt.
+## Shared source-time programme; each identity retains its own information receipt.
 const Fascia=preload("res://scripts/campaign/television_fascia.gd")
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
 const Screen=preload("res://scripts/campaign/five_day_broadcast_screen.gd")
 const DURATION=191.0
+# Stored zero of the film. Keep the offset for old checkpoints, but start
+# directly on that frame instead of displaying the old eight-second slate.
 const LEAD=8.0
 const TAIL=7.0
 const Media=preload("res://scripts/campaign/five_day_broadcast_media.gd")
@@ -19,6 +21,8 @@ var last_signal=""
 var viewport: SubViewport
 var film: Control
 var ready_video: VideoStreamPlayer
+var suspended=false
+var window: Window
 var replay_kind="main"
 var bindings=[]
 var screens=[]
@@ -54,6 +58,10 @@ static func screen_surfaces(node: MeshInstance3D) -> Array:
 func setup(world):
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("television")
 	w=world; c=w.c; sessions={}
+	window=w.root.get_window()
+	window.focus_exited.connect(suspend)
+	window.focus_entered.connect(resume)
+	suspended=not c.game.pointer.owns_focus()
 	silver.fitted=0
 	consenting_party.clear()
 	if c.game.authority: c.model.tv_lamps=[]
@@ -74,7 +82,7 @@ func setup(world):
 	if Media.matches(c.public.five_day.codes):
 		ready_video=VideoStreamPlayer.new(); ready_video.name="ApprovedBroadcastV19"
 		ready_video.stream=load(Media.path("main")); ready_video.expand=true; ready_video.size=Vector2(1024,768)
-		# The shared PCM is routed once by five_day_media, not by the decoder.
+		# The shared narration is routed once by five_day_media, not by the decoder.
 		ready_video.volume_db=-80; viewport.add_child(ready_video)
 	trace.mark("video_decoder")
 	for node in c.map.get_node("Buildings/A02").get_children()+[south_tv]:
@@ -117,7 +125,33 @@ func nearest_set(eye: Vector3) -> Vector3:
 			distance=d
 	return best
 
+# The game's solo clock stops on focus loss, but standalone Godot players
+# keep running. Freeze them in the window callback, before another frame
+# can pass. In co-op only this receiver pauses; the host stays on air.
+func suspend():
+	if suspended: return
+	suspended=true
+	if is_instance_valid(ready_video): ready_video.paused=true
+	if is_instance_valid(tuner): tuner.suspend()
+	if is_instance_valid(transport): transport.suspend()
+	if not w or not c.public.get("five_day",{}).get("world",{}).has("broadcast"): return
+	if c.public.five_day.event!="D5-01": return
+	for player in [w.media.receiver,w.media.speech]:
+		if is_instance_valid(player): player.stream_paused=true
+
+func resume():
+	if not suspended: return
+	suspended=false
+	if cinema.active and not c.game.practice: cinema.rejoin=true
+	# The live players resume against the current snapshot in visuals().
+	if is_instance_valid(tuner): tuner.resume()
+	if is_instance_valid(transport): transport.resume()
+
 func restore():
+	if is_instance_valid(window):
+		window.focus_exited.disconnect(suspend)
+		window.focus_entered.disconnect(resume)
+	window=null; suspended=false
 	if c: cinema.finish()
 	if is_instance_valid(ready_video): ready_video.stop()
 	for binding in bindings:
@@ -127,6 +161,13 @@ func restore():
 	bindings=[]; screens=[]; sessions={}; cinema_sessions={}; viewport=null; film=null; ready_video=null; reading=false; transport=null; from_tuner=false; tuner=null; record_next=null; record_finish=null; record_complete_view=false; south_tv=null
 
 func duration() -> float: return Film.duration((c.model.data if c.game.authority else c.public).five_day.codes)
+func rate() -> float:
+	return Media.MAIN_RATE if Media.matches((c.model.data if c.game.authority else c.public).five_day.codes) else 1.
+
+func remaining(s: Dictionary,until: float=-1.) -> float:
+	var at=maxf(0.,float(s.get("elapsed",LEAD))-LEAD)
+	return maxf(0.,(duration() if until<0. else until)-at)/rate()
+
 func programme_shots() -> Array: return Film.shots(c.model.data.five_day.codes)
 
 func initialize(event: String):
@@ -134,7 +175,7 @@ func initialize(event: String):
 	sessions.clear()
 	consenting_party.clear()
 	c.model.tv_lamps=[]
-	c.model.data.five_day.world["broadcast"]={"elapsed":0.0,"receipts":{},"finished":false}
+	c.model.data.five_day.world["broadcast"]={"elapsed":LEAD,"receipts":{},"finished":false}
 	c.model.data.power=100.0
 
 func state() -> Dictionary: return c.model.data.five_day.world.get("broadcast",{})
@@ -300,9 +341,17 @@ func guard() -> String:
 func tick(delta: float):
 	var s=state()
 	if s.is_empty(): return
-	if c.model.data.five_day.event=="D5-01":
-		s.elapsed=minf(LEAD+duration()+TAIL,float(s.elapsed)+delta); s.finished=float(s.elapsed)>=LEAD+duration()
+	var airing=c.model.data.five_day.event=="D5-01" and not s.finished
+	var start=maxf(0.,float(s.elapsed)-LEAD)
+	var end=start
+	if airing:
+		end=minf(duration(),start+delta*rate())
+		s.elapsed=LEAD+end
+		s.finished=end>=duration()
 		if not s.finished: c.model.data.power=maxf(2,float(c.model.data.power))
+	elif c.model.data.five_day.event=="D5-01":
+		# Preserve the real-time window observation at sign-off.
+		s.elapsed=minf(LEAD+duration()+TAIL,float(s.elapsed)+delta)
 	if not sessions.is_empty():
 		for peer in sessions.keys():
 			if not live_reader(peer): sessions.erase(peer)
@@ -318,12 +367,12 @@ func tick(delta: float):
 			if float(r.reading[key])>=read_time(shot) and int(shot.id) not in r.seen: r.seen.append(int(shot.id)); w.commit()
 			# A tuner covers the live set. Credit only the displayed preset.
 			continue
-		if c.model.data.five_day.event!="D5-01" or float(s.elapsed)<LEAD or float(s.elapsed)>LEAD+duration() or not (receiving(int(id)) or watching_tv(int(id))): continue
+		if not airing or not (receiving(int(id)) or watching_tv(int(id))): continue
 		# Split boundary frames between the sections actually shown. A stalled
 		# rendering frame cannot grant several seconds of unobserved material.
-		var end=float(s.elapsed)-LEAD; var start=end-clampf(delta,0,.25)
+		var observed_start=maxf(start,end-.25*rate())
 		for shot in programme_shots():
-			var overlap=maxf(0,minf(end,float(shot.end))-maxf(start,float(shot.start)))
+			var overlap=maxf(0,minf(end,float(shot.end))-maxf(observed_start,float(shot.start)))
 			if overlap<=0: continue
 			var key=str(int(shot.id)); r.seconds[key]=float(r.seconds.get(key,0))+overlap
 			if float(r.seconds[key])>=float(shot.end)-float(shot.start)-.3 and int(shot.id) not in r.seen: r.seen.append(int(shot.id)); w.commit()
@@ -499,15 +548,21 @@ func visuals():
 	if last_signal=="off": silver.sync(c.home_lighting,bindings)
 	if s.is_empty(): return
 	if last_signal=="live":
-		var elapsed=float(s.elapsed)-LEAD
-		film.visible=not is_instance_valid(ready_video) or elapsed<0
+		var elapsed=maxf(0.,float(s.elapsed)-LEAD)
+		film.visible=not is_instance_valid(ready_video)
 		if film.visible: film.present(maxf(0,elapsed),c.public.five_day.codes)
 		if is_instance_valid(ready_video):
-			ready_video.visible=elapsed>=0
-			if elapsed>=0 and elapsed<duration():
-				if not ready_video.is_playing(): ready_video.play(); ready_video.stream_position=elapsed
-				elif absf(ready_video.stream_position-elapsed)>.4: ready_video.stream_position=elapsed
-			ready_video.paused=c.paused or c.failure or elapsed<0 or elapsed>=duration()
+			var position=elapsed/Media.MAIN_RATE
+			var hold=suspended or c.paused or c.failure or elapsed>=duration()
+			if not hold:
+				if not ready_video.is_playing():
+					# A final video frame may finish just before the host's sign-off.
+					if duration()-elapsed>=.15:
+						ready_video.play()
+						if position>.04: ready_video.stream_position=position
+				elif absf(ready_video.stream_position-position)>.4:
+					ready_video.stream_position=position
+			ready_video.paused=hold
 	if c.modal_key=="five_broadcast_record" and c.panel.visible:
 		if is_instance_valid(tuner) and tuner.closing and s.get("finished",false) and c.public.five_day.done.has("broadcast"):
 			c.close_panel()

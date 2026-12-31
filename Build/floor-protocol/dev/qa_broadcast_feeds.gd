@@ -15,6 +15,9 @@ func listen_at_window() -> bool:
 	var tv=c.five_day.tv
 	var monitor=tv.w.media.receiver
 	if not await wait_for_air(6.4): return false
+	var time=tv.state().elapsed-tv.LEAD
+	if not tv.cinema.reduced and time<8.4:
+		if not check(tv.cinema.channel==Channels.POST and tv.cinema.finder.inset.visible,"the opening cuts to the post office automatically while the broadcast stays visible"): return false
 	if not check(monitor.playing and monitor.bus=="Voice" and not tv.w.media.speech.playing,"one close programme track before F"): return false
 	var playing=monitor.get_stream_playback()
 	var before=monitor.get_playback_position()
@@ -30,7 +33,7 @@ func listen_at_window() -> bool:
 	for sample in samples: peak=maxf(peak,maxf(absf(sample.x),absf(sample.y)))
 	var now=monitor.get_playback_position()
 	if not check(tv.cinema.at_window and tv.observing_street(1) and tv.cinema.finder.inset.visible and peak>.005,"north port has the broadcast plus audible Voice samples, peak="+str(peak)): return false
-	if not check(monitor.get_stream_playback()==playing and now>before and absf(now-(tv.state().elapsed-tv.LEAD))<.65,"F did not replace, stall or restart the soundtrack"): return false
+	if not check(monitor.get_stream_playback()==playing and now>before and absf(now-(tv.state().elapsed-tv.LEAD)/tv.Media.MAIN_RATE)<.65,"F did not replace, stall or restart the soundtrack"): return false
 	await keypress(KEY_F)
 	return check(not tv.observing_street(1) and monitor.get_stream_playback()==playing,"back from F on the same sentence")
 
@@ -63,7 +66,7 @@ func phone_feeds() -> bool:
 		if index==Channels.ALLEY:
 			if not await wait_for_air(16.4): return false
 			var spill=cut.feeds.actors.stains
-			if not check(is_instance_valid(spill) and spill.is_visible_in_tree() and spill.multimesh.visible_instance_count>0,"the alley attack reaches the pavement"): return false
+			if not check(is_instance_valid(spill) and spill.is_visible_in_tree() and spill.multimesh.visible_instance_count>0,"a dark trace remains on the pavement after the cut"): return false
 		await capture_endpoint("channel-"+str(index+1))
 	var wide=cut.camera.fov
 	await keypress(KEY_Q)
@@ -74,7 +77,7 @@ func phone_feeds() -> bool:
 	if not check(cut.finder.handset.visible and not cut.feeds.visible and tv.receipt(1).seconds!=seconds and not tv.qualified(1),"phone receives elapsed portions, not a completed programme"): return false
 	await keypress(KEY_ESCAPE)
 	await step(6)
-	return check(p.global_position.distance_to(before)<.1 and p.camera.current and c.channel==home and not cut.active and not tv.receiving(1) and c.phone_power.mode!="monitor","exit leaves the real operator, DVR and control intact")
+	return check(p.global_position.distance_to(before)<.1 and p.camera.current and c.channel==home and not cut.active and tv.live() and not tv.receiving(1) and c.phone_power.mode!="monitor","exit leaves the real operator, DVR and control intact")
 
 func visit_receiver(tv,index: int) -> bool:
 	var screen=tv.screens[index]
@@ -93,8 +96,8 @@ func visit_receiver(tv,index: int) -> bool:
 	await keypress(KEY_ESCAPE)
 	await step(5)
 	if not check(tv.w.media.speech.global_position.distance_to(screen.node.to_global(screen.point))<.02,"speaker follows the nearby set"): return false
-	await keypress(KEY_Q)
-	if not check(c.modal_key=="five_broadcast_record" and is_instance_valid(tv.tuner),"Q opens the recording at "+screen.key): return false
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
+	if not check(c.modal_key=="five_broadcast_record" and is_instance_valid(tv.tuner),"left click opens the recording at "+screen.key): return false
 	await keypress(KEY_ESCAPE)
 	await step(5)
 	return true

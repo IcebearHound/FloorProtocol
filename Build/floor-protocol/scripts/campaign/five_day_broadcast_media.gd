@@ -2,7 +2,11 @@ extends RefCounted
 ## User-approved v19 films. Keep older saves' identifiers and recordings intact.
 const DIRECTORY="res://assets/five-day/broadcast-v19/"
 const MANIFEST=DIRECTORY+"source-manifest.json"
+# Save positions, captions, receipts and CCTV beats stay in the source
+# timeline. Only the main film and its live voice have a faster print.
 const MAIN_DURATION=191.83333333333334
+const MAIN_RATE=1.3
+const LIVE_VOICE=DIRECTORY+"main-live.ogg"
 static var _manifest: Dictionary={}
 static var _shots: Array=[]
 static func manifest() -> Dictionary:
@@ -21,6 +25,9 @@ static func path(kind: String) -> String:
 static func audio(kind: String) -> String:
 	return DIRECTORY+kind+".wav"
 static func duration(kind: String) -> float: return float(manifest().clips[kind].duration)
+static func playback_duration(kind: String) -> float:
+	return duration(kind)/MAIN_RATE if kind=="main" else duration(kind)
+
 static func shots(legacy: Array) -> Array:
 	if _shots.is_empty():
 		for i in legacy.size():

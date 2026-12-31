@@ -6,32 +6,37 @@ const Incidents=preload("res://scripts/campaign/broadcast_incidents.gd")
 enum {MAIN,NORTH,PORCH,HIGH,POST,WASH,CLINIC,ALLEY}
 const NAMES=["直播","北窗","门外","远景","驿站","洗衣房","门诊","后巷"]
 const PLACES=["国家应急广播","客厅北窗","A02  住宅门外","A02  街区远景","B07  驿站雨棚","B04  洗衣房 04","B01  门诊走廊","B05  便利店后巷"]
-# A few seconds of lead to catch the action. Beats belong to programme
-# time: another viewer, a camera change or a late join cannot restart them.
-const MARKS={
-	PORCH:[32.5], HIGH:[32.5],
-	POST:[5.,62.,94.,114.,154.,179.],
-	WASH:[24.,48.,107.,143.,186.],
-	CLINIC:[40.,76.,122.,165.],
-	ALLEY:[15.,29.,85.,134.,174.]
-}
-const CUTS={POST:[62.,94.,154.,179.],WASH:[48.,107.,143.,186.],ALLEY:[85.,134.,174.]}
+# Cut on the existing story beats, not a cycling timer. Return to the
+# announcer between incidents and stay there for the final instructions.
+# Remote images are atmosphere: no channel or mark is a task receipt.
+const RELAY=[
+	[1.8,8.4,POST], [13.2,20.,ALLEY], [21.5,27.5,WASH],
+	[30.,36.2,PORCH], [38.,44.5,CLINIC], [46.5,52.,WASH],
+	[59.,67.,POST], [73.,80.,CLINIC], [82.,89.,ALLEY],
+	[90.,97.,HIGH], [98.,104.,NORTH], [105.,111.,WASH],
+	[112.,118.5,POST], [120.,127.,CLINIC], [131.,137.,ALLEY],
+	[140.,147.,WASH], [151.,158.,POST], [162.,168.,CLINIC],
+	[171.,177.,ALLEY], [177.,182.,POST]
+]
+
+static func directed_channel(time: float,window_available: bool) -> int:
+	for cut in RELAY:
+		if time<cut[0]: break
+		if time<cut[1]: return MAIN if cut[2]==NORTH and not window_available else cut[2]
+	return MAIN
+
+# Beats belong to programme time, not the time since the last camera change.
+const CUTS={POST:[62.,94.,154.,179.],WASH:[48.,107.,143.,186.],CLINIC:[76.3,122.],ALLEY:[15.3,85.,134.,174.]}
 const FOLEY={
 	POST:[[6.2,"step_heavy"],[62.1,"case_clasp"],[94.1,"desk_paper"],[114.5,"step_scrape"],[154.2,"step_scrape"],[179.1,"door_knock"]],
 	WASH:[[23.3,"locker_tap"],[24.7,"locker_tap"],[48.1,"locker_rattle"],[107.1,"spindle_stop"],[143.1,"locker_tap"],[186.1,"locker_rattle"]],
-	CLINIC:[[40.1,"step_scrape"],[76.3,"attack_hit"],[77.1,"attack_fall"],[122.2,"attack_breath"],[165.2,"step_heavy"]],
-	ALLEY:[[14.4,"step_heavy"],[15.3,"attack_hit"],[16.1,"attack_fall"],[18.4,"attack_hit"],[29.1,"step_scrape"],[85.1,"attack_breath"],[135.3,"attack_hit"],[174.1,"attack_breath"]]
+	CLINIC:[[40.1,"step_scrape"],[76.3,"door_knock"],[122.2,"step_scrape"],[165.2,"step_heavy"]],
+	ALLEY:[[14.4,"step_heavy"],[15.3,"attack_hit"],[16.1,"attack_fall"],[29.1,"step_scrape"],[85.1,"step_heavy"],[135.3,"step_scrape"],[174.1,"attack_breath"]]
 }
 signal disconnected
 var last=-1
 var playhead=-INF
 var actors
-
-static func motion(index: int,time: float) -> bool:
-	if not MARKS.has(index): return false
-	for mark in MARKS[index]:
-		if time>=mark-3.5 and time<mark+4.: return true
-	return false
 
 static func breakup(index: int,time: float) -> float:
 	if CUTS.has(index):
@@ -78,7 +83,7 @@ func present(w,lens: Camera3D,index: int,time: float,zoom: bool):
 			actors.wash(time)
 		CLINIC:
 			if changed: locate(Space.point(c,"B01",Vector3(-80.65,.012,-44.97)))
-			aim(lens,to_global(Vector3(1.13,2.29,2.51)),to_global(Vector3(0,.94,0)),57.,zoom)
+			aim(lens,to_global(Vector3(1.13,2.29,2.51)),to_global(Vector3(0,.94,0)),66.,zoom)
 			actors.ward(time)
 		ALLEY:
 			if changed: locate(Space.point(c,"B05",Vector3(26.45,.15,-85.8)))
@@ -103,4 +108,4 @@ func locate(base: Vector3,yaw:=0.):
 
 func aim(lens: Camera3D,eye: Vector3,subject: Vector3,wide: float,zoom: bool):
 	lens.global_transform=Transform3D(Basis.looking_at((subject-eye).normalized()),eye)
-	lens.fov=wide*.67 if zoom else wide
+	lens.fov=wide*.78 if zoom else wide

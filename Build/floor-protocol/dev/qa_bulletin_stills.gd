@@ -21,7 +21,7 @@ func route():
 	var clean=await inspect_reel(deck,capture)
 	AudioServer.remove_bus_effect(bus,slot)
 	if not clean: return
-	var elapsed=float(tv.state().elapsed)-start
+	var elapsed=(float(tv.state().elapsed)-start)/tv.rate()
 	print("BULLETIN_WATCH_SECONDS ",elapsed)
 	if not check(elapsed<105. and tv.solo_reading() and tv.qualified(1) and not tv.state().finished and deck.finish.visible,"twelve real readings leave the choice of staying or going to the viewer"): return
 	if not check(not c.five_day.siege.guard(1).is_empty(),"a news flash is not a look at the street"): return

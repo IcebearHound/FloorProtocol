@@ -68,11 +68,12 @@ const DEFINITIONS={
 	"hatch_lock":{"scene":"res://assets/five-day/authored/hatch_lock.tscn","source":"Original model authored in dev/build_missing_five_day_models.gd; measured metre-scale low-poly geometry"},
 	"hatch_lock_corroded":{"scene":"res://assets/five-day/authored/hatch_lock_corroded.tscn","source":"Original model authored in dev/build_missing_five_day_models.gd; measured metre-scale low-poly geometry"},
 	"blood_chicken_animation":{"scene":"res://assets/five-day/authored/blood_chicken_animation.tscn","source":"Original headless fowl, talons, mantle and gait; campaign/flight_feathers.gd and five_day_chicken_motion.gd"},
+	"broadcast_live_voice":{"audio":"res://assets/five-day/broadcast-v19/main-live.ogg","source":"1.3× pitch-preserving edit of the supplied main.wav, shared with main_godot.ogv"},
 	"broadcast_voice":{"audio":"res://assets/five-day/broadcast-v19/main.wav","source":"User-approved Build/broadcast-video-v19/main.wav; exact supplied PCM, not regenerated"},
 	"broadcast_test_tone":{"audio":"res://assets/five-day/authored/broadcast-test-tone.wav","source":"Original exact-script Mandarin synthesis / original procedural foley; speech-plan.json, dev/build_five_day_audio.py, dev/build_five_day_speech.ps1"},
 	"siege_mouth_animation":{"scene":"res://assets/five-day/authored/siege_mouth_animation.tscn","source":"Original procedural lip deformation / indexed chicken with authored injury movement; dev/build_five_day_motion_assets.gd"},
 	"safe07_arrival":{"video":"res://assets/five-day/arrival/safe07.ogv","source":"Original onboard film: Tools/game/passenger-film; carriage PA, printed captions and foley"},
-	"broadcast_video_master":{"video":"res://assets/five-day/broadcast-v19/main_godot.ogv","source":"User-approved Build/broadcast-video-v19/main_godot.ogv; unchanged supplied film; legacy saves retain their original recording"},
+	"broadcast_video_master":{"video":"res://assets/five-day/broadcast-v19/main_godot.ogv","source":"v19 main_tv_4x3_subtitled.mp4 at 1.3× without blackout frames; legacy saves retain their original recording"},
 	"false_broadcast_video":{"video":"res://assets/five-day/broadcast-v19/night_godot.ogv","source":"User-approved Build/broadcast-video-v19/night_godot.ogv; wired speaker audio and record playback"},
 	"correction_broadcast_video":{"video":"res://assets/five-day/broadcast-v19/correction_godot.ogv","source":"User-approved Build/broadcast-video-v19/correction_godot.ogv; independent radio audio and record playback"},
 	"morning_broadcast_video":{"video":"res://assets/five-day/broadcast-v19/morning_godot.ogv","source":"User-approved Build/broadcast-video-v19/morning_godot.ogv; morning radio audio and record playback"}

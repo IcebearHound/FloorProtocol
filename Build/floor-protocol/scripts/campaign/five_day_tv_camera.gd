@@ -15,6 +15,9 @@ var finder
 var feeds
 var source=""
 var channel=Feeds.MAIN
+# A manual cut gets ten uninterrupted seconds. Inspection holds its lens
+# until the viewer pulls back. Neither one changes the shared programme.
+var manual_until=0.
 var at_window: bool:
 	get: return channel==Feeds.NORTH
 var mobile: bool:
@@ -22,6 +25,7 @@ var mobile: bool:
 var focused=false
 var active=false
 var attempted=false
+var rejoin=false
 var reduced=false
 var saved_ui=true
 var heartbeat=-1.0
@@ -68,6 +72,7 @@ func start(station: String=""):
 	elif not c.residential_space.inside_home(c,p.global_position): return
 	attempted=true
 	source=station
+	manual_until=0. if station.is_empty() else float(c.public.five_day.world.broadcast.elapsed)-tv.LEAD+1.5*tv.rate()
 	channel=Feeds.MAIN; focused=false
 	c.close_panel(); c.actions.finish(); saved_ui=c.ui.visible; c.ui.hide()
 	c.game.ui_block=true; c.game.pointer.suspend(); active=true; start_position=p.global_position
@@ -75,7 +80,7 @@ func start(station: String=""):
 	layer=CanvasLayer.new(); layer.layer=121; tv.w.root.add_child(layer)
 	finder=Finder.new()
 	finder.install(layer,finish,focus)
-	finder.link_live(tv,toggle_window,tv.read_instead,select_channel,mobile)
+	finder.link_live(tv,toggle_window,tv.read_instead,select_channel)
 	subtitle=finder.subtitle
 	subtitle_backing=finder.subtitle_backing
 	finder.apply_lens(false,false)
@@ -84,7 +89,7 @@ func start(station: String=""):
 
 func finish():
 	if not active: return
-	active=false
+	active=false; rejoin=false
 	# A tuner can start its own audio in the same input callback.
 	if is_instance_valid(tv.w.media.receiver): tv.w.media.receiver.stop()
 	if is_instance_valid(feeds):
@@ -128,39 +133,40 @@ func step_channel(direction: int):
 	select_channel(next)
 
 func select_channel(index: int):
-	if not active or index==channel or not tv.live() or index<0 or index>=Feeds.NAMES.size(): return
+	if not active or not tv.live() or index<0 or index>=Feeds.NAMES.size(): return
 	var elapsed=float(c.public.five_day.world.broadcast.elapsed)
 	if index==Feeds.NORTH and not can_look(elapsed-tv.LEAD): return
+	manual_until=elapsed-tv.LEAD+10.*tv.rate()
 	channel=index; focused=false
+	heartbeat=-1.
 	frame(elapsed)
-	pulse()
 
 func focus():
 	if not active or not (finder.street or finder.remote): return
 	focused=not focused
-	frame(float(c.public.five_day.world.broadcast.elapsed))
+	var elapsed=float(c.public.five_day.world.broadcast.elapsed)
+	manual_until=elapsed-tv.LEAD+10.*tv.rate()
+	frame(elapsed)
 
-func receiver_pose(elapsed: float,time: float,end: float) -> Transform3D:
-	# Only the automatic wake-up sequence cuts to the living room.
-	# Manual E always returns to the particular receiver the player used.
+func receiver_pose() -> Transform3D:
 	if mobile: return c.game.local_player.camera.global_transform
-	if source.is_empty() and elapsed<2:
-		var room=int(c.Layout.assignment(c,c.game.multiplayer.get_unique_id()).room)
-		return screen_pose(tv.SETS[tv.BEDROOMS[room]])
-	var pull=0. if reduced or not source.is_empty() else .21*(1.-smoothstep(2,tv.LEAD,elapsed)+smoothstep(end,end+2.6,time))
-	return screen_pose(tv.SETS.get(source,tv.SETS.television),1.21+pull)
+	return screen_pose(tv.SETS.get(source,tv.SETS.television))
 
 func frame(elapsed: float):
 	if not active: return
-	var time=elapsed-tv.LEAD
+	var time=maxf(0.,elapsed-tv.LEAD)
 	var end=tv.duration()
+	var previous=channel
+	var automatic=not reduced and not focused and time>=manual_until
+	if automatic and time<end:
+		channel=Feeds.directed_channel(time,can_look(time))
 	if time>=end and channel>=Feeds.PORCH:
 		channel=Feeds.MAIN; focused=false
 	var outside=at_window or time>=end+3.
 	var remote=channel>=Feeds.PORCH
 	if outside!=finder.street or remote!=finder.remote or focused!=finder.focused: finder.apply_lens(outside,focused,remote)
 	# Hard cuts: don't fly through a floor or carry a portrait's close-up
-	# transform into an unrelated camera. The handset samples the clean feed.
+	# transform into an unrelated camera. All full-screen sets use the clean feed.
 	if remote:
 		if not feeds:
 			feeds=Feeds.new()
@@ -168,10 +174,10 @@ func frame(elapsed: float):
 		feeds.present(tv.w,camera,channel,time,focused)
 	else:
 		if feeds: feeds.suspend()
-		camera.cull_mask=0 if mobile and not outside else 1048571
+		camera.cull_mask=1048571 if outside else 0
 		camera.environment=c.environment
 		camera.fov=(35 if focused else 58) if outside else 42
-		camera.global_transform=tv.w.siege.view_pose() if outside else receiver_pose(elapsed,time,end)
+		camera.global_transform=tv.w.siege.view_pose() if outside else receiver_pose()
 	camera.current=true
 	var shot={}
 	var words=""
@@ -179,8 +185,9 @@ func frame(elapsed: float):
 	if time>=0 and time<end:
 		shot=tv.Film.frame(time,codes)
 		words=tv.Media.caption(time) if tv.Media.matches(codes) else legacy_phrase(shot)
-	finder.programme(maxi(0,ceili(end-time)),shot,tv.Film.shots(codes).size(),words,can_look(time),tv.w.siege.tap_strength(time))
-	finder.tune(Feeds.NORTH if outside else channel,time,reduced,ceili(c.phone_power.level()) if mobile else -1)
+	finder.programme(maxi(0,ceili((end-time)/tv.rate())),shot,tv.Film.shots(codes).size(),words,can_look(time),tv.w.siege.tap_strength(time))
+	finder.tune(Feeds.NORTH if outside else channel,time,reduced,ceili(c.phone_power.level()) if mobile else -1,automatic)
+	if previous!=channel or float(c.public.total_time)>=heartbeat: pulse()
 
 # Older recordings have different speech, timing and session codes. Keep
 # whole phrases from their own transcript rather than applying v19's edit.
@@ -195,6 +202,7 @@ static func legacy_phrase(shot: Dictionary) -> String:
 	return line.substr(start)
 
 func visuals():
+	if tv.suspended: return
 	var s=c.public.five_day.world.get("broadcast",{})
 	var eligible=c.public.five_day.event=="D5-01" and not s.is_empty() and float(s.elapsed)<tv.LEAD+tv.duration()+tv.TAIL
 	if not eligible or c.failure or c.paused: finish(); return
@@ -204,6 +212,11 @@ func visuals():
 	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or p.global_position.distance_to(start_position)>.8: finish(); return
 	if mobile and not tv.can_receive():
 		finish(); c.message("手机直播中断，可到电视旁继续收看。"); return
+	# A backgrounded client may have lost its heartbeat. Validate a new
+	# session at the live time, without reopening the viewer or rewinding.
+	if rejoin:
+		rejoin=false
+		c.request("five_broadcast","cinema","phone" if mobile else "")
+		heartbeat=-1.
 	c.ui.hide(); c.game.ui_block=true
-	if float(c.public.total_time)>=heartbeat: pulse()
 	frame(float(s.elapsed))

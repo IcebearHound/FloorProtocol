@@ -3325,7 +3325,7 @@ func fifth_day_blueprint_route():
 	if c.public.five_day.event=="D5-01" and not c.public.five_day.done.has("broadcast"):
 		if not check(DisplayServer.get_name()!="headless","fifth-day television requires actual rendered programme"): return
 		if c.five_day.tv.cinema.active and not check(c.five_day.tv.cinematic_viewer(1),"active actual narrative view has an authoritative viewing session"): return
-		var fresh_programme=float(c.five_day.tv.state().get("elapsed",0))<c.five_day.tv.LEAD
+		var fresh_programme=float(c.five_day.tv.state().get("elapsed",0))<c.five_day.tv.LEAD+.3
 		var saw_cinema=false; var tv_captured=false; var crowd_captured=false
 		var street_cut=OS.get_environment("FLOOR_PROTOCOL_QA_STREET_CUT")=="1"
 		var glance=0
@@ -3373,7 +3373,7 @@ func fifth_day_blueprint_route():
 			if i%1200==0: print("CONTINUOUS_TV elapsed=",elapsed," health=",p.health," hydration=",c.Nutrition.state(c.model.data,1).hydration," cinema=",c.five_day.tv.cinema.active," viewer=",c.five_day.tv.cinematic_viewer(1)," paused=",c.paused," failure=",c.failure)
 			if c.failure or p.downed: break
 			await step()
-		if not check(c.five_day.tv.state().get("finished",false),"actual 191-second emergency television programme finishes"): return
+		if not check(c.five_day.tv.state().get("finished",false),"actual emergency television programme finishes at the end of the film"): return
 		if saw_cinema and not check(p.health==initial_health and float(c.Nutrition.state(c.model.data,1).hydration)>=initial_hydration-1,"continued actual narrative view protects health and needs through playback"): return
 		if street_cut and not check(glance==4 and c.five_day.tv.qualified(1),"all twelve real viewing receipts survive the live cuts"): return
 		if fresh_programme:

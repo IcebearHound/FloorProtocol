@@ -287,7 +287,7 @@ func run():
 	check(broadcast.card(codes).contains(codes.notice) and broadcast.card(codes).contains(codes.frequency),"television card interpolates session notice and channel")
 	check(broadcast.text("correction",codes).contains(codes.update) and not broadcast.text("correction",codes).contains("〔"),"correction uses actual new notice, no sample placeholder")
 	check(broadcast.text("dawn",codes).contains(codes.batch) and broadcast.text("dawn",codes).contains(codes.answer),"dawn uses same batch and answer as story")
-	check(broadcast.subtitles(codes).contains("00:02:52,060 --> 00:03:11,833"),"independent subtitles match approved final shot interval")
+	check(broadcast.subtitles(codes).contains("00:02:12,354 --> 00:02:27,564"),"independent subtitles match the final shot of the 1.3x film")
 	check(["main","night","correction","morning"].all(func(kind): return FileAccess.file_exists(broadcast.Media.path(kind)) and FileAccess.file_exists(broadcast.Media.audio(kind))),"all approved broadcast films and supplied voice tracks have real files")
 	var report={"checks":checks,"failures":failures,"scope":"Model rules only. Does not certify scenes, chase geometry, audiovisuals, or network transport."}
 	var file=FileAccess.open("user://five-day-rules.json",FileAccess.WRITE); file.store_string(JSON.stringify(report,"\t")); file.close()

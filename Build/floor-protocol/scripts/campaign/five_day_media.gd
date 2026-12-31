@@ -77,7 +77,8 @@ func broadcast_sound(state: Dictionary,codes: Dictionary,p):
 		return
 	var path: String
 	if approved:
-		path=Approved.audio("main")
+		path=Approved.LIVE_VOICE
+		time/=Approved.MAIN_RATE
 	else:
 		var shot=w.tv.Film.frame(time,codes)
 		path=DIR+"day-%02d.wav"%int(shot.id)
@@ -104,7 +105,7 @@ func visuals():
 		if not (section=="correction" and event in ["D5-05","D5-06","D5-07"]): speech.stop(); queued=[]; section=""
 		receiver.stop()
 		previous_event=event
-	var muted=c.paused or c.failure or c.modal_key=="five_broadcast_master"
+	var muted=c.paused or c.failure or c.modal_key=="five_broadcast_master" or (event=="D5-01" and w.tv.suspended)
 	speech.stream_paused=muted; receiver.stream_paused=muted
 	drip.stream_paused=c.paused or c.failure; motor.stream_paused=drip.stream_paused
 	if muted: return

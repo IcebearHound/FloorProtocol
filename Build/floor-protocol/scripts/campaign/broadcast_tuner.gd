@@ -175,7 +175,7 @@ func waiting_caption():
 
 func refresh(s: Dictionary,r: Dictionary,count: int,gaps: Array):
 	if count==0:
-		var left=maxi(0,ceili(tv.LEAD+float(shots[0].end)-float(s.get("elapsed",0))))
+		var left=maxi(0,ceili(tv.remaining(s,float(shots[0].end))))
 		if countdown!=left:
 			countdown=left; route_card.queue_redraw()
 	party_size=tv.c.game.players.size()
@@ -315,7 +315,7 @@ func load_segment(index: int,brief=false):
 		# Decode a still, silently. Playback always starts from the true
 		# in-point, not the preview frame, and cannot leak into the next shot.
 		film.volume_db=-80; film.play(); film.paused=false
-		film.stream_position=lerpf(shot.start,shot.end,.62)
+		film.stream_position=lerpf(shot.start,shot.end,.62)/Film.Media.MAIN_RATE
 		priming=3
 	elif legacy:
 		sound.stream=load("res://assets/five-day/authored/day-%02d.wav"%int(shot.id))
@@ -349,7 +349,7 @@ func toggle():
 		priming=0; film.visible=true
 		if not started:
 			if not film.is_playing(): film.play()
-			film.stream_position=shots[segment].start
+			film.stream_position=shots[segment].start/Film.Media.MAIN_RATE
 		film.volume_db=0; film.paused=not playing
 	else:
 		if not started: sound.play()
@@ -385,8 +385,18 @@ func transcript(force: bool=false):
 	captions.push_color(AMBER); captions.add_text(part); captions.pop()
 	captions.add_text(text.substr(offset+part.length()))
 
+func suspend():
+	if film: film.paused=true
+	if sound: sound.stream_paused=true
+	if reading_digest(): digest.pause(true)
+
+func resume():
+	if reading_digest(): digest.pause(not playing)
+	elif film: film.paused=not playing and priming==0
+	elif sound: sound.stream_paused=not playing
+
 func _process(delta):
-	if segment<0: return
+	if segment<0 or tv.suspended: return
 	if reading_digest():
 		if not playing: return
 		digest.advance(delta,motion.button_pressed)
@@ -397,7 +407,7 @@ func _process(delta):
 		if priming==0: film.paused=true; film.visible=true
 	if not playing: return
 	var shot=shots[segment]
-	cursor=film.stream_position if film else shot.start+sound.get_playback_position()
+	cursor=film.stream_position*Film.Media.MAIN_RATE if film else shot.start+sound.get_playback_position()
 	if cursor>=shot.end-.045:
 		end_segment(); return
 	if legacy: legacy.present(cursor,codes,false)

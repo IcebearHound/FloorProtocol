@@ -18,6 +18,13 @@
   "clips": {
     "main": {
       "duration": 191.83333333333334,
+      "playback": {
+        "timebase": "Shots, alerts, cues and main.wav use source seconds. Divide by 1.3 for the live voice, film and main.srt.",
+        "source": "v19/main_tv_4x3_subtitled.mp4 + main.wav",
+        "video": "main_godot.ogv",
+        "voice": "main-live.ogg",
+        "operation": "FFmpeg 7.1: retain YMAX > 44 at original PTS, settb=AVTB,setpts=PTS/1.3,fps=30:round=up; Theora q6 GOP 32. Mono 24 kHz atempo=1.3,apad,atrim=end_sample=3541538, Vorbis q6; copy same audio into film."
+      },
       "shots": [
         {
           "scene": 0,

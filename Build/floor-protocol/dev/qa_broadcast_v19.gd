@@ -61,14 +61,23 @@ func run():
 	tv.visuals(); await create_timer(1.2).timeout
 	var texture=tv.ready_video.get_video_texture()
 	check(tv.ready_video.is_playing() and texture!=null and texture.get_width()>0,"live TV actually decodes the supplied Theora film")
+	var voice=load(Approved.LIVE_VOICE)
+	check(not tv.film.visible and absf(voice.get_length()-Approved.playback_duration("main"))<.06,"no opening still; the live voice runs for the same 1.3x print")
+	tv.suspend()
+	var held=tv.ready_video.stream_position
+	context.public.five_day.world.broadcast.elapsed=tv.LEAD+held*Approved.MAIN_RATE
+	await create_timer(.7).timeout
+	check(tv.ready_video.paused and absf(tv.ready_video.stream_position-held)<.01,"losing focus holds the image even when the story tick is stopped")
+	tv.resume(); tv.visuals(); await frames(5)
+	check(not tv.ready_video.paused and tv.ready_video.stream_position>=held,"regaining focus continues forward")
 	context.public.five_day.world.broadcast.elapsed=8+135.132; tv.visuals(); await frames(6)
-	check(absf(tv.ready_video.stream_position-135.132)<.5,"late join or load seeks the native decoder to the shared programme clock")
+	check(absf(tv.ready_video.stream_position-135.132/Approved.MAIN_RATE)<.5,"late join or load seeks the native decoder to the shared programme clock")
 	await RenderingServer.frame_post_draw
 	tv.viewport.get_texture().get_image().save_webp(folder.path_join("broadcast-v19-live-tv.webp"),true,.85)
 	context.paused=true; tv.visuals(); var before=tv.ready_video.stream_position; await create_timer(.5).timeout
 	check(absf(tv.ready_video.stream_position-before)<.01,"pause holds the decoded television frame")
 	context.paused=false; context.public.five_day.world.broadcast.elapsed=8+40; tv.visuals(); await frames(5)
-	check(absf(tv.ready_video.stream_position-40)<.5,"checkpoint rewind seeks the decoder back without restarting the story")
+	check(absf(tv.ready_video.stream_position-40/Approved.MAIN_RATE)<.5,"checkpoint rewind seeks the decoder back without restarting the story")
 	var aired=context.public.five_day.world.broadcast
 	aired.finished=true; aired.elapsed=tv.LEAD+tv.duration()
 	tv.visuals(); await frames()
@@ -78,7 +87,7 @@ func run():
 	check(not screen.get_shader_parameter("powered"),"no card without mains power")
 	context.public.power=20; aired.finished=false; aired.elapsed=tv.LEAD+54
 	tv.visuals(); await frames(7)
-	check(screen.get_shader_parameter("programme")==tv.viewport.get_texture() and tv.ready_video.is_playing() and absf(tv.ready_video.stream_position-54)<.6,"restoring a live checkpoint replaces the card and seeks the shared clock")
+	check(screen.get_shader_parameter("programme")==tv.viewport.get_texture() and tv.ready_video.is_playing() and absf(tv.ready_video.stream_position-54/Approved.MAIN_RATE)<.6,"restoring a live checkpoint replaces the card and seeks the shared clock")
 	tv.ready_video.stop(); tv.viewport.queue_free(); await frames()
 	var speaker=AudioStreamPlayer3D.new(); speaker.bus="SFX"; root.add_child(speaker)
 	var media=preload("res://scripts/campaign/five_day_media.gd").new(); media.speech=speaker
