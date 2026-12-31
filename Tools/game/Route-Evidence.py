@@ -249,6 +249,24 @@ def campaign(data):
     return data['seed'], data['evidence_album'], set(data['members'])
 
 
+def pause_frame(lines, location):
+    wrote, = [i for i, line in enumerate(lines) if line == 'PASS wrote real route checkpoint: ' + location]
+    expected = ['PASS normal pause menu opens for route checkpoint', 'PASS actual pause menu exposes Save',
+                'PASS actual saved route contains host identity, pose and current event',
+                'PASS can open route checkpoint: ' + location]
+    # The Save click awaits physics frames. Its first rendered pause milestone
+    # can land inside this transaction instead of just before the menu opens.
+    start = max((i for i in range(wrote) if lines[i] == expected[0]), default=-1)
+    block = lines[start:wrote]
+    prefix = 'EXPERIENCE_MILESTONE '
+    require([line for line in block if not line.startswith(prefix)] == expected, 'No real pause-menu save')
+    if len(block) > len(expected):
+        frame, = [json.loads(line[len(prefix):]) for line in block if line.startswith(prefix)]
+        require(frame['paused'] is True and frame['modal'] == 'pause', 'Not a paused save frame')
+        return frame
+    return next(json.loads(line[len(prefix):]) for line in reversed(lines[:start]) if line.startswith(prefix))
+
+
 def checkpoint(previous, before, current, after):
     folder, logfile = previous.folder, previous.logfile
     route, lines, _ = before
@@ -272,13 +290,7 @@ def checkpoint(previous, before, current, after):
                 and 'PASS the original night autosave loads directly: ' + location in lines,
                 'No original night autosave')
     else:
-        wrote = lines.index('PASS wrote real route checkpoint: ' + location)
-        require(lines[wrote-4:wrote] == [
-            'PASS normal pause menu opens for route checkpoint', 'PASS actual pause menu exposes Save',
-            'PASS actual saved route contains host identity, pose and current event',
-            'PASS can open route checkpoint: ' + location], 'No real pause-menu save')
-        pause = next(json.loads(line.split(' ', 1)[1]) for line in reversed(lines[:wrote])
-                     if line.startswith('EXPERIENCE_MILESTONE '))
+        pause = pause_frame(lines, location)
         xyz = list(host['position'][:3])
         xyz[0] -= 3000  # campaign ORIGIN; log positions are relative to the neighbourhood
         # A pause may begin and end between two rendered milestones. Without

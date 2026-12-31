@@ -79,6 +79,22 @@ class FacilityPlayerTests(unittest.TestCase):
 
 
 class RouteEvidenceTests(unittest.TestCase):
+    def test_pause_render_between_save_click_and_disk_receipt(self):
+        frame = runpy.run_path(str(HERE / 'Route-Evidence.py'))['pause_frame']
+        path = 'report/route-save.json'
+        saved = ['PASS normal pause menu opens for route checkpoint', 'PASS actual pause menu exposes Save',
+                 'PASS actual saved route contains host identity, pose and current event',
+                 'PASS can open route checkpoint: ' + path, 'PASS wrote real route checkpoint: ' + path]
+        pause = dict(paused=True, modal='pause', event='E-02', model_seconds=2539.25)
+        marker = 'EXPERIENCE_MILESTONE ' + json.dumps(pause)
+        self.assertEqual(frame([marker] + saved, path), pause)
+        self.assertEqual(frame(saved[:2] + [marker] + saved[2:], path), pause)
+        for bad in (saved[1:], saved[:1] + saved[2:], saved[:2] + saved[3:], saved[:3] + saved[4:],
+                    saved[:2] + ['PASS unrelated'] + saved[2:], saved[:2] + [saved[3], saved[2], saved[4]],
+                    saved[:2] + [marker.replace('true', 'false')] + saved[2:]):
+            with self.assertRaises(ValueError):
+                frame([marker] + bad, path)
+
     def test_installed_chain_discloses_interruptions_and_mixed_clocks(self):
         verify = runpy.run_path(str(HERE / 'Verify-GamePackage.py'))['check_playtests']
         original = dict(launch=True, fiveDayMenuStart=True, freshCampaignToFacility=True, localNetwork=True)
