@@ -2491,6 +2491,11 @@ func door_action(id: int,key: String,push: bool=false,source: String=""):
 		to_angle=float(pivot.get_meta("open_angle")) if pivot.get_meta("door_motion","") in ["overhead","shutter","sliding","bath_window"] else load("res://scripts/campaign/door_swing.gd").opening_angle(pivot,targets[key],game.players[id].global_position)
 	model.data.flags[key+"_angle"]=to_angle
 	model.data.flags[key+"_open"]=not model.flag(key+"_open")
+	publish_door(key,id)
+
+# A host-triggered shutter shares the manual door state and spatial cue.
+# Operator zero omits the hand animation on every peer.
+func publish_door(key: String,id: int=0):
 	if model.flag(key+"_open") and State.FiveDay.active(model.data): five_day.Hunt.opened(five_day,key)
 	public=model.public_view(); sync_state()
 	# Only a committed action emits; state loading/animation never replays it.
@@ -3379,7 +3384,8 @@ func update_doors(delta: float):
 			continue
 		if open and absf(angle)<.1: angle=PI*.52
 		if motion=="shutter":
-			Shutter.advance(pivot,open,delta,five_day.night.shutter_target() if key=="garage_front" and five_day.enabled() else -1.0)
+			var target=five_day.night.shutter_target() if key=="garage_front" and five_day.enabled() else -1.0
+			Shutter.advance(pivot,open,delta,target,targets.get(key),rides.vehicles)
 			Doors.update_navigation(pivot,open)
 			continue
 		if motion=="sliding":

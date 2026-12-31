@@ -65,12 +65,15 @@ func contact(at: Vector3) -> Vector3:
 		if not middle.is_finite() or minf(a.y,b.y)>middle.y+.05: return (a+b)*.5
 	return middle
 
+func drivable(at: Vector3) -> bool:
+	if not c.residential_space.contains(c,at): return false
+	if not c.residential_space.inside_home(c,at): return true
+	var local=at-c.ORIGIN
+	return Round.Power.GARAGE.has_point(Vector2(local.x,local.z))
+
 func candidate(motor: bool,at: Vector3,angle: float,ignore: Array[RID],from=Vector3.INF,previous=Basis.IDENTITY) -> Transform3D:
 	normal=Vector3.ZERO
-	if not c.residential_space.contains(c,at): return BLOCKED
-	if c.residential_space.inside_home(c,at):
-		var local=at-c.ORIGIN
-		if motor or not Round.Power.GARAGE.has_point(Vector2(local.x,local.z)): return BLOCKED
+	if not drivable(at): return BLOCKED
 	var facing=Basis(Vector3.UP,angle)
 	var axle=facing.z*.825 if motor else facing.x*.337
 	# Measure a step against each tyre's own last height. The rear tyre
@@ -97,7 +100,7 @@ func candidate(motor: bool,at: Vector3,angle: float,ignore: Array[RID],from=Vect
 # the residual height at each corner belongs to the suspension only.
 func automobile(model: String,at: Vector3,angle: float,ignore: Array[RID],from=Vector3.INF,previous=Basis.IDENTITY) -> Transform3D:
 	normal=Vector3.ZERO
-	if not c.residential_space.contains(c,at) or c.residential_space.inside_home(c,at): return BLOCKED
+	if not drivable(at): return BLOCKED
 	var spec=Round.Cars.MODELS[model]
 	var ax=spec.axles
 	var facing=Basis(Vector3.UP,angle)

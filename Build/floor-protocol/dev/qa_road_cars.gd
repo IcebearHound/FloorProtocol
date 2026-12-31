@@ -40,6 +40,21 @@ func route():
 	c.close_panel(); c.actions.finish(true); game.ui_block=false; c.paused=false
 	await step(9)
 
+# A long car's bumper reaches the sensor well before the driver's seat.
+# Test the fitted car box against the actual rear frame without relocating
+# the car, which is about to be boarded on the street.
+func shutter_fit(v):
+	var door=c.targets.garage_rear
+	var pose=door.global_transform
+	pose.origin=door.to_global(Vector3(0,-door.get_child(0).shape.size.y*.5+.1,-7.))
+	var probe={"frame":pose,"motion":{"speed":-2.},"footprint":v.footprint}
+	var gap=rides.Shutter.approach_gap(door,probe)
+	check(absf(gap-(7.-v.footprint.end.z))<.002,"rear shutter measures the reversing bumper: "+v.code)
+	probe.frame.origin+=pose.basis.x*4.
+	check(not is_finite(rides.Shutter.approach_gap(door,probe)),"no lift through the wall beside the garage: "+v.code)
+	probe.frame=Transform3D(pose.basis*Basis(Vector3.UP,PI*.5),pose.origin+pose.basis.z*5.)
+	check(not is_finite(rides.Shutter.approach_gap(door,probe)),"passing across the rear door does not trigger it: "+v.code)
+
 func test_model():
 	var token=c.member_tokens[1]
 	var data=c.model.data
@@ -56,6 +71,7 @@ func test_model():
 	await step(6)
 	if check(rides.vehicles.has(key_car),"shared car rolls out: "+c.notice.text):
 		var v=rides.vehicles[key_car]
+		shutter_fit(v)
 		var fresh=data.watch_round[key_car]
 		var at=v.frame.origin
 		print("CAR BAY ",key_car," ",at-c.ORIGIN," ",v.motion.yaw)

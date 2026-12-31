@@ -181,7 +181,7 @@ static func road(c,info: Dictionary,in_lens: bool):
 		info.status="电量已满" if info.energy>=100. else "充电位停电" if rate<=0. else "无线充电中"
 		info.caption="101 车库  ·  %02d 号无线充电位"%(bed+1)
 		if rate>0. and info.energy<100.: info.caption+="  ·  "+Flight.clock(ceili((100.-info.energy)/rate))+" 后充满"
-		if not data.flags.get("garage_front_open",false): info.caption+="  ·  先打开卷帘门"
+		if not data.flags.get("garage_front_open",false): info.caption+="  ·  "+c.rides.shutter_hint()
 	elif motor and service.in_lane(c,v):
 		info.status="加油站 02 岛"
 		info.caption="油箱已满" if info.energy>=100. else "站到油箱旁，对准油箱按住 R 加油，松开即停"

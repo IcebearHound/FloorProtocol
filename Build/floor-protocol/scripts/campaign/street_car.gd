@@ -203,7 +203,7 @@ func advance(road,dt: float) -> float:
 	if dt<=0.: return 0.
 	input_age+=dt
 	bump=maxf(0.,bump-dt)
-	motion.forced=not powered or parking or locked or input_age>.34
+	motion.forced=not powered or parking or locked or shutter_brake or input_age>.34
 	var count=maxi(1,ceili(dt*90.-.0001))
 	var step=dt/count
 	var ignore=null

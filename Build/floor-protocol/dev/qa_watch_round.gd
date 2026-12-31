@@ -61,10 +61,40 @@ func inspect_pose(actor,seat: int):
 	check(mounted.bones.has("hips") and mounted.bones.has("spine") and mounted.foot_error<.045,"planted boot error < 4.5 cm")
 	if mounted.v.motor: check(e.hand_error<.045,"skinned hands on bars / pillion rails")
 
+func exercise_shutters(v):
+	var parked=v.frame
+	var front=c.targets.garage_front
+	var rear=c.targets.garage_rear
+	check(not c.model.flag("garage_front_open") and not c.model.flag("garage_rear_open"),"walking up and mounting on the coil leave both shutters closed")
+	Input.action_press("forward")
+	await step(5)
+	var gate=c.door_pivot("garage_front")
+	check(c.model.flag("garage_front_open") and c.public.flags.get("garage_front_open",false) and not c.model.flag("garage_rear_open") and gate.get_meta("opening")>0.,"driving off the coil raises just the front shutter")
+	var waited=false
+	var covered=false
+	for i in 210:
+		await step()
+		if v.shutter_brake and absf(v.motion.speed)<.02: waited=true
+		if rides.Shutter.occupied(front,rides.vehicles): covered=true
+		if front.to_local(v.frame.origin).z>.45 or v.bump>0.: break
+	Input.action_release("forward")
+	check(waited and covered and front.to_local(v.frame.origin).z>.45 and v.clean and v.bump==0. and not v.shutter_brake,"held throttle waits, then crosses the real slats without an impact")
+	# Face the same way at the narrow rear exit. Only reverse approaches it.
+	var at=rear.to_global(Vector3(0,0,2.5)); at.y=parked.origin.y
+	var lane=rides.road.candidate(false,at,Desk.yaw("board"),rides.road.except(v))
+	if check(lane.origin.is_finite(),"rear approach lane"):
+		v.relocate(lane); await step(3)
+		v.command(Vector2(0,1),false,false)
+		check(not is_finite(rides.Shutter.approach_gap(rear,v)),"driving away does not lift the rear shutter")
+		Input.action_press("back"); await step(6); Input.action_release("back")
+		check(c.model.flag("garage_rear_open") and c.door_pivot("garage_rear").get_meta("opening")>0. and c.model.flag("garage_front_open"),"reverse opens rear without toggling front")
+		c.five_day.set_door("garage_rear",false); c.sync_state()
+	v.relocate(parked); await step(8)
+	check(not c.model.flag("garage_rear_open") and c.model.flag("garage_front_open"),"a stationary rider does not undo manual closure")
+
 func exercise_board():
 	var v=rides.vehicles.board
 	check(Desk.Power.bay(v.frame.origin-c.ORIGIN)==0,"physical board in the garage")
-	c.five_day.set_door("garage_front",true); c.sync_state(); await step(90)
 	await approach(p,v,1)
 	for n in 12:
 		if "平衡车" in c.prompt.text: break
@@ -78,6 +108,7 @@ func exercise_board():
 	await photo("board")
 	await photo("board-side",1.3,-.12)
 	inspect_pose(p,0)
+	await exercise_shutters(v)
 	var start=v.frame.origin
 	Input.action_press("forward"); await step(44)
 	check(v.motion.speed>4. and start.distance_to(v.frame.origin)>1.1,"W propels the board from the home garage")
@@ -346,6 +377,8 @@ func route():
 	baseline=c.model.data.duplicate(true)
 	shots=DisplayServer.get_name()!="headless" and "--photos" in OS.get_cmdline_user_args()
 	var data=c.model.data; var story=data.five_day
+	for leaf in ["garage_front","garage_rear"]:
+		check(not rides.automatic_shutter(data,leaf),"vehicles respect the first visitor lock: "+leaf)
 	c.perform(1,"ride_order","board","buy:2")
 	check(data.watch_round.keys()==["board"],"free starter board; no forged purchase")
 	story.branches.network_repaired=true

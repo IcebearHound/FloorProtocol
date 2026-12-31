@@ -1,6 +1,37 @@
 extends RefCounted
 ## Cut the original textured leaf into slats; wind them around the lintel.
 const SLAT=.16
+const APPROACH=6.
+const CLEAR=.98
+
+# Use the fixed doorway, not the moving slats or the driver's seat. The
+# different widths and the offset of the rear opening come from the map.
+static func approach_gap(door: Area3D,v) -> float:
+	var speed=v.motion.speed
+	var direction=signf(speed)
+	if absf(speed)<.02:
+		if v.holding or v.input_age>.34 or absf(v.stick.y)<.02: return INF
+		direction=signf(v.stick.y)
+	var pose: Transform3D=door.global_transform.affine_inverse()*v.frame
+	var travel=-pose.basis.z*direction
+	var at=pose.origin
+	if absf(travel.z)<.5 or at.z*travel.z>=0.: return INF
+	var size: Vector3=door.get_child(0).shape.size
+	if absf(at.y+size.y*.5)>.75: return INF
+	# Reject passing traffic and approaches aimed at the wall beside the door.
+	if absf(at.x)>size.x*.5+.65 or absf(at.x-at.z*travel.x/travel.z)>size.x*.5: return INF
+	var box: AABB=pose*v.footprint
+	var gap=absf(box.get_center().z)-box.size.z*.5
+	return gap if gap<=APPROACH else INF
+
+# The player sweep uses layer 2. Chassis are on layer 1 like the building,
+# so check their real footprints separately, even after the driver gets out.
+static func occupied(door: Area3D,vehicles: Dictionary) -> bool:
+	var size: Vector3=door.get_child(0).shape.size+Vector3(0,0,.4)
+	for v in vehicles.values():
+		if v.under_gate(door.global_transform,size): return true
+	return false
+
 static func clip(poly: Array,height: float,above: bool) -> Array:
 	var out=[]
 	for i in poly.size():
@@ -71,7 +102,7 @@ static func resolve_slats(pivot: Node3D) -> Array:
 			var query=PhysicsShapeQueryParameters3D.new(); query.shape=slat.get_child(0).get_child(0).shape; query.collision_mask=2; query.margin=.04; queries.append(query)
 		pivot.set_meta("shutter_queries",queries)
 	return slats
-static func advance(pivot: Node3D,opened: bool,delta: float,target: float=-1.0):
+static func advance(pivot: Node3D,opened: bool,delta: float,target: float=-1.0,door: Area3D=null,vehicles: Dictionary={}):
 	var current=float(pivot.get_meta("opening",0.0)); var goal=1.0 if opened else 0.0
 	# A story position uses the same swept collision motion as normal controls.
 	# Negative targets leave the original bool door operation in charge.
@@ -81,6 +112,8 @@ static func advance(pivot: Node3D,opened: bool,delta: float,target: float=-1.0):
 	# The bound slats and their live shape queries are only used by
 	# a sweep. Resolve again on the first motion after a map replacement.
 	if remaining<=.00001: return
+	if goal<current and door and not vehicles.is_empty() and occupied(door,vehicles):
+		pivot.set_meta("door_obstructed",true); return
 	var slats=resolve_slats(pivot)
 	var queries=pivot.get_meta("shutter_queries")
 	var height=float(pivot.get_meta("shutter_height")); var direction=signf(float(pivot.get_meta("open_angle")))

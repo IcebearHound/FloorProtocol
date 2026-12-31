@@ -114,7 +114,7 @@ func refresh():
 		var info=VBoxContainer.new(); info.size_flags_horizontal=Control.SIZE_EXPAND_FILL; head.add_child(info)
 		apps.text(info,item.name,19)
 		apps.text(info,"¥%d   ·   车队 %d 辆"%[item.price,fleet.keys().filter(func(k):return Round.kind(k)==key).size()],16,MINT if owned else apps.ACCENT)
-		apps.text(desk,"车库内无线充电，先开卷帘再骑。高速转弯先点刹。" if key=="board" else "车库前取车，停稳后队友按 E 坐后座。加油站 02 岛东侧补油。",16)
+		apps.text(desk,"车库内无线充电，驶近自动升帘。高速转弯先点刹。" if key=="board" else "车库前取车，停稳后队友按 E 坐后座。加油站 02 岛东侧补油。",16)
 		if Round.assignment(c.public,key):
 			apps.text(desk,"%s  ·  骑满 %d m，在%s停稳。全队首趟 ¥%d，平稳到达另加 ¥%d。"%[item.title,int(item.distance),item.to,item.pay,Round.CLEAN_BONUS],16,apps.MUTED)
 		var online=c.phone_power.voice_online()

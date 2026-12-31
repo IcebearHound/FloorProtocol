@@ -25,6 +25,7 @@ var input_age=1.
 var stick=Vector2.ZERO
 var boost=false
 var holding=true
+var shutter_brake=false
 var parking=false
 var meters=0.
 var travel_this_tick=0.
@@ -213,6 +214,7 @@ func relocate(at: Transform3D):
 
 func park_inputs():
 	stick=Vector2.ZERO; boost=false; input_age=1.; holding=true
+	shutter_brake=false
 	parking=false; bump=0.; dismount.resize(seats.size()); dismount.fill(false)
 	rebound=Vector3.ZERO; rebound_left=0.
 
@@ -229,7 +231,7 @@ func advance(road,dt: float) -> float:
 	if dt<=0.: return 0.
 	bump=maxf(0.,bump-dt)
 	input_age+=dt
-	var forced=not powered or parking or input_age>.34
+	var forced=not powered or parking or shutter_brake or input_age>.34
 	var count=maxi(1,ceili(dt*60.-.0001))
 	var step=dt/count
 	var ignore=null

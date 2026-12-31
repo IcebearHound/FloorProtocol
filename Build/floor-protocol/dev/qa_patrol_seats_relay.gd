@@ -122,6 +122,17 @@ func play_scene():
 	var skin=p.get_node_or_null("RidingSkin")
 	if not check(camera_mode.active and is_instance_valid(skin) and skin.is_visible_in_tree(),"independent local rider skin at "+side): return
 	if not await joined("both-eyes"): return
+	# Back the bike towards the shutter from its outside pickup bay. Keep
+	# the remote input down until both seats see the host's clearance stop.
+	check(not c.public.flags.get("garage_front_open",false),"no opening from the parked bike at "+side)
+	if not host: key(KEY_S)
+	var held=await wait_for(func():return c.public.flags.get("garage_front_open",false) and v.shutter_brake,"guest reverses, shutter and brake reach "+side,12.)
+	if not host: key(KEY_S,false)
+	if not held: return
+	if not await wait_for(func():return not v.rolling() and c.door_pivot("garage_front").get_meta("opening")>=.98,"lift completes at "+side,15.): return
+	check(not c.public.flags.get("garage_rear_open",false) and v.clean,"front only, no collision at "+side)
+	if not await joined("shutter-clear"): return
+	at=v.frame.origin
 	if not host: key(KEY_W)
 	if not await wait_for(func(): return v.frame.origin.distance_to(at)>1.,"guest input travels via server",30.): return
 	if not host: key(KEY_W,false); key(KEY_SPACE)

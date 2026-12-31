@@ -3,6 +3,7 @@ const PadMotion=preload("res://scripts/pad_motion.gd")
 ## Chapter-owned vehicles. Only the host can take payment, assign a seat,
 ## move the chassis or sign a route. A client sends axes, never coordinates.
 const Vehicle=preload("res://scripts/campaign/duty_vehicle.gd")
+const Shutter=preload("res://scripts/campaign/garage_shutter.gd")
 const Round=preload("res://scripts/campaign/watch_round.gd")
 const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
 const Cars=Round.Cars
@@ -104,8 +105,12 @@ func snapshot() -> Dictionary:
 		var row=v.snapshot()
 		row.append(service.level(c,v))
 		row.append(v.locate_until)
-		if service.busy(key) or v.car: row.append(service.session.duplicate() if service.busy(key) else {})
+		if service.busy(key) or v.car or v.shutter_brake: row.append(service.session.duplicate() if service.busy(key) else {})
 		if v.car: row.append(v.packet())
+		# Keep slot 17 reserved for cars even when a two-wheeler is waiting.
+		if v.shutter_brake:
+			if not v.car: row.append(null)
+			row.append(true)
 		out[key]=row
 	return out
 
@@ -150,6 +155,7 @@ func receive(positions: Dictionary):
 			v.powered=row[14]>0.
 		if row.size()>15: v.locate_until=row[15]
 		if row.size()>16 and not row[16].is_empty(): service.session=row[16]
+		v.shutter_brake=row.size()>18 and row[18]
 		repaint(v,c.public.watch_round[key].get("paint",{}))
 		for i in v.seats.size():
 			var id=int(v.seats[i])
@@ -414,6 +420,40 @@ func blocked(p,v) -> String:
 	if not c.residential_space.supported(c,p.global_position): return "先站稳再上车"
 	return ""
 
+func automatic_shutter(data: Dictionary,key: String) -> bool:
+	if c.ExitGate.locked(data,key) or c.five_day.reinforcement.stowed(data.five_day,key): return false
+	# The broken release, forced entry and subsequent repairs own the front
+	# leaf. Never turn a vehicle approach into a scripted manual action.
+	return key!="garage_front" or data.five_day.event not in ["D3-06","D4-03","D4-04"]
+
+func shutter_hint() -> String:
+	if c.ExitGate.locked(c.public,"garage_front"): return "车库门已锁"
+	return "驶近自动升帘" if automatic_shutter(c.public,"garage_front") else "卷帘需手动操作"
+
+# Only driven chassis reach here, after seat and command validation. Stop
+# on the existing brakes; never consume the driver's input or skip a sweep.
+func wait_for_shutter(v,dt: float) -> bool:
+	if not c.game.authority or v.seats[0]==0: return false
+	if v.parking or not v.powered or v.rebound_left>0. or (v.car and v.locked): return false
+	for house in c.Layout.HOUSES:
+		for leaf in ["garage_front","garage_rear"]:
+			var key=c.Layout.scoped(house,leaf)
+			var pivot=c.door_pivot(key)
+			if not pivot or pivot.get_meta("door_motion","")!="shutter" or not c.targets.has(key): continue
+			var opened=c.model.flag(key+"_open")
+			var clear=float(pivot.get_meta("opening",0.))>=Shutter.CLEAR
+			if opened and clear: continue
+			var gap=Shutter.approach_gap(c.targets[key],v)
+			if not is_finite(gap) or not automatic_shutter(c.model.data,key): continue
+			if not opened:
+				c.five_day.set_door(key,true)
+				c.publish_door(key)
+			# Allow one tick, 65 cm of clearance and a 10 m/s² stop.
+			# Stay on the brake until clear unless the driver backs away.
+			var speed=absf(v.motion.speed)
+			return not clear and (v.shutter_brake or gap<=.65+speed*dt+speed*speed/20.)
+	return false
+
 func hint(p) -> String:
 	var v=nearest(p)
 	if v==null: return ""
@@ -423,7 +463,7 @@ func hint(p) -> String:
 	if receiving and not c.public.flags.get("garage_front_open",false):
 		var level=service.level(c,v)
 		var power="充电位停电" if not c.phone_power.chargers_powered(c.public) else "充电中" if level<100. else "已充满"
-		return "平衡车  %d%% · %s  ·  驶出前打开卷帘"%[Power.percent(level),power]+("   [ E ] 上车" if level>0. else "")
+		return "平衡车  %d%% · %s  ·  %s"%[Power.percent(level),power,shutter_hint()]+("   [ E ] 上车" if level>0. else "")
 	var why=blocked(p,v)
 	if not why.is_empty(): return why
 	if v.car:
@@ -652,6 +692,7 @@ func tick(dt: float):
 			if not v.car:
 				for id in v.seats:
 					if riders.has(id) and riders[id].time<.39: v.command(Vector2.ZERO,false,true)
+			v.shutter_brake=wait_for_shutter(v,dt)
 			var impact=v.advance(road,dt)
 			service.burn(c,v,LoadBay.ratio(c.model.data,key))
 			v.display(false)

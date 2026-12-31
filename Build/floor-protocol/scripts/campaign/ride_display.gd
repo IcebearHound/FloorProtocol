@@ -66,8 +66,10 @@ func present(rec: Dictionary):
 	if not passenger:
 		if vehicle.motor and c.rides.service.in_lane(c,vehicle) and value<100.:
 			service_hint="%s 下车 · 按住 %s 加油"%[exit_key(),Caps.label("R")]
+		elif vehicle.shutter_brake:
+			service_hint="卷帘上升中 · 等待通行"
 		elif not vehicle.motor and Round.Power.bay(vehicle.frame.origin-c.ORIGIN)>=0 and not c.public.flags.get("garage_front_open",false):
-			service_hint="先下车打开卷帘门"
+			service_hint=c.rides.shutter_hint()
 		elif low: service_hint="低油 · 前往加油站 02 岛" if vehicle.motor else "低电 · 返回 101 车库"
 	# Teach on entry and at rest. Only driving cues remain on the open road.
 	tutorial=rec.time<5. or absf(m.speed)<1.
