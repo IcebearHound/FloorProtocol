@@ -223,19 +223,33 @@ func live_row(id: int) -> Dictionary:
 	return c.public.get("safe07",{}).get("live",{}).get(str(id),{})
 
 func refresh_live() -> bool:
-	var s=c.model.data.safe07; var previous=s.live.duplicate(true); var claimed={}; var next={}
+	var s=c.model.data.safe07; var previous=s.live; var claimed={}; var next={}
 	var ids=c.game.players.keys(); ids.sort()
 	var bands=Replacement.project(c.model.data,c.member_tokens,c.game.roster)
+	# A lower ENet number is not a claim on another resident's bed. Keep
+	# live assignments first, then honour unoccupied beds from saved profiles
+	# before handing out spare places. A reused peer ID needs its own band.
+	var residents={}
 	for id in ids:
 		var row=profile(id)
 		if row.is_empty(): continue
+		residents[id]=row
 		var bed=int(row.bed)
-		if bed<0 or claimed.has(bed):
+		var prior=previous.get(str(id),{})
+		if bed>=0 and prior.get("bed")==bed and prior.get("serial")==bands[str(id)].serial:
+			claimed[bed]=id
+	for id in residents:
+		var bed=int(residents[id].bed)
+		if bed>=0 and not claimed.has(bed): claimed[bed]=id
+	for id in residents:
+		var row=residents[id]
+		var bed=int(row.bed)
+		if claimed.get(bed)!=id:
 			bed=-1
-			for slot in range(8):
+			for slot in BED_KEYS.size():
 				if not claimed.has(slot): bed=slot; break
 		if bed<0: continue
-		claimed[bed]=true; row.bed=bed
+		claimed[bed]=id; row.bed=bed
 		next[str(id)]={"register":row.register,"medical":row.medical,"meal_taken":row.meal_taken,"meal":row.meal,"bed":bed,"ready":ready.has(id)}
 		next[str(id)].serial=bands[str(id)].serial
 		if row.get("rested_sticks",false): next[str(id)].rested_sticks=true

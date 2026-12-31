@@ -92,6 +92,18 @@ class Transfer extends Probe:
 		await get_tree().create_timer(1.87).timeout
 		var call=c.public.safe07_dispatch
 		check(call.party==2 and call.aboard==1 and not call.has("full_at") and c.safe07.transfer.stop.collision_layer==0,"one body cannot shut the doors on the other player")
+		# One host tick at a restored cabin pose, before the guest's map
+		# handshake. Then continue through the normal two-player boarding.
+		var guest=game.players[other]
+		var outside=guest.global_position
+		var ready=c.ready_peers[other]
+		c.ready_peers.erase(other)
+		guest.global_position=a+Vector3(-.54,0,-1.67)
+		var dispatch=c.model.data.safe07_dispatch
+		c.safe07.transfer.manifest(c,dispatch,c.public.total_time)
+		check(dispatch.party==2 and dispatch.aboard==1 and not dispatch.has("full_at"),"a loading passenger cannot start the departure clock")
+		guest.global_position=outside
+		c.ready_peers[other]=ready
 		board.rpc_id(other)
 		if not await wait_for(func():return game.state.has("intake_arrival") and acknowledgments.get("arrived",false),85.):
 			check(false,"both peers change floors"); return

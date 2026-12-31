@@ -86,6 +86,42 @@ func reconnect(count: int):
 	check(restored.wristbands["271"]==card and restored.replacement==card,"rejoin on another peer without rewriting last night's bed")
 	check(Book.holder(restored)==271 and Book.personal(restored,271)==card,"same patient on the reissued arrival print")
 
+func late_beds():
+	var host=State.new()
+	host.begin(944)
+	var members={1:"1".repeat(64),91:"2".repeat(64)}
+	host.connected_members=members
+	var players={1:true,91:true}
+	var ward=Intake.new()
+	ward.c={"model":host,"member_tokens":members,"game":{"players":players,"roster":{}}}
+	host.transition("intake")
+	ward.migrate()
+	ward.refresh_live()
+	var resident=ward.profile(91)
+	resident.register=true; resident.medical=true; resident.meal_taken=true; resident.meal=true
+	var bed=resident.bed
+	ward.ready[91]={"token":members[91],"bed":bed}
+	ward.refresh_live()
+	var original=host.public_view().wristbands["91"]
+	members[7]="3".repeat(64); players[7]=true
+	ward.refresh_live()
+	check(resident.bed==bed and ward.profile(7).bed!=bed and host.public_view().wristbands["91"]==original,"a lower peer number cannot evict a resting resident or change their signed bed")
+	# The lower-numbered guest comes back with a saved claim on the occupied
+	# bed. Their care stays personal, but their old place is no longer free.
+	members.erase(7); players.erase(7)
+	ward.refresh_live()
+	var returning="4".repeat(64)
+	members[6]=returning; players[6]=true
+	var diner=ward.profile(6)
+	diner.bed=bed; diner.register=true
+	ward.refresh_live()
+	check(resident.bed==bed and diner.bed!=bed and diner.register and not diner.medical and Intake.valid(host.data),"reconnecting diners keep their own record, not another resident's bed")
+	# The first projection after Continue has no live peer assignments.
+	host.data.safe07.live={}
+	diner.bed=-1
+	ward.refresh_live()
+	check(resident.bed==bed and ward.profile(6).bed!=bed and not ward.refresh_live(),"a lobby newcomer cannot take a saved bed on the first refresh")
+
 func resume_ward(returning: bool):
 	var host=State.new()
 	host.begin(944)
@@ -174,6 +210,7 @@ func legacy():
 
 func _initialize():
 	for count in range(1,9): reconnect(count)
+	late_beds()
 	resume_ward(false)
 	resume_ward(true)
 	breakfast(false)

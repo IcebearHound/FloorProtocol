@@ -86,6 +86,9 @@ func manifest(c,call: Dictionary,now: float) -> bool:
 	var locked=now>=float(call.get("full_at",INF))+Car.DWELL
 	var inside=0
 	for p in c.game.players.values():
+		# A saved cabin pose can be restored before the guest has loaded
+		# this floor. They count towards the party, not the occupied seats.
+		if not p.local and not c.ready_peers.has(p.peer_id): continue
 		if p.hidden or p.captured or p.downed or p.health<=0: continue
 		if aboard(p.global_position-global_position,locked): inside+=1
 	var party=c.game.players.size()
