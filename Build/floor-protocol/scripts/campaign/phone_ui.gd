@@ -53,6 +53,7 @@ var inventory_inspection
 var pocket_hint: InventorySkin.BeltLegend
 var quick_legend: HBoxContainer
 var context_use: HBoxContainer
+var double_click_hint: Label
 var inventory_drop: Button
 var field_benefit: Control
 var errand: Button
@@ -1060,6 +1061,7 @@ func build_inventory_view(loading=null,ticket: int=0):
 	left.add_child(field_benefit)
 	inventory_use=button("使用",func(): inv.use(selected_item)); inventory_use.name="InventoryUse"; inventory_use.icon=null; left.add_child(inventory_use)
 	inventory_equip=button("拿在手里",func(): inv.take_in_hand(selected_item)); inventory_equip.name="InventoryEquip"; inventory_equip.icon=null; left.add_child(inventory_equip)
+	inventory_equip.autowrap_mode=TextServer.AUTOWRAP_OFF
 	inventory_notes_button=button("操作说明",toggle_inventory_notes); inventory_notes_button.name="InventoryNotesToggle"; inventory_notes_button.icon=null; left.add_child(inventory_notes_button)
 	inventory_actions=HBoxContainer.new(); inventory_actions.name="InventorySupportingActions"
 	inventory_actions.add_theme_constant_override("separation",8); left.add_child(inventory_actions); inventory_actions.hide()
@@ -1102,6 +1104,11 @@ func build_inventory_view(loading=null,ticket: int=0):
 	quick_legend=shortcut(legend,"LMB","快捷格存取")
 	pocket_hint.alternate=shortcut(legend,"Shift+LMB","快速转移")
 	context_use=shortcut(legend,"RMB","使用")
+	double_click_hint=apps.text(context_use,"双击 /",16,apps.MUTED)
+	double_click_hint.autowrap_mode=TextServer.AUTOWRAP_OFF
+	double_click_hint.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	double_click_hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	context_use.move_child(double_click_hint,0)
 	var spacer=Control.new()
 	spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL; spacer.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	legend.add_child(spacer)
@@ -1185,8 +1192,7 @@ func refresh_inventory_detail():
 		inventory_use.disabled=waiting>0
 		if inspect: inv.refresh_slots()
 	context_use.visible=inventory_use.visible and not inventory_use.disabled
-	if inspect and is_instance_valid(pack_lid):
-		pack_lid.show_gestures(available,inventory_use.visible,inventory_use.disabled)
+	double_click_hint.visible=not Action.Pad.active and selected_item not in inv.quick
 	inventory_drop.visible=inspect and available and inv.can_drop(selected_item)
 	var player=c.game.local_player
 	var equipped: String=player.inventory.equipped if is_instance_valid(player) else ""
@@ -1222,9 +1228,21 @@ func refresh_inventory_detail():
 	if inspect and available and Catalog.Food.DEFINITIONS.has(selected_item):
 		use_id=Catalog.Food.verb(selected_item)
 	if waiting>0: use_label="稍候  %.1f s"%maxf(.1,waiting)
+	# Bind the key and the current verb together, including the accessible
+	# name. When Use itself draws the prop there is only one action to label.
+	var equip_label=Action.name_for(&"equip")
+	var shared_draw=inventory_use.visible and inv.use_places_in_hand(selected_item) and equipped!=selected_item
+	inventory_equip.visible=available and not shared_draw
+	if inspect and available and not Action.Pad.active and not inventory_use.disabled:
+		if shared_draw:
+			use_label="E/T  "+equip_label
+		elif inventory_use.visible:
+			use_label="E  "+(use_label if not use_label.is_empty() else Action.name_for(use_id))
+			equip_label="T  "+equip_label
+		else:
+			equip_label="E/T  "+equip_label
 	Action.bind(inventory_use,use_id,use_label)
-	inventory_equip.visible=available and not inv.use_places_in_hand(selected_item)
-	Action.bind(inventory_equip,&"equip")
+	Action.bind(inventory_equip,&"equip",equip_label)
 	inventory_give.visible=false
 	Action.bind(inventory_give,&"give")
 	var notes=inv.inventory_notes(selected_item) if available else ""

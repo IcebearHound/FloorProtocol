@@ -28,6 +28,7 @@ func route():
 	var use=phone.inventory_use
 	var end=float(c.nutrition_cooldowns[p.peer_id])
 	if not check(float(c.public.total_time)<end and use.visible and use.disabled and "稍候" in use.text and not phone.context_use.visible,"filling shows a disabled countdown, not a disappearing button"): return
+	check(not use.text.begins_with("E") and phone.inventory_equip.text=="拿在手里","no inactive keyboard shortcut is advertised while filling")
 	check(not inv.has_inventory_use("water"),"no premature right-click")
 	key(KEY_E); key(KEY_E,false)
 	if not check(c.panel.visible and p.inventory.amount("water",p)==original+1,"E respects the disabled use action while filling"): return
@@ -38,5 +39,6 @@ func route():
 		if not use.disabled: break
 		await step()
 	if not check(float(c.public.total_time)>=end and use.visible and not use.disabled and phone.context_use.visible and inv.has_inventory_use("water"),"same selection becomes usable without a second click"): return
+	check(use.text=="E  饮用" and phone.inventory_equip.text=="T  拿在手里","both shortcuts return on the buttons when the countdown ends")
 	use.pressed.emit(); await step(10)
 	check(not c.panel.visible and p.inventory.amount("water",p)==original and c.nutrition_view.effects.has(p.peer_id),"one filled, one drunk; ordinary use exits the bag")

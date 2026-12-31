@@ -34,7 +34,7 @@ func drill():
 	await floor_test.shot("cell")
 	await click(slot_for("parts"))
 	check(not phone.inventory_use.visible and phone.inventory_equip.visible,"materials need hands, not a use command")
-	check("E / T 拿取" in phone.pack_lid.gestures.text,"hands-only stack advertises both draw keys")
+	check(phone.inventory_equip.text=="E/T  拿在手里" and phone.inventory_equip.accessibility_name==phone.inventory_equip.text,"both draw keys are on the actual hands-only button")
 	await create_timer(.5).timeout
 	if not check(c.panel.visible and phone.selected_item=="parts" and p.inventory.equipped==original_hand and inv.contents()==before,"single click selects materials without drawing even after the old delay"): return
 	await floor_test.shot("parts")
@@ -122,8 +122,8 @@ func drill():
 	await floor_test.shot("meal")
 	var forecast=phone.field_benefit.rows
 	check(forecast.size()==2 and forecast[0][3]==38 and forecast[1][3]==7,"meal projects only the available room on each bar")
-	var hint=phone.pack_lid.gestures
-	check(phone.context_use.is_visible_in_tree() and hint.is_visible_in_tree() and "双击 / E 使用" in hint.text and "T 拿取" in hint.text,"meal offers distinct use and hold shortcuts alongside right-click")
+	check(phone.inventory_use.is_visible_in_tree() and phone.inventory_use.text=="E  喝汤" and phone.inventory_equip.is_visible_in_tree() and phone.inventory_equip.text=="T  拿在手里","the meal buttons show their own shortcuts and specific verbs")
+	check(phone.context_use.is_visible_in_tree() and phone.double_click_hint.is_visible_in_tree(),"mouse gestures remain together in the footer")
 	await tap(KEY_E)
 	await create_timer(.47).timeout
 	print("PACK consumed ",receipt.title," ",receipt.gain)
@@ -159,6 +159,7 @@ func drill():
 	await tap(KEY_B); await click(slot_for("battery"))
 	await click(slot_for("battery"),Vector2.INF,MOUSE_BUTTON_RIGHT)
 	check(not phone.inventory_use.visible and c.panel.visible and inv.contents().battery==before.battery-1,"full backup never offers or spends a second cell")
+	check(phone.inventory_equip.text=="E/T  拿在手里","a full backup switches the same cell to both hold keys")
 	await tap(KEY_B)
 	var kit=c.model.data.physical_items.bags[c.member_tokens[p.peer_id]]
 	kit.water=1; c.model.data.supplies.water=1

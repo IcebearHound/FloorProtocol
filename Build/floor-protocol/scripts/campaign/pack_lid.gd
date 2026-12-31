@@ -11,7 +11,6 @@ var fold:Button
 var target:Label
 var stamp:Label
 var stroke:Tween
-var gestures=Label.new()
 var double_item=""
 
 func mount(sheet,head:HBoxContainer):
@@ -20,10 +19,6 @@ func mount(sheet,head:HBoxContainer):
 	add_theme_constant_override("separation",11)
 	size_flags_vertical=SIZE_SHRINK_CENTER
 	head.add_child(self)
-	Ink.type(gestures,Ink.BODY,16,Ink.WARM)
-	gestures.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	gestures.mouse_filter=MOUSE_FILTER_IGNORE
-	add_child(gestures)
 	transfer=button("MoveStack","Q",162,move_stack)
 	fold=button("GroupStacks","F",148,arrange)
 	target=transfer.get_node("Centre/Legend/Verb")
@@ -59,18 +54,8 @@ func button(id:String,key:String,span:int,action:Callable) -> Button:
 
 func captions():
 	if not is_instance_valid(fold): return
-	gestures.visible=not Pad.active and not gestures.text.is_empty()
 	transfer.accessibility_name=target.text+" · "+Pad.label("Q")
 	fold.accessibility_name=stamp.text+" · "+Pad.label("F")
-
-func show_gestures(selected:bool,has_use:bool,waiting:bool):
-	var text=""
-	if selected and not waiting:
-		text="E / T 拿取"
-		if has_use:
-			text="E 使用　·　T 拿取" if phone.selected_item in phone.c.campaign_inventory.quick else "双击 / E 使用　·　T 拿取"
-	gestures.text=text
-	gestures.visible=not Pad.active and not text.is_empty()
 
 func reflect():
 	if not is_instance_valid(fold): return
