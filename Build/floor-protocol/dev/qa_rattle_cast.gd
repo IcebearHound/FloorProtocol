@@ -2,6 +2,7 @@ extends "res://dev/qa_five_day_continuous.gd"
 ## Resume the real post-repair pause save. No bag, pose or event grants.
 const Bottle=preload("res://scripts/campaign/rattle_bottle.gd")
 const Cast=preload("res://scripts/campaign/bottle_cast.gd")
+const Landing=preload("res://scripts/campaign/bottle_mark.gd")
 const Hearing=preload("res://scripts/nearby_sounds.gd")
 
 func amount() -> int: return p.inventory.amount(Bottle.NAME,p)
@@ -29,6 +30,26 @@ func find_aim() -> Dictionary:
 	print("CAST_LANES ",p.global_position-c.ORIGIN," yaw/pitch=",result," time=",best)
 	return result
 
+func check_landing_lens():
+	# Express a skyward cast in the current lens' coordinates, without
+	# moving the player or relying on the checkpoint having an open roof.
+	var lens=p.camera
+	var up=Basis(Vector3.RIGHT,1.4)
+	var start=up*Vector3(.17,-.14,-.22)
+	var speed=-up.z*9.+Vector3.UP*2.74
+	# A seven-metre drop puts the inverted projection inside even a 60° frame.
+	var fall=start.y+1.64+7.
+	var duration=(speed.y+sqrt(speed.y*speed.y-2.*Cast.GRAVITY.y*fall))/-Cast.GRAVITY.y
+	var end=lens.to_global(up.inverse()*Cast.point(start,speed,duration))
+	var tip=lens.to_global(up.inverse()*Cast.point(start,speed,duration*.19))
+	var mirror=lens.global_position*2.-end
+	check(duration<Cast.STEP*Cast.MAX_STEPS and Landing.project(lens,mirror).is_finite(),"the mirrored landing would be inside the screen")
+	check(lens.is_position_behind(end) and not Landing.project(lens,end).is_finite(),"high lob never mirrors its landing from behind the eye")
+	check(not Landing.project(lens,lens.global_position).is_finite(),"eye plane is not a landing")
+	check(Landing.project(lens,tip).is_finite(),"visible arc survives an invisible end")
+	var clear=Landing.project(lens,lens.to_global(Vector3.FORWARD*2.))
+	check(clear.is_finite() and clear.distance_to(lens.get_viewport().get_visible_rect().get_center())<1.,"clear landing recovers at the crosshair")
+
 func route():
 	var w=c.five_day
 	var bag=c.campaign_inventory
@@ -53,6 +74,7 @@ func route():
 	bag.use("rattle")
 	await step(54)
 	if not check(p.inventory.equipped=="rattle" and bag.use_target("rattle")=="rattle","take from tool section"): return
+	check_landing_lens()
 	var choices=find_aim()
 	if not check(choices.has("open"),"space to cast"): return
 	if choices.has("wall"):
