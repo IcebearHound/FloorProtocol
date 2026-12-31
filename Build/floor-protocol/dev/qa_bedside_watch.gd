@@ -9,12 +9,32 @@ func route():
 	var care=c.five_day.medical_care
 	var props=care.fittings
 	if not check(c.public.five_day.event=="D5-07" and props.visible,"the original post-hatch bathroom has its work light"): return
+	if not inspect_bench(care): return
 	await capture_endpoint("arrival")
 	await fifth_day_refuge_route()
 	if c.public.five_day.event!="E-01": return
 	await step(6)
 	check(props.visible and props.receiver.global_position.is_equal_approx(props.radio_mark.global_position+Vector3.UP*.1) and props.speaker.position.is_equal_approx(props.speaker_slot) and props.radio_mark.global_position.is_equal_approx(c.ORIGIN+props.radio_slot),"dawn leaves both receivers and the tuning ray on the same shelf without overlap")
 	check(not care.rest.overlay.visible and not care.rest.sleeping() and p.camera.position.y>1.4,"dawn returns the player to standing")
+
+func inspect_bench(care) -> bool:
+	var stock=c.five_day.preparation.reserve.locker
+	var label=stock.get_node("InventoryPlate")
+	if not check(is_equal_approx(stock.to_local(c.targets.five_lower_stock.global_position).x,label.position.x),"stock aim is on the clear enamel, not on a supply"): return false
+	for item in care.supplies.KEYS:
+		if care.supplies.state()[item].mode!="stock": continue
+		var model=care.models[item]
+		if not model.visible: continue
+		var b=care.supplies.mesh_bounds(model)
+		var area=c.targets[care.supplies.KEYS[item]]
+		if not check(area.position.is_equal_approx(b.get_center()) and area.collision_layer==4,"pickup ray crosses the actual mesh centre: "+item): return false
+		if item=="dirty_canvas":
+			if not check(absf(b.position.y-care.lamp_support.end.y-.004)<.002,"dirty cloth rests on the shallow tray"): return false
+		elif not check(b.end.x<stock.position.x+label.position.x-label.mesh.size.x*.5 and absf(b.position.y-stock.position.y-stock.LID)<.005,"stocked prop clears all three windows and rests on the lid: "+item): return false
+	var props=care.fittings
+	if not check(props.plate_hits.size()==2 and props.plate_hits.keys().all(func(hit): return not hit.disabled and hit.global_position.is_equal_approx(props.plate_hits[hit])),"both shelf faces share the devices' approach and ray"): return false
+	if not check(props.lever.global_position.distance_to(c.targets.five_medical_power.global_position)<.002,"power lever matches the switch, not the tray"): return false
+	return check(care.models.card.position.is_equal_approx(care.clipboard) and care.clipboard.distance_to(c.targets.five_medical_card.position)<.025,"original hospital sheet and registration spot share one physical board")
 
 func capture_endpoint(tag: String="endpoint"):
 	await super.capture_endpoint(tag)
@@ -81,6 +101,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if task_id=="record":
 		var owned=Items.owned(c.public,p.peer_id)
 		if not check(p.inventory.equipped!="medical_card" and owned.get("medical_card",0)==0 and owned.get("medical_record",0)==1 and not c.public.five_day.world.reserve.gear.has("medical_card"),"one original sheet becomes exactly one departure record"): return false
+		var care=c.five_day.medical_care
+		if not check(not care.models.card.visible and care.fittings.find_child("RecordClipboard",true,false).is_visible_in_tree(),"signed original travels in the bag; the actual writing board remains"): return false
 		await aim(c.targets.five_medical_card)
 		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(4)
 		if not check(c.panel.visible and c.modal_key=="five_medical_card","左键 inspects the actual signed injury record"): return false

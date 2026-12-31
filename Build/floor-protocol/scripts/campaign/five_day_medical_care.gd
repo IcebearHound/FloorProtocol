@@ -14,7 +14,8 @@ var w:
 var c
 var lamp: SpotLight3D
 var spill: OmniLight3D
-var selector: MeshInstance3D
+var case_hit: CollisionShape3D
+var clipboard: Vector3
 var surface=Vector3.ZERO
 var dirty=Vector3.ZERO
 var patient: Area3D
@@ -40,20 +41,24 @@ func setup(world):
 	surface=Vector3(bounds.get_center().x,bounds.end.y+.035,bounds.get_center().z)-c.ORIGIN
 	dirty=c.map.get_node("Entrances/A02_Bathroom").get_meta("shaft_center")+Vector3(-.46,.20,-1.36)
 	var approach=w.approach("pipe")-c.ORIGIN
-	# This is the tray, not the air over it. From the pipe approach the
-	# standing ray to the far switch crosses the tray at +14 to +16 cm.
-	# Keep the full placement footprint below the lever and card targets.
-	w.anchor("five_medical_surface","洁净操作面 · 密封用品",surface+Vector3(-.12,.04,0),approach)
-	w.anchor("five_medical_lamp","固定手电 · 独立照明",surface+Vector3(.20,.38,0),approach)
-	w.anchor("five_medical_card","伤情记录 / 图示卡",surface+Vector3(-.20,.10,.24),approach)
-	w.anchor("five_medical_power","照明 / 外部监控电力分配",surface+Vector3(-.22,.10,-.24),approach)
-	# These items share a small washer shelf. The default anchor boxes overlap
-	# and the edge-mounted lamp needs its own reachable interaction volume.
-	for spec in [["five_medical_surface",Vector3(.32,.08,.22)],["five_medical_lamp",Vector3(.14,.22,.14)],["five_medical_card",Vector3(.18,.12,.12)],["five_medical_power",Vector3(.16,.12,.12)]]:
+	var top=Vector3(surface.x,lamp_support.end.y,surface.z)
+	clipboard=top+Vector3(-.155,.010,.180)
+	w.anchor("five_medical_surface","洁净操作面 · 密封用品",top+Vector3(-.044,.034,-.104),approach)
+	w.anchor("five_medical_lamp","固定手电 · 独立照明",top+Vector3(.225,.04,.225),approach)
+	w.anchor("five_medical_card","伤情夹板 · 医院图示卡",clipboard+Vector3.UP*.012,approach)
+	w.anchor("five_medical_power","架下分电器 · 照明 / 监控",top+Vector3(-.052,.224,-.172),approach)
+	# Separate the low tray from the board, clamp and rack. When the original
+	# kit stands on the tray, its whole front (not the empty air above) works.
+	for spec in [["five_medical_surface",Vector3(.38,.065,.28)],["five_medical_card",Vector3(.222,.045,.274)],["five_medical_power",Vector3(.085,.107,.239)]]:
 		c.targets[spec[0]].get_child(0).shape.size=spec[1]
+	case_hit=CollisionShape3D.new()
+	case_hit.shape=BoxShape3D.new(); case_hit.shape.size=Vector3(.09,.212,.263)
+	case_hit.position=Vector3(-.035,.075,.004); case_hit.disabled=true
+	c.targets.five_medical_surface.add_child(case_hit)
 	w.anchor("five_patient","伤者 · 前臂处理",approach+Vector3(0,.95,0),approach)
 	patient=c.targets.five_patient
-	for spec in [["medical_kit","medical_kit",surface+Vector3(-.12,.02,0),.20],["dressing","sealed_dressing",surface+Vector3(.15,.02,.10),.10],["blanket","medical_blanket",approach+Vector3(0,.2,0),1.25],["dirty_canvas","canvas",dirty,.7]]:
+	models.medical_kit=w.preparation.reserve.kit
+	for spec in [["dressing","sealed_dressing",surface+Vector3(.15,.02,.10),.10],["blanket","medical_blanket",approach+Vector3(0,.2,0),1.25],["dirty_canvas","canvas",dirty,.7]]:
 		var model=preload("res://scripts/campaign/quarantine_bundle.gd").used_sheet() if spec[0]=="dirty_canvas" else w.Assets.instantiate(spec[1])
 		w.root.add_child(model)
 		var b=preload("res://scripts/asset_library.gd").new().bounds(model)
@@ -64,13 +69,6 @@ func setup(world):
 	place_fixed_flashlight()
 	lamp=SpotLight3D.new(); w.root.add_child(lamp); lamp.light_color=Color("fff0cd"); lamp.light_energy=2.5; lamp.shadow_enabled=false
 	align_fixed_lamp()
-	# The selector used to be an invisible target on the back edge of the washer.
-	selector=MeshInstance3D.new()
-	selector.mesh=BoxMesh.new(); selector.mesh.size=Vector3(.15,.085,.115)
-	selector.material_override=StandardMaterial3D.new()
-	selector.material_override.albedo_color=Color("48514a")
-	selector.material_override.emission_enabled=true
-	w.root.add_child(selector); selector.position=surface+Vector3(-.22,.012,-.24)
 	spill=OmniLight3D.new()
 	spill.light_color=Color("ffdda3"); spill.omni_range=3.2; spill.light_energy=.9
 	spill.shadow_enabled=false; spill.visible=false
@@ -583,17 +581,18 @@ func visuals():
 		if key=="card": continue
 		if key!="medical_kit" or active: models[key].visible=active
 	if active:
-		w.clinic.medical_card.place("care",w.root,surface+Vector3(-.20,.003,.24)); w.clinic.medical_card.update_record(s.get("record",{}))
+		w.clinic.medical_card.place("care",w.root,clipboard)
+		models.card.rotation.y=PI*.5
+		w.clinic.medical_card.update_record(s.get("record",{}))
 		models.card.visible=not f.done.has("record") and f.world.get("reserve",{}).get("gear",{}).get("medical_card",false)
 	elif w.clinic.medical_card.owner=="care": models.card.hide()
 	models.flashlight.visible=active and s.get("lamp_fixed",false)
-	selector.visible=active
+	var standing=active and not s.get("consumed",false) and s.get("supplies",{}).get("medical_kit",{}).get("mode")=="clean"
+	if case_hit.disabled==standing: case_hit.disabled=not standing
 	spill.visible=active and s.get("lamp_fixed",false) and float(s.get("light_seconds",0))>0
 	spill.light_energy=.56 if s.get("priority","")=="light" else .105
 	if models.flashlight.visible:
 		preload("res://scripts/campaign/inspection_light.gd").indicate(models.flashlight,spill.visible,float(s.get("light_seconds",0)))
-	if active:
-		selector.material_override.emission=Color("543010") if s.get("priority","").is_empty() else Color("1c3d36")
 	fixed_lamp_audio(active,s)
 	models.dressing.visible=active and s.get("opened",false) and not s.get("consumed",false)
 	if active: models.medical_kit.visible=s.get("opened",false)
@@ -629,7 +628,7 @@ func restore():
 		if is_instance_valid(p) and p.local: p.camera.position.y=float(position_camera[id])
 	position_camera={}; position_work={}
 	if is_instance_valid(fittings): fittings.restore()
-	rest.restore(); speech.restore(); supplies.restore(); handheld_seconds=0; spill=null; selector=null; lamp=null; patient=null; fittings=null; models={}; lamp_audio_previous={}; lamp_support=AABB()
+	rest.restore(); speech.restore(); supplies.restore(); handheld_seconds=0; spill=null; case_hit=null; lamp=null; patient=null; fittings=null; models={}; lamp_audio_previous={}; lamp_support=AABB()
 static func valid(s: Variant) -> bool:
 	if s is Dictionary and s.has("water_owner"):
 		var token=s.water_owner

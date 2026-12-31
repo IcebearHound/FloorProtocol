@@ -14,42 +14,52 @@ var homes={}
 var clean_points={}
 var resting_bases={}
 var boxes={}
+var folded_scale=1.
 var support_arm
 var stored=false
 var last_opening=-1.
 func setup(owner):
 	_care=weakref(owner)
 	stored=false; last_opening=-1.
-	# Use the original hospital kit already in the bathroom reserve.
-	var kit=care.w.preparation.reserve.kit
-	if is_instance_valid(kit):
-		care.models.medical_kit.queue_free(); care.models.medical_kit=kit
 	var water=preload("res://scripts/campaign/spring_bottle.gd").make(); care.w.root.add_child(water)
 	var bounds=preload("res://scripts/asset_library.gd").new().bounds(water)
 	water.scale=Vector3.ONE*(.22/maxf(.01,bounds.size.y)); care.models.water=water
-	# Functional interaction height stays on care.surface. Physical supplies
-	# use the actual washer top and exact transformed original mesh vertices.
-	var top=care.lamp_support.end.y+.001
-	for item in KEYS: resting_bases[item]=care.models[item].basis
+	# Measure once in the same frame as the lid and washer. Several originals
+	# have a centre pivot (case), a foot pivot (bottle), or an offset on import.
+	var top=care.lamp_support.end.y
 	var stock=care.models.medical_kit.position
-	var kit_box=mesh_bounds(care.models.medical_kit)
-	var stock_floor=kit_box.position.y if is_instance_valid(kit) else top
-	for row in [["medical_kit",stock],["dressing",stock+Vector3(.28,0,0)],["water",stock+Vector3(-.26,0,0)],["dirty_canvas",care.surface+Vector3(0,.02,0)]]:
-		var model=care.models[row[0]]
-		if row[0]!="medical_kit" or not is_instance_valid(kit):
-			model.position=Vector3.ZERO; var b=mesh_bounds(model)
-			var at=Vector3(row[1].x,stock_floor,row[1].z) if row[0]!="dirty_canvas" else row[1]
-			model.position=at-Vector3(b.get_center().x,b.position.y,b.get_center().z)
-		homes[row[0]]=model.position
-		care.w.anchor(KEYS[row[0]],NAMES[row[0]],model.position+Vector3(0,.10,0),care.w.approach("pipe")-care.c.ORIGIN)
-		care.c.targets[KEYS[row[0]]].get_child(0).shape.size=Vector3(.17,.18,.17)
-	clean_points={"medical_kit":Vector3(care.surface.x-.12,top,care.surface.z-.10),"dressing":Vector3(care.surface.x+.15,top,care.surface.z+.10),"water":Vector3(care.surface.x+.14,top,care.surface.z-.15),"dirty_canvas":care.dirty}
+	var floor_y=mesh_bounds(care.models.medical_kit).position.y
+	var lid={"dressing":stock+Vector3(.089,0,.166),"water":stock+Vector3(-.175,0,0)}
+	var tray=Vector3(care.surface.x,top,care.surface.z)
+	var clean={"medical_kit":tray+Vector3(-.079,.004,-.10),"dressing":tray+Vector3(.157,.004,-.006),"water":tray+Vector3(.191,.004,-.167),"dirty_canvas":care.dirty+Vector3(0,-.173,0)}
+	var approach=care.w.approach("pipe")-care.c.ORIGIN
 	for item in KEYS:
-		var model=care.models[item]; var old=model.position; model.position=Vector3.ZERO
-		var b=mesh_bounds(model); boxes[item]=b; model.position=old
-		clean_points[item]-=Vector3(b.get_center().x,b.position.y,b.get_center().z)
-	care.w.anchor("five_care_dirty","污染物放置处",care.dirty+Vector3(0,.14,0),care.w.approach("pipe")-care.c.ORIGIN)
-	care.c.targets.five_care_dirty.get_child(0).shape.size=Vector3(.32,.22,.32)
+		var model=care.models[item]
+		var b=mesh_bounds(model)
+		if item=="dirty_canvas":
+			model.scale*=minf(.364/b.size.x,.267/b.size.z)
+			b=mesh_bounds(model)
+			folded_scale=minf(1.,.315/maxf(b.size.x,b.size.z))
+		resting_bases[item]=model.basis
+		b.position-=model.position; boxes[item]=b
+		var foot=Vector3(b.get_center().x,b.position.y,b.get_center().z)
+		if item in lid:
+			model.position=Vector3(lid[item].x,floor_y,lid[item].z)-foot
+		elif item=="dirty_canvas":
+			model.position=tray+Vector3(-.044,.004,-.104)-foot
+		homes[item]=model.position
+		var basis=Basis(Vector3.UP,PI/2) if item=="medical_kit" else Basis.IDENTITY
+		if item=="dirty_canvas": basis=basis.scaled(Vector3.ONE*folded_scale)
+		clean_points[item]=clean[item]-basis*foot
+		care.w.anchor(KEYS[item],NAMES[item],model.position+b.get_center(),approach)
+		var size=b.size+Vector3(.014,.016,.014)
+		# Give the flat sachet a reachable lip without lifting it off the lid.
+		if item=="dressing": size=Vector3(.09,maxf(.044,size.y),.105)
+		if item=="water": size.x=.087; size.z=.087
+		care.c.targets[KEYS[item]].get_child(0).shape.size=size
+	care.w.anchor("five_care_dirty","红筐 · 污染帆布",care.dirty+Vector3(0,.042,0),approach)
+	care.c.targets.five_care_dirty.get_child(0).shape.size=Vector3(.39,.125,.39)
+
 func state() -> Dictionary: return care.state().get("supplies",{})
 func prepare():
 	ensure()
@@ -317,10 +327,13 @@ func visuals():
 		else:
 			var pose=Transform3D(resting_bases[item],clean_points[item] if row.mode in ["clean","dirty"] else homes[item])
 			if item=="medical_kit" and row.mode=="clean": pose.basis=Basis(Vector3.UP,PI/2)*pose.basis
-			if row.mode=="dirty": pose.basis=pose.basis.scaled(Vector3.ONE*.62)
+			if row.mode=="dirty": pose.basis=pose.basis.scaled(Vector3.ONE*folded_scale)
 			if model.transform!=pose: model.transform=pose
-		var at: Vector3=(homes[item] if row.mode=="held" else model.position)+Vector3(0,.10,0)
-		if target.position!=at: target.position=at
+		# Held items return to their stock footprint. Only a staged bottle
+		# offers a second pickup on the washer; the tray owns the opened case.
+		if item=="water" and boxes.has(item):
+			var at: Vector3=(clean_points[item] if row.mode=="clean" else homes[item])+boxes[item].get_center()
+			if target.position!=at: target.position=at
 		var selectable=model.visible and (row.mode=="stock" or item=="water" and water_pickup)
 		target.collision_layer=4 if selectable or returning or row.mode=="held" and care.c.game.authority else 0
 	care.c.targets.five_care_dirty.collision_layer=4 if active and not s.get("dirty_separated",false) else 0

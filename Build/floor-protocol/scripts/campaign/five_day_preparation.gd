@@ -93,11 +93,11 @@ func setup(world):
 	var box=preload("res://scripts/campaign/reserve_case.gd").new()
 	w.root.add_child(box); box.position=Space.point(c,"A02",reserve.CASE_FLOOR); box.build()
 	var aisle=Space.point(c,"A02",reserve.AISLE)
-	# Aim between the kit and dressing. Fit the sensor to the case, not the air above it.
-	w.anchor("five_lower_stock","一楼卫生间 · 洗衣机旁的储备箱",box.position+Vector3(.02,box.LID,0),aisle)
+	# Aim at the clear plate on the right. Keep the full box available for packing.
+	w.anchor("five_lower_stock","一楼卫生间 · 洗衣机旁的储备箱",box.position+Vector3(.168,box.LID,0),aisle)
 	var sensor=c.targets.five_lower_stock.get_child(0)
 	sensor.shape.size=Vector3(2*box.HALF_WIDTH,box.LID+.03,.406)
-	sensor.position=Vector3(-.02,(.03-box.LID)*.5,0)
+	sensor.position=Vector3(-.168,(.03-box.LID)*.5,0)
 	# The former radio stance would put the player's feet inside the case.
 	# The receiver and treatment surface stay on the real washer.
 	var receiver=c.targets.pipe

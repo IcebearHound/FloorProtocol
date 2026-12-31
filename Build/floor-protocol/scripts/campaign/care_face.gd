@@ -3,6 +3,7 @@ extends "res://scripts/campaign/field_face.gd"
 ## (including a handoff mid-dressing) still runs at the original station.
 const Identity=preload("res://scripts/campaign/five_day_care_identity.gd")
 const Supply=preload("res://scripts/campaign/five_day_care_supplies.gd")
+const ROCKERS=preload("res://assets/fieldwork/refuge/power_keys.png")
 var care
 var key: String
 var data: Dictionary
@@ -89,8 +90,8 @@ func open(owner,station: String):
 
 func fit_switches():
 	for i in 2:
-		switches[i].position=Vector2(38+i*size.x*.5,83)
-		switches[i].size=Vector2(size.x*.5-76,174)
+		switches[i].position=Vector2(roundf((i+.5)*size.x*.5)-82,72)
+		switches[i].size=Vector2(164,164)
 
 func refresh():
 	if key=="five_medical_power":
@@ -135,33 +136,14 @@ func _draw():
 			var b=switches[i]
 			var on=data.priority==["light","camera"][i]
 			var hot=not b.disabled and (b.is_hovered() or b.has_focus())
-			var col=AMBER if i==0 else MINT
-			var ink=col if on or hot else Color("878187") if b.disabled else PAPER
+			var col=AMBER if i==0 else Color("97cdff")
+			var tint=Color.WHITE if on or hot else Color(.51,.51,.51) if b.disabled else Color(.87,.87,.87)
 			var r=b.get_rect()
-			var x=r.position.x; var cx=r.get_center().x
-			draw_rect(r.grow(5),Color("12131a"))
-			draw_rect(r,Color("465569") if hot else Color("303b4b"))
-			draw_rect(r,ink if hot else STEEL,false,2)
-			rule(x+1,84,r.size.x-2,Color("6b7b91"),4)
-			rule(x+1,245,r.size.x-2,Color("202633"),11)
-			draw_rect(Rect2(x+13,97,30,32),ink,false)
-			word(x+13,121,str(i+1),20,ink,30,HORIZONTAL_ALIGNMENT_CENTER,Ink.INDEX)
-			draw_circle(Vector2(r.end.x-25,111),8,Color("12131a"))
-			draw_circle(Vector2(r.end.x-25,111),5,col if on else STEEL)
-			if i==0:
-				draw_arc(Vector2(cx,146),20,2.24,7.18,32,ink,3,true)
-				for j in 3: rule(cx-10,163+6*j,20,ink,3)
-				for j in 5:
-					var axis=Vector2.LEFT.rotated(j*PI*.25)
-					draw_line(Vector2(cx,146)+axis*27,Vector2(cx,146)+axis*34,ink,2,true)
-			else:
-				draw_rect(Rect2(cx-34,126,68,44),ink,false,3)
-				draw_circle(Vector2(cx,148),10,ink,false,2,true)
-				draw_circle(Vector2(cx,148),4,ink)
-				rule(cx-2,170,4,ink,7)
-				rule(cx-18,178,36,ink,2)
-			word(x,214,b.accessibility_name,23,ink,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
-			word(x,237,("已接通" if on else "备用电量耗尽" if i==1 and not data.powered else ["关监控 · 照亮床边","留监控 · 靠手电"][i]),16,ink,r.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+			var src=ROCKERS.get_size()*Vector2(.5,1)
+			var dest=r.grow(-3 if b.button_pressed else 2 if hot else 0)
+			draw_texture_rect_region(ROCKERS,dest,Rect2(Vector2(i*src.x,0),src),tint)
+			var status="已接通" if on else "备用电量耗尽" if i==1 and not data.powered else ["关监控 · 照亮台面","留监控 · 靠手电"][i]
+			word(i*size.x*.5,262,status,18,col if on or hot else PAPER,size.x*.5,HORIZONTAL_ALIGNMENT_CENTER)
 		var caption="只能接一路　 /　 收音机自带电池"
 		if switches[0].disabled and switches[1].disabled: caption="先填伤情卡" if data.priority.is_empty() else "已锁定　 /　 收音机独立供电"
 		word(0,302,caption,18,PAPER,size.x,HORIZONTAL_ALIGNMENT_CENTER)

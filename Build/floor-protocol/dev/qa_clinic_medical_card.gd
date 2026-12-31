@@ -20,10 +20,13 @@ class Context extends RefCounted:
 	var paused=true
 	var failure=false
 	func remember_members(): pass
+class Receiver extends RefCounted:
+	var speaker: Node3D
+	func ringing(_view: Dictionary) -> bool: return false
 class World extends RefCounted:
 	var c
 	var root: Node3D
-	var refuge_radio={}
+	var refuge_radio=Receiver.new()
 	var clinic=preload("res://scripts/campaign/five_day_clinic.gd").new()
 	var visitors=preload("res://scripts/campaign/five_day_visitors.gd").new()
 	var Assets=preload("res://scripts/campaign/five_day_assets.gd")

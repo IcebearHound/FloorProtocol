@@ -26,14 +26,14 @@ func setup(world,box: Node3D):
 	locker=box
 	kit=preload("res://scripts/campaign/field_clinic.gd").kit(.26); w.root.add_child(kit)
 	var library=preload("res://scripts/asset_library.gd").new()
-	kit.position=box.position+Vector3(-.119,box.LID+.002-library.bounds(kit).position.y,-.066)
-	var papers=box.position+Vector3(-.198,box.LID+.009,.081)
+	kit.position=box.position+Vector3(-.101,box.LID+.002-library.bounds(kit).position.y,-.096)
+	var papers=box.position+Vector3(-.191,box.LID+.003,.064)
 	for key in ["blueprint","plate_rubbing","medical_card"]:
 		if key=="medical_card":
-			documents[key]=w.clinic.medical_card.paper; medical_card_at=papers+Vector3.UP*.012; continue
+			documents[key]=w.clinic.medical_card.paper; medical_card_at=papers+Vector3.UP*.006; continue
 		var paper=library.instantiate("office/paper_single_sheet"); w.root.add_child(paper)
 		var bounds=library.bounds(paper); paper.scale=Vector3.ONE*(.18/maxf(bounds.size.x,bounds.size.z))
-		paper.position=papers+Vector3.UP*(documents.size()*.006)-bounds.get_center()*paper.scale
+		paper.position=papers+Vector3.UP*(documents.size()*.003)-bounds.get_center()*paper.scale
 		documents[key]=paper
 
 func visuals():

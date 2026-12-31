@@ -1,6 +1,7 @@
 extends Node3D
 ## A-02 full-size listening model. The shelf copy is scaled in metres and
 ## has a shorter rear lead, fewer bevel segments and no studio light.
+const Enamel=preload("res://scripts/campaign/refuge_enamel.gd")
 var indicator: StandardMaterial3D
 var volume: Node3D
 var compact=false
@@ -31,13 +32,6 @@ func wheel(parent: Node3D,at: Vector3,radius: float,depth: float,mat: Material,t
 	mesh.bottom_radius=radius; mesh.height=depth; mesh.radial_segments=48; mesh.rings=1
 	var item=put(parent,mesh,mat,at); item.rotation.x=PI*.5
 	return item
-
-func stencil(caption: String,at: Vector3,px: float,tone: Color,number: bool=false):
-	var plate=Label3D.new(); self.add_child(plate); plate.position=at
-	plate.text=caption; plate.modulate=tone; plate.font_size=56; plate.pixel_size=px/56.0
-	plate.font=preload("res://scripts/registry_skin.gd").INDEX if number else preload("res://scripts/registry_skin.gd").BODY
-	plate.outline_size=0; plate.double_sided=false; plate.shaded=true
-	plate.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 func lamp(at: Vector3):
 	wheel(self,at,.042,.028,surface("281d12",.29,.42))
@@ -72,10 +66,7 @@ func build(shelf: bool=false):
 			wheel(self,pos,.031,.015,steel)
 			var slot=BoxMesh.new(); slot.size=Vector3(.042,.006,.002)
 			put(self,slot,black,pos+Vector3.BACK*.008).rotation.z=.34*side-row*.8
-	# A worn inventory stencil and a physical volume control.
-	rounded(Vector3(-.265,-.79,.769),Vector3(.62,.25,.022),"342e23",.013)
-	stencil("A  /  02",Vector3(-.265,-.75,.783),.113,Color("eee4cc"),true)
-	stencil("槐 荫  •  有 线",Vector3(-.265,-.853,.783),.052,Color("ece3d1"))
+	Enamel.fit(self,"LineIdentity",Enamel.AUDIO,Vector3(-.265,-.79,.762),Basis.IDENTITY,Vector2(.62,.26),Enamel.WIRED)
 	lamp(Vector3(.161,-.802,.769))
 	wheel(self,Vector3(.407,-.798,.778),.146,.029,steel)
 	volume=Node3D.new(); self.add_child(volume); volume.position=Vector3(.407,-.798,.836)
