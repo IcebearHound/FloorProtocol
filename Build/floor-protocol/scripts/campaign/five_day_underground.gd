@@ -2,7 +2,6 @@ extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Existing house access and sewer branch; separate physical gates own their state.
 const CABINET="cabinet_housea_tools"
-const Port=preload("res://scripts/campaign/hatch_port.gd")
 const SHAFT="A02_Bathroom"
 const DESCENT="access_"+SHAFT+"_down"
 const FLOOR=-10.07639
@@ -18,7 +17,6 @@ var gate_labels={}
 var fittings: Node3D
 var archive: Node3D
 var cover: Node3D
-var port: Port
 var lock_anchors=[]
 var lock_fittings: Array[Node3D]=[]
 var focus_sessions={}
@@ -72,10 +70,6 @@ func setup_hatch_fittings(entry: Node3D):
 	# The authored close clip ends at zero rotation. Use that rest frame
 	# even if the hinge is currently animated or a warm scene is reused.
 	var closed_frame: Transform3D=cover.get_parent().global_transform*Transform3D(Basis.from_scale(cover.scale),cover.position)
-	port=Port.new()
-	var seat: Vector3=closed_frame.affine_inverse()*c.map.to_global(at+port.OFFSET)
-	seat.y=leaf_top+.002
-	port.fit(cover,seat)
 	for i in 3:
 		var point=at+Vector3([-.43,-.43,.35][i],.08,[-.37,.37,0.0][i])
 		var key="five_hatch_lock_"+str(i); lock_anchors.append(key)
@@ -151,8 +145,6 @@ func restore():
 	well.restore()
 	if is_instance_valid(archive): archive.queue_free()
 	fittings=null
-	if is_instance_valid(port): port.queue_free()
-	port=null
 	for fitting in lock_fittings:
 		if is_instance_valid(fitting): fitting.queue_free()
 	lock_fittings.clear()

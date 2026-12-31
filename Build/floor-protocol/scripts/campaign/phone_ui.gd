@@ -5,7 +5,7 @@ const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const HomeLink=preload("res://scripts/campaign/home_link.gd")
 const APPS=[["juxin","巨信"],["camera","相机"],["video","视频"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["stocks","股市"],["arcline","弧光 4S"],["drone","载具与设备"],["network","联机管理"],["achievements","成就"],["settings","设置"]]
-const WIDE_APPS=["drone","map","news","records","monitor","spiderbot","gallery","video","network"]
+const WIDE_APPS=["drone","map","news","records","monitor","gate_monitor","spiderbot","gallery","video","network"]
 const DOCK=["juxin","shop","map","video","camera"]
 const QUICK=["notifications","achievements","settings"]
 const InventorySkin=preload("res://scripts/campaign/inventory_skin.gd")
@@ -294,6 +294,9 @@ func prepare_first_stack():
 		return
 
 func closed(teardown: bool=false):
+	if c.modal_key=="handbook" and c.handbook.page=="gate_monitor":
+		c.five_day.evacuation.observation.close(teardown)
+		c.clear_panel()
 	kit_trail.clear()
 	cancel_inventory_drag()
 	if is_instance_valid(c.panel_body) and c.panel_body.has_node("PhoneVideo"): c.clear_panel()
@@ -432,6 +435,7 @@ func open(page: String,sound: bool=true):
 	if digital: page=lock.gate(page)
 	if page=="story":
 		page=c.five_day.phone.entry_page(self) if c.active and c.five_day.enabled() and c.phone_power.level()>0 else "home"
+	if page=="gate_monitor" and (not c.active or not c.five_day.enabled() or not c.five_day.evacuation.observation.available(c.public.five_day)): page="home"
 	if page=="terminal" and c.phone_facility.active(): page="monitor"
 	elif page=="monitor" and c.active and (c.public.get("cameras",{}).is_empty() or not c.public.flags.get("terminal_unlocked",false)): page="terminal"
 	if page in ["messages","wallet","character","upgrades"]:
@@ -475,6 +479,7 @@ func open(page: String,sound: bool=true):
 	var was_phone=device.raised
 	var was_open=c.panel.visible
 	var previous_page=c.handbook.page
+	if previous_page=="gate_monitor": c.five_day.evacuation.observation.close()
 	if not was_open or not juxin.linked(page): juxin.outbound.clear()
 	if page=="notifications" and (not was_open or previous_page!="notifications"):
 		c.services.notifications.inbox_filter="全部"
@@ -506,7 +511,7 @@ func open(page: String,sound: bool=true):
 	c.actions.finish(); c.handbook.page=page; c.modal_key="handbook"; c.clear_panel(); c.panel.show(); c.game.ui_block=true; c.game.pointer.suspend()
 	trace_response("release_previous_view")
 	c.panel.material=null
-	c.ui.show(); backdrop.present(c.active and page in ["monitor","spiderbot","drone"],c.panel,c.game.campaign_loading,page=="inventory")
+	c.ui.show(); backdrop.present(c.active and page in ["monitor","gate_monitor","spiderbot","drone"],c.panel,c.game.campaign_loading,page=="inventory")
 	trace_response("clear_and_show")
 	var bag=not digital and page!="map"
 	var paper_map=page=="map" and not digital
@@ -679,6 +684,7 @@ func open(page: String,sound: bool=true):
 		"pets": pets()
 		"inventory": inventory()
 		"terminal": apps.family()
+		"gate_monitor": c.five_day.evacuation.observation.panel(self)
 		"monitor":
 			if not device_online(page): device_offline()
 			elif not c.active: c.phone_facility.terminal(self)
@@ -814,6 +820,7 @@ func app_title(page: String) -> String:
 	if page=="home": return ""
 	if page=="setup": return "欢迎"
 	if page=="lock": return "锁定屏幕"
+	if page=="gate_monitor": return "家庭 · 双闸监控"
 	if page=="monitor": return "SAFE-07   /   值守台" if not c.active else "家庭 · 监控"
 	if page=="spiderbot": return "机器狗  /  SpiderBot"
 	if page=="call": return "电话"
@@ -1459,6 +1466,7 @@ func online() -> bool:
 func reserves_header(page: String) -> bool:
 	return page in WIDE_APPS or page in ["call","terminal","inventory","fridge","pocket"] or (page=="tasks" and c.phone_facility.route_tasks_active())
 func device_online(page: String) -> bool:
+	if page=="gate_monitor": return c.five_day.evacuation.observation.connected(c.public,c.game.multiplayer.get_unique_id())
 	if page=="monitor" and c.phone_facility.active(): return true # Local receiver, not a home camera
 	if page=="spiderbot": return c.spiderbot.local_link()
 	if page in ["monitor","terminal"]: return c.phone_power.household_link() or online()
@@ -1495,7 +1503,7 @@ func tick():
 	if c.handbook.page=="juxin": juxin.tick(); return
 	if c.handbook.page=="stocks": exchange.update(apps); return
 	if c.handbook.page=="news" and news.edition!=int(c.public.get("day",1)): open("news",false); return
-	if c.handbook.page in ["news","terminal","monitor","spiderbot"] and network_seen!=device_online(c.handbook.page):
+	if c.handbook.page in ["news","terminal","monitor","gate_monitor","spiderbot"] and network_seen!=device_online(c.handbook.page):
 		if c.handbook.page=="spiderbot" and not device_online("spiderbot"): c.spiderbot.leave()
 		open(c.handbook.page,false); return
 	if c.handbook.page=="settings":

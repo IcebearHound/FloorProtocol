@@ -35,18 +35,15 @@ func bedroom() -> bool:
 		if not await walk_line("case beside lid",point("five_evac_cargo")):return false
 		if not await go("five_evac_cargo"):return false
 	if not await wait_for(func():return done("radio") and route_data().cargo.mode=="held","broadcast and case",35.): return false
-	if not check(evac.lane.next_step().key=="five_evac_view","either peer can observe after one partner has taken the only case"):return false
+	if not check(evac.lane.next_step().get("phone","")=="gate_monitor","either peer can check both feeds while a partner has the case"):return false
 	if host:
-		if not await walk_line("optics",point("hatch_observation")):return false
-		if not await focus_on("five_evac_view"):return false
-		await take(MOUSE_BUTTON_LEFT)
-		if not await wait_for(func():return evac.observation.views.size()==2 and c.five_day.underground.port.travel==1.,"raised cap and two live optics",4.):return false
+		await take(KEY_TAB)
+		if not await ready_phone():return false
+		if not await wait_for(func():return c.modal_key=="handbook" and c.handbook.page=="gate_monitor" and evac.observation.views.size()==2,"two live feeds on the handset",4.):return false
 		for lens in evac.observation.views:
 			if not check(lens.use_occlusion_culling==root.use_occlusion_culling,"gate camera tests its own view through the city"):return false
-	else:
-		if not await wait_for(func():return c.five_day.underground.port.travel==1.,"partner holds the same inspection cover open",12.):return false
-		if not check(evac.observation.views.is_empty(),"watching the cover does not open a second feed"):return false
 	if not await wait_for(func():return done("observe"),"real gates cleared",22.): return false
+	if not host and not check(evac.observation.views.is_empty(),"shared clearance does not open the partner's phone"):return false
 	if host:
 		await take(KEY_ESCAPE)
 		if route_data().cargo.mode=="ground":

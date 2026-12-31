@@ -3798,6 +3798,30 @@ func dawn_evacuation_route():
 		if not c.public.five_day.done.has("radio"):
 			if not await morning_radio_guidance(): return
 			if not await physical("radio"): return
+		if not c.public.five_day.done.has("observe"):
+			if not check(evacuation.lane.next_step().get("phone","")=="gate_monitor" and c.handbook.destination().is_empty(),"the radio leads to a phone app, not a hatch waypoint"): return
+			key(KEY_TAB); key(KEY_TAB,false); await step(3)
+			if not await ready_phone(): return
+			if not check(c.modal_key=="handbook" and c.handbook.page=="gate_monitor" and evacuation.observation.views.size()==2,"Tab opens both live gate cameras at the radio"): return
+			await step(48)
+			var channels=evacuation.observation.channels
+			for gate in ["municipal","metro"]:
+				var lens=channels[gate].lens
+				var leaf=c.five_day.underground.gates[gate]
+				var goal=evacuation.observation.rigs[gate].goal
+				if not check(absf(goal.z-leaf.position.z)<.01 and lens.is_position_in_frustum(evacuation.props.to_global(goal)),"the real aperture is in the live "+gate+" view"): return
+			key(KEY_2); key(KEY_2,false); await step(12)
+			if not check(channels.metro.zoomed and not channels.municipal.zoomed and channels.metro.lens.fov<channels.municipal.lens.fov,"2 zooms the live metro feed without changing the municipal camera"): return
+			await capture_endpoint("gate-feeds")
+			if not await opening_click(channels.metro,"restore gate optic"): return
+			await step(12)
+			if not check(not channels.metro.zoomed and channels.metro.lens.fov==channels.municipal.lens.fov,"a direct click returns to the original wide view"): return
+			await step(318)
+			if not check(c.public.five_day.world.underground.gates.municipal<.01 and c.public.five_day.world.underground.gates.metro<.01,"actual municipal gate closes while metro gate remains independently latched"): return
+			if not check(c.public.five_day.done.has("observe"),"live phone session certifies current clearance"): return
+			if not check(evacuation.observation.status.text.contains("通路净空"),"the phone confirms the real three-second inspection"): return
+			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(21)
+			if not check(not c.panel.visible and evacuation.observation.views.is_empty() and evacuation.observation.sessions.is_empty(),"Esc stops both phone feeds and retires the viewing session"): return
 		if not await home_dispenser_drink(): return
 		if not await Survival.carry_departure_bottle(self): return
 		var cargo=evacuation.route.state().cargo
@@ -3828,37 +3852,6 @@ func dawn_evacuation_route():
 			print("CHEST contact_mm=",1000*gap," bar=",bar.global_position.distance_to(pivot)," cuff_mm=",1000*cuff_gap," eye=",bar.is_visible_in_tree())
 			if not check(cuff_ok and cuff_gap<.003 and trip.case.has_node("Tooling07/Drawbolts") and bar.is_visible_in_tree() and absf(bar.global_position.distance_to(pivot)-.009)<.0006 and gap<.002,"the stencilled case stays on the same original hand with a 9 mm grip and fitted cuff"): return
 			if not check(not c.five_day.underground.tools_line.body.visible and not c.public.five_day.world.reserve.gear.has("well_tools"),"dawn custody exposes only one original tool case"): return
-		if not c.public.five_day.done.has("observe"):
-			if not await walk("real double-gate hatch observation end",point("hatch_observation")): return
-			var sight=c.five_day.underground.port
-			var target=c.targets.five_evac_view
-			if not check(sight.is_visible_in_tree() and sight.get_parent()==c.five_day.underground.cover and sight.cap.has_node("InspectionEye") and sight.travel==0.,"dawn uses the closed port on the original wood"): return
-			if not check(target.global_position.distance_to(sight.global_position)<.05,"ray sits directly on the copper lid"): return
-			await aim(target)
-			if not check(c.aim()=="five_evac_view","port is reachable past the installed bars"): return
-			key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(5)
-			if not check(sight.travel>0. and sight.travel<1. and evacuation.observation.views.is_empty(),"cap rises in the room before the optical session starts"): return
-			await step(20)
-			if not check(c.modal_key=="five_evac_record" and evacuation.observation.views.size()==2 and sight.cap.rotation.x>PI*.5,"raised cap opens two independent gate views"): return
-			await step(48)
-			var channels=evacuation.observation.channels
-			for gate in ["municipal","metro"]:
-				var lens=channels[gate].lens
-				var leaf=c.five_day.underground.gates[gate]
-				var goal=evacuation.observation.rigs[gate].goal
-				if not check(absf(goal.z-leaf.position.z)<.01 and lens.is_position_in_frustum(evacuation.props.to_global(goal)),"the real aperture is in the live "+gate+" view"): return
-			key(KEY_2); key(KEY_2,false); await step(12)
-			if not check(channels.metro.zoomed and not channels.municipal.zoomed and channels.metro.lens.fov<channels.municipal.lens.fov,"2 zooms the live metro feed without changing the municipal camera"): return
-			await capture_endpoint("gate-feeds")
-			if not await opening_click(channels.metro,"restore gate optic"): return
-			await step(12)
-			if not check(not channels.metro.zoomed and channels.metro.lens.fov==channels.municipal.lens.fov,"a direct click returns to the original wide view"): return
-			await step(318)
-			if not check(c.public.five_day.world.underground.gates.municipal<.01 and c.public.five_day.world.underground.gates.metro<.01,"actual municipal gate closes while metro gate remains independently latched"): return
-			if not check(c.public.five_day.done.has("observe"),"actual twin-gate optical session certifies current clearance"): return
-			if not check(evacuation.observation.status.text.contains("通路净空"),"the sight glass confirms the real three-second inspection"): return
-			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(21)
-			if not check(sight.travel==0. and sight.is_visible_in_tree() and evacuation.observation.views.is_empty(),"Esc closes only the dust cap"): return
 		if not c.public.five_day.done.has("open"):
 			if not check(c.targets.five_evac_cargo.collision_layer==0 and evacuation.route.carrying(c.public,1),"own carried case leaves the real hatch ray available"): return
 			if not await physical("open"): return
@@ -3866,16 +3859,13 @@ func dawn_evacuation_route():
 			if not check(c.public.five_day.world.underground.gates.metro>.99 and c.public.five_day.world.underground.gates.municipal<.01,"controlled metro opening preserves municipal isolation"): return
 			var hatch=c.five_day.hatch_struggle
 			var lid=c.five_day.underground.cover
-			var glass=c.five_day.underground.port
-			if not check(glass.is_visible_in_tree() and glass.travel==0. and c.targets.five_evac_view.collision_layer==0,"unlocked hatch retains the sealed glass without its ray"): return
 			if not check(hatch.rod.position.is_equal_approx(c.targets.five_final_bar.position) and hatch.rod_rack.is_visible_in_tree(),"red bar returned to its socket"): return
-			var fixed_pose=glass.transform
 			var shoe=hatch.fittings.pads[0].shoe
 			var shoe_pose=lid.global_transform.affine_inverse()*shoe.global_transform
 			await aim(c.targets.five_hatch); key(KEY_E); key(KEY_E,false); await step(3)
 			if not check(c.access.riders.has(1),"normal E engages actual original bathroom ladder"): return
 			await step(25)
-			if not check(absf(lid.rotation.z)>.25 and glass.transform.is_equal_approx(fixed_pose) and (lid.global_transform.affine_inverse()*shoe.global_transform).is_equal_approx(shoe_pose),"port and pedal ride the opening original leaf"): return
+			if not check(absf(lid.rotation.z)>.25 and (lid.global_transform.affine_inverse()*shoe.global_transform).is_equal_approx(shoe_pose),"pedal rides the opening original leaf"): return
 			Input.action_press("back")
 			for i in 1500:
 				if not c.access.riders.has(1) or c.failure: break

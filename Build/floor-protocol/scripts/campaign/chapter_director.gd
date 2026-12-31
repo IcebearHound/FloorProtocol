@@ -1191,7 +1191,6 @@ func sharing_robot_feed() -> bool:
 
 func close_panel(teardown: bool=false):
 	if not teardown and sharing_robot_feed() and not failure: return
-	if modal_key=="five_evac_record": five_day.evacuation.observation.close()
 	camera_install.c=self; camera_install.cancel()
 	if actions.mandatory() and active and not failure: return
 	if not teardown and modal_key=="five_refuge_radio" and five_day.enabled() and public.five_day.event=="D5-05":
@@ -2160,7 +2159,9 @@ func dispatch_input(event: InputEvent) -> bool:
 			if bench and bench.key_input(event): return true
 		if campaign_inventory.bag_input(event): return true
 		if modal_key=="handbook" and event.is_action_pressed("pause") and handbook.phone.back_in_page(): return true
-		if modal_key=="handbook" and five_day.enabled() and five_day.phone.call_key(self,event): return true
+		if modal_key=="handbook" and five_day.enabled():
+			if handbook.page=="gate_monitor" and five_day.evacuation.observation.key_input(event): return true
+			if five_day.phone.call_key(self,event): return true
 		if modal_key=="item_intro":
 			var register=panel_body.get_node_or_null("ResidentRegister")
 			if register and register.key_input(event): return true
@@ -3641,7 +3642,6 @@ func network_view(view: Dictionary) -> Dictionary:
 		result["slot_watch"]=five_day.carbon.watch
 		result["inbreath"]=five_day.air.snapshot(event)
 		if event=="D5-04": result["bath_assault"]=five_day.refuge.breach.snapshot()
-		if event=="E-01": result["hatch_watchers"]=five_day.evacuation.observation.watchers()
 		if not five_day.clinks.throwing.is_empty(): result["bottle_cast"]=five_day.clinks.throwing
 	result["window_transfer_active"]=_spiderbot!=null and not _spiderbot.window_transfer.is_empty()
 	session_clock_sequence+=1

@@ -383,7 +383,7 @@ func _process(delta: float):
  if not carried() and (phone.camera_app.live or phone.juxin.world_show or screen_open):
   phone.juxin.world_show=false; phone.juxin.showing_code=false; c.close_panel()
   screen_open=false
- var watching=screen_open and (c.handbook.page in ["monitor","spiderbot"] or c.handbook.page=="drone" and is_instance_valid(c.aircraft.screen.hud) and c.aircraft.screen.hud.live)
+ var watching=screen_open and (c.handbook.page in ["monitor","gate_monitor","spiderbot"] or c.handbook.page=="drone" and is_instance_valid(c.aircraft.screen.hud) and c.aircraft.screen.hud.live)
  var next="scan" if phone.camera_app.live and phone.camera_app.scanning else "thermal" if phone.camera_app.live and phone.camera_app.thermal else "camera" if phone.camera_app.live else "monitor" if watching else "screen" if screen_open else "standby"
  if c.active and c.map_kind=="home" and c.public.get("five_day",{}).get("event","")=="D5-01" and c.five_day.tv.cinema.mobile: next="monitor"
  if next!=mode: mode=next; request("mode",mode)

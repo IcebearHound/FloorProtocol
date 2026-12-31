@@ -19,6 +19,7 @@ func entry_page(phone) -> String:
 	var chapter=phone.c
 	var f=chapter.public.five_day
 	if f.failed or chapter.failure or chapter.paused: return "home"
+	if chapter.five_day.evacuation.observation.available(f) and not f.done.has("observe"): return "gate_monitor"
 	if Flow.Shift.night_fault(chapter.public) in ["alarm","backup","unplugged"]: return "tasks"
 	if f.event in ["D5-03","D5-04"]:
 		var step=chapter.handbook.fifth_day_step()
@@ -63,6 +64,7 @@ func monitor_page(phone,lens: String,recorded: bool=false) -> String:
 	return "terminal" if chapter.public.cameras.is_empty() else "monitor"
 
 func task_page(phone,f: Dictionary,task: Dictionary) -> String:
+	if f.event=="E-01" and task.id=="observe": return "gate_monitor"
 	if f.event=="D4-02" and task.id=="route": return "tasks"
 	if f.event=="D4-04":
 		if task.station=="spider_lure" or (task.station in ["fixed_alarm","outdoor_monitor"] and not Workflow.relay_recovery(f).is_empty()): return "spiderbot"
@@ -355,6 +357,7 @@ func next_sheet(apps,f: Dictionary):
 # the destination handles read receipts, sending and purchase decisions.
 func app_action(apps,f: Dictionary,task: Dictionary) -> Dictionary:
 	var go=func(): apps.phone.open(task_page(apps.phone,f,task))
+	if f.event=="E-01" and task.id=="observe": return {"title":"查看双闸监控","go":go}
 	if f.event=="D4-01" and task.id=="camera":
 		return {"title":"运动物体识别","go":apps.c.five_day.group_visit.open_phone}
 	if f.event=="D4-02" and task.id=="route":

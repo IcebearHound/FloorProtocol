@@ -252,10 +252,16 @@ func next_step() -> Dictionary:
 		var missing=e.w.refuge_radio.recovery(c.public,p.peer_id)
 		if not missing.is_empty(): return missing
 		return {"key":"pipe","title":"在蓝牌收音机旁按 E，抄下通行信息"}
+	if not f.done.has("observe"):
+		if c.phone_power.away_from_dock(): return {"key":c.phone_power.state().source,"title":"从充电座取回手机，查看双闸监控"}
+		if c.phone_power.dropped(): return {"key":"","title":"先捡起手机，再按 Tab 查看双闸监控"}
+		if c.phone_power.level()<=0:
+			if c.phone_power.remaining_uses(p)>0: return {"key":"","title":"拿出充电宝按 E 给手机充电"}
+			return {"key":"","title":"给手机充电，或请同伴查看双闸监控" if c.game.players.size()>1 else "给手机充电，再按 Tab 查看双闸监控"}
+		return {"key":"","title":"按 Tab 打开手机，查看双闸监控","phone":"gate_monitor"}
 	var point=p.global_position-c.ORIGIN
 	if s.cargo.mode=="ground" and not s.cargo.crossed:
 		return {"key":"five_evac_cargo","title":e.route.pickup_title(s.cargo)}
-	if not f.done.has("observe"): return {"key":"five_evac_view","title":"左键掀开活地板上的铜盖，查看双闸"}
 	if not f.done.has("open"): return {"key":"five_hatch","title":"只开通往车站的铁门"}
 	if point.y> -6: return {"key":"five_hatch","title":"等同伴下完梯子" if not p.traversing and c.access.shafts.has(e.w.underground.SHAFT) else "沿检修梯下去"}
 	if not f.done.has("steps"):
@@ -291,7 +297,7 @@ func next_step() -> Dictionary:
 
 func before_open(f: Dictionary) -> String:
 	if not f.done.has("radio"): return "先在蓝牌收音机旁抄下清晨的通行信息"
-	if not f.done.has("observe"): return "对准活地板上的铜盖，按左键查看双闸"
+	if not f.done.has("observe"): return "按 Tab 打开手机，查看双闸监控"
 	var cargo=f.world.evacuation.route.cargo
 	if cargo.mode!="held": return "先"+e.route.pickup_title(cargo)
 	return "[ E ] 只开车站铁门"
@@ -299,7 +305,6 @@ func before_open(f: Dictionary) -> String:
 func hint(key: String) -> String:
 	var c=e.c; var f=c.public.five_day
 	if f.event!="E-01": return ""
-	if key=="five_evac_view": return "[ 左键 ] 掀开观察口铜盖" if not f.done.has("observe") else "[ 左键 ] 再看双闸"
 	if key=="five_hatch" and not f.done.has("open"): return before_open(f)
 	if key=="five_evac_sign":
 		if f.done.has("sign"): return "%s 已接通 · 往右走，到岔口左转"%f.codes.section

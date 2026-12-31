@@ -11,9 +11,8 @@ var views=[]
 var pulse=0.0
 var status: Label
 var channels={}
-var opening=false
 func setup(evac):
-	_evac=weakref(evac); sessions={}; rigs={}; views=[]; opening=false; pulse=0.
+	_evac=weakref(evac); sessions={}; rigs={}; views=[]; channels={}; status=null; pulse=0.
 	var compact=e.Space.active(e.c)
 	if not compact:
 		preload("res://scripts/campaign/line_fittings.gd").gate_camera_rail(e.props,RAIL_FACE,SOCKET)
@@ -28,41 +27,49 @@ func setup(evac):
 			bracket=goal+Vector3(-1.6,.94,-3.05 if key=="municipal" else 3.05)
 		var rig=Mount.build(e.props,bracket,e.props.to_global(goal),Vector3.RIGHT)
 		rigs[key]={"model":rig,"goal":goal}
+
 static func available(f: Dictionary) -> bool:
-	return f.event=="E-01" and not f.done.has("open")
+	return f.get("event","")=="E-01" and f.done.has("radio") and not f.done.has("open")
 
-func lift_cap():
-	if opening or not available(e.c.public.five_day): return
-	opening=true
-	e.c.game.sound.spatial("locker_tap",e.w.underground.port.global_position,-17)
-
-# Only live, in-range sessions hold the lid for other people. Never save
-# this pose or send a clearance pulse for the time spent raising the cap.
-func watchers() -> Array:
-	var peers=[]
-	for id in sessions:
-		if fresh(id): peers.append(id)
-	return peers
+# The repaired gate circuit has its own short-range link. It needs the
+# handset's Wi-Fi, not the house router or a working cellular subscription.
+func connected(view: Dictionary,id: int) -> bool:
+	if e==null or not e.active(view) or not available(view.five_day): return false
+	var c=e.c
+	if not view.five_day.world.underground.metro_power or not c.phone_power.can_operate(id): return false
+	var player=c.game.players[id]
+	var relay=c.targets.get("five_bypass_indicator")
+	return not player.captured and not player.traversing and is_instance_valid(relay) and c.phone_power.device_link(relay.global_position,25.,id)
 
 func request(id: int,action: String):
 	if action=="stop": sessions.erase(id); return
-	if action!="pulse" or not available(e.c.model.data.five_day): return
-	if e.w.request_context(id,"hatch_observation").is_empty(): return
-	sessions[id]={"token":e.c.member_tokens.get(id,""),"at":float(e.c.model.data.total_time),"action":action}
+	if action!="pulse" or not connected(e.c.model.data,id): return
+	var token=e.c.member_tokens.get(id,"")
+	if not token.is_empty(): sessions[id]={"token":token,"at":float(e.c.model.data.total_time)}
 
-func fresh(id: int) -> bool:
+func observing(id: int) -> bool:
 	var row=sessions.get(id,{})
-	return row.get("token","")==e.c.member_tokens.get(id,"!") and float(e.c.model.data.total_time)-float(row.get("at",-10))<.65
+	return not row.is_empty() and row.token==e.c.member_tokens.get(id,"") and float(e.c.model.data.total_time)-float(row.at)<.65 and connected(e.c.model.data,id)
 
-func observing(id: int,action: String="pulse") -> bool:
-	if not fresh(id) or sessions[id].action!=action: return false
-	return not e.w.request_context(id,"hatch_observation").is_empty() and e.w.underground.state().get("metro_power",false)
-func panel():
-	views=[]; channels={}
+func key_input(event: InputEvent) -> bool:
+	var code=preload("res://scripts/field_mouse.gd").pressed(event)
+	if code not in [KEY_1,KEY_2]: return false
+	var channel=channels.get("municipal" if code==KEY_1 else "metro")
+	if not is_instance_valid(channel) or not channel.is_visible_in_tree(): return false
+	channel.focus_lens()
+	return true
+
+func panel(phone):
+	if not phone.device_online("gate_monitor"):
+		phone.line("双闸监控未连接",23)
+		phone.line("在屋内关闭飞行模式并打开 Wi-Fi。手机直连闸门，不需要外网。")
+		e.c.panel_body.add_child(phone.button("网络设置",phone.settings.navigate.bind("network")))
+		return
+	pulse=0.
 	var row=HBoxContainer.new(); row.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_theme_constant_override("separation",12); e.c.panel_body.add_child(row)
 	for key in ["municipal","metro"]:
 		var column=Control.new()
-		column.custom_minimum_size=Vector2(320,349)
+		column.custom_minimum_size=Vector2(320,clampf(e.c.panel.size.y-206.,280.,e.c.panel.size.x*.35))
 		column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		row.add_child(column)
 		var container=SubViewportContainer.new()
@@ -75,64 +82,40 @@ func panel():
 		var optic=preload("res://scripts/campaign/gate_optic.gd").new()
 		column.add_child(optic); optic.attach(camera,key)
 		channels[key]=optic
-		e.c.field_panel.keys[KEY_1 if key=="municipal" else KEY_2]=optic
-	var foot=HBoxContainer.new(); e.c.panel_body.add_child(foot)
-	status=e.c.label("",21); status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	foot.add_child(status)
-	var back=preload("res://scripts/field_key.gd").new()
-	back.configure("Esc","移开视线",e.c.close_panel)
-	foot.add_child(back)
-	e.c.field_panel.has_dock=true
-	e.c.request("five_evac_observe","pulse","")
-func looking() -> bool:
-	return e.c.modal_key=="five_evac_record" and e.record_key=="five_evac_view" and e.c.panel.visible
-
-func local_tick(delta: float):
-	var c=e.c
-	var port=e.w.underground.port
-	if not e.active(c.public) or not available(c.public.five_day):
-		opening=false
-		if looking(): c.close_panel()
-		port.swing(false,delta)
-		return
-	if opening and (c.game.ui_block or c.aim()!="five_evac_view"):
-		opening=false
-	var raised=opening or looking()
-	if not raised and c.game.players.size()>1:
-		var peers=watchers() if c.game.authority else c.public.get("hatch_watchers",[])
-		for id in peers:
-			if int(id)!=c.game.multiplayer.get_unique_id():
-				raised=true
-				break
-	port.swing(raised,delta)
-	if opening and port.travel==1.:
-		opening=false
-		e.record_key="five_evac_view"
-		c.open_panel("five_evac_record")
+	status=phone.line("",20)
 
 func visuals():
 	var c=e.c
-	var watching=looking() and e.active(c.public) and available(c.public.five_day) and not c.paused and not c.failure
+	if c.modal_key!="handbook" or c.handbook.page!="gate_monitor" or not c.panel.visible:
+		close()
+		return
+	if not e.active(c.public) or not available(c.public.five_day):
+		c.close_panel()
+		return
+	if views.is_empty(): return
+	var watching=not c.paused and not c.failure and is_instance_valid(status) and status.is_visible_in_tree() and connected(c.public,c.game.multiplayer.get_unique_id())
 	for viewport in views:
 		if is_instance_valid(viewport): viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if watching else SubViewport.UPDATE_DISABLED
 	if not watching: return
-	if float(c.public.total_time)>=pulse: pulse=float(c.public.total_time)+.2; c.request("five_evac_observe","pulse","")
+	if not c.public.five_day.done.has("observe") and float(c.public.total_time)>=pulse:
+		pulse=float(c.public.total_time)+.2
+		c.request("five_evac_observe","pulse","")
 	if is_instance_valid(status):
 		var gates=c.public.five_day.world.underground.gates
 		var f=c.public.five_day
-		var token=e.identity(c.public,c.game.local_player.peer_id)
+		var token=e.identity(c.public,c.game.multiplayer.get_unique_id())
 		var watched=float(f.world.evacuation.observations.get(token,{}).get("clear",0))
 		for key in channels:
 			channels[key].sync(float(gates[key])<.01,watched/3.,f.done.has("observe"))
-		if not f.done.has("radio"): status.text="先回蓝牌收音机旁，抄下清晨的通行信息。"
-		elif gates.municipal>=.01 or gates.metro>=.01: status.text="等栅栏和铁门都落到底。"
+		if gates.municipal>=.01 or gates.metro>=.01: status.text="等栅栏和铁门都落到底。"
 		elif f.done.has("observe"):
 			var cargo=f.world.evacuation.route.cargo
-			status.text="通路净空 · 回到活地板，只开车站铁门。" if cargo.mode=="held" else "通路净空 · "+e.route.pickup_title(cargo)+"。"
-		else: status.text="留意两扇闸后的动静   %.1f / 3 秒"%watched
-func close():
-	if e==null or views.is_empty(): return
-	e.c.request("five_evac_observe","stop","")
+			status.text="通路净空 · 到活地板前，只开车站铁门。" if cargo.mode=="held" else "通路净空 · "+e.route.pickup_title(cargo)+"。"
+		else: status.text="查看两边闸后有没有人   %.1f / 3 秒"%watched
+
+func close(teardown: bool=false):
+	if views.is_empty(): return
+	if not teardown and e!=null: e.c.request("five_evac_observe","stop","")
 	for viewport in views:
 		if is_instance_valid(viewport): viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	views=[]; channels.clear(); status=null

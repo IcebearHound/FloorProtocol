@@ -2,7 +2,7 @@ extends RefCounted
 const FieldInput=preload("res://scripts/field_mouse.gd")
 ## The host records physical observation, independent checks and passenger
 ## custody. Ride time advances only while the current roster remains aboard.
-const BINDINGS={"hatch_observation":"five_evac_view","underground_window":"five_evac_steps","underground_junction":"five_evac_sign","underground_bridge":"five_evac_bridge","station_receiver":"five_evac_receiver","station_phone":"five_evac_phone","station_terminal":"five_evac_terminal","train_door":"five_evac_train","station_medic":"five_evac_medic","train_interior":"five_evac_inside"}
+const BINDINGS={"underground_window":"five_evac_steps","underground_junction":"five_evac_sign","underground_bridge":"five_evac_bridge","station_receiver":"five_evac_receiver","station_phone":"five_evac_phone","station_terminal":"five_evac_terminal","train_door":"five_evac_train","station_medic":"five_evac_medic","train_interior":"five_evac_inside"}
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Library=preload("res://scripts/asset_library.gd")
 const Release=preload("res://scripts/campaign/platform_release.gd")
@@ -65,11 +65,6 @@ func setup(world):
 	visuals_initialized=false; visuals_active=false
 	_world=weakref(world); c=w.c; observed={}; signs={}; staff=[]; train_layers={}; door_records=[]
 	props=Node3D.new(); props.name="DawnEvacuation"; w.root.add_child(props)
-	var at=c.map.get_node("Entrances/A02_Bathroom").get_meta("shaft_center")
-	# The port belongs to the wood, not the dawn-only station group.
-	# The low pick volume sits above the closed glass, clear of the hatch latch.
-	w.anchor("five_evac_view","活地板观察口 · 排水道和车站",at+w.underground.port.OFFSET+Vector3.UP*.044,at+Vector3(.60,.10,-.60))
-	c.targets.five_evac_view.get_child(0).shape.size=Vector3(.219,.08,.224)
 	var steps=Vector3(-9,-10,-30) if Space.active(c) else Vector3(-2.15,-9.305532,-35)
 	var junction=Vector3(-9,-10,-40) if Space.active(c) else Vector3(-2.15,-9.305532,-46)
 	bridge=Vector3(-18,-10,-45) if Space.active(c) else Vector3(-15,-9.305532,-55.5)
@@ -299,10 +294,6 @@ func route_waypoints(key: String,from: Vector3) -> Array:
 			stops.append(c.ORIGIN+Vector3(point.x,Station.FLOOR+.025,Station.AISLE))
 		stops.append(c.ORIGIN+Vector3(entry.x,Station.FLOOR+.025,Station.AISLE))
 	return stops
-func request(id: int,action: String):
-	if not active(c.model.data) or c.model.data.five_day.event!="E-01" or action!="municipal_close": return
-	if w.request_context(id,"hatch_observation").is_empty(): return
-	state().municipal_goal=0.0; w.commit()
 func input(event: InputEvent) -> bool:
 	if not active(c.public): return false
 	var code=FieldInput.pressed(event)
@@ -314,9 +305,6 @@ func input(event: InputEvent) -> bool:
 			var missing=w.refuge_radio.recovery(c.public,c.game.local_player.peer_id)
 			if not missing.is_empty(): c.message(missing.title); return true
 			record_key="pipe"; c.open_panel("five_evac_record"); return true
-	if code==MOUSE_BUTTON_LEFT and c.aim()=="five_evac_view":
-		observation.lift_cap()
-		return true
 	if route.input(code): return true
 	if code==KEY_E and c.aim()=="five_hatch" and w.underground.hatch_open(c.public.five_day):
 		if c.access.shafts.has(w.underground.SHAFT): return true
@@ -413,7 +401,6 @@ func clear_landing(at: Vector3) -> bool:
 func panel(key: String) -> bool:
 	if not active(c.public) or key!="five_evac_record": return false
 	key=record_key
-	if key=="five_evac_view": observation.panel(); return true
 	var s=c.public.five_day.world.get("evacuation",{})
 	if key=="pipe" and not c.actions.gathering and not s.get("sources",{}).is_empty():
 		w.refuge_radio.mount("dawn")
@@ -438,7 +425,7 @@ func guard(event: String,task: String,id: int,section: String="") -> String:
 		var missing=w.refuge_radio.recovery(c.model.data,id)
 		if not missing.is_empty(): return missing.title+"。"
 	if task=="observe":
-		if float(s.observations.get(token,{}).get("clear",0))<3: return "对准活地板上的铜盖，按左键掀开，看清两边闸后有没有人。"
+		if float(s.observations.get(token,{}).get("clear",0))<3: return "按 Tab 打开手机，在双闸监控里看清两边闸后有没有人。"
 		if float(w.underground.state().gates.municipal)>=.01 or float(w.underground.state().gates.metro)>=.01: return "等铁门和栅栏都落到底，再看路上有没有人。"
 	if task=="open" and (not w.underground.state().metro_power or not w.underground.state().metro_latched): return "先合上闸门右侧的断路器，转动手轮锁好闸门。"
 	if task=="open" and s.route.cargo.mode!="held": return "先"+route.pickup_title(s.route.cargo)+"。"
@@ -592,7 +579,6 @@ func visuals(delta: float=0):
 	if visible:
 		var f=c.public.five_day
 		if f.event!="E-01" or not s.route.gate_secured or f.done.has("steps"): layers[c.targets.five_evac_steps]=0
-		if not observation.available(f): layers[c.targets.five_evac_view]=0
 		if f.event!="E-01": layers[c.targets.five_evac_sign]=0
 	for body in train_frame.find_children("*","PhysicsBody3D",true,false): layers[body]=solid_layer
 	var opening=1.0 if Checks.boarding_cleared(c.public.five_day) and not s.get("boarded",false) else 0.0
@@ -665,10 +651,8 @@ func restore():
 	# On unload the transport may already be closed. The next location
 	# owns its own baseline, even when the old peer ids were retained.
 	release_passengers(false)
-	observation.opening=false; observation.sessions={}
-	for viewport in observation.views:
-		if is_instance_valid(viewport): viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
-	observation.views=[]
+	observation.close(true)
+	observation.sessions.clear()
 	if is_instance_valid(train_source): train_source.visible=train_original_visible
 	for record in train_parts:
 		if is_instance_valid(record.source): record.source.visible=record.visible

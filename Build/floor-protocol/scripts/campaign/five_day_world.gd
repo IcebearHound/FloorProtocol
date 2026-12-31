@@ -1118,7 +1118,6 @@ func transact(id: int,action: String,value: String,station: String):
 	if action=="five_hatch_pressure": hatch_struggle.request(id,value); return
 	if action=="five_hatch_escape": hatch_struggle.escape.request(id,value); return
 	if action=="five_medical": medical_care.request(id,value); return
-	if action=="five_evac_gate": evacuation.request(id,value); return
 	if action=="five_evac_route": evacuation.route.request(id,value,station); return
 	if action=="five_evac_observe": evacuation.observation.request(id,value); return
 	if action=="five_evac_register": evacuation.Call.request(evacuation,id,"register"); return
@@ -1636,7 +1635,6 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 	air.lost.local_tick(c,delta)
 	if not c.game.authority: air.storm.guest_tick(air.weather(c),delta)
 	evacuation.journey.local_tick(delta)
-	if c.public.five_day.event=="E-01": evacuation.observation.local_tick(delta)
 	hatch_struggle.local_tick(delta)
 	var pressing=c.game.pointer.gameplay() and not c.game.ui_block and holding_task()
 	# One uninterrupted demonstration, three separately validated stages.

@@ -38,12 +38,8 @@ func begin(c,key: String):
 		return
 	if key=="five_evac_record" and c.five_day.evacuation.record_key!="pipe":
 		owner=key
-		if c.five_day.evacuation.record_key=="five_evac_view":
-			casing(c,1080,498)
-			c.panel.position.x=(c.panel.get_parent().size.x-c.panel.size.x)*.5
-		else:
-			casing(c,910,567)
-			c.panel.position.x=(c.panel.get_parent().size.x-c.panel.size.x)*.5
+		casing(c,910,567)
+		c.panel.position.x=(c.panel.get_parent().size.x-c.panel.size.x)*.5
 		return
 	if not base in INSERTS: return
 	owner=key
@@ -100,7 +96,7 @@ func finish(c):
 	# wrapping; cap height so even a long delivery queue remains scrollable.
 	var body=c.panel_body
 	var panel=c.panel
-	var desk=owner=="five_evac_record" and c.five_day.evacuation.record_key!="five_evac_view"
+	var desk=owner=="five_evac_record"
 	var fit=func():
 		if owner=="" or not panel.is_visible_in_tree(): return
 		var extent=panel.get_parent().size

@@ -8,7 +8,6 @@ const GATES=preload("res://assets/fieldwork/refuge/gate_pair.png")
 const HATCH=preload("res://assets/fieldwork/refuge/hatch_ports.png")
 # 01/02/03 are the permanent enamel IDs, not the live lock indicators.
 const LOCKS=[Rect2(0,.122,.495,.295),Rect2(.502,.122,.498,.295),Rect2(0,.601,.495,.296)]
-const EYE=Rect2(.532,.510,.429,.440)
 const PORTS=[Rect2(0,.048,1,.465),Rect2(0,.54,1,.457)]
 const WIRED=Rect2(0,.095,1,.423)
 const BATTERY=Rect2(0,.545,1,.405)

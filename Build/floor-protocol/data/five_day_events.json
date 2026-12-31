@@ -2657,8 +2657,8 @@
         },
         {
           "id": "observe",
-          "station": "hatch_observation",
-          "title": "确认排水道和车站两边都已封住",
+          "station": "phone",
+          "title": "用手机监控确认排水道和车站两边都已封住",
           "needs": [
             "radio"
           ],

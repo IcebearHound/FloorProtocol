@@ -83,6 +83,7 @@ static func readout(chapter) -> Dictionary:
 		shipment=preload("res://scripts/campaign/phone_market.gd").story_status(order,int(view.day))
 	return {"link":power.wifi_status(),"wire":power.household_link(),"wan":power.wifi_online(),"shipment":shipment,
 		"connected":connected,"wifi":power.wifi_connected(),
+		"gate_monitor":chapter.five_day.enabled() and chapter.five_day.evacuation.observation.available(view.five_day),
 		"cell":power.cellular_in_use(),"supply":supply,"router":available,
 		"sockets":sockets,"fitted":cameras.size(),"live":live,"work":work,"coverage":coverage,
 		"duty":Flow.Shift.assigned(chapter),
@@ -99,6 +100,8 @@ func setup(handset):
 	circuit.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	circuit.accessibility_name=view.supply+"，"+("路由器通电" if view.router else "路由器断电")+"，"+("家庭网络已连接" if view.wire else "家庭网络未连接")
 	rail.add_child(circuit)
+	if view.gate_monitor:
+		device("camera","地下双闸","排水道栅栏 · 车站铁门",-1,"查看双闸监控",phone.open.bind("gate_monitor"))
 	if not view.shipment.is_empty():
 		device("camera","家用摄像头 ×2",view.shipment,-1,"配送进度",delivery_chat)
 	if not view.sockets.is_empty():
