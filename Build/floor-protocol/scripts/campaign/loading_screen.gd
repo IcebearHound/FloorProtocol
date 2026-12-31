@@ -2137,6 +2137,16 @@ class ClinicRead extends ScriptBatch:
 	func collect(_resources: Dictionary) -> bool:
 		return super.collect(pins)
 
+# The first house and apartment fittings use these resident Shader resources.
+# Resolving their RIDs starts Forward+ compilation before the first material
+# update needs the finished programs. These are hints, not new dependencies.
+const ROOM_PROGRAMS=[
+	"river_clapboard","threshold","river_scrim","river_slate","lantern_print",
+	"inside_pane","bedroom_paper","fruit_bloom","pegboard","extension_cord",
+	"landing_stone","apartment_glaze","apartment_elevation","apartment_pane",
+	"apartment_distance","veranda_fittings","veranda_sliders",
+]
+
 func finish_neighborhood(ticket: int,trace,clinic: ClinicRead=null):
 	# All mutations remain on the main thread, with event-loop turns between
 	# bounded steps. Visibility tests need the map shown; its viewport is 3D-off.
@@ -2148,6 +2158,11 @@ func finish_neighborhood(ticket: int,trace,clinic: ClinicRead=null):
 	queue_surfaces()
 	var preparation=load("res://scripts/campaign/neighborhood_preparation.gd")
 	var steps=[] if prepared_map.get_meta("prepared_runtime_layout",false) else preparation.layout_steps(prepared_map)
+	var warm_rooms=(preloading and foreground_claimed and startup_package_path.is_empty()
+		and not Cache.recording and background_pipelines()
+		and RenderingServer.get_video_adapter_type()==RenderingDevice.DEVICE_TYPE_DISCRETE_GPU)
+	var program=0
+	var next_program_us=0
 	var budget_start=0
 	for i in steps.size():
 		caption.text="槐荫里 · 房间"
@@ -2158,6 +2173,17 @@ func finish_neighborhood(ticket: int,trace,clinic: ClinicRead=null):
 			await get_tree().process_frame
 			if ticket!=generation: return
 			budget_start=Time.get_ticks_usec()
+			# Don't compete with the script compiler or street/clinic reader.
+			# Charge at most one request to an existing layout slice. Never
+			# wait for a missing shader or drain unused hints at handoff.
+			if (warm_rooms and script_job==null and program<ROOM_PROGRAMS.size()
+					and budget_start>=next_program_us and not game.quitting):
+				var shader=ResourceLoader.get_cached_ref("res://shaders/"+ROOM_PROGRAMS[program]+".gdshader") as Shader
+				if shader: shader.get_rid()
+				program+=1
+				var now=Time.get_ticks_usec()
+				next_program_us=now+45000
+				if now-budget_start>=FRAME_BUDGET_US: warm_rooms=false
 		if i==5 and clinic:
 			var wait_start=Time.get_ticks_usec()
 			while ticket==generation and not clinic.collect(resources):
