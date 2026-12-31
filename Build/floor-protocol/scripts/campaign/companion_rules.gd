@@ -112,6 +112,9 @@ static func act(s,value: String,who: Dictionary) -> String:
 		"feed":
 			if fed_today(pet,s.data.day): return "今天已经喂过了，不需要再消耗食物。"
 			if not s.spend("food"): return "背包里没有食物。"
+			# Anyone can help feed it. Preserve the owner's first meal
+			# separately from the daily care timer, including past a rejoin.
+			if not token.is_empty() and pet.get("owner","")==token: pet.owner_meal=true
 			pet.fed_day=int(s.data.day); pet.gesture_until=float(s.data.total_time)+4; return nickname(key)+"吃完了准备好的食物。"
 	return "请使用宠物身旁的操作提示。"
 static func valid(value: Variant) -> bool:
@@ -137,5 +140,7 @@ static func valid(value: Variant) -> bool:
 		for field in ["yaw","fed_day","gesture_until"]:
 			if not (p.get(field) is int or p.get(field) is float) or not is_finite(float(p[field])): return false
 		if p.fed_day<0 or p.fed_day>8 or p.fed_day!=floor(p.fed_day) or p.gesture_until<0: return false
+		if not p.get("owner_meal",false) is bool: return false
+		if p.get("owner_meal",false) and (not p.has("owner") or p.fed_day==0): return false
 		if p.get("motion") not in ["idle","walk","run","sit","happy"]: return false
 	return true

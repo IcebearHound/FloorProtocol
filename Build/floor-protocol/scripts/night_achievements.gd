@@ -205,7 +205,7 @@ func set_count(id: String,keys: Array,facts: Dictionary) -> bool:
 	if n==keys.size(): mark(id)
 	return true
 
-func story(view: Dictionary,quiet=false):
+func story(view: Dictionary,quiet=false,peer: int=0):
 	var f=view.get("five_day",{})
 	if f.is_empty(): return
 	var facts=view.get("evidence",{})
@@ -224,9 +224,9 @@ func story(view: Dictionary,quiet=false):
 	if b.get("broken_window",false) and b.get("glass_repaired",false): mark("pane")
 	if b.get("chicken_disposed",false): mark("parcel")
 	if (f.event=="D3-03" and f.done.has("pack")) or "D3-03" in f.history: mark("pizza")
-	if not unlocked.has("dog"):
+	if peer>0 and not unlocked.has("dog"):
 		for pet in view.get("companions",{}).values():
-			if pet.get("fed_day",0)>0: mark("dog"); break
+			if pet.get("owner_peer",0)==peer and pet.get("owner_meal",false): mark("dog"); break
 	if view.get("stage")=="complete": mark("home")
 	if dirty and pending.is_empty(): save()
 	commit(quiet)

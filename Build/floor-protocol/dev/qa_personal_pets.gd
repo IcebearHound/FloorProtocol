@@ -67,11 +67,15 @@ func _initialize():
 		request(restored,92,"buy:hound")
 		check(Pets.mine(restored.public_view(),92)=="shepherd_2" and Pets.mine(restored.public_view(),2)=="" and restored.data.companions.size()==8,"reconnect keeps the same pet")
 		check(restored.data.companions.shepherd_2.fed_day==1 and restored.data.companions.shepherd_2.mode=="follow","care and follow restored")
+		check(restored.public_view().companions.shepherd_2.get("owner_meal",false),"a successful meal still belongs to the returning adopter")
 	else: check(false,"reload the party")
 	var bad=d.companions.duplicate(true)
 	bad.shepherd_2.owner=bad.shepherd.owner
 	bad.shepherd_2.leader=bad.shepherd.owner
 	check(not Pets.valid(bad),"duplicate owner rejected")
+	bad=d.companions.duplicate(true)
+	bad.shepherd.owner_meal=true
+	check(not Pets.valid(bad),"a dog never fed has no personal meal")
 	s.begin_five_day(60)
 	Pets.grant(s.data,"dog")
 	request(s,1,"buy:dog")

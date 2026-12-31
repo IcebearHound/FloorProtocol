@@ -44,13 +44,7 @@ func _initialize():
 	check(heard==["cup","echo","signature"],"one event per stamp")
 	model.begin(771)
 	book.story(model.public_view())
-	Model.Companions.grant(model.data,"dog")
-	Model.Companions.act(model,"pet:dog",{})
-	book.story(model.public_view())
-	check(not book.unlocked.has("dog"),"petting alone is not a meal")
-	Model.Companions.act(model,"feed:dog",{})
-	book.story(model.public_view())
-	check(book.unlocked.has("dog"),"committed pet meal")
+	meals()
 	proof()
 	street()
 	after_hours()
@@ -83,6 +77,31 @@ func _initialize():
 	check(migrated.unlocked==recovered.unlocked and migrated.best==recovered.best,"ignore retired stamps without losing the rest of an existing book")
 	print("NIGHT_ACHIEVEMENTS ",checks," checks; failures=",errors)
 	quit(0 if errors.is_empty() else 1)
+
+func meals():
+	var run=Model.new()
+	run.begin(774)
+	var adopter="a".repeat(64)
+	var helper="b".repeat(64)
+	run.connected_members={1:adopter,2:helper}
+	Model.Companions.grant(run.data,"dog")
+	Model.Companions.act(run,"feed:dog",{})
+	Model.Companions.grant(run.data,"hound",adopter)
+	Model.Companions.act(run,"pet:hound",{"token":adopter})
+	book.story(run.public_view(),false,1)
+	check(not book.unlocked.has("dog"),"petting and a legacy shared dog's meal do not prove personal care")
+	Model.Companions.act(run,"feed:hound",{"token":helper})
+	Model.Companions.act(run,"feed:hound",{"token":adopter})
+	for peer in [1,2]: book.story(run.public_view(),false,peer)
+	check(run.data.companions.hound.fed_day==1 and not book.unlocked.has("dog"),"a teammate can feed the dog; an already-fed refusal is not the owner's meal")
+	run.data.day=2
+	Model.Companions.act(run,"feed:hound",{"token":adopter})
+	run.connected_members={1:helper}
+	book.story(run.public_view(),false,1)
+	check(not book.unlocked.has("dog"),"an offline adopter never hands credit to a new occupant")
+	run.connected_members[21]=adopter
+	book.story(run.public_view(),false,21)
+	check(book.unlocked.has("dog"),"committed personal meal follows the adopter")
 
 func sales():
 	var car={"sku":"elva","terms":24,"completed":0}

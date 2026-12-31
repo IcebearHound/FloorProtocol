@@ -57,7 +57,8 @@ func show_album(anchor: Control):
 
 func result(state: Dictionary):
 	var c=hud.game.campaign
-	if is_instance_valid(c) and c.enabled: ledger.story(c.public,true)
+	var player=hud.game.local_player
+	if is_instance_valid(c) and c.enabled: ledger.story(c.public,true,player.peer_id if is_instance_valid(player) else 0)
 	ledger.result(state)
 
 func _process(delta):
@@ -68,7 +69,7 @@ func _process(delta):
 	elif not g.campaign_loading.busy and is_instance_valid(c) and c.enabled and not c.public.is_empty() and is_instance_valid(g.local_player):
 		next_read-=delta
 		if initial or next_read<=0.:
-			ledger.story(c.public,initial)
+			ledger.story(c.public,initial,g.local_player.peer_id)
 			next_read=.2; initial=false
 		if c.active:
 			ledger.encounter(c.public.get("five_day",{}),g.local_player.peer_id)
