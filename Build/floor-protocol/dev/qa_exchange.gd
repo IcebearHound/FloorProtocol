@@ -14,6 +14,22 @@ func until(state: String,steps_allowed=310) -> bool:
 		await step()
 	return check(false,"never reached "+state+" "+str(exchange.party))
 
+func pending_receipt(phase: String) -> String:
+	# Deliver the last host tick before the next receiver frame, as happens
+	# with focus loss or a pending remote hang-up. No operator or flag writes.
+	for i in 840:
+		if exchange.party.get("phase","")!=phase: break
+		if exchange.time_left<=.25:
+			exchange.host_tick(.25)
+			break
+		await step()
+	var receipt=str(exchange.party.get("receipt_key",""))
+	if not check(not receipt.is_empty() and exchange.party.phase==phase,"host waits for the open handset at "+phase): return ""
+	exchange.request(p.peer_id+13,receipt,exchange.party.station)
+	c.request(exchange.ACTION,"pulse:"+str(exchange.party.serial),exchange.party.station)
+	if not check(exchange.party.get("receipt_key","")==receipt,"neither another peer nor an old pulse confirms "+phase): return ""
+	return receipt
+
 func take(station: String) -> bool:
 	if not check(c.targets.has(station),"actual extension bound: "+station): return false
 	var at=point(station)
@@ -87,6 +103,14 @@ func phone(task_id: String) -> bool:
 	press(KEY_F)
 	if not await until("ready"): return false
 	press(KEY_0); press(KEY_7)
+	if not await until("connect"): return false
+	var previous=await pending_receipt("connect")
+	if previous.is_empty(): return false
+	press(KEY_F)
+	c.request(exchange.ACTION,previous,Desk.HALL)
+	if not await until("ready"): return false
+	if not check(not c.public.five_day.done.has("callback") and not c.model.has_fact("five_repair_callback"),"reset and a delayed connect receipt do not verify the repair"): return false
+	press(KEY_0); press(KEY_7)
 	await step(11); await capture_endpoint("spring")
 	if not await until("verified"): return false
 	await step(22); await capture_endpoint("order")
@@ -149,10 +173,14 @@ func route():
 	press(KEY_F); await step(24)
 	press(KEY_1); press(KEY_0); press(KEY_1)
 	if not await until("play",365): return
+	var delayed=await pending_receipt("play")
+	if delayed.is_empty(): return
 	if not await put(): return
 	if not check(not c.model.has_fact(exchange.OTHER),"hanging up early does not save an unheard reply"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D1-01": return
 	if not await take(Desk.BED): return
+	c.request(exchange.ACTION,delayed,Desk.BED)
+	if not check(not c.model.has_fact(exchange.OTHER) and exchange.party.phase=="ready","hanging up invalidates the previous playback receipt"): return
 	press(KEY_1); press(KEY_0); press(KEY_1)
 	if not await until("end",840): return
 	if not check(c.model.has_fact(exchange.OTHER),"the other voice is preserved"): return

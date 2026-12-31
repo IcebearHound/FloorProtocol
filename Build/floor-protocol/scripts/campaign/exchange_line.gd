@@ -115,17 +115,30 @@ func request(id: int,command: String,key: String):
 		var f=c.model.data.five_day
 		token=c.member_tokens[id]; last_input=0.
 		party={"id":id,"serial":serial,"station":key,"event":f.event,"phase":"lift","prefix":"","pos":0,"step":0,"index":-1,"age":0.}
+		party["repair"]=verify(f)
 		time_left=CLAIM
 		return
 	if party.is_empty() or id!=party.id or key!=party.station or token!=c.member_tokens.get(id,""): return
 	if command=="down:"+str(serial): release(); return
 	if not eligible(id,key) or party.event!=c.model.data.five_day.event: release(); return
-	if command=="pulse:"+str(serial): last_input=0.; return
+	if command=="pulse:"+str(serial):
+		if not party.has("receipt_key"): last_input=0.
+		return
+	if party.has("receipt_key") and command==party.receipt_key:
+		party.erase("receipt_key")
+		last_input=0.; party.age=0.
+		if party.phase=="connect": connect_call()
+		elif party.phase=="play":
+			party.phase="end"
+			record()
+		return
 	var order=str(serial)+":"+str(party.step)+":"
 	if not command.begins_with(order) or command.length()!=order.length()+1: return
 	var digit=command.right(1)
 	if digit=="!" and party.phase in ["ready","busy","end","play","connect"]:
 		party.step+=1; party.pos=0; party.prefix=""; party.index=-1
+		party.erase("receipt_key"); party.erase("route")
+		party.repair=verify(c.model.data.five_day)
 		party.phase="lift"; party.age=0.; time_left=.24; route=""
 	elif digit in "0123456789" and party.phase=="ready":
 		party.step+=1; party.index=(int(digit)+9)%10
@@ -139,6 +152,9 @@ func connect_call():
 	if party.prefix=="07":
 		# A copper extension of the registered service, not the address
 		# supplied by a caller. Verify the receipt again at connection.
+		if party.repair!=verify(f):
+			c.send_message(int(party.id),"物业核实进度已变化，请重新拿起听筒。","activity")
+			release(); return
 		if verify(f):
 			var who=w.request_context(party.id,party.station)
 			if who.is_empty(): release(); return
@@ -182,12 +198,19 @@ func host_tick(delta: float):
 	if last_input>3.5 or party.event!=c.model.data.five_day.event or token!=c.member_tokens.get(party.id,"") or not eligible(party.id,party.station):
 		release()
 		return
+	if party.has("receipt_key"): return
 	party.age+=dt
 	if party.phase in ["end","verified","busy","ready"]:
 		if party.age>45.: release()
 		return
 	time_left-=dt
 	if time_left>0.: return
+	# This tick precedes the view's focus and hang-up checks, and may run
+	# before a remote hang-up arrives. A pulse from BEFORE the end cannot
+	# confirm this exact digit sequence at connection or playback end.
+	if party.phase in ["connect","play"]:
+		party["receipt_key"]="heard:%d:%d:%s"%[serial,party.step,party.phase]
+		return
 	party.age=0.
 	match party.phase:
 		"lift": party.phase="ready"
@@ -198,10 +221,6 @@ func host_tick(delta: float):
 				party.phase="connect"; time_left=CONNECT
 			elif party.prefix in ["0","1","10"]: party.phase="ready"
 			else: party.phase="busy"
-		"connect": connect_call()
-		"play":
-			party.phase="end"
-			record()
 
 func local_id() -> int: return c.game.multiplayer.get_unique_id()
 
@@ -287,6 +306,7 @@ func tick(delta: float):
 	if c.game.authority: host_tick(delta)
 	var s=line()
 	if not s.is_empty() and s.id==local_id():
+		if is_instance_valid(view) and view.session!=s.serial: close(false)
 		if not is_instance_valid(view) and last_serial!=s.serial:
 			last_serial=s.serial
 			if awaiting==s.station and not c.game.ui_block and c.game.pointer.gameplay() and not c.panel.visible and c.actions.talking.is_empty() and is_instance_valid(c.game.local_player):

@@ -36,6 +36,7 @@ var drag_step=-1
 var keys=[]
 var waiting=-1
 var pulse=0.
+var replied=""
 var age=0.
 var phase=""
 var pawls=0
@@ -72,7 +73,7 @@ static func tone() -> AudioStreamWAV:
 func open(owner_line,s: Dictionary,n: MeshInstance3D):
 	line=owner_line; c=line.c; body=n
 	session=s.serial; station=s.station; now=s
-	if line.verify(c.public.five_day):
+	if s.repair:
 		receipt=preload("res://scripts/campaign/repair_ticket.gd").retained(c.public.five_day)
 	visible_before=c.ui.visible
 	c.services.notifications.clear_toast()
@@ -261,6 +262,7 @@ func enter_state(s: Dictionary):
 	pilot.stop()
 	match phase:
 		"lift":
+			receipt=preload("res://scripts/campaign/repair_ticket.gd").retained(c.public.five_day) if s.repair else ""
 			if not last.is_empty(): tap(DETENT,.84)
 		"ready":
 			if s.prefix.is_empty(): pilot.play()
@@ -287,8 +289,10 @@ func advance(s: Dictionary,delta: float):
 		return
 	now=s
 	pulse-=delta
-	if pulse<=0.:
-		c.request(line.ACTION,"pulse:"+str(session),station)
+	var confirm=str(s.get("receipt_key",""))
+	if pulse<=0. or (not confirm.is_empty() and confirm!=replied):
+		replied=confirm
+		c.request(line.ACTION,"pulse:"+str(session) if confirm.is_empty() else confirm,station)
 		pulse=.72
 	age+=delta
 	if age<.45: compose()

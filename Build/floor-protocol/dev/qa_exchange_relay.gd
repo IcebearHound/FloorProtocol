@@ -31,6 +31,17 @@ func play_scene():
 		c.request(phone.ACTION,"%d:0:1"%patch.serial,Desk.BED)
 		if not check(phone.line().id==id and phone.line().step==0,"one household cannot interrupt the other end"): return
 	if not await join_at("taken"): return
+	# The owner is remote: the end-of-connection receipt has to make a real
+	# trip to the upstairs view. Resetting before the reply ends earns nothing.
+	if not host:
+		await take(KEY_1)
+		await take(KEY_0)
+		await take(KEY_1)
+	if not await wait_for(func():return phone.line().get("phase","")=="play","guest connects to 101",15.): return
+	if not host: await take(KEY_F)
+	if not await wait_for(func():return phone.line().get("phase","")=="ready","guest resets before the end of playback",6.): return
+	if not check(not c.public.evidence.has(phone.OTHER),"an interrupted remote recording cannot survive the reset"): return
+	if not await join_at("reset"): return
 	if not host: await take(KEY_0)
 	if not await wait_for(func():return phone.line().get("phase","")=="wheel","first number is turning",5.): return
 	if not check(phone.line().index==9,"wheel on both machines"): return
