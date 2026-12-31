@@ -64,6 +64,7 @@ func run():
 	game.network_session.setup(game)
 	game.add_child(game.network_session)
 	game.network_session.set_process(false)
+	game.storage=preload("res://scripts/storage.gd").new(); game.storage.game=game
 	c=DirectorFixture.new(); game.add_child(c); game.campaign=c; c.game=game; c.enabled=true; c.active=true
 	c.map_kind="home"; c.map=Node3D.new(); game.add_child(c.map)
 	var spawn=Node3D.new(); spawn.name="Spawn"; spawn.position=c.ORIGIN; c.map.add_child(spawn)
