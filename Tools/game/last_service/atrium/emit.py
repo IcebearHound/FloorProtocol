@@ -54,12 +54,17 @@ class Scene:
             self.immediate.add(key)
         return f' instance=ExtResource("{key}")'
 
-    def shape(self,size):
-        key=coords(size)
+    def shape(self,size,hull):
+        key=hull or coords(size)
         if key not in self.shapes:
             id='s%d'%len(self.shapes)
             self.shapes[key]='SubResource("'+id+'")'
-            self.sub.extend([f'[sub_resource type="BoxShape3D" id="{id}"]','size = '+vec(size),''])
+            if hull:
+                points=', '.join(str(n) for point in hull for n in point)
+                self.sub.extend([f'[sub_resource type="ConvexPolygonShape3D" id="{id}"]',
+                                 f'points = PackedVector3Array({points})',''])
+            else:
+                self.sub.extend([f'[sub_resource type="BoxShape3D" id="{id}"]','size = '+vec(size),''])
         return self.shapes[key]
 
     def put(self,k,v):
@@ -82,9 +87,9 @@ class Scene:
         if tuple(scale)!=(1,1,1): self.put('scale',vec(scale))
         return path
 
-    def solid(self,name,parent,p,size,rot=ZERO):
+    def solid(self,name,parent,p,size,rot=ZERO,hull=None):
         self.make(name,parent,p,rot,'CollisionShape3D')
-        self.put('shape',self.shape(size))
+        self.put('shape',self.shape(size,hull))
         if parent.startswith('Bodies/'):
             role=parent.split('/')[1].rsplit('_',2)[0]
             if role in ['wall','glass','pocket','blank','bedhead']: self.meta(safe07_plan='wall')
@@ -158,7 +163,7 @@ class Scene:
             host=self.make('Structure',kind='StaticBody3D')
             self.put('collision_layer',0); self.put('collision_mask',0)
             for i,(kind,p,size,rot) in enumerate(d.solids):
-                self.solid(f'{kind}_{i}',host,p,size,rot)
+                self.solid(f'{kind}_{i}',host,p,size,rot,d.hulls.get(i))
         else:
             self.make('Bodies')
             tags=defaultdict(list)
@@ -172,7 +177,7 @@ class Scene:
                     host=self.make(f'{kind}_{u}_{v}','Bodies',kind='StaticBody3D')
                     self.put('collision_layer',1); self.put('collision_mask',2)
                     self.meta(fabric=kind)
-                    for i,p,size,rot in subset:self.solid('Box_%04d'%i,host,p,size,rot)
+                    for i,p,size,rot in subset:self.solid('Box_%04d'%i,host,p,size,rot,d.hulls.get(i))
         self.make('Doors')
         for key,row in d.motions.items(): self.door(key,row)
         self.make('Targets')

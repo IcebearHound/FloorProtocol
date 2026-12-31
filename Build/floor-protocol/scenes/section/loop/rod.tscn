@@ -8,8 +8,8 @@
 [sub_resource type="BoxShape3D" id="s0"]
 size = Vector3(2.717, 0.191, 4.09953)
 
-[sub_resource type="BoxShape3D" id="s1"]
-size = Vector3(0.115, 1.047, 4.04953)
+[sub_resource type="ConvexPolygonShape3D" id="s1"]
+points = PackedVector3Array(-0.0575, -1.72, -1.94, -0.0575, 0.5, 1.94, -0.0575, -0.5, -1.94, -0.0575, 1.72, 1.94, 0.0575, -1.72, -1.94, 0.0575, 0.5, 1.94, 0.0575, -0.5, -1.94, 0.0575, 1.72, 1.94)
 
 [sub_resource type="BoxShape3D" id="s2"]
 size = Vector3(3.24, 0.241, 2.8)
@@ -55,13 +55,11 @@ rotation = Vector3(-0.54295, 0.0, 0.0)
 shape = SubResource("s0")
 
 [node name="rail_1" type="CollisionShape3D" parent="Structure"]
-position = Vector3(-1.23, -0.72979, -1.93323)
-rotation = Vector3(-0.54295, 0.0, 0.0)
+position = Vector3(-1.23, -0.6, -1.74)
 shape = SubResource("s1")
 
 [node name="rail_2" type="CollisionShape3D" parent="Structure"]
-position = Vector3(1.23, -0.72979, -1.93323)
-rotation = Vector3(-0.54295, 0.0, 0.0)
+position = Vector3(1.23, -0.6, -1.74)
 shape = SubResource("s1")
 
 [node name="landing_3" type="CollisionShape3D" parent="Structure"]

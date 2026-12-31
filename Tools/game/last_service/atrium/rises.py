@@ -13,6 +13,9 @@ MID=2.8
 LIP=MID+RUN
 LANE=1.484
 PITCH=atan2(HALF,RUN)
+RAIL_OFFSET=1.23
+# The curved returns on check_flight end 194 and 196 mm past the landings.
+RAIL_SPAN=RUN+.4
 # East lane downwards (local -Z), west lane coming back. E is turned
 # through 180 degrees as the equipment corridor lies north of this well.
 
@@ -54,8 +57,11 @@ def flight(dwg):
     depth=.191
     with at((0,-HALF*.5,-RUN*.5),(-PITCH,0,0)):
         dwg.solid((0,-depth*.5,0),(2.717,depth,hypot(HALF,RUN)+.035),'flight')
-        for x in (-1.23,1.23):
-            dwg.solid((x,.374,0),(.115,1.047,hypot(HALF,RUN)-.015),'rail')
+    # Pitch the long faces only. A rotated box projects 457 mm onto the
+    # lower landing and leaves a hook above the feet. The vertical ends
+    # follow the returns at 1.12 m above the head and 1.00 m above the toe.
+    for x in (-RAIL_OFFSET,RAIL_OFFSET):
+        dwg.solid((x,.45-HALF*.5,-RUN*.5),(.115,1.22,RAIL_SPAN),'rail',rise=HALF+.12)
     for i in (0,3,6,9):
         with at((0,-.175*(i+.5),-.29*(i+.5))):
             for s in BOTH:
@@ -82,7 +88,8 @@ def middle(dwg):
     # Closed stringer between the runs, including the large triangular headroom void.
     # The collision guard on each individual flight by itself would not close the
     # 2.1 m slot where a player can step between returning flights at full speed.
-    dwg.solid((0,-HALF+.358,(LIP+MID)/2),(.359,RISE+1.165,RUN-.087),'divider')
+    # Close the notch between the two inner returns flush with their ends.
+    dwg.solid((0,-HALF+.358,(LIP+MID)/2),(2*(LANE-RAIL_OFFSET),RISE+1.165,RAIL_SPAN),'divider')
     for x in [-.125,.125]:
         box('Alloy','3e4453',(x,-HALF,(LIP+MID)/2),(.08,RISE,.128))
     for j in range(7):

@@ -8,8 +8,8 @@ const REPLAN=1.0
 const DRIFT=1.02
 const RANGE=6.25
 # First full-width row on the storey landing (atrium/egress.py).
-# The inclined handrail reaches v=6.737, leaving only .263 m to the
-# row centre for a .27 m body. Keep the turn inside the same .5 m cells.
+# The rail ends at v=6.48. Keep extra turning room for diagonal
+# approaches and the swinging door without changing the .5 m cells.
 const TURN_ROW=7.
 const TURN_OUT=.2
 const DOOR_ROW=7.5

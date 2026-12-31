@@ -336,12 +336,28 @@ func bed_check():
 	ward.present(g,s.imprints)
 	q.check(ward.rooms.all(func(bay): return not bay.admitted and bay.drape.scale.x<.48),"clear both shifts at reset")
 
+func rail_turn(well: Dictionary,height: float,label: String):
+	# Follow the rail ends rather than the middle of the landing. At 54 cm
+	# the 27 cm capsule clears the 20 cm returns, not the old 46 cm hook.
+	for mid in [true,false]:
+		var v=L.MID if mid else L.EDGE
+		var y=height-L.HALF if mid else height
+		var rim=L.corner(well,0.,y,v)
+		var turn=L.corner(well,0.,y,v+(-.54 if mid else .54))
+		var side=Vector3.RIGHT*1.484
+		var where=label+(" half" if mid else " storey")
+		q.check(q.sweep(turn-side,turn+side) and q.sweep(turn+side,turn-side),"clear rail ends both ways "+where)
+		# A capsule pressed into the centre must meet the same front face,
+		# not drop into a pocket between the two guards.
+		q.check(not q.sweep(turn,turn.move_toward(rim,.13)),"flush divider "+where)
+
 func survey(well: Dictionary):
 	# Each pitch ends on the *same* apron as the next one, even where A
 	# and W occupy an identical footprint two storeys in succession.
 	for deck in range(well.first,well.last):
 		var height=L.datum(deck)
 		var label="%s B%d → B%d"%[L.LETTERS[well.tag],deck,deck+1]
+		rail_turn(well,height,label)
 		var top=L.corner(well,1.484,height,7.498)
 		var toe=L.corner(well,-1.484,height-L.RISE,7.498)
 		var misses=[]
@@ -503,6 +519,7 @@ func continuations():
 			d.folds.tick(g); d.spans.sync(g)
 			await q.physics_frame
 			floor_in_section(landing,id)
+			if n==0: rail_turn(well,landing.y,"cycle "+L.LETTERS[id])
 			d.folds.tick(g)
 			q.check(p.position==landing and p.position_revision==initial and d.isolated(g),"additional landing in either direction "+str(n))
 		q.check(s.imprints.has("folded") and s.imprints.water.count==6,"one count per distinct landing")

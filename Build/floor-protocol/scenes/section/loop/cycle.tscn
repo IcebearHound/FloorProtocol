@@ -15,11 +15,11 @@ size = Vector3(6.0, 0.241, 2.8)
 [sub_resource type="BoxShape3D" id="s2"]
 size = Vector3(2.717, 0.191, 4.09953)
 
-[sub_resource type="BoxShape3D" id="s3"]
-size = Vector3(0.115, 1.047, 4.04953)
+[sub_resource type="ConvexPolygonShape3D" id="s3"]
+points = PackedVector3Array(-0.0575, -1.72, -1.94, -0.0575, 0.5, 1.94, -0.0575, -0.5, -1.94, -0.0575, 1.72, 1.94, 0.0575, -1.72, -1.94, 0.0575, 0.5, 1.94, 0.0575, -0.5, -1.94, 0.0575, 1.72, 1.94)
 
 [sub_resource type="BoxShape3D" id="s4"]
-size = Vector3(0.359, 5.365, 3.393)
+size = Vector3(0.508, 5.365, 3.88)
 
 [sub_resource type="BoxShape3D" id="s5"]
 size = Vector3(0.62, 4.2, 0.412)
@@ -86,13 +86,13 @@ rotation = Vector3(-0.54295, -3.14159, 0.0)
 shape = SubResource("s2")
 
 [node name="rail_3" type="CollisionShape3D" parent="Structure"]
-position = Vector3(-0.254, -2.82979, 4.73323)
-rotation = Vector3(-0.54295, -3.14159, 0.0)
+position = Vector3(-0.254, -2.7, 4.54)
+rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s3")
 
 [node name="rail_4" type="CollisionShape3D" parent="Structure"]
-position = Vector3(-2.714, -2.82979, 4.73323)
-rotation = Vector3(-0.54295, -3.14159, 0.0)
+position = Vector3(-2.714, -2.7, 4.54)
+rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s3")
 
 [node name="flight_5" type="CollisionShape3D" parent="Structure"]
@@ -101,13 +101,11 @@ rotation = Vector3(-0.54295, 0.0, 0.0)
 shape = SubResource("s2")
 
 [node name="rail_6" type="CollisionShape3D" parent="Structure"]
-position = Vector3(0.254, -0.72979, 4.34677)
-rotation = Vector3(-0.54295, 0.0, 0.0)
+position = Vector3(0.254, -0.6, 4.54)
 shape = SubResource("s3")
 
 [node name="rail_7" type="CollisionShape3D" parent="Structure"]
-position = Vector3(2.714, -0.72979, 4.34677)
-rotation = Vector3(-0.54295, 0.0, 0.0)
+position = Vector3(2.714, -0.6, 4.54)
 shape = SubResource("s3")
 
 [node name="divider_8" type="CollisionShape3D" parent="Structure"]

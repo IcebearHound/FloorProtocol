@@ -121,6 +121,7 @@ class Drawing:
                 if i>=0: self.rooms[i].apertures.append(g)
         self.routes = data['flows']
         self.solids = []
+        self.hulls = {}
         self.pieces = []
         self.lamps = []
         self.targets = {}
@@ -138,12 +139,21 @@ class Drawing:
     def real(self,x,y,z):
         return coords((x-self.ox,y+self.y,z-self.oz))
 
-    def solid(self,p,size,category='casework',yaw=0.,pitch=0.,roll=0.):
+    def solid(self,p,size,category='casework',yaw=0.,pitch=0.,roll=0.,*,rise=0.):
         """Record physics in the same local frame as its visible hardware."""
         frame=stock.frame @ Matrix.Translation(V(p)) @ Euler((pitch,yaw,roll)).to_matrix().to_4x4()
         translation,rotation,scale=frame.decompose()
         extent=coords(abs(s*n) for s,n in zip(scale,size))
         if min(extent) <= .0001: raise ValueError((p,size))
+        if rise:
+            # Shear along local Z without tilting the end faces. The survey
+            # keeps the bounding box; the scene uses the actual eight corners.
+            w,h,d=extent
+            dy=rise*scale.y
+            self.hulls[len(self.solids)]=tuple(
+                coords((i*w/2,(j*h+k*dy)/2,k*d/2))
+                for i in (-1,1) for j in (-1,1) for k in (-1,1))
+            extent=coords((w,h+abs(dy),d))
         self.solids.append([category,coords(translation),extent,coords(rotation.to_euler('ZXY'))])
 
     def piece(self,key,p,yaw=0.,scale=1.,label='',solid=None,reach=0):

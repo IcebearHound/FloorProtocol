@@ -91,7 +91,7 @@ def stamp(dwg,options):
 
 
 def record(dwg,path):
-    data={k:getattr(dwg,k) for k in ('code','ox','oz','y','motions','fittings','lamps','targets','solids','bays','pieces')}
+    data={k:getattr(dwg,k) for k in ('code','ox','oz','y','motions','fittings','lamps','targets','solids','hulls','bays','pieces')}
     path.mkdir(parents=True,exist_ok=True)
     (path/('atrium-'+dwg.code+'.json')).write_text(json.dumps(data,ensure_ascii=False),encoding='utf8')
 
