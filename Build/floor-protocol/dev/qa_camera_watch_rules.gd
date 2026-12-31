@@ -137,13 +137,30 @@ func test_lure_recovery():
 		check(lure.descent_entry(route,lower+Vector3(-1,0,0))==route.size()-1,"garage return goes to the speaker, never the upper floor")
 	var s={"source":"fixed","epoch":7,"clear_views":["room0"],"heard_lower":true,"bot_sound_seconds":1.6,"pilot":9}
 	var prep={"alarm_on":true,"bot_alarm":true,"alarm_energy":0.,"watch":{"D4-04":2}}
-	var f={"event":"D4-04","world":{"lure":s,"preparation":prep},"done":{"fixed":true,"watch":true,"clear":true,"bot":true}}
+	var f={"event":"D4-04","failed":false,"world":{"lure":s,"preparation":prep},"done":{"fixed":true,"watch":true,"clear":true,"bot":true}}
 	lure.c={"model":{"data":{"five_day":f}}}
 	lure.sessions[9]={"epoch":7}; lure.hearing[9]={"seconds":2.}
 	lure.reset_attempt("none")
 	check(not prep.alarm_on and not prep.bot_alarm and s.source=="none" and s.clear_views.is_empty() and not s.heard_lower,"a spent cell suspends both cues and invalidates the old all-clear")
 	check(f.done=={"fixed":true,"watch":true} and s.bot_sound_seconds==0. and not s.has("pilot") and lure.sessions.is_empty() and lure.hearing.is_empty(),"no stale driver, evidence or partial siren across the outage")
+	var equipment=preload("res://scripts/campaign/five_day_preparation.gd").new()
+	var view={"five_day":f,"supplies":{"battery":0}}
+	var chapter={"public":view,"game":{"local_player":null},"five_day":{"preparation":equipment},"failure":false,"paused":false}
+	equipment.c=chapter
+	f.world.reserve={"goods":{"battery":1}}
+	var job={"id":"clear","station":"bedroom_monitor"}
+	var phone=preload("res://scripts/campaign/five_day_phone.gd").new()
+	check(Rules.guide_station(f,job)=="fixed_alarm" and phone.entry_page({"c":chapter})=="tasks" and not Shift.alarm_shortcut(f),"an empty alarm cannot direct Tab to an inert switch")
+	check(equipment.alarm_service().key=="five_lower_stock" and "储备箱" in Shift.objective(chapter),"unpack a stored cell before servicing the beacon")
+	view.supplies.battery=1
+	check(equipment.alarm_service().key=="five_fixed_alarm" and "左键" in Shift.objective(chapter),"carrying a cell restores the physical destination")
+	view.supplies.battery=0; f.world.reserve.goods.battery=0
+	check(equipment.alarm_service().key.is_empty() and "检查点" in Shift.objective(chapter),"no invented spare or useless marker")
+	f.done.handoff=true
+	check(not Rules.Work.alarm_empty(f) and Rules.guide_station(f,{"id":"outside"})=="phone","the intentional handoff never points back downstairs")
+	f.done.erase("handoff")
 	prep.alarm_energy=100.
+	check(Shift.alarm_shortcut(f) and Rules.guide_station(f,job)=="bedroom_monitor" and "重启" in Rules.action_words(view,job),"replacement restores the remote start, not a fictitious live watch")
 	lure.reset_attempt("fixed")
 	check(Shift.ready(f) and s.epoch>7 and prep.watch["D4-04"]==2,"a new physical lure retains the earned watch")
 

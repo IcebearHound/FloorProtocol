@@ -7,6 +7,7 @@ const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 	var d: Dictionary=f.done
 	var b: Dictionary=f.get("branches",{})
+	if Rules.Work.alarm_empty(f): return ["楼下警报没电了","它们要回来了。先关门躲好。"]
 	var link=f.get("world",{}).get("watch_link",{})
 	if not link.is_empty():
 		match f.event:
@@ -208,6 +209,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("wake"): return ["楼下有敲击声","留在卧室看监控，别开门。\n看清是谁进了车库。"]
 			return ["床边的响声","北窗的木帘没响过。\n那声音是从哪里来的？"]
 		"D4-04":
+			if Rules.Work.alarm_replaced(f): return ["电池换好了","回自己的卧室，打开监控重启警报。"]
 			if d.has("cache"): return ["准备过夜","睡前把插销装在前门，\n长横杆装在车库卷帘门上。"]
 			if d.has("repair"): return ["清点储备","驿站领的两件门挡，\n也该从箱里拿出来了。"]
 			if focus in ["patch_back","patch_side"] and Rules.Work.patch_needed({"five_day":f},focus.trim_prefix("patch_")): return ["补上缺口","从一楼箱里拿一组维修材料。"]

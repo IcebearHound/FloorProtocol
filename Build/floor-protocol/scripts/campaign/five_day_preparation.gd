@@ -45,6 +45,20 @@ static func low_alarm(s: Dictionary) -> bool:
 static func low_backup(s: Dictionary) -> bool:
 	return s.get("backup_connected",false) and float(s.get("backup_seconds",0))<=1000.
 
+# A replacement is spent from the player at the beacon, not from the
+# household total. Follow a real cell before pointing at the empty unit.
+func alarm_service() -> Dictionary:
+	if cells()>0: return {"key":"five_fixed_alarm","title":"等门外安全后，到一楼警报器旁按左键换电池。"}
+	if box_cells()>0: return {"key":"five_lower_stock","title":"等门外安全后，到一楼卫生间的储备箱取一节电池。"}
+	var player=c.game.local_player
+	if is_instance_valid(player):
+		var physical=preload("res://scripts/campaign/physical_items.gd")
+		if not physical.loose(c.public,player.peer_id,"battery").is_empty():
+			return {"key":"five_fixed_alarm","title":"先按 E 捡回地上的电池，再给一楼警报器换电池。"}
+		var hint=physical.custody_hint(c.public,player.peer_id,"battery","备用电池")
+		if not hint.is_empty(): return {"key":"","title":hint}
+	return {"key":"","title":"警报没电了。先关好卧室门，找不到电池可从本夜检查点重试。"}
+
 func offer(key: String) -> Dictionary:
 	if key not in ["five_fixed_alarm","pantry"]: return {}
 	var f=c.public.five_day
@@ -60,6 +74,7 @@ func offer(key: String) -> Dictionary:
 	var verb="换电池" if alarm else "补电"
 	var hint=title+"  %d%%"%level
 	if spare>0: hint+="  [ 左键 ] "+verb+" · 电池 ×1"
+	elif alarm and Rules.Work.alarm_empty(f): hint+=" · 背包里没有备用电池"
 	return {"hint":hint,"title":title,"level":level,"goal":100 if alarm else mini(100,level+50),
 		"verb":verb,"cells":spare,"stored":box_cells()}
 

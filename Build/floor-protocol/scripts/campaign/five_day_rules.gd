@@ -535,6 +535,8 @@ static func task_receipt(event: String,task: Dictionary,story: Dictionary={}) ->
 	return RESULTS.get(event+"/"+str(task.id),task.title)
 
 static func action_words(data: Dictionary,task: Dictionary) -> String:
+	if Work.alarm_empty(data.five_day): return "楼下警报没电了。等门外安全后，带一节电池到警报器旁按左键。"
+	if Work.alarm_replaced(data.five_day): return "回自己的卧室，按 Tab 打开监控，按 E 重启警报"
 	if data.five_day.event=="D4-04" and task.id=="close":
 		return Work.seal_action(data.five_day)
 	if data.five_day.event=="D5-03" and task.id=="mark" and float(data.five_day.get("world",{}).get("well_repair",{}).get("return_age",0))>=3.:
@@ -694,6 +696,7 @@ static func guide_station(f: Dictionary,task: Dictionary) -> String:
 		if not leaf.is_empty(): return Work.DOORS[leaf]
 	# These stations identify the physical target of the live link, not
 	# a safe place for the player to stand during the fourth night.
+	if Work.alarm_empty(f): return "fixed_alarm"
 	if f.event=="D4-04" and task.get("id","") in ["bot","handoff","outside","distance","signal"]: return "phone"
 	# Stops have their own ticket and gate. Do not pin the empty platform
 	# where the train stood at boarding.

@@ -86,12 +86,16 @@ static func alarm_shortcut(f: Dictionary) -> bool:
 
 static func objective(c) -> String:
 	if c.public.five_day.event=="D4-02": return ""
+	if preload("res://scripts/campaign/five_day_workflow.gd").alarm_empty(c.public.five_day):
+		return c.five_day.preparation.alarm_service().title
 	var post=assigned(c)
 	if not post.is_empty(): return "Tab 看"+Posts.LABELS[post]+"\n"+Relay.TITLES[c.public.five_day.event]
 	var f=c.public.five_day
 	if needs_record(f):
 		return "Tab 回看车库断线前的录像" if f.world.intrusion.inner_broken else "Tab 看车库入口"
 	if alarm_shortcut(f):
+		var reason=c.five_day.lure.alarm_start_blocker(f)
+		if not reason.is_empty(): return reason
 		return "留在自己的卧室\nTab 打开监控，E 开启固定警报"
 	var remaining=unchecked(c)
 	if not remaining.is_empty(): return "Tab 看"+Posts.LABELS[remaining[0]]

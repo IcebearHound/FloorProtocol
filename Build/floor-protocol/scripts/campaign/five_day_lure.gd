@@ -219,10 +219,13 @@ func request(id: int,value: String):
 		var station={"bot":"spider_lure","outside":"outdoor_monitor","distance":"spider_lure","signal":"spider_lure"}[value]
 		w.finish_task("D4-04",value,{"id":id,"online":c.game.players.keys(),"station":station,"all_here":false,"token":c.member_tokens.get(id,"")})
 	elif value=="battery":
-		if w.request_context(id,"fixed_alarm").is_empty(): return
+		if w.request_context(id,"fixed_alarm").is_empty():
+			c.send_message(id,"靠近一楼警报器，再按左键换电池。"); return
 		if not w.preparation.low_alarm(f.world.preparation): c.send_message(id,"警报器尚有足够电量，保留电池。"); return
-		if not c.model.spend("battery"): c.send_message(id,"先从卫生间储备取回一节电池。"); return
+		if not c.model.spend("battery"): c.send_message(id,"背包里没有备用电池。"); return
+		var restart=w.Rules.Work.alarm_empty(f)
 		f.world.preparation.alarm_energy=100.0; w.commit()
+		if restart: c.send_message(0,"警报器已换电池。回自己的卧室，按 Tab 打开监控，按 E 重启。")
 
 func robot_action(id: int,action: String) -> bool:
 	if not active(): return false
@@ -348,8 +351,9 @@ func tick(delta: float):
 		prep.alarm_energy=maxf(0,float(prep.alarm_energy)-delta*w.preparation.ALARM_DRAIN*load)
 		if prep.alarm_energy<=0:
 			reset_attempt("none")
+			w.preparation.surveillance.shift.reset(c)
 			for key in w.intrusion.members(): f.world.actors[key].phase="lure_return"
-			c.send_message(0,"固定警报电量耗尽，威胁正在返回。合上卧室门；更换警报电池需要实际到达设备。可重试本夜检查点。"); w.commit()
+			c.send_message(0,"楼下警报没电了。它们要回来了，先关好卧室门。"); w.commit()
 	# A confirmation is invalid if a threat returns, or a camera loses power.
 	for key in s.clear_views.duplicate():
 		if not clear_room(int(key.trim_prefix("room"))) or not HOUSEHOLD.camera_online(c.model.data,key): s.clear_views.erase(key)
@@ -469,7 +473,7 @@ func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 		elif f.world.lure.get("heard_lower",false): action="脚步声在楼下。再看一眼卧室门外。"
 		if f.done.has("bot"): action="机器狗的警报响了。关掉楼下的警报。"
 		return action if has_receiver else "固定警报 %d%%    /    "%level+action
-	if float(prep.get("alarm_energy",100))<=0: return "固定警报没电了。需要到设备旁更换电池。"
+	if float(prep.get("alarm_energy",100))<=0: return w.preparation.alarm_service().title
 	var blocked=alarm_start_blocker(f)
 	if not blocked.is_empty(): return blocked
 	if c.phone_power.level()<25:
@@ -487,7 +491,8 @@ func controls(toolbar: Container=null):
 	if toolbar==null:
 		c.paragraph(monitor_status(f))
 		if not c.actions.gathering: monitor_hint=c.panel_body.get_child(-1) as Label
-		c.option("关闭固定警报" if f.world.preparation.get("alarm_on",false) else "开启固定警报","five_lure","alarm","")
+		if float(f.world.preparation.get("alarm_energy",100))>0:
+			c.option("关闭固定警报" if f.world.preparation.get("alarm_on",false) else "开启固定警报","five_lure","alarm","")
 		return
 	monitor_hint=c.switchboard.hint; monitor_hint.text=monitor_status(f,true)
 	fixed_alarm_switch=Button.new()
@@ -514,7 +519,7 @@ func press_fixed():
 func update_switch(f: Dictionary):
 	var on=f.world.get("preparation",{}).get("alarm_on",false)
 	var recall=f.done.has("handoff") and not on
-	fixed_alarm_switch.visible=f.event=="D4-04" and not c.public.spiderbot.get("destroyed",false) and (not on or f.done.has("bot"))
+	fixed_alarm_switch.visible=f.event=="D4-04" and Shift.remote_alarm(f) and not c.public.spiderbot.get("destroyed",false) and (not on or f.done.has("bot"))
 	fixed_alarm_switch.theme_type_variation="" if recall else "PhonePrimary"
 	var title="关闭固定警报" if on else "E   开启固定警报" if Shift.alarm_shortcut(f) else "开启固定警报"
 	if recall: title="确认引回" if Time.get_ticks_msec()<recall_deadline else "重新引回屋内"

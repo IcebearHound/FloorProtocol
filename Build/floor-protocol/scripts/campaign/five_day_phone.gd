@@ -19,6 +19,7 @@ func entry_page(phone) -> String:
 	var chapter=phone.c
 	var f=chapter.public.five_day
 	if f.failed or chapter.failure or chapter.paused: return "home"
+	if Workflow.alarm_empty(f): return "tasks"
 	if f.event in ["D5-03","D5-04"]:
 		var step=chapter.handbook.fifth_day_step()
 		return step_page(phone,step)
@@ -291,6 +292,12 @@ func night_notes(apps):
 
 func next_sheet(apps,f: Dictionary):
 	var root: Control=c.panel_body
+	if Workflow.alarm_empty(f):
+		var service=c.five_day.preparation.alarm_service()
+		apps.heading("楼下警报没电了","先关好卧室门")
+		if service.key.is_empty(): apps.text(root,service.title,20)
+		else: route_pin(apps,root,"在地图中追踪","five_fixed_alarm",service.title)
+		return
 	var ordered=c.task_focus.ordered(c)
 	if not ordered.is_empty() and ordered[0].id=="watch" and ordered[0].required:
 		task_row(apps,root,f,ordered.pop_front(),true)
@@ -334,7 +341,7 @@ func app_action(apps,f: Dictionary,task: Dictionary) -> Dictionary:
 		return {"title":"运动物体识别","go":apps.c.five_day.group_visit.open_phone}
 	if f.event=="D4-02" and task.id=="route":
 		return {"title":"确认补给路线","go":apps.c.request.bind("five_phone","D4-02/route","phone")}
-	if f.event=="D4-04" and task.id=="fixed":
+	if f.event=="D4-04" and (task.id=="fixed" or Workflow.alarm_replaced(f)):
 		return {"title":"打开警报控制","go":go}
 	if task.id=="record" and Flow.Shift.needs_record(f):
 		var title="回看车库录像" if f.world.intrusion.inner_broken else "查看车库入口"

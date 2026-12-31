@@ -12,6 +12,19 @@ const DOOR_NAMES={"front":"入户前门","back":"花园后门","shutter":"车库
 static func seal_seconds(crew: int) -> float:
 	return 30.-4.*clampi(crew-1,0,3)
 
+# After the handoff the siren being off is intentional. Never lead the
+# driver into the house to service an alarm the team no longer needs.
+static func alarm_empty(f: Dictionary) -> bool:
+	if f.get("event","")!="D4-04": return false
+	var done=f.get("done",{})
+	if done.has("handoff") or done.has("signal") or done.has("close"): return false
+	return float(f.get("world",{}).get("preparation",{}).get("alarm_energy",100))<=0.
+
+static func alarm_replaced(f: Dictionary) -> bool:
+	if f.get("event","")!="D4-04" or not f.get("done",{}).has("fixed") or f.done.has("handoff") or f.done.has("signal") or f.done.has("close"): return false
+	var prep=f.get("world",{}).get("preparation",{})
+	return not prep.get("alarm_on",true) and float(prep.get("alarm_energy",0))>0
+
 static func sealing(f: Dictionary) -> bool:
 	return f.get("event","")=="D4-04" and f.done.has("signal") and not f.done.has("close") and not f.get("failed",false)
 
