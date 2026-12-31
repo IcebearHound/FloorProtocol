@@ -106,7 +106,7 @@ func open(owner_line,s: Dictionary,n: MeshInstance3D):
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	theme=c.game.hud.theme
 	accessibility_name="电话拨盘。点号孔、按数字键，或用左右键选择，回车拨号。"
-	hang.configure("Q","挂断",line.close,RED)
+	hang.configure("Esc","挂断",line.close,RED)
 	hook.configure("F","清号",reset_dial)
 	for key in [hang,hook]:
 		add_child(key)
@@ -204,7 +204,7 @@ func key_input(event: InputEvent) -> bool:
 	if event is InputEventMouse or event.is_action_pressed("fullscreen"): return false
 	if not event is InputEventKey or not event.pressed or event.echo: return true
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if code in [KEY_Q,KEY_ESCAPE]: line.close(); return true
+	if code==KEY_ESCAPE: line.close(); return true
 	if code in [KEY_F,KEY_BACKSPACE]: reset_dial(); return true
 	if dragging(): return true
 	if code>=KEY_0 and code<=KEY_9: choose((code-KEY_0+9)%10)

@@ -48,7 +48,7 @@ static func take_reserve_water(h,label: String) -> bool:
 	if not await h.walk_target("original stored bottle for "+label,"five_lower_stock",h.point("bath_storage")): return false
 	await h.aim(h.c.targets.five_lower_stock)
 	if not h.check(h.c.aim()=="five_lower_stock","normal ray reaches original bottle reserve for "+label): return false
-	h.key(KEY_Q); h.key(KEY_Q,false); await h.step(3)
+	h.key(MOUSE_BUTTON_LEFT); h.key(MOUSE_BUTTON_LEFT,false); await h.step(3)
 	var before=snapshot(h,label+" before conserved transfer")
 	if not await h.reserve_pickup("取出一份饮水","water"): return false
 	var after=snapshot(h,label+" after conserved transfer")

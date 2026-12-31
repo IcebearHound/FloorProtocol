@@ -73,11 +73,18 @@ func held_item(p,key: String) -> String:
 	if p.inventory.bag_open or p.inventory.busy(p) or p.badge or p.monitor: return ""
 	return item if room(p,game.state.containers[key].items,item,false)>0 else ""
 
+static func quick_deposit(p,key: String) -> bool:
+	var pick=intent(p,key)
+	return pick.is_empty() or pick.take or pick.item!=p.inventory.equipped or pick.amount>1
+
 func action(p,request: String,value: String) -> bool:
+	if request=="container_cancel":
+		if p.has_meta("physical_container") and p.get_meta("physical_container")==value: p.remove_meta("physical_container")
+		return true
 	if request=="container_put_held":
 		var key=value.get_slice(":",0)
 		var item=value.get_slice(":",1)
-		if value.get_slice_count(":")==2 and item in ITEMS and valid(p,key) and held_item(p,key)==item:
+		if value.get_slice_count(":")==2 and item in ITEMS and valid(p,key) and held_item(p,key)==item and quick_deposit(p,key):
 			transfer(p,key,item,1,"put")
 		return true
 	if request not in ["container_open","container_close","container_transfer","container_collect"]: return false

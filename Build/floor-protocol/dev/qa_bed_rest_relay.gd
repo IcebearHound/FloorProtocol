@@ -86,7 +86,7 @@ func play_scene():
 	if not await join_at("last"):return
 	if not host:
 		await point_at(sleep.target(friend))
-		await take(KEY_Q)
+		await take(KEY_E)
 	if not await wait_for(func():return c.life_view.sleeping and c.public.sleep_scene.get("beds",{}).size()==2,"one sleep shot after both are in bed",12.): return
 	if not check(not c.panel.visible and c.public.furniture_sessions.is_empty(),"sleep closes the phone on both clients"):return
 	await step(88)

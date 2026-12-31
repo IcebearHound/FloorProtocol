@@ -1120,7 +1120,7 @@ func _input(event):
 			if is_instance_valid(campaign) and campaign.enabled and campaign.survival.wants_attack(p):
 				campaign.request("melee")
 			else:
-				field_mouse.interact()
+				hud.backpack.deposit_held(event)
 			get_viewport().set_input_as_handled()
 			return
 	if p.hidden or p.captured or p.monitor or p.death_until>state.get("elapsed",0) or hud.rules_visible: return
@@ -1153,9 +1153,16 @@ func _unhandled_input(event):
 		display_settings.toggle(get_window()); save_settings()
 	if event.is_action_pressed("pause") and phase=="playing":
 		if hud.modal!="": hud.close_modal()
+		elif is_instance_valid(local_player) and not ui_block and local_player.has_meta("physical_container") and not local_player.monitor and not local_player.hidden:
+			request_action("container_cancel",str(local_player.get_meta("physical_container")))
+			pointer.resume_from_ui()
+		elif is_instance_valid(local_player) and local_player.hidden:
+			request_action("extra",local_player.hide_key)
+			pointer.resume_from_ui()
 		elif is_instance_valid(local_player) and local_player.monitor:
 			local_player.monitor=false
 			local_player.stationary_monitor=false
+			pointer.resume_from_ui()
 		else: hud.toggle_pause()
 	if event.is_action_pressed("interact") and phase=="playing" and not ui_block and is_instance_valid(local_player) and not local_player.captured:
 		if preload("res://scripts/campaign/physical_items.gd").facility_give_target(local_player,local_player.inventory.equipped)>0:

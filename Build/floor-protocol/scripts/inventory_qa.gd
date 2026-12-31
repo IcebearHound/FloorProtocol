@@ -74,8 +74,12 @@ func finish(name: String="inventory-report"):
 
 func tap(code: int):
 	for pressed in [true,false]:
-		var event=InputEventKey.new()
-		event.keycode=code; event.physical_keycode=code; event.pressed=pressed
+		var event: InputEvent
+		if code==MOUSE_BUTTON_LEFT:
+			event=InputEventMouseButton.new(); event.button_index=MOUSE_BUTTON_LEFT
+		else:
+			event=InputEventKey.new(); event.keycode=code; event.physical_keycode=code
+		event.pressed=pressed
 		Input.parse_input_event(event)
 		await get_tree().process_frame
 
@@ -183,22 +187,22 @@ func test_storage():
 	await tap(KEY_BACKSPACE)
 	check(not bag.bag_open and game.storage.intent(p,"supply_0").get("item","")=="aid","backspace_no_longer_changes_tray")
 	game.request_action("container_put_held","supply_0:tool")
-	check(box.revision==2 and p.has_meta("physical_container"),"delayed_Q_cannot_stow_other_gear")
-	await tap(KEY_Q)
-	check(box.items.aid==1 and box.items.battery==2 and p.supplies.battery==0 and bag.equipped=="none" and not p.has_meta("physical_container") and box.revision==3,"Q_puts_held_cell_not_selected_aid")
+	check(box.revision==2 and p.has_meta("physical_container"),"delayed_click_cannot_stow_other_gear")
+	await tap(MOUSE_BUTTON_LEFT)
+	check(box.items.aid==1 and box.items.battery==2 and p.supplies.battery==0 and bag.equipped=="none" and not p.has_meta("physical_container") and box.revision==3,"click_puts_held_cell_not_selected_aid")
 	settle()
-	await tap(KEY_Q)
+	await tap(MOUSE_BUTTON_LEFT)
 	check(box.revision==3 and not bag.bag_open,"empty_hand_does_not_reopen_or_transfer")
 	game.request_action("inventory_equip","tool"); settle()
 	var tools=p.tool_charges
 	check(tools>0,"issued_tool_for_direct_deposit")
 	if tools:
 		box.items.aid=22
-		await tap(KEY_Q)
-		check(p.tool_charges==tools and box.revision==3,"full_tray_refuses_direct_Q")
+		await tap(MOUSE_BUTTON_LEFT)
+		check(p.tool_charges==tools and box.revision==3,"full_tray_refuses_direct_click")
 		box.items.aid=1
-		await tap(KEY_Q)
-		check(p.tool_charges==tools-1 and box.items.get("tool",0)==1 and box.revision==4,"direct_Q_needs_no_pending_selection")
+		await tap(MOUSE_BUTTON_LEFT)
+		check(p.tool_charges==tools-1 and box.items.get("tool",0)==1 and box.revision==4,"direct_click_needs_no_pending_selection")
 		settle()
 		await tap(KEY_E)
 		game.hud.backpack.sync_storage()

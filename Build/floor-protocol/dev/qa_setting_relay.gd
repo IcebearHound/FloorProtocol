@@ -1,6 +1,6 @@
 extends "res://dev/qa_bedside_relay.gd"
 ## Two real peers. Position the guest at the four service marks; all work,
-## receipts and the optional Q are triggered by that guest's own controls.
+## receipts and the optional 左键 are triggered by that guest's own controls.
 func expected_event(): return "E-02"
 
 func ready() -> bool:
@@ -41,8 +41,8 @@ func play_scene():
 	var setting=safe.service_view.setting
 	if not check(setting.opposite.visible!=host,"only the guest sees a second bowl"): return
 	if not host:
-		if not check("横放" in c.prompt.text,"Q at the table"): return
-		await take(KEY_Q)
+		if not check("横放" in c.prompt.text,"左键 at the table"): return
+		await take(MOUSE_BUTTON_LEFT)
 	if not await wait_for(func():return safe.live_row(guest).get("rested_sticks",false),"mark reaches both views",6.): return
 	await step(51)
 	check(not safe.live_row(1).has("rested_sticks") and setting.mode==("idle" if host else "marked"),"only the guest's setting is marked")

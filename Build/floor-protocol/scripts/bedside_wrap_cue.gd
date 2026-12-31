@@ -21,7 +21,7 @@ func keycap(x: float,letter: String,pressed: bool):
 	var box=Rect2(x,60,28,28)
 	if Pad.draw(self,box,letter,ACCENT,pressed): return
 	draw_rect(box,ACCENT,pressed,-1. if pressed else 1.3,true)
-	draw_string(FACE,Vector2(x,81),letter,HORIZONTAL_ALIGNMENT_CENTER,28,18,DARK if pressed else ACCENT)
+	draw_string(FACE,Vector2(x,81),letter,HORIZONTAL_ALIGNMENT_CENTER,28,13 if letter=="左键" else 18,DARK if pressed else ACCENT)
 
 func tape(at: float,fraction: float,ink: Color):
 	if fraction<=0.: return
@@ -62,5 +62,5 @@ func _draw():
 		if turn.offered: verb="收回" if turn.mine else "接手"
 		words(54,81,"松开暂停" if active else "按住"+verb,CLOTH)
 		if turn.handoff:
-			keycap(174,"Q",false)
+			keycap(174,"左键",false)
 			words(212,81,"交给同伴",CLOTH)

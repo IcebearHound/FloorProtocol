@@ -41,8 +41,8 @@ func seal_check(door: String):
 				sample=true
 				check(s.charge==charge and front.blows==0,"the borrowed rhythm makes no fictitious damage")
 				await capture_endpoint("reply")
-				if "[ Q ]" in ref.hint("front"):
-					key(KEY_Q); key(KEY_Q,false); await step(28)
+				if "[ 左键 ]" in ref.hint("front"):
+					key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(28)
 					if not check(c.actions.talking=="visitor" and c.actions.camera.current,"peek at the real source of the reply"): return
 					await capture_endpoint("visitor")
 					key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(5)

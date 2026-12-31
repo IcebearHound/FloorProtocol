@@ -66,7 +66,7 @@ func wrong_door():
 	if not await walk("return to the real door after waking",point("visitor")): return
 	await aim(c.targets.home_door)
 	await capture_endpoint("again")
-	key(KEY_Q); key(KEY_Q,false); await step(36)
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(36)
 	dispatched_key(KEY_SHIFT); await step(38)
 	await capture_endpoint("revisit")
 	check(is_instance_valid(c.actions.lens.register) and c.actions.lens.register.is_visible_in_tree(),"the registrar still has the signed sheet after retry")
@@ -113,7 +113,7 @@ func capture_endpoint(tag: String="endpoint"):
 func visitor(task_id: String) -> bool:
 	if not await walk("door mirror",point("visitor")): return false
 	await aim(c.targets.home_door)
-	key(KEY_Q); key(KEY_Q,false); await step(23)
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(23)
 	await capture_endpoint(task_id+"-start")
 	var neighbor_first=task_id=="ask" and OS.get_environment("FLOOR_PROTOCOL_ADMIT_VISITORS")=="1"
 	if neighbor_first:

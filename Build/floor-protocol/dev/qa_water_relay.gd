@@ -45,9 +45,9 @@ func play_scene():
 		var at=target.get_parent().to_global(target.get_meta("approach",target.position))
 		if not await walk_target("guest leaves the bedroom for the cooler",SOURCE,at): return
 		await point_at(target)
-		if not check(c.aim()==SOURCE and c.icon_hints.has_node("DispenserMeter") and c.icon_hints.tap.fill and c.prompt.text.contains("[ Q ]"),"guest can take a sealed bottle"): return
+		if not check(c.aim()==SOURCE and c.icon_hints.has_node("DispenserMeter") and c.icon_hints.tap.fill and c.prompt.text.contains("[ 左键 ]"),"guest can take a sealed bottle"): return
 		await shot("water")
-		await take(KEY_Q)
+		await take(MOUSE_BUTTON_LEFT)
 	if not await wait_for(func():return c.Nutrition.drawn(c.public,guest_id,SOURCE),"guest's draw replicated",72.): return
 	if not check(not c.Nutrition.drawn(c.public,1,SOURCE) and int(c.Nutrition.source(c.public,SOURCE).remaining)==left-1,"one portion; host's turn still available"): return
 	if not check(bottles(c.public,guest_id)==guest+1 and bottles(c.public,1)==own,"both see the same personal owner"): return

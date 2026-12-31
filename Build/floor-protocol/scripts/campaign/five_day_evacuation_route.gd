@@ -195,8 +195,6 @@ func ensure_hands():
 func live_player(p,ladder: bool=false,case_equip: bool=false) -> bool:
 	if e==null or not is_instance_valid(p) or not e.c.game.players.has(p.peer_id) or e.c.game.players[p.peer_id]!=p: return false
 	if e.c.game.authority and p.peer_id!=1 and not e.c.ready_peers.has(p.peer_id): return false
-	# Q is also the base input's held badge key. The route consumes that same
-	# original Q action, so its transient badge flag must not cancel contact.
 	var busy=p.inventory.busy(p)
 	var taking_out=case_equip and busy and p.inventory.action=="equip" and p.inventory.equipped=="evac_toolbox"
 	return not p.downed and not p.hidden and not p.captured and p.death_until<=p.game.state.get("elapsed",0) and (not p.traversing or (ladder and e.c.access.riders.has(p.peer_id))) and not p.inventory.bag_open and (not busy or taking_out) and not p.monitor and p.hold_progress<=0
@@ -308,16 +306,16 @@ func speed(id: int) -> float:
 	var point=p.global_position-e.c.ORIGIN
 	if absf(point.x-at.x)>3.4 or absf(point.z-at.z)>1.2 or absf(point.y-at.y)>.5: return INF
 	return 1.1 if carrying(e.c.public,id) or e.identity(e.c.public,id)==f.injury.get("token","") or s.get("support","")==e.identity(e.c.public,id) else 1.6
-func input(event: InputEventKey) -> bool:
-	var code=event.physical_keycode if event.physical_keycode else event.keycode
+func input(code: int) -> bool:
 	if code==KEY_E and e.c.aim() in ["five_gate_metro_near","five_gate_metro_far"] and e.c.public.five_day.event in ["E-01","E-02"] and e.c.public.five_day.done.has("open") and not e.c.public.five_day.world.evacuation.get("boarded",false):
 		e.c.request("five_evac_route",e.c.aim(),""); return true
 	if code==KEY_E and e.c.aim()=="five_evac_cargo": e.c.request("five_evac_route","take",""); return true
-	if code==KEY_Q and e.c.public.five_day.event=="E-01":
+	if code in [MOUSE_BUTTON_LEFT,KEY_ESCAPE] and e.c.public.five_day.event=="E-01":
 		var token=e.identity(e.c.public,e.c.game.local_player.peer_id)
 		var s=e.c.public.five_day.world.evacuation.route
 		var offer=e.c.aim()=="five_evac_support" if e.c.game.players.size()==1 else pair.available(e.c.game.local_player,e.c.public.five_day)
-		if offer or not token.is_empty() and s.support==token:
+		var supporting=not token.is_empty() and s.support==token
+		if (code==MOUSE_BUTTON_LEFT and offer) or supporting:
 			e.c.request("five_evac_route","support",""); return true
 	return false
 func hint(key: String) -> String:
@@ -327,9 +325,9 @@ func hint(key: String) -> String:
 	if f.get("event","") not in ["E-01","E-02"] or f.world.evacuation.get("boarded",false): return ""
 	if key=="five_evac_cargo": return "[ E ] 提起工具箱" if f.world.evacuation.route.cargo.mode=="ground" else "同伴提着工具箱"
 	if key=="five_evac_support" and f.event=="E-01":
-		if f.world.evacuation.route.support==e.identity(e.c.public,e.c.game.local_player.peer_id): return "[ Q ] 松手"
-		if e.c.game.players.size()>1: return "[ Q ] 扶住伤者" if pair.available(e.c.game.local_player,f) else ""
-		return "[ Q ] 扶住栏杆" if e.c.game.local_player.crouching else "[ Ctrl ] 蹲下，靠近黄标"
+		if f.world.evacuation.route.support==e.identity(e.c.public,e.c.game.local_player.peer_id): return "[ Esc ] 松手"
+		if e.c.game.players.size()>1: return "[ 左键 ] 扶住伤者" if pair.available(e.c.game.local_player,f) else ""
+		return "[ 左键 ] 扶住栏杆" if e.c.game.local_player.crouching else "[ Ctrl ] 蹲下，靠近黄标"
 	return ""
 func request(id: int,action: String):
 	var c=e.c; var s=state(); var p=c.game.players.get(id)
@@ -653,7 +651,7 @@ func visuals():
 	var cargo_layer=4 if case.visible and cargo.mode!="packed" and not local_carrier and c.public.five_day.event in ["E-01","E-02"] else 0
 	if c.targets.five_evac_cargo.collision_layer!=cargo_layer: c.targets.five_evac_cargo.collision_layer=cargo_layer
 	var near_bridge=is_instance_valid(patient) and absf(patient.global_position.x-c.ORIGIN.x-at.x)<4 and absf(patient.global_position.z-c.ORIGIN.z-at.z)<1.4 and absf(patient.global_position.y-c.ORIGIN.y-at.y)<.5
-	# A teammate at the shoulder can use Q by proximity. Never intercept
+	# A teammate at the shoulder can use left click by proximity. Never intercept
 	# the ray to a real player / case with a box attached to their chest.
 	var support_layer=4 if visible and c.public.five_day.event=="E-01" and near_bridge and c.game.players.size()==1 else 0
 	if c.targets.five_evac_support.collision_layer!=support_layer: c.targets.five_evac_support.collision_layer=support_layer

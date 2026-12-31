@@ -14,12 +14,12 @@ func play_scene():
 	await step(40); await point_at(c.targets[door])
 	if not check(c.aim()==door and safe.hint(door).contains("敲门"),"both players can tap from inside"): return
 	if not await join_at("ready"): return
-	if not host: await take(KEY_Q)
+	if not host: await take(MOUSE_BUTTON_LEFT)
 	if not await wait_for(func():return c.public.safe07.get("knocks",{}).has(door),"guest starts the rhythm",4.): return
 	if host:
 		await step(20)
 		print("SECOND_KNOCK ",c.aim()," gap=",float(c.public.total_time)-float(c.public.safe07.knocks[door].taps.front()))
-		await take(KEY_Q)
+		await take(MOUSE_BUTTON_LEFT)
 		print("HOST_RHYTHM ",c.public.safe07.knocks[door])
 	if not await wait_for(func():return c.public.evidence.has("morning_echo"),"one shared reply",6.): return
 	await step(42)

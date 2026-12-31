@@ -1,4 +1,5 @@
 extends RefCounted
+const FieldInput=preload("res://scripts/field_mouse.gd")
 ## E-02 has one real platform and multiple passenger views. The world keeps
 ## custody of the toolbox, cards and seats; the host keeps each journey.
 const Line=preload("res://scripts/campaign/night_junction.gd")
@@ -116,7 +117,7 @@ func announce():
 func train_input(code: int) -> bool:
 	if not choosing(c.public.five_day): return false
 	var j=junction(c.public)
-	if j.delay<=0. and code in [KEY_E,KEY_Q]:
+	if j.delay<=0. and code in [KEY_E,MOUSE_BUTTON_LEFT]:
 		c.request("night_train",str(int(j.wave)),"open" if code==KEY_E else "pass")
 	return true
 
@@ -342,8 +343,7 @@ func rescue_hint(j: Dictionary,p) -> String:
 func input(event: InputEvent,p) -> bool:
 	if not e or c.paused or c.failure or not e.active(c.public): return false
 	if p.downed or event.is_action("pause") or event.is_action("fullscreen"): return false
-	var pressed=event is InputEventKey and event.pressed and not event.echo
-	var key=(event.physical_keycode if event.physical_keycode else event.keycode) if pressed else 0
+	var key=FieldInput.pressed(event)
 	var j=junction(c.public)
 	if j.is_empty(): return false
 	var token=identity(p.peer_id)
@@ -358,9 +358,10 @@ func input(event: InputEvent,p) -> bool:
 			return true
 	if p.rail_phase in ["",Line.SAFE]: return false
 	if p.rail_phase=="film" or Trial.caught(j.people.get(identity(p.peer_id),{})): return true
+	if key==MOUSE_BUTTON_LEFT and (c.game.pointer.input(event) or c.game.pointer.blocked()): return true
 	if c.vitals.input(event): return true
 	if event is InputEventMouseMotion and c.game.pointer.gameplay(): p.screen_look(event.screen_relative)
-	if key in [KEY_E,KEY_Q] and not p.revive_target and c.game.pointer.gameplay():
+	if key in [KEY_E,MOUSE_BUTTON_LEFT] and not p.revive_target and c.game.pointer.gameplay():
 		var row=j.people.get(identity(p.peer_id),{})
 		if row.get("phase","")=="stop": c.request("night_step",str(int(row.serial)),"exit" if key==KEY_E else "pass")
 		elif key==KEY_E and row.get("phase","")=="lock": c.request("night_step",str(int(row.serial)),"pull")

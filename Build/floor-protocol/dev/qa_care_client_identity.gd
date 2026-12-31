@@ -95,9 +95,9 @@ func run():
 	var tag=face.read(care,"five_patient")
 	check(tag.controls.size()==1 and tag.controls[0][1]=="settle" and not str(tag).contains("污染帆布"),"patient tag offers real posture support without an unequipped bottle or repeated shelf instructions")
 	w.c.aimed="five_patient"; w.c.requests=[]
-	var input=InputEventKey.new(); input.keycode=KEY_Q; input.pressed=true
-	check(care.input(input) and w.c.requests==[["five_medical","settle"]],"client Q requests one direct support action with water still in stock")
-	input.echo=true
+	var click=InputEventMouseButton.new(); click.button_index=MOUSE_BUTTON_LEFT; click.pressed=true
+	check(care.input(click) and w.c.requests==[["five_medical","settle"]],"client click requests one direct support action with water still in stock")
+	var input=InputEventKey.new(); input.keycode=KEY_E; input.pressed=true; input.echo=true
 	check(not care.input(input) and w.c.requests.size()==1,"repeated key cannot submit another support request")
 	input.echo=false; input.keycode=KEY_E
 	w.c.public.supplies.water=0

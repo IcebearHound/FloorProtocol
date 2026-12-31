@@ -114,8 +114,8 @@ func route():
 	key(KEY_G); key(KEY_G,false)
 	await process_frame; await process_frame
 	check(not w.carrying(c.model.data,p.peer_id),"normal G sets down the parcel before hiding")
-	key(KEY_Q); key(KEY_Q,false)
-	check(p.hidden,"ordinary Q begins the cabinet transition")
+	key(KEY_E); key(KEY_E,false)
+	check(p.hidden,"ordinary E begins the cabinet transition")
 	for i in 180:
 		c.wardrobe.cabinets.tick(DT); c.model.data.total_time+=DT; w.move_actors(DT)
 		await physics_frame
@@ -125,8 +125,8 @@ func route():
 	advance(.1)
 	check(actor.pursuit.trail==heard and not row.has("tell"),"search does not follow the hidden player into the closet")
 	await capture_endpoint("hidden")
-	check(not c.objective_hud.visible and not c.handbook.quickbar.visible and not c.crosshair.visible and c.prompt.text.contains("[ Q ]"),"quiet cabinet view keeps the way out, not the route clutter")
-	actor.global_position=old; key(KEY_Q); key(KEY_Q,false)
+	check(not c.objective_hud.visible and not c.handbook.quickbar.visible and not c.crosshair.visible and c.prompt.text.contains("[ Esc ]"),"quiet cabinet view keeps the way out, not the route clutter")
+	actor.global_position=old; key(KEY_ESCAPE); key(KEY_ESCAPE,false)
 	for i in 180:
 		c.wardrobe.cabinets.tick(DT)
 		await physics_frame

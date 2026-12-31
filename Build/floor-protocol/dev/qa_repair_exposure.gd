@@ -1,6 +1,6 @@
 extends "res://dev/qa_five_day_continuous.gd"
 ## Real D3-05 save. Set FLOOR_PROTOCOL_EARLY_PHOTO=1 before fitting
-## the rear door to use Q, otherwise E after the four locks engage.
+## the rear door to use 左键, otherwise E after the four locks engage.
 const Print=preload("res://scripts/campaign/repair_exposure.gd")
 var early=false
 var first=""
@@ -41,14 +41,14 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if not await super.physical(task_id,move_to_station): return false
 	if task_id=="back_test" and early:
 		await aim(c.targets.garden_door_left)
-		if not check(c.aim()=="garden_door_left" and "[ Q ] 拍下锁扣" in c.five_day.hint(c.aim()) and c.five_day.reinforcement.rear_photo_offered(c.public,c.aim()),"closed rear door offers an early photograph"): return false
+		if not check(c.aim()=="garden_door_left" and "[ 左键 ] 拍下锁扣" in c.five_day.hint(c.aim()) and c.five_day.reinforcement.rear_photo_offered(c.public,c.aim()),"closed rear door offers an early photograph"): return false
 		await capture_endpoint("early-aim")
-		key(KEY_Q); key(KEY_Q,false)
+		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false)
 		if not await image_at(Print.REAR): return false
-		if not check(not c.public.five_day.done.has("weakness") and c.public.five_day.world.reinforcement.get("rear_photo_pending",false) and not c.five_day.reinforcement.rear_photo_offered(c.public,c.aim()),"receipt without premature callback or another Q offer"): return false
+		if not check(not c.public.five_day.done.has("weakness") and c.public.five_day.world.reinforcement.get("rear_photo_pending",false) and not c.five_day.reinforcement.rear_photo_offered(c.public,c.aim()),"receipt without premature callback or another 左键 offer"): return false
 		await save_checkpoint("early")
 	if task_id=="weakness":
-		if early: return check(false,"Q should remove the return trip")
+		if early: return check(false,"左键 should remove the return trip")
 		if not await image_at(Print.REAR): return false
 	if task_id=="release":
 		if not await image_at(Print.GARAGE): return false

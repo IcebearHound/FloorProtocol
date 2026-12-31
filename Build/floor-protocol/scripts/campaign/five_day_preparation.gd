@@ -59,7 +59,7 @@ func offer(key: String) -> Dictionary:
 	var title=("共用警报" if f.event=="D5-03" else "固定警报") if alarm else "监控备用"
 	var verb="换电池" if alarm else "补电"
 	var hint=title+"  %d%%"%level
-	if spare>0: hint+="  [ Q ] "+verb+" · 电池 ×1"
+	if spare>0: hint+="  [ 左键 ] "+verb+" · 电池 ×1"
 	return {"hint":hint,"title":title,"level":level,"goal":100 if alarm else mini(100,level+50),
 		"verb":verb,"cells":spare,"stored":box_cells()}
 
@@ -132,7 +132,7 @@ func bedtime_blocker(view: Dictionary) -> String:
 		return "先把机器狗送回车库充电座。"
 	if float(device.battery)<Plan.MIN_ROBOT:
 		if not c.phone_power.chargers_powered(view):
-			return c.phone_power.outage_hint(view)+"。也可以靠近机器狗按 Q 换电池。"
+			return c.phone_power.outage_hint(view)+"。也可以靠近机器狗按左键换电池。"
 		return "机器狗电量 %d%%，留在充电座上充到 %d%%。"%[floori(device.battery),int(Plan.MIN_ROBOT)]
 	var bedroom=sleep.bedroom_blocker()
 	if not bedroom.is_empty(): return bedroom

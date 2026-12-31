@@ -217,7 +217,7 @@ func scheduler_diagnostic() -> Dictionary:
 		data["model_seconds_since_switch"]=float(c.model.data.total_time)-float(native_scheduler_start.model_total_time)
 	return data
 func key(code: int,pressed: bool=true,poll: bool=false):
-	var event=InputEventKey.new(); event.physical_keycode=code; event.keycode=code; event.pressed=pressed
+	var event=preload("res://dev/pointer_phone_input.gd").field_event(code,pressed)
 	if poll:
 		Input.parse_input_event(event); Input.flush_buffered_events()
 	if pressed: print("ROUTE_KEY ",code," ui=",game.ui_block," modal=",c.modal_key," aim=",c.aim()," focus=",game.pointer.focused," talking=",c.actions.talking," gear=",p.inventory.equipped)
@@ -235,6 +235,7 @@ func abandon_downed():
 	await step(100)
 
 func held_poll(code: int):
+	if code==MOUSE_BUTTON_LEFT: return # Mouse buttons do not auto-repeat.
 	# Offscreen rendered windows can lose a synthetic held-key state when
 	# desktop focus changes. Maintain the intended hardware hold through echo
 	# events, without re-running the initial interaction or changing timers.
@@ -243,7 +244,7 @@ func held_poll(code: int):
 func dispatched_key(code: int,pressed: bool=true):
 	# Equipment switches live in Player._unhandled_input. Re-enable the normal
 	# Game -> GUI -> unhandled chain for this event instead of stopping at _input.
-	var event=InputEventKey.new(); event.physical_keycode=code; event.keycode=code; event.pressed=pressed
+	var event=preload("res://dev/pointer_phone_input.gd").field_event(code,pressed)
 	print("ROUTE_DISPATCHED_KEY ",code," pressed=",pressed," ui=",game.ui_block," gear=",p.inventory.equipped)
 	game.set_process_input(true)
 	Input.parse_input_event(event); Input.flush_buffered_events()
@@ -950,8 +951,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			if not await walk_target("original stored medical card","five_lower_stock",c.five_day.approach("five_medical_surface")): return false
 			await aim(c.targets.five_lower_stock)
 			if not check(c.aim()=="five_lower_stock","normal ray selects reserve from original medical work position"): return false
-			key(KEY_Q); key(KEY_Q,false); await step(3)
-			if not check(c.modal_key=="five_lower_stock","normal Q opens reserve for original medical card"): return false
+			key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
+			if not check(c.modal_key=="five_lower_stock","normal 左键 opens reserve for original medical card"): return false
 			if not await actual_button("取回医疗图示卡"): return false
 			if not check(not c.panel.visible and c.get_meta("physical_pickup","")=="gear_take:medical_card","reserve selection waits for original card handoff"): return false
 			await aim(c.targets.five_lower_stock); key(KEY_E); key(KEY_E,false); await step(3)
@@ -1117,8 +1118,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 				await step()
 			return check(c.public.five_day.done.has(task_id) and not c.panel.visible,"one gesture shows the original "+document)
 		if task_id in ["batch","terminal","medical"]: await capture_endpoint("checkpoint-"+task_id)
-		key(KEY_Q); key(KEY_Q,false); await step(6)
-		if not check(c.panel.visible and c.modal_key=="five_evac_record" and c.field_panel.has_dock and c.five_day.evacuation.record_key==target_id,"Q shows just this physical source: "+task_id): return false
+		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(6)
+		if not check(c.panel.visible and c.modal_key=="five_evac_record" and c.field_panel.has_dock and c.five_day.evacuation.record_key==target_id,"左键 shows just this physical source: "+task_id): return false
 		if task_id=="answer" and not await station_callback(): return false
 		await capture_endpoint("source-"+task_id)
 		if task_id=="batch" and OS.get_environment("FLOOR_PROTOCOL_COUNTER_PASS")=="1":
@@ -1192,15 +1193,15 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(aimed=="five_medical_power" and c.five_day.hint(aimed).contains("[ E ]") and "power_light" in choices and "power_camera" in choices,"one E target on the visible bedside switch exposes both power choices, not the tray"): return false
 	var work_key=KEY_E
 	if event=="D4-01" and task_id=="camera":
-		work_key=KEY_Q
+		work_key=MOUSE_BUTTON_LEFT
 		var commands=c.five_day.hint(aimed)
-		if not check(aimed=="computer" and commands.count("[ E ]")==1 and commands.count("[ Q ]")==1,"monitor and saved recording have separate keys on the same terminal"): return false
+		if not check(aimed=="computer" and commands.count("[ E ]")==1 and commands.count("[ 左键 ]")==1,"monitor and saved recording have separate keys on the same terminal"): return false
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.panel.visible and c.modal_key=="handbook" and not c.public.five_day.done.has("camera"),"computer E still opens the household terminal, not the story replay"): return false
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	elif aimed in c.door_keys() and not c.five_day.interaction.door_action(event,task):
-		work_key=KEY_R if aimed=="home_door" else KEY_Q
-		var legend="[ "+("按住 " if task.mode=="hold" else "")+OS.get_keycode_string(work_key)+" ]"
+		work_key=KEY_R if aimed=="home_door" else MOUSE_BUTTON_LEFT
+		var legend="[ "+("按住 " if task.mode=="hold" else "")+preload("res://scripts/field_mouse.gd").caption(work_key)+" ]"
 		var commands=c.five_day.hint(aimed)
 		var site=c.five_day.station_target(task.station)
 		if not check(aimed==c.five_day.action_key(task.station) and site.collision_layer==0 and commands.count("[ E ]")==1 and commands.count(legend)==1 and not "[ 按住 E ]" in commands,"one door, one ordinary E and one work key: "+task_id+" "+commands): return false
@@ -1341,7 +1342,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		var actual=c.optical_views[channel].get_node("OpticalCamera")
 		if not check(actual.global_position.distance_to(original_pose.origin)<.002 and actual.global_basis.z.dot(original_pose.basis.z)>.99999,"installed sensor reproduces preview origin and angle: "+channel): return false
 	if task.mode=="hold":
-		if not check(Input.is_physical_key_pressed(work_key),"physical held-key polling works"): return false
+		if not check(preload("res://scripts/field_mouse.gd").held(work_key),"physical held-key polling works"): return false
 		if event=="D3-02" and task_id in ["trolley","wheelchair"]:
 			# The player holds E only. Re-aiming or steering in the driver would
 			# conceal a dropped grip as the trolley turns or passes the door.
@@ -1457,7 +1458,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 				if needle.get("phase","")=="active" and float(needle.clock)/c.five_day.skill_checks.Check.PERIOD>=float(needle.start)+c.five_day.skill_checks.Check.WIDTH*.5 and c.five_day.skill_checks.submitted_round!=needle.round:
 					key(KEY_SPACE); key(KEY_SPACE,false)
 				if i in [60,180,600]:
-					print("CONTINUOUS_HOLD_DIAGNOSTIC event=",event," task=",task_id," actual_aim=",c.aim()," displayed=",c.presentation_aim()," held_key=",Input.is_physical_key_pressed(work_key)," local_hold=",c.five_day.local_hold," progress=",c.public.five_day.holds.get(task_id,{})," position=",p.position-c.ORIGIN," ui_block=",game.ui_block," downed=",p.downed)
+					print("CONTINUOUS_HOLD_DIAGNOSTIC event=",event," task=",task_id," actual_aim=",c.aim()," displayed=",c.presentation_aim()," held_key=",preload("res://scripts/field_mouse.gd").held(work_key)," local_hold=",c.five_day.local_hold," progress=",c.public.five_day.holds.get(task_id,{})," position=",p.position-c.ORIGIN," ui_block=",game.ui_block," downed=",p.downed)
 				await step()
 				if fitting and not fitting_captured and float(c.public.five_day.holds.get(task_id,{}).get("progress",0))>=.5:
 					fitting_captured=true
@@ -1502,7 +1503,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await capture_endpoint("night-window-face")
 		await step(5*60-90)
 	elif event=="D4-01" and task_id=="camera":
-		if not check(c.panel.visible and c.modal_key=="five_group_replay","computer Q opens actual stored optical replay"): return false
+		if not check(c.panel.visible and c.modal_key=="five_group_replay","computer 左键 opens actual stored optical replay"): return false
 		if not check(c.public.five_day.world.group_visit.frames.size()>=3 and not c.five_day.group_visit.textures.is_empty(),"replay decodes actual captured frames"): return false
 		await capture_endpoint("group-approach-replay")
 		if OS.get_environment("FLOOR_PROTOCOL_INSPECT_TAPE")=="1":
@@ -1546,8 +1547,8 @@ func visitor(task_id: String) -> bool:
 	if c.actions.talking.is_empty():
 		if not await walk("door mirror",point("visitor")): return false
 		await aim(c.targets.home_door)
-		key(KEY_Q); await step(3)
-	if not check(c.actions.talking=="visitor","Q opens real visitor choices (aim="+c.aim()+", notice="+c.notice.text+")"): return false
+		key(MOUSE_BUTTON_LEFT); await step(3)
+	if not check(c.actions.talking=="visitor","左键 opens real visitor choices (aim="+c.aim()+", notice="+c.notice.text+")"): return false
 	var task=c.five_day.Rules.find_task(c.public,task_id)
 	if c.five_day.interaction.automatic(event,task):
 		if not check(is_instance_valid(c.actions.camera) and c.actions.camera.current,"actual peephole camera is active for parcel observation"): return false
@@ -2012,7 +2013,7 @@ func prepare_medical_supplies() -> bool:
 			if not await walk_target("take original bedside "+item,target_key,c.five_day.approach(target_key)): return false
 			await aim(target)
 			if not check(c.aim()==target_key,"normal ray selects actual stored medical object: "+item): return false
-			var pickup=KEY_Q if separate and item=="medical_kit" and supplies.together(care.state().supplies) else KEY_E
+			var pickup=MOUSE_BUTTON_LEFT if separate and item=="medical_kit" and supplies.together(care.state().supplies) else KEY_E
 			key(pickup); key(pickup,false); await step(3)
 			if care.state().supplies[item].mode!="held":
 				print("CARE_PICKUP_DIAGNOSTIC item=",item," state=",care.state().supplies[item]," accessible=",c.Reach.accessible(p,target)," physical_aimed=",preload("res://scripts/campaign/physical_items.gd").aimed(p,target,4.6)," aim=",c.aim()," notice=",c.notice.text," token=",c.member_tokens[p.peer_id]," carried=",supplies.carried(c.member_tokens[p.peer_id])," target_at=",target.global_position-c.ORIGIN," eye=",p.camera.global_position-c.ORIGIN," gear=",p.inventory.equipped," downed=",p.downed," hidden=",p.hidden," traversing=",p.traversing)
@@ -2493,13 +2494,13 @@ func night_door(task: Dictionary) -> bool:
 		return check(c.public.five_day.done.has("shutter") and not c.public.five_day.holds.has("shutter"),"one shutter operation; no second story command")
 	await aim(c.targets[door])
 	var hint=w.hint(c.aim())
-	if not check(c.aim()==door and "[ E ] 开门" in hint and "[ 按住 Q ]" in hint and not c.public.five_day.done.has(task.id),"ordinary and secondary actions share the leaf"): return false
+	if not check(c.aim()==door and "[ E ] 开门" in hint and "[ 按住 左键 ]" in hint and not c.public.five_day.done.has(task.id),"ordinary and secondary actions share the leaf"): return false
 	var latch=w.reinforcement.hardware.inner[0]
 	var poses=[]
-	key(KEY_Q,true,true)
+	key(MOUSE_BUTTON_LEFT,true,true)
 	for i in 260:
 		if c.public.five_day.done.has(task.id): break
-		if i%6==0: held_poll(KEY_Q)
+		if i%6==0: held_poll(MOUSE_BUTTON_LEFT)
 		await step()
 		var fraction=w.night.progress(task.id)
 		if poses.size()<3 and fraction>=[.1,.44,.86][poses.size()]:
@@ -2507,8 +2508,8 @@ func night_door(task: Dictionary) -> bool:
 			if is_instance_valid(grip) and grip.is_visible_in_tree():
 				poses.append(grip.transform)
 				await capture_endpoint("night-"+str(task.id)+"-"+str(poses.size()))
-	key(KEY_Q,false,true); await step(3)
-	if not check(poses.size()==3 and w.interaction.closed(door) and c.public.five_day.done.has(task.id),"Q animates the work without reopening the leaf: "+door): return false
+	key(MOUSE_BUTTON_LEFT,false,true); await step(3)
+	if not check(poses.size()==3 and w.interaction.closed(door) and c.public.five_day.done.has(task.id),"左键 animates the work without reopening the leaf: "+door): return false
 	if task.id=="glass": return check(w.night.boards.get_children().all(func(b): return b.visible and b.get_child(1).collision_layer==1),"all seven boards seated")
 	return check(poses[0].origin.distance_to(poses[1].origin)>.12 and absf(poses[1].origin.x-poses[2].origin.x)>.09 and not poses[2].basis.is_equal_approx(latch.get_node("ReleaseHandle").basis),"bolt offered, slid into keeper and handle turned down")
 
@@ -2593,9 +2594,9 @@ func third_day_route():
 		var mattress=str(bed.get_meta("campaign_target","bed"))
 		if not check(c.furniture.furniture.has(mattress) and c.furniture.hint(mattress).is_empty() and not "躺下" in c.prompt.text,"the wake-up search owns the mattress"): return
 		await capture_endpoint("d3-06-after-wake-flashlight")
-		key(KEY_Q); key(KEY_Q,false); await step(4)
+		key(KEY_E); key(KEY_E,false); await step(4)
 		c.request("furniture","rest",mattress); await step(4)
-		if not check(c.furniture.session(p.peer_id).is_empty() and p.camera.current,"Q and a delayed nap request leave the player upright"): return
+		if not check(c.furniture.session(p.peer_id).is_empty() and p.camera.current,"E and a delayed nap request leave the player upright"): return
 		for task in ["breach","chicken","wrap","dispose","shutter","glass","bolt","seventh","rest","face"]:
 			if c.public.five_day.done.has(task): continue
 			if task=="wrap":
@@ -2867,8 +2868,8 @@ func charge_phone_if_low(minimum_level: float=25) -> bool:
 	var before: float=c.phone_power.level()
 	var fast=c.phone_power.rapid_limit(c.public,c.phone_power.state())>=85.
 	if fast:
-		key(KEY_Q); key(KEY_Q,false); await step(4)
-		if not check(c.phone_power.state().get("rapid",false),"Q transfers reserve power at the actual pad"):return false
+		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(4)
+		if not check(c.phone_power.state().get("rapid",false),"左键 transfers reserve power at the actual pad"):return false
 		await capture_endpoint("emergency-charge")
 	for frame in 60*600:
 		if c.phone_power.level()>=85 or c.failure or p.downed or not c.phone_power.chargers_powered(c.public) or c.phone_power.state().get("source","")!=chosen: break
@@ -3273,7 +3274,7 @@ func fourth_day_lure_route():
 		if not await close_door(door): return
 	if not await Survival.bottle(self,"actual clear-house recovery before entrance repairs",45): return
 	if not await walk_target("retrieve real repair materials from lower storage","five_lower_stock",point("bath_storage")): return
-	await aim(c.targets.five_lower_stock); key(KEY_Q); key(KEY_Q,false); await step(3)
+	await aim(c.targets.five_lower_stock); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
 	var repairs=0
 	for frame in ["repair_shutter","repair_inner"]:
 		if not c.public.five_day.done.has(frame): repairs+=1
@@ -3399,7 +3400,7 @@ func fifth_day_blueprint_route():
 		if c.panel.visible: key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	if c.public.five_day.event=="D5-01":
 		if not await walk("north window timber observation gap",point("living_window")): return
-		await aim(c.targets.five_siege_window); key(KEY_Q); key(KEY_Q,false); await step(3*60)
+		await aim(c.targets.five_siege_window); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3*60)
 		if not check(is_instance_valid(c.five_day.siege.peek) and c.five_day.siege.visible_count()>=3,"actual fixed timber gap sees deployed street crowd"): return
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 		if not await wait_story_fact("D5-01","siege"): return
@@ -3492,8 +3493,8 @@ func fifth_day_well_route():
 			if not check(c.public.five_day.items.get("well_tools",false),"normal E retrieves reachable obstruction before resumed maintenance route"): return
 		if not await home_dispenser_drink(): return
 		if not await walk("indoor service-side observation terminal",point("bypass_indicator")): return
-		await aim(c.targets.five_bypass_indicator); key(KEY_Q); key(KEY_Q,false); await step(3)
-		if not check(c.modal_key==u.watch.PANEL,"normal Q opens actual well-mouth observation terminal"): return
+		await aim(c.targets.five_bypass_indicator); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
+		if not check(c.modal_key==u.watch.PANEL,"normal 左键 opens actual well-mouth observation terminal"): return
 		if not await operate_yard(u): return
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 		var entry=point("home_door")
@@ -3512,20 +3513,20 @@ func fifth_day_well_route():
 		if absf(lift.state().height-geo.CENTER.y)>.015:
 			await aim(c.targets[lift.CALL])
 			if not check(c.aim()==lift.CALL,"normal ray selects the fixed outdoor service-well call point"): return
-			key(KEY_Q); key(KEY_Q,false)
+			key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false)
 			for i in 600:
 				if not lift.state().resetting: break
 				await step()
-			if not check(absf(lift.state().height-geo.CENTER.y)<.015,"normal Q brings parked empty cabin to the actual surface landing"): return
-		await aim(c.targets[lift.DOOR]); key(KEY_Q); key(KEY_Q,false); await step(60)
-		if not check(lift.state().door>.99,"normal Q opens grounded maintenance-cage seal"): return
+			if not check(absf(lift.state().height-geo.CENTER.y)<.015,"normal 左键 brings parked empty cabin to the actual surface landing"): return
+		await aim(c.targets[lift.DOOR]); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(60)
+		if not check(lift.state().door>.99,"normal 左键 opens grounded maintenance-cage seal"): return
 		if not await walk_line("enter grounded single-person maintenance cage",c.ORIGIN+geo.CENTER): return
-		await aim(c.targets[lift.CONTROL]); key(KEY_Q); key(KEY_Q,false); await step(60)
-		if not check(lift.state().door<.01,"normal Q seals occupied maintenance cage"): return
+		await aim(c.targets[lift.CONTROL]); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(60)
+		if not check(lift.state().door<.01,"normal 左键 seals occupied maintenance cage"): return
 		if not await physical("cage",false): return
 		if not await lift_drive("surface to actual lower maintenance bank",KEY_S,geo.BOTTOM): return
-		key(KEY_Q); key(KEY_Q,false); await step(60)
-		if not check(lift.state().door>.99 and not p.traversing,"normal Q opens lower seal and releases walking"): return
+		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(60)
+		if not check(lift.state().door>.99 and not p.traversing,"normal Esc opens lower seal and releases walking"): return
 		if not await walk_line("exit lower cage onto real maintenance landing",c.ORIGIN+Vector3(geo.CENTER.x,geo.BOTTOM,geo.CENTER.z+1.15)): return
 	if not c.public.five_day.done.has("plate") and not await maintenance_guidance(): return
 	for task in ["plate","module","mark","crank","rubbing"]:
@@ -3558,16 +3559,16 @@ func fifth_day_well_route():
 		if not await physical(task): return
 		if task=="module": await capture_endpoint("well-module-seated")
 	if not await walk("lower well-mouth optical observation terminal",c.targets[u.watch.TARGET].get_parent().to_global(c.targets[u.watch.TARGET].get_meta("approach"))): return
-	await aim(c.targets[u.watch.TARGET]); key(KEY_Q); key(KEY_Q,false); await step(3)
+	await aim(c.targets[u.watch.TARGET]); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
 	if not await check_well_mouth(u): return
 	if not check(is_instance_valid(u.watch.feed) and u.watch.feed.texture!=null and float(c.public.total_time)-u.watch.displayed_at>=2,"actual lower terminal shows at least two-second-delayed optical well mouth"): return
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	if not await walk("return from workbench to lower landing",c.ORIGIN+Vector3(geo.CENTER.x,geo.BOTTOM,geo.CENTER.z+1.15)): return
 	if not await walk_line("re-enter lower maintenance cage",c.ORIGIN+Vector3(geo.CENTER.x,geo.BOTTOM,geo.CENTER.z)): return
-	await aim(c.targets[lift.CONTROL]); key(KEY_Q); key(KEY_Q,false); await step(60)
-	if not check(lift.state().door<.01,"normal Q reseals lower maintenance cage"): return
+	await aim(c.targets[lift.CONTROL]); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(60)
+	if not check(lift.state().door<.01,"normal 左键 reseals lower maintenance cage"): return
 	if not await lift_drive("actual lower bank to surface",KEY_W,geo.CENTER.y): return
-	key(KEY_Q); key(KEY_Q,false); await step(60)
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(60)
 	if not await walk_line("exit maintenance cage onto original surface lane",c.ORIGIN+geo.CENTER+Vector3(0,0,1.2)): return
 	if not c.public.five_day.items.get("well_tools",false):
 		var toolbox=c.targets[u.tools_line.KEY]
@@ -3690,7 +3691,7 @@ func fifth_day_refuge_route():
 			elif c.five_day.preparation.reserve.total(c.model.data,"water")>0:
 				if int(c.model.data.supplies.get("water",0))<=0:
 					if not await walk_target("original bottle for critical dehydration","five_lower_stock",point("medical_surface")): return
-					await aim(c.targets.five_lower_stock); key(KEY_Q); key(KEY_Q,false); await step(3)
+					await aim(c.targets.five_lower_stock); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
 					if not await reserve_pickup("取出一份饮水","water"): return
 				if not await drink_water(65): return
 		if not await prepare_medical_supplies(): return
@@ -3732,7 +3733,7 @@ func fifth_day_refuge_route():
 				key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 				if not check(not care.state().comfort and care.position_work.is_empty(),"inspecting and closing a tag never starts care"): return
 				await aim(c.targets.five_patient)
-				var sit=KEY_Q if bottles>0 else KEY_E
+				var sit=MOUSE_BUTTON_LEFT if bottles>0 else KEY_E
 				key(sit); key(sit,false); await step(60)
 				if not check(not care.position_work.is_empty() and care.position_rig_ready(),"one contextual key starts the original injured avatar's real seated posture"): return
 				await capture_endpoint("medical-posture-care")
@@ -3814,8 +3815,8 @@ func dawn_evacuation_route():
 			if not check(not c.five_day.underground.tools_line.body.visible and not c.public.five_day.world.reserve.gear.has("well_tools"),"dawn custody exposes only one original tool case"): return
 		if not c.public.five_day.done.has("observe"):
 			if not await walk("real double-gate hatch observation end",point("hatch_observation")): return
-			await aim(c.targets.five_evac_view); key(KEY_Q); key(KEY_Q,false); await step(3)
-			if not check(c.modal_key=="five_evac_record" and evacuation.observation.views.size()==2,"normal Q opens two independent physical gate optics"): return
+			await aim(c.targets.five_evac_view); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
+			if not check(c.modal_key=="five_evac_record" and evacuation.observation.views.size()==2,"normal 左键 opens two independent physical gate optics"): return
 			await step(48)
 			var channels=evacuation.observation.channels
 			key(KEY_2); key(KEY_2,false); await step(12)
@@ -3865,24 +3866,24 @@ func dawn_evacuation_route():
 			if not check(p.crouching,"normal crouch lowers original injured rig beside the rail"): return
 			await aim(c.targets.five_evac_support)
 			if not check(c.aim()=="five_evac_support","normal ray selects real rail-support interaction beside injured carrier"): return
-			key(KEY_Q); key(KEY_Q,false); await step(3)
-			if not check(evacuation.route.state().support==c.member_tokens[1],"normal Q starts the original rail-contact acquisition"): return
+			key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
+			if not check(evacuation.route.state().support==c.member_tokens[1],"normal 左键 starts the original rail-contact acquisition"): return
 			if OS.get_environment("FLOOR_PROTOCOL_RAIL_FREELOOK")=="1":
 				key(KEY_CTRL,false,true); Input.action_release("crouch")
 				await step(18)
 				if not check(p.crouching and evacuation.route.solo_rail(p),"the acquired grip keeps the body low after releasing Ctrl"): return
-				key(KEY_Q); key(KEY_Q,false); await step(12)
-				if not check(evacuation.route.state().support=="" and not p.crouching,"Q releases the grip and restores normal posture"): return
+				key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(12)
+				if not check(evacuation.route.state().support=="" and not p.crouching,"Esc releases the grip and restores normal posture"): return
 				key(KEY_CTRL,true,true); Input.action_press("crouch"); await step(28)
 				await aim(c.targets.five_evac_support)
-				key(KEY_Q); key(KEY_Q,false); await step(6)
+				key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(6)
 				key(KEY_CTRL,false,true); Input.action_release("crouch")
 			else:
 				p.yaw=PI*.5; p.pitch=0
 			for i in 120:
 				if evacuation.route.supported() or evacuation.route.state().support!=c.member_tokens[1]: break
 				await step()
-			if not check(evacuation.route.supported(),"normal Q chooses solo injured player's supported crossing"): return
+			if not check(evacuation.route.supported(),"normal 左键 chooses solo injured player's supported crossing"): return
 			# Preserve contact while walking; inspect the crossing's state at
 			# native frames before adding a GPU readback at this sensitive grip.
 			# Walk fully onto the far landing before releasing the case. The
@@ -3987,8 +3988,8 @@ func medical_guidance_fallback() -> bool:
 	if not await walk("clean medical surface for interrupted nurse call",point("medical_surface")): return false
 	await aim(c.targets.five_medical_surface)
 	if not check(c.aim()=="five_medical_surface","normal ray selects real care surface for backup guidance"): return false
-	key(KEY_Q); key(KEY_Q,false); await step(3)
-	if not check(c.panel.visible and c.modal_key=="five_medical_surface","normal Q opens actual treatment guidance panel"): return false
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
+	if not check(c.panel.visible and c.modal_key=="five_medical_surface","normal 左键 opens actual treatment guidance panel"): return false
 	if not await actual_button("通话中断，改用已带回的图示卡"): return false
 	print("GUIDANCE progress before=",progress," after=",c.model.data.five_day.holds.get("dress",{}).get("progress",0)," guidance=",care.state().guidance)
 	if not check(care.state().guidance=="card" and care.state().opened==before.opened and care.state().consumed==before.consumed and c.five_day.preparation.reserve.state().gear.get("medical_kit",false)==kit and c.public.five_day.injury.token==token and c.public.five_day.injury.get("used",[])==used and absf(float(c.model.data.five_day.holds.get("dress",{}).get("progress",0))-progress)<.001,"actual guidance button preserves same patient, partial dressing, opened kit and unspent supplies"): return false
@@ -4504,7 +4505,7 @@ func refuge_device(kind: String) -> bool:
 	if kind in ["radio","correction"]:
 		if not await aim_receiver_surface(): return false
 	else: await aim(c.five_day.station_target(station))
-	key(KEY_Q if kind=="archive" else KEY_E); key(KEY_Q if kind=="archive" else KEY_E,false); await step(3)
+	key(MOUSE_BUTTON_LEFT if kind=="archive" else KEY_E); key(MOUSE_BUTTON_LEFT if kind=="archive" else KEY_E,false); await step(3)
 	if kind=="radio" and c.modal_key=="five_refuge_radio" and c.five_day.refuge_radio.page=="correction":
 		if not await actual_button("复查先前待命记录"): return false
 	if not check(c.modal_key=="five_refuge_radio" and c.five_day.refuge_radio.page==kind,"normal key opens actual device record: "+kind): return false
@@ -4552,7 +4553,7 @@ func actual_button(text: String) -> bool:
 func reserve_pickup(text: String,item: String) -> bool:
 	if not await acknowledge_items(): return false
 	if not c.panel.visible:
-		await aim(c.targets.five_lower_stock); key(KEY_Q); key(KEY_Q,false); await step(3)
+		await aim(c.targets.five_lower_stock); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
 	if not check(c.panel.visible and c.modal_key=="five_lower_stock","actual reserve panel is open before selecting "+item): return false
 	var carried=int(c.public.supplies.get(item,0))
 	var stored=int(c.public.five_day.world.reserve.goods.get(item,0))
@@ -4665,8 +4666,8 @@ func refuge_alarm() -> bool:
 		if not await walk_target("bathroom stored alarm battery","five_lower_stock",point("bath_storage")): return false
 		await aim(c.targets.five_lower_stock)
 		if not check(c.aim()=="five_lower_stock","normal ray selects bathroom battery reserve"): return false
-		key(KEY_Q); key(KEY_Q,false); await step(3)
-		if not check(c.panel.visible and c.modal_key=="five_lower_stock","normal Q opens actual alarm battery reserve"): return false
+		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
+		if not check(c.panel.visible and c.modal_key=="five_lower_stock","normal 左键 opens actual alarm battery reserve"): return false
 		var stored_before=int(c.five_day.preparation.reserve.state().goods.get("battery",0))
 		var carried_before=int(c.model.data.supplies.get("battery",0))
 		if not await reserve_pickup("取出一份备用电池","battery"): return false
@@ -4679,8 +4680,8 @@ func refuge_alarm() -> bool:
 		if c.public.five_day.world.well_aid.alarm_on:
 			key(KEY_E); key(KEY_E,false); await step(3)
 			if not check(not c.public.five_day.world.well_aid.alarm_on,"normal E stops exterior sound before battery replacement"): return false
-	key(KEY_Q); key(KEY_Q,false); await step(3)
-	if not check(c.panel.visible and c.modal_key=="five_fixed_alarm","normal Q inspects actual alarm device"): return false
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
+	if not check(c.panel.visible and c.modal_key=="five_fixed_alarm","normal 左键 inspects actual alarm device"): return false
 	if float(c.public.five_day.world.preparation.get("alarm_energy",0))<=50:
 		var before=int(c.model.data.supplies.get("battery",0))
 		if not await actual_button("更换备用电池"): return false
@@ -4719,10 +4720,11 @@ func preparation_stock() -> bool:
 			print("LATCH ",p.inventory.equipped," / ",reserve.hint()," prompt ",c.prompt.text)
 			if not check(c.aim()=="five_lower_stock" and reserve.hint().begins_with("[ 按住 E ]") and c.prompt.text==reserve.hint() and not c.panel.visible,"only the stock shortage offers a direct hold"): return false
 		else:
-			key(KEY_Q); key(KEY_Q,false); await step(6); await process_frame
+			key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(6); await process_frame
 			var scroll=c.panel_body.get_parent()
 			if not check(c.modal_key=="five_lower_stock" and not scroll.get_v_scroll_bar().visible and c.panel_body.size.x<=scroll.size.x+1,"manifest fits all current gear without scrolling"): return false
 		await capture_endpoint("reserve-"+current_endpoint())
+		if not latch and not await opening_click(c.panel_body.find_child("FillShortages",true,false),"select packing on the manifest"): return false
 		key(KEY_E,true,true)
 		var witnessed=false
 		for tick in 900:
@@ -4761,8 +4763,8 @@ func preparation_stock() -> bool:
 		if not check(c.aim()=="five_lower_stock","normal ray selects storage with original radio in hands"): return false
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.Domestic.radio_location(c.public)=="bathroom" and c.public.five_day.world.reserve.radio_cell and reserve.total(c.public,"battery")==cells_before-1,"actual E places original radio and installs exactly one independent cell"): return false
-	await aim(c.targets.five_lower_stock); key(KEY_Q); key(KEY_Q,false); await step(3)
-	if not check(c.panel.visible and c.modal_key=="five_lower_stock","actual Q opens lower bathroom stock panel"): return false
+	await aim(c.targets.five_lower_stock); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
+	if not check(c.panel.visible and c.modal_key=="five_lower_stock","actual 左键 opens lower bathroom stock panel"): return false
 	if not c.public.five_day.world.reserve.radio_cell and not await actual_button("放置收音机并装入一节独立电池"): return false
 	if not check(c.five_day.preparation.reserve.guard().is_empty(),"actual deposited goods, medical kit, portable power and independently powered radio satisfy reserve"): return false
 	await capture_endpoint("preparation-stored-reserve")

@@ -37,7 +37,7 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 		if not await super.walk_line("return to bedside",c.map.to_global(Vector3(x,0,-11.543)),false,.02): return false
 		await aim(c.targets[latch])
 		if not check(c.aim()==latch and intake.hint(latch).contains("敲门") and not c.Reach.accessible(p,c.targets[latch],2.),"both wake options are available before approaching the slot"): return false
-		key(KEY_Q); key(KEY_Q,false); await step(24)
+		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(24)
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
 		var frozen=c.model.data.total_time
 		await step(70)
@@ -49,7 +49,7 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 	var safe=c.safe07; var door=safe.room_for(int(safe.live_row(p.peer_id).bed))
 	if label=="morning hallway":
 		if not check(not safe.service_view.ticket.visible and not safe.service_view.cuff.visible,"no floating stubs on the way to breakfast"): return false
-		if not check(c.handbook.destination()=="meal" and not safe.hint(door).contains("敲门"),"breakfast guidance replaces the door and Q disappears"): return false
+		if not check(c.handbook.destination()=="meal" and not safe.hint(door).contains("敲门"),"breakfast guidance replaces the door and 左键 disappears"): return false
 		var snapshot=c.public.safe07.knocks.duplicate(true)
 		c.request("safe07","knock",door); await step(2)
 		return check(c.public.safe07.knocks==snapshot,"a departed visitor cannot be summoned from the corridor")
@@ -69,11 +69,11 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 	c.request("safe07","knock",other); await step(2)
 	if not check(not c.public.safe07.get("knocks",{}).has(other),"no tapping the remote dormitory"): return false
 	if not knock_path():
-		if "--cut" in OS.get_cmdline_user_args(): key(KEY_Q); key(KEY_Q,false); await step(7)
+		if "--cut" in OS.get_cmdline_user_args(): key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(7)
 		return true
 	physics_frame.connect(monitor_knocks)
 	for pause in [17,31,12]:
-		key(KEY_Q); key(KEY_Q,false)
+		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false)
 		c.request("safe07","knock",door)
 		await step(pause)
 	var taps=c.public.safe07.knocks[door].taps

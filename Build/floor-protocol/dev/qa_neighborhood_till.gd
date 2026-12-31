@@ -24,7 +24,7 @@ func drill():
 		await floor_test.shot(station+"-aim")
 		if not check(c.aim()==station and Rules.SHOPS[station][1] in c.prompt.text,"aim for "+station):continue
 		if station!="shop":
-			await tap(KEY_Q)
+			await tap(MOUSE_BUTTON_LEFT)
 			if check(c.actions.talking==station,"independent question at "+station):
 				check(c.actions.options.any(func(o):return o.action in ["civic_info","civic_visit"]) and not c.actions.options.any(func(o):return o.action=="civic_buy"),"one dialogue, no list of prices")
 				await tap(KEY_1); await create_timer(.38).timeout
@@ -92,7 +92,7 @@ func drill():
 		check(not game.ui_block and not c.panel.visible and c.counter==null,"return control without keeping a live shelf")
 		await create_timer(.25).timeout
 		if station=="diner_service":
-			await tap(KEY_Q)
+			await tap(MOUSE_BUTTON_LEFT)
 			if check(c.actions.talking==station and c.actions.options.size()==1,"return to witness"):
 				check(c.actions.options[0].text==Rules.Civic.Ticket.STAFF[station][4],"new question about the other seat")
 				await tap(KEY_1)

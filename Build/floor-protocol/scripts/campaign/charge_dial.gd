@@ -51,9 +51,9 @@ func update_dial():
 	eta=ceili((cap-battery)/power.RAPID_RATE)
 	title="已充满" if charge==100 else "充电中断" if not mains_on else "应急快充" if rapid else "无线充电"
 	verbs=[["E","拿回手机"]]
-	if available: verbs.append(["Q","停止快充" if rapid else "快充至 %d%%"%ceiling])
+	if available: verbs.append(["左键","停止快充" if rapid else "快充至 %d%%"%ceiling])
 	accessibility_name="手机 %d%%，%s，E 拿回手机"%[charge,title]
-	if available: accessibility_name+="，Q "+str(verbs[1][1])+"，预计消耗备用电 %d%%"%cost
+	if available: accessibility_name+="，左键 "+str(verbs[1][1])+"，预计消耗备用电 %d%%"%cost
 	var index=Time.get_ticks_msec()/66 if mains_on and charge<100 else (charge if mains else -1-supply)
 	if index!=phase:
 		phase=index

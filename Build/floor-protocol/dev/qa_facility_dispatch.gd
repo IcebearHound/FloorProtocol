@@ -112,10 +112,10 @@ func drill():
 	if not check(guide.selected=="supply_9","finding the locker hands tracking back to the fuse"): return
 	await floor_test.shot("storage")
 	if "--inspect" in OS.get_cmdline_user_args() and not await inspect(chest,stock,left): return
-	var event=InputEventKey.new(); event.keycode=KEY_E; event.physical_keycode=KEY_E; event.shift_pressed=true; event.pressed=true
+	var event=InputEventKey.new(); event.keycode=KEY_ENTER; event.physical_keycode=KEY_ENTER; event.shift_pressed=true; event.pressed=true
 	Input.parse_input_event(event); await process_frame; await process_frame
-	await key_event(KEY_E,false); await floor_test.wait(.18)
-	if not check(p.has_meta("physical_container") and not p.inventory.bag_open and stock.battery==3,"Shift+E selects but does not remotely take the battery stack"): return
+	await key_event(KEY_ENTER,false); await floor_test.wait(.18)
+	if not check(p.has_meta("physical_container") and not p.inventory.bag_open and stock.battery==3,"Shift+Enter selects but does not remotely take the battery stack"): return
 	var readout=preload("res://scripts/facility_readout.gd")
 	var actions=readout.supply_actions(game,chest.KEY)
 	if not check(actions.size()>=2 and actions.front()[0]=="E" and str(actions.front()[1])=="取出备用电池 ×3" and actions.back()==["V","查看箱内"],"show the real quantity and how to reopen the box"): return
@@ -205,7 +205,7 @@ func inspect(chest,stock: Dictionary,left: bool) -> bool:
 	for i in view.Storage.ITEMS.size():
 		if not check(view.cell(i,0).end.x<846,"visible tray clears the bag "+str(i)): return false
 	var rows=view.commands(true)
-	if not check(view.selected==0 and rows.size()==1 and rows[0].key=="E" and rows[0].title=="取出 ×3","empty pockets cannot offer Q; stack uses the actual three cells"): return false
+	if not check(view.selected==0 and rows.size()==1 and rows[0].key=="左键" and rows[0].title=="取出 ×3","empty pockets cannot offer deposit; stack uses the actual three cells"): return false
 	await floor_test.wait(2.64)
 	await floor_test.shot("claimants")
 	if not check(game.state.elapsed>now+2. and game.players.size()==1 and monitor.occupants==2 and monitor.triggered,"the clock continues and a second face appears, not a second player"): return false
@@ -231,23 +231,25 @@ func deposit(chest,stock: Dictionary) -> bool:
 	await tap(KEY_LEFT); await floor_test.wait(.16)
 	await floor_test.shot("full")
 	var rows=view.commands(true)
-	if not check(view.selected==0 and rows.size()==1 and rows[0].key=="Q" and rows[0].title=="放入 ×3","no withdrawal for a depleted well and full pockets"): return false
+	if not check(view.selected==0 and rows.size()==1 and rows[0].key=="左键" and rows[0].title=="放入 ×3","no withdrawal for a depleted well and full pockets"): return false
 	await tap(KEY_E)
 	if not check(view.at_case() and not p.has_meta("physical_container"),"hidden withdrawal cannot select an empty well"): return false
-	await tap(KEY_Q); await floor_test.wait(.18)
+	await click(game.hud.canvas,rows[0].rect.get_center()); await floor_test.wait(.18)
 	if not check(not view.at_case() and game.storage.intent(p,chest.KEY).get("equip",false),"only a deposit is armed"): return false
 	await tap(KEY_E); await floor_test.wait(.56)
 	await floor_test.shot("hand")
 	if not check(p.held_arms.visible and p.arm_motion.grip_error<.01,"a drawn cell rests on the real sleeve"): return false
 	if not check(p.inventory.equipped=="battery" and stock.battery==0,"draw one cell by hand"): return false
 	var actions=preload("res://scripts/facility_readout.gd").supply_actions(game,chest.KEY)
-	if not check(actions.size()==2 and actions[0][0]=="Q" and str(actions[0][1])=="放入备用电池" and actions[1]==["V","查看箱内"],"no duplicate E or disabled command for a single cell in hand"): return false
-	await tap(KEY_Q); await floor_test.wait(.68)
+	if not check(actions.size()==2 and actions[0][0]=="E" and str(actions[0][1])=="放入备用电池" and actions[1]==["V","查看箱内"],"no duplicate E or disabled command for a single cell in hand"): return false
+	await tap(MOUSE_BUTTON_LEFT)
+	if not check(stock.battery==0 and p.has_meta("physical_container"),"no second binding for a selected single deposit"): return false
+	await tap(KEY_E); await floor_test.wait(.68)
 	if not check(stock.battery==1 and p.inventory.amount("battery",p)==2 and chest.battery_rack.cells[0].visible and not chest.battery_rack.cells[1].visible,"deposit leaves one cell in the well"): return false
 	await tap(KEY_E); await floor_test.wait(.28)
 	await floor_test.shot("split")
 	if not check(view.at_case() and view.commands(false).size()==2 and view.available(0)==1 and view.available(1)==2,"only one out or two back"): return false
-	await tap(KEY_E); await floor_test.wait(.16); await tap(KEY_E); await floor_test.wait(.67)
+	await tap(KEY_ENTER); await floor_test.wait(.16); await tap(KEY_E); await floor_test.wait(.67)
 	return check(p.camera.current and stock.battery==0 and p.inventory.amount("battery",p)==3 and not chest.displays.battery.visible,"reclaim exactly the deposited cell before saving")
 
 # Isolate the end of the main route from the longer maintenance playthrough.

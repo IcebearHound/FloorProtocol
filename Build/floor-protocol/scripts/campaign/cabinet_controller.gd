@@ -131,7 +131,7 @@ func transact(id: int,value: String,key: String):
 	if hunter.is_empty() and c.five_day.watched_at_closet(p):
 		c.send_message(id,"它正看着你。先绕过墙角，再躲进柜子。"); return
 	if c.Household.carrying(c.public,id):
-		c.send_message(id,"按 G 放下包裹，再按 Q 躲进柜子。" if c.five_day.enabled() else "请先放下手提物品。"); return
+		c.send_message(id,"按 G 放下包裹，再按 E 躲进柜子。" if c.five_day.enabled() else "请先放下手提物品。"); return
 	if not clear_exit(p,cabinet.exit_position(),hunter): c.send_message(id,"柜门前空间不足，暂时不能进入。"); return
 	p.hide_return=cabinet.exit_position(); p.hide_yaw=cabinet.view_yaw()
 	p.hide_witnessed=is_instance_valid(c.pursuer) and c.game.clear_line(c.pursuer.global_position+Vector3.UP,p.global_position+Vector3.UP)
@@ -252,4 +252,4 @@ func advance_rigs(delta: float):
 func panel(key: String):
 	if c.actions.gathering: return
 	if not Policy.storage(key): return
-	preload("res://scripts/campaign/storage_ui.gd").build(c,key,"cabinet",Storage.contents(state(key)),Storage.ITEMS,Storage.CAPACITY,"柜内储物")
+	preload("res://scripts/campaign/storage_ui.gd").build(c,key,"cabinet",Storage.contents(state(key)),Storage.ITEMS,Storage.CAPACITY,"应急物资箱" if c.Layout.base_key(key)=="bath_storage" else "柜内储物")

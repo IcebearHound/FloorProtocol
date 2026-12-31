@@ -80,16 +80,16 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 			var before=c.model.data.nutrition.duplicate(true)
 			c.safe07.perform(p.peer_id,"safe07","rest_sticks","meal")
 			check(not c.safe07.profile(p.peer_id).has("rested_sticks"),"the counter cannot mark the table")
-			key(KEY_Q); key(KEY_Q,false); await step(42)
+			key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(42)
 			check(not place.guest.shadow.visible and place.guest.chair.position.is_equal_approx(place.guest.SEAT),"laying the sticks breaks the reflection")
 			await capture_endpoint("across")
-			check(place.mode=="marked" and c.safe07.live_row(p.peer_id).get("rested_sticks",false),"Q lays the red pair across the opposite bowl")
+			check(place.mode=="marked" and c.safe07.live_row(p.peer_id).get("rested_sticks",false),"左键 lays the red pair across the opposite bowl")
 			check("横放" not in c.prompt.text and "吃饭" not in c.prompt.text and not c.safe07.bowls.has(p.peer_id),"no repeat action, no second meal")
 			var revision=c.model.data.revision
 			c.safe07.perform(p.peer_id,"safe07","rest_sticks","safe_meal_table")
 			check(c.model.data.revision==revision and c.model.data.nutrition[str(p.peer_id)].hunger<=before[str(p.peer_id)].hunger,"repeated request spends nothing and duplicates no nutrition")
 		else:
-			check(not c.safe07.live_row(p.peer_id).get("rested_sticks",false) and not c.safe07.profile(p.peer_id).get("rested_sticks",false),"leaving without Q keeps both copies unmarked")
+			check(not c.safe07.live_row(p.peer_id).get("rested_sticks",false) and not c.safe07.profile(p.peer_id).get("rested_sticks",false),"leaving without 左键 keeps both copies unmarked")
 		await read_pass(false)
 	return await super.walk_line(label,to,sprint,precision)
 

@@ -59,10 +59,10 @@ func expect(ok: bool,reason: String):
 		failed+=1
 		print("FAIL ",reason)
 
-func click(where: Vector2):
+func click(where: Vector2,stack=false):
 	var event=InputEventMouseButton.new()
 	event.button_index=MOUSE_BUTTON_LEFT; event.pressed=true
-	event.position=box.get_global_transform_with_canvas()*where
+	event.position=box.get_global_transform_with_canvas()*where; event.shift_pressed=stack
 	box.view.input(event)
 
 func key(code: int,stack=false):
@@ -102,9 +102,11 @@ func go():
 	var pair=v.commands(true)
 	expect(pair.size()==2 and not pair[0].rect.intersects(pair[1].rect),"separate stable commands")
 	expect(pair[0].title=="取出 ×2" and pair[1].title=="放入","fits two, not three")
-	key(KEY_E,true)
+	key(KEY_E,true); key(KEY_Q)
+	expect(box.sent.is_empty(),"E and Q never move a stack through the open tray")
+	click(pair[0].rect.get_center(),true)
 	expect(box.sent.pop_back()=="take:supply_6:battery:2","never arm more than shown")
-	key(KEY_Q)
+	click(pair[1].rect.get_center())
 	expect(box.sent.pop_back()=="put:supply_6:battery:1","single deposit")
 	bag.battery=3
 	var one=v.commands(true)

@@ -266,7 +266,7 @@ static func stub(h,s,m,signed_in: bool):
 	if Pad.active and not active: tip="靠近她，按住 RT 测脉搏。"
 	if m.escort>=0: tip="已交给   "+Pulse.SEATS[m.escort]+"   号腕带"
 	elif not signed_in: tip="限一人同行"
-	elif active: tip="副票在手   ·   靠近后按 "+("X" if Pad.active else "Q")+" 递出"
+	elif active: tip="副票在手   ·   靠近后按 "+("X" if Pad.active else "左键")+" 递出"
 	center(h,Vector2(1055,654),tip,17,Sea)
 
 static func key_label(h,x,y,k: String,ink: Color):
@@ -354,7 +354,7 @@ static func trace(h,s,m,a,p):
 		center(h,Vector2(720,790),"靠近她",20,Milk)
 	elif not read: preload("res://scripts/field_prompt.gd").aim(h.canvas,"E","按住测脉搏",758)
 	elif a.mode!="waiting" or Pulse.boarded(s): center(h,Vector2(720,790),"全员退回站台可改签",18,Milk)
-	else: preload("res://scripts/field_prompt.gd").aim(h.canvas,"Q","递同行票" if m.escort<0 else "改签给她",758)
+	else: preload("res://scripts/field_prompt.gd").aim(h.canvas,"左键","递同行票" if m.escort<0 else "改签给她",758)
 
 static func strip(h,s,m,p):
 	var guide=s.game.guidance

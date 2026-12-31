@@ -1,6 +1,6 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## The yellow line, on-duty staff, desk equipment and moving door have
-## separate physical sources. Q frames a close-up; E works in the room.
+## separate physical sources. Left click frames a close-up; E works in the room.
 const Signs=preload("res://scripts/campaign/station_signs.gd")
 const Items=preload("res://scripts/campaign/physical_items.gd")
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
@@ -365,7 +365,7 @@ func hint(key: String) -> String:
 	if key not in KEYS or not on_site(): return ""
 	var c=e.c
 	if key=="five_evac_phone":
-		if c.public.five_day.done.has("answer"): return "[ Q ] 重听回电"
+		if c.public.five_day.done.has("answer"): return "[ 左键 ] 重听回电"
 		match e.Call.phase(c.public.five_day,c.public.total_time):
 			"incoming": return "[ E ] 接起电话"
 			"accepted","returned": return "[ E ] 拿起听筒"
@@ -373,9 +373,9 @@ func hint(key: String) -> String:
 			_: return ""
 	if key=="five_evac_train" and e.journey.choosing(c.public.five_day):
 		if c.public.five_day.world.evacuation.junction.delay>0.: return "等下一列车停稳"
-		return "[ E ] "+verb("train")+"   [ Q ] 放行这班"
+		return "[ E ] "+verb("train")+"   [ 左键 ] 放行这班"
 	var action=e.w.interaction.primary(key)
-	var tip="[ Q ] "+LENS[KEYS.find(key)]
+	var tip="[ 左键 ] "+LENS[KEYS.find(key)]
 	if action.is_empty(): return tip
 	var id=str(action.id)
 	var item=document(id)
@@ -428,14 +428,14 @@ func use(task: Dictionary):
 	c.request("five_act","E-02/"+task.id,task.station)
 
 func input(code_value: int) -> bool:
-	if not on_site() or code_value not in [KEY_E,KEY_Q]: return false
+	if not on_site() or code_value not in [KEY_E,MOUSE_BUTTON_LEFT]: return false
 	var c=e.c
 	var key=c.aim()
 	if key not in KEYS: return false
 	if key=="five_evac_train" and e.journey.train_input(code_value): return true
 	if key=="five_evac_phone":
-		if e.Call.phase(c.public.five_day,c.public.total_time)=="" or (c.public.five_day.done.has("answer") and code_value!=KEY_Q): return true
-	if code_value==KEY_Q or key=="five_evac_phone":
+		if e.Call.phase(c.public.five_day,c.public.total_time)=="" or c.public.five_day.done.has("answer")!=(code_value==MOUSE_BUTTON_LEFT): return true
+	if code_value==MOUSE_BUTTON_LEFT or key=="five_evac_phone":
 		e.record_key=key
 		c.open_panel("five_evac_record")
 	else:

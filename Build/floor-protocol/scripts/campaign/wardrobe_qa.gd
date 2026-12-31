@@ -7,7 +7,7 @@ func run():
 	p.position=c.ORIGIN+Vector3(-3.6,0,-6.65); p.camera.look_at(c.ORIGIN+Vector3(-2.7,1.3,-6.65))
 	await settle()
 	check(c.aim()=="wardrobe","wardrobe reachable from bedroom aisle")
-	check(c.actions.hints("wardrobe").contains("E") and c.actions.hints("wardrobe").contains("Q"),"distinct outfit and hide key bindings")
+	check(c.actions.hints("wardrobe").contains("E") and c.actions.hints("wardrobe").contains("左键"),"distinct outfit and hide key bindings")
 	var model_id=p.avatar.model.get_instance_id(); var rig_id=p.avatar.skeleton.get_instance_id()
 	var review=Camera3D.new(); game.add_child(review); review.environment=c.environment; review.cull_mask=5
 	for outfit in range(3):

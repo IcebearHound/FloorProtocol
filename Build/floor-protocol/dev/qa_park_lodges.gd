@@ -76,11 +76,8 @@ func walk(label: String,goal: Vector3) -> bool:
 		for hit in p.get_slide_collision_count(): print("CONTACT ",p.get_slide_collision(hit).get_collider().get_path())
 	return check(reached and c.residential_space.supported(c,p.global_position),"walk to "+label)
 
-func press(code: Key) -> bool:
-	var event=InputEventKey.new()
-	event.physical_keycode=code
-	event.pressed=true
-	return c.input(event)
+func press(code: int) -> bool:
+	return c.input(preload("res://dev/pointer_phone_input.gd").field_event(code))
 
 func capture(label: String):
 	if DisplayServer.get_name()=="headless" or "--photos" not in OS.get_cmdline_user_args(): return
@@ -151,7 +148,7 @@ func meet_hound() -> bool:
 	return check(press(KEY_ESCAPE) and not c.panel.visible,"Esc leaves introduction")
 
 func command_hound(code: Key,expected: String) -> bool:
-	if not check(press(KEY_Q) and c.modal_key=="field_choices","Q opens pet commands"): return false
+	if not check(press(MOUSE_BUTTON_LEFT) and c.modal_key=="field_choices","左键 opens pet commands"): return false
 	await check_hound_card(("跟随中" if code==KEY_2 else "原地等待")+" · 今日待喂食")
 	if not check(panel_button("跟随我") and panel_button("原地等待") and panel_button("喂食 · 食物 ×1"),"follow, stay and feed are accessible"): return false
 	if code==KEY_2: await capture("park-commands")
@@ -163,8 +160,8 @@ func feed_hound() -> bool:
 	c.public=c.model.public_view()
 	var bag=Items.bag(c.model.data,c.member_tokens[1])
 	var before=bag.food
-	if not check(press(KEY_Q) and press(KEY_3) and not c.panel.visible and bag.food==before-1,"feed from the player's bag"): return false
-	if not check(press(KEY_Q) and c.modal_key=="field_choices","reopen after feeding"): return false
+	if not check(press(MOUSE_BUTTON_LEFT) and press(KEY_3) and not c.panel.visible and bag.food==before-1,"feed from the player's bag"): return false
+	if not check(press(MOUSE_BUTTON_LEFT) and c.modal_key=="field_choices","reopen after feeding"): return false
 	await check_hound_card("跟随中 · 今日已喂食")
 	check(not panel_button("喂食 · 食物 ×1") and not c.field_panel.keys.has(KEY_3) and panel_button("原地等待"),"no second meal offered")
 	if not check(press(KEY_ESCAPE) and not c.panel.visible,"Esc leaves care controls"): return false
@@ -361,7 +358,7 @@ func pet_party():
 	p.velocity=Vector3.ZERO
 	await physics_frame
 	if not target("pet_hound_2"): return
-	if not check(press(KEY_Q) and c.modal_key=="field_choices","Q opens commands on the second dog"): return
+	if not check(press(MOUSE_BUTTON_LEFT) and c.modal_key=="field_choices","左键 opens commands on the second dog"): return
 	await capture("pet-party-commands")
 	if not check(press(KEY_1) and c.model.data.companions.hound_2.leader==c.member_tokens[1] and c.model.data.companions.hound.mode=="stay","follow addresses only the second hound"): return
 	c.handbook.open("pets",false)

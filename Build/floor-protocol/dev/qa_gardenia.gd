@@ -28,8 +28,8 @@ func route():
 	var listen=func(action,group):
 		if group==&"observation": sounds.append([action,str(ui.pool[ui.cursor-1].bus)])
 	ui.cue_accepted.connect(listen)
-	key(KEY_Q); key(KEY_Q,false); await step(12)
-	if not check(c.actions.talking=="visitor","Q at 101's return visit"): return
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(12)
+	if not check(c.actions.talking=="visitor","左键 at 101's return visit"): return
 	var lens=c.actions.lens
 	var body=c.five_day.actors.aunt
 	var optical=c.five_day.visitors.peek.lens_transform()
@@ -50,11 +50,11 @@ func route():
 	await capture_endpoint("second-flower")
 	key(KEY_SHIFT,false); await step(54)
 	check(not lens.zoom and lens.still==0. and is_equal_approx(lens.camera.fov,lens.resting_fov),"lean releases")
-	key(KEY_Q); key(KEY_Q,false); await step(6)
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)
 	check(c.actions.talking=="" and not lens.visible and not is_instance_valid(lens.caller),"unhook view")
-	key(KEY_Q); key(KEY_Q,false); await step(36)
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(36)
 	check(lens.visible and not hint.visible,"reopening the lens does not repeat a studied clue")
-	key(KEY_Q); key(KEY_Q,false); await step(6)
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)
 	ui.cue_accepted.disconnect(listen)
 	if not ui.pool.is_empty(): check(sounds==[["notify","UI"]],"one local observation sound across two visits")
 	check(c.public.five_day.done==done and not c.model.flag("home_door_open"),"viewing changes no choices")

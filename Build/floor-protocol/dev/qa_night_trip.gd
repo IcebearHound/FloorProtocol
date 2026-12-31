@@ -15,10 +15,8 @@ var walking=false
 var stops=[]
 
 static func key(c,code: int):
-	var press=InputEventKey.new()
-	press.physical_keycode=code; press.keycode=code
 	for held in [true,false]:
-		press.pressed=held
+		var press=preload("res://dev/pointer_phone_input.gd").field_event(code,held)
 		c.game._input(press)
 
 static func pass_impostors(c,save_picture: Callable=Callable(),direct: bool=false,step: Callable=Callable(),saved: Dictionary={}) -> bool:
@@ -55,8 +53,8 @@ static func pass_impostors(c,save_picture: Callable=Callable(),direct: bool=fals
 			return offset+seen.size()==count
 		if kind not in Line.CARS or kind in seen or offset+seen.size()>=count or c.aim()!="five_evac_train": return false
 		seen.append(kind)
-		if direct: e.transfer.input(KEY_Q)
-		else: key(c,KEY_Q)
+		if direct: e.transfer.input(MOUSE_BUTTON_LEFT)
+		else: key(c,MOUSE_BUTTON_LEFT)
 	return false
 
 func completed_ride(s: Dictionary,token: String,saved: Dictionary) -> bool:
@@ -156,4 +154,4 @@ func advance(c):
 	if row.phase!="stop" or row.age<1.06 or issued==row.serial: return
 	issued=row.serial; stops.append(int(row.cursor))
 	var display=Line.sign_at(j,Line.stop(j,row.cursor))
-	key(c,KEY_E if display==Line.sign_at(j) else KEY_Q)
+	key(c,KEY_E if display==Line.sign_at(j) else MOUSE_BUTTON_LEFT)

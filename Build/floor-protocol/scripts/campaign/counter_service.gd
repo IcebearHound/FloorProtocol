@@ -78,4 +78,4 @@ static func hint(data: Dictionary,key: String,prefix: String="") -> String:
 	var secondary=SHOPS[key][2]
 	var job=Civic.state(data,"gas" if key=="gas_service" else "diner")
 	if not FiveDay.active(data) and key!="hospital_pharmacy" and not job.is_empty() and int(job.step)==2 and not job.paid: secondary="领报酬"
-	return line+"  [ Q ] "+secondary
+	return line+"  [ 左键 ] "+secondary

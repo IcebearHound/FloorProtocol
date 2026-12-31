@@ -139,7 +139,7 @@ func _draw():
 	draw_set_transform(Vector2.ZERO)
 
 func exit_key() -> String:
-	return "Y" if vehicle.car and Caps.active else Caps.label("E")
+	return ("Y" if vehicle.car else Caps.label("E")) if Caps.active else "Esc"
 
 func controls() -> String:
 	if rear: return "松开 %s 返回前方"%Caps.label("Alt")

@@ -5,10 +5,14 @@ const Items=preload("res://scripts/campaign/physical_items.gd")
 func sheet() -> bool:
 	await aim(c.targets.five_lower_stock)
 	if not check(c.aim()=="five_lower_stock","reserve selected by ordinary camera ray"): return false
-	key(KEY_Q); key(KEY_Q,false); await step(6); await process_frame
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(6); await process_frame
 	var scroll=c.panel_body.get_parent()
 	print("SHEET_LAYOUT ",c.panel.size," body=",c.panel_body.size," visible=",scroll.size," v=",scroll.get_v_scroll_bar().visible)
-	return check(c.panel.visible and c.modal_key=="five_lower_stock" and not scroll.get_v_scroll_bar().visible and c.panel_body.size.x<=scroll.size.x+1,"Q shows the entire storage manifest in one view")
+	return check(c.panel.visible and c.modal_key=="five_lower_stock" and not scroll.get_v_scroll_bar().visible and c.panel_body.size.x<=scroll.size.x+1,"Left click shows the entire storage manifest in one view")
+
+func arm() -> bool:
+	if not await opening_click(c.panel_body.find_child("FillShortages",true,false),"arm the item sequence on the real latch"): return false
+	return check(c.five_day.preparation.reserve.packing.phase=="armed" and not game.ui_block,"sheet arms handoff without moving any item")
 
 func fill(stop_after: int=0) -> bool:
 	var box=c.five_day.preparation.reserve; var seen=[]; var captured=false
@@ -39,6 +43,9 @@ func route():
 		return
 	var box=c.five_day.preparation.reserve
 	if not await approach_reserve(): return
+	await aim(c.targets.five_lower_stock)
+	key(KEY_Q); key(KEY_Q,false); await step(3)
+	if not check(not c.panel.visible and not box.packing.active(),"physical Q does not operate the reserve"): return
 	var base=phone_open_count
 	var bottles=box.total(c.public,"water"); var cells=box.total(c.public,"battery")
 	var direct=OS.get_environment("FLOOR_PROTOCOL_RESERVE_HOLD")=="1"
@@ -46,7 +53,7 @@ func route():
 	if direct:
 		await aim(c.targets.five_lower_stock); await step(4)
 		print("LATCH ",p.inventory.equipped," / ",box.hint()," prompt ",c.prompt.text)
-		if not check(c.aim()=="five_lower_stock" and box.hint().begins_with("[ 按住 E ]") and c.prompt.text==box.hint() and not c.panel.visible,"physical latch offers direct hold and Q before opening the manifest"): return
+		if not check(c.aim()=="five_lower_stock" and box.hint().begins_with("[ 按住 E ]") and c.prompt.text==box.hint() and not c.panel.visible,"physical latch offers direct hold and left click before opening the manifest"): return
 		await capture_endpoint("latch")
 		var untouched=box.state().duplicate(true); var held=p.inventory.equipped
 		key(KEY_E,true,true); key(KEY_E,false,true); await step(30)
@@ -54,15 +61,18 @@ func route():
 	else:
 		if not await sheet(): return
 		await capture_endpoint("manifest")
-	if interrupt and not direct:
-		if not await opening_click(c.panel_body.find_child("FillShortages",true,false),"arm the item sequence on the real latch"): return
-		if not check(box.packing.phase=="armed" and not game.ui_block,"sheet arms handoff without moving any item"): return
+		key(KEY_E); key(KEY_E,false); await step(4)
+		if not check(c.panel.visible and not box.packing.active(),"E cannot select an item or arm the tray"): return
+		if not await arm(): return
+		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(5)
+		if not check(not box.packing.active() and not c.panel.visible and not c.paused,"Esc cancels packing without opening pause"): return
+		if not await sheet() or not await arm(): return
 	if interrupt:
 		if not await fill(1): return
 		var partial=box.state().duplicate(true)
 		await step(90)
 		if not check(box.state()==partial and int(partial.goods.get("bread",0))==2 and partial.goods.size()==1,"one completed stack persists and unattended queue does not run"): return
-		if not direct and not await sheet(): return
+		if not direct and (not await sheet() or not await arm()): return
 		key(KEY_E,true,true)
 		for tick in 72:
 			held_poll(KEY_E); await step()
@@ -71,7 +81,7 @@ func route():
 		p.pitch=1.3; await step(3); key(KEY_E,false,true); await step(36)
 		if not check(not box.packing.active() and box.state()==partial and p.inventory.equipped=="none" and not c.interaction_indicator.packing_cue.is_visible_in_tree(),"looking away cancels without depositing or leaving a staged stack in hand"): return
 		if direct: await aim(c.targets.five_lower_stock)
-		elif not await sheet(): return
+		elif not await sheet() or not await arm(): return
 	if not await fill(): return
 	var owned=Items.owned(c.public,1); var s=box.state()
 	if not check(s.goods.bread==2 and s.goods.water==2 and s.goods.parts==6 and s.gear.medical_kit and s.gear.portable_power and s.radio_cell and c.Domestic.radio_location(c.public)=="bathroom","two rations and six repair units, installed backup, kit and powered radio"): return
@@ -87,7 +97,8 @@ func route():
 	if not check(not c.panel.visible and c.get_meta("physical_pickup","")=="take:water" and s.goods.water==2,"Enter stages the bottle without consuming stock"): return
 	if not await sheet(): return
 	if not check(not c.has_meta("physical_pickup"),"reopening the case cancels the pickup"): return
-	key(KEY_Q); key(KEY_Q,false); await step(4)
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
+	if not check(not c.panel.visible and not c.paused and not game.ui_block,"one Esc closes the manifest and restores field control"): return
 	if not await physical("cache",false): return
 	if interrupt:
 		if not await reserve_pickup("取出一份饮水","water"): return

@@ -24,21 +24,22 @@ func attach(parent: Control,g,small=false):
 	route=is_instance_valid(g.campaign) and (g.campaign.active or g.phase=="menu")
 	entries=[
 		["WASD","移动"],["Shift","奔跑"],["Ctrl","蹲下"],
-		["E","交互"],["Q","次操作" if route else "工作证"],["G","放下物品"],
+		["E","交互"],["Esc","退出交互"] if route else ["Q","工作证"],["G","放下物品"],
 		["F","手电"],["B","背包"],
-		["Tab","手机" if route else "终端"],["Space","跳跃"],
-		["Alt","回头看"] if route and (not g.campaign.active or g.campaign.public.stage=="home") else (["Esc","返回"] if route else ["C","转身"])
+		["Tab","手机" if route else "终端"],["Space","跳跃"]
 	]
 	var story=route and (not g.campaign.active or g.campaign.five_day.enabled())
 	var slap=story and g.campaign.slap.offered(g.campaign)
-	if entries[-1][0]!="Esc":
-		entries.append(["Z","扇巴掌"] if slap else ["Esc","收起" if handset else "返回"])
-	elif slap: entries.append(["Z","扇巴掌"])
+	if route:
+		if not g.campaign.active or g.campaign.public.stage=="home": entries.append(["Alt","回头看"])
+		if slap: entries.append(["Z","扇巴掌"])
+	else:
+		entries.append_array([["C","转身"],["Esc","收起" if handset else "返回"]])
 	# Mirror the physical buttons across one row. On the two-column
 	# handset, keep the wheel press beside the scroll gesture instead.
 	var middle=["鼠标中键","按住放大"]
 	var right=["鼠标右键","使用物品"]
-	entries.append(["鼠标左键","交互 / 攻击" if not route or g.phase=="menu" else "主交互"])
+	entries.append(["鼠标左键","次操作 / 攻击" if not route or g.phase=="menu" else "次操作"])
 	entries.append_array([right,middle] if handset else [middle,right])
 	entries.append(["滚轮","换手"])
 	if story:

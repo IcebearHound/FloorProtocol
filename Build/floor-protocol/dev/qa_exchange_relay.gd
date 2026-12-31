@@ -49,6 +49,6 @@ func play_scene():
 	await take(KEY_0)
 	await take(KEY_1)
 	if not await wait_for(func():return c.public.evidence.has(phone.OTHER),"a fresh call reaches 101",22.): return
-	await take(KEY_Q)
+	await take(KEY_ESCAPE)
 	if not check(phone.line().is_empty() and not game.ui_block and p.camera.current,"host hangs up"): return
 	await shot("released")

@@ -52,7 +52,7 @@ func install(h,record: Dictionary,link: Button):
 func prompt():
 	jump.text="水务回单" if Pad.active else "水务回单    J"
 	back.text="合上    "+Pad.label("Esc")
-	turn.text=("盖回复写纸" if opened else "揭开复写纸")+("    "+("A" if Pad.active else "E"))
+	turn.text=("盖回复写纸" if opened else "揭开复写纸")+("    "+("A" if Pad.active else "左键"))
 	var text="抄表回单。上次 %s 点 %d。"%[old.black,old.red]
 	if opened:
 		text+="本次 %s 点 %d。一百升。"%[old.black,old.red+1]
@@ -76,9 +76,6 @@ func leave():
 func key(event: InputEventKey) -> bool:
 	if event.is_action_pressed("pause"):
 		leave()
-		return true
-	if event.is_action_pressed("interact"):
-		peel()
 		return true
 	return false
 

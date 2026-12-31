@@ -111,7 +111,7 @@ func hint() -> String:
 	if care.c.game.players.size()==1: return "[ E ] 靠墙歇到天亮"+warning
 	return "[ E ] 准备交替休息 · 已准备 %d / %d"%[s.get("members",{}).values().filter(func(row): return row.ready).size(),care.c.game.players.size()]+warning
 func input(event: InputEvent) -> bool:
-	if care.c.public.five_day.event!="D5-07" or not event is InputEventKey or not event.pressed or event.echo or (event.physical_keycode if event.physical_keycode else event.keycode)!=KEY_SPACE: return false
+	if care.c.public.five_day.event!="D5-07" or not event is InputEventKey or not event.pressed or event.echo or (event.physical_keycode if event.physical_keycode else event.keycode) not in [KEY_SPACE,KEY_ESCAPE]: return false
 	var s=care.c.public.five_day.world.get("medical_care",{}).get("rotation",{})
 	if not ready_here(s): return false
 	care.c.request("five_medical","rest_cancel",""); return true

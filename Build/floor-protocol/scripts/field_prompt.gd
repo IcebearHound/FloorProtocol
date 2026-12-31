@@ -12,22 +12,14 @@ var reserved_width=0.
 var work_fraction=0.
 var working=false
 
-# Keep E as the action identifier for animated prompts and the gamepad.
-static func legend(key: String) -> String:
-	if key=="E" and not Pad.active: return "鼠标左键 / E"
-	if key=="鼠标左键 / E" and Pad.active and not Pad.cursor: return "E"
-	return key
-
 static func key_width(key: String) -> float:
-	key=legend(key)
 	if Pad.active and Pad.label(key)!=key:
 		if key.contains(" / "): return 33.+46.*key.count(" / ")
 		if key.contains(" "):
 			var prefix=Pad.label(key).rsplit(" ",true,1)[0]
 			return ceilf(Ink.BODY.get_string_size(prefix,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x)+42.
 		return 33.
-	if key=="鼠标左键": return 33.
-	if key=="鼠标左键 / E": return 66.
+	if key in ["左键","鼠标左键"]: return 33.
 	return maxf(33,ceilf(Ink.BODY.get_string_size(key,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x)+17)
 
 static func width(key: String,verb: String) -> float:
@@ -38,7 +30,7 @@ func configure(key: String,verb: String,first: bool):
 	mouse_filter=Control.MOUSE_FILTER_IGNORE; focus_mode=Control.FOCUS_NONE
 	reserved_width=width(key,verb)
 	custom_minimum_size=Vector2(reserved_width,46)
-	accessibility_name=Pad.label(legend(key))+"  "+verb
+	accessibility_name=Pad.label(key)+"  "+verb
 	Pad.watch(refresh_caps)
 
 func refresh_caps():
@@ -46,7 +38,7 @@ func refresh_caps():
 	var next=width(binding,text)
 	custom_minimum_size.x+=next-reserved_width
 	reserved_width=next
-	accessibility_name=Pad.label(legend(binding))+"  "+text
+	accessibility_name=Pad.label(binding)+"  "+text
 	queue_redraw()
 
 func show_work(fraction: float,active: bool):
@@ -87,17 +79,14 @@ static func paint(surface: CanvasItem,at: Vector2,key: String,verb,lit=true,enab
 	paint_key(surface,box,key,tint,lit,enabled)
 
 static func paint_key(surface: CanvasItem,box: Rect2,key: String,tint: Color,lit: bool,enabled=true):
-	key=legend(key)
 	if pad_key(surface,box,key,tint if enabled else Ink.MUTED,lit and enabled): return
 	if enabled and lit: surface.draw_rect(box,tint)
 	else: surface.draw_rect(box,Color(Ink.MUTED,.78 if enabled else .42),false,1.)
 	var fg=Color("#1b1614") if lit and enabled else Ink.INK if enabled else Ink.MUTED
-	if key in ["鼠标左键","鼠标左键 / E"]:
+	if key in ["鼠标左键","左键"]:
 		var icon=preload("res://scripts/action_ui.gd").glyph(&"mouse_left")
 		surface.draw_texture_rect(icon,Rect2(box.position+Vector2(2,2),Vector2(28,28)),false,fg)
 		surface.draw_rect(Rect2(box.position+Vector2(10,8),Vector2(6,6)),fg)
-		if key=="鼠标左键 / E":
-			surface.draw_string(Ink.BODY,box.position+Vector2(29,22),"/ E",HORIZONTAL_ALIGNMENT_LEFT,-1,17,fg)
 	else:
 		surface.draw_string(Ink.BODY,box.position+Vector2(0,22),key,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,17,fg)
 

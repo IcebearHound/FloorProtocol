@@ -1,4 +1,5 @@
 extends RefCounted
+const FieldInput=preload("res://scripts/field_mouse.gd")
 ## Primary actions stay on E. More than one alternate uses the existing field panel.
 const Water=preload("res://scripts/campaign/dispenser_meter.gd")
 const CounterCards=preload("res://scripts/campaign/service_counter_cards.gd")
@@ -10,8 +11,8 @@ const WINDOW_QUESTIONS={
 	Windows.DRAW:"04 窗 · 询问采血排队",
 	Windows.LAB:"05 窗 · 询问检验和建档"
 }
-const KEYS=[KEY_E,KEY_Q]
-const NAMES=["E","Q"]
+const KEYS=[KEY_E,MOUSE_BUTTON_LEFT]
+const NAMES=["E","左键"]
 var c
 var gathering=false
 var options=[]
@@ -99,16 +100,16 @@ static func has_shortcut(text: String,shortcut: String) -> bool:
 	var regex=RegEx.new(); regex.compile("\\[([^]]+)\\]")
 	for match in regex.search_all(text):
 		for key in match.get_string(1).split("/"):
-			if key.strip_edges()==shortcut: return true
+			if key.strip_edges().trim_prefix("按住 ").strip_edges()==shortcut: return true
 	return false
 
-# Q remains a nearby shortcut when there is someone to answer. Otherwise
+# The secondary action remains a nearby shortcut when there is someone to answer. Otherwise
 # only advertise the lens when looking at the closed door, not at the room.
 func offer_peephole(key: String,for_hint=false) -> bool:
 	if not c.near_peephole(): return false
 	if not c.five_day.enabled(): return true
 	if c.public.flags.get("home_door_open",false): return false
-	# During a visit Q is deliberately forgiving, even when retreating.
+	# During a visit the lens is deliberately forgiving, even when retreating.
 	# Do not print a door command over unrelated furniture behind us.
 	if (not for_hint or key in ["home_door","visitor"]) and not c.five_day.visitor_gate(c.public,"home_door").is_empty(): return true
 	var eye=c.game.local_player.camera
@@ -117,7 +118,7 @@ func offer_peephole(key: String,for_hint=false) -> bool:
 	if not key.is_empty(): return false
 	return -eye.global_basis.z.dot(eye.global_position.direction_to(c.targets.visitor.global_position))>.94
 
-# Q points left only while the counter has a pending job. Registered and
+# The secondary action points left only while the counter has a pending job. Registered and
 # collected replies are status receipts, not directions to that window.
 func fuel_notice_kind() -> String:
 	if CounterCards.on_shift(c):
@@ -152,7 +153,7 @@ func refresh_pickup_directions():
 	if c.notice_kind!=CounterCards.PICKUP_DIRECTIONS or not CounterCards.awaiting_101(c): return
 	if c.notice_time<=0. or c.notice.text.is_empty(): return
 	if c.game.ui_block or c.paused or c.failure or not c.game.pointer.gameplay(): return
-	# The desk is also a conversation target before the SMS. Retire Q's
+	# The desk is also a conversation target before the SMS. Retire the secondary
 	# directions only when E can check the code on the sheet or the carton.
 	var slip="短信取件码 %s · 请核对 101 面单"%c.public.five_day.codes.parcel
 	if c.notice.text==slip: return
@@ -174,8 +175,8 @@ func context_hints(key: String) -> String:
 		if not activity.is_empty() or key=="meal" and c.safe07.live_row(id).get("meal_taken",false): return ""
 	var text=hints(key) if c.targets.has(key) else ""
 	# The aimed interaction owns its keys; nearby peephole is only a fallback.
-	if not has_shortcut(text,"Q") and not is_instance_valid(c.wardrobe.cabinets.rig(key)) and offer_peephole(key,true):
-		text+=("\n" if not text.is_empty() else "")+"[ Q ] 看猫眼"
+	if not has_shortcut(text,"左键") and not is_instance_valid(c.wardrobe.cabinets.rig(key)) and offer_peephole(key,true):
+		text+=("\n" if not text.is_empty() else "")+"[ 左键 ] 看猫眼"
 	return text
 
 func hints(key: String) -> String:
@@ -195,9 +196,10 @@ func hints(key: String) -> String:
 	var cabinet=c.wardrobe.cabinets.rig(key)
 	if is_instance_valid(cabinet):
 		CabinetPolicy.apply(cabinet)
+		if c.Layout.base_key(key)=="bath_storage": return "[ E ] 打开应急物资箱"
 		if cabinet.can_hide and c.five_day.enabled() and c.Household.carrying(c.public,c.game.multiplayer.get_unique_id()):
 			return "[ G ] 放下包裹后可躲藏"
-		return "[ Q ] 进入躲藏" if cabinet.can_hide else "[ E ] 储物" if CabinetPolicy.storage(key) else "[ E ] 检修柜" if CabinetPolicy.network(key) else ""
+		return "[ E ] 进入躲藏" if cabinet.can_hide else "[ E ] 储物" if CabinetPolicy.storage(key) else "[ E ] 检修柜" if CabinetPolicy.network(key) else ""
 	if key.begins_with("access_"): return c.access.hint(key)
 	var station=key; key=c.Layout.base_key(key)
 	if key=="duty_partition":
@@ -208,8 +210,8 @@ func hints(key: String) -> String:
 		match c.spiderbot.window_action(station):
 			"open": return "[ E ] 开窗"
 			"close": return "[ E ] 关窗"
-			"window_out": return "[ E ] 关窗  [ Q ] 放出机器狗"
-			"window_in": return "[ E ] 关窗  [ Q ] 收回机器狗"
+			"window_out": return "[ E ] 关窗  [ 左键 ] 放出机器狗"
+			"window_in": return "[ E ] 关窗  [ 左键 ] 收回机器狗"
 		return ""
 	if station in c.door_keys():
 		if c.State.FiveDay.refuge_door_locked(c.public,station): return ""
@@ -224,30 +226,31 @@ func hints(key: String) -> String:
 			return preload("res://scripts/campaign/house_exit_gate.gd").seal(c.public,station).hint
 		if c.door_pivot(station).get_meta("door_obstructed",false):
 			return "[ E ] 反向操作 · 请让开门板滑动路径" if c.door_pivot(station).get_meta("door_motion","")=="sliding" else "[ E ] 反向操作 · 请让开门板下方"
-		if c.Layout.active(c) and not c.State.Jobs.door_job(c.public,station).is_empty(): return "[ E ] 开关门  [ Q ] 敲门 / 邻里委托"
+		if c.Layout.active(c) and not c.State.Jobs.door_job(c.public,station).is_empty(): return "[ E ] 开关门  [ 左键 ] 敲门 / 邻里委托"
 		if key!="home_door": return "[ E ] 开关门"
 		var held=c.five_day.enabled() and c.five_day.latch_held(c.public,station)
 		var door_text="[ E ] 试门" if held else "[ E ] 开关门"
-		if offer_peephole(station): door_text+="  [ Q ] 看猫眼"
+		if offer_peephole(station): door_text+="  [ 左键 ] 看猫眼"
 		var extras=door_options(station)
 		if not extras.is_empty(): door_text+="  [ R ] "+(extras[0].text if extras.size()==1 else "门口事务")
 		return door_text
 	if station in c.Fruit.TARGETS: return c.Fruit.hint(c,station)
 	if key=="fridge": return "[ E ] 打开冰箱"
-	if key=="bath_storage": return "[ E ] 打开储备柜"
+	if key=="bath_storage": return "[ E ] 打开应急物资箱"
 	if key=="journal": return "[ E ] 查看通讯录与留存录像"
 	if key=="computer": return "[ E ] 家庭终端" if c.five_day.enabled() and c.public.cameras.is_empty() else "[ E ] 查看监控"
-	if key=="wardrobe": return "[ E ] 更衣 / 改名　[ Q ] 躲藏"
-	if key=="parcel_desk" and not c.public.get("home_tasks",{}).get("parcel_done",false): return "[ E ] 拿起包裹  [ Q ] 与配送员核对面单"
+	if key=="wardrobe": return "[ E ] 更衣 / 改名　[ 左键 ] 躲藏"
+	if key=="parcel_desk" and not c.public.get("home_tasks",{}).get("parcel_done",false): return "[ E ] 拿起包裹  [ 左键 ] 与配送员核对面单"
 	if key=="errand_cargo": return "[ E ] 接手现场货物"
 	# Only the fitted clinic has numbered windows. The duty nurse stays
 	# after the inquiry shutters close; 03 follows the till's own hours.
 	if talking.is_empty() and c.targets.has(Windows.FEE):
 		if key==Windows.FRONT: return "[ E ] 01 窗 · "+("咨询挂号分诊" if Windows.outpatient(c.public) else "询问值班护士")
 		if WINDOW_QUESTIONS.has(key): return "[ E ] "+WINDOW_QUESTIONS[key] if conversation(key) else ""
+	if key=="visitor": return "[ 左键 ] 看猫眼" if offer_peephole(station) else ""
 	if conversation(key) and talking.is_empty(): return "[ E ] 交谈"
 	var actions=collect(station); var parts=[]
-	if uses_choices(actions): return "[ E ] "+actions[0].text+"   [ Q ] 更多操作"
+	if uses_choices(actions): return "[ E ] "+actions[0].text+"   [ 左键 ] 更多操作"
 	for i in range(mini(actions.size(),KEYS.size())): parts.append("[ %s ] %s"%[NAMES[i],actions[i].text])
 	return "   ".join(parts)+( "\n[ Esc ] 结束交谈" if not talking.is_empty() else "")
 
@@ -271,8 +274,7 @@ func input(event: InputEvent) -> bool:
 			elif key==KEY_SPACE:
 				if textbox.complete(): c.game.sound.ui("tab")
 		return true
-	if not event is InputEventKey or not event.pressed or event.echo: return false
-	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	var code=FieldInput.pressed(event)
 	if code not in KEYS and code!=KEY_R: return false
 	if c.game.ui_block and talking.is_empty(): return false
 	var key=talking if not talking.is_empty() else c.aim()
@@ -282,7 +284,7 @@ func input(event: InputEvent) -> bool:
 		var reply_text=CounterCards.notice(c,key,code)
 		if reply_text.is_empty(): return false
 		var kind="activity"
-		if code==KEY_Q:
+		if code==MOUSE_BUTTON_LEFT:
 			if key==CounterCards.SHIPPING and CounterCards.awaiting_101(c): kind=CounterCards.PICKUP_DIRECTIONS
 			elif key==CounterCards.SPARES: kind=fuel_notice_kind()
 		c.message(reply_text,5.,kind)
@@ -295,8 +297,7 @@ func input(event: InputEvent) -> bool:
 		CabinetPolicy.apply(cabinet)
 		if code==KEY_E and CabinetPolicy.storage(key): c.wardrobe.cabinets.open_storage(key); return true
 		if code==KEY_E and CabinetPolicy.network(key): c.request("cabinet","toggle",key); return true
-		if code==KEY_Q and cabinet.can_hide: c.request("cabinet","hide",key); return true
-		if cabinet.can_hide and code==KEY_E: return true
+		if code==KEY_E and cabinet.can_hide: c.request("cabinet","hide",key); return true
 		return false
 	if key=="duty_partition":
 		if code==KEY_E and is_instance_valid(c.elevator.landing_door) and c.elevator.landing_door.reachable(c,c.game.local_player):
@@ -310,7 +311,7 @@ func input(event: InputEvent) -> bool:
 		if base=="bath_window":
 			var action=c.spiderbot.window_action(key)
 			if code==KEY_E and not action.is_empty(): c.request_door(key); return true
-			if code==KEY_Q and action in ["window_out","window_in"]:
+			if code==MOUSE_BUTTON_LEFT and action in ["window_out","window_in"]:
 				c.request("spider",action,key); return true
 			return false
 		if code==KEY_E: c.request_door(key); return true
@@ -319,10 +320,10 @@ func input(event: InputEvent) -> bool:
 			if extras.size()>1: open_choices(key,extras)
 			elif not extras.is_empty(): c.request(extras[0].action,"",key)
 			return not extras.is_empty()
-		if code==KEY_Q and c.Layout.active(c):
+		if code==MOUSE_BUTTON_LEFT and c.Layout.active(c):
 			var job=c.State.Jobs.door_job(c.public,key)
 			if not job.is_empty(): c.request("job_visit",job,key); return true
-		if base=="home_door" and code==KEY_Q and offer_peephole(key):
+		if base=="home_door" and code==MOUSE_BUTTON_LEFT and offer_peephole(key):
 			if c.five_day.enabled(): begin(c.peephole_key())
 			else: c.open_panel(c.peephole_key())
 			return true
@@ -338,9 +339,10 @@ func input(event: InputEvent) -> bool:
 		c.request("fridge","open",key); c.open_panel(key); return true
 	if base=="computer" and code==KEY_E: c.open_panel("monitor"); return true
 	if base=="wardrobe" and code==KEY_E: c.handbook.open("character"); return true
-	if base=="wardrobe" and code==KEY_Q: c.request("wardrobe","hide",key); return true
+	if base=="wardrobe" and code==MOUSE_BUTTON_LEFT: c.request("wardrobe","hide",key); return true
 	if code==KEY_E and c.Household.carrying(c.public,c.game.multiplayer.get_unique_id()) and c.game.local_player.inventory.equipped in ["parcel","water_cargo"]:
 		if base=="pantry": c.request("home_unload","",key); return true
+	if base=="visitor": return code==KEY_E # Only the dedicated peephole shortcut opens the lens.
 	if conversation(key) and talking.is_empty():
 		if code==KEY_E:
 			begin(key)
@@ -348,7 +350,7 @@ func input(event: InputEvent) -> bool:
 		return false
 	# Use a fresh decision even between replication ticks. A hidden Drink
 	# binding must never shift Fill onto E or send the previous action.
-	if key.begins_with("water_") and c.Layout.active(c) and code in [KEY_E,KEY_Q]:
+	if key.begins_with("water_") and c.Layout.active(c) and code in [KEY_E,MOUSE_BUTTON_LEFT]:
 		var tap=Water.offer(c,key)
 		if (tap.drink if code==KEY_E else tap.fill):
 			c.request("water_source","drink" if code==KEY_E else "fill",key)
@@ -357,7 +359,7 @@ func input(event: InputEvent) -> bool:
 	var index=KEYS.find(code)
 	if index>=0:
 		collect(key,true)
-		if code==KEY_Q and uses_choices(options):
+		if code==MOUSE_BUTTON_LEFT and uses_choices(options):
 			open_choices(key,options.slice(1)); return true
 		if index<options.size(): execute(index); return true
 	return false

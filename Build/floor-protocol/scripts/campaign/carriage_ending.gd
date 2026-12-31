@@ -185,7 +185,9 @@ func hint():
 	var key_at=Vector2(x+15,y-7)
 	hud.canvas.draw_circle(key_at,18.,WARM if lit else Color("0b1025"),true,-1.,true)
 	hud.canvas.draw_arc(key_at,18.,0.,TAU,40,WARM,2.,true)
-	hud.text(Vector2(x+9,y),"A" if Pad.active else "E",20,Color("19152d") if lit else WARM)
+	var tint=Color("19152d") if lit else WARM
+	if Pad.active: hud.text(Vector2(x+9,y),"A",20,tint)
+	else: hud.canvas.draw_texture_rect(preload("res://scripts/action_ui.gd").glyph(&"mouse_left"),Rect2(key_at-Vector2(13,13),Vector2(26,26)),false,tint)
 	hud.canvas.draw_string_outline(hud.font,Vector2(x+44,y+1),label,HORIZONTAL_ALIGNMENT_LEFT,-1,21,5,Color("080914df"))
 	hud.text(Vector2(x+44,y+1),label,21,PAPER)
 

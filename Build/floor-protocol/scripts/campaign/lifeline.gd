@@ -76,9 +76,9 @@ func input(v,p,event: InputEvent) -> bool:
 	if event.is_action_pressed("left") or (code==KEY_LEFT and event.pressed and not event.echo): step="-"
 	elif event.is_action_pressed("right") or (code==KEY_RIGHT and event.pressed and not event.echo): step="+"
 	elif event.is_action_pressed("interact"): step="lock"
-	elif event.is_action_pressed("badge"): step="stop"
+	elif event.is_action_pressed("pause"): step="stop"
 	if not step.is_empty(): v.c.request("recall",str(p.revive_target),"%d:%s"%[p.recall_dials[5],step])
-	return not event.is_action("pause") and not event.is_action("fullscreen") and code!=KEY_F1
+	return not event.is_action("fullscreen") and code!=KEY_F1
 
 # No solved puzzle or dial positions travel from the client. A helper may
 # turn just the live ring, in contact, for this particular rescue only.

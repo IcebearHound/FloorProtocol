@@ -169,7 +169,7 @@ func _process(delta):
 	follow_paper()
 
 func response_cap(index: int) -> String:
-	if not Pad.active: return "E" if choices.rows.size()==2 else str(index+1)
+	if not Pad.active: return str(index+1)
 	if choices.rows[index].get("disabled",false): return "—"
 	if choices.selected==index or choices.rows.size()==2: return "RT"
 	return "十字←" if index<choices.selected else "十字→"
@@ -230,7 +230,7 @@ func _draw():
 	var count=choices.rows.size()-1
 	draw_line(Vector2(211 if phone and count>0 else 48,y-47),Vector2(size.x-48,y-47),line,1.)
 	var lit=hovered if hovered!=-1 else primary if not zoom else -1
-	action(55,y,"X" if Pad.active else "Q","回到门前" if primary==-2 else "玄关座机 · 07" if primary==-4 else "离开",-2,lit==-2)
+	action(55,y,"B" if Pad.active else "Esc","回到门前" if primary==-2 else "玄关座机 · 07" if primary==-4 else "离开",-2,lit==-2)
 	action(size.x-207,y,"LT" if Pad.active else "Shift","看登记表" if is_instance_valid(register) else "对尾号" if comparing else "贴近看",-3,zoom or lit==-3)
 	if count<=0:
 		if phone: action(size.x*.5-85.,y,"LB" if Pad.active else "Tab","查物业号码" if primary==-4 else "拿出手机",-4,lit==-4)
@@ -256,11 +256,11 @@ func input(event: InputEvent) -> bool:
 			hold_zoom(KEY_SHIFT,event.pressed); return true
 		if not event.pressed or event.echo: return false
 		hovered=-1
-		if key==KEY_Q: activate(-2); return true
+		if key==KEY_ESCAPE: activate(-2); return true
 		if key==KEY_TAB and phone: activate(-4); return true
 		if key in [KEY_LEFT,KEY_RIGHT]:
 			choices.move_selection(-1 if key==KEY_LEFT else 1); return true
-		if key==KEY_E or (key in [KEY_ENTER,KEY_KP_ENTER] and choices.rows.size()>1):
+		if key in [KEY_ENTER,KEY_KP_ENTER] and choices.rows.size()>1:
 			var index=0 if choices.rows.size()==2 else choices.selected
 			if index>=0 and index<choices.rows.size() and str(choices.rows[index].id)!="__end": activate(index)
 			return true

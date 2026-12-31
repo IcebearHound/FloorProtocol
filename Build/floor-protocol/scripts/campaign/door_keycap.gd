@@ -44,7 +44,7 @@ func watch(leaf: Node3D,open: bool):
 		if motion!="bolt":
 			motion="bolt"; custom_minimum_size.x+=35.; queue_redraw()
 		return
-	var kind="iris" if binding=="Q" else str(leaf.get_meta("door_motion","hinge"))
+	var kind="iris" if binding=="左键" else str(leaf.get_meta("door_motion","hinge"))
 	if kind!="iris" and not VERBS.has(kind): kind="hinge"
 	var action="看猫眼" if kind=="iris" else VERBS[kind][int(open)]
 	if action!=text or kind!=motion:

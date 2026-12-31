@@ -1,6 +1,6 @@
 extends Control
 ## Drinking and bottling share one daily draw per resident and dispenser.
-## Never swap E and Q when using one of them would waste the player's turn.
+## Never swap E and 左键 when using one of them would waste the player's turn.
 const Nutrition=preload("res://scripts/campaign/nutrition_rules.gd")
 const Strip=preload("res://scripts/campaign/snoblin_status_strip.gd")
 const Art=preload("res://scripts/item_icons.gd")
@@ -27,7 +27,7 @@ static func offer(c,key: String) -> Dictionary:
 	var benefit="+%d"%gain if gain>0 else "+<1"
 	var hint="饮水机   %d/%d   每人每天一份"%[left,Nutrition.CAPACITY]
 	if drink: hint+="   [ E ] 饮用  水分 "+benefit
-	if fill: hint+="   [ Q ] 装瓶"
+	if fill: hint+="   [ 左键 ] 装瓶"
 	else: hint+="   "+state
 	return {"left":left,"drink":drink,"fill":fill,"state":state,"benefit":benefit,"hint":hint}
 
@@ -39,7 +39,7 @@ func bind(data: Dictionary,hotkeys=true):
 	custom_minimum_size=Vector2(206,62)
 	if not tap.fill: custom_minimum_size.x+=132
 	elif controls:
-		custom_minimum_size.x+=Key.width("Q","装瓶")+51
+		custom_minimum_size.x+=Key.width("左键","装瓶")+51
 		if tap.drink: custom_minimum_size.x+=Key.width("E","饮用")+76
 
 func _draw():
@@ -65,5 +65,5 @@ func _draw():
 		draw_texture_rect(Strip._status_texture("hydration"),Rect2(x+1,19,24,24),false,WATER)
 		draw_string(Ink.INDEX,Vector2(x+26,38),tap.benefit,HORIZONTAL_ALIGNMENT_LEFT,-1,20,WATER)
 		x+=76
-	Key.paint(self,Vector2(x,8),"Q","装瓶",not tap.drink)
-	draw_texture_rect(Art.field_texture("water"),Rect2(x+Key.width("Q","装瓶")-1,10,42,42),false)
+	Key.paint(self,Vector2(x,8),"左键","装瓶",not tap.drink)
+	draw_texture_rect(Art.field_texture("water"),Rect2(x+Key.width("左键","装瓶")-1,10,42,42),false)

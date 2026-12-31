@@ -212,8 +212,8 @@ func steer(bot,s: Dictionary,online: bool,joined: bool,on_dock:=false,supplied:=
 		elif charge<=0:
 			if docked and dock_powered: offline_hint="已接通充电座，请稍候"
 			elif not c.five_day.enabled(): offline_hint="在机器狗旁更换电池，或放回有电的充电座"
-			elif dock_powered: offline_hint="靠近机器狗按 Q 换电池，或按 E 收起带回车库充电"
-			else: offline_hint="底座断电。靠近机器狗按 Q 换电池，或恢复备用供电"
+			elif dock_powered: offline_hint="靠近机器狗按左键换电池，或按 E 收起带回车库充电"
+			else: offline_hint="底座断电。靠近机器狗按左键换电池，或恢复备用供电"
 	status.text=mode
 	status.visible=live
 	var description=mode

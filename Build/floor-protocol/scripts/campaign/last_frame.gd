@@ -95,7 +95,7 @@ func _input(event: InputEvent):
 	if event is InputEventKey:
 		if event.is_action("fullscreen") or event.alt_pressed or event.is_command_or_control_pressed(): return
 		skip=event.is_action("pause") or event.keycode==KEY_ESCAPE
-		use=event.is_action("interact") or event.is_action("ui_accept")
+		use=event.is_action("ui_accept")
 		if not event.has_meta(&"field_pad"): pad=false
 	elif event is InputEventMouseButton:
 		skip=event.button_index==MOUSE_BUTTON_RIGHT
@@ -147,7 +147,7 @@ func _process(delta: float):
 			t=stops[action][0]
 			waiting=true
 			mouse_default_cursor_shape=CURSOR_POINTING_HAND
-			accessibility_name=stops[action][1]+"。按 E、回车或点击。"
+			accessibility_name=stops[action][1]+"。点击或按回车。"
 		if t>=LENGTH[finale]:
 			close()
 			return
@@ -214,7 +214,8 @@ func invite(words: String,at: Vector2):
 	var width=TYPE.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,30).x
 	var center=Vector2(805-width*.5,842)
 	draw_arc(center,24.,0.,TAU,61,HONEY,2.,true)
-	letter(center+Vector2(0,9),"A" if pad else "E",25,HONEY,TYPE,true)
+	if pad: letter(center+Vector2(0,9),"A",25,HONEY,TYPE,true)
+	else: draw_texture_rect(preload("res://scripts/action_ui.gd").glyph(&"mouse_left"),Rect2(center-Vector2(16,16),Vector2(32,32)),false,HONEY)
 	letter(center+Vector2(46,11),words,30,MILK)
 
 func hold_line(words: String,start: float,end: float,who=""):

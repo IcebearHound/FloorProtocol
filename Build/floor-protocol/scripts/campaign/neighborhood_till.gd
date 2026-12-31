@@ -1,4 +1,5 @@
 extends Control
+const FieldInput=preload("res://scripts/field_mouse.gd")
 ## A single shop counter. Receipt values come from the host's personal
 ## wallet and actual stack, never a second local shopping cart.
 const Display=preload("res://scripts/campaign/counter_display.gd")
@@ -49,12 +50,11 @@ static func hint(c,key: String) -> String:
 
 static func browse(c,event) -> bool:
 	if c.game.ui_block or not c.actions.talking.is_empty() or not c.game.pointer.gameplay(): return false
-	if not event is InputEventKey or not event.pressed: return false
-	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if code not in [KEY_E,KEY_Q]:return false
+	var code=FieldInput.pressed(event)
+	if code not in [KEY_E,MOUSE_BUTTON_LEFT]:return false
 	var key=c.aim()
 	if not branch(c,key):return false
-	if event.echo or hint(c,key).is_empty():return true
+	if hint(c,key).is_empty():return true
 	if code==KEY_E: c.open_panel(key)
 	elif key!="shop": c.actions.begin(key)
 	return true
@@ -214,7 +214,7 @@ func key_input(event: InputEvent) -> bool:
 		KEY_S,KEY_DOWN:
 			moved=selected+shelf.columns
 			if moved>=count:moved=selected%shelf.columns
-		KEY_Q,KEY_ESCAPE:
+		KEY_ESCAPE:
 			if not event.echo:c.close_panel()
 			return true
 		_:return false

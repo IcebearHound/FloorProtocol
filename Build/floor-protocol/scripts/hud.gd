@@ -432,7 +432,7 @@ func _unhandled_key_input(event: InputEvent):
 	if carriage and carriage.ledger_input(event):
 		get_viewport().set_input_as_handled()
 		return
-	if carriage and is_instance_valid(carriage.target) and carriage.target.is_visible_in_tree() and event.is_action_pressed("interact"):
+	if carriage and is_instance_valid(carriage.target) and carriage.target.is_visible_in_tree() and carriage.set_piece.examining and event.is_action_pressed("pause") and modal.is_empty():
 		carriage.inspect()
 		get_viewport().set_input_as_handled()
 		return

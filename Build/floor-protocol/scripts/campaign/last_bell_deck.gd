@@ -125,14 +125,13 @@ func plug():
 func key_input(event: InputEvent) -> bool:
 	if not is_visible_in_tree() or not event is InputEventKey or not event.pressed: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if code not in [KEY_LEFT,KEY_RIGHT,KEY_1,KEY_2,KEY_E,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_Q]: return false
+	if code not in [KEY_LEFT,KEY_RIGHT,KEY_1,KEY_2,KEY_E,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]: return false
 	if event.echo: return true
 	match code:
 		KEY_LEFT: step(-1)
 		KEY_RIGHT: step(1)
 		KEY_1: listen(0)
 		KEY_2: listen(1)
-		KEY_Q: return_to_receiver()
 		_:
 			if quiet: radio.c.close_panel()
 			elif lit(roll): skip_lit()
@@ -230,7 +229,7 @@ func socket(at: Vector2,r: float,on: bool,hot: bool):
 func _draw():
 	if radio==null or not shell or f.is_empty(): return
 	draw_texture_rect(backdrop,Rect2(0,-30,1440,960),false,Color(.72,.72,.85))
-	note(Vector2(95,99),Pad.label("Q")+"    "+("回到电台" if f.event=="D5-05" else "放下"),21,HONEY if hovering==8 else WHITE)
+	note(Vector2(95,99),("回到电台" if f.event=="D5-05" else "放下"),21,HONEY if hovering==8 else WHITE)
 	note(Vector2(1300,99),Pad.label("Esc")+"    离开",21,HONEY if hovering==9 else WHITE,Ink.BODY,true)
 	note(Vector2(720,100),"07　／　备用绕组",35,WHITE,Art.Serif,true)
 	Art.cassette(self,shell,LID,turn)

@@ -43,10 +43,7 @@ func take(label: String):
 
 func key(code: int):
 	for pressed in [true,false]:
-		var event=InputEventKey.new()
-		event.physical_keycode=code
-		event.keycode=code
-		event.pressed=pressed
+		var event=preload("res://dev/pointer_phone_input.gd").field_event(code,pressed)
 		game._input(event)
 
 func terrace(ward,nearest: Vector3) -> Vector3:

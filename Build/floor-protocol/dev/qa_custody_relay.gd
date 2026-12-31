@@ -73,9 +73,9 @@ func play_scene():
 	if not await wait_for(func():return chest.inspection.active and p.storage_key==BOX,"both look in the same drawer",5.): return
 	if not await join_at("browsing"): return
 	var ev=InputEventKey.new()
-	ev.keycode=KEY_E; ev.physical_keycode=KEY_E; ev.shift_pressed=true; ev.pressed=true
+	ev.keycode=KEY_ENTER; ev.physical_keycode=KEY_ENTER; ev.shift_pressed=true; ev.pressed=true
 	Input.parse_input_event(ev); Input.flush_buffered_events()
-	await physics_frame; key(KEY_E,false)
+	await physics_frame; key(KEY_ENTER,false)
 	if not await wait_for(func():return game.storage.intent(p,BOX).get("amount",0)==2 and p.camera.current,"both select the last two cells",5.): return
 	if not await join_at("armed"): return
 	if host: await take()

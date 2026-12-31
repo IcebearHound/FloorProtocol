@@ -21,8 +21,8 @@ func test_drawer() -> bool:
 	tap(KEY_E); await step(99)
 	if not check(u.drawer_ready() and not game.ui_block and not c.panel.visible,"E opens the real drawer without a menu"): return false
 	check(cabinet.drawers[0].node.position.distance_to(cabinet.drawers[0].rest)>.30 and cabinet.drawers[1].node.position.is_equal_approx(cabinet.drawers[1].rest),"only bottom drawer slides")
-	tap(KEY_Q); await step(103)
-	if not check(not u.drawer_ready() and u.fittings.tray.collision_layer==0 and not c.public.five_day.done.has("folder"),"Q closes it without taking a document"): return false
+	tap(KEY_ESCAPE); await step(103)
+	if not check(not u.drawer_ready() and u.fittings.tray.collision_layer==0 and not c.public.five_day.done.has("folder"),"Esc closes it without taking a document"): return false
 	tap(KEY_E); await step(101)
 	await aim(u.archive.get_node("FolderFront"))
 	if not check(c.aim()==u.CABINET and u.drawer_ready(),"ordinary F reopens, reticle finds folder on moving tray"): return false

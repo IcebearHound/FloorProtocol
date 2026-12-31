@@ -46,7 +46,7 @@ func play_scene():
 		await take(KEY_SPACE)
 	if not await wait_for(func():return c.public.furniture_sessions.size()==1 and not c.furniture.session(1).is_empty(),"guest alone leaves the sofa",10.):return
 	if not await join_at("one-standing"):return
-	if host:await take(KEY_Q)
+	if host:await take(KEY_ESCAPE)
 	if not await wait_for(func():return c.public.furniture_sessions.is_empty(),"both seats released",10.):return
 	await step(15)
 	check(p.collision_mask==9 and p.position.distance_to(exit_at)<.26 and absf(p.position.y-exit_at.y)<.05,"each player returns to their own feet without jumping")

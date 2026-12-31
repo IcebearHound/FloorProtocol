@@ -224,9 +224,6 @@ func input(c,event: InputEvent):
 			direction=signi(int(mouse))
 			mouse=0.
 			pad=false
-	elif event is InputEventMouseButton and event.pressed:
-		pad=false
-		push=event.button_index==MOUSE_BUTTON_LEFT
 	elif event is InputEventJoypadMotion and event.axis==JOY_AXIS_LEFT_X:
 		if absf(event.axis_value)<.22: lever=false
 		elif absf(event.axis_value)>.57 and not lever:

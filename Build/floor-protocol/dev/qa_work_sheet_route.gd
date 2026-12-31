@@ -82,7 +82,7 @@ func capture_endpoint(tag: String="endpoint"):
 	var part=locks.barrel if site=="latch" else locks.cap
 	var stock=c.public.five_day.world.preparation.board_kits
 	await super.capture_endpoint(tag)
-	var command=KEY_Q if site=="latch" else KEY_E
+	var command=MOUSE_BUTTON_LEFT if site=="latch" else KEY_E
 	key(command,false,true)
 	await step(7)
 	var pose=part.global_transform

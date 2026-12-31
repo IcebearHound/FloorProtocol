@@ -51,7 +51,7 @@ func show_channels(rows: Array,installing: bool,texture: Texture2D):
 	var sub="机位已装齐" if fitted==rows.size() else "已安装机位"
 	if locate and not marked.is_empty(): sub="已标记："+marked
 	if texture: sub="车库预览"
-	set_binding("Q" if locate else "R")
+	set_binding("左键" if locate else "R")
 	present("%d / %d"%[fitted,rows.size()],sub,"标记下一处" if locate else "查看监控",
 		AMBER if locate and not marked.is_empty() else ICE,Plate.KEY,float(fitted)/rows.size())
 	set_picture(texture)

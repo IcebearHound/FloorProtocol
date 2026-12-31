@@ -116,7 +116,7 @@ func play_scene():
 		c.perform(1,"night_step",str(int(row(guest_id).serial)),"exit")
 		journey.accept(1,row(1).serial,Vector2(INF,1),Vector2.ZERO,false)
 		check(before==row(1) and not e.guard("E-02","arrive",1).is_empty(),"foreign serial, nonfinite movement and early finish blocked")
-		await take(KEY_Q)
+		await take(MOUSE_BUTTON_LEFT)
 		if not await until(func():return p.rail_phase=="snatch" and row(1).age>1.53,"a correct refusal cannot bypass the abduction"): return
 		await shot("abduction")
 		if not await until(func():return p.rail_phase=="escape" and journey.lens.stage.kind=="ward","prisoner lands in the ward"): return

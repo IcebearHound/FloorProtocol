@@ -19,7 +19,7 @@ func label(x: float,y: float,value: String,px: int=18,color: Color=BONE):
 func key(x: float,letter: String,active: bool,y: float=72):
 	if Pad.draw(self,Rect2(x,y,28,26),letter,ME,active): return
 	draw_rect(Rect2(x,y,28,26),ME,active,-1 if active else 1.3,true)
-	draw_string(FACE,Vector2(x,y+20),letter,HORIZONTAL_ALIGNMENT_CENTER,28,17,INK if active else ME)
+	draw_string(FACE,Vector2(x,y+20),letter,HORIZONTAL_ALIGNMENT_CENTER,28,13 if letter.length()>1 else 17,INK if active else ME)
 
 func rail(link: Dictionary):
 	var color=MATE if link.linked else ME
@@ -38,7 +38,7 @@ func rail(link: Dictionary):
 	label(235,31,"%.1f m"%((1.-data.progress)*6.),18,color)
 	key(17,"W",link.axis<0.,46); label(54,66,"前进")
 	key(110,"S",link.axis>0.,46); label(147,66,"后退")
-	key(212,"Q",false,46); label(249,66,"松手")
+	key(212,"Esc",false,46); label(249,66,"松手")
 
 func _draw():
 	if data.is_empty(): return
@@ -62,12 +62,12 @@ func _draw():
 	draw_circle(Vector2(18+277*link.mate,45.5),5,MATE,true,-1,true)
 	draw_circle(Vector2(18+277*data.progress,56.5),5,ME,true,-1,true)
 	if not link.linked:
-		key(18,"Q",true)
+		key(18,"左键",true)
 		label(57,92,"搭住肩膀和前臂")
 		return
 	key(18,"W",link.axis<0.)
 	key(52,"S",link.axis>0.)
 	label(91,92,"前进 / 后退")
 	if link.helper:
-		key(218,"Q",false)
+		key(218,"Esc",false)
 		label(256,92,"松手")

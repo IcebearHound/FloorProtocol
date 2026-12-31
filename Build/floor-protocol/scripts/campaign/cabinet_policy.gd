@@ -11,13 +11,14 @@ static func network(key: String) -> bool:
 static func apply(rig):
 	if rig.get_meta("interaction_policy",false): return
 	rig.set_meta("interaction_policy",true)
-	if network(rig.key): rig.can_hide=false
+	if network(rig.key) or storage(rig.key): rig.can_hide=false
 	var archive=bool(rig.get_meta("story_archive",false))
 	var usable=storage(rig.key) or network(rig.key) or rig.can_hide or rig.key=="five_archive_cabinet" or archive
 	rig.set_meta("can_open",usable)
 	var area=rig.get_node_or_null("Interaction")
 	if area:
-		area.set_meta("title","卫生间储物柜" if storage(rig.key) else "弱电检修柜" if network(rig.key) else "柜子 · 躲藏" if rig.can_hide else "检修资料柜")
+		var emergency=preload("res://scripts/campaign/neighborhood_layout.gd").base_key(rig.key)=="bath_storage"
+		area.set_meta("title","应急物资箱 · 二楼大卫生间" if emergency else "卫生间储物柜" if storage(rig.key) else "弱电检修柜" if network(rig.key) else "柜子 · 躲藏" if rig.can_hide else "检修资料柜")
 		area.collision_layer=4 if usable else 0
 	if archive:
 		# The story adapter may opt in after ordinary small-cabinet policy has

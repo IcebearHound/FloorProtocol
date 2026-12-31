@@ -38,7 +38,7 @@ func bedroom() -> bool:
 	if host:
 		if not await walk_line("optics",c.ORIGIN+Vector3(-12.08,.47,-27.65)):return false
 		if not await focus_on("five_evac_view"):return false
-		await take(KEY_Q)
+		await take(MOUSE_BUTTON_LEFT)
 		if not check(evac.observation.views.size()==2,"two live optics"):return false
 		for lens in evac.observation.views:
 			if not check(lens.use_occlusion_culling==root.use_occlusion_culling,"gate camera tests its own view through the city"):return false
@@ -141,8 +141,8 @@ func on_bridge() -> bool:
 
 func grip() -> bool:
 	if not host:
-		if not await wait_for(func():return c.interaction_indicator.current.has("crossing"),"Q available only at the shoulder",6.):return false
-		await take(KEY_Q)
+		if not await wait_for(func():return c.interaction_indicator.current.has("crossing"),"左键 available only at the shoulder",6.):return false
+		await take(MOUSE_BUTTON_LEFT)
 	if host:
 		if not await wait_for(func():return on_bridge(),"helper requested grip",8.):return false
 		for i in 6:
@@ -159,8 +159,8 @@ func bridge_walk():
 	await point_at(c.targets.five_evac_support if not host else c.targets.five_evac_bridge)
 	report("on-bank");await shot("on-bank")
 	if host:
-		if not check(bridge.hint("five_evac_support").is_empty() and not c.interaction_indicator.current.has("crossing"),"patient has no Q action"):return
-		await take(KEY_Q)
+		if not check(bridge.hint("five_evac_support").is_empty() and not c.interaction_indicator.current.has("crossing"),"patient has no 左键 action"):return
+		await take(MOUSE_BUTTON_LEFT)
 		if not check(route_data().support.is_empty(),"patient cannot self-assist"):return
 	if not await join_at("at-shoulder") or not await grip():return
 	await shot("support")
@@ -168,8 +168,8 @@ func bridge_walk():
 	# Look away. Releasing and regripping must not require finding the same
 	# small screen-space hitbox in the teammate's shoulder a second time.
 	p.yaw=PI*.5+(.44 if host else -.39); p.pitch=-.3
-	if not host:await take(KEY_Q)
-	if not await wait_for(func():return route_data().support.is_empty(),"Q releases while facing away",6.):return
+	if not host:await take(KEY_ESCAPE)
+	if not await wait_for(func():return route_data().support.is_empty(),"Esc releases while facing away",6.):return
 	await step(15)
 	if not await join_at("regrip") or not await grip():return
 	var bank=p.position

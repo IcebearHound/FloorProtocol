@@ -591,10 +591,11 @@ func input(event: InputEvent) -> bool:
 			c.request("ride_take",rec.v.key,str(rec.v.generation))
 			return true
 		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
-			if not c.game.pointer.input(event): c.game.field_mouse.interact()
+			c.game.pointer.input(event)
 			return true
-		if event.is_action_pressed("interact"):
+		if event.is_action_pressed("interact") or event.is_action_pressed("pause"):
 			c.request("ride_park",rec.v.key,str(rec.v.generation))
+			return true
 		if event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 			Rider.look(p,rec,event.screen_relative); return true
 		if event.is_action("pause") or event.is_action("fullscreen"): return false

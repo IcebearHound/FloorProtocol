@@ -63,13 +63,13 @@ func hint() -> String:
 	if not landing(s.height):
 		return "[ 按住 S ] 下行   [ 按住 W ] 上行"
 	if absf(s.door_goal-s.door)>.015: return "正在开门" if s.door_goal>0 else "正在关门"
-	if s.door_goal>0: return "[ Q ] 关上舱门"
-	if not inside(p,s.height): return "[ Q ] 拉开舱门"
-	if int(s.owner)==0: return "[ E ] 接管梯笼   [ Q ] 开门"
-	return ("[ 按住 W ] 上行" if absf(s.height-geometry.BOTTOM)<.015 else "[ 按住 S ] 下行")+"   [ Q ] 开门"
+	if s.door_goal>0: return "[ 左键 ] 关上舱门"
+	if not inside(p,s.height): return "[ 左键 ] 拉开舱门"
+	if int(s.owner)==0: return "[ E ] 接管梯笼   [ 左键 ] 开门"
+	return ("[ 按住 W ] 上行" if absf(s.height-geometry.BOTTOM)<.015 else "[ 按住 S ] 下行")+"   [ 左键 ] 开门"
 
 func call_hint() -> String:
-	return "空舱上升中，退后" if c.public.five_day.world.get("well_lift",{}).get("resetting",false) else "[ Q ] 叫回空舱"
+	return "空舱上升中，退后" if c.public.five_day.world.get("well_lift",{}).get("resetting",false) else "[ 左键 ] 叫回空舱"
 
 func sweep_clear(from_height: float,to_height: float) -> bool:
 	for p in c.game.players.values():
@@ -82,7 +82,7 @@ func request(id: int,action: String):
 	if s.is_empty() or c.model.data.five_day.event!="D5-03" or not is_instance_valid(p) or p.downed or p.hidden or p.captured or p.lift_riding or s.resetting: return
 	if action=="call":
 		if int(s.owner)!=0 or absf(s.height-geometry.CENTER.y)<.015 or not c.Reach.accessible(p,c.targets[CALL],2.2): return
-		if not sweep_clear(s.height,geometry.CENTER.y): c.send_message(id,"请让开检修井盖与空舱升起的范围，再按 Q 呼叫。"); return
+		if not sweep_clear(s.height,geometry.CENTER.y): c.send_message(id,"请让开检修井盖与空舱升起的范围，再按左键呼叫。"); return
 		s.door_goal=0.0; s.resetting=true; w.commit(); return
 	if action=="door":
 		if not landing(s.height) or (int(s.owner)!=0 and (int(s.owner)!=id or s.token!=c.member_tokens.get(id,""))): return
@@ -99,9 +99,9 @@ func request(id: int,action: String):
 
 func guard(id: int) -> String:
 	var s=state(); var p=c.game.players.get(id)
-	if s.resetting or absf(s.height-geometry.CENTER.y)>.015: return "先在侧院检修井口按 Q 升起空舱，再开舱门进入。"
+	if s.resetting or absf(s.height-geometry.CENTER.y)>.015: return "先在侧院检修井口按左键升起空舱，再开舱门进入。"
 	if not inside(p,s.height): return "先走进侧院检修井的单人维护舱。"
-	if s.door>.01 or s.door_goal>0: return "先按 Q 关闭密闭门，再接管梯笼。"
+	if s.door>.01 or s.door_goal>0: return "先按左键关闭密闭门，再接管梯笼。"
 	for ally_id in c.game.players:
 		var at=c.game.players[ally_id].global_position-c.ORIGIN-Vector3(geometry.CENTER.x,s.height,geometry.CENTER.z)
 		if int(ally_id)!=id and absf(at.x)<.42 and absf(at.z)<.42 and at.y> -.2 and at.y<2.4: return "请让同伴退出维护舱，保持门槛净空。"

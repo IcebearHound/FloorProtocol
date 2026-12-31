@@ -54,17 +54,16 @@ static func skin(fill: Color,radius: int,rim=Color.TRANSPARENT) -> StyleBoxFlat:
 static func cap_width(key: String) -> float:
 	if key.is_empty(): return 0.
 	if not Pad.token(key).is_empty(): return 25.
-	return 46. if key=="E" else 21.
+	return 25. if key=="左键" else 21.
 
 static func cap(surface: CanvasItem,at: Vector2,key: String,primary: bool):
 	var tint=LIGHT if primary else SECOND
 	if Pad.draw(surface,Rect2(at+Vector2(0,4),Vector2(25,25)),key,tint,primary): return
-	if key=="E":
+	if key=="左键":
 		# The LMB symbol is mostly transparent around the 12 px mouse.
-		surface.draw_texture_rect(Icons.glyph(&"mouse_left"),Rect2(at+Vector2(-5,5),Vector2(24,24)),false,tint)
-		surface.draw_rect(Rect2(at+Vector2(2,10),Vector2(5,5)),tint)
-		surface.draw_line(at+Vector2(17,23),at+Vector2(21,11),Color(SECOND,.48),1.2,true)
-		at.x+=25.
+		surface.draw_texture_rect(Icons.glyph(&"mouse_left"),Rect2(at+Vector2(0,5),Vector2(24,24)),false,tint)
+		surface.draw_rect(Rect2(at+Vector2(7,10),Vector2(5,5)),tint)
+		return
 	var box=Rect2(at+Vector2(0,6),Vector2(21,22))
 	Controls.key(surface,box.get_center(),26.,primary,LIGHT)
 	# Leave room for the tail of Oswald's Q inside the key edge.

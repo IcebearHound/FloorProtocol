@@ -387,7 +387,7 @@ const ACTION_WORDS={
 	"D5-04/delay":"用警报和门挡拖住它们",
 	"D5-04/bar":"把横杆顶在旧锁座上",
 	"D5-05/wire":"听完扩音器里的通知",
-	"D5-05/archive":"在扩音器旁按 Q，对照白天的通告",
+	"D5-05/archive":"在扩音器旁按左键，对照白天的通告",
 	"D5-05/inspect":"留在白线外，看轨道、批次屏和安检区",
 	"D5-05/back":"回到卫生间，等人到齐再扣上盖板",
 	"D5-05/correction":"到电池收音机旁核对新通告",
@@ -540,7 +540,7 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 	if (data.five_day.event=="D4-02" and task.id in ["fetch","lure"]) or (data.five_day.event=="D4-04" and task.id in ["bot","handoff","outside","distance"]):
 		var device=data.get("spiderbot",{})
 		if device.get("packed",false): return "到车库充电座放下机器狗"
-		if not device.get("destroyed",false) and float(device.get("battery",100))<=0: return "带电池靠近机器狗，按 Q 更换"
+		if not device.get("destroyed",false) and float(device.get("battery",100))<=0: return "带电池靠近机器狗，按左键更换"
 	if data.five_day.event=="D4-02":
 		if task.id=="rest": return preload("res://scripts/campaign/house_priority.gd").bedtime(data.five_day)
 		if task.id=="pickup" and data.five_day.world.get("preparation",{}).has("supplement"):
@@ -754,7 +754,7 @@ static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> Str
 			"back":
 				if float(f.get("world",{}).get("underground",{}).get("gates",{}).get("metro",0))>.01: return "沿原路返回，最后一人过闸后\n关好地铁分隔闸"
 				return "沿梯道回到卫生间\n全员到齐后关好活地板"
-			"archive": return "在扩音器旁按 Q 对照录音\n也可以到收音机旁等通知"
+			"archive": return "在扩音器旁按左键对照录音\n也可以到收音机旁等通知"
 			"radio": return "守在收音机旁，等正式通告" if f.branches.has("broadcast_choice") else "对准电池收音机，核对正式频道"
 			"wait": return "让盖板保持锁紧" if f.done.has("correction") else DECISIONS.broadcast_choice
 			"correction": return ACTION_WORDS["D5-05/correction"]

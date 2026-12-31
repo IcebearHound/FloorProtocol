@@ -45,8 +45,8 @@ func refuge_device(kind: String) -> bool:
 	await aim(c.five_day.station_target(r.STATION.archive))
 	if not check(c.aim()=="five_wired_speaker","the wired speaker has its own clear target"): return false
 	await capture_endpoint("wire-target")
-	key(KEY_Q); key(KEY_Q,false); await step(12)
-	if not check(c.modal_key=="five_refuge_radio" and r.page=="archive" and is_instance_valid(r.deck.comparison) and not r.signal_strip.visible,"Q goes to the comparison without a second copy of the ambient captions"): return false
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(12)
+	if not check(c.modal_key=="five_refuge_radio" and r.page=="archive" and is_instance_valid(r.deck.comparison) and not r.signal_strip.visible,"左键 goes to the comparison without a second copy of the ambient captions"): return false
 	var board=r.deck.comparison
 	var voice=r.deck.voice()
 	var level=voice.volume_db

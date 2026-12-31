@@ -291,5 +291,5 @@ func draw_tuner():
 	var pad=Pad.active and not Pad.cursor
 	text_at("LB / RB    转动" if pad else "A / D    转动",363,245,18,DIM)
 	text_at("A    接通" if pad else "E    接通",363,282,19,MINT if on else WHITE)
-	text_at("B    退出" if pad else "Q    退出",512,282,18,DIM)
+	text_at("B    退出" if pad else "Esc    退出",512,282,18,DIM)
 	for i in 3: draw_rect(Rect2(363+83*i,306,76,4),MINT if i<current else Color("3c4847"))

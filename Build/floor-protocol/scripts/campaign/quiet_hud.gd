@@ -168,7 +168,7 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 		return
 	if sitting:
 		for button in inv.buttons: button.hide()
-		var leave=Action.cue(&"stand_up","空格","空格 起身","起身")
+		var leave=Action.cue(&"stand_up","Esc","Esc 起身","起身")
 		var table=[leave]
 		var anchored=false
 		if inv.c.five_day.pizza.can_raise(diner):

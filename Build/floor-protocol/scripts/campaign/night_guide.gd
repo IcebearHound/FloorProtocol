@@ -66,7 +66,7 @@ func platform(route,j,p,allowed: bool,dt: float):
 			if wave!=j.wave:
 				wave=int(j.wave); due=time+Line.CHANGE
 			title="07 号门   /   第 %02d 班"%(wave+1)
-			prompt=j.notice if j.notice!="" and time<due and j.delay>0. else "X  放走这班   ·   RT  按眼前的开门键" if Motion.active else "Q  放走这班   ·   E  按眼前的开门键"
+			prompt=j.notice if j.notice!="" and time<due and j.delay>0. else "X  放走这班   ·   RT  按眼前的开门键" if Motion.active else "左键  放走这班   ·   E  按眼前的开门键"
 			urgent=j.delay>0.
 		else: hide(); return
 	phase="platform"
@@ -85,7 +85,7 @@ func sync(route,j: Dictionary,token: String,row: Dictionary,room: Dictionary,p,o
 	health=ceili(p.health); limit=ceili(p.max_health())
 	progress=-1.; urgent=false
 	var exit_key="RT" if Motion.active else "E"
-	var skip_key="X" if Motion.active else "Q"
+	var skip_key="X" if Motion.active else "左键"
 	var turn=j.get("turnback",{})
 	var return_key="↑" if Motion.active else "R"
 	if phase in ["gate","stop","safe"]:

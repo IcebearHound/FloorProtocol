@@ -120,7 +120,7 @@ func rebuild(value: String):
 		end=part.get_end()
 		if not sites.is_empty():
 			commands.append([key,hint])
-		elif (key=="E" and hint in ["开关门","开门","关门","试门"] and leaf_id) or (key=="Q" and hint=="看猫眼"):
+		elif (key=="E" and hint in ["开关门","开门","关门","试门"] and leaf_id) or (key=="左键" and hint=="看猫眼"):
 			var cap=DoorKey.new()
 			cap.configure(key,hint,not use_chips)
 			if key=="E": door_chip=cap

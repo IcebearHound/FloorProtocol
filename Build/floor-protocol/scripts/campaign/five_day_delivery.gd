@@ -1,4 +1,5 @@
 extends RefCounted
+const FieldInput=preload("res://scripts/field_mouse.gd")
 ## Optional orders have their own ledger and visitor; story tasks never consume it.
 const Carton=preload("res://scripts/campaign/post_carton.gd")
 const Print=preload("res://scripts/campaign/parcel_print.gd")
@@ -395,7 +396,7 @@ func request(id: int,value: String,station: String):
 		if verb!="callback" and (station not in ["visitor","home_door",PACKAGE] or not reachable(id,station)): c.send_message(id,"请到原家门内侧或实际门边包裹前操作。"); return
 		if actor.get("phase","") not in ["waiting","backing","leaving","left"]: c.send_message(id,"来人还在路上或危险尚未隔断，请先保持距离。"); return
 		match verb:
-			"examine": return # Only real sight or the native Q optical session records the waybill.
+			"examine": return # Only real sight or the native optical session records the waybill.
 			"ask":
 				if station!="visitor" or value!=question_id(row) or not visit.examined or visit.get("asked",false): return
 				if actor.phase!="waiting" or row.status not in ["reserved","door"]: return
@@ -469,17 +470,16 @@ func hint(key: String) -> String:
 		if not row.is_empty(): return "[ E ] 取无人机急送  ·  "+str(row.number)
 	if key==PICKUP and operating(c.public):
 		var boxes=c.public.five_day.get("delivery",initial()).orders.filter(func(row):return row.status=="station")
-		if boxes.is_empty(): return "[ Q ] 查待取件"
-		return ("[ E ] 取柜台包裹" if boxes[0].get("station_examined",false) else "看清纸箱面单")+"   [ Q ] 看取件联"
+		if boxes.is_empty(): return "[ 左键 ] 查待取件"
+		return ("[ E ] 取柜台包裹" if boxes[0].get("station_examined",false) else "看清纸箱面单")+"   [ 左键 ] 看取件联"
 	if key==PACKAGE:
 		var visit=c.public.five_day.get("delivery",{}).get("visit",{})
 		if not visit.is_empty():
-			return ("[ E ] 取门边包裹" if visit.get("examined",false) else "看清纸箱面单")+"   [ Q ] 核对面单"
+			return ("[ E ] 取门边包裹" if visit.get("examined",false) else "看清纸箱面单")+"   [ 左键 ] 核对面单"
 	return ""
 func input(event: InputEvent) -> bool:
-	if not event is InputEventKey or not event.pressed or event.echo: return false
-	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if code not in [KEY_E,KEY_Q]: return false
+	var code=FieldInput.pressed(event)
+	if code not in [KEY_E,MOUSE_BUTTON_LEFT]: return false
 	var key=c.aim()
 	if key not in [PICKUP,PACKAGE,RUSH] or hint(key).is_empty(): return false
 	if key==RUSH:
@@ -492,7 +492,7 @@ func input(event: InputEvent) -> bool:
 			for row in c.public.five_day.get("delivery",initial()).orders:
 				if row.status=="station": c.request("five_delivery","pickup:"+str(row.id),PICKUP); break
 		return true
-	if code==KEY_Q: c.open_panel(key); return true
+	if code==MOUSE_BUTTON_LEFT: c.open_panel(key); return true
 	return false
 func panel(key: String) -> bool:
 	var s=c.public.five_day.get("delivery",initial())

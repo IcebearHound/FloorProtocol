@@ -29,11 +29,11 @@ func drill():
 	p.global_position=stand
 	p.camera.global_position=stand+Vector3.UP*1.64
 	p.camera.look_at(c.targets.home_door.global_position)
-	check(c.aim()=="home_door" and c.near_peephole(),"the closed door offers Q, not a physical handoff")
-	await tap(KEY_Q)
+	check(c.aim()=="home_door" and c.near_peephole(),"the closed door offers 左键, not a physical handoff")
+	await tap(MOUSE_BUTTON_LEFT)
 	var lens=c.actions.lens
 	await create_timer(.56).timeout
-	if not check(lens.visible and lens.ticket==visits.delivery_label,"Q uses actual doorstep waybill"): return
+	if not check(lens.visible and lens.ticket==visits.delivery_label,"左键 uses actual doorstep waybill"): return
 	var center=lens.camera.unproject_position(lens.ticket.global_position)
 	print("PAPER ",center," PIN ",lens.pin," FOV ",lens.camera.fov)
 	await capture_pin("doorstep-point")
@@ -59,8 +59,8 @@ func drill():
 	visits.delivery.hide()
 	lens.follow_paper()
 	check(not lens.zoom and not lens.pin.is_finite(),"hidden paper releases focus and removes the target")
-	await tap(KEY_Q)
-	check(not lens.visible and p.camera.current,"Q returns camera control")
+	await tap(KEY_ESCAPE)
+	check(not lens.visible and p.camera.current,"Esc returns camera control")
 	await field_check(vis)
 
 func field_check(vis: Vector3):

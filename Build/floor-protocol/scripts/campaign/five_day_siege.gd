@@ -161,7 +161,7 @@ func at_port(id: int,p) -> bool:
 
 func guard(id: int) -> String:
 	if state().is_empty() or not state().deployed: return "街面情况尚未看清。"
-	if float(state().observed.get(c.member_tokens.get(id,""),0))<2: return "按 Q 从封板观察缝看清屋外情况。"
+	if float(state().observed.get(c.member_tokens.get(id,""),0))<2: return "按左键从封板观察缝看清屋外情况。"
 	return ""
 
 func tick(delta: float):

@@ -385,7 +385,7 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 				notes.append("同伴正在这里操作")
 			elif not action.is_empty() and action.id==task.id and action.mode=="hold" and Workflow.zone(f.event,task.id)!="":
 				var amount=float(held.get("progress",0))
-				notes.append("按住 "+OS.get_keycode_string(c.five_day.hold_key(f.event,task.id))+(" · %d%%"%mini(100,roundi(amount/float(action.get("seconds",1))*100)) if amount>0 else ""))
+				notes.append("按住 "+preload("res://scripts/field_mouse.gd").caption(c.five_day.hold_key(f.event,task.id))+(" · %d%%"%mini(100,roundi(amount/float(action.get("seconds",1))*100)) if amount>0 else ""))
 	if f.event=="D5-01" and task.id=="broadcast":
 		var tv=c.five_day.tv
 		if tv.live() and tv.can_receive(): button.call("看应急直播",tv.watch_phone)
@@ -475,7 +475,7 @@ func decision_card(apps,group: String,options: Array):
 		# Until the two comparisons are in, their own tiles already lead
 		# to the speaker and receiver. Keep the receiver after they retire.
 		if f.done.has_all(["archive","radio"]):
-			route_pin(apps,body,"电池收音机","pipe","按 Q 加速等待，或按 E 查看频道")
+			route_pin(apps,body,"电池收音机","pipe","按左键加速等待，或按 E 查看频道")
 		route_pin(apps,body,"活地板","five_hatch","下去看看。留在白线外就能原路返回")
 		return
 	var pins={}

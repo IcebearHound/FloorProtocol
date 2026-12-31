@@ -1,4 +1,5 @@
 extends RefCounted
+const FieldInput=preload("res://scripts/field_mouse.gd")
 ## Each hand has one owner. A sealed dressing can travel clipped to the original case.
 const Reserve=preload("res://scripts/campaign/five_day_reserve.gd")
 const Physical=preload("res://scripts/campaign/physical_items.gd")
@@ -181,9 +182,10 @@ func request(id: int,key: String,paired: bool=false):
 		return physical.CARE[item]
 	care.w.commit()
 func input(event: InputEvent) -> bool:
-	if care.c.public.five_day.event!="D5-07" or not event is InputEventKey or not event.pressed or event.echo: return false
-	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if code not in [KEY_E,KEY_Q]: return false
+	if care.c.public.five_day.event!="D5-07": return false
+	var code=FieldInput.pressed(event)
+	if code==KEY_NONE: return false
+	if code not in [KEY_E,MOUSE_BUTTON_LEFT]: return false
 	var key=care.c.aim(); var layout=care.c.public.five_day.world.get("medical_care",{}).get("supplies",{})
 	var token=Identity.token(care.c,care.c.game.local_player.peer_id)
 	if key==KEYS.medical_kit and together(layout) and carried(token,layout).is_empty():
@@ -208,13 +210,13 @@ func hint(key: String) -> String:
 	if key in KEYS.values():
 		var item=KEYS.find_key(key)
 		if layout.get(item,{}).get("mode","")=="held": return "同伴拿着"+NAMES[item]
-		if item=="medical_kit" and together(layout): return "[ E ] 连敷料一起拿   [ Q ] 只拿医疗包"
+		if item=="medical_kit" and together(layout): return "[ E ] 连敷料一起拿   [ 左键 ] 只拿医疗包"
 		return "[ E ] 拿起"+NAMES[item]
 	if key=="five_medical_surface":
 		var s=care.c.public.five_day.world.medical_care
 		if not s.clean: return "等同伴清出台面" if layout.dirty_canvas.mode=="held" else "先拿开脏帆布"
 		if not s.opened and (layout.medical_kit.mode!="clean" or layout.dressing.mode!="clean"):
-			return "[ Q ] 检查台面"
+			return "[ 左键 ] 检查台面"
 	if key=="five_care_dirty": return "隔离筐"
 	return ""
 func tick():

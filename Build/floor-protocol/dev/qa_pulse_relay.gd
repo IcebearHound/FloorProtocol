@@ -45,7 +45,7 @@ func play_scene():
 		game.request_action(Pulse.FOLLOW,Pulse.serial(game.state.metro,0)) # facing B
 		await step(24)
 		if not check(game.state.metro.issued==0,"cannot sign for A while facing B"): return
-		await take(KEY_Q)
+		await take(MOUSE_BUTTON_LEFT)
 	if not await wait_for(func():return game.state.metro.escort==1 and game.state.metro.issued==1,"one shared ticket",6.): return
 	if not host:
 		await shot("stub")

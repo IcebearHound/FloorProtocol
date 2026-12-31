@@ -31,7 +31,7 @@ func visitor(id: String) -> bool:
 		if id=="real_label":
 			if not await walk("door mirror",point("visitor")): return false
 			await aim(c.targets.home_door)
-			key(KEY_Q); key(KEY_Q,false); await step(3)
+			key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
 		await step(8)
 		var lens=c.actions.lens
 		var view=c.actions.camera
@@ -58,7 +58,7 @@ func visitor(id: String) -> bool:
 		await step(3)
 		var picker=c.actions.textbox.choices
 		if not check(picker.rows.size()==2 and picker.rows[0].text.contains("披萨") and c.actions.lens.phone,"ask about the pizza or call the station directly"): return false
-		key(KEY_E); key(KEY_E,false); await step(4)
+		key(KEY_1); key(KEY_1,false); await step(4)
 		var log=c.public.dialogue_log
 		if not check(log[-2].get("voice_source")=="player" and log[-1].text==reply and not c.public.five_day.done.has("station"),"the borrowed-box excuse follows the question, never certifies delivery"): return false
 	return check(c.actions.lens.visible and not c.actions.textbox.choices.scroll.visible,"live lens owns visitor controls: "+id)

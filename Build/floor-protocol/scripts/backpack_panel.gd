@@ -1,4 +1,5 @@
 extends RefCounted
+const FieldInput=preload("res://scripts/field_mouse.gd")
 
 const Caps=preload("res://scripts/pad_caps.gd")
 const Items=preload("res://scripts/inventory.gd")
@@ -111,6 +112,23 @@ func use():
 	elif key=="badge": p.badge_until=g.state.elapsed+2.5; g.sound.effect("cloth",-25)
 	elif Items.USE_ACTIONS.has(key): g.request_action(Items.USE_ACTIONS[key],key if key in ["battery","aid","lure"] else "")
 
+# Only a searched case can receive a loose item. The primary action
+# owns the exact stack already selected on the tray, even at quantity one.
+func deposit_held(event: InputEvent) -> bool:
+	var g=hud.game; var p=g.local_player
+	if visible or g.ui_block or not is_instance_valid(p) or p.hidden or p.downed or p.captured or p.monitor or not g.pointer.gameplay() or g.pointer.blocked(): return false
+	var key=p.aim_target()
+	if not key.begins_with("supply_") or not g.state.searched.has(key): return false
+	if event is InputEventKey: p.storage_q=true
+	var item=g.storage.held_item(p,key)
+	if not item.is_empty():
+		if g.storage.quick_deposit(p,key): g.request_action("container_put_held",key+":"+item)
+	elif not p.inventory.busy(p):
+		var hand=p.inventory.equipped
+		if not p.badge and hand in g.storage.ITEMS and p.inventory.amount(hand,p)>0: g.hud.notify("物资箱已满。",2)
+		else: g.hud.notify("先拿出一件可放入箱子的物资。",2)
+	return true
+
 func input(event: InputEvent) -> bool:
 	var g=hud.game
 	if g.phase!="playing": return false
@@ -122,7 +140,8 @@ func input(event: InputEvent) -> bool:
 		if not event is InputEventKey or not event.pressed or event.echo or event.is_command_or_control_pressed() or event.alt_pressed: return false
 		var code=event.physical_keycode if event.physical_keycode else event.keycode
 		var shortcut=code>=KEY_1 and code<=KEY_6 and not g.campaign.enabled
-		if not shortcut and code not in [KEY_Q,KEY_V]: return false
+		if FieldInput.pressed(event)==MOUSE_BUTTON_LEFT: return deposit_held(event)
+		if not shortcut and code!=KEY_V: return false
 		var p=g.local_player
 		if not is_instance_valid(p) or p.hidden or p.downed or not g.pointer.gameplay() or g.pointer.blocked(): return false
 		if shortcut:
@@ -133,15 +152,6 @@ func input(event: InputEvent) -> bool:
 			return true
 		var key=p.aim_target()
 		if not key.begins_with("supply_") or not g.state.searched.has(key): return false
-		if code==KEY_Q:
-			p.storage_q=true
-			var item=g.storage.held_item(p,key)
-			if not item.is_empty(): g.request_action("container_put_held",key+":"+item)
-			elif not p.inventory.busy(p):
-				var hand=p.inventory.equipped
-				if not p.badge and hand in g.storage.ITEMS and p.inventory.amount(hand,p)>0: g.hud.notify("物资箱已满。",2)
-				else: g.hud.notify("先拿出一件可放入箱子的物资。",2)
-			return true
 		if not g.storage.intent(p,key).is_empty():
 			g.request_action("container_open",key)
 			return true
@@ -177,7 +187,7 @@ func input(event: InputEvent) -> bool:
 			KEY_RIGHT,KEY_D: move_slot(1)
 			KEY_UP,KEY_W: move_slot(-pack.WIDTH)
 			KEY_DOWN,KEY_S: move_slot(pack.WIDTH)
-			KEY_ENTER,KEY_E: use()
+			KEY_ENTER: use()
 			KEY_SPACE: equip()
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var mouse=hud.canvas.get_global_transform_with_canvas().affine_inverse()*event.position

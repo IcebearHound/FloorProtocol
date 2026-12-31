@@ -47,8 +47,10 @@ func drill():
 	await create_timer(.42).timeout
 	await snap("arrival")
 	await tap(KEY_E)
+	check(not stage.examining,"E does not inspect a clickable object")
+	await click(h.carriage.target)
 	await create_timer(.94).timeout
-	check(stage.examining and stage.lean==1.,"E reveals the other side")
+	check(stage.examining and stage.lean==1.,"Click reveals the other side")
 	if stage.echo: await create_timer(3.4).timeout
 	await snap("turn")
 	await tap(KEY_DOWN); await tap(KEY_DOWN)
@@ -63,9 +65,9 @@ func drill():
 	await click(h.closeout_more)
 	check(h.closeout_expanded,"mouse opens details")
 	await click(h.closeout_more)
-	await click(h.carriage.target)
+	await tap(KEY_ESCAPE)
 	await create_timer(.87).timeout
-	check(not stage.examining and stage.lean==0.,"click lowers the keepsake")
+	check(not stage.examining and stage.lean==0.,"Esc lowers the keepsake")
 	await click(h.carriage.target)
 	check(stage.examining,"click on original object picks it up")
 	var restart=h.menu_controls.get_node("NewCampaignFromResult")
@@ -119,7 +121,7 @@ func legacy():
 		await enter_carriage()
 		check(h.carriage.set_piece.kind==kind,"prior ending: "+kind)
 		if not kind.is_empty():
-			await tap(KEY_E)
+			await click(h.carriage.target)
 			await create_timer(.96).timeout
 			var wrap=h.carriage.set_piece
 			check(wrap.examining and wrap.lean>=.99,"prior prop turns: "+kind)

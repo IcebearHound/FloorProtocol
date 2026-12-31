@@ -84,14 +84,14 @@ func check_parcel_prompt(tag: String):
 		"dispatch-consult","dispatch-directions":
 			var directions=tag=="dispatch-directions"
 			check(row.is_visible_in_tree() and row.signature==c.notice.text and not row.signature.is_empty(),"readable at the right counter: "+tag)
-			check((c.notice_kind==c.actions.CounterCards.PICKUP_DIRECTIONS)==directions,"only the Q route can retire on arrival: "+tag)
+			check((c.notice_kind==c.actions.CounterCards.PICKUP_DIRECTIONS)==directions,"only the 左键 route can retire on arrival: "+tag)
 		"desk","stub":
 			var reader=c.map.get_node("Dispatch/Counter/Readout")
 			check(c.aim_key=="parcel_desk" and "[ E ] 核对取件码" in c.prompt.text and directions_retired(),"code check replaces directions before acceptance: "+tag)
 			check(not reader.text.is_empty() and reader.text==c.public.five_day.codes.parcel,"the actual SMS digits remain on the reader: "+tag)
 			if c.notice_kind==c.actions.CounterCards.PICKUP_DIRECTIONS and c.notice_time>0.:
 				pickup_slip=c.notice.text
-				check(row.is_visible_in_tree() and row.signature==pickup_slip and reader.text in pickup_slip and "面单" in pickup_slip and "左边" not in pickup_slip,"live Q slip matches the reader without giving stale directions: "+tag)
+				check(row.is_visible_in_tree() and row.signature==pickup_slip and reader.text in pickup_slip and "面单" in pickup_slip and "左边" not in pickup_slip,"live 左键 slip matches the reader without giving stale directions: "+tag)
 		"dropped":
 			check(c.aim_key=="five_cargo" and "[ E ] 捡起包裹" in c.prompt.text,"the unheld carton offers a ground pickup")
 			if parcel_only:
@@ -131,7 +131,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check("面单" in c.notice.text and "封箱" in c.notice.text,"shipping and damaged parcel advice"): return false
 		await capture_endpoint("dispatch-consult")
-		key(KEY_Q); key(KEY_Q,false); await step(3)
+		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
 		if not check("左边" in c.notice.text and waiting==w.parcel and not c.public.five_day.done.has("parcel") and not w.carrying(c.public,p.peer_id),"wrong counter directs to the original scale without issuing 101"): return false
 		pickup_directions=c.notice.text
 		await capture_endpoint("dispatch-directions")

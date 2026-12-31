@@ -43,7 +43,7 @@ func drill():
 	var count=c.model.data.supplies.parts
 	for house in ["HouseA","HouseB"]: c.model.act("reinforce","",{"house":house})
 	check(count==c.model.data.supplies.parts and c.model.data.reinforcement==0,"stale upgrade requests spend nothing")
-	# The first hit should be Q's helper area, with the actual closed door
+	# The first hit should be 左键's helper area, with the actual closed door
 	# directly behind. This was a dead spot when aiming down at the centre.
 	var threshold=c.targets.home_door.global_position
 	var inside=c.Layout.home_point(c,"EntryInside","HouseA")
@@ -53,11 +53,11 @@ func drill():
 	var ray=PhysicsRayQueryParameters3D.create(p.camera.global_position,threshold,13)
 	ray.collide_with_areas=true; ray.exclude=[p.get_rid()]
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(ray)
-	check(not hit.is_empty() and hit.collider==c.targets.visitor,"close view crosses the Q trigger before reaching the door")
+	check(not hit.is_empty() and hit.collider==c.targets.visitor,"close view crosses the 左键 trigger before reaching the door")
 	check(c.aim()=="home_door" and c.near_peephole() and "加固" not in c.prompt.text,"door and peephole both work at the overlap")
 	await floor_test.shot("close-latch")
 	await aim_at(c.Layout.home_point(c,"EntryInside","HouseA"),"home_door")
-	check(c.aim()=="home_door" and "[ E ] 试门" in c.prompt.text and "猫眼" in c.prompt.text and "加固" not in c.prompt.text,"before the appointment, E tests the lock and Q looks outside")
+	check(c.aim()=="home_door" and "[ E ] 试门" in c.prompt.text and "猫眼" in c.prompt.text and "加固" not in c.prompt.text,"before the appointment, E tests the lock and 左键 looks outside")
 	var chip=c.icon_hints.door_chip
 	check(is_instance_valid(chip) and chip.motion=="bolt" and chip.accessibility_name.ends_with("试门"),"live bolt replaces an impossible open command")
 	await floor_test.shot("latched")
@@ -98,17 +98,17 @@ func drill():
 	var screen=service.monitor
 	if not check(is_instance_valid(screen) and screen.is_visible_in_tree(),"commissioning opens the wall terminal"): return
 	wall_fit(screen)
-	check(screen.status.text=="0 / 3" and screen.keycap.text=="Q" and not screen.preview.visible,"no footage before installation")
+	check(screen.status.text=="0 / 3" and screen.keycap.text=="左键" and not screen.preview.visible,"no footage before installation")
 	c.handbook.map_route_mode="pin"; c.handbook.tracked_event="D3-05"
-	await tap(KEY_Q)
-	check(c.handbook.tracked_place=="camera_"+marked and c.handbook.map_route_mode=="task" and c.handbook.tracked_event.is_empty(),"Q supersedes an old pin with first empty mount")
-	await tap(KEY_Q)
-	check(c.handbook.tracked_place=="camera_"+service.required()[1],"Q advances even before placing the first camera")
-	await tap(KEY_Q); await tap(KEY_Q)
+	await tap(MOUSE_BUTTON_LEFT)
+	check(c.handbook.tracked_place=="camera_"+marked and c.handbook.map_route_mode=="task" and c.handbook.tracked_event.is_empty(),"click supersedes an old pin with first empty mount")
+	await tap(MOUSE_BUTTON_LEFT)
+	check(c.handbook.tracked_place=="camera_"+service.required()[1],"click advances even before placing the first camera")
+	await tap(MOUSE_BUTTON_LEFT); await tap(MOUSE_BUTTON_LEFT)
 	check(c.handbook.tracked_place=="camera_"+marked,"cycle returns to first available mount")
 	c.public.cameras[marked]={"online":true}
 	service.sync_sites()
-	await tap(KEY_Q)
+	await tap(MOUSE_BUTTON_LEFT)
 	await create_timer(.3).timeout
 	await floor_test.shot("coverage")
 	check(screen.status.text=="1 / 3" and screen.detail.text=="已标记：车库" and is_equal_approx(screen.progress,1./3.),"wall glass follows the marked socket and installation count")
@@ -130,7 +130,7 @@ func drill():
 	for key in service.required(): c.public.cameras[key]={"online":true}
 	service.sync_sites()
 	check(screen.status.text=="3 / 3" and screen.progress==1. and screen.keycap.text=="R" and screen.action.text=="查看监控","the last installation switches the glass to viewing")
-	check("[ Q ]" not in service.hint("five_camera_console") and "[ R ]" in service.hint("five_camera_console"),"no next action once fitted")
+	check("[ 左键 ]" not in service.hint("five_camera_console") and "[ R ]" in service.hint("five_camera_console"),"no next action once fitted")
 	c.public.flags.terminal_unlocked=true
 	c.public.power=100.
 	for i in c.public.cameras.size()+1:
@@ -176,7 +176,7 @@ func bathroom():
 	await aim_at(approach,key)
 	check(c.aim()==key and c.prompt.text=="[ E ] 开窗","day one has only the window latch")
 	await floor_test.shot("window")
-	await tap(KEY_Q); await tap(KEY_C)
+	await tap(MOUSE_BUTTON_LEFT); await tap(KEY_C)
 	check(bot.window_transfer.is_empty() and "机器狗" not in c.notice.text,"hidden robot keys do not send requests")
 	c.door_action(1,key)
 	for i in 90: c.update_doors(1./60)
@@ -192,19 +192,19 @@ func bathroom():
 	check(c.actions.hints(key)=="[ E ] 关窗","no launch during opening")
 	for i in 90: c.update_doors(1./60)
 	await physics_frame; await process_frame; await process_frame
-	check(c.aim()==key and c.prompt.text=="[ E ] 关窗  [ Q ] 放出机器狗","packed robot offers Q only at open sash")
+	check(c.aim()==key and c.prompt.text=="[ E ] 关窗  [ 左键 ] 放出机器狗","packed robot offers 左键 only at open sash")
 	await floor_test.shot("window-ready")
 	s.inventory_holder="someone-else"; c.public=c.model.public_view()
 	check(c.actions.hints(key)=="[ E ] 关窗","a teammate’s bag cannot offer launch")
 	bot.transact(1,"window_out",key)
 	check(s.packed and bot.window_transfer.is_empty(),"host rejects a stale launch from a teammate’s bag")
 	s.inventory_holder=str(c.member_tokens[1]); c.public=c.model.public_view()
-	await tap(KEY_Q)
+	await tap(MOUSE_BUTTON_LEFT)
 	var live=c.network_view(c.public)
 	check(not bot.window_transfer.is_empty() and live.window_transfer_active and c.actions.hints(key).is_empty(),"no keys while crossing; peers receive the busy state")
 	if bot.window_transfer.is_empty(): return
 	bot.advance_window_transfer(.8)
-	check(not c.network_view(c.public).window_transfer_active and c.actions.hints(key)=="[ E ] 关窗  [ Q ] 收回机器狗","outer ledge offers Q instead of a second launch")
+	check(not c.network_view(c.public).window_transfer_active and c.actions.hints(key)=="[ E ] 关窗  [ 左键 ] 收回机器狗","outer ledge offers 左键 instead of a second launch")
 	await process_frame; await process_frame
 	await floor_test.shot("window-return")
 	var outside=bot.actor.global_position
@@ -214,8 +214,8 @@ func bathroom():
 	s.inventory_holder="previous-operator"
 	await tap(KEY_C)
 	check(bot.window_transfer.is_empty(),"C is not a second robot binding")
-	await tap(KEY_Q)
-	check(bot.window_transfer.get("pack",false),"Q starts the reverse transfer")
+	await tap(MOUSE_BUTTON_LEFT)
+	check(bot.window_transfer.get("pack",false),"左键 starts the reverse transfer")
 	if not bot.window_transfer.is_empty(): bot.advance_window_transfer(.8)
 	check(s.packed and s.inventory_holder==c.member_tokens[1],"retrieval puts the robot in the retriever’s bag")
 	s.destroyed=true; c.public=c.model.public_view()

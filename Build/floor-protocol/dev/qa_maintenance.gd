@@ -77,8 +77,7 @@ func reach(key: String) -> bool:
 	return check(floor_test.find_approach(key),"physical ray: "+key)
 
 func key_event(code: int,down: bool):
-	var event=InputEventKey.new()
-	event.keycode=code; event.physical_keycode=code; event.pressed=down
+	var event=preload("res://dev/pointer_phone_input.gd").field_event(code,down)
 	Input.parse_input_event(event)
 	await process_frame; await process_frame
 
@@ -302,8 +301,8 @@ func drill():
 			await tap(KEY_LEFT)
 			if not check(game.hud.backpack.storage_view.selected==5,"select fuse with arrow"): return
 			await floor_test.shot("02b-trays")
-			await tap(KEY_Q)
-			if not check(not game.hud.backpack.visible and game.storage.intent(p,box).get("equip",false),"Q selects deposit, hand still empty"): return
+			await click(game.hud.canvas,game.hud.backpack.storage_view.commands(false)[0].rect.get_center())
+			if not check(not game.hud.backpack.visible and game.storage.intent(p,box).get("equip",false),"click selects deposit, hand still empty"): return
 			await floor_test.wait(.15); await floor_test.shot("02b-ready")
 			await tap(KEY_E)
 			if not check(p.inventory.equipped=="fuse" and p.inventory.amount("fuse",p)==1,"E draws selected piece before deposit"): return
@@ -314,7 +313,7 @@ func drill():
 			await tap(KEY_E)
 			if not check(game.hud.backpack.storage_view.selected==5 and game.hud.backpack.storage_view.commands(false).size()==1,"restocked rack focuses the single fuse, withdrawal only"): return
 			await floor_test.shot("02b-single")
-			await tap(KEY_E)
+			await tap(KEY_ENTER)
 			if not check(not game.hud.backpack.visible and game.storage.intent(p,box).get("item","")=="fuse","reopen and select withdrawal"): return
 			await tap(KEY_E)
 			if not check(game.state.containers[box].items.fuse==0 and game.state.team_fuses==1 and p.inventory.amount("fuse",p)==1,"return to original physical stock"): return
@@ -367,7 +366,7 @@ func drill():
 	for a in m.actors:
 		await rail.hold_at("person_n"+str(a.id),a.pos+Vector3.RIGHT*1.5)
 		if not check(not a.sample.is_empty(),"pulse collected"): return
-		if a.sample!=m.reference: await tap(KEY_Q)
+		if a.sample!=m.reference: await tap(MOUSE_BUTTON_LEFT)
 	if not check(m.escort>=0,"chosen by pulse"): return
 	rail.pose(Vector3(3,0,53.1),game.subway.refs.targets.metro_depart.position)
 	for i in 180:

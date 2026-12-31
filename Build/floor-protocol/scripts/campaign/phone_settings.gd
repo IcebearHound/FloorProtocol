@@ -216,7 +216,7 @@ func page():
 				c.request("unstuck"))
 			confirm.name="UnstuckConfirm"; confirm.theme_type_variation=&"PhonePrimary"
 			confirm.custom_minimum_size.y=50
-			note("也可以收起手机，按 Q 或空格起身。" if resting else "成功移动后，需等 10 秒才能再次使用。")
+			note("也可以收起手机，按 Esc 或空格起身。" if resting else "成功移动后，需等 10 秒才能再次使用。")
 		"security": phone.lock.security.page()
 		"network":
 			circuit=preload("res://scripts/campaign/house_link.gd").new()

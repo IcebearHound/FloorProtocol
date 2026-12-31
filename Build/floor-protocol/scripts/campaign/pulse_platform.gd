@@ -1,4 +1,5 @@
 extends RefCounted
+const FieldInput=preload("res://scripts/field_mouse.gd")
 ## The last transfer, campaign only. Authority keeps the actual identity in
 ## subway.truth. A blank paper is not a negative test, even on a late join.
 const NURSE="cast/psx/Character_24_Female_Doctor"
@@ -144,7 +145,7 @@ static func serial(m,i: int) -> String:
 	return "%s:%s:%s"%[m.cycle,m.issued,i]
 
 static func input(s,p,event) -> bool:
-	if not event is InputEventKey or not event.pressed or event.echo or (event.physical_keycode if event.physical_keycode else event.keycode)!=KEY_Q: return false
+	if FieldInput.pressed(event)!=MOUSE_BUTTON_LEFT or s.game.pointer.blocked(): return false
 	var m=s.game.state.metro
 	if m.stage!="docked" or not s.game.pointer.gameplay(): return false
 	var a=passenger(m,p.aim_target())

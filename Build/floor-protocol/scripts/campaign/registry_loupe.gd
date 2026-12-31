@@ -156,7 +156,7 @@ func key_input(event: InputEvent) -> bool:
 		if not event.echo: compare(event.pressed)
 		return true
 	if not event.pressed: return false
-	if code in [KEY_ENTER,KEY_KP_ENTER,KEY_E]:
+	if code in [KEY_ENTER,KEY_KP_ENTER]:
 		if not event.echo and not comparing:
 			if marks.count(true)==2:
 				if filed: c.close_panel()
@@ -215,7 +215,7 @@ func machine():
 	if Pad.active:
 		letter(47,681,"左摇杆   移动放大镜            A   标记人脸            按住 LT   对照甲片",18)
 	else:
-		letter(47,681,"移动鼠标或方向键   移镜           左键 / E   标记人脸           按住右键或空格   对照甲片",18)
+		letter(47,681,"移动鼠标或方向键   移镜           左键   标记人脸           按住右键或空格   对照甲片",18)
 	letter(946,681,"两次曝光    /    间隔一秒",17,GOLD)
 
 func record():

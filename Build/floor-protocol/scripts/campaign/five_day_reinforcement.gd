@@ -1,6 +1,6 @@
 extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
-const REAR_PHOTO_HINT="[ Q ] 拍下锁扣"
+const REAR_PHOTO_HINT="[ 左键 ] 拍下锁扣"
 const BINDINGS={"front_frame":"five_frame_front","back_door":"five_frame_back","garage_shutter":"five_frame_shutter","garage_inner":"five_frame_inner","repair_crate":"five_repair_crate","garage_release":"five_garage_release"}
 const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
 const DOORS=Workflow.DOORS
@@ -151,7 +151,7 @@ func effect(event: String,task: String,_who: Dictionary):
 		s.doors[key].phase="fitted"
 	elif task in DOORS: s.doors[task].locked=true
 	elif task=="weakness":
-		# Q may already have exposed the glass before the fourth door.
+		# A click may already have exposed the glass before the fourth door.
 		# Do not take another shot from the last door or from a later save.
 		if not s.has("rear_photo_pending"): expose_glass()
 		s.glass_checked=true; s.erase("rear_photo_pending")
@@ -169,7 +169,7 @@ func rear_photo_offered(view: Dictionary,key: String) -> bool:
 	var state=f.world.get("reinforcement",{})
 	if state.get("rear_photo_pending",false) or state.get("glass_checked",false): return false
 	if not state.get("doors",{}).get("back",{}).get("locked",false) or view.get("flags",{}).get("garden_door_left_open",false): return false
-	# Once all four are done the normal weakness task takes over the same Q.
+	# Once all four are done the normal weakness task takes over the same click.
 	return not w.Rules.available(view,w.Rules.find_task(view,"weakness"))
 
 func take_rear_photo(id: int,station: String) -> bool:

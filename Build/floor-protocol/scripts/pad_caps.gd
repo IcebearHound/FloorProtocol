@@ -4,7 +4,7 @@ extends RefCounted
 const Ink=preload("res://scripts/registry_skin.gd")
 const COMMON={"F":"Y","Q":"X","Tab":"LB","B":"RB"}
 const WORLD={
-	"E":"RT","LMB":"LT","RMB":"LT","鼠标左键":"RT","左键":"RT","鼠标中键":"LT","中键":"LT","Space":"A","空格":"A",
+	"E":"RT","LMB":"LT","RMB":"LT","鼠标左键":"RT","左键":"X","鼠标中键":"LT","中键":"LT","Space":"A","空格":"A",
 	"Ctrl":"B","Shift":"L3","Alt":"R3","Esc":"Menu","WASD":"LS",
 	"W":"LS↑","A":"LS←","S":"LS↓","D":"LS→","↑":"LS↑","←":"LS←","↓":"LS↓","→":"LS→",
 	"R":"十字↑","C":"十字←","N":"十字↓","G":"十字→"
@@ -15,7 +15,7 @@ const POINTER={"LMB":"A","鼠标左键":"A","左键":"A","Esc":"B","RMB":"LT","�
 const BANK=["V","H","M","T","Z","J","X","K","L","U","O","P","Y","[","]","1","2","3","4","5","6","7","8","9","0"]
 const DIRECTIONS={"←":Vector2.LEFT,"↑":Vector2.UP,"→":Vector2.RIGHT,"↓":Vector2.DOWN}
 const BASE=Color("141719")
-static var directive=RegEx.create_from_string("(?:按住|保持|按|松开|长按) (Shift|Tab|Esc|Ctrl|Alt|[A-Z])(?![A-Za-z0-9_-])")
+static var directive=RegEx.create_from_string("(?:按住|保持|按|松开|长按) (Shift|Tab|Esc|Ctrl|Alt|左键|[A-Z])(?![A-Za-z0-9_-])")
 static var changes=Resource.new()
 static var sight: WeakRef
 

@@ -105,7 +105,7 @@ static func robot(c,info: Dictionary):
 	if docked and not c.phone_power.chargers_powered(c.public):
 		info.status="已停靠"; info.caption=c.phone_power.outage_hint(c.public)
 	elif state.battery<=0. and not docked:
-		info.caption="召回至充电座，或靠近机身更换电池" if recovery=="direct" else "确认安全后，靠近机身按 Q 换电池"
+		info.caption="召回至充电座，或靠近机身更换电池" if recovery=="direct" else "确认安全后，靠近机身按左键换电池"
 	elif not info.link and state.battery>0.: info.caption="检查 Wi-Fi，并靠近到机器狗 60 m 内"
 	if not state.get("inputs",{}).is_empty():
 		var crew=[]

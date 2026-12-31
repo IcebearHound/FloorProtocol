@@ -403,10 +403,10 @@ func glass():
 	await face(latch.global_position)
 	print("PLUS_PANE ",p.position-c.ORIGIN," aimed=",c.aim()," info=",stage.shared," pose=",stage.face," image=",stage.pane(w).size)
 	check(c.aim()=="garden_door_left","the original door still offers the photo over the skin")
-	key(KEY_Q)
+	key(MOUSE_BUTTON_LEFT)
 	await step(102)
 	var state=c.model.data.five_day.world.reinforcement
-	check(state.get("rear_photo_pending",false) and c.model.has_fact("five_rear_detail"),"ordinary Q is still usable, before the other two leaves")
+	check(state.get("rear_photo_pending",false) and c.model.has_fact("five_rear_detail"),"ordinary 左键 is still usable, before the other two leaves")
 	check(pane==w.night.pane and w.night.glass_body.collision_layer==1 and w.air.other.snapshot().is_empty(),"only the condensation evaporates")
 	await take("clear")
 

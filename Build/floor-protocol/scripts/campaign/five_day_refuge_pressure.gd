@@ -345,7 +345,7 @@ func hint(key: String) -> String:
 	var door=c.public.five_day.world.refuge_pressure.doors[key]
 	if door.charge>0:
 		var monitor=monitor_hint(targets[key])
-		if monitor.is_empty() and key=="front" and door.fraction>=.98 and c.near_peephole(): return "[ Q ] 看猫眼"
+		if monitor.is_empty() and key=="front" and door.fraction>=.98 and c.near_peephole(): return "[ 左键 ] 看猫眼"
 		return monitor
 	var part="前门插销" if key=="front" else "车库落杆"
 	return "[ E ] "+("重新扣紧" if door.uses>0 else "压下")+part

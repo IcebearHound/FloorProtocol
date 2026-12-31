@@ -168,15 +168,15 @@ static func collection_state(c) -> String:
 static func hint(c,key: String) -> String:
 	if key==SPARES:
 		var text="[ E ] 查备件价格" if sales(c) else "[ E ] 看停售通知"
-		if on_shift(c): text+="  [ Q ] 问社区领取"
+		if on_shift(c): text+="  [ 左键 ] 问社区领取"
 		return text
 	if key==SHIPPING:
-		return "[ E ] 咨询寄件  [ Q ] 查取件进度" if c.State.Jobs.open(c.public) else "[ E ] 看业务通知"
+		return "[ E ] 咨询寄件  [ 左键 ] 查取件进度" if c.State.Jobs.open(c.public) else "[ E ] 看业务通知"
 	return ""
 
 static func notice(c,key: String,code: int) -> String:
 	if key==SPARES:
-		if code==KEY_Q and on_shift(c):
+		if code==MOUSE_BUTTON_LEFT and on_shift(c):
 			match collection_state(c):
 				"已领取": return "应急电源已经领走，这里只查备件价格。"
 				"正在备货": return "电源正在备货。请到左边领取窗等值班员递出来。"
@@ -199,7 +199,7 @@ static func notice(c,key: String,code: int) -> String:
 		if self_pickup(c): return "人工服务已结束。已到站的订单可到左边秤台核对面单后自提。"
 		return "驿站已停办取件和寄件。请保留取件短信和运单号。"
 	if code==KEY_E: return "寄件先别封箱，验视后再打包称重。破损件请保留外包装和面单。"
-	if code!=KEY_Q: return ""
+	if code!=MOUSE_BUTTON_LEFT: return ""
 	if c.State.FiveDay.active(data) and data.five_day.event=="D1-02":
 		var done=data.five_day.done
 		if done.has("parcel"): return "101 的包裹已经出库。面单有误请保留原包装。"

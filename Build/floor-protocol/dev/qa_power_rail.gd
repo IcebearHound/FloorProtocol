@@ -38,15 +38,15 @@ func aim(target: Node3D):
 				await super.aim(target)
 				check(c.aim()=="five_fuel_counter" and c.notice.text==prices,"turning to the clerk keeps the E price quote")
 				await super.aim(c.targets.fuel_spares_board)
-				check(c.aim()=="fuel_spares_board","Q still addresses the right-hand card")
-				key(KEY_Q); key(KEY_Q,false); await step(3)
+				check(c.aim()=="fuel_spares_board","左键 still addresses the right-hand card")
+				key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(3)
 				check("左边" in c.notice.text and c.public.funds==funds and not c.public.five_day.done.has("register"),"wrong window points left without registering")
 				directions=c.notice.text
 				await capture_endpoint("fuel-directions")
 				watch_open=DisplayServer.get_name()!="headless"
 				if watch_open:
 					var row=c.field_calm.lanes.feedback
-					check(row.is_visible_in_tree() and row.signature==directions,"Q directions are legible before turning")
+					check(row.is_visible_in_tree() and row.signature==directions,"左键 directions are legible before turning")
 					RenderingServer.frame_post_draw.connect(watch_counter)
 	await super.aim(target)
 	if checked_prices and target==c.targets.get("five_fuel_counter") and not c.public.five_day.done.has("register"):

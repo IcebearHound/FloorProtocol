@@ -90,7 +90,7 @@ func drill():
 		var k=Pulse.key(a.id)
 		if not await look(k,a.pos+Vector3.RIGHT*1.76): return
 		await floor_test.shot("ask"+str(a.id))
-		await tap(KEY_Q)
+		await tap(MOUSE_BUTTON_LEFT)
 		check(m.escort<0,"unmeasured passenger cannot get the stub")
 		await hold_for(.51)
 		check(a.sample.is_empty(),"letting go early leaves no result")
@@ -117,8 +117,8 @@ func drill():
 	await tap(KEY_ESCAPE)
 	var old=Pulse.serial(m,echo)
 	if not await look(Pulse.key(echo),m.actors[echo].pos+Vector3.RIGHT*1.62): return
-	await tap(KEY_Q); await floor_test.wait(.73)
-	if not check(m.escort==echo and m.issued==1,"Q really can select the echo"): return
+	await tap(MOUSE_BUTTON_LEFT); await floor_test.wait(.73)
+	if not check(m.escort==echo and m.issued==1,"左键 really can select the echo"): return
 	await floor_test.shot("wrong")
 	if not await look("metro_depart",Vector3(3,0,53.1)): return
 	await hold_for(1.06)
@@ -131,8 +131,8 @@ func drill():
 	if not await look(Pulse.key(real),m.actors[real].pos+Vector3.RIGHT*1.8): return
 	var wrong_car="--wrong-car" in OS.get_cmdline_user_args()
 	if "--wrong" not in OS.get_cmdline_user_args():
-		await tap(KEY_Q); await floor_test.wait(.52)
-		if not check(m.escort==real and m.issued==2,"Q transfers the stub before boarding"): return
+		await tap(MOUSE_BUTTON_LEFT); await floor_test.wait(.52)
+		if not check(m.escort==real and m.issued==2,"左键 transfers the stub before boarding"): return
 		if not await look(Pulse.key(echo),m.actors[echo].pos+Vector3.RIGHT*1.67): return
 		game.request_action("ward_ticket",old)
 		check(m.escort==real,"stale issue cannot overwrite the new choice")

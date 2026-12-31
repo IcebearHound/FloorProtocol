@@ -1,4 +1,5 @@
 extends RefCounted
+const FieldInput=preload("res://scripts/field_mouse.gd")
 ## Directional escape uses server time and fresh physical input, not client durations.
 const DIRECTIONS=["left","up","right"]
 const CODES=[KEY_LEFT,KEY_UP,KEY_RIGHT]
@@ -103,19 +104,19 @@ static func direction() -> int:
 
 func input(event: InputEvent) -> bool:
 	var f=h.c.public.five_day; var s=f.world.get("hatch_struggle",{})
-	if f.event!="D5-06" or not s.get("grabbed",false) or not event is InputEventKey: return false
+	if f.event!="D5-06" or not s.get("grabbed",false) or not (event is InputEventKey or event is InputEventMouseButton): return false
 	var id=h.c.game.multiplayer.get_unique_id()
-	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	var code=FieldInput.code(event)
 	if id==int(f.injury.get("actor",0)):
-		if code==KEY_H and event.pressed and not event.echo:
+		if code==KEY_H and event.pressed and not event.is_echo():
 			h.c.request("five_hatch_escape","mode_direction" if s.get("escape",{}).get("mode","")=="hold" else "mode_hold","")
-		return code in CODES or code in [KEY_DOWN,KEY_H,KEY_E,KEY_Q,KEY_F,KEY_TAB,KEY_B,KEY_G,KEY_C,KEY_R,KEY_J,KEY_V,KEY_SPACE,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8]
-	if code not in [KEY_E,KEY_Q]: return false
+		return code in CODES or code in [KEY_DOWN,KEY_H,KEY_E,MOUSE_BUTTON_LEFT,KEY_F,KEY_TAB,KEY_B,KEY_G,KEY_C,KEY_R,KEY_J,KEY_V,KEY_SPACE,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8]
+	if code not in [KEY_E,MOUSE_BUTTON_LEFT]: return false
 	if not event.pressed and code==aid_key:
 		aid_key=0; send_effort("",0.)
 		return true
 	if h.c.presentation_aim()!="five_final_pin": return false
-	if event.pressed and not event.echo and local_assist() and (code!=KEY_Q or has_spacer()):
+	if event.pressed and not event.is_echo() and local_assist() and (code!=MOUSE_BUTTON_LEFT or has_spacer()):
 		aid_key=code; help_since=float(h.c.public.total_time)
 	return true
 
@@ -140,8 +141,8 @@ func local_tick(delta: float):
 			elif e.mode=="direction":
 				var arrow=direction()
 				if arrow>=0: value="down" if arrow==3 else DIRECTIONS[arrow]
-		elif aid_key and Input.is_physical_key_pressed(aid_key) and h.local_edge.is_empty() and h.c.presentation_aim()=="five_final_pin" and local_assist():
-			if aid_key==KEY_Q and has_spacer(): value="tool"
+		elif aid_key and FieldInput.held(aid_key) and h.local_edge.is_empty() and h.c.presentation_aim()=="five_final_pin" and local_assist():
+			if aid_key==MOUSE_BUTTON_LEFT and has_spacer(): value="tool"
 			elif aid_key==KEY_E: value="shoulder"
 	if value.is_empty(): aid_key=0
 	send_effort(value,delta)
@@ -155,7 +156,7 @@ func hint() -> String:
 	if f.event!="D5-06" or not s.get("grabbed",false) or e.is_empty(): return ""
 	if h.c.game.multiplayer.get_unique_id()!=int(f.injury.get("actor",0)):
 		if not local_assist(): return ""
-		return "[ 按住 E ] 拉住同伴"+(" · [ 按住 Q ] 撑开抓握" if has_spacer() else "")
+		return "[ 按住 E ] 拉住同伴"+(" · [ 按住 左键 ] 撑开抓握" if has_spacer() else "")
 	var hold_mode=e.mode=="hold"
 	var action="[ 连续按住 E ] 借力抽回手臂" if hold_mode else "[ 按住方向键 %s ] %s"%[["←","↑","→"][mini(2,int(e.phase))],["向左侧移肩","向上抬起前臂","向右抽回手臂"][mini(2,int(e.phase))]]
 	return "%s · 第%d / 3段  %d%%\n%s"%[action,mini(3,int(e.phase)+1),roundi(float(e.progress)/1.5*100),mode_instruction(hold_mode,float(e.progress))]

@@ -1,4 +1,5 @@
 extends RefCounted
+const FieldInput=preload("res://scripts/field_mouse.gd")
 ## The host records physical observation, independent checks and passenger
 ## custody. Ride time advances only while the current roster remains aboard.
 const BINDINGS={"hatch_observation":"five_evac_view","underground_window":"five_evac_steps","underground_junction":"five_evac_sign","underground_bridge":"five_evac_bridge","station_receiver":"five_evac_receiver","station_phone":"five_evac_phone","station_terminal":"five_evac_terminal","train_door":"five_evac_train","station_medic":"five_evac_medic","train_interior":"five_evac_inside"}
@@ -300,15 +301,16 @@ func request(id: int,action: String):
 	if w.request_context(id,"hatch_observation").is_empty(): return
 	state().municipal_goal=0.0; w.commit()
 func input(event: InputEvent) -> bool:
-	if not active(c.public) or not event is InputEventKey or not event.pressed or event.echo: return false
-	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	if not active(c.public): return false
+	var code=FieldInput.pressed(event)
+	if code==KEY_NONE: return false
 	if transfer.input(code) or lane.input(code): return true
 	if code==KEY_E and c.aim()=="pipe" and c.public.five_day.event=="E-01" and not c.public.five_day.done.has("radio"):
 		record_key="pipe"; c.open_panel("five_evac_record"); return true
-	if code==KEY_Q and c.aim()=="pipe" and (c.public.five_day.event!="E-01" or c.public.five_day.done.has("radio")):
+	if code==MOUSE_BUTTON_LEFT and c.aim()=="pipe" and (c.public.five_day.event!="E-01" or c.public.five_day.done.has("radio")):
 		record_key=c.aim(); c.open_panel("five_evac_record"); return true
-	if code==KEY_Q and c.aim()=="five_evac_view": record_key="five_evac_view"; c.open_panel("five_evac_record"); return true
-	if route.input(event): return true
+	if code==MOUSE_BUTTON_LEFT and c.aim()=="five_evac_view": record_key="five_evac_view"; c.open_panel("five_evac_record"); return true
+	if route.input(code): return true
 	if code==KEY_E and c.aim()=="five_hatch" and w.underground.hatch_open(c.public.five_day):
 		if c.access.shafts.has(w.underground.SHAFT): return true
 		if c.game.authority: c.access.request(1,w.underground.DESCENT)

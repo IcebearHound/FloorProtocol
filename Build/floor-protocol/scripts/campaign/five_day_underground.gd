@@ -184,7 +184,7 @@ func field_hint(key: String) -> String:
 	if key==CABINET:
 		if f.items.get("blueprint",false): return "[ E ] 展开蓝图"
 		if drawer_ready():
-			return "[ E ] 拿走蓝图   [ Q ] 推回去" if f.event=="D5-02" else "[ E ] 合上抽屉"
+			return "[ E ] 拿走蓝图   [ 左键 ] 推回去" if f.event=="D5-02" else "[ E ] 合上抽屉"
 		return "[ E ] 拉开下层抽屉"
 	if f.event!="D5-02": return ""
 	if key=="five_bypass_indicator":
@@ -200,13 +200,13 @@ func field_hint(key: String) -> String:
 	return ""
 
 func field_input(key: String,code: int) -> bool:
-	if code not in [KEY_E,KEY_Q,KEY_R]: return false
+	if code not in [KEY_E,MOUSE_BUTTON_LEFT,KEY_R]: return false
 	var f=c.public.five_day
-	if key==CABINET and code in [KEY_E,KEY_Q]:
-		if code==KEY_Q and (f.items.get("blueprint",false) or not drawer_ready() or f.event!="D5-02"): return false
+	if key==CABINET and code in [KEY_E,MOUSE_BUTTON_LEFT]:
+		if code==MOUSE_BUTTON_LEFT and (f.items.get("blueprint",false) or not drawer_ready() or f.event!="D5-02"): return false
 		if f.items.get("blueprint",false): open_archive()
 		elif not drawer_ready(): c.request("cabinet","archive_open",CABINET)
-		elif code==KEY_Q or f.event!="D5-02": c.request("cabinet","toggle",CABINET)
+		elif code==MOUSE_BUTTON_LEFT or f.event!="D5-02": c.request("cabinet","toggle",CABINET)
 		else: c.request("five_act","D5-02/folder","blue_folder")
 		return true
 	if f.event!="D5-02" or not f.items.get("blueprint",false): return false

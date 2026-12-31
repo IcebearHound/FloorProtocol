@@ -27,7 +27,7 @@ func route():
 	if not check(cue.visible and cue.item=="water" and not cue.urgent,"advance warning offers only the carried spare"): return
 	await press_n(15); await release_n()
 	if not check(Physical.owned(c.public,1).water==1 and n.hydration<18 and cue.held.is_empty(),"release before full hold consumes nothing"): return
-	await press_n(12); key(KEY_Q); key(KEY_Q,false); await step(42)
+	await press_n(12); key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(42)
 	if not check(c.modal_key=="five_lower_stock" and cue.held.is_empty() and Physical.owned(c.public,1).water==1,"switching to storage cancels hold and releases input"): return
 	key(KEY_N,false,true); key(KEY_ESCAPE); key(KEY_ESCAPE,false); await advance_hud()
 	n.hydration=7.0; await advance_hud(10)
@@ -72,7 +72,7 @@ func route():
 	if not check(cue.item=="food" and Offer.held_back(c.public,1,"water"),"quick action reserves the last two fourth-night bottles"): return
 	c.request("field_ration","water")
 	if not check(Physical.owned(c.public,1).water==1 and box.state().goods.water==1,"host protects planned stock from stale quick request"): return
-	key(KEY_Q); key(KEY_Q,false); await step(6)
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(6)
 	if not check(c.modal_key=="five_lower_stock","actual sheet ready to put back the borrowed bottle"): return
 	key(KEY_E,true,true)
 	for tick in 85:
@@ -92,7 +92,7 @@ func route():
 	var portion=int(c.Nutrition.source(c.model.data,source).remaining)
 	var personal=int(Physical.owned(c.public,1).get("water",0))
 	var level=float(n.hydration)
-	if not check(tap.get("drink",false) and tap.fill and tap.left==portion and tap.benefit=="+45","current portion count and drink benefit, with separate E / Q"): return
+	if not check(tap.get("drink",false) and tap.fill and tap.left==portion and tap.benefit=="+45","current portion count and drink benefit, with separate E / 左键"): return
 	var fixtures=c.nutrition_view.springs
 	var water_keys=c.targets.keys().filter(func(k):return k.begins_with("water_"))
 	print("ACTIVE_WATER ",water_keys," model=",fixtures.keys())
@@ -132,7 +132,7 @@ func route():
 	if not check(c.aim()==source and c.icon_hints.tap.get("state","")=="今日已取" and not c.prompt.text.contains("[") and c.actions.collect(source,true).is_empty(),"used dispenser has no drink or bottle key"): return
 	if not check(is_equal_approx(cooler.volume,float(portion-1)) and is_zero_approx(cooler.lever.rotation.x),"one dose gone from real jug and paddle comes back"): return
 	await capture_endpoint("tap-spent")
-	key(KEY_Q); key(KEY_Q,false); await advance_hud()
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await advance_hud()
 	c.request("water_source","fill",source)
 	await advance_hud()
 	check(int(c.Nutrition.source(c.model.data,source).remaining)==portion-1 and int(Physical.owned(c.public,1).get("water",0))==personal and box.state()==original,"neither the key nor a stale request draws again")

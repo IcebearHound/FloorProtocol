@@ -112,7 +112,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 		var f=c.model.data.five_day
 		if not SignalTime.running(f) or SignalTime.elapsed(f)<SignalTime.LENGTH: return "广播响了。"
 	if task=="gather" and not together(): return "请让全队进入店内卡座旁。"
-	if task=="share" and (not s.active or float(s.elapsed)<MEAL_SECONDS or not together()): return "坐下分享这顿饭，按空格可随时起身。"
+	if task=="share" and (not s.active or float(s.elapsed)<MEAL_SECONDS or not together()): return "坐下分享这顿饭，按 Esc 可随时起身。"
 	return ""
 
 func effect(event: String,task: String,who: Dictionary):

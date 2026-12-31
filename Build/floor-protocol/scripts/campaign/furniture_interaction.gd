@@ -250,7 +250,7 @@ func occupied(key: String,data: Dictionary) -> bool:
 func available(key: String,data: Dictionary) -> bool:
 	if not furniture.has(key) or occupied(key,data): return false
 	if not furniture[key].bed: return true
-	# Waking to a sound and group sleep own the mattress. Q is a
+	# Waking to a sound and group sleep own the mattress. A free rest is a
 	# reversible nap, never an alternative way of passing the night.
 	var event=data.get("five_day",{}).get("event","")
 	if c.State.FiveDay.hall_night(data.get("five_day",{})): return false
@@ -266,15 +266,15 @@ func hint(key: String) -> String:
 			var count=waiting_count(c.public,row.get("night",""))
 			var total=c.game.players.size()
 			if count<total:
-				var text="[ Q / 空格 ] 起身  ·  %d/%d 已上床"%[count,total]
+				var text="[ Esc / 空格 ] 起身  ·  %d/%d 已上床"%[count,total]
 				var phone=handset()
 				if is_instance_valid(phone): text+="   [ F ] "+("再来一局" if phone.missed else "叠一层")+"   [ Tab ] 手机"
 				return text
-			if row.has("night"): return "[ Q / 空格 ] 起身  ·  等大家躺好"
-		return "[ Q / 空格 ] 起身"
+			if row.has("night"): return "[ Esc / 空格 ] 起身  ·  等大家躺好"
+		return "[ Esc / 空格 ] 起身"
 	var invitation=bed_hint(key)
 	if not invitation.is_empty(): return invitation
-	if available(key,c.public): return "[ Q ] 躺下休息" if furniture[key].bed else "[ E ] 坐下"
+	if available(key,c.public): return "[ E ] 躺下休息" if furniture[key].bed else "[ E ] 坐下"
 	return ""
 
 func handset():
@@ -293,13 +293,13 @@ func input(event: InputEvent) -> bool:
 	var row=session(c.game.local_player.peer_id)
 	if not row.is_empty():
 		if code==KEY_F and is_instance_valid(handset()): handset().tap(); return true
-		if code in [KEY_Q,KEY_SPACE] or code==KEY_E and row.get("night","")=="ward": c.request("furniture","leave",""); return true
+		if code in [KEY_ESCAPE,KEY_SPACE] or code==KEY_E and row.get("night","")=="ward": c.request("furniture","leave",""); return true
 		return code in [KEY_E,KEY_C,KEY_F,KEY_R,KEY_T,KEY_V,KEY_J]
-	if code not in [KEY_E,KEY_Q]: return false
+	if code!=KEY_E: return false
 	var key=c.aim()
 	if furniture.has(key) and furniture[key].bed and not night_goal(c.public).is_empty():
 		c.request("furniture","rest",key); return true
-	if available(key,c.public) and code==(KEY_Q if furniture[key].bed else KEY_E): c.request("furniture","rest",key); return true
+	if available(key,c.public): c.request("furniture","rest",key); return true
 	return false
 
 func transact(id: int,value: String,key: String):

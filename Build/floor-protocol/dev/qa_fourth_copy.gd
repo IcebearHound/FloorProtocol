@@ -92,7 +92,7 @@ func journey(verb: String,kind: String):
 		var change=h.menu_controls.get_node_or_null("ExchangeKeepsake")
 		if not check(is_instance_valid(change),"one receipt keeps both the cloth and the breakfast"): return
 		await click(change)
-		await tap(KEY_E); await create_timer(.94).timeout
+		await click(h.carriage.target); await create_timer(.94).timeout
 		check(stage.kind=="stub" and stage.examining and stage.lean==1.,"the breakfast can still be joined")
 		await click(change)
 		check(stage.kind=="seam" and not stage.examining and is_instance_valid(stage.hem),"the thread survives the exchange")
@@ -107,7 +107,7 @@ func journey(verb: String,kind: String):
 	broken.stage="complete"
 	broken.evidence[Record.SEAL if verb=="strip" else Record.PARTS]={}
 	check(Record.closing_copy(broken).is_empty(),"contradictory finishes produce no epilogue")
-	await tap(KEY_E)
+	await click(h.carriage.target)
 	await create_timer(.93).timeout
 	check(stage.examining,"original prop opened")
 	await photo("carriage-"+verb)
@@ -117,7 +117,7 @@ func journey(verb: String,kind: String):
 	check(not paper.opened and not paper.turn.accessibility_name.contains("一百升"),"no hidden text announced before lifting")
 	await photo("receipt-"+verb)
 	if verb=="strip": await drag_paper(paper.tug)
-	else: await tap(KEY_E)
+	else: await click(paper.turn)
 	await create_timer(.79).timeout
 	check(paper.opened and paper.depth==1. and paper.turn.accessibility_name.contains("一百升"),"the fourth copy and its spoken text agree")
 	check(paper.reply()[0].contains("铜") and stage.examining,"no click through the paper")

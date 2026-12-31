@@ -332,8 +332,8 @@ func train(route: String="maintenance"):
 	if not await move_to(Vector2(nurse.pos.x+1.6,nurse.pos.z)): return
 	for i in 15:
 		face(game.world.targets["person_n"+str(nurse.id)].position); await advance()
-	await tap(KEY_Q); await floor_test.wait(.25)
-	if not check(m.escort==nurse.id,"Q gives the one stub to the independent pulse"): return
+	await tap(MOUSE_BUTTON_LEFT); await floor_test.wait(.25)
+	if not check(m.escort==nurse.id,"左键 gives the one stub to the independent pulse"): return
 	await floor_test.shot("escort")
 	game.guidance.refresh()
 	if not check(game.guidance.selected=="metro_depart","matched ticket routes to departure after signatures"): return

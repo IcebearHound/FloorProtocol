@@ -26,9 +26,9 @@ func watch():
 
 func viewer() -> bool:
 	await aim(c.targets.home_door)
-	key(KEY_Q); key(KEY_Q,false); await step(24)
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(24)
 	var v=c.actions
-	if not check(v.talking=="visitor" and v.camera.current and v.lens.visible and not v.textbox.choices.scroll.visible,"a live Q lens replaces the reply list"): return false
+	if not check(v.talking=="visitor" and v.camera.current and v.lens.visible and not v.textbox.choices.scroll.visible,"a live 左键 lens replaces the reply list"): return false
 	await process_frame
 	return check(v.lens.hitboxes.size()>=3 and not v.textbox.visible,"no empty speaker, instruction page or reply column")
 
@@ -105,8 +105,8 @@ func visit():
 		if not check(click_response(0),"hit the displayed answer with the mouse"): return
 	await step(35)
 	if not check(c.public.five_day.branches.get("donation","")==("decline" if keep else "donate"),"one press commits just the chosen response"): return
-	key(KEY_Q); key(KEY_Q,false); await step(12)
-	if not check(c.actions.talking.is_empty() and p.camera.current and not game.ui_block,"Q frees the camera and keyboard"): return
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(12)
+	if not check(c.actions.talking.is_empty() and p.camera.current and not game.ui_block,"Esc frees the camera and keyboard"): return
 	if keep:
 		if not check(current_endpoint()=="D3-02" and cloth()==original and not c.public.five_day.world.hospital_visit.placed,"refusal keeps the bundle and still receives the call"): return
 		if not await wait_actor("hospital_logistics","left"): return

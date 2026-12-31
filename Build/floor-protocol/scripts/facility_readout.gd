@@ -34,14 +34,14 @@ static func supply_actions(g,key: String) -> Array:
 		var empty=g.state.containers[key].items.get(pick.item,0)==0 if pick.take else p.inventory.amount(pick.item,p)==0
 		var reason=("已取空" if pick.take else "已用完") if empty else ("携带已达上限" if pick.take else "箱子已满")
 		actions.append(["",Prompt.Caption.new("",p.inventory.NAMES[pick.item],""," · "+reason)])
-	elif not busy and not (same_stack and pick.amount==1):
+	elif not busy:
 		var verb="手持" if pick.equip else "取出" if pick.take else "放入"
 		var count=" ×%d"%pick.amount if not pick.equip and pick.amount>1 else ""
 		actions.append(["E",Prompt.Caption.new(verb,p.inventory.NAMES[pick.item],count)])
-	# E confirms the selected quantity; Q always deposits one held unit.
-	if not held.is_empty():
+	# Never offer two controls for the same one-item deposit.
+	if not held.is_empty() and g.storage.quick_deposit(p,key):
 		var single=same_stack and pick.amount>1
-		actions.append(["Q",Prompt.Caption.new("放入",""," 1 件") if single else Prompt.Caption.new("放入",p.inventory.NAMES[held])])
+		actions.append(["左键",Prompt.Caption.new("放入",""," 1 件") if single else Prompt.Caption.new("放入",p.inventory.NAMES[held])])
 	if not pick.is_empty(): actions.append(["V","查看箱内"])
 	return actions
 

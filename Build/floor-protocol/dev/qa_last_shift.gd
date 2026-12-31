@@ -84,7 +84,7 @@ func screen(tag: String):
 			check(film.waiting and film.t==held,"J cannot steal a stopped frame")
 			if gates==1 or tag=="erased": await click(film)
 			elif gates==2 or tag=="standin": await controller(JOY_BUTTON_A)
-			else: await tap(KEY_E)
+			else: await tap(KEY_ENTER)
 			gates+=1
 			if not check(not film.waiting and film.action==gates,"one action: "+tag+str(gates)): break
 		elif film.t>=next:

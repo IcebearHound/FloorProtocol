@@ -265,7 +265,7 @@ func optical_key(k: int) -> int:
 	var actions=c.get("actions")
 	var lens=actions.get("lens") if actions else null
 	if is_instance_valid(lens) and lens.is_visible_in_tree():
-		if k==RT: return KEY_E
+		if k==RT: return KEY_ENTER
 		if k==JOY_BUTTON_DPAD_LEFT: return KEY_LEFT
 		if k==JOY_BUTTON_DPAD_RIGHT: return KEY_RIGHT
 	return 0
@@ -287,7 +287,7 @@ func binding(k: int) -> int:
 			if k in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_LEFT_SHOULDER]: return KEY_LEFT
 			if k in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_RIGHT_SHOULDER]: return KEY_RIGHT
 			if k==JOY_BUTTON_A: return KEY_E
-			if k==JOY_BUTTON_B: return KEY_Q
+			if k==JOY_BUTTON_B: return KEY_ESCAPE
 	if mode=="sleep": return SHUT if k==LT else KEY_ESCAPE if k in [JOY_BUTTON_START,JOY_BUTTON_B] else 0
 	if mode=="wait": return KEY_ESCAPE if k in [JOY_BUTTON_START,JOY_BUTTON_B] else 0
 	if mode=="desk":

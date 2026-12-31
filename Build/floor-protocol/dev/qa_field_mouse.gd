@@ -40,11 +40,11 @@ func drill():
 	await create_timer(.24).timeout
 	check(not p.study.held and is_equal_approx(p.camera.fov,game.walking_fov),"release restores field of view")
 	await button(MOUSE_BUTTON_LEFT,true)
-	check(latch.short_press and Input.is_physical_key_pressed(KEY_E) and not p.study.held,"primary presses the latch instead of zooming")
-	await button(rear,true); await button(MOUSE_BUTTON_LEFT,false)
-	check(Input.is_action_pressed("interact"),"thumb may continue a left-button hold")
-	await button(rear,false)
-	check(not Input.is_action_pressed("interact"),"shared hold ends with the last button")
+	check(not latch.short_press and not Input.is_physical_key_pressed(KEY_E) and not Input.is_action_pressed("interact"),"left click never presses the latch")
+	await button(MOUSE_BUTTON_LEFT,false)
+	if not check(c.actions.talking=="visitor" and c.actions.camera.current,"only the peephole opens"): return
+	await tap(KEY_ESCAPE)
+	check(c.actions.talking.is_empty() and not c.panel.visible,"one Esc leaves the lens without opening pause")
 	await create_timer(.4).timeout
 	await button(rear,true)
 	check(latch.short_press and Input.is_physical_key_pressed(KEY_E) and Input.is_action_pressed("interact"),"the same bolt and held action as E")
@@ -125,11 +125,24 @@ func drill():
 	check(Input.is_action_pressed("sprint") and driver.active.is_empty(),"a physical key can finish a thumb hold")
 	await key_event(KEY_SHIFT,false)
 	check(not Input.is_action_pressed("sprint"),"no action left down")
-	await button(MOUSE_BUTTON_LEFT,true)
+	await button(nose,true)
 	await tap(KEY_ESCAPE)
-	await button(MOUSE_BUTTON_LEFT,false)
-	check(game.ui_block and not Input.is_action_pressed("interact") and driver.active.is_empty(),"pause cannot strand a held primary")
+	await button(nose,false)
+	check(c.modal_key=="pause" and not Input.is_action_pressed("sprint") and driver.active.is_empty(),"pause cannot strand a held thumb binding")
 	await tap(KEY_ESCAPE)
+	await create_timer(.35).timeout
+	var cabinet=c.wardrobe.cabinets.rig("bath_storage")
+	if not check(is_instance_valid(cabinet),"original upstairs emergency cabinet"): return
+	await aim_at(cabinet.exit_position(),"bath_storage")
+	if not check(c.aim()=="bath_storage","emergency cabinet is the actual ray target"): return
+	await tap(KEY_Q); await tap(MOUSE_BUTTON_LEFT)
+	if not check(not c.panel.visible and not p.hidden and not Input.is_action_pressed("interact"),"neither Q nor left click opens or hides in storage"): return
+	await tap(KEY_E)
+	if not check(c.modal_key=="bath_storage" and c.panel_body.has_node("Transfer"),"E opens the emergency tray"): return
+	await tap(KEY_E)
+	check(c.panel.visible and c.modal_key=="bath_storage","E cannot select or close a tray item")
+	await tap(KEY_ESCAPE)
+	check(not c.panel.visible and not game.ui_block and not c.paused and not c.wardrobe.cabinets.storage_users.has(p.peer_id),"one Esc closes the cabinet and restores control")
 	await create_timer(.35).timeout
 	await facility_clicks()
 
@@ -154,4 +167,6 @@ func facility_clicks():
 	check(p.battery==45. and p.emf_until>0.,"right click uses the held detector")
 	if not reach("security"): return
 	await button(MOUSE_BUTTON_LEFT,true); await button(MOUSE_BUTTON_LEFT,false)
-	check(p.monitor and not Input.is_action_pressed("interact"),"primary opens the aimed station and releases through its UI")
+	check(not p.monitor and not Input.is_action_pressed("interact"),"click cannot operate the station")
+	await tap(KEY_E)
+	check(p.monitor,"only interact opens the station")

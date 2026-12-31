@@ -1,4 +1,5 @@
 extends RefCounted
+const FieldInput=preload("res://scripts/field_mouse.gd")
 ## Shared programme clock; nearby listening and deliberate review are identity-bound.
 const Tape=preload("res://scripts/campaign/night_line.gd")
 const Band=preload("res://scripts/campaign/radio_sideband.gd")
@@ -196,19 +197,19 @@ func votes() -> int:
 	return int(c.public.get("radio_waiting",0))
 
 func input(event: InputEvent) -> bool:
-	if not event is InputEventKey or not event.pressed or event.echo: return false
-	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	var code=FieldInput.pressed(event)
+	if code==KEY_NONE: return false
 	var evening=c.public.five_day.event
-	if evening not in ["D5-05","D5-07"] or code not in [KEY_E,KEY_R,KEY_Q]: return false
+	if evening not in ["D5-05","D5-07"] or code not in [KEY_E,KEY_R,MOUSE_BUTTON_LEFT]: return false
 	if (code==KEY_R or (evening=="D5-07" and code==KEY_E)) and c.aim()=="pipe" and ringing(c.public):
 		open("splice"); return true
 	if evening!="D5-05" or code==KEY_R: return false
-	if c.aim()=="five_wired_speaker": open("archive" if code==KEY_Q else "wire"); return true
+	if c.aim()=="five_wired_speaker": open("archive" if code==MOUSE_BUTTON_LEFT else "wire"); return true
 	if c.aim()=="pipe":
 		var f=c.public.five_day
-		if code==KEY_Q and (f.correction_published or not powered(c.public) or not Band.can_wait(f)): return true
+		if code==MOUSE_BUTTON_LEFT and (f.correction_published or not powered(c.public) or not Band.can_wait(f)): return true
 		open("correction" if f.correction_published else "radio")
-		if code==KEY_Q and powered(c.public) and Band.can_wait(f) and is_instance_valid(band):
+		if code==MOUSE_BUTTON_LEFT and powered(c.public) and Band.can_wait(f) and is_instance_valid(band):
 			band.toggle_watch()
 		return true
 	return false

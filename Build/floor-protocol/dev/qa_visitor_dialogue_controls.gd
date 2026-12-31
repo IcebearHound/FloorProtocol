@@ -94,7 +94,7 @@ func run():
 	box.details("","退格  跳过")
 	var prompt=Label.new(); prompt.size=Vector2(720,90); screen.add_child(prompt)
 	var chips=preload("res://scripts/campaign/context_icons.gd").new(); chips.source=prompt; chips.caption=box; screen.add_child(chips)
-	prompt.text="[ E ] 开关门  [ Q ] 看猫眼"
+	prompt.text="[ E ] 开关门  [ 左键 ] 看猫眼"
 	box.present("08:20  ·  寝室门外","我是陈医生。把门开一点，我只看一眼。".repeat(4),"wake",true)
 	await frames()
 	var long_height=box.size.y

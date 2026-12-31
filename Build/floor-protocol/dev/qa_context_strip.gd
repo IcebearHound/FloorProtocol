@@ -12,7 +12,7 @@ func run():
 	var strip=preload("res://scripts/campaign/context_icons.gd").new(); strip.source=label; screen.add_child(strip)
 	var caption=Panel.new(); caption.position=Vector2(200,575); caption.size=Vector2(1040,162); screen.add_child(caption); strip.caption=caption
 	var modal=Panel.new(); screen.add_child(modal); modal.hide(); strip.modal=modal
-	label.text="[ E ] 反向操作 · 请让开门板滑动路径  [ Q ] 猫眼 / 询问  [ R ] 加固门框"
+	label.text="[ E ] 反向操作 · 请让开门板滑动路径  [ 左键 ] 猫眼 / 询问  [ R ] 加固门框"
 	for i in 4: await process_frame
 	check(strip.visible and not label.visible and strip.get_child_count()==3,"three distinct key hints")
 	check(strip.get_child(0).text.contains("请让开门板滑动路径") and strip.get_child(1).text.contains("猫眼 / 询问"),"warning and alternate meaning not truncated")
@@ -39,7 +39,7 @@ func run():
 func doors(strip,label,c):
 	var pivot=Node3D.new(); root.add_child(pivot)
 	strip.leaf=pivot
-	label.text="[ E ] 开关门  [ Q ] 看猫眼"
+	label.text="[ E ] 开关门  [ 左键 ] 看猫眼"
 	for row in [["hinge","开门","关门"],["sliding","拉开移门","合上移门"],["overhead","抬起车库门","放下车库门"],["shutter","升起卷帘","降下卷帘"]]:
 		pivot.set_meta("door_motion",row[0]); strip.requested_open=false
 		pivot.rotation=Vector3.ZERO; pivot.set_meta("opening",0.)
@@ -68,7 +68,7 @@ func doors(strip,label,c):
 	check(not c.five_day.night.crossing(view,"hall_door"),"old closed-door save can still open")
 	day.event="D3-05"; day.world.reinforcement={"active":true}
 	check(c.five_day.reinforcement.stowed(day,"garage_rear") and not c.five_day.reinforcement.stowed(day,"garage_front"),"only the rear curtain is stowed")
-	label.text="[ E ] 开关门  [ Q ] 看猫眼"
+	label.text="[ E ] 开关门  [ 左键 ] 看猫眼"
 	await process_frame; await process_frame
 	pivot.free()
 	await process_frame; await process_frame

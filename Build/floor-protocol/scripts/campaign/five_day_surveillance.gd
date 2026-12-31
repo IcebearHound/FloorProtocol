@@ -363,9 +363,9 @@ func guard(task: String) -> String:
 		if not s.get("backup_connected",false): return "请先将便携电源接回监控备用线路。"
 		var needed=180*monitor_load(s,c.model.data.cameras.size())
 		var remaining=float(s.get("backup_seconds",0))
-		if remaining<needed: return "监控电量不足三分钟。带一节电池到厨房，对准备用电源按 Q 补电。"
+		if remaining<needed: return "监控电量不足三分钟。带一节电池到厨房，对准备用电源按左键补电。"
 		if s.get("priority","")=="lens" and remaining<needed+preload("res://scripts/campaign/house_priority.gd").RECORD_COST:
-			return "加强监控后电量不足三分钟。对准厨房备用电源，用电池按 Q 补电或按 R 取消加强。"
+			return "加强监控后电量不足三分钟。对准厨房备用电源，用电池按左键补电或按 R 取消加强。"
 		var relay=Shift.guard(c)
 		if not relay.is_empty(): return relay
 		for key in required():
@@ -374,7 +374,7 @@ func guard(task: String) -> String:
 			if not why.is_empty(): return why
 			if not preload("res://scripts/campaign/household_tasks.gd").camera_online(c.model.data,key): return str(SITES[key][3])+"摄像头已离线。请检查机位和备用供电。"
 		if "garage" not in s.get("viewed",[]): return "打开车库出口的监控，看满 1.5 秒。其他摄像头会自动检测。"
-		if not preload("res://scripts/campaign/household_tasks.gd").cameras_online(c.model.data): return "监控供电已经耗尽。到厨房物资台按 Q，用备用电池恢复监控专用电源。"
+		if not preload("res://scripts/campaign/household_tasks.gd").cameras_online(c.model.data): return "监控供电已经耗尽。到厨房物资台按左键，用备用电池恢复监控专用电源。"
 	return ""
 
 func installation_guard(key: String) -> String:
@@ -432,7 +432,7 @@ func connect_power():
 	var f=c.model.data.five_day; var s=f.world.preparation
 	if not s.get("backup_connected",false):
 		s["backup_connected"]=true; s["backup_seconds"]=float(s.get("backup_seconds",1200.0))
-		c.model.record_activity("备用供电","监控和各处充电座已接上备用电源。电量不足时，带一节电池到厨房物资台按 Q 补电。",0)
+		c.model.record_activity("备用供电","监控和各处充电座已接上备用电源。电量不足时，带一节电池到厨房物资台按左键补电。",0)
 
 static func monitor_load(s: Dictionary,count: int) -> float:
 	return .3+count*(.06 if s.get("watch",{}).has("D4-02") else .08)
@@ -476,7 +476,7 @@ func hint(key: String) -> String:
 	if key=="five_camera_console":
 		if not available(key): return ""
 		var missing=required().any(func(site):return not c.public.cameras.has(site))
-		var commands="[ Q ] 标记下一处" if missing and installing() else ""
+		var commands="[ 左键 ] 标记下一处" if missing and installing() else ""
 		if not c.public.cameras.is_empty(): commands+="  [ R ] 查看监控"
 		return commands.strip_edges()
 	if not key.begins_with("camera_"): return ""
@@ -484,7 +484,7 @@ func hint(key: String) -> String:
 	if c.public.cameras.has(site):
 		var text="[ R ] 查看监控"
 		if Calls.removable(site,mounts): text+="  [ E ] 拆回摄像头"
-		if Calls.service(c.public,w.preparation.cells()): text+="  [ Q ] 换电池"
+		if Calls.service(c.public,w.preparation.cells()): text+="  [ 左键 ] 换电池"
 		return text
 	if not Calls.refit(c.public,site) and (not mounts.has(site) or not available(key)): return ""
 	c.camera_install.c=c
@@ -500,7 +500,7 @@ func operate(station: String,code: int) -> bool:
 	if code==KEY_E:
 		if Calls.removable(site,mounts): c.request("remove",site,station)
 		return true
-	if code==KEY_Q and Calls.service(c.public,w.preparation.cells()):
+	if code==MOUSE_BUTTON_LEFT and Calls.service(c.public,w.preparation.cells()):
 		c.request("camera_battery",site,station); return true
 	return false
 

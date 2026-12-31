@@ -456,14 +456,14 @@ func hint(key: String) -> String:
 	if not is_instance_valid(afterimage): return primary
 	var verb=afterimage.shortcut(self,key)
 	if verb.is_empty(): return primary
-	return (primary+"  " if not primary.is_empty() else "")+"[ Q ] "+verb
+	return (primary+"  " if not primary.is_empty() else "")+"[ 左键 ] "+verb
 
 func station_hint(key: String) -> String:
 	if c.public.stage=="morning":
 		if key in DOORS:
 			var prompt="[ E ] 关门" if c.public.flags.get(key+"_open",false) else "[ E ] 开门"
 			if Knock.local(self,key) and Knock.listening(c.public.safe07.get("knocks",{}).get(key,{}),c.public.total_time):
-				prompt+="  [ Q ] 敲门"
+				prompt+="  [ 左键 ] 敲门"
 			return prompt
 		match key:
 			"register": return "窗口已关闭"
@@ -487,27 +487,27 @@ func station_hint(key: String) -> String:
 	if key=="meal" and not row.get("meal_taken",false) and not c.Reach.accessible(c.game.local_player,c.targets[key],1.43): return "靠近配餐口"
 	if key=="meal": return "[ E ] 接过碗和餐票" if not row.get("meal_taken",false) else ""
 	if key=="safe_meal_table":
-		if row.get("meal",false): return "[ Q ] 在对面的碗上横放筷子" if can_mark(c.public,row) else ""
+		if row.get("meal",false): return "[ 左键 ] 在对面的碗上横放筷子" if can_mark(c.public,row) else ""
 		return "[ E ] 放下饭碗吃饭" if row.get("meal_taken",false) else "先到配餐台领饭"
 	if key in BED_KEYS:
 		if BED_KEYS.find(key)!=int(row.get("bed",-1)): return "同伴的床"
 		if not row.get("meal",false): return "吃过热饭，再回床边休息"
 		if c.public.flags.get(room_for(int(row.bed))+"_open",false): return "先从里面关好寝室门"
-		return "[ E ] 起身" if row.get("ready",false) else "[ E ] 上床休息"
+		return "[ Esc ] 起身" if row.get("ready",false) else "[ E ] 上床休息"
 	return ""
 
 func input(key: String,code: int) -> bool:
 	if not enabled(): return false
-	if code==KEY_Q and is_instance_valid(afterimage) and afterimage.touch(self,key): return true
+	if code==MOUSE_BUTTON_LEFT and is_instance_valid(afterimage) and afterimage.touch(self,key): return true
 	if c.public.stage=="morning":
-		if code!=KEY_Q or not Knock.local(self,key): return false
+		if code!=MOUSE_BUTTON_LEFT or not Knock.local(self,key): return false
 		if Knock.listening(c.public.safe07.get("knocks",{}).get(key,{}),c.public.total_time):
 			c.request("safe07","knock",key)
 		return true
-	if key=="safe_meal_table" and code in [KEY_E,KEY_Q]:
+	if key=="safe_meal_table" and code in [KEY_E,MOUSE_BUTTON_LEFT]:
 		var row=live_row(c.game.multiplayer.get_unique_id())
 		if row.get("meal",false):
-			if code==KEY_Q and can_mark(c.public,row): c.request("safe07","rest_sticks",key)
+			if code==MOUSE_BUTTON_LEFT and can_mark(c.public,row): c.request("safe07","rest_sticks",key)
 			return true
 	if code!=KEY_E: return false
 	if key=="register" and Roll.pending(c.public):

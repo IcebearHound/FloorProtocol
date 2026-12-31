@@ -170,20 +170,20 @@ func build(box):
 	label(self,"避难储备",Vector2(91,24),Vector2(112,40),23,INK,HORIZONTAL_ALIGNMENT_CENTER)
 	label(self,"一楼   /   %d 人"%c.game.players.size(),Vector2(224,24),Vector2(139,40),18,ASH)
 	label(self,"物资   %02d  /  %d"%[used,box.CAPACITY],Vector2(476,24),Vector2(186,40),18,PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
-	keycap("合上    Q",Vector2(689,24),Vector2(105,42),c.close_panel)
+	keycap("合上   Esc",Vector2(689,24),Vector2(105,42),c.close_panel)
 	detail=label(self,"",Vector2(48,extent.y-83),Vector2(566,47),20,PAPER)
 	hint=label(self,"",Vector2(607,extent.y-83),Vector2(190,47),18,OCHRE,HORIZONTAL_ALIGNMENT_RIGHT)
 	var latch=ORIGIN+Vector2(3,tiers-1)*PITCH
 	var gap=box.first_gap(view,id)
 	if planned>0:
-		neutral="按住 E 装箱，松手就停"; prompt="只补缺口"
+		neutral="选「装箱」后按住 E，松手就停"; prompt="只补缺口"
 		var b=keycap("装箱    ·    %d 项"%planned,latch+Vector2(12,36),Vector2(174,61),box.packing.prepare.bind(box),true)
 		b.name="FillShortages"
 		b.accessibility_name="按清单存放　%d 项"%planned
-		label(self,"按住  E",latch+Vector2(0,98),Vector2(198,34),18,OCHRE,HORIZONTAL_ALIGNMENT_CENTER)
+		label(self,"选好后按住 E",latch+Vector2(0,98),Vector2(198,34),18,OCHRE,HORIZONTAL_ALIGNMENT_CENTER)
 	elif gap.is_empty() and box.w.interaction.primary(TARGET).get("id","")=="cache":
 		neutral="都在了。"; prompt="扣上搭扣"
-		var b=keycap("封箱    E",latch+Vector2(12,41),Vector2(174,61),confirm.bind(c),true)
+		var b=keycap("封箱",latch+Vector2(12,41),Vector2(174,61),confirm.bind(c),true)
 		b.accessibility_name="核对储备"
 	else:
 		neutral=gap if not gap.is_empty() else "选一件要拿的东西"; prompt="方向键 / 鼠标"

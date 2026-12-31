@@ -42,7 +42,7 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 			if eye.timed.is_empty(): break
 			await step()
 		var before=c.public.evidence.duplicate(true)
-		key(KEY_Q); key(KEY_Q,false); await step(11)
+		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(11)
 		if not check(eye.recognized and eye.caption.text=="回来了呀。" and eye.number.text==c.public.replacement.serial,"the earlier greeting has the unissued number"): return false
 		for tick in 120:
 			if eye.caption.text=="到了就好。": break
@@ -55,7 +55,7 @@ func capture_endpoint(tag: String="endpoint"):
 		var eye=c.safe07.afterimage
 		var cloth=eye.sheet.material_override
 		if not check(eye.sheet.is_visible_in_tree() and eye.slot==c.safe07.live_row(p.peer_id).bed and c.safe07.hint(c.aim()).contains("按下被角"),"the lit bunk can be checked without consenting to sleep"): return
-		key(KEY_Q); key(KEY_Q,false); await step(14)
+		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(14)
 		check(cloth.get_shader_parameter("touch")>.6,"dent begins at the near corner")
 		for tick in 84:
 			if cloth.get_shader_parameter("answer")>.78: break
@@ -65,7 +65,7 @@ func capture_endpoint(tag: String="endpoint"):
 		var food=c.safe07.serving_bowls[0].get_node("RiceAndStew")
 		check(is_equal_approx(food.scale.x*food.scale.x,.5) and c.safe07.afterimage.crumbs.is_visible_in_tree(),"the actual spare bowl is already half eaten")
 		var before=c.public.evidence.duplicate(true)
-		key(KEY_Q); key(KEY_Q,false); await step(27)
+		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(27)
 		check(food.scale.x*food.scale.x<.43 and before==c.public.evidence,"tap draws a reply without choosing either branch")
 		await step(57)
 	if tag in ["lift-descending","lift-extra"] and DisplayServer.get_name()!="headless":
@@ -79,7 +79,7 @@ func check_watch_tape() -> bool:
 	var original=box.tape
 	var cursor=original.time
 	var facts=c.public.evidence.duplicate(true)
-	key(KEY_Q); key(KEY_Q,false)
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false)
 	if not check(box.on_corridor() and box.corridor.personal and box.corridor.subject.appearance==original.double.appearance,"the extra feed borrows the recorded identity, not another actor"): return false
 	var channel=box.corridor
 	box.scrub(box.glass.position.x+box.SPAN*.5)
@@ -92,6 +92,6 @@ func check_watch_tape() -> bool:
 	check(blank.mark.text==channel.mark.text and not is_instance_valid(blank.subject) and not channel.subject.is_in_group("dialogue_actors"),"two clocks agree; the observer sees an empty corridor")
 	blank.free()
 	await capture_endpoint("afterimage-corridor")
-	key(KEY_Q); key(KEY_Q,false)
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false)
 	if not check(not box.on_corridor() and not box.dragging and box.tape==original and original.time==cursor,"return to the exact source transport, not a replacement take"): return false
 	return await super.check_watch_tape()

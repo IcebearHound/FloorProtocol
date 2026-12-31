@@ -25,10 +25,10 @@ func route():
 		return
 	if not survey(): return
 	for name in AISLE:
-		if not await exercise(name,"clear",KEY_Q): return
+		if not await exercise(name,"clear",KEY_ESCAPE): return
 		if not await exercise(name,"occupied",KEY_SPACE): return
 	for name in [PAIR,CORNER+"_4","Chair_12"]:
-		if not await exercise(name,"edge",KEY_Q): return
+		if not await exercise(name,"edge",KEY_ESCAPE): return
 		if not await exercise(name,"jump",KEY_SPACE): return
 
 func survey() -> bool:
@@ -65,7 +65,7 @@ func exercise(name: String,mode: String,button: int) -> bool:
 		await step(5); await aim(c.targets[k])
 	if mode in ["edge","jump"] and not check(p.position.y>floor_pos.y+.3,label+": press above the floor"): return false
 	if not check(c.furniture.furniture.get(c.aim(),{}).get("key")==k,label+": aim at physical seat"): return false
-	var sit=KEY_Q if c.furniture.furniture[k].bed else KEY_E
+	var sit=KEY_E
 	key(sit); key(sit,false)
 	await step(60)
 	if not check(c.furniture.session(1).get("key")==k and p.collision_mask==0,label+": pose owns the player"): return false

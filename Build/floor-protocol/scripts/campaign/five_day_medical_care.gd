@@ -1,4 +1,5 @@
 extends RefCounted
+const FieldInput=preload("res://scripts/field_mouse.gd")
 ## Stable, interruptible bedside work. Consumables belong to saved host state.
 const BINDINGS={"medical_surface":"five_medical_surface","medical_lamp":"five_medical_lamp","medical_card":"five_medical_card","injured_player":"five_patient","bath_power":"five_medical_power"}
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
@@ -366,26 +367,29 @@ func request(id: int,value: String):
 	if value=="guidance_card": state().guidance="card"; c.model.fact("five_care_guidance","医院图示卡","护士站无法继续通话时，按已带回的图示卡处理；已完成的处理和消耗保留。"); w.commit()
 func input(event: InputEvent) -> bool:
 	if supplies.input(event): return true
-	if c.public.five_day.event!="D5-07" or not event is InputEventKey or not event.pressed or event.echo: return false
-	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if code not in [KEY_E,KEY_Q]: return false
+	if c.public.five_day.event!="D5-07": return false
+	var code=FieldInput.pressed(event)
+	if code==KEY_NONE: return false
+	if code not in [KEY_E,MOUSE_BUTTON_LEFT]: return false
 	var key=c.aim()
 	if code==KEY_E and key=="five_medical_card" and wants_card():
 		c.request("five_medical","card"); return true
 	if key=="five_patient" and c.public.five_day.done.has("kit") and not c.public.five_day.done.has("dress"):
 		var turn=dressing_turn()
-		if code==KEY_Q and turn.handoff:
+		if code==MOUSE_BUTTON_LEFT and turn.handoff:
 			# Stop local E pulses before the release, even with E still down.
 			w.local_hold=""; w.hold_event=""; w.clear_hold_attempt()
 			c.request("five_medical","handoff"); return true
 		if code==KEY_E and (turn.waiting or not turn.near): return true
 	if key=="five_patient" and comfort_ready(c.public):
-		if code==KEY_Q or Supplies.water_count(c.public)<1:
+		var dry=Supplies.water_count(c.public)<1
+		if dry or (not bottle_in_hand() and c.public.five_day.world.medical_care.get("comfort_method","")=="position"):
+			if code==KEY_E: c.request("five_medical","settle" if dry else "support_position")
+			return true
+		if code==MOUSE_BUTTON_LEFT:
 			c.request("five_medical","settle"); return true
 		if bottle_in_hand():
 			c.request("five_medical","give_water"); return true
-		if c.public.five_day.world.medical_care.get("comfort_method","")=="position":
-			c.request("five_medical","support_position"); return true
 	if code==KEY_E and key=="five_medical_lamp":
 		if c.public.five_day.done.has("light") or w.Rules.available(c.public,w.Rules.find_task(c.public,"light")):
 			c.request("five_medical","fix_light"); return true
@@ -495,7 +499,7 @@ func next_step() -> Dictionary:
 	if not s.dirty_separated: return preparation_step(f,layout,carrying)
 	if carrying!="" and not (carrying=="water" and comfort_ready(c.public)):
 		return {"key":"five_medical_surface","title":"把用品放在绿灯下"}
-	if s.lamp_fixed and float(s.light_seconds)<=0: return {"key":"five_medical_lamp","title":"按 Q 给手电换电池"}
+	if s.lamp_fixed and float(s.light_seconds)<=0: return {"key":"five_medical_lamp","title":"按左键给手电换电池"}
 	if not f.done.has("light") or (not s.lamp_fixed and not s.consumed and c.game.players.size()==1):
 		return {"key":"five_medical_lamp","title":"在黄夹子上固定手电"}
 	if not s.consumed:
@@ -540,12 +544,12 @@ func hint(key: String) -> String:
 		var sit="靠墙坐稳" if self_care else "扶伤者坐稳"
 		if not s.get("comfort_support",{}).is_empty(): return "别动，等坐稳了再起身"
 		if Supplies.water_count(c.public)<1: return "[ E ] "+sit+" · 不用水"
-		if bottle_in_hand(): return ("[ E ] 喝一瓶水" if self_care else "[ E ] 递水 · 用一瓶")+"   [ Q ] "+sit
+		if bottle_in_hand(): return ("[ E ] 喝一瓶水" if self_care else "[ E ] 递水 · 用一瓶")+"   [ 左键 ] "+sit
 		if s.get("comfort_method","")=="position": return "[ E ] "+sit+" · 不用水"
 		var bottle=s.get("supplies",{}).get("water",{}).get("mode","")
 		var water="台面上有水" if bottle=="clean" else "水在同伴手里" if bottle=="held" else "储备架上有水"
 		if int(Physical.owned(c.public,c.game.local_player.peer_id).get("care_water",0))>0: water="[ B ] 拿出床边饮水"
-		return "[ Q ] "+sit+" · 不用水   "+water
+		return "[ 左键 ] "+sit+" · 不用水   "+water
 	return ""
 func supports_panel(key: String) -> bool:
 	return c!=null and c.public.get("five_day",{}).get("event","")=="D5-07" and c.Layout.base_key(key) in BINDINGS.values()+["bath"]

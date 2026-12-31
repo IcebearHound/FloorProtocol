@@ -84,16 +84,16 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		var unlocked=hardware.bolt.position.x
 		var door=c.five_day.laundry.BACK
 		var hint=c.five_day.hint(door)
-		if not check(c.targets.five_laundry_back.collision_layer==0 and hint.count("[ E ]")==1 and hint.count("[ 按住 Q ]")==1,"handle and bolt share one door prompt"): return false
+		if not check(c.targets.five_laundry_back.collision_layer==0 and hint.count("[ E ]")==1 and hint.count("[ 按住 左键 ]")==1,"handle and bolt share one door prompt"): return false
 		if not check(c.aim()==door and not c.public.five_day.world.laundry.latched,"watch the actual bolt before touching it"): return false
-		key(KEY_Q,true,true)
+		key(MOUSE_BUTTON_LEFT,true,true)
 		for i in 52:
-			held_poll(KEY_Q); await step()
+			held_poll(MOUSE_BUTTON_LEFT); await step()
 			if hardware.progress>.33: break
 		if not check(hardware.fingers.visible and hardware.finger_at>.4,"the other hand reaches around the door during the pull"): return false
 		if not check(p.arm_motion.work_grip(c)==hardware.grip and p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.003,"the hand travels on the bolt before release"): return false
 		await capture_endpoint("throw")
-		key(KEY_Q,false,true); await step(8)
+		key(MOUSE_BUTTON_LEFT,false,true); await step(8)
 		if not check(p.arm_motion.work_reach==0.,"partly thrown bolt lets go"): return false
 		var partial=hardware.bolt.position.x
 		if not check(partial>unlocked and hardware.progress<.7,"first pull visibly moves the bolt partway"): return false
@@ -101,7 +101,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		for node in root.find_children("*","Control",true,false):
 			if node.get_script()==preload("res://scripts/campaign/world_markers.gd"):
 				overlay=node; break
-		if not check(is_instance_valid(overlay) and overlay.visible and c.handbook.destination()=="five_laundry_back" and not c.interaction_indicator.visible and c.icon_hints.work.get("key","")=="Q" and c.icon_hints.work.progress>0.,"paused bolt progress stays beside Q on the original door"): return false
+		if not check(is_instance_valid(overlay) and overlay.visible and c.handbook.destination()=="five_laundry_back" and not c.interaction_indicator.visible and c.icon_hints.work.get("key","")=="左键" and c.icon_hints.work.progress>0.,"paused bolt progress stays beside 左键 on the original door"): return false
 		var title=c.handbook.marker_title("five_laundry_back")
 		if not check(not overlay.contact.is_finite() and not overlay.marker_labels.any(func(label): return label.text.begins_with(title)),"no destination text over the hand or the lock"): return false
 		await capture_endpoint("slide")

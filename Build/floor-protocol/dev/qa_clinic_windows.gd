@@ -310,7 +310,7 @@ func visit(key: String):
 	p.global_position=back
 	check(not c.Reach.accessible(p,target),"refuse staff side "+key)
 	p.global_position=at
-	await tap(KEY_Q if key==Desk.RX else KEY_E)
+	await tap(MOUSE_BUTTON_LEFT if key==Desk.RX else KEY_E)
 	var action=c.actions
 	if not check(action.talking==key,"speak at "+key):
 		if c.panel.visible: c.close_panel()

@@ -1,4 +1,5 @@
 extends RefCounted
+const FieldInput=preload("res://scripts/field_mouse.gd")
 ## A local gesture, never a queued host operation. Each handoff waits for the
 ## previous host snapshot. Releasing E or losing the box discards the plan.
 const Physical=preload("res://scripts/campaign/physical_items.gd")
@@ -20,7 +21,7 @@ func available(box) -> Array:
 	var c=box.c
 	return box.manifest(c.public,c.game.local_player.peer_id).filter(func(r): return r.amount>0)
 
-# Directly holding at the latch is an alternative to the full Q drawer.
+# Directly holding at the latch is an alternative to the full manifest.
 # A tap must not change the equipped item, even before its first handoff.
 func hold_at_latch(box) -> bool:
 	var c=box.c
@@ -31,25 +32,22 @@ func hold_at_latch(box) -> bool:
 	event=c.public.five_day.event; phase="priming"
 	return true
 
-func prepare(box,pressed: bool=false):
+func prepare(box):
 	var c=box.c
 	if not c.panel.visible or c.modal_key!=TARGET or c.failure or c.paused: return
 	clear()
 	order=available(box)
-	if order.is_empty():
-		if pressed and box.w.interaction.primary(TARGET).get("id","")=="cache" and box.first_gap(c.public,c.game.local_player.peer_id).is_empty():
-			preload("res://scripts/campaign/reserve_sheet.gd").confirm(c)
-		return
+	if order.is_empty(): return
 	event=c.public.five_day.event
-	phase="start" if pressed else "armed"
+	phase="armed"
 	c.close_panel()
 
 func input(box,e: InputEvent) -> bool:
 	var c=box.c
-	if not (e is InputEventKey and not e.echo): return false
-	var code=e.physical_keycode if e.physical_keycode else e.keycode
+	if not (e is InputEventKey or e is InputEventMouseButton) or e.is_echo(): return false
+	var code=FieldInput.code(e)
 	if c.modal_key==TARGET and c.panel.visible and e.pressed:
-		if code==KEY_Q: c.close_panel(); return true
+		if code==KEY_ESCAPE: c.close_panel(); return true
 		if code in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
 			var b=c.panel_body.get_viewport().gui_get_focus_owner()
 			if b is Button and c.panel_body.is_ancestor_of(b):
@@ -60,11 +58,12 @@ func input(box,e: InputEvent) -> bool:
 					var next=b.find_valid_focus_neighbor(side)
 					if is_instance_valid(next): next.grab_focus()
 				return true
-		if code==KEY_E: prepare(box,true); return true
+		if code==KEY_E: return true # Picking a command belongs to the tray, not the latch.
 	if not active(): return false
-	if code in [KEY_Q,KEY_ESCAPE] and e.pressed:
+	if code==MOUSE_BUTTON_LEFT and (c.game.ui_block or not c.game.pointer.gameplay() or c.game.pointer.blocked()): return false
+	if code in [MOUSE_BUTTON_LEFT,KEY_ESCAPE] and e.pressed:
 		cancel(c)
-		if code==KEY_Q and c.aim()==TARGET: c.open_panel(TARGET)
+		if code==MOUSE_BUTTON_LEFT and c.aim()==TARGET: c.open_panel(TARGET)
 		return true
 	if code!=KEY_E: return false
 	if not e.pressed:
@@ -100,7 +99,7 @@ func tick(box,delta: float):
 		if p.inventory.busy(p): return
 		var fresh=box.line_for(c.public,p.peer_id,row.key)
 		if fresh.is_empty() or fresh.amount<=0 or fresh.item!=row.item:
-			cancel(c); c.message("箱里的东西变了。按 Q 再看看。"); return
+			cancel(c); c.message("箱里的东西变了。左键开箱再看看。"); return
 		order[index]=fresh
 		phase="drawing"; clock=0; spent=0
 		if fresh.item!="none" and p.inventory.equipped!=fresh.item: c.request("equip_item",fresh.item)

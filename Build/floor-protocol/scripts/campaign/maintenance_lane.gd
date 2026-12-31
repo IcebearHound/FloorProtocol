@@ -286,7 +286,7 @@ func next_step() -> Dictionary:
 	if s.support==token: return {"key":"five_evac_bridge","title":"扶栏过桥" if c.game.players.size()==1 else "扶稳，和同伴一起走"}
 	if point.x<e.bridge.x and s.crossings.get(token,0)!=2: return {"key":"five_evac_support","title":"退回桥头，再扶稳过桥"}
 	if point.distance_to(e.bridge)>5.: return {"key":"five_evac_support","title":"前方左转，去黄标桥头" if point.x>junction.x-2 else "沿地灯去桥头"}
-	if c.game.players.size()==1: return {"key":"five_evac_support","title":"蹲下，靠近左边黄扶手" if not p.crouching else "对准左侧黄标按 Q 扶栏"}
+	if c.game.players.size()==1: return {"key":"five_evac_support","title":"蹲下，靠近左边黄扶手" if not p.crouching else "对准左侧黄标按左键扶栏"}
 	return {"key":"five_evac_support","title":e.route.pair.instruction(p,s,token)}
 
 func hint(key: String) -> String:

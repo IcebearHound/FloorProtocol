@@ -24,7 +24,7 @@ func route():
 		await step(15)
 		if not await wait_actor(Module.ACTOR,"waiting"): return
 		await aim(c.targets.home_door)
-		key(KEY_Q); key(KEY_Q,false); await step(26)
+		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(26)
 		var lens=c.actions.lens
 		if not check(lens.visible and is_instance_valid(lens.ticket),"real optical surface for "+kind): return
 		for i in 300:
@@ -48,8 +48,8 @@ func route():
 			if not c.dialogue_audio.door_busy(): break
 			await step()
 		await step(2)
-		key(KEY_E); key(KEY_E,false); await step(32)
-		if not check(ledger.visit.checked and c.actions.textbox.speaker.text=="驿站 · 电话","E calls original station"): return
+		key(KEY_ENTER); key(KEY_ENTER,false); await step(32)
+		if not check(ledger.visit.checked and c.actions.textbox.speaker.text=="驿站 · 电话","Enter calls original station"): return
 		await capture_endpoint("callback-"+kind)
 		if kind=="food":
 			key(KEY_2); key(KEY_2,false); await step(23)
@@ -79,7 +79,7 @@ func at_counter(del,row: Dictionary):
 	await capture_endpoint("desk")
 	if not check(row.get("station_examined",false),"physical label at the counter can be seen"): return
 	print("PICKUP ",c.aim()," offset ",del.station_label.global_position-c.targets[Module.PICKUP].global_position," facing ",del.station_label.global_basis.z.normalized().dot((p.camera.global_position-del.station_label.global_position).normalized()))
-	key(KEY_Q); key(KEY_Q,false); await step(18)
+	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(18)
 	if not check(c.panel.visible and c.modal_key==Module.PICKUP,"read full slip from the actual label"): return
 	await capture_endpoint("paper")
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)

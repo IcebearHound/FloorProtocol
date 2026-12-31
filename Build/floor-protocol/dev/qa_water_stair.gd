@@ -68,8 +68,8 @@ func inspect(i: int) -> bool:
 		var stain=wet.marks[3][0].material_override.get_shader_parameter("dent")
 		print("WET_DENT ",stain-c.ORIGIN," pixel=",p.camera.unproject_position(stain))
 		if not check(stain.distance_to(target.global_position)<.181 and p.camera.is_position_in_frustum(stain),"reading is on the actual pillow"):return false
-		dispatched_key(KEY_Q);dispatched_key(KEY_Q,false);await step(5)
-		if not check(c.furniture.session(p.peer_id).is_empty(),"no accidental Q recline during emergency search"):return false
+		dispatched_key(MOUSE_BUTTON_LEFT);dispatched_key(MOUSE_BUTTON_LEFT,false);await step(5)
+		if not check(c.furniture.session(p.peer_id).is_empty(),"no accidental 左键 recline during emergency search"):return false
 		await step(260)
 		if not check(wet.timers[i]>4.21,"digits recede before the bedroom is left"): return false
 		await capture_endpoint("dent")

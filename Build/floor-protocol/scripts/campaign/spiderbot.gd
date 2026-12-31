@@ -181,7 +181,7 @@ func recall(id: int,s: Dictionary):
 		c.send_message(id,"夜间任务中，无法调回机器狗。" if mode=="night" else "街区服务已结束。"); return
 	if mode=="course":
 		if s.battery<=0.:
-			c.send_message(id,"演练中电量耗尽 · 到机身旁按 Q 换电池，或按 E 收起后重新部署。"); return
+			c.send_message(id,"演练中电量耗尽 · 到机身旁按左键换电池，或按 E 收起后重新部署。"); return
 		# A delivery or the practice run must traverse the real course.
 		# Never warp into a checkpoint or credit a fetch from a distance.
 		var route=c.five_day.preparation.robot
@@ -627,7 +627,7 @@ func tick(delta: float):
 					var mode=recall_mode(c.model.data)
 					# The night controller has its own low-power and alarm handoff.
 					if mode not in ["night","closed"]:
-						var help="召回充电或到机身旁换电" if mode=="direct" else "到机身旁按 Q 换电池"
+						var help="召回充电或到机身旁换电" if mode=="direct" else "到机身旁按左键换电池"
 						var note="机器狗电量耗尽 · "+help if s.battery<=0. else "机器狗电量低至 20% · 请回充或更换电池"
 						for id in sessions: c.send_message(id,note)
 				if s.battery<=0.: release(0)

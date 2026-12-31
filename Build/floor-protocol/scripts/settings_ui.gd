@@ -169,7 +169,7 @@ const INTRO=[
 	"室外掉帧时，先缩短阴影距离。",
 	"按键试亮。也可以用鼠标拖动摇杆。",
 	"",
-	"左键交互或攻击，中键放大，右键使用物品。"
+	"E 交互，左键次操作或攻击，中键放大，右键使用物品。"
 ]
 
 static func selector(parent: Control,title: String,key: String,items: Array,selected: int,callback: Callable,scope: Monitor,hint: String,cost: String="") -> OptionButton:

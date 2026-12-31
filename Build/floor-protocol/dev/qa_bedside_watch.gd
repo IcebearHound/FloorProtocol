@@ -53,8 +53,8 @@ func aim(target: Node3D):
 		"bath":
 			if watched: return
 			watched=true
-			key(KEY_Q); key(KEY_Q,false); await step(4)
-			if not check(c.panel.visible and c.modal_key=="bath","Q checks the watch face"): return
+			key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(4)
+			if not check(c.panel.visible and c.modal_key=="bath","左键 checks the watch face"): return
 			await capture_endpoint("watch-face")
 			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
 			check(not c.five_day.medical_care.rest.ready_here(c.five_day.medical_care.rest.state()),"reading the watch does not consent to rest")
@@ -82,8 +82,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		var owned=Items.owned(c.public,p.peer_id)
 		if not check(p.inventory.equipped!="medical_card" and owned.get("medical_card",0)==0 and owned.get("medical_record",0)==1 and not c.public.five_day.world.reserve.gear.has("medical_card"),"one original sheet becomes exactly one departure record"): return false
 		await aim(c.targets.five_medical_card)
-		key(KEY_Q); key(KEY_Q,false); await step(4)
-		if not check(c.panel.visible and c.modal_key=="five_medical_card","Q inspects the actual signed injury record"): return false
+		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(4)
+		if not check(c.panel.visible and c.modal_key=="five_medical_card","左键 inspects the actual signed injury record"): return false
 		await capture_endpoint("record-signed")
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
 	return true

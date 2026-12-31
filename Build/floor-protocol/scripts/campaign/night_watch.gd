@@ -120,6 +120,6 @@ func _draw():
 	word(at+Vector2(0 if stalled else 54,16),status,19,Ink.INK)
 	if resting and not stalled:
 		key(at+Vector2(0,34),"F","松开闭眼" if peeking else "按住睁眼",peeking)
-		key(at+Vector2(133,34),"空格","起身")
+		key(at+Vector2(133,34),"Esc","起身")
 	else:
-		key(at+Vector2(0,34),"空格","起身" if resting else "取消轮班")
+		key(at+Vector2(0,34),"Esc","起身" if resting else "取消轮班")

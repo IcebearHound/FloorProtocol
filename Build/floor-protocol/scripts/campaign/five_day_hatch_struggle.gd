@@ -1,4 +1,5 @@
 extends RefCounted
+const FieldInput=preload("res://scripts/field_mouse.gd")
 ## Pressure is measured from held input at distinct physical edges, never task flags.
 const Handle=preload("res://scripts/campaign/second_handle.gd")
 const BINDINGS={"hatch_edge":"five_pressure_0","hatch_tools":"five_final_bar","hatch_pin":"five_final_pin"}
@@ -109,7 +110,7 @@ func goal() -> String:
 	if s.get("grabbed",false):
 		if int(f.injury.get("actor",0))==peer: return "抽回手臂"
 		if escape.aid_key:
-			return "撑住垫片，留意盖板" if escape.aid_key==KEY_Q else "拉住同伴，留意盖板"
+			return "撑住垫片，留意盖板" if escape.aid_key==MOUSE_BUTTON_LEFT else "拉住同伴，留意盖板"
 		if holding_for_crew() and needed(s,required()+1)>0: return "踩住别松，等同伴挣脱"
 		if needed(s,required())>0: return "踩住黄踏片，稳住盖板"
 		return "松开踏片，去拉同伴" if holding_for_crew() else "靠近销座，拉住同伴"
@@ -271,7 +272,9 @@ func effect(task: String,who: Dictionary):
 			c.model.data.five_day.injury["used"]=spent
 		"latch": s.latched=true; s.bar="installed"; s.holder=0; s.token=""; s.stop=false; s["settle_seconds"]=0.0; pressers={}
 func input(event: InputEvent) -> bool:
-	if c.public.five_day.event!="D5-06" or not event is InputEventKey: return false
+	if c.public.five_day.event!="D5-06": return false
+	if event is InputEventMouseButton: return escape.input(event)
+	if not event is InputEventKey: return false
 	if event.physical_keycode==KEY_E and not event.pressed: lift_foot()
 	if escape.input(event): return true
 	if event.physical_keycode!=KEY_E or not event.pressed: return false
@@ -290,10 +293,10 @@ func lift_foot():
 # Only the operator gets a first-person hand, and only while actually
 # operating the fitting: paused task progress persists after releasing E.
 func grip(p) -> Dictionary:
-	if escape.aid_key and Input.is_physical_key_pressed(escape.aid_key) and not c.game.ui_block and c.game.pointer.gameplay():
+	if escape.aid_key and FieldInput.held(escape.aid_key) and not c.game.ui_block and c.game.pointer.gameplay():
 		var fingers=w.wound_visuals.fingers
 		if is_instance_valid(fingers) and fingers.is_visible_in_tree() and escape.local_assist():
-			var grip_at=fingers.spacer if escape.aid_key==KEY_Q else fingers.shoulder
+			var grip_at=fingers.spacer if escape.aid_key==MOUSE_BUTTON_LEFT else fingers.shoulder
 			if grip_at.is_visible_in_tree(): return {"part":grip_at,"age":minf(.14,maxf(0.,float(c.public.total_time)-escape.help_since))}
 	var job=w.local_hold
 	if w.hold_event!="D5-06" or job not in ["bar","pin","latch"] or not Input.is_physical_key_pressed(KEY_E): return {}

@@ -14,7 +14,7 @@ func play_scene():
 		c.sync_state()
 		await point_at(target)
 		if not check(c.aim()==TAP and c.icon_hints.tap.fill,"day one: tap in reach"): return
-		await take(KEY_Q)
+		await take(MOUSE_BUTTON_LEFT)
 	if not await wait_for(func():return c.Nutrition.drawn(c.public,1,TAP),"host filled one bottle",10.): return
 	var jug=c.nutrition_view.springs[TAP]
 	if not await wait_for(func():return is_equal_approx(jug.volume,7.) and c.nutrition_view.effects.is_empty(),"one serving used",8.): return

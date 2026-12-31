@@ -1,6 +1,6 @@
 extends "res://dev/qa_inbreath_street.gd"
 ## Boot the real campaign at the D2 door. --caught exercises the fatal
-## version of the same Q input. No simulated cupboard or kill callback.
+## version of the same E input. No simulated cupboard or kill callback.
 var phases=[]
 var hunter
 var cabinet
@@ -57,8 +57,8 @@ func receipt():
 	else:
 		if not check(w.Hunt.witness(w,p)=="","floor and corner hide entry"): return
 	await take("04-hide")
-	key(KEY_Q)
-	if not check(p.hidden and p.hide_cabinet.has("hunter")==caught,"Q accepts and latches the actual sight result"): return
+	key(KEY_E)
+	if not check(p.hidden and p.hide_cabinet.has("hunter")==caught,"E accepts and latches the actual sight result"): return
 	if caught: await pulled_out()
 	else: await stay_inside(row)
 
@@ -75,7 +75,7 @@ func pulled_out():
 			print("HUNT_PHASE ",phase," time=",c.public.total_time," pos=",p.global_position-c.ORIGIN," actor=",hunter.global_position-c.ORIGIN," open=",cabinet.opening)
 		if not p.hidden or not p.restrained(): check(false,"no free frame inside a witnessed entry"); return
 		if phase=="caught" and not tested_leave:
-			key(KEY_Q); c.wardrobe.cabinets.transact(p.peer_id,"leave",cabinet.key)
+			key(KEY_ESCAPE); c.wardrobe.cabinets.transact(p.peer_id,"leave",cabinet.key)
 			tested_leave=true
 		if phase=="reach": reached_door=cabinet.reached_opening(1.)
 		if phase in ["drag","blow"]:
@@ -116,5 +116,5 @@ func stay_inside(row: Dictionary):
 	await step(22)
 	check(p.hidden and not p.downed and not row.chasing and not c.survival.hunt_warning.visible,"ten seconds clear pursuit while still inside")
 	check(c.public.five_day.done.has("escape") and c.model.has_fact("five_cod"),"escaping in a closed wardrobe awards the correct story outcome")
-	key(KEY_Q); await step(165)
-	check(not p.hidden and p.collision_mask==9,"normal Q exit after the hunt")
+	key(KEY_ESCAPE); await step(165)
+	check(not p.hidden and p.collision_mask==9,"normal Esc exit after the hunt")

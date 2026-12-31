@@ -7,8 +7,8 @@ const KENNEL_NOTES={
 	"hound":"总把红圈藏在自己的小床里。",
 	"shepherd":"爱追红球的德国牧羊犬。"
 }
-const CARE_KEYS="E 抚摸　Q 更多操作"
-const TAKE_HOME="靠近它，按 Q 选择「跟随我」。"
+const CARE_KEYS="E 抚摸　左键 更多操作"
+const TAKE_HOME="靠近它，按 左键 选择「跟随我」。"
 const HOMES={"dog":Vector3(-2,-6.4,-31.5),"hound":Vector3(1,-6.4,-31.5),"shepherd":Vector3(-.5,-6.4,-30)}
 static func fed_today(pet: Dictionary,day: int) -> bool:
 	return int(pet.fed_day)==day

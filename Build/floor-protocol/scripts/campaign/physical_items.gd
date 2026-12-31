@@ -308,7 +308,7 @@ const RESERVE_PROPS={
 	"E-01":["five_evac_cargo"],
 }
 
-# Q's proximity area can be in front of the handle at arm's length.
+# The secondary action's proximity area can be in front of the handle at arm's length.
 # Resolve the same real hit for the first-person prompt and host tool checks.
 static func at_front_door(p,query: PhysicsRayQueryParameters3D,hit: Dictionary) -> Dictionary:
 	if hit.is_empty() or not hit.collider is Area3D: return hit
@@ -597,11 +597,11 @@ static func hint(c) -> String:
 			var prompt="[ E ] 收起机器狗"
 			if c.five_day.enabled():
 				if c.five_day.preparation.robot.link_ready(): prompt+="  [ R ] 接入镜头"
-				if c.five_day.preparation.can_swap_robot_cell(): prompt+="  [ Q ] 换电池 ×1"
+				if c.five_day.preparation.can_swap_robot_cell(): prompt+="  [ 左键 ] 换电池 ×1"
 				elif c.public.spiderbot.battery<=0: prompt+=" · 需备用电池或有电的底座"
 			return prompt
 		if legacy[0]=="radio":
-			if legacy[1]=="pack" and c.public.get("five_day",{}).get("event","")=="E-01": return "[ Q ] 重听广播   [ E ] 收起收音机"
+			if legacy[1]=="pack" and c.public.get("five_day",{}).get("event","")=="E-01": return "[ 左键 ] 重听广播   [ E ] 收起收音机"
 			return "[ E ] 放下收音机" if legacy[1]=="place" else "[ E ] 拿起收音机"
 		return "[ E ] 领取 / 交接实体物品 · 递出前从背包选中拿出"
 	return ""

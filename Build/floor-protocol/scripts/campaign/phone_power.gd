@@ -1,4 +1,5 @@
 extends Node
+const FieldInput=preload("res://scripts/field_mouse.gd")
 ## Host owns each reconnect identity's phone. Client requests contain intent only.
 const RATES={"standby":.006,"screen":.04,"camera":.10,"thermal":.18,"monitor":.12,"scan":.13}
 const CELLULAR_RATE=.035
@@ -141,7 +142,7 @@ static func chargers_powered(view: Dictionary) -> bool:
 static func outage_hint(view: Dictionary) -> String:
  var story=view.get("five_day",{})
  if story.get("world",{}).get("preparation",{}).get("backup_connected",false):
-  return "备用电源耗尽 · 带电池去厨房物资台按 Q 补电"
+  return "备用电源耗尽 · 带电池去厨房物资台按左键补电"
  if story.get("event","")=="D4-02": return "底座断电 · 去厨房接上备用电源"
  return "底座断电 · 需备用电源"
 
@@ -179,8 +180,8 @@ func dock_hint(key: String) -> String:
  if source==key:
   var label="已充满" if level()>=99.9 else ("充电中" if powered else "已停电")
   var pickup="[ E ] 拿回手机 · %s %d%%"%[label,shown_percent()]
-  if state().get("rapid",false): return pickup+"  [ Q ] 停止快充"
-  if rapid_limit(c.public,state())>=level()+1.: return pickup+"  [ Q ] 应急快充"
+  if state().get("rapid",false): return pickup+"  [ 左键 ] 停止快充"
+  if rapid_limit(c.public,state())>=level()+1.: return pickup+"  [ 左键 ] 应急快充"
   return pickup
  if docked(): return "手机在另一处充电座上"
  if not source.is_empty(): return "手机已连接充电宝"
@@ -353,11 +354,11 @@ func _process(delta: float):
 
 func input(event: InputEvent) -> bool:
  if not c.enabled or c.game.ui_block or c.paused or c.failure or not c.game.pointer.gameplay() or not c.actions.talking.is_empty() or c.life_view.sleeping: return false
- if not event is InputEventKey or not event.pressed or event.echo: return false
- var key=event.physical_keycode if event.physical_keycode else event.keycode
+ var key=FieldInput.pressed(event)
+ if key not in [KEY_E,MOUSE_BUTTON_LEFT] or c.game.pointer.blocked(): return false
  var p=c.game.local_player
  if not is_instance_valid(p) or p.hidden or p.downed or p.captured: return false
- if key==KEY_Q and docked() and can_pickup() and c.aim()==state().source:
+ if key==MOUSE_BUTTON_LEFT and docked() and can_pickup() and c.aim()==state().source:
   var stop=state().get("rapid",false)
   if stop or rapid_limit(c.public,state())>=level()+1.:
    request("rapid_off" if stop else "rapid_on",str(state().source))

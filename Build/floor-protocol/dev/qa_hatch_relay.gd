@@ -16,8 +16,7 @@ var rescue="--test-assist" in OS.get_cmdline_user_args()
 # The native loop stays enabled on both peers. Feed each key only once;
 # the shared D5 route normally dispatches directly into a suspended Game.
 func key(code: int,pressed: bool=true,_poll: bool=false):
-	var ev=InputEventKey.new()
-	ev.physical_keycode=code; ev.keycode=code; ev.pressed=pressed
+	var ev=preload("res://dev/pointer_phone_input.gd").field_event(code,pressed)
 	Input.parse_input_event(ev); Input.flush_buffered_events()
 
 func wants_after(_event: String) -> bool: return false
@@ -380,19 +379,19 @@ func help_at_pin():
 	e_key(false)
 	if not await wait_for(func():return c.public.five_day.world.hatch_struggle.escape.get("support","")=="","shoulder assistance ends on key-up",4.): return
 	check(int(c.public.five_day.world.reserve.goods.parts)==cost,"shoulder support consumes no supplies")
-	key(KEY_Q,true)
+	key(MOUSE_BUTTON_LEFT,true)
 	if cost>0:
 		if not await wait_for(func():return c.public.five_day.world.hatch_struggle.escape.tool_spent,"server seats a spacer",4.): return
 		await create_timer(.42).timeout
 		if not await wait_for(func():return marked("shim-seen"),"shim received by host",5.): return
 		await shot("spacer")
 		check(h.grip(me).get("part")==c.five_day.wound_visuals.fingers.spacer and me.held_arms.is_visible_in_tree() and me.arm_motion.grip_error<.003,"helper holds the visible tab of the single shim")
-		check(c.public.five_day.world.hatch_struggle.escape.get("support","")=="tool" and cue.current.get("key","")=="Q" and cue.current.seated,"installed spacer no longer asks for material")
+		check(c.public.five_day.world.hatch_struggle.escape.get("support","")=="tool" and cue.current.get("key","")=="左键" and cue.current.seated,"installed spacer no longer asks for material")
 		check(h.escape.has_spacer() and int(c.public.five_day.world.reserve.goods.parts)==cost-1,"one spacer for the whole hold")
 	else:
 		await create_timer(.42).timeout
-		check(cue.current.get("key","")!="Q" and not c.public.five_day.world.hatch_struggle.escape.tool_spent and "Q" not in h.escape.hint(),"no false Q prompt or action without parts")
-	key(KEY_Q,false)
+		check(cue.current.get("key","")!="左键" and not c.public.five_day.world.hatch_struggle.escape.tool_spent and "左键" not in h.escape.hint(),"no false 左键 prompt or action without parts")
+	key(MOUSE_BUTTON_LEFT,false)
 	if not await press_pedal("resume"): return
 	write("helped")
 	if not await wait_for(func():return c.public.five_day.event=="D5-07","assisted group reaches care"): return

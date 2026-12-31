@@ -33,8 +33,8 @@ func visitor(task_id: String) -> bool:
 	if task_id=="ask" and current_endpoint()=="D1-01" and not c.public.five_day.done.has("ask"):
 		if not await walk("unanswered peep",point("visitor")): return false
 		await aim(c.targets.home_door)
-		key(KEY_Q); key(KEY_Q,false); await step(12)
-		check(c.actions.talking=="visitor","Q alone can inspect the visitor")
+		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(12)
+		check(c.actions.talking=="visitor","左键 alone can inspect the visitor")
 		await super.exit_dialogue()
 		await step(28)
 		check(director.shot==Director.QUIET and not director.spent.has(Director.LINTEL),"peeking without checking the ticket leaves the inside latch untouched")
@@ -111,8 +111,8 @@ func wardrobe(room: String):
 	p.yaw=0. if sign_z>0. else PI; p.pitch=0.; p.face_yaw(p.yaw); p.camera.rotation=Vector3.ZERO
 	await step(12)
 	if not check(c.aim()==rig.key,"the real "+room+" cupboard is in reach"): return
-	key(KEY_Q); key(KEY_Q,false)
-	if not check(p.hidden,"Q enters the cupboard"): return
+	key(KEY_E); key(KEY_E,false)
+	if not check(p.hidden,"E enters the cupboard"): return
 	var reached=await wait_frame(Director.SLIT,3.)
 	check(reached and rig.reached_opening(rig.closed_gap()),"the cupboard is already shut before anything approaches")
 	if reached:
@@ -123,8 +123,8 @@ func wardrobe(room: String):
 		check(outside.end.z<-.04,"the nose stays outside both projecting cupboard leaves")
 		await picture("06-found-"+room)
 	print("ATTIC cabinet ",p.hide_cabinet," eye=",home.to_local(p.camera.global_position)," front=",rig.global_basis.z," margin=",rig.closed_gap())
-	key(KEY_Q); key(KEY_Q,false); await step(160)
-	check(not p.hidden and p.collision_mask==9 and director.shot==Director.QUIET and not director.puppet.visible,"Q still exits during the scare and restores collision")
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(160)
+	check(not p.hidden and p.collision_mask==9 and director.shot==Director.QUIET and not director.puppet.visible,"Esc still exits during the scare and restores collision")
 
 func look_from(feet: Vector3,at: Vector3):
 	p.global_position=home.to_global(feet)

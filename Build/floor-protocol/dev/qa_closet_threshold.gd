@@ -29,8 +29,8 @@ func route():
 			await step(12)
 			if not check(c.aim()==rig.key and (p.global_position-sill).dot(outward)>.25,label+": face the closed door from the hall"): return
 			if not offset.x: await shot(label+"-before")
-			key(KEY_Q); key(KEY_Q,false)
-			if not check(p.hidden,label+": Q starts entry"): return
+			key(KEY_E); key(KEY_E,false)
+			if not check(p.hidden,label+": E starts entry"): return
 			var closed_inside=false
 			for i in 180:
 				await step()
@@ -46,5 +46,5 @@ func route():
 			check(p.camera.current and (-p.camera.global_basis.z).dot(outward)>.99,label+": look out toward the hall")
 			check(c.wardrobe.cabinets.clear_exit(p,p.global_position),label+": capsule clears the door and walls")
 			if not offset.x: await shot(label+"-inside")
-			key(KEY_Q); key(KEY_Q,false); await step(165)
-			if not check(not p.hidden and p.collision_mask==9 and (p.global_position-sill).dot(outward)>.3 and rig.reached_opening(0.),label+": Q returns to the hall and restores collision"): return
+			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(165)
+			if not check(not p.hidden and p.collision_mask==9 and (p.global_position-sill).dot(outward)>.3 and rig.reached_opening(0.),label+": Esc returns to the hall and restores collision"): return

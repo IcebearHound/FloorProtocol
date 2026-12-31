@@ -1,5 +1,5 @@
 extends "res://dev/qa_story_home_return.gd"
-## D4-night preparation is an explicit fixture; E/Q operate real targets.
+## D4-night preparation is an explicit fixture; E/左键 operate real targets.
 var power
 var surveillance
 func aim_target(key: String):
@@ -8,7 +8,7 @@ func aim_target(key: String):
 	p.rotation.y=p.yaw; p.camera.rotation.x=p.pitch; c.aim_frame=-1
 func key(code: int):
 	for pressed in [true,false]:
-		var e=InputEventKey.new(); e.keycode=code; e.physical_keycode=code; e.pressed=pressed; game._input(e)
+		game._input(preload("res://dev/pointer_phone_input.gd").field_event(code,pressed))
 func approach_dock() -> bool:
 	var target=c.targets.charger_3
 	for i in 32:
@@ -71,13 +71,13 @@ func run():
 	before=prep.backup_seconds; level=phone.level
 	power.perform(1,"rapid_on","charger_1")
 	check(not phone.get("rapid",false),"a different charger cannot spend house energy")
-	key(KEY_Q); await advance(2)
+	key(MOUSE_BUTTON_LEFT); await advance(2)
 	await shot("boost")
-	check(phone.get("rapid",false) and is_equal_approx(phone.level,level+power.RAPID_RATE*2) and c.icon_hints.meter.rapid,"Q at the live handset engages the regulator and advances its gauge")
+	check(phone.get("rapid",false) and is_equal_approx(phone.level,level+power.RAPID_RATE*2) and c.icon_hints.meter.rapid,"左键 at the live handset engages the regulator and advances its gauge")
 	check(is_equal_approx(prep.backup_seconds,before-.08*2-power.RAPID_RATE*2*power.RAPID_PRICE),"only actual delivered energy plus idle pad load is spent")
-	level=phone.level; key(KEY_Q); await advance(1)
-	check(not phone.get("rapid",false) and is_equal_approx(phone.level,level+power.WIRELESS_RATE),"a second Q releases the circuit without picking up the phone")
-	key(KEY_Q); await advance(1)
+	level=phone.level; key(MOUSE_BUTTON_LEFT); await advance(1)
+	check(not phone.get("rapid",false) and is_equal_approx(phone.level,level+power.WIRELESS_RATE),"a second 左键 releases the circuit without picking up the phone")
+	key(MOUSE_BUTTON_LEFT); await advance(1)
 	ordinary_e(); await frames(2); power.world._process(.1)
 	check(not phone.get("rapid",false),"pickup opens the rapid circuit immediately")
 	check(phone.source=="" and power.world.docks.charger_3.label.text=="无线充电","ordinary E takes phone off pad and restores available-pad label")
@@ -92,14 +92,14 @@ func run():
 	check(phone.source=="","restore clears unattended physical docking assignment while retaining earned charge")
 	check(await approach_dock(),"restored player can reach real pad again"); ordinary_e(); await frames()
 	check(phone.source=="charger_3","restored phone resumes charging only through real E interaction")
-	key(KEY_Q); await advance(.5)
+	key(MOUSE_BUTTON_LEFT); await advance(.5)
 	check(phone.get("rapid",false),"a restored device can be switched back to rapid")
 	p.global_position+=Vector3(4,0,0); p.target_pos=p.position; await advance(1)
 	check(phone.source=="charger_3" and not phone.get("rapid",false),"walking away leaves the physical handset behind but releases rapid power")
 	power.perform(1,"rapid_on","charger_3")
 	check(not phone.get("rapid",false),"a remote reactivation is denied")
 	check(await approach_dock(),"player returns to actual pad after walking away")
-	key(KEY_Q)
+	key(MOUSE_BUTTON_LEFT)
 	for i in 120:
 		if not phone.get("rapid",false): break
 		await advance(.1)
@@ -111,16 +111,16 @@ func run():
 	check(phone.source=="" and not power.chargers_powered(c.public) and power.world.docks.charger_3.label.text=="已断电","empty backup rejects ordinary E docking and marks physical pad unpowered")
 	prep.backup_seconds=100; prep.backup_connected=false; publish(); ordinary_e(); await frames()
 	check(phone.source=="" and not power.chargers_powered(c.public),"disconnected backup cannot charge despite remaining stored energy")
-	# Supply mutations establish finite refill input; actual Q at pantry consumes it.
+	# Supply mutations establish finite refill input; actual 左键 at pantry consumes it.
 	prep.backup_connected=true; prep.backup_seconds=100; c.model.data.supplies["battery"]=2; publish()
 	await at("pantry"); aim_target("pantry"); check(c.aim()=="pantry","real pantry ray reaches backup refill interaction")
-	key(KEY_Q); await frames(3)
-	check(is_equal_approx(prep.backup_seconds,700) and int(c.model.data.supplies.battery)==1,"actual pantry Q consumes one battery and adds exactly 600 backup units")
-	key(KEY_Q); await frames(3)
-	check(is_equal_approx(prep.backup_seconds,1200) and int(c.model.data.supplies.battery)==0,"second real Q refill caps energy at 1200 and consumes last battery")
-	key(KEY_Q); await frames(3)
+	key(MOUSE_BUTTON_LEFT); await frames(3)
+	check(is_equal_approx(prep.backup_seconds,700) and int(c.model.data.supplies.battery)==1,"actual pantry 左键 consumes one battery and adds exactly 600 backup units")
+	key(MOUSE_BUTTON_LEFT); await frames(3)
+	check(is_equal_approx(prep.backup_seconds,1200) and int(c.model.data.supplies.battery)==0,"second real 左键 refill caps energy at 1200 and consumes last battery")
+	key(MOUSE_BUTTON_LEFT); await frames(3)
 	check(is_equal_approx(prep.backup_seconds,1200) and int(c.model.data.supplies.battery)==0,"full reserve rejects extra refill without creating energy or inventory")
-	prep.backup_seconds=100; publish(); key(KEY_Q); await frames(3)
+	prep.backup_seconds=100; publish(); key(MOUSE_BUTTON_LEFT); await frames(3)
 	check(is_equal_approx(prep.backup_seconds,100) and int(c.model.data.supplies.battery)==0,"empty battery inventory cannot refill finite backup")
 	check(await approach_dock(),"player returns from pantry to charging pad"); prep.backup_seconds=.02; publish(); ordinary_e(); await frames(); await advance(1)
 	check(prep.backup_seconds==0 and phone.source=="charger_3" and not power.chargers_powered(c.public),"an exhausted pad cannot charge but still holds the phone")
@@ -130,6 +130,6 @@ func run():
 	check(phone.source=="","physical retrieval works even when the reserve is empty")
 	check(not power.online() and not power.household_link(),"exhausted backup grants neither household LAN nor Internet")
 	check(c.model.valid(c.model.data),"earned charge, finite energy and battery stock remain save-valid")
-	FileAccess.open(output.path_join("persistence-backup-charging.json"),FileAccess.WRITE).store_string(JSON.stringify({"scope":"D4-night prerequisite fixture; physical E charging pad, real Q pantry refill, production charging/load advance and disk restore; not campaign completion","checks":checks,"failures":failures},"\t"))
+	FileAccess.open(output.path_join("persistence-backup-charging.json"),FileAccess.WRITE).store_string(JSON.stringify({"scope":"D4-night prerequisite fixture; physical E charging pad, real 左键 pantry refill, production charging/load advance and disk restore; not campaign completion","checks":checks,"failures":failures},"\t"))
 	print("STORY_BACKUP_CHARGING checks=",checks.size()," failures=",failures.size())
 	c.stop(); game.queue_free(); await frames(); quit(0 if failures.is_empty() else 1)

@@ -1,4 +1,5 @@
 extends RefCounted
+const FieldInput=preload("res://scripts/field_mouse.gd")
 const PadMotion=preload("res://scripts/pad_motion.gd")
 ## Campaign/night-shift adapters; only local attempt presentation may invalidate.
 const HatchEscape=preload("res://scripts/campaign/five_day_hatch_escape.gd")
@@ -46,7 +47,7 @@ static func campaign(c,key: String) -> Dictionary:
 			var rescue=w.hatch_struggle.escape
 			if not rescue.local_assist(): return {}
 			var spacer=rescue.has_spacer()
-			var button="Q" if spacer and rescue.aid_key==KEY_Q else "E" if rescue.aid_key==KEY_E else ""
+			var button="左键" if spacer and rescue.aid_key==MOUSE_BUTTON_LEFT else "E" if rescue.aid_key==KEY_E else ""
 			var data=hold("assist","协助同伴挣脱",4.5,int(escape.phase)*1.5+float(escape.progress),not button.is_empty(),"assist")
 			data.event="D5-06"; data.key=button; data.spacer=spacer; data.seated=escape.tool_spent
 			data.tip=""; data.seconds=0
@@ -75,7 +76,7 @@ static func campaign(c,key: String) -> Dictionary:
 				else: data.status_text="别松手" if down else "按住 E"
 		return data
 	var task=w.interaction.primary(key)
-	# E is always the handoff. Only show a Q progress strip while actually
+	# E is always the handoff. Only show a demonstration progress strip while actually
 	# watching the optional demonstration, never over the ordinary prompt.
 	if key=="five_medical_nurse" and w.hold_event=="D3-02" and w.local_hold in ["surface","supplies","record"] and w.holding_task():
 		task=w.Rules.find_task(c.public,w.local_hold)
@@ -103,7 +104,7 @@ static func campaign(c,key: String) -> Dictionary:
 	var owns_hold=not held.is_empty() and int(held.get("actor",0))==id and not held.get("released",false)
 	var data=hold(str(task.id),str(task.title),float(task.get("seconds",1)),progress,accepted and owns_hold,"five_day")
 	data.event=str(f.event)
-	data.key=OS.get_keycode_string(button)
+	data.key=FieldInput.caption(button)
 	if f.event=="D3-06" and secondary:
 		data.title="固定应急板" if task.id=="glass" else ("对准插销座" if data.progress<.4 else "推入插销" if data.progress<.83 else "压下把手")
 	if f.event=="D3-02" and secondary: data.tip=""; data.seconds=0
@@ -133,8 +134,8 @@ static func campaign(c,key: String) -> Dictionary:
 		if requested and (p.inventory.equipped!="repair_stock" or p.inventory.busy(p)):
 			data.status_text="取出配件"
 	if w.Rules.SkillCheck.selected(str(f.event),str(task.id)):
-		data.kind="skill_check"; data.tip="保持 E 操作 · 圆盘白区按空格成功，金区完美 · 松键暂停"
-		var skill=w.skill_checks.view(task,held) if not Input.is_physical_key_pressed(button) or accepted and owns_hold else {}
+		data.kind="skill_check"; data.tip="保持 "+data.key+" 操作 · 圆盘白区按空格成功，金区完美 · 松键暂停"
+		var skill=w.skill_checks.view(task,held) if not FieldInput.held(button) or accepted and owns_hold else {}
 		if not skill.is_empty():
 			data.skill_check=skill
 			if skill.phase in ["warning","active"]:

@@ -81,8 +81,7 @@ func commands(stack: bool) -> Array:
 	for which in 2:
 		var amount=available(which)
 		if not amount: continue
-		var key="E" if which==0 else "Q"
-		if Caps.active: key="LMB"
+		var key="LMB" if Caps.active else "左键"
 		var caption=Prompt.Caption.new("取出" if which==0 else "放入",""," ×%d"%amount if stack and amount>1 else "")
 		var title=str(caption)
 		var span=Prompt.width(key,title)
@@ -149,8 +148,6 @@ func input(event: InputEvent):
 			KEY_RIGHT,KEY_D: step(1,false)
 			KEY_UP,KEY_W: step(-1,true)
 			KEY_DOWN,KEY_S: step(1,true)
-			KEY_E: transfer(0,event.shift_pressed or batch)
-			KEY_Q: transfer(1,event.shift_pressed or batch)
 			KEY_ENTER: transfer(side,event.shift_pressed or batch)
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index==MOUSE_BUTTON_RIGHT: panel.close(); return

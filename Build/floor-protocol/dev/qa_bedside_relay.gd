@@ -124,7 +124,7 @@ func play_scene():
 	print("WARD partial=",saved)
 	if not check(saved>1.4 and int(bandage().get("actor",0))==1,"no early takeover"):return
 	if not await join_at("before-pass"):return
-	if host: await take(KEY_Q)
+	if host: await take(MOUSE_BUTTON_LEFT)
 	if not await wait_for(func():return bandage().get("released",false),"offered at bedside",9.):return
 	await step(12)
 	report("offered");await shot("offered")

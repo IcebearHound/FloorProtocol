@@ -167,11 +167,13 @@ func optics():
 	axis(JOY_AXIS_TRIGGER_LEFT,.9); check(lens.zoom,"LT brings the label closer")
 	axis(JOY_AXIS_TRIGGER_LEFT,0.); check(not lens.zoom,"releasing LT lowers the glass")
 	picker.set_options([end]); lens.hint_callback(true)
-	tap(JOY_BUTTON_LEFT_SHOULDER); tap(JOY_BUTTON_X)
-	check(heard==["check","phone","__end"],"LB calls and X steps away")
+	tap(JOY_BUTTON_LEFT_SHOULDER); tap(JOY_BUTTON_B)
+	check(heard==["check","phone","__end"],"LB calls and B steps away")
 	picker.set_options([{"id":"ask","text":"问来意"},end])
 	keyboard(KEY_E,true); keyboard(KEY_E,false)
-	check(heard.back()=="ask" and lens.response_cap(0)=="E","switch to keyboard without leaving the lens")
+	check(heard.back()=="__end","E cannot select the hovered reply")
+	keyboard(KEY_ENTER,true); keyboard(KEY_ENTER,false)
+	check(heard.back()=="ask" and lens.response_cap(0)=="1","switch to keyboard without leaving the lens")
 	lens.leave()
 
 func run():

@@ -1,4 +1,5 @@
 extends Node
+const FieldInput=preload("res://scripts/field_mouse.gd")
 const EastSignal=preload("res://scripts/campaign/east_signal.gd")
 const ExitGate=preload("res://scripts/campaign/house_exit_gate.gd")
 const SupplyGain=preload("res://scripts/campaign/supply_gain.gd")
@@ -1231,7 +1232,7 @@ func _build_content(key: String):
 			gauge.bind(tap,false)
 			panel_body.add_child(gauge)
 		if tap.fill:
-			# In the slot list Q stays second even at full hydration. Input
+			# In the slot list Fill stays second even at full hydration. Input
 			# and the rendered plate both check the live per-player offer.
 			if tap.drink or actions.gathering: option("饮用","water_source","drink",key)
 			option("装瓶带走","water_source","fill",key)
@@ -1989,8 +1990,8 @@ func diner_input(event: InputEvent) -> bool:
 
 func input(event: InputEvent) -> bool:
 	if active and is_instance_valid(campaign_inventory.belt): campaign_inventory.belt.interrupt(event)
-	if event is InputEventKey and not event.echo:
-		var hold_code=event.physical_keycode if event.physical_keycode else event.keycode
+	if (event is InputEventKey or event is InputEventMouseButton) and not event.is_echo():
+		var hold_code=FieldInput.code(event)
 		if _five_day!=null and hold_code==five_day.hold_key(five_day.hold_event,five_day.local_hold): five_day.clear_hold_attempt()
 		if hold_code==KEY_F2 and event.pressed and active and game.auto_watch and not game.ui_block and game.pointer.gameplay() and not event.is_command_or_control_pressed() and not event.alt_pressed:
 			field_calm.glance()
@@ -2026,6 +2027,9 @@ func dispatch_input(event: InputEvent) -> bool:
 	if _five_day!=null and is_instance_valid(five_day.exchange.view): return five_day.exchange.view.key_input(event)
 	if dialogue_audio.replay.input(event): return true
 	if panel.visible and game.pointer.focused:
+		if actions.CabinetPolicy.storage(modal_key) or Layout.base_key(modal_key)=="fridge":
+			if event.is_action_pressed("pause"): close_panel(); return true
+			if event.is_action("interact"): return true
 		if modal_key==RollCall.KEY:
 			var book=panel_body.get_node_or_null("OperatorRoll")
 			if book and book.key_input(event): return true
@@ -2048,12 +2052,14 @@ func dispatch_input(event: InputEvent) -> bool:
 		if modal_key=="five_intrusion_replay" and is_instance_valid(five_day.intrusion.replay_deck) and five_day.intrusion.replay_deck.key_input(event): return true
 		if modal_key=="five_group_replay" and is_instance_valid(five_day.group_visit.replay_deck) and five_day.group_visit.replay_deck.key_input(event): return true
 		if modal_key in ["five_refuge_radio","five_evac_record"] and is_instance_valid(five_day.refuge_radio.deck) and five_day.refuge_radio.deck.key_input(event): return true
+	if has_meta("physical_pickup") and not game.ui_block and event.is_action_pressed("pause"):
+		remove_meta("physical_pickup"); return true
 	if (modal_key=="five_lower_stock" or five_day.preparation.reserve.packing.active()) and five_day.preparation.reserve.packing.input(five_day.preparation.reserve,event): return true
 	# A seated camera is not the collision body in the aisle. Do not let
 	# the same key press reach a door, cabinet, pickup or phone behind it.
 	if not game.ui_block and game.pointer.gameplay() and event is InputEventKey and event.pressed and (five_day.pizza.seated(game.multiplayer.get_unique_id()) or five_day.medical_care.rest.sleeping()):
 		var seated_key=event.physical_keycode if event.physical_keycode else event.keycode
-		if seated_key==KEY_SPACE:
+		if seated_key in [KEY_SPACE,KEY_ESCAPE]:
 			if five_day.medical_care.rest.sleeping(): return five_day.medical_care.rest.input(event)
 			if not event.echo: request("five_meal_cancel","")
 			return true
@@ -2062,7 +2068,7 @@ func dispatch_input(event: InputEvent) -> bool:
 			return true
 		if seated_key in [KEY_E,KEY_Q,KEY_G,KEY_C,KEY_V,KEY_B,KEY_TAB,KEY_R,KEY_J,KEY_T,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6]: return true
 	# A seated gaze can cross the archive or a delivery. It cannot
-	# operate them. Give Q/Space to the seat before any of those handlers.
+	# operate them. Give Esc/Space to the seat before any of those handlers.
 	if event is InputEventKey and is_instance_valid(game.local_player) and not furniture.session(game.local_player.peer_id).is_empty():
 		if furniture.input(event): return true
 	# The trapped hand owns its keys before any doors, bags or tool slots
@@ -2076,18 +2082,27 @@ func dispatch_input(event: InputEvent) -> bool:
 	# Hiding owns cabinet input before story hotspots can operate a door or UI.
 	if is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player) and game.pointer.gameplay() and event is InputEventKey and event.pressed and not event.echo:
 		var hide_code=event.physical_keycode if event.physical_keycode else event.keycode
-		if hide_code==KEY_Q:
+		if hide_code==KEY_ESCAPE and not game.ui_block:
 			request("wardrobe","leave","wardrobe"); return true
-		if hide_code in [KEY_E,KEY_C,KEY_V]: return true
+		if hide_code in [KEY_E,KEY_Q,KEY_C,KEY_V]: return true
 	if not game.ui_block and actions.talking.is_empty() and game.pointer.gameplay() and event is InputEventKey and event.pressed and not event.echo:
 		var cabinet_code=event.physical_keycode if event.physical_keycode else event.keycode
-		if cabinet_code in [KEY_Q,KEY_C,KEY_V]:
+		if cabinet_code in [KEY_E,KEY_C,KEY_V]:
 			var aimed_cabinet=wardrobe.cabinets.rig(aim())
 			if is_instance_valid(aimed_cabinet) and aimed_cabinet.can_hide:
-				if cabinet_code==KEY_Q: request("cabinet","hide",aimed_cabinet.key); return true
+				if cabinet_code==KEY_E and not actions.CabinetPolicy.storage(aimed_cabinet.key): request("cabinet","hide",aimed_cabinet.key); return true
 				if cabinet_code in [KEY_C,KEY_V]: return true
 	if services.notifications.input(event): return true
 	if furniture.input(event): return true
+	# A recapture, turn or marker click must never double as a world command.
+	if FieldInput.pressed(event)==MOUSE_BUTTON_LEFT and not game.ui_block and actions.talking.is_empty():
+		if game.pointer.input(event): return true
+		if not game.pointer.gameplay() or game.pointer.blocked() or paused or failure: return false
+		var player=game.local_player
+		if not is_instance_valid(player) or player.hidden or player.downed or player.captured: return true
+		if not furniture.session(player.peer_id).is_empty() or five_day.pizza.seated(player.peer_id) or five_day.medical_care.rest.sleeping(): return true
+		if player.shoulder.turn(player): return true
+		if is_instance_valid(handbook.markers) and handbook.markers.inspect(): return true
 	if Till.browse(self,event):return true
 	if five_day.input(event): return true
 	if life_view.sleeping and not event.is_action_pressed("fullscreen"): return true
@@ -2097,9 +2112,6 @@ func dispatch_input(event: InputEvent) -> bool:
 	if not actions.talking.is_empty() and actions.mandatory(): return actions.input(event)
 	if spiderbot.input(event): return true
 	if is_instance_valid(switchboard) and switchboard.input(event): return true
-	if event is InputEventKey and event.pressed and not event.echo:
-		var code=event.physical_keycode if event.physical_keycode else event.keycode
-		if panel.visible and is_instance_valid(wardrobe.cabinets.rig(modal_key)) and code==KEY_E: close_panel(); return true
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F10:
 		if modal_key=="handbook" and handbook.page=="debug": close_panel()
 		else: developer_tools.open()
@@ -2133,7 +2145,7 @@ func dispatch_input(event: InputEvent) -> bool:
 		elif phone_power.away_from_dock(): handbook.open("pocket")
 		else: handbook.open()
 		return true
-	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode if event.physical_keycode else event.keycode)==KEY_Q and game.pointer.gameplay() and not game.ui_block:
+	if FieldInput.pressed(event)==MOUSE_BUTTON_LEFT and game.pointer.gameplay() and not game.ui_block:
 		if not is_instance_valid(wardrobe.cabinets.rig(aim())) and actions.offer_peephole(aim()):
 			if five_day.enabled(): actions.begin(peephole_key())
 			else: open_panel(peephole_key())
@@ -2151,11 +2163,6 @@ func dispatch_input(event: InputEvent) -> bool:
 	# Only a spare click, after cursor recapture, dialogue and field props.
 	if event is InputEventMouseButton and is_instance_valid(game.local_player):
 		var player=game.local_player
-		if event.pressed and event.button_index==MOUSE_BUTTON_LEFT and game.pointer.gameplay() and not game.pointer.blocked() and not paused:
-			if player.shoulder.turn(player): return true
-			if is_instance_valid(handbook.markers) and handbook.markers.inspect(): return true
-			game.field_mouse.interact()
-			return true
 		if event.pressed and event.has_meta(&"field_pad") and event.button_index==MOUSE_BUTTON_MIDDLE and player.shoulder.turn(player): return true
 		return player.study.press(player,event)
 	return false
@@ -2207,7 +2214,7 @@ func build_peephole():
 		cam.global_transform=preload("res://scripts/campaign/five_day_delivery_peek.gd").view_pose(self,Layout.house_for_key(content_station))
 	var texture=TextureRect.new(); texture.custom_minimum_size=Vector2(820,270); texture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; texture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; texture.texture=vent_view.get_texture(); panel_body.add_child(texture)
 	var material=ShaderMaterial.new(); material.shader=load("res://shaders/peephole.gdshader"); texture.material=material
-	paragraph("猫眼 · 门外实时光学视野 / 不消耗电力。关门仍可观察；Q 查看，E 开关门。")
+	paragraph("猫眼 · 门外实时光学视野 / 不消耗电力。关门仍可观察；左键查看，E 开关门，Esc 离开。")
 
 func aim() -> String:
 	if not handling_input or not is_instance_valid(game.local_player): return query_aim()
@@ -2305,7 +2312,7 @@ func query_aim() -> String:
 
 func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,physical_only:=false) -> String:
 	# A door can still be pulled shut from the side. At the bedside, keep
-	# proximity for story rests, not a permanent Q prompt over the scenery.
+	# proximity for story rests, not a permanent rest prompt over the scenery.
 	var best=""; var score:=INF
 	var edge: Vector3=eye+forward*reach if hit.is_empty() else hit.position
 	var broad_range:=reach+eye.distance_to(p.global_position+Reach.EYE_OFFSET)
@@ -3210,7 +3217,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		if game.local_player.hide_cabinet.has("hunter"): prompt.text=""
 		elif phase=="inside":
 			var sound=five_day.closet_sound(game.local_player)
-			prompt.text=(sound+"　" if not sound.is_empty() else "")+"[ Q ] 离开柜子"
+			prompt.text=(sound+"　" if not sound.is_empty() else "")+"[ Esc ] 离开柜子"
 		else: prompt.text="正在离开柜子…" if phase in ["exit_open","exit"] else "正在进入柜子…"
 	if game.local_player.traversing and not panel.visible:
 		var transfer=public.get("five_day",{}).get("world",{}).get("evacuation",{})

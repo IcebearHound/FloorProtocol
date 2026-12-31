@@ -26,7 +26,7 @@ func aid_key(key: String,y: float,action: String,cost: bool=false):
 	if not Pad.draw(self,cap,key,ink,pressed):
 		if pressed: draw_rect(cap,ink)
 		else: draw_rect(cap,ink,false,1.5,true)
-		draw_string(FACE,Vector2(10,y+33),key,HORIZONTAL_ALIGNMENT_CENTER,35,20,DARK if pressed else ink)
+		draw_string(FACE,Vector2(10,y+33),key,HORIZONTAL_ALIGNMENT_CENTER,35,16 if key=="左键" else 20,DARK if pressed else ink)
 	draw_string(FACE,Vector2(59,y+32),action,HORIZONTAL_ALIGNMENT_LEFT,-1,19,ink if pressed else Color("edece3"))
 	if cost:
 		preload("res://scripts/item_icons.gd").draw(self,"parts",Rect2(217,y+8,35,35))
@@ -63,8 +63,8 @@ func _draw():
 	if data.get("source","")=="assist":
 		aid_key("E",0,"正在拉扶" if data.key=="E" else "按住拉扶同伴")
 		if data.spacer:
-			var action="垫片撑住了" if data.seated and data.key=="Q" else "按住撑开" if data.seated else "按住塞入垫片"
-			aid_key("Q",57,action,not data.seated)
+			var action="垫片撑住了" if data.seated and data.key=="左键" else "按住撑开" if data.seated else "按住塞入垫片"
+			aid_key("左键",57,action,not data.seated)
 		return
 	var phase=clampi(int(data.step),0,2)
 	var t=clampf(float(data.progress),0.,1.)

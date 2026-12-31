@@ -29,7 +29,7 @@ func take(station: String) -> bool:
 	await capture_endpoint(station+"-dial")
 	return check(game.ui_block and not c.panel.visible and exchange.view.camera.current and exchange.party.station==station,"local camera, no document panel")
 
-func put(code=KEY_Q) -> bool:
+func put(code=KEY_ESCAPE) -> bool:
 	press(code); await step(32)
 	if not check(not game.ui_block and p.camera.current and not is_instance_valid(exchange.view) and exchange.party.is_empty(),"handset returned, player has control"): return false
 	return check(p.global_position.distance_to(carrier_at)<.09,"actor did not move through the cabinet")

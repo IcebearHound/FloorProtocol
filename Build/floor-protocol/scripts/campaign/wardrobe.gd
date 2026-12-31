@@ -47,7 +47,7 @@ func transact(id: int,value: String,station: String="wardrobe"):
 	p.position=c.Layout.home_point(c,"WardrobePocket",house) if c.Layout.active(c) else c.ORIGIN+POCKET; p.target_pos=p.position; p.yaw=p.hide_yaw; p.rotation.y=p.yaw
 	occupied_house[id]=house; c.five_day.Hunt.reset_cover(c,id)
 	if not hunter.is_empty(): cabinets.catch_wardrobe(p,station,hunter)
-	else: c.send_message(id,"躲进衣柜。按 Q 离开。")
+	else: c.send_message(id,"躲进衣柜。按 Esc 离开。")
 	c.sync_state()
 
 func apply_outfit(p):
