@@ -9,6 +9,8 @@ const BELL_DRAW=.98
 const BELL_RUSH=11.65
 const FIRST_STOP=4.4
 const LAST_STOP=1.65
+const STARE_GAIN=1.56
+const STARE_FADE=.56
 
 static func leg(f: Dictionary) -> String:
 	match f.get("event",""):
@@ -50,6 +52,32 @@ static func miss(s: Dictionary):
 	s.force=0.
 	change(s,"miss")
 
+# The coat stops for the whole street, but two residents cannot pool
+# half a glance each. A completed sighting survives looking away.
+static func record_eyes(s: Dictionary,dt: float,eyes: Array):
+	if eyes.is_empty() and not s.has("stares"): return
+	var durations=s.get("stares",{})
+	for owner in durations.keys():
+		if durations[owner]>=1. or owner in eyes: continue
+		durations[owner]-=dt*STARE_FADE
+		if durations[owner]<=0.: durations.erase(owner)
+	for owner in eyes:
+		durations[owner]=minf(1.,durations.get(owner,0.)+dt*STARE_GAIN)
+	s.stares=durations
+
+# Project a duplicate only. The saved runner can have a different seat
+# after Continue, even once the chase is over and its AI has stopped.
+static func project(s: Dictionary,members: Dictionary):
+	if s.is_empty(): return
+	var runner=s.get("token","")
+	var durations=s.get("stares",{})
+	s.erase("token"); s.erase("stares")
+	s.runner_peer=0; s.witnesses=[]
+	for peer in members:
+		var owner=members[peer]
+		if owner==runner and not runner.is_empty(): s.runner_peer=peer
+		if durations.get(owner,0.)>=1.: s.witnesses.append(peer)
+
 static func running(s: Dictionary) -> bool:
 	return not s.is_empty() and s.mode not in ["track","gone","retreat","hit"]
 
@@ -61,7 +89,7 @@ static func bell_runout(gap: float) -> float:
 
 # Speed request in metres/second. Collision, targets, capture and escape
 # are resolved by the authoritative walk in the actual street.
-static func step(s: Dictionary,dt: float,gap: float,clear: bool,watched: bool,noisy: bool,echo_gap: float=-1.) -> float:
+static func step(s: Dictionary,dt: float,gap: float,clear: bool,watched: bool,noisy: bool,echo_gap: float=-1.,eyes: Array=[]) -> float:
 	if s.mode in ["gone","track"]: return 0.
 	s.time+=dt; s.age+=dt
 	var t=float(s.time)
@@ -88,12 +116,14 @@ static func step(s: Dictionary,dt: float,gap: float,clear: bool,watched: bool,no
 		# Eye contact can cancel the reach up to the instant the foot
 		# leaves the ground. A longer glance buys time to turn back.
 		if watched and clear:
-			s.stare=minf(1.,s.stare+dt*1.56)
+			record_eyes(s,dt,eyes)
+			s.stare=minf(1.,s.stare+dt*STARE_GAIN)
 			if s.mode!="held": change(s,"held")
 			s.force=maxf(0.,s.force-dt*3.)
 			return 0.
 		if s.mode=="held":
-			s.stare=maxf(0.,s.stare-dt*.56)
+			record_eyes(s,dt,[])
+			s.stare=maxf(0.,s.stare-dt*STARE_FADE)
 			if s.stare<=0.: change(s,"closing")
 			return 0.
 	if s.mode=="snatch":
@@ -166,6 +196,12 @@ static func valid(s: Variant) -> bool:
 		var n=s.get(key)
 		if (not n is float and not n is int) or not is_finite(n) or n<0.: return false
 	if s.has("token") and (not s.token is String or s.token.length()!=64 or int(s.peer)==0): return false
+	if s.has("stares"):
+		if s.event!=INK or not s.stares is Dictionary: return false
+		for owner in s.stares:
+			if not owner is String or owner.length()!=64: return false
+			var duration=s.stares[owner]
+			if not (duration is float or duration is int) or not is_finite(duration) or duration<0. or duration>1.: return false
 	if s.pace<5. or s.pace>8. or s.rush>2.4 or s.force>1. or s.stare>1.: return false
 	if s.exit>13. or s.lead>15. or s.warning>1.6 or s.delay>1.2 or s.bell>13.: return false
 	if s.has("first") and not point_ok(s.first): return false

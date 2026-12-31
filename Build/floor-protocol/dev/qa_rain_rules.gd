@@ -27,6 +27,7 @@ class Runner extends Node3D:
 	var dev_flying=false
 	var dev_noclip=false
 	var monitor=false
+	var focus_blocked=false
 	var yaw=PI
 	var pitch=0.
 	var crouching=false
@@ -150,9 +151,16 @@ func saves():
 	s.peer=23; s.token="x"
 	expect(not Rules.valid(s),"a malformed runner cannot own the trail")
 	s.token="a".repeat(64)
+	s.stares={"short":1.}
+	expect(not Rules.valid(s),"a malformed witness cannot own the sighting")
+	s.stares={s.token:1.1}
+	expect(not Rules.valid(s),"personal gaze has the same upper bound as the shared stop")
+	s.stares={s.token:1.}
 	f.world.rain=s
+	model.connected_members[42]=s.token
 	var copy=model.public_view().five_day
 	expect(Rules.valid(s) and s.has("token") and not copy.world.rain.has("token"),"only the host knows the returning runner")
+	expect(copy.world.rain.runner_peer==42 and copy.world.rain.witnesses==[42] and not copy.world.rain.has("stares") and s.stares.has(s.token),"only current peer numbers leave the host")
 	expect(Story.valid(JSON.parse_string(JSON.stringify(copy))) and copy.world.rain.mode=="rush","a peer sees the same windup")
 	copy.world.rain.lock[0]=97.
 	expect(s.lock[0]==3.,"a client presentation cannot steer the authoritative strike")

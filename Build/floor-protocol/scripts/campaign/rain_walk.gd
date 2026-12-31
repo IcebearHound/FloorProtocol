@@ -158,13 +158,17 @@ func footpath(goal: Vector3,dt: float) -> Vector3:
 			corner=c.ORIGIN+body.navigator.waypoint(c,"pursuer",at-c.ORIGIN,goal-c.ORIGIN+Vector3.UP)
 	return corner
 
-func observed(at: Vector3) -> bool:
+func observed(at: Vector3,eyes: Array) -> bool:
+	var seen=false
 	for friend in c.game.players.values():
 		if not available(friend) or c.rides.riders.has(friend.peer_id): continue
 		if friend.global_position.distance_squared_to(at)>27.*27.: continue
 		if friend==c.game.local_player and (not friend.camera.current or c.game.ui_block): continue
-		if Ground.watching(c,friend,at+Vector3.UP*1.47,GAZE): return true
-	return false
+		if not Ground.watching(c,friend,at+Vector3.UP*1.47,GAZE): continue
+		seen=true
+		var token=c.member_tokens.get(friend.peer_id,"")
+		if token.length()==64 and not friend.focus_blocked: eyes.append(token)
+	return seen
 
 func aim(s: Dictionary,p):
 	var ray=Ground.flat(p.global_position-body.global_position)
@@ -230,7 +234,8 @@ func follow(s: Dictionary,p,dt: float):
 	var gap=Ground.flat(at-feet).length()
 	var clear=c.game.clear_line(at+Vector3.UP*1.42,feet+Vector3.UP*(1.04 if p.crouching else 1.54))
 	var noisy=not p.crouching and Ground.flat(p.velocity).length()>1.38
-	var watching=leg==Rules.INK and observed(at)
+	var eyes=[]
+	var watching=leg==Rules.INK and observed(at,eyes)
 	var was=str(s.mode)
 	if clear: blind=0.
 	else: blind+=dt
@@ -243,7 +248,7 @@ func follow(s: Dictionary,p,dt: float):
 		remember(s,feet)
 		s.echo=Ground.save(to_local(feet))
 	var trail=to_global(Ground.read(s.echo))
-	var speed=Rules.step(s,dt,gap,clear,watching,noisy,Ground.flat(at-trail).length())
+	var speed=Rules.step(s,dt,gap,clear,watching,noisy,Ground.flat(at-trail).length(),eyes)
 	if s.mode=="snatch" and was!="snatch": aim(s,p)
 	if s.outcome=="silence": pass_shoulder(s,trail)
 	if s.mode in ["closing","call"] and speed>0.:

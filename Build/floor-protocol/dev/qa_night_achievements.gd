@@ -209,27 +209,44 @@ func after_hours():
 	check(book.tally(5)==6 and view==run.public_view(),"all six late stamps, read-only observer")
 
 func chase():
+	var run=Model.new()
+	run.begin(773)
+	var f=run.data.five_day
+	var runner="r".repeat(64)
+	var friend="f".repeat(64)
+	var other="o".repeat(64)
+	run.connected_members={2:runner,3:friend,4:other}
 	var rain=Rain.route(Rain.INK,22); rain.peer=2; rain.mode="closing"
-	var f={"event":rain.event,"world":{"rain":rain}}
-	Rain.step(rain,.15,3.,true,true,false)
-	book.encounter(f,1)
-	book.encounter(f,2)
-	check(not book.unlocked.has("umbrella"),"no credit for a fleeting glance")
-	Rain.step(rain,.6,3.,true,true,false)
-	book.encounter(f,1)
-	check(not book.unlocked.has("umbrella"),"rain target only")
-	book.encounter(f,2)
-	check(book.unlocked.has("umbrella"),"target held the gaze")
+	rain.token=runner; f.event=rain.event; f.world.rain=rain
+	Rain.step(rain,.4,3.,true,true,false,-1.,[other])
+	Rain.step(rain,.4,3.,true,true,false,-1.,[friend])
+	for peer in [2,3,4]: book.encounter(run.public_view().five_day,peer)
+	check(rain.stare==1. and not book.unlocked.has("umbrella"),"two fleeting glances stop the coat but cannot be pooled for credit")
+	Rain.step(rain,.3,3.,true,true,false,-1.,[friend])
+	Rain.step(rain,.15,3.,true,false,false)
+	run.connected_members={2:runner,3:other,9:friend}
+	for peer in [2,3]: book.encounter(run.public_view().five_day,peer)
+	check(not book.unlocked.has("umbrella"),"neither the target nor the reused seat watched long enough")
+	book.encounter(run.public_view().five_day,9)
+	check(book.unlocked.has("umbrella"),"witness retained after looking away and reconnecting")
 	for i in [1,2]:
 		rain.attempt=i; Rain.miss(rain); Rain.step(rain,1.5,3.,true,false,false)
-		book.encounter(f,2)
+		run.connected_members={2:other,7:runner}
+		book.encounter(run.public_view().five_day,2)
+		check(not book.unlocked.has("dodge"),"reused chase seat is not the returning runner")
+		book.encounter(run.public_view().five_day,7)
 		check(book.unlocked.has("dodge")==(i==2),"two misses")
 	rain=Rain.route(Rain.ASH,22); rain.peer=2
-	f={"event":rain.event,"world":{"rain":rain}}
+	f.event=rain.event; f.world.rain=rain
+	var legacy=run.public_view().five_day
+	legacy.world.rain.outcome="silence"
+	book.encounter(legacy,2)
+	check(not book.unlocked.has("silence"),"legacy peer number alone is not personal proof")
+	rain.token=runner
 	for i in [1,2]:
 		Rain.change(rain,"listen")
 		Rain.step(rain,1.9,4.,true,false,false)
-		book.encounter(f,2)
+		book.encounter(run.public_view().five_day,7)
 		check(book.unlocked.has("silence")==(i==2),"two quiet bells")
 
 func outcomes():

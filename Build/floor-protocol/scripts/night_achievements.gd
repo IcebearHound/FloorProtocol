@@ -233,10 +233,11 @@ func story(view: Dictionary,quiet=false):
 
 func encounter(f: Dictionary,peer: int):
 	var rain=f.get("world",{}).get("rain",{})
-	if not rain.is_empty() and rain.event==f.event and int(rain.peer)==peer:
-		if rain.event=="D1-05" and rain.mode=="held" and rain.stare>=1.: mark("umbrella")
-		if rain.event=="D2-03" and rain.outcome=="silence": mark("silence")
-		if rain.outcome=="sidestep": mark("dodge")
+	if not rain.is_empty() and rain.event==f.event and peer>0:
+		if rain.event=="D1-05" and peer in rain.get("witnesses",[]): mark("umbrella")
+		if int(rain.get("runner_peer",0))==peer:
+			if rain.event=="D2-03" and rain.outcome=="silence": mark("silence")
+			if rain.outcome=="sidestep": mark("dodge")
 	if f.get("failed",false) and f.get("failure")=="false_platform": mark("early")
 	elif f.get("event")=="D5-05":
 		for row in f.world.get("false_platform",{}).get("danger",{}).values():

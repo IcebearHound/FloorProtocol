@@ -80,6 +80,8 @@ func play_scene():
 		if not check(is_instance_valid(stage) and stage.coat.is_visible_in_tree(),"guest sees the same keeper"): return
 		await shot("held")
 	if not await wait_for(func():return walk_state().get("mode","")=="held" and walk_state().time>.78,"the held pose lasts",25.): return
+	var witness=game.multiplayer.get_peers()[0] if host else p.peer_id
+	if not await wait_for(func():return walk_state().get("witnesses",[])==[witness],"only the guest who looked earns the sighting",8.): return
 	print("RAIN_RELAY ",side," held for ",walk_state().time,"s drift=",prior.distance_to(Street.read(walk_state().at)),"m")
 	check(prior.distance_to(Street.read(walk_state().at))<.03,"neither boot advances on either peer")
 	if not host:
