@@ -61,33 +61,78 @@ func air_cart():
 	casting(Vector3(0,1.45,.985),Vector3(.84,.346,.059),.022,PAINT,BLUE)
 
 func protect():
+	# One casting for both islands. Keep the existing barriers and service
+	# envelope; all contact faces start at the surveyed concrete, y = 0.
 	for z in [-2.296,2.296]:
 		for x in [-.749,.749]:
 			var foot=Vector3(x,0,z)
-			rod(foot,foot+Vector3.UP*.066,.127,BLACK,PAINT,12)
-			rod(foot+Vector3.UP*.047,foot+Vector3.UP*.812,.071,RED,PAINT,14)
+			rod(foot,foot+Vector3.UP*.025,.127,BLACK,GLAZE,12)
+			turn(foot,[Vector2(.125,.023),Vector2(.12,.04),Vector2(.084,.04),Vector2(.078,.082),Vector2(.068,.084)],SHADE,ZINC,12)
+			for dx in [-.101,.101]:
+				var stud_at=foot+Vector3(dx,.039,0)
+				rod(stud_at,stud_at+Vector3.UP*.016,.014,IVORY,ZINC,6)
+			rod(foot+Vector3.UP*.08,foot+Vector3.UP*.812,.071,RED,IRON,12)
 			for level in [.139,.56,.69]:
-				rod(foot+Vector3.UP*level,foot+Vector3.UP*(level+.076),.072,WASH,PAINT,14)
-			rod(foot+Vector3.UP*.811,foot+Vector3.UP*.835,.078,BLACK,PAINT,12)
-	# Wash tub with a long-handled squeegee, sand tub and cloth.
+				rod(foot+Vector3.UP*level,foot+Vector3.UP*(level+.076),.072,WASH,GLAZE,12)
+			rod(foot+Vector3.UP*.811,foot+Vector3.UP*.835,.078,BLACK,GLAZE,12)
+	wash_kit()
+	sand_locker()
+
+func wash_kit():
+	# Rolled lip, replaceable foot and a bail hanging outside the taper.
 	var base=Vector3(.067,0,.569)
-	turn(base,[Vector2(.147,0),Vector2(.196,.379),Vector2(.207,.379),Vector2(.207,.408),Vector2(.174,.407),Vector2(.156,.143),Vector2(0,.141)],BLUE,PAINT,16)
-	rod(base+Vector3.UP*.16,base+Vector3.UP*.334,.178,Color("536678"),GLAZE,16)
-	var head=base+Vector3(.156,1.007,.064)
-	rod(base+Vector3.UP*.203,head,.019,LIGHT,ZINC)
-	box(head,Vector3(.341,.074,.08),RED)
-	box(head+Vector3.UP*.044,Vector3(.378,.023,.071),BLACK)
-	soft(Vector3(0,.277,-.681),Vector3(.579,.55,.451),.047,RED)
-	soft(Vector3(0,.581,-.681),Vector3(.602,.066,.47),.041,INK)
-	box(Vector3(-.17,.616,-.65),Vector3(.225,.042,.387),Color("cc9e60"),CLOTH)
-	box(Vector3(-.291,.503,-.65),Vector3(.036,.228,.393),Color("c69256"),CLOTH)
+	rod(base,base+Vector3.UP*.037,.157,INK,GLAZE,16)
+	turn(base,[Vector2(.151,.035),Vector2(.161,.056),Vector2(.196,.379),Vector2(.206,.38),
+		Vector2(.207,.403),Vector2(.199,.409),Vector2(.174,.407),Vector2(.156,.143),Vector2(0,.141)],Color("47729c"),IRON,16)
+	# Only the meniscus is visible. The old cylindrical fill cut a stripe
+	# through the narrower lower wall.
+	rod(base+Vector3.UP*.309,base+Vector3.UP*.312,.17,Color("30404c"),GLAZE,16)
+	for end in [-1.,1.]:
+		var pivot=base+Vector3(0,.345,.185*end)
+		rod(pivot,pivot+Vector3.BACK*.026*end,.024,SHADE,ZINC,8)
+	var wire=PackedVector3Array()
+	for i in 13:
+		var a=PI*i/12.
+		wire.append(base+Vector3(-.19*sin(a),.345-.168*sin(a),.207*cos(a)))
+	sweep(wire,.005,IVORY,ZINC,6)
+	rod(base+Vector3(-.19,.177,-.044),base+Vector3(-.19,.177,.044),.013,BLACK,GLAZE,8)
+	# Rest the handle on the bottom and against the inner rim, not
+	# vertically balanced in the centre of the water.
+	var heel=base+Vector3(.015,.143,.105)
+	var blade=base+Vector3(.05,1.007,.263)
+	rod(heel,blade,.015,IVORY,ZINC,10)
+	rod(blade.lerp(heel,.105),blade,.024,BLACK,GLAZE,8)
+	box(blade,Vector3(.341,.049,.058),RED,IRON)
+	box(blade+Vector3.UP*.032,Vector3(.368,.021,.046),SHADE,ZINC)
+	box(blade+Vector3.UP*.05,Vector3(.376,.019,.019),BLACK,GLAZE)
+
+func sand_locker():
+	# Folded steel plinth, recessed pulls and two locating cups on the lid.
+	var base=Vector3(0,0,-.681)
+	soft(base+Vector3.UP*.028,Vector3(.595,.056,.464),.037,Color("553e36"),ZINC)
+	soft(base+Vector3.UP*.302,Vector3(.579,.506,.451),.037,RED,IRON)
+	soft(base+Vector3.UP*.581,Vector3(.602,.066,.47),.041,INK,IRON)
+	for side in [-1.,1.]:
+		var at=base+Vector3(.29*side,.314,0)
+		for y in [-.182,-.143]:
+			box(at+Vector3(0,y,0),Vector3(.012,.014,.342),Color("a42820"),IRON)
+		box(at+Vector3(0,.029,0),Vector3(.012,.071,.173),Color("671f18"),IRON)
+		for z in [-.069,.069]:
+			box(at+Vector3(.01*side,.034,z),Vector3(.024,.027,.017),SHADE,ZINC)
+		box(at+Vector3(.018*side,.034,0),Vector3(.01,.021,.149),IVORY,ZINC)
+	box(Vector3(-.17,.625,-.65),Vector3(.225,.025,.387),Color("cc9e60"),CLOTH)
+	box(Vector3(-.291,.513,-.65),Vector3(.036,.248,.393),Color("c69256"),CLOTH)
 	for j in 2:
 		var at=Vector3(.152,.614,-.566-.206*j)
-		rod(at,at+Vector3.UP*.462,.075,RED,PAINT,14)
-		rod(at+Vector3.UP*.123,at+Vector3.UP*.304,.076,WASH,PAINT,14)
-		rod(at+Vector3.UP*.46,at+Vector3.UP*.518,.034,BLACK)
-		box(at+Vector3(.03,.531,0),Vector3(.172,.031,.039),INK)
-		tube([at+Vector3.UP*.486,at+Vector3(-.104,.518,0),at+Vector3(-.113,.362,0)],.013,INK)
+		rod(at,at+Vector3.UP*.035,.088,BLACK,GLAZE,12)
+		turn(at,[Vector2(.074,.032),Vector2(.075,.39),Vector2(.071,.416),Vector2(.053,.44),Vector2(.027,.451)],RED,IRON,14)
+		rod(at+Vector3.UP*.164,at+Vector3.UP*.26,.076,WASH,GLAZE,14)
+		rod(at+Vector3.UP*.443,at+Vector3.UP*.501,.028,BRASS,ZINC,10)
+		box(at+Vector3(.035,.502,0),Vector3(.166,.018,.032),INK,GLAZE)
+		box(at+Vector3(.032,.523,0),Vector3(.146,.015,.026),RED,IRON,Basis(Vector3.BACK,.153))
+		sweep(PackedVector3Array([at+Vector3.UP*.479,at+Vector3(-.069,.49,0),at+Vector3(-.099,.462,0),
+			at+Vector3(-.108,.414,0),at+Vector3(-.108,.263,0)]),.011,BLACK,GLAZE,6)
+		rod(at+Vector3(-.108,.265,0),at+Vector3(-.108,.205,0),.018,INK,GLAZE,8)
 
 func crate(at: Vector3,full: bool):
 	var colour=BLUE if full else RED

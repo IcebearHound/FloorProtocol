@@ -6,6 +6,7 @@ const Sheet=preload("res://scripts/campaign/forecourt_shift.gd")
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 const Waiting=preload("res://scripts/campaign/forecourt_waiting.gd")
 const Supplies=preload("res://scripts/campaign/forecourt_supply.gd")
+const Islands=preload("res://scripts/campaign/forecourt_islands.gd")
 const Print=preload("res://scripts/campaign/forecourt_print.gd")
 const MotorPool=preload("res://scripts/campaign/forecourt_fleet.gd")
 const CabInk=Color("452e26")
@@ -128,7 +129,9 @@ func fit(yard):
 	var fixture=apron.bake()
 	for x in [Sheet.ISLAND_01,Sheet.ISLAND_02]:
 		var island=MeshInstance3D.new(); island.mesh=fixture
-		add_child(island); island.position=Vector3(x,.12,33.74)
+		island.name="ServiceKit01" if x==Sheet.ISLAND_01 else "ServiceKit02"
+		add_child(island)
+		island.position=Vector3(x,Islands.HIGH,33.74)
 		Street.detail(island,49.)
 		yard.solid(Vector3(x,.692,33.74),Vector3(.627,1.132,1.925))
 		for z in [31.444,36.036]: yard.solid(Vector3(x,.527,z),Vector3(1.611,.839,.154))

@@ -36,12 +36,14 @@ func attach(avatar,returns: Node3D):
 func plant():
 	# The ankles are planted on the slab, not at the +4 mm parking mark.
 	var marks=Ground.new()
-	marks.footprint(Vector3(.07,0,.852),Vector3(.6,.074,.55),Ground.Moving.BODY)
+	# Keep a soft pool between the feet; only the heels and forefeet
+	# receive the full fitted contact above the wet finish.
+	marks.footprint(Vector3(.07,-.02,.852),Vector3(.6,.074,.55),Ground.Moving.BODY)
 	for side in STANCE:
 		var yaw=.102 if side=="left" else -.102
 		var toe=Vector3.FORWARD.rotated(Vector3.UP,yaw)
 		var at=STANCE[side]*Vector3(1,0,1)
-		marks.footprint(at+toe*.074,Vector3(.183,.067,.332),Ground.Moving.SOLE,yaw)
+		marks.footprint(at+toe*.074,Vector3(.201,.067,.353),Ground.Moving.SOLE,yaw)
 		marks.footprint(at,Vector3(.15,.061,.15),Ground.Moving.BODY)
 		marks.footprint(at+toe*.151,Vector3(.174,.061,.159),Ground.Moving.BODY)
 	var batch=MultiMesh.new()
@@ -54,6 +56,7 @@ func plant():
 		batch.set_instance_custom_data(i,Color(float(marks.shapes[i])/3.,0.,0.))
 	var shade=ShaderMaterial.new()
 	shade.shader=Ground.Moving.CONTACT
+	shade.set_shader_parameter("fitted_base",true)
 	shade.render_priority=1
 	var node=MultiMeshInstance3D.new()
 	node.name="ShoeContact"

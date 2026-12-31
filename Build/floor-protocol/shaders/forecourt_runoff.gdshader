@@ -57,6 +57,9 @@ void fragment() {
 	vec2 facet=corner*.382683+corner.yx*.92388;
 	float kerb=max(max(corner.x,corner.y),max(facet.x,facet.y)+.27255);
 	float seat=1.-smoothstep(.012,.19+.13*dust,kerb);
+	// The foot of the upstand traps grit and interrupts the reflected
+	// strip. Follow all twelve edges in the existing wet-slab pass.
+	float toe=1.-smoothstep(.006,.067+.04*dust,kerb);
 	float mouth=1.-smoothstep(.31,1.57,abs(across));
 	float foot=mouth*(1.-smoothstep(.19,1.13,abs(p.y+8.57)));
 	float entry=smoothstep(7.3,12.,p.y)*(1.-smoothstep(14.92,15.11,p.y));
@@ -72,10 +75,10 @@ void fragment() {
 	float base=retreat*(.21*seam+.37*catchpit+.22*drip+.19*damp+.27*strip*damp);
 	float weight=1.-smoothstep(24.,42.,length(VERTEX));
 	vec3 stone=vec3(.024,.03,.036)*(.61+grain.r);
-	ALBEDO=mix(stone,vec3(.252,.221,.18)*(.78+.42*dust),chalk/max(.001,base+chalk+rubber));
+	ALBEDO=mix(stone,vec3(.252,.221,.18)*(.78+.42*dust),chalk/max(.001,base+chalk+rubber))*(1.-.73*toe);
 	float shelter=mix(1.,retreat,pumps);
-	EMISSION=vec3(1.,.862,.662)*(.55*strip+.16*glow)*damp*shelter;
-	ROUGHNESS=mix(.73+.05*pumps-.13*buff,.215,damp*shelter);
+	EMISSION=vec3(1.,.862,.662)*(.55*strip+.16*glow)*damp*shelter*(1.-toe);
+	ROUGHNESS=mix(.73+.05*pumps-.13*buff,.215,damp*shelter*(1.-toe));
 	SPECULAR=.37;
-	ALPHA=weight*clamp(base+rubber+chalk,.0,.68);
+	ALPHA=weight*max(.91*toe,clamp(base+rubber+chalk,.0,.68));
 }
