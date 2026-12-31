@@ -215,8 +215,8 @@ func _process_modification_with_delta(_delta: float):
 		var at=counter.to_local(actor.to_global(socket[body.hips].origin))
 		at+=Vector3(-.035,.008,.163)*stroke
 		rig.set_bone_pose_position(body.hips,root.affine_inverse()*counter.to_global(at))
-	var turn=.40*delivery.basis.z.x*stroke
-	var torso=Basis.from_euler(Vector3(lean+.40*stroke,-.094*hands+.02*sin(clock*1.8)+turn,.032*hands))
+	var torso_yaw=.40*delivery.basis.z.x*stroke
+	var torso=Basis.from_euler(Vector3(lean+.40*stroke,-.094*hands+.02*sin(clock*1.8)+torso_yaw,.032*hands))
 	orient(body.spine,frame*Basis(Vector3.RIGHT,lean*.42+.745*stroke)*socket[body.spine].basis.orthonormalized())
 	orient(body.chest,frame*torso*socket[body.chest].basis.orthonormalized())
 	look_at_mark=Vector3(.015,.19,-.204).lerp(eye,greet).lerp(pan.origin+Vector3.UP*.19,.74*check_slip)

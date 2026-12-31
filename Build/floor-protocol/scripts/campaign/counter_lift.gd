@@ -28,9 +28,9 @@ func loaded(palm,local: Transform3D,side: float) -> bool:
 
 # Let the elbows drop outside the two near corners. The stock Carry
 # elbow aims at the middle of a one-handed tool, across the waybill.
-func bend(palm,aim: Transform3D,draw: float):
+func bend(palm,aim: Transform3D,pull: float):
 	var socket=aim*palm.rig.get_bone_global_pose(palm.socket)
-	var back=Vector3(.37,-.63,.69).lerp(Vector3(.31,-.74,.68),draw).normalized()
+	var back=Vector3(.37,-.63,.69).lerp(Vector3(.31,-.74,.68),pull).normalized()
 	var fold=Quaternion(Vector3.DOWN,socket.basis.inverse()*back)
 	var fore=palm.forearm
 	palm.rig.set_bone_pose_position(fore,fold*palm.rig.get_bone_rest(fore).origin)
@@ -55,8 +55,8 @@ func draw(view,box: Node3D,slide):
 	var local=box_from_eye*lens.get_camera_transform().affine_inverse()
 	var reach=smoothstep(0.,.079,slide.release)
 	var close=smoothstep(.046,.104,slide.release)
-	var draw=smoothstep(.024,.26,slide.release-slide.seated_at) if slide.seated_at>=0. else 0.
-	var grip=Basis(Vector3.RIGHT,lerpf(.52,.13,draw))*CARRY
+	var pull=smoothstep(.024,.26,slide.release-slide.seated_at) if slide.seated_at>=0. else 0.
+	var grip=Basis(Vector3.RIGHT,lerpf(.52,.13,pull))*CARRY
 	var both=close>=.999
 	for side in [-1.,1.]:
 		var palm=view.driver_hand if side<0. else view.hand
@@ -69,7 +69,7 @@ func draw(view,box: Node3D,slide):
 		aim.origin=Vector3(.315,-.51,-.34).lerp(aim.origin,reach)
 		aim.origin+=Vector3(.075,.016,.044)*sin(PI*reach)
 		palm.place(aim,"Carry",close)
-		var error=bend(palm,aim,draw)
+		var error=bend(palm,aim,pull)
 		if side<0.: view.driver_error=error
 		else: view.grip_error=error
 		cuff.cover_elbow(palm,plane.normalized(),.069/plane.length())
