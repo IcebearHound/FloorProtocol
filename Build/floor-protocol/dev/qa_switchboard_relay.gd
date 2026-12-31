@@ -36,6 +36,9 @@ func abort_preview() -> bool:
 	var ticket=loader.generation
 	if not check(game.phase=="lobby" and game.players.is_empty() and not c.active and not FileAccess.file_exists(c.model.save_path),"loading the street never starts a shift"): return false
 	if not check(loader.plate.cancel_label==("返回值班室" if host else "离开房间"),"load plate shows local exit"): return false
+	if not host:
+		game._lobby_update(game.roster.duplicate(true),loader.lobby_destination)
+		if not check(game.ui_block and loader.generation==ticket and loader.busy,"a roster refresh keeps the same loading curtain in control"): return false
 	await shot("handoff")
 	if not await join_at("before-abort"): return false
 	if host: key(KEY_ESCAPE); key(KEY_ESCAPE,false)

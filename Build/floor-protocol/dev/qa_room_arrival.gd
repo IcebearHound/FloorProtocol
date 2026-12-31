@@ -88,6 +88,12 @@ func run():
 	check(not part("NetworkResume").disabled,"lobby can use a valid backup")
 	await click(part("NetworkStartCampaign"))
 	check(game.hud.modal==game.hud.CAMPAIGN_OVERWRITE,"new game protects existing save")
+	var chooser=game.hud.modal_controls
+	game.roster[2]={"name":"临时来宾","role":1}
+	game._refresh_lobby_seats()
+	check(game.hud.modal_controls==chooser and game.ui_block and part("NetworkPanel").sockets.size()==2,"new seat does not dismiss the save chooser")
+	game._peer_disconnected(2)
+	check(game.hud.modal_controls==chooser and game.ui_block and part("NetworkPanel").sockets.size()==1,"departure preserves the same confirmation and updates the count")
 	await click(game.hud.modal_controls.find_child("CancelCampaignOverwrite",true,false))
 	check(game.phase=="lobby" and game.hud.modal=="" and not FileAccess.file_exists(path) and FileAccess.get_file_as_string(path+".bak")==original,"keep existing save and lobby")
 	for i in range(2,9): game.roster[i]={"name":"这是第%s位测试队员的十六字姓名"%i,"role":i%4}

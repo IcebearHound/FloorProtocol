@@ -735,7 +735,7 @@ func _peer_disconnected(id):
 	# poll has removed all closed peers, not from inside its disconnect callback.
 	_sync_lobby.call_deferred()
 	_refresh_campaign_housing.call_deferred()
-	if phase=="lobby": hud.show_menu()
+	if phase=="lobby": _refresh_lobby_seats()
 	log_event("员工离线",str(id))
 
 func _refresh_campaign_housing():
@@ -758,6 +758,13 @@ func room_peers() -> PackedInt32Array:
 		for id in multiplayer.get_peers():
 			if roster.has(id): ids.append(id)
 	return ids
+
+# Updating a roster does not leave the room. Rebuilding the entire menu
+# closes an open save chooser and releases the loading screen's input lock.
+func _refresh_lobby_seats():
+	var panel=hud.menu_controls.get_node_or_null("NetworkPanel") if is_instance_valid(hud.menu_controls) else null
+	if is_instance_valid(panel) and panel.has_node("NetworkMembers"): panel.refresh_members()
+	else: hud.show_menu()
 
 func _sync_lobby():
 	var state_name=phase
@@ -816,7 +823,7 @@ func _register_employee(employee_name: String,role: int,protocol_version: int=1,
 			campaign.attach_member(id,resume_token)
 			campaign.rebalance_team()
 			campaign._boot.rpc_id(id,campaign.network_view(campaign.public))
-	elif phase=="lobby": hud.show_menu()
+	elif phase=="lobby": _refresh_lobby_seats()
 	print("EMPLOYEE_JOINED ",id," count=",roster.size())
 	if boot_args.has("--host-test") and roster.size()==8:
 		print("NET_TEST_EIGHT_CONNECTED")
@@ -830,7 +837,7 @@ func _lobby_update(data: Dictionary,server_phase: String):
 	if server_phase=="lobby" or server_phase in campaign_loading.LOBBY_SCENES:
 		phase="lobby"
 		connection_deadline=0
-		hud.show_menu()
+		_refresh_lobby_seats()
 		campaign_loading.stage_lobby(server_phase)
 	for id in players.keys():
 		if not roster.has(id):

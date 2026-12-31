@@ -235,12 +235,15 @@ func build_call():
 	status=tag("NetworkStatus","",Rect2(462,400,586,55),19,BONE)
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
-func build_session():
+func refresh_members():
+	var previous=get_node_or_null("NetworkMembers")
+	if is_instance_valid(previous):
+		remove_child(previous); previous.queue_free()
+		sockets.clear()
+		echo=false; revision=-1
 	var members=Control.new(); members.name="NetworkMembers"; members.mouse_filter=MOUSE_FILTER_IGNORE; add_child(members)
 	var ids=game.roster.keys(); ids.sort()
-	tag("NetworkMemberCount","在线成员  %s / 8"%ids.size(),Rect2(462,217,250,38),18,DULL)
-	status=tag("NetworkStatus","",Rect2(808,217,240,38),18,LIME)
-	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	get_node("NetworkMemberCount").text="在线成员  %s / 8"%ids.size()
 	for i in 8:
 		var slot=Panel.new(); members.add_child(slot)
 		slot.position=Vector2(462+298*(i%2),265+59*floori(i*.5)); slot.size=Vector2(288,51)
@@ -264,6 +267,13 @@ func build_session():
 		slot.tooltip_text=member.name+"  /  "+role
 		slot.draw.connect(occupied_socket.bind(slot,id))
 		sockets[id]=slot
+	sync_lamps()
+
+func build_session():
+	tag("NetworkMemberCount","",Rect2(462,217,250,38),18,DULL)
+	status=tag("NetworkStatus","",Rect2(808,217,240,38),18,LIME)
+	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	refresh_members()
 	if game.authority:
 		var session=game.network_session
 		if not game.boot_args.has("--host-test"): local_addresses=local_endpoints(game.listen_port)
@@ -284,7 +294,6 @@ func build_session():
 	copy_key=key("NetworkCopy","复制",Rect2(942,149,106,54),copy_address,"ivory",17)
 	if game.authority: sync_mapping()
 	else: show_address()
-	sync_lamps()
 	ready_key.grab_focus()
 
 func empty_socket(slot: Panel,i: int):
