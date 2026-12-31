@@ -200,7 +200,7 @@ func open_entrances(view: Dictionary) -> Array:
 # the next door or the player's own bed takes over as soon as it is clear.
 func bedtime_step(view: Dictionary,peer: int=0) -> Dictionary:
 	# After the chase the robot is gone. Only the house must be secured again.
-	if view.five_day.event=="D4-04": return quiet_house_step(view)
+	if view.five_day.event=="D4-04": return quiet_house_step(view,peer)
 	var step=robot_step(view,peer)
 	if not step.is_empty(): return step
 	if stock_full(view):
@@ -214,16 +214,14 @@ func bedtime_step(view: Dictionary,peer: int=0) -> Dictionary:
 			return {"key":"five_camera_console","title":"打开手机「家庭」，补装"+str(surveillance.SITES[site][3])+"摄像头。"}
 	var warning=surveillance.power_warning(view.five_day.world.get("preparation",{}),view.cameras.size())
 	if not warning.is_empty(): return {"key":"pantry","title":warning}
-	return quiet_house_step(view)
+	return quiet_house_step(view,peer)
 
-func quiet_house_step(view: Dictionary) -> Dictionary:
+func quiet_house_step(view: Dictionary,peer: int=0) -> Dictionary:
 	var entrances=open_entrances(view)
 	if not entrances.is_empty():
 		var door=entrances[0]
 		return {"key":"five_frame_"+door,"title":"先"+w.reinforcement.Workflow.CLOSE[door]+"。"}
-	var bedroom=sleep.bedroom_blocker(view)
-	if not bedroom.is_empty(): return {"key":"bed","title":bedroom}
-	return {}
+	return sleep.bedroom_step(view,peer)
 
 func bedtime_blocker(view: Dictionary,peer: int=0) -> String:
 	return bedtime_step(view,peer).get("title","")

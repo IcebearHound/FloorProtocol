@@ -138,9 +138,14 @@ func check_bedside():
 	c.public=c.model.public_view()
 	c.door_pivot(c.five_day.intrusion.DOORS[0]).rotation.y=0.
 	west.rotation.y=.6
-	check(c.furniture.bed_blocked(key),"the second bedroom door still blocks rest")
+	check(c.furniture.bed_blocked(key) and c.handbook.destination()=="bedroom_door" and c.handbook.navigation_destination().key=="bedroom_door","the second entrance gets its own handle marker, not the pillow")
 	c.furniture.transact(1,"rest",key)
 	check("西卧室" in c.notice.text and "一扇" in c.notice.text and data.spiderbot.battery==59.9,"a retry reports the door without granting the overnight charge")
+	var first_west=c.five_day.intrusion.DOORS[0]
+	c.public.flags[first_west+"_open"]=true
+	check(c.handbook.destination()==first_west and "两扇" in c.direct_goal(),"two actual west leaves share one bed task")
+	c.public.flags[first_west+"_open"]=false
+	check(c.handbook.destination()=="bedroom_door" and c.handbook.tracked_place=="bed","closing the first door transfers the pin to the remaining handle")
 	west.rotation.y=0.
 	var shutter=c.door_pivot("garage_front")
 	shutter.set_meta("opening",1.)
@@ -164,7 +169,7 @@ func check_bedside():
 	c.public.flags.garage_front_open=true
 	check(c.furniture.bed_blocked(key) and "车库卷帘" in c.five_day.preparation.bedtime_blocker(c.public,1) and c.handbook.destination()=="five_frame_shutter","a reopening shutter blocks bedtime before the first visible frame")
 	c.public.flags.garage_front_open=false; c.public.flags.bedroom_door_open=true
-	check(c.furniture.bed_blocked(key) and "西卧室" in c.five_day.preparation.bedtime_blocker(c.public,1),"a bedroom opening command also precedes leaf motion")
+	check(c.furniture.bed_blocked(key) and "西卧室" in c.five_day.preparation.bedtime_blocker(c.public,1) and c.handbook.destination()=="bedroom_door","a bedroom opening command also precedes leaf motion after the chase")
 	c.public.flags.bedroom_door_open=false
 	check(not c.furniture.bed_blocked(key) and c.handbook.destination()==key and "上床休息" in c.furniture.bed_hint(key),"the post-chase bed never sends a survivor to recharge a lost robot")
 	later.done.erase("cache"); later.world.reserve.goods.parts=0

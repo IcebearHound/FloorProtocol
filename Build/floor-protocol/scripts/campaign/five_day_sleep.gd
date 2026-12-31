@@ -43,16 +43,32 @@ func return_to_beds():
 		player.reset_physics_interpolation()
 
 func bedroom_blocker(view: Dictionary) -> String:
+	return bedroom_step(view).get("title","")
+
+func _door_open(flags: Dictionary,key: String) -> bool:
+	if flags.get(key+"_open",false): return true
+	var leaf=c.door_pivot(key)
+	return absf(leaf.rotation.y-float(leaf.get_meta("closed_angle",0.)))>.03
+
+# Keep the bed as the tracked task. For the next step point at the actual
+# handle, including the second entrance to the west bedroom, not the pillow.
+func bedroom_step(view: Dictionary,peer: int=0) -> Dictionary:
 	var flags=view.get("flags",{})
-	for room in w.preparation.rooms():
+	var rooms=w.preparation.rooms()
+	if peer>0 and rooms.size()>1:
+		var own=int(c.Layout.assignment(c,peer).room)
+		if own in rooms:
+			rooms.erase(own)
+			rooms.push_front(own)
+	for room in rooms:
 		var door=w.intrusion.DOORS[room]
-		var open=flags.get(door+"_open",false) or absf(c.door_pivot(door).rotation.y)>.03
+		var open=_door_open(flags,door)
 		if room==0:
-			var other=flags.get("bedroom_door_open",false) or absf(c.door_pivot("bedroom_door").rotation.y)>.03
-			if open and other: return "先关好西卧室的两扇门。"
-			if open or other: return "西卧室还有一扇门没关好。"
-		elif open: return "先关好"+ROOMS[room]+"的门。"
-	return ""
+			var other=_door_open(flags,"bedroom_door")
+			if open and other: return {"key":door,"title":"先关好西卧室的两扇门。"}
+			if open or other: return {"key":door if open else "bedroom_door","title":"西卧室还有一扇门没关好。"}
+		elif open: return {"key":door,"title":"先关好"+ROOMS[room]+"的门。"}
+	return {}
 
 func pending() -> Dictionary:
 	return c.model.data.five_day.world.get("preparation",{}).get("sleep",{})
