@@ -38,11 +38,14 @@ static func low(view: Dictionary,id: int) -> String:
 static func held_back(view: Dictionary,people: int,key: String) -> bool:
 	if key not in ["water","bread"]: return false
 	var f=view.get("five_day",{}); var world=f.get("world",{})
-	var total=int(view.supplies.get(key,0))+int(world.get("reserve",{}).get("goods",{}).get(key,0))
+	var stored=int(world.get("reserve",{}).get("goods",{}).get(key,0))
 	# The night list requires two per person. Later, do not spend the
 	# last possible bedside bottle by shortcut if care is still pending.
 	if f.get("event","")=="D4-02" and f.done.has("water" if key=="water" else "food"):
-		return total<=people*2
+		# A saved bag cannot refill the case while its resident is away.
+		# Keep ignoring freight until someone actually brings it back.
+		return Physical.field_stock(view,key,false)+stored<=people*2
+	var total=int(view.supplies.get(key,0))+stored
 	if key=="water" and f.get("event","") in ["D5-04","D5-05","D5-06","D5-07"] and not f.done.has("comfort"):
 		return total<=1 and not world.get("medical_care",{}).get("water_reserved",false)
 	return false

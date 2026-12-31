@@ -70,6 +70,13 @@ func route():
 	await capture_endpoint("receipt")
 	n.hydration=8.0; await advance_hud(8)
 	if not check(cue.item=="food" and Offer.held_back(c.public,1,"water"),"quick action reserves the last two fourth-night bottles"): return
+	# Project a departure and a return without changing the live solo save.
+	var roster=c.public.duplicate(true)
+	roster.physical_items.bags["away"]={"water":3}
+	roster.supplies.water+=3
+	if not check(Offer.choose(roster,1,1)=="food","offline bottles cannot release the last carried night ration"): return
+	roster.physical_items.members["23"]="away"
+	if not check(Offer.choose(roster,1,2)=="water","a returning owner restores the real fifth bottle above the two-person reserve"): return
 	c.request("field_ration","water")
 	if not check(Physical.owned(c.public,1).water==1 and box.state().goods.water==1,"host protects planned stock from stale quick request"): return
 	key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(6)
