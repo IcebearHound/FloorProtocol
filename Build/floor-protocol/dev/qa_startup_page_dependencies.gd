@@ -139,6 +139,18 @@ func queue_checks(failures: Array):
 	if index.queue_geometry(props,focus)!=["a","d","model","b"] or props!=["model"]:
 		failures.append("Nearest scripted pages cannot enter geometry read-ahead")
 
+	# The last slot in a regional page can be its earliest tree dependency.
+	# Page c unlocks slot 1 but carries a script: only the assembly lane
+	# may request it. The saved location still gets its original head start.
+	index.page_slots.assign([PackedInt32Array([0,5]),PackedInt32Array([4]),PackedInt32Array([3,1]),PackedInt32Array([2])])
+	if index.read_order(null)!=[0,2,3,1] or index.read_order(focus)!=[0,3,2,1]:
+		failures.append("Cold entry must unblock tree slots without displacing the saved focus")
+	if index.queue_geometry(props)!=["a","d","model","b"] or props!=["model"]:
+		failures.append("Slot priority must not promote a scripted page into the geometry queue")
+	index.page_slots.clear()
+	if index.read_order(focus)!=[0,1,2,3]:
+		failures.append("An index without slots must still stream in physical order")
+
 func page_checks(failures: Array):
 	var writer=preload("res://dev/startup_page_writer.gd")
 	var mesh=triangle()
@@ -265,8 +277,9 @@ func run():
 		var path="res://assets/prepared/startup_"+renderer+".res"
 		var package=load(path)
 		fitting_checks(package.fitting_patterns,failures,renderer)
-		if package.page_centers.size()!=package.pages.size() or package.page_slots.size()!=package.pages.size():
+		if package.pages.is_empty() or package.page_centers.size()!=package.pages.size() or package.page_slots.size()!=package.pages.size():
 			failures.append("Missing regional page index: "+renderer)
+			continue
 		if package.geometry_prefix<0 or package.geometry_prefix>package.pages.size():
 			failures.append("Invalid geometry prefix: "+renderer)
 		var previous=package.geometry_prefix
@@ -282,6 +295,15 @@ func run():
 					failures.append([file,"Script in read-ahead",target])
 		var count_slots=0
 		for slots in package.page_slots: count_slots+=slots.size()
+		var ready={}; var next=0; var largest=0
+		for number in package.read_order(null):
+			var before=next
+			for slot in package.page_slots[number]: ready[slot]=true
+			while ready.erase(next): next+=1
+			if next==before: failures.append("Cold page did not advance the authored prefix: "+package.pages[number])
+			largest=maxi(largest,next-before)
+		if next!=count_slots or not ready.is_empty(): failures.append("Incomplete slot replay: "+renderer)
+		print("STARTUP_PAGE_ORDER ",renderer," pages=",package.pages.size()," slots=",next," largest_prefix=",largest)
 		if package.parent_slots.is_empty() or package.parent_slots.size()!=count_slots:
 			failures.append("Missing parent slots: "+renderer)
 		for i in package.parent_slots.size():

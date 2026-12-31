@@ -1,4 +1,19 @@
 extends RefCounted
+
+# Roles remain consistent across world actors and the phone portraits.
+const OUTFITS={
+	"Buildings/Hospital/接诊护士":"cast/psx/Character_24_Female_Doctor",
+	"Buildings/Hospital/药师陈姐":"cast/psx/Character_23_Female_Doctor",
+	"Buildings/Diner/餐厅老板":"cast/psx/Character_13",
+	"Buildings/Laundry/洗衣房店员":"cast/psx/Character_35_Female",
+	"Buildings/GasStation/加油站值班员":"cast/psx/Character_09",
+	"Buildings/SecurityBooth/门卫老许":"cast/psx/Character_17_Police",
+	"Buildings/UtilityRoom/设备管理员":"cast/psx/Character_07",
+	"Buildings/AbandonedHouse/旧屋看护人":"cast/psx/Character_31",
+	"District/PocketPark/园艺管理员":"cast/psx/Character_10",
+	"Buildings/ParcelStation/驿站小方":"cast/psx/Character_08",
+}
+
 static func box(parent: Node3D,title: String,at: Vector3,size: Vector3,color: Color) -> MeshInstance3D:
 	var n=MeshInstance3D.new(); n.name=title; n.mesh=BoxMesh.new(); n.mesh.size=size
 	var m=StandardMaterial3D.new(); m.albedo_color=color; m.roughness=.32; m.metallic=.35
@@ -58,15 +73,14 @@ static func apply_geometry(map: Node3D):
 	booth.get_node("Staff").position=guard.position
 	for key in ["Interact_records","CivicContact"]:
 		var target=booth.get_node(key); target.position=Vector3(-1.95,1.24,1.25); target.set_meta("approach",Vector3(-2.55,.16,1.35))
+
 static func prepare_outfits(map: Node3D) -> Array:
-	# Roles remain consistent across world actors and the phone portraits.
-	var outfits={"Buildings/Hospital/接诊护士":"cast/psx/Character_24_Female_Doctor","Buildings/Hospital/药师陈姐":"cast/psx/Character_23_Female_Doctor","Buildings/Diner/餐厅老板":"cast/psx/Character_13","Buildings/Laundry/洗衣房店员":"cast/psx/Character_35_Female","Buildings/GasStation/加油站值班员":"cast/psx/Character_09","Buildings/SecurityBooth/门卫老许":"cast/psx/Character_17_Police","Buildings/UtilityRoom/设备管理员":"cast/psx/Character_07","Buildings/AbandonedHouse/旧屋看护人":"cast/psx/Character_31","District/PocketPark/园艺管理员":"cast/psx/Character_10","Buildings/ParcelStation/驿站小方":"cast/psx/Character_08"}
 	var steps=[]
-	for path in outfits:
+	for path in OUTFITS:
 		var root=map.get_node_or_null(path)
 		if not root: continue
 		for actor in root.get_children():
-			if actor.has_method("change_appearance"): steps.append(actor.change_appearance.bind(outfits[path],false))
+			if actor.has_method("change_appearance"): steps.append(actor.change_appearance.bind(OUTFITS[path],false))
 	return steps
 
 static func apply(map: Node3D):
@@ -79,6 +93,6 @@ static func apply_async(map: Node3D,loading,ticket: int) -> bool:
 	apply_geometry(map)
 	for step in prepare_outfits(map):
 		await loading.get_tree().process_frame
-		if ticket!=loading.generation or not is_instance_valid(map): return false
+		if ticket!=loading.generation or not is_instance_valid(map) or map.is_queued_for_deletion(): return false
 		step.call()
 	return ticket==loading.generation

@@ -78,9 +78,8 @@ class PageReader:
 		mounted.append(piece)
 		return piece
 
-# Prioritize the saved position, not an assumed first-day spawn. Retain
-# page zero as the parent anchor. Limit out-of-order replay to two pages,
-# otherwise dozens of already-read pieces could wait for their parent.
+# Keep page zero as the parent anchor. Give two pages near the saved
+# position priority before following the tree's dependencies.
 func nearest_pages(numbers: Array,focus: Variant) -> Array:
 	if not focus is Vector3 or page_centers.size()!=pages.size() or page_slots.size()!=pages.size(): return numbers
 	var distances=[]
@@ -92,11 +91,29 @@ func nearest_pages(numbers: Array,focus: Variant) -> Array:
 	for pair in distances: result.append(pair[1])
 	return result
 
+# Regional pages group shared resources, not consecutive tree slots. Read
+# the page that can unblock PageReader.next first. Only the IO order changes:
+# ordered() still checks every slot and publishes an authored prefix.
+func assembly_order(numbers: Array,focus: Variant) -> Array:
+	if page_slots.size()!=pages.size(): return numbers
+	var priority=[]
+	if focus is Vector3 and page_centers.size()==pages.size():
+		priority=nearest_pages(numbers,focus).slice(0,3)
+	var first_slot={}
+	var rest=[]
+	for number in numbers:
+		if number in priority: continue
+		var slots=page_slots[number]
+		if slots.is_empty(): return numbers
+		var first=slots[0]
+		for slot in slots: first=mini(first,slot)
+		first_slot[number]=first
+		rest.append(number)
+	rest.sort_custom(func(a,b): return first_slot[a]<first_slot[b])
+	return priority+rest
+
 func read_order(focus: Variant) -> Array:
-	var physical=range(pages.size())
-	var first=nearest_pages(physical,focus).slice(0,3)
-	for number in first: physical.erase(number)
-	return first+physical
+	return assembly_order(range(pages.size()),focus)
 
 func queue_geometry(props: Array,focus: Variant=null) -> Array:
 	var count=mini(2 if geometry_prefix<0 else geometry_prefix,pages.size())
@@ -104,7 +121,7 @@ func queue_geometry(props: Array,focus: Variant=null) -> Array:
 	for number in geometry_tail:
 		if number>count and number<pages.size(): safe.append(number)
 	var queue=[]
-	for number in nearest_pages(safe,focus): queue.append(pages[number])
+	for number in assembly_order(safe,focus): queue.append(pages[number])
 	var first=mini(2,count)
 	return queue.slice(0,first)+props+queue.slice(first)
 

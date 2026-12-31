@@ -182,6 +182,8 @@ func reached(game,phase: String) -> bool:
 	if not is_instance_valid(loading.prepared_map): return false
 	var progress=loading.progress.value
 	match phase:
+		"community":
+			return loading.source_pass!=null and loading.source_pass.fitting and loading.prepared_map.has_meta("community_scene_revision")
 		"pieces": return not loading.static_ready and progress>40 and progress<75
 		"cabinets": return progress>=79 and progress<82 and not loading.static_ready
 		"render": return progress>=82 and progress<86 and not loading.prepared_map.get_meta("prepared_runtime_render",false)
@@ -241,12 +243,14 @@ func run():
 	# unrelated interruptions.
 	var occlusion_only="--cancel-occlusion" in OS.get_cmdline_user_args()
 	var displays_only="--cancel-displays" in OS.get_cmdline_user_args()
+	var community_only="--cancel-community" in OS.get_cmdline_user_args()
 	# Prepared maps already contain the cabinets and render batches. Interrupt
 	# their real replacement: scene pages and a partially bound thermal world.
 	var phases=["imports","pieces"]
 	var source_shell
 	if occlusion_only: phases=["occlusion"]
 	elif displays_only: phases=["displays"]
+	elif community_only: phases=["community"]
 	elif "--stale-pages" in OS.get_cmdline_user_args(): phases.insert(1,"source")
 	elif prepared: phases.insert(1,"media")
 	while not phases.is_empty():
@@ -262,6 +266,8 @@ func run():
 			await process_frame
 		check(loading.foreground_claimed and loading.generation==ticket and reached(game,phase),"reached incremental "+phase)
 		var partial=loading.prepared_map
+		if phase=="community" and is_instance_valid(partial):
+			check(not partial.is_visible_in_tree() and not partial.can_process() and not game.campaign.active,"early outfits only touch the disabled source street")
 		if phase=="pieces" and is_instance_valid(partial):
 			if prepared:
 				check(not loading.startup_package_path.is_empty(),"prepared route used the paged street")
@@ -368,6 +374,11 @@ func run():
 		check(game.campaign.active and not loading.busy and not game.ui_block,"restart completes after mid-assembly cancellations")
 		if is_instance_valid(game.campaign.map):
 			check(game.campaign.map.get_meta("prepared_runtime_render",false),"completed map has prepared rendering")
+			if community_only:
+				var booth=game.campaign.map.get_node("Buildings/SecurityBooth")
+				var actors=booth.get_node("门卫老许").get_children().filter(func(n): return n.has_method("change_appearance"))
+				check(booth.has_node("ServiceDoor/SideLeaf") and booth.has_node("OfficeFloor"),"restart restores the guard room and entry")
+				check(actors.size()==1 and actors[0].appearance=="cast/psx/Character_17_Police" and is_instance_valid(actors[0].animation),"one fully fitted guard after cancelling an outfit change")
 			if occlusion_only:
 				var cells=game.campaign.map.get_node_or_null("CurrentBuildingOcclusion")
 				check(cells!=null and cells.get_child_count()>0 and cells.get_meta("triangles",0)>0,"restart publishes complete occluders")
