@@ -17,6 +17,7 @@ var local_age=0.
 var elapsed=0.
 var previous={}
 var last_step=0.
+var fallen_time=0.
 var foot=0
 var witness=Vector3.ZERO
 
@@ -59,7 +60,7 @@ func change(route,token: String,j: Dictionary,row: Dictionary,r: Dictionary,id: 
 		clinch.install(stage,code)
 	film=null
 	local_age=0.; previous={}
-	last_step=row.step; foot=0; elapsed=0.
+	last_step=row.step; foot=0; elapsed=0.; fallen_time=0.
 	witness=Vector3(row.x,1.579,-row.d)
 	if code=="film":
 		film=Cut.new()
@@ -169,6 +170,14 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 		show()
 		room.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	elapsed+=dt
+	# The host intentionally freezes the branch when the whole party falls.
+	# Let the last strike withdraw from the patient's camera anyway: otherwise
+	# the bride stays inside the near plane for the entire rescue window.
+	if person.downed and row.hurt>0.:
+		row=row.duplicate()
+		fallen_time+=dt
+		row.hurt=minf(row.hurt,maxf(0.,Trial.BRUISE-fallen_time))
+	else: fallen_time=0.
 	guide.sync(route,j,token,row,r,person,observing,route.frame)
 	var black=0.
 	var bruise=0.

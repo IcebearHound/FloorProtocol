@@ -2,6 +2,7 @@ extends RefCounted
 const PadMotion=preload("res://scripts/pad_motion.gd")
 
 var game
+var window: Window
 var focused=false
 var engaged=false
 var resume_pending=false
@@ -9,10 +10,11 @@ var screening=false
 
 func setup(owner):
 	game=owner
+	window=game.get_window()
 	release()
 	focused=DisplayServer.get_name()=="headless" or _window_has_focus()
-	game.get_window().focus_exited.connect(lose_focus)
-	game.get_window().focus_entered.connect(gain_focus)
+	window.focus_exited.connect(lose_focus)
+	window.focus_entered.connect(gain_focus)
 
 func lose_focus():
 	focused=false
@@ -29,8 +31,7 @@ func gain_focus():
 
 func _window_has_focus() -> bool:
 	if DisplayServer.get_name()=="headless": return focused
-	var window=game.get_window()
-	return window.visible and not window.unfocusable and window.has_focus() and window.mode!=Window.MODE_MINIMIZED and DisplayServer.window_is_focused(window.get_window_id())
+	return is_instance_valid(window) and window.visible and not window.unfocusable and window.mode!=Window.MODE_MINIMIZED and window.has_focus() and DisplayServer.window_is_focused(window.get_window_id())
 
 func _desktop_capture_allowed() -> bool:
 	# Rendering/QA scripts can simulate gameplay but must never lock the user's
@@ -39,9 +40,16 @@ func _desktop_capture_allowed() -> bool:
 	return DisplayServer.get_name()=="headless" or not (args.has("--script") or args.has("-s") or game.qa_mode)
 
 func owns_focus() -> bool:
-	# A stale focus signal or a delayed loading callback must never capture the
-	# desktop cursor. Regaining focus alone does not re-arm gameplay capture.
-	if focused and not _window_has_focus(): lose_focus()
+	# On Windows the focus-entered signal can precede the restored window's
+	# native focus/visibility by a frame. A negative sample is not permanent.
+	# Reconcile in both directions; never carry capture through a focus edge.
+	if not focused and not is_instance_valid(window): return false
+	var live=_window_has_focus()
+	if live!=focused:
+		if live:
+			focused=true
+			release()
+		else: lose_focus()
 	return focused
 
 func _cursor_inside_window() -> bool:
@@ -108,7 +116,7 @@ func input(event: InputEvent) -> bool:
 	if event.is_action_pressed("pause") or (event is InputEventKey and event.pressed and event.physical_keycode==KEY_F1):
 		if event is InputEventKey and event.physical_keycode==KEY_F1: release(); return true
 		suspend(); return false
-	if focused and not engaged and not PadMotion.active and not blocked() and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and not event.has_meta(&"field_pad") and not engaged and not PadMotion.active and not blocked():
 		engaged=true
 		refresh()
 		return true # The click resumes camera control without consuming an item.

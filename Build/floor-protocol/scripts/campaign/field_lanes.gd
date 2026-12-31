@@ -341,5 +341,8 @@ static func nearest(box: Rect2,obstacles: Array[Rect2],bottom: float) -> float:
 	var down=free_row(box,obstacles,bottom,1)
 	if down==box.position.y: return down
 	var up=free_row(box,obstacles,bottom,-1)
-	if not is_finite(down) and not is_finite(up): return box.position.y
+	# A failed upward search also returns +INF. Subtracting that from
+	# the current row used to pick it over every valid lower position.
+	if not is_finite(up): return down if is_finite(down) else box.position.y
+	if not is_finite(down): return up
 	return up if box.position.y-up<=down-box.position.y else down

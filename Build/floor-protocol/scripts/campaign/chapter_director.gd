@@ -3176,6 +3176,7 @@ func _process(delta: float):
 		five_day.air.veil(self)
 		if paused or failure:
 			silence_street()
+			five_day.evacuation.journey.suspend()
 			five_day.pizza.cinema.finish(self)
 			five_day.refuge.breach.film.suspend()
 			five_day.evacuation.route.cargo_audio={}

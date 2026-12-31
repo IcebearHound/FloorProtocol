@@ -30,6 +30,9 @@ func landed(camera: Camera3D,xy: Vector2,plane: Plane) -> Vector3:
 	return plane.intersects_ray(camera.project_ray_origin(xy),camera.project_ray_normal(xy))
 
 func run():
+	var blocked_above: Array[Rect2]=[Rect2(0,12,140,48)]
+	check(Lanes.nearest(Rect2(20,21,42,33),blocked_above,172.)==63.,"a top-edge overlap moves down, never to infinity")
+	check(Lanes.nearest(Rect2(20,21,42,33),blocked_above,72.)==21.,"no available row preserves a finite anchor")
 	var view=SubViewport.new()
 	view.size=Vector2i(1280,800)
 	view.render_target_update_mode=SubViewport.UPDATE_DISABLED

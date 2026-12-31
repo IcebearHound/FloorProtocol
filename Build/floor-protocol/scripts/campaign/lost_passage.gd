@@ -353,13 +353,14 @@ func instructions(row) -> String:
 			if row.seen and late: return "到红灯亮着的候车亭里，停下等车。"
 			if row.seen and absf(Path.stop_offset(row.at))<6.: return "怎么又是槐荫里？"
 		Path.LADDER:
-			if row.answer>0.: return "别松开视线。"
+			if row.answer>0.: return "看住那双手　%d%%"%floori(row.answer*100.)
 			if not row.seen and row.t>2.8:
 				if Motion.active: return "左摇杆向上爬" if row.up else "左摇杆向下爬"
 				return "按住 W 往上爬" if row.up else "按住 S 往下爬"
 			if not row.seen and row.t>.56: return "盖板都合上了，怎么还在梯子上？"
-			if late: return "停在梯子上，低头看着它。" if row.up else "停在梯子上，抬头看着它。"
-			if row.seen: return "脚底下，谁还在爬？" if row.up else "头顶上，谁还在爬？"
+			if row.seen:
+				var stop="松开左摇杆" if Motion.active else "松开方向键"
+				return stop+("，低头看住脚下那双手。" if row.up else "，抬头看住上面那双手。")
 	return ""
 
 func contacts(sound,row,view,foot: int,dt: float):

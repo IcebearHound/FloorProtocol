@@ -1012,6 +1012,14 @@ func _input(event):
 	if event is InputEventMouseButton and not event.pressed and field_mouse.release(event.button_index):
 		get_viewport().set_input_as_handled()
 		return
+	# Private views can consume every gameplay event, including the only
+	# click that re-arms the mouse after Alt+Tab. Give that gesture (and F1)
+	# to the window first, without stealing clicks from open panels.
+	if phase=="playing" and not ui_block and is_instance_valid(local_player) and (local_player.restrained() or local_player.traversing or local_player.rail_phase!=""):
+		if (event is InputEventMouseButton or event is InputEventKey and event.physical_keycode==KEY_F1) and pointer.input(event):
+			if event is InputEventKey: field_mouse.clear()
+			get_viewport().set_input_as_handled()
+			return
 	if phase=="playing" and is_instance_valid(campaign) and campaign.active and campaign.diner_input(event):
 		get_viewport().set_input_as_handled()
 		return

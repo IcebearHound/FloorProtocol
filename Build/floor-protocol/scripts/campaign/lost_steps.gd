@@ -180,4 +180,7 @@ func present(c,dt: float,shoes: MeshInstance3D):
 		traveller.add_child(stage)
 		stage.install(row.kind,traveller.camera.fov,shoes.mesh if is_instance_valid(shoes) else null)
 	veil(c)
-	if stage.visible: stage.play(c,row,row if c.game.authority else projection,aim,dt)
+	if stage.visible:
+		stage.play(c,row,row if c.game.authority else projection,aim,dt)
+		if row.out<0. and not c.game.pointer.gameplay() and not c.game.pointer.blocked():
+			stage.caption.text="点击鼠标左键恢复操作　·　Esc 暂停"

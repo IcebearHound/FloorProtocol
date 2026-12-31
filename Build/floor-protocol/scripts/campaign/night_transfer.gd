@@ -420,6 +420,14 @@ func difference(p,ally) -> Vector3:
 	if a.get("phase","")!="escape" or a.room!=b.get("room",""): return Vector3.INF
 	return Vector3(b.x-a.x,0,a.d-b.d).rotated(Vector3.UP,p.yaw-a.yaw)
 
+# The chapter stops calling visuals() on pause or failure. Retire both
+# sheets even then, leaving the live room and the passenger's gaze intact.
+func suspend():
+	if is_instance_valid(beacon): beacon.hide()
+	if is_instance_valid(lens) and lens.visible:
+		lens.suspend()
+		if cinema_id!=-1: c.game.campaign_loading.gate_approach(0.,true)
+
 func visuals(s: Dictionary,delta: float):
 	if not e: return
 	var j=junction(c.public)
@@ -431,7 +439,7 @@ func visuals(s: Dictionary,delta: float):
 	var p=g.local_player
 	if not is_instance_valid(p): return
 	var suspended=c.paused or c.failure or g.phase!="playing" or g.campaign_loading.busy
-	var show=not suspended and not g.ui_block
+	var show=not suspended and not g.ui_block and not c.panel.visible
 	var dt=clampf(delta,0.,.12) if not suspended else 0.
 	var platform=choosing(c.public.five_day)
 	if show and DisplayServer.get_name()!="headless": stock.warm()
@@ -491,6 +499,10 @@ func visuals(s: Dictionary,delta: float):
 		if not g.authority and not projection.is_empty():
 			Trial.place(camera,Trial.point(projection))
 	lens.present(self,j,token,person,camera,observing,dt)
+	if not observing and not p.downed and row.phase in ["escape","gate","lock","stop","call"] and j.film.is_empty() and not g.pointer.gameplay() and not g.pointer.blocked():
+		lens.guide.prompt="点击鼠标左键恢复操作    ·    Esc 暂停"
+		lens.guide.progress=-1.
+		lens.guide.urgent=false
 
 func clear():
 	if e and is_instance_valid(e.c) and is_instance_valid(e.c.game):
