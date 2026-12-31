@@ -211,6 +211,7 @@ func draw(page: Dictionary):
 	var heading=page.get("finale_title",Film.TITLES.get(page.get("finale"),chapter)) if late else chapter
 	var line="末 班 车    /    交 接 完 成"
 	if set_piece.examining and not details: line="后 记    /    "+chapter
+	if hud.game.unfiled_closeout(): line="结局尚未保存  ·  离开时重试"
 	hud.rect(Rect2(111,152,29,3),WARM)
 	hud.text(Vector2(158,161),line,19,WARM)
 	hud.text(Vector2(103,266),heading,64 if heading.length()>=8 else 76,PAPER,true)

@@ -264,6 +264,7 @@ func checkpoint() -> bool:
 	chapter.model.data["facility_snapshot"]=Marshalls.raw_to_base64(var_to_bytes(snapshot))
 	if not chapter.model.save_game():
 		if saving_task: game.hud.notify("任务已完成，但进度保存失败。请稍后再保存。",6)
+		else: game.hud.notify("进度保存失败。"+chapter.model.error,7)
 		return false
 	live_departures.clear()
 	var mark=Review.section(snapshot)

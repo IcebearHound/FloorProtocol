@@ -41,7 +41,7 @@ func accept(changed=true):
 	var linked=state.get("path","")==model.save_path
 	last_clock=state.clock if linked and state.ok else ""
 	failed=linked and not state.ok
-	accessibility_name=("%02d 复查  " if copy else "%02d 卷  ")%book+("保存失败，检查磁盘后重试" if failed else "上次保存  "+last_clock if last_clock!="" else "本机存档")
+	accessibility_name=("%02d 复查  " if copy else "%02d 卷  ")%book+("保存失败，"+model.error if failed else "上次保存  "+last_clock if last_clock!="" else "本机存档")
 	if not popup:
 		tooltip_text=model.error if failed else ""
 		get_parent().tooltip_text=tooltip_text

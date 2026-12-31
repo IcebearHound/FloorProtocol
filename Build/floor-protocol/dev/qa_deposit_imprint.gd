@@ -119,6 +119,43 @@ func exercise():
 	exit_ui.queue_free()
 	await frames(2)
 
+func facility_exit(ending: bool):
+	if not is_instance_valid(c.facility_story) or not c.facility_story.can_write_rolling_checkpoint():
+		check(false,"a playable facility is required"); return
+	var leave: Button
+	var stamp
+	if not ending:
+		await press_pause()
+		if game.hud.modal!="settings": check(false,"facility settings opened"); return
+		stamp=game.hud.modal_controls.find_child("SaveStamp",true,false)
+		if not stamp: check(false,"host can see the facility save receipt"); return
+		leave=stamp.get_parent()
+	var lock=ProjectSettings.globalize_path(book+".bak.tmp")
+	var primary=FileAccess.get_file_as_bytes(book)
+	var backup=FileAccess.get_file_as_bytes(book+".bak")
+	if DirAccess.make_dir_absolute(lock)!=OK:
+		check(false,"private backup staging path available"); return
+	if ending:
+		game.finish(true,"设施交接")
+		check(game.unfiled_closeout(),"a rejected ending stays pending")
+		game.hud.request_new_campaign(c.start)
+		check(game.hud.modal.is_empty(),"cannot switch slots while the ending is unsaved")
+		game.return_menu()
+		check(game.phase=="result" and game.unfiled_closeout(),"failed retry leaves the actual result open")
+	else:
+		await click(leave); await frames(5)
+		check(game.phase=="playing" and c.enabled and game.hud.modal=="settings","a failed save leaves the room intact")
+		check(is_instance_valid(stamp) and stamp.failed and "备份" in stamp.tooltip_text,"failed facility receipt on the retry control")
+	check(primary==FileAccess.get_file_as_bytes(book) and backup==FileAccess.get_file_as_bytes(book+".bak"),"failed exit keeps both playable copies")
+	if DirAccess.remove_absolute(lock)!=OK: check(false,"unblock private storage"); return
+	if not failures.is_empty(): return
+	await shot("ending-unsaved" if ending else "floor-unsaved")
+	if ending: game.return_menu()
+	else: await click(leave)
+	await frames(10)
+	var reader=c.State.new()
+	check(game.phase=="menu" and reader.load_game(book) and not reader.loaded_backup and reader.data.stage==("complete" if ending else "facility"),"retry persists the correct stage before leaving")
+
 func run():
 	output=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if output.is_empty(): quit(2); return
@@ -126,14 +163,24 @@ func run():
 	if FileAccess.file_exists(book) or FileAccess.file_exists(book+".bak"): quit(2); return
 	game=Session.new(); root.add_child(game); await frames(6)
 	c=game.campaign; c.model.save_path=book
-	await game.campaign_loading.begin(false)
+	var ending="--closeout" in OS.get_cmdline_user_args()
+	var facility=ending or "--facility" in OS.get_cmdline_user_args()
+	if facility:
+		c.model.begin_five_day(703)
+		c.model.transition("facility")
+		if not c.model.save_game(): check(false,"write isolated entrance"); quit(2); return
+	await game.campaign_loading.begin(facility)
+	if facility:
+		game.director.automatic=false; game.monsters.automatic=false
 	await frames(18)
 	# As in the hallway test, supply only the fixture's local focus.
 	# Do not subscribe an unfocusable QA window to real desktop focus changes.
 	game.pointer=Pointer.new(); game.pointer.game=game
 	game.pointer.focused=true
-	await press_pause()
-	check(c.modal_key=="pause","Escape opens settings")
-	if failures.is_empty(): await exercise()
+	if facility: await facility_exit(ending)
+	else:
+		await press_pause()
+		check(c.modal_key=="pause","Escape opens settings")
+		if failures.is_empty(): await exercise()
 	print("IMPRINT ",checks.size()," failures=",failures.size())
 	game.request_quit()

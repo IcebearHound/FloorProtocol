@@ -253,6 +253,7 @@ func request_new_campaign(launch: Callable):
 func _open_books(launch: Callable,mode: Archive.Mode):
 	var source=String(game.phase)
 	if not launch.is_valid() or not _can_launch_new_campaign(source) or not modal.is_empty(): return
+	if source=="result" and not game.persist_before_leaving(): return
 	var path=String(game.campaign.model.save_path)
 	var records=Archive.scan(game)
 	if mode==Archive.Mode.READ_ONLY:

@@ -698,5 +698,13 @@ static func build(h):
 		var actions=HBoxContainer.new()
 		footer.add_child(actions)
 		action(actions,"继续游戏",h.close_modal,true)
-		action(actions,"返回主菜单",h.game.return_menu)
+		var leave=action(actions,"返回主菜单",h.game.return_menu)
+		var c=h.game.campaign
+		if h.game.authority and is_instance_valid(c) and c.enabled and not c.active and is_instance_valid(c.facility_story):
+			# The facility uses regular Settings, not the home pause sheet.
+			# Keep a failed receipt on the control that retries the write.
+			leave.alignment=HORIZONTAL_ALIGNMENT_LEFT
+			var stamp=preload("res://scripts/deposit_imprint.gd").new()
+			leave.add_child(stamp)
+			stamp.listen(c)
 	else: footer.hide()

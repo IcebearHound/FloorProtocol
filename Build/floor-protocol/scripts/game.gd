@@ -1998,10 +1998,29 @@ func _finish_rpc(data: Dictionary):
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	hud.show_result()
 
+func unfiled_closeout() -> bool:
+	# A read-only visit to an old ending must never start a new write.
+	if phase!="result" or not authority or not is_instance_valid(campaign) or not campaign.enabled: return false
+	var model=campaign.model
+	return model.data.get("stage")=="complete" and model.deposit.get("path")==model.save_path and not model.deposit.get("ok",true)
+
+func persist_before_leaving() -> bool:
+	if not authority or not is_instance_valid(campaign) or not campaign.enabled or campaign.active: return true
+	if unfiled_closeout():
+		if campaign.model.save_game(): return true
+		hud.notify("结局尚未保存。"+campaign.model.error,8)
+		return false
+	var story=campaign.facility_story
+	# During a wipe or sealed departure we deliberately keep the last
+	# playable snapshot. That is different from a failed write during play.
+	if not is_instance_valid(story) or not story.can_write_rolling_checkpoint(): return true
+	return story.checkpoint()
+
 func return_menu():
+	# Keep the live roster, speech and room until the host has a usable save.
+	if not persist_before_leaving(): return
 	if is_instance_valid(speech): speech.close()
 	if is_instance_valid(reception): reception.finish(false)
-	if is_instance_valid(campaign) and campaign.enabled and not campaign.active and is_instance_valid(campaign.facility_story): campaign.facility_story.checkpoint()
 	# Send the departure before unloading the map, which can stall on cold
 	# resources. Keep the roster and peer identity until cleanup is complete.
 	var transport=multiplayer.multiplayer_peer as ENetMultiplayerPeer
