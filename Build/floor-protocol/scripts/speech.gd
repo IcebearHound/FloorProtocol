@@ -31,9 +31,12 @@ func phrases() -> Array:
 	return QUICK if game.subway.active() else FLOOR_QUOTES
 
 func reset():
+	game.state["speech"]={}
+	reset_local()
+
+func reset_local():
 	clear_captions()
 	cooldowns.clear(); pending.clear(); next_idle=10
-	game.state["speech"]={}
 	close(); draft=""; send_after=0; echo=""; echo_until=0
 	for bubble in bubbles.values(): bubble.queue_free()
 	bubbles.clear()

@@ -29,8 +29,12 @@ func build_regions():
 func reset():
 	game.state.merge({"monitor_probes":{},"monitor_clean":{},"monitor_reboots":{},"monitor_marks":{},"monitor_ping_next":{},"monitor_lure_next":0.0,"monitor_log":[],"replay_time":0.0},true)
 	game.state.merge({"radar_scans":{},"radar_next":{},"radar_reveal_next":0.0,"mimic_reveal_until":0.0,"mimic_attack_after":0.0},true)
+	reset_local()
+
+func reset_local():
 	cache.clear()
 	sample_clock=0
+	status_sound=""
 
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 func region(pos: Vector3) -> int:

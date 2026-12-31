@@ -44,6 +44,14 @@ func _ready():
 	radar.position=feed.position; radar.size=feed.size; radar.visible=false; add_child(radar)
 	mouse_exited.connect(cursor.bind(Vector2(-1,-1)))
 
+func reset_shift():
+	hide()
+	radar_mode=false; radar.hide()
+	feed.channel=0; feed.hide()
+	task_offset=0; previous_channel=-1
+	buttons.clear()
+	cursor(Vector2(-1,-1))
+
 func _process(delta):
 	if not visible: return
 	timer+=delta

@@ -162,6 +162,7 @@ var net_test_log: Array=[]
 var snapshot_max_bytes=0
 var snapshot_sequence=0
 var last_snapshot_sequence=0
+var shift_restart_revision=0
 var net_cast_acks={}
 var net_monitor_acks={}
 var quitting=false
@@ -639,6 +640,7 @@ func _reset_network():
 	local_player=null
 	roster.clear()
 	connection_tokens.clear()
+	shift_restart_revision=0
 	storage.clear_shift()
 	state.clear()
 	preview_camera.current=true
@@ -723,8 +725,10 @@ func _peer_disconnected(id):
 	network_session.forget(id)
 	roster.erase(id)
 	if players.has(id):
-		director.drop_case(players[id])
-		expedition.exit_hiding(players[id])
+		# Leaving a settled shift must not announce another lost case.
+		if phase!="result" or campaign.enabled:
+			director.drop_case(players[id])
+			expedition.exit_hiding(players[id])
 		storage.park_shift(players[id])
 		Passage.leave(state,id)
 		players[id].queue_free()
@@ -972,6 +976,11 @@ func start_round(round_seed: int=0,residential_entry: bool=false,campaign_facili
 	chase_peer=0
 	history.clear()
 	events.clear()
+	# A rematch keeps the socket. Only the host has seen every correction;
+	# the final position snapshot can arrive after the reliable result.
+	var revision=0
+	if phase=="result" and not (practice or campaign.enabled or residential_entry or campaign_facility):
+		for p in players.values(): revision=maxi(revision,p.position_revision+1)
 	for p in players.values(): p.queue_free()
 	players.clear()
 	local_player=null
@@ -984,8 +993,14 @@ func start_round(round_seed: int=0,residential_entry: bool=false,campaign_facili
 			member.skin=cast.seat_skin(int(member.role),str(member.get("skin","")),used)
 			used.append(member.skin)
 	for id in roster: _spawn_player(id)
-	_apply_round_start()
-	for id in room_peers(): _round_boot.rpc_id(id,roster,state,practice)
+	_apply_round_start(revision)
+	var initial=state
+	if revision>0:
+		# Boot only. Older clients converge on the first normal snapshot;
+		# a late join on a different socket still starts at revision zero.
+		initial=state.duplicate()
+		initial["position_revision"]=revision
+	for id in room_peers(): _round_boot.rpc_id(id,roster,initial,practice)
 	log_event("街区入住" if residential_entry else "夜班开始","种子 %s；%s 人" % [seed_value,roster.size()])
 
 @rpc("authority","call_remote","reliable")
@@ -999,9 +1014,14 @@ func _round_boot(data: Dictionary,initial: Dictionary,is_practice: bool):
 	players.clear()
 	local_player=null
 	for id in roster: _spawn_player(id)
-	_apply_round_start()
+	var revision=int(initial.get("position_revision",0))
+	initial.erase("position_revision")
+	_apply_round_start(revision)
 
-func _apply_round_start():
+func _apply_round_start(revision: int=0):
+	shift_restart_revision=revision
+	if revision>0:
+		for p in players.values(): p.position_revision=revision
 	campaign.vitals.reset_actions()
 	guidance.prefer_maintenance=false; guidance.manual_target=""
 	guidance.point_at(""); guidance.page=0; guidance.refresh_at=0.; guidance.had_rescue=false
@@ -1029,6 +1049,10 @@ func _apply_round_start():
 	if residential: return
 	pointer.refresh()
 	if not state.get("facility_entry",false) and not state.get("campaign_mode",false):
+		if not authority:
+			# A guest joining mid-shift must retain the host's live speech and probes.
+			speech.reset_local(); monitoring.reset_local(); reception.reset()
+		hud.monitor_panel.reset_shift()
 		sound.effect("bell",-18,.8)
 	_refresh_round_navigation.call_deferred()
 	if boot_args.has("--join-test"):
@@ -1544,10 +1568,12 @@ func _input_packet(packet: Dictionary):
 func _accept_input(id: int,packet: Dictionary):
 	if not players.has(id) or facility_paused(): return
 	var p=players[id]
-	if p.restrained(): return
+	if phase!="playing" or p.restrained(): return
 	if subway.frozen(): return
 	var now=Time.get_ticks_msec()/1000.0
-	if not p.local and int(packet.get("revision",p.position_revision))!=p.position_revision: return
+	if not p.local:
+		if shift_restart_revision>0 and (not packet.has("revision") or not packet.has("pos")): return
+		if int(packet.get("revision",p.position_revision))!=p.position_revision: return
 	if Freight.aboard(state,id):
 		if not p.local:
 			p.target_yaw=float(packet.get("yaw",p.yaw))
@@ -1655,6 +1681,9 @@ func _apply_snapshot(payload: PackedByteArray):
 	var decoded=bytes_to_var(raw)
 	if not decoded is Array or decoded.size()!=2: return
 	if not decoded[0] is Dictionary or not decoded[1] is Dictionary: return
+	# On repeated seeds, reject snapshots from before this restart.
+	# Check only the host: a mid-shift arrival can legitimately be at zero.
+	if shift_restart_revision>0 and decoded[1].get(1,{}).get("revision",0)<shift_restart_revision: return
 	if not state.is_empty() and decoded[0].get("seed",0)!=state.get("seed",0): return
 	# Debug jumps keep the seed but restart the snapshot sequence. A packet
 	# from the old floor must not displace the new world's first baseline.
@@ -1860,7 +1889,7 @@ func _near(p,key: String,distance: float=Reach.RANGE) -> bool:
 	return clear_line(eye,face,mask)
 
 func request_action(action: String,value: String=""):
-	if not is_instance_valid(local_player): return
+	if phase!="playing" or not is_instance_valid(local_player): return
 	# Disconnect cleanup may close a UI after transport loss but before reset.
 	# A client action is valid only while its server transport is connected.
 	if not authority and (not multiplayer.has_multiplayer_peer() or multiplayer.multiplayer_peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED): return
@@ -1878,6 +1907,9 @@ func _action(id: int,action: String,value: String):
 		return
 	if facility_paused(): return
 	var p=players[id]
+	# Reliable actions carry no revision. Do not open the new shift to a
+	# returning guest until its first accepted pose on the motion channel.
+	if shift_restart_revision>0 and not p.local and p.position_revision>=shift_restart_revision and p.last_packet<=0.: return
 	if p.restrained(): return
 	if p.downed or p.revive_target!=0 or p.captured or p.death_until>state.elapsed or subway.frozen(): return
 	if speech.action(p,action,value): return
@@ -2085,10 +2117,7 @@ func finish(success: bool,reason: String):
 	state.shift_grade=director.grade()
 	state.result_reason=reason
 	if is_instance_valid(campaign): campaign.record_ending(success,reason)
-	phase="result"
-	ui_block=true
-	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-	hud.show_result()
+	_show_round_result()
 	if not get_tree().has_group("last_shift_film"): sound.effect("success" if success else "threat",-12)
 	log_event("夜班结束",reason)
 	for id in room_peers(): _finish_rpc.rpc_id(id,state)
@@ -2098,9 +2127,25 @@ func finish(success: bool,reason: String):
 @rpc("authority","call_remote","reliable")
 func _finish_rpc(data: Dictionary):
 	state=data
+	_show_round_result()
+
+func _show_round_result():
 	phase="result"
 	ui_block=true
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	if not campaign.enabled:
+		# Finish and boot can share a poll. Retire views while their old
+		# cameras and players still exist, not on the next render frame.
+		spectator.stop()
+		if field_devices.inspecting(): field_devices.cabinet.inspection.dismiss()
+		speech.reset_local(); reception.reset()
+		hud.backpack.close(false); hud.recorder.clear(); hud.rules_visible=false
+		hud.monitor_panel.hide()
+		for p in players.values():
+			p.monitor=false; p.task_hold=false
+		pointer.release()
+		field_mouse.clear()
+		if field_pad: field_pad.stop()
 	hud.show_result()
 
 func unfiled_closeout() -> bool:
