@@ -53,6 +53,16 @@ func until(test: Callable,label: String,sec: float=20.) -> bool:
 	report(label)
 	return false
 
+# Both screens show the same live carriage, but only the arrival spectates.
+func aboard_view() -> bool:
+	var seat=row(guest_id)
+	var lens=journey.lens
+	if seat.get("phase","")!="stop" or not is_instance_valid(lens) or not lens.visible: return false
+	if lens.key!=journey.identity(guest_id)+"-"+str(int(seat.serial)) or lens.guide.watching!=host: return false
+	if host:
+		return p.rail_phase==Line.SAFE and game.spectator.active and game.spectator.target_id==guest_id and game.spectator.camera.current and not p.camera.current
+	return p.rail_phase=="stop" and not game.spectator.active and p.camera.current and journey.serial==seat.serial and game.pointer.gameplay() and not game.ui_block
+
 func stride(condition: Callable,label: String,action: String="forward") -> bool:
 	var tick=func():
 		Input.action_press(action)
@@ -197,16 +207,25 @@ func play_scene():
 	if not out: return
 	check(j().turnback.opened_by==journey.identity(guest_id) and j().film.is_empty(),"the guest rescued the prisoner and both still need to find the right stop")
 	if not await join_at("board-again"): return
-	if not host:
-		if not await until(func():return row(1).phase=="safe","revived passenger also has to use the right stop"): return
-		if not await until(func():return game.spectator.active and game.spectator.target_id==guest_id,"the arrival watches the member who is still aboard"): return
-		await shot("opposite")
-		await step(8)
-		check(j().film.is_empty() and c.public.stage=="home","no countdown bypass")
-		await shot("next-stop")
 	var trip=Trip.new()
-	if not await until(func():trip.advance(c); return p.rail_phase=="film","only the last walk through starts the film",41.): return
+	var first=func():
+		if host: trip.advance(c)
+		return row(1).phase==Line.SAFE
+	var arrived=await until(first,"revived passenger also has to use the right stop")
 	trip.release()
+	if not arrived: return
+	if not await until(aboard_view,"the arrival watches the member who is still aboard" if host else "the passenger aboard keeps their own camera and controls"): return
+	await step(8)
+	if not check(j().film.is_empty() and c.public.stage=="home","no countdown bypass"): return
+	await shot("opposite" if host else "next-stop")
+	if not await join_at("arrival-views"): return
+	var last=func():
+		if not host: trip.advance(c)
+		return p.rail_phase=="film"
+	var started=await until(last,"only the last walk through starts the film",41.)
+	trip.release()
+	if not started: return
+	if not check(row(1).phase==Line.SAFE and row(guest_id).phase==Line.SAFE and not j().film.is_empty(),"both passengers crossed before projection"): return
 	if not await until(func():return journey.frame>=1.23,"watch the actual gate pan"): return
 	await shot("film")
 	if not await until(func():return journey.frame>=6.36,"watch through the name stamp"): return
