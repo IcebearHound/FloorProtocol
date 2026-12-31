@@ -2,7 +2,7 @@ extends Control
 ## A close-up of the desk set. Reuse the room's actual telephone, not its
 ## collision shape, highlight or camera; only redraw its viewport on motion.
 const Appearance=preload("res://scripts/registry_skin.gd")
-const Supper=preload("res://scripts/campaign/opposite_setting.gd")
+const Supper=preload("res://scripts/campaign/supper_signal.gd")
 const BONE=Color("ece1c8")
 const LIME=Color("acffcb")
 const BRASS=Color("f5b76d")

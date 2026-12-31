@@ -190,9 +190,20 @@ func catalogue():
 			check(clip is AudioStreamOggVorbis and not clip.loop and clip.get_length()>1. and clip.resource_path in warmed,"incident cut: "+key)
 	var section=Sound.Echo.Section
 	var shift={"terraced":true,"elapsed":74.,"section_file":{},"imprints":{}}
-	var wall=Vector3(-20.52,-8.4,-60.)
-	check(section.cue(shift,Vector3(0,0,5))=="queue" and section.cue(shift,Vector3(3,-1,-16.1))=="sounding","ordinary office into the extra flight")
-	check(section.cue(shift,Vector3(-33.89,-12.6,-41.))=="duplicate","off-map return has its own bed")
+	# Use the current HY-07 survey and a real private return lane. The same
+	# coordinates outside the public building must not change another ear.
+	var grade=section.L
+	var walk=section.Walk
+	var landing=grade.corner(grade.WELLS[walk.MAIN],1.,-grade.HALF,1.4)
+	var wall=preload("res://scripts/campaign/safe07_underprint.gd").END
+	check(section.cue(shift,Vector3(23.,0.,-12.))=="queue" and section.cue(shift,landing)=="sounding","ordinary office into the extra flight")
+	var refund=preload("res://scripts/campaign/safe07_refund.gd")
+	var remote=refund.place(19)+refund.MARK
+	var visitor={"peer_id":2}
+	walk.enter(shift,visitor,walk.RETURN)
+	check(section.cue(shift,remote,walk.lane(shift,visitor))=="duplicate" and section.cue(shift,remote)=="","off-map return has its own bed")
+	check(section.cue(shift,walk.INLET+Vector3(3.,0.,2.))=="duplicate","B4 lower counter carries the duplicate cue")
+	check(section.cue(shift,landing,walk.WEST)=="sounding","return flight keeps the private stair cue")
 	shift.section_file["knock"]=shift.elapsed
 	check(section.adjustment(shift,"queue",wall)<=-12. and section.adjustment(shift,"queue",Vector3.ZERO)==0.,"leave silence around the witness only")
 	for key in Sound.Echo.CUES:
