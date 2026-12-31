@@ -23,6 +23,7 @@ var people={}
 
 func build(eye: Camera3D,code: String,room: Dictionary,j: Dictionary,row: Dictionary,token: String,route):
 	kind=code
+	if cabin: cabin.glass.set_shader_parameter("false_pane",Vector3.ZERO)
 	Masks.grade(eye,kind)
 	root=mount(self,Vector3.ZERO)
 	if kind in Line.CARS or kind in Line.STATIONS:
@@ -32,7 +33,9 @@ func build(eye: Camera3D,code: String,room: Dictionary,j: Dictionary,row: Dictio
 			registry(j)
 		"stop":
 			clinic=Line.stop(j,int(row.cursor))
-			platform(clinic,Line.sign_at(j,clinic))
+			var cursor=int(row.cursor)
+			incident=Line.stop_tell(j,clinic,cursor)
+			platform(clinic,Line.sign_at(j,clinic,cursor),false,Line.sign_at(j,clinic,cursor,true))
 		"snatch","witness":
 			var actor=null
 			if code=="witness":
@@ -44,7 +47,7 @@ func build(eye: Camera3D,code: String,room: Dictionary,j: Dictionary,row: Dictio
 					break
 				actor=attendant(Vector3.ZERO,skin,0,true)
 			clinic=Line.stop(j,int(row.cursor))
-			abduction(clinic,Line.sign_at(j,clinic),actor)
+			abduction(clinic,Line.sign_at(j,clinic,int(row.cursor)),actor)
 		"call","reverse": reverse_train(j.turnback.spurs[token])
 		"lock": interlock()
 		"switch": crossing()
@@ -300,9 +303,7 @@ func tick(j: Dictionary,row: Dictionary,r: Dictionary,t: float,dt: float):
 		"stop":
 			var travel=1.-smoothstep(.04,.63,t) if row.phase=="leaving" else smoothstep(.16,Line.OPEN,t)
 			cabin.slide(travel)
-			for i in curtains.size():
-				curtains[i].rotation.y=(1-2*i)*(.369+.137*sin(t*.743+i))
-			if room_glint: room_glint.light_energy=1.17+.66*cos(t*2.516)
+			if row.phase=="stop" and t>=.58: recheck_stop(row,t)
 		"hooks":
 			hanging(row,r,t)
 		"veil":

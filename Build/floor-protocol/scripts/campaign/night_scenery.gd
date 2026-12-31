@@ -122,7 +122,89 @@ func depot(end: float):
 	Masks.drift(root,Vector3(0,2.123,-8.713),Vector3(7.3,-4.51,20.),261,Color("e7b064af"),.044,.022)
 	finder=Masks.cone(root,Vector3(-1.72,3.571,.162),Vector3(0,1.1,-2.78),Color("ffc481"),3.219,8.08,53.)
 
-func platform(clinic: String,sign: Dictionary,returning:=false):
+var incident={}
+var onlooker=Line.Tells.new()
+var first_bank: Node3D
+var changed_bank: Node3D
+var platform_seat: Node3D
+var paper_stack: Node3D
+var concealed: Node3D
+var reveal_at=-1.
+
+func lamp_bank(sign: Dictionary) -> Node3D:
+	var bank=mount(root,Vector3.ZERO)
+	Print.destination(bank,Vector3(0,2.072,-6.215),sign.name)
+	for i in int(sign.count):
+		var x=(float(i)-float(sign.count-1)*.5)*.731
+		piece("delta" if i==sign.odd else "roundel",bank,Vector3(x,1.226,-6.166))
+	return bank
+
+# Build the prop once, behind the normal view. Rechecks do not spawn
+# another copy or change the destination even if the passenger spins.
+func waiting_room():
+	var left=piece("seat",root,Vector3(-2.388,0,-5.091))
+	var right=piece("seat",root,Vector3(2.581,0,-4.786))
+	left.rotation.y=.394
+	right.rotation.y=-.717
+	paper_stack=piece("papers",root,Vector3(-1.733,0,-3.896))
+	if incident.is_empty(): return
+	var s=int(incident.side)
+	platform_seat=left if s<0 else right
+	concealed=mount(root,Vector3.ZERO)
+	concealed.hide()
+	match incident.prop:
+		"lost","double":
+			# Borrow only the actual umbrella mesh, never another car,
+			# light, seat, sound source or collision body.
+			var copy=MeshInstance3D.new()
+			copy.mesh=cabin.get_node("RedUmbrella").mesh
+			concealed.add_child(copy)
+			copy.position=Vector3(1.73*s,.813,-4.46)
+			copy.rotation.z=s*.1
+			if incident.prop=="double":
+				var twin=copy.duplicate()
+				concealed.add_child(twin)
+				twin.position.x+=s*.18
+				twin.rotation.z=-s*.1
+		"copies":
+			piece("papers",concealed,paper_stack.position+Vector3(.38,.009,-.15))
+		"parcel":
+			piece("baggage",concealed,Vector3(s*1.71,0,-4.287),.34).rotation.y=-s*.29
+		"embers","sparks","scorch":
+			var falling=incident.prop=="scorch"
+			var floor_ash=incident.prop=="embers"
+			var at=Vector3(1.64*s,.43 if floor_ash else 1.44,-4.372)
+			var colour=Color("bac7d3bc") if falling else Color("ffa762ce")
+			Masks.drift(concealed,at,Vector3(.26,.87 if floor_ash else -2.61 if falling else 2.61,.21),13,colour,.26,.026,1.83)
+		"pulse","breath":
+			room_glint=light(concealed,Vector3(s*1.76,1.48,-5.76),Color("efba85") if incident.prop=="pulse" else Color("bedcff"),.39,1.93)
+
+func recheck_stop(row: Dictionary,t: float):
+	if incident.is_empty(): return
+	if reveal_at<0.:
+		var view=Basis.from_euler(Vector3(row.pitch,row.yaw,0.))
+		onlooker.watch(-view.z,Vector3(-row.x,0.,row.d-6.2),row.x)
+		if onlooker.furthest<incident.look: return
+		reveal_at=t
+		concealed.show()
+		if changed_bank:
+			first_bank.hide()
+			changed_bank.show()
+		match incident.prop:
+			"turn": platform_seat.rotation.y+=incident.side*.77
+			"reverse": paper_stack.position.x*=-1.
+			"negative": paper_stack.rotation.y=PI
+	var elapsed=t-reveal_at
+	if incident.pane: cabin.glass.set_shader_parameter("false_pane",Vector3(incident.pane,incident.side,elapsed))
+	match incident.prop:
+		"lift": paper_stack.position.y=.156+.048*sin(elapsed*2.51)
+		"fold": paper_stack.rotation.z=.143+.12*sin(elapsed*1.76); paper_stack.position.y=.104
+		"slide": platform_seat.position.x=incident.side*(2.16+.17*cos(elapsed*1.41))
+		"slide_papers": paper_stack.position.x=-1.733+.54*sin(elapsed*.98)
+		"pulse": room_glint.light_energy=.29+1.64*pow(.5+.5*cos(elapsed*5.85),8.)
+		"breath": room_glint.light_energy=.48+.45*sin(elapsed*2.11)
+
+func platform(clinic: String,sign: Dictionary,returning:=false,initial: Dictionary={}):
 	piece("platform",root)
 	# The original car has a sloped return above each door. The long
 	# bays between them already carry the Four Crossings advertisements.
@@ -138,11 +220,11 @@ func platform(clinic: String,sign: Dictionary,returning:=false):
 		Print.siding(root,Vector3(0,2.072,-6.215),clinic)
 		Print.board(root,Vector3(0,1.232,-6.209),Vector2(2.544,.32),Print.Board.TURNBACK,.94)
 	else:
-		Print.destination(root,Vector3(0,2.072,-6.215),sign.name)
-		for i in int(sign.count):
-			var x=(float(i)-float(sign.count-1)*.5)*.731
-			var odd=not sign.round and i==(int(sign.count)-1 if clinic=="print" else 0)
-			piece("delta" if odd else "roundel",root,Vector3(x,1.226,-6.166))
+		if not initial.is_empty() and initial!=sign:
+			first_bank=lamp_bank(initial)
+			changed_bank=lamp_bank(sign)
+			changed_bank.hide()
+		else: first_bank=lamp_bank(sign)
 	light(root,Vector3(0,2.549,-5.767),Color("cadbc5"),1.133,3.871)
 	light(root,Vector3(.18,3.207,-10.121),Color("ffc779"),3.992,8.107)
 	Masks.cone(root,Vector3(1.497,4.031,-4.276),Vector3(-.461,0,-4.841),Color("c2e6d5"),4.292,7.61,59.)
@@ -150,9 +232,7 @@ func platform(clinic: String,sign: Dictionary,returning:=false):
 	# The same benches, lighting and litter at every public stop. Only
 	# the service siding, after the abduction, shows the real machinery.
 	if not returning:
-		piece("seat",root,Vector3(-2.388,0,-5.091)).rotation.y=.394
-		piece("seat",root,Vector3(2.581,0,-4.786)).rotation.y=-.717
-		piece("papers",root,Vector3(-1.733,0,-3.896))
+		waiting_room()
 		return
 	match clinic:
 		"ward":

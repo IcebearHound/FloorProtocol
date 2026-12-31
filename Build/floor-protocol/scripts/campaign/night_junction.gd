@@ -3,6 +3,7 @@ extends RefCounted
 ## Only the server changes rows. A row belongs to a resident, never a seat
 ## or a transient peer id. Empty rows mean "still on the physical platform".
 const Capsize=preload("res://scripts/campaign/night_capsize.gd")
+const Tells=preload("res://scripts/campaign/night_tells.gd")
 const CARS=["hooks","veil","flood"]
 const STATIONS=["ward","kiln","claim","switch","print"]
 # The last three stops have a stranded car in the bay. A full manifest
@@ -91,11 +92,23 @@ static func stop(j: Dictionary,cursor: int) -> String:
 	# Five is prime: any stride 1..4 visits all five different traps.
 	return STATIONS[posmod((position-1)*stride+floori(j.seed/23.)+floori(cursor/6.),5)]
 
-static func sign_at(j: Dictionary,kind: String=SAFE) -> Dictionary:
+static func car_tell(j: Dictionary) -> Dictionary:
+	var span=3 if int(j.seed)%4==0 else 4
+	return Tells.draw(int(j.seed),train(j),floori(float(j.wave)/span))
+
+static func stop_tell(j: Dictionary,kind: String,cursor: int) -> Dictionary:
+	return Tells.draw(int(j.seed),kind,floori(float(cursor)/(6 if j.has("turnback") else 4)))
+
+static func sign_at(j: Dictionary,kind: String=SAFE,cursor: int=0,first:=false) -> Dictionary:
 	var names=NAMES[floori(int(j.seed)/47.)%NAMES.size()]
 	var rings=2+floori(int(j.seed)/7.)%2
-	return {"name":names[1] if kind in ["ward","switch"] else names[0],
-		"count":5-rings if kind=="kiln" else rings,"round":kind not in ["claim","print"]}
+	var pick=stop_tell(j,kind,cursor)
+	var fault=pick.get("defect",-1)
+	if fault==3: fault=1 if first else 0
+	if fault==4: fault=-1 if first else 2
+	var odd=-1
+	if fault==2: odd=0 if pick.side<0 else rings-1
+	return {"name":names[1] if fault==0 else names[0],"count":5-rings if fault==1 else rings,"round":odd<0,"odd":odd}
 
 static func ticket(j: Dictionary) -> String:
 	var tag=sign_at(j)

@@ -350,7 +350,7 @@ func next_step() -> String:
 		if not e.Space.active(c) and at.x<e.entry.x-4.: return "沿黄线去 07 号门"
 		if trip.get("junction",{}).get("delay",0.)>0.: return "等下一班停稳"
 		if e.interior.has_point(at): return "关门前能退回站台"
-		return "等车停稳，再看看车里"
+		return "车停稳后，转身再看一次"
 	var pending=e.journey.guard("board",trip)
 	if not pending.is_empty(): return pending
 	if e.door_open<.99: return "等车门打开"

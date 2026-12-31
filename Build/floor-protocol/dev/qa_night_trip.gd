@@ -127,5 +127,5 @@ func advance(c):
 	release()
 	if row.phase!="stop" or row.age<1.06 or issued==row.serial: return
 	issued=row.serial; stops.append(int(row.cursor))
-	var display=Line.sign_at(j,Line.stop(j,row.cursor))
+	var display=Line.sign_at(j,Line.stop(j,row.cursor),int(row.cursor))
 	key(c,KEY_E if display==Line.sign_at(j) else MOUSE_BUTTON_LEFT)

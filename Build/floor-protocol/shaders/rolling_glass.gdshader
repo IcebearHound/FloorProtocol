@@ -19,6 +19,9 @@ uniform vec3 ledge_lamp;
 uniform float lamp_pitch;
 uniform int lamp_count;
 uniform float cabin_light = 1.0;
+// Inspection only: one far pane. Independent from the passenger's
+// handprint, window lights and rain on the moving train.
+uniform vec3 false_pane = vec3(0.);
 uniform float trace;
 uniform float hand_x;
 uniform float hand_y;
@@ -144,6 +147,28 @@ void fragment() {
 	col += vec3(.059,.076,.091) * fresnel * (.28+.42*cabin_light);
 	col += vec3(.032,.055,.062) * (.115 + mist*mist*.81 + rain*.13) * (.44+.56*cabin_light);
 	col += bead * (.18*sqrt(max(col,vec3(0.))) + vec3(.017,.025,.029)*cabin_light);
+
+	if (false_pane.x > .5 && !end && point.z < 0.) {
+		float x = point.x*false_pane.y;
+		float t = false_pane.z;
+		float pane = 1.-smoothstep(.61,.78,abs(x-.34));
+		float veil = 0.;
+		if (false_pane.x < 1.5) {
+			// The reflected pole leans towards the observer; the steel
+			// one stays plumb. Only the copy sways when the car settles.
+			float phantom = x+.19*slope.x-.39-.17*(point.y-1.45)-.059*sin(t*2.34);
+			veil = .68*line(phantom,.009,.021)+.31*line(phantom-.036,.005,.016);
+		} else if (false_pane.x < 2.5) {
+			float breath = .88+.12*sin(2.72*t);
+			vec2 print_at = vec2(x-.36,point.y-1.47)*vec2(3.5,5.);
+			veil = (1.-smoothstep(.41,1.22,length(print_at)/breath))*(.38+mist+.36*bead);
+		} else {
+			float height = point.y-1.44-.12*sin(t*1.35)-.024*sin(12.*x-t*2.3);
+			veil = .59*line(height,.006,.017)+(.09+.23*bead)*(1.-smoothstep(-.043,0.,height));
+		}
+		col += pane*veil*vec3(.214,.271,.324);
+		opacity = mix(opacity,1.,clamp(.42*pane*veil,0.,1.));
+	}
 
 	// A print blooms at the knock. The person in the aisle and this residue
 	// share the host's recognition timestamp, including a late join.

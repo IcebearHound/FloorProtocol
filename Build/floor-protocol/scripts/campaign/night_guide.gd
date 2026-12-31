@@ -60,7 +60,7 @@ func platform(route,j,p,allowed: bool):
 			prompt="队友正在"+ "、".join(names.slice(0,2))+"找出口"
 			urgent=false
 		elif route.choosing(route.c.public.five_day):
-			title="07 号门"
+			title="07 号门　·　先看车内，再回头看一次"
 			var dwell=float(j.get("dwell",0.))
 			urgent=j.delay<=0. and dwell>=Line.DWELL-Line.WARNING
 			# Give back the view over the doorway once the doors have settled.
@@ -134,7 +134,7 @@ func sync(route,j: Dictionary,token: String,row: Dictionary,room: Dictionary,p,o
 				var wait="等队友从外侧开闸" if token==turn.victim else "等被拖走的队友到闸内"
 				prompt="%s   ·   %s  摇铃保护闯关的队友"%[wait,exit_key]
 		"stop":
-			title="临时停靠"
+			title="回头再核对" if row.phase=="stop" and row.age<4.8 else "临时停靠"
 			prompt="车门关闭，驶向下一站" if row.phase=="leaving" else "开门中" if row.age<Line.OPEN else "车门即将关闭" if row.age>Line.STOP_TIME-Line.WARNING else "%s  下车    ·    留在车内续乘    ·    %s  跳过等候"%[exit_key,skip_key]
 		"gate":
 			title="接应通道"

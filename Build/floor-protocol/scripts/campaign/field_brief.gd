@@ -320,7 +320,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				if not trip.get("waiting",[]).is_empty(): return ["等同伴回来","车上还给他留着座位。\n人齐了再走。"]
 				if not trip.get("junction",{}).get("film",{}).is_empty(): return ["过闸了","人到齐了。前面就是 SAFE-07。"]
 				if float(trip.get("ride_seconds",0))>=preload("res://scripts/campaign/five_day_train_departure.gd").DURATION:
-					return ["认准下车站","站名、灯的形状和数量都要对。\n没看准就留在车上，等下一圈。"]
+					return ["认准下车站","回头再看，站名和灯还跟票上一样吗？\n没看准就留在车上，等下一圈。"]
 				if float(trip.get("watch",{}).get("gone",-1))>=0.:
 					if call.get("returned",false): return ["票剪好了","剪票声停了。走道又空了。"]
 					return ["车厢安静了","刚才那阵脚步声停了。\n座位上的人，一个都没少。"]
@@ -328,7 +328,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 					return ["收好伤情卡","原来的伤情卡拿回来了。\n到 SAFE-07 还要交给医生。"]
 				return ["前往安全区","人到齐了，车门正在合上。\n伤情卡还在护士手里。"]
 			if d.has("medical") and d.has("train"): return ["07 号门",""]
-			if d.has("medical"): return ["07 号门","门会自己开。等车停稳，再看看车里。"]
+			if d.has("medical"): return ["07 号门","车门会自己开。先看车里，转过身，再看一次。"]
 			if d.has("terminal"): return ["医务岗",""]
 			if d.has("answer"): return ["列车终端",""]
 			if d.has("route"):

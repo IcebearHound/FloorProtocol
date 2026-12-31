@@ -135,7 +135,17 @@ func enter_car(s: Dictionary) -> bool:
 	if e.door_open<.99 or e.bar.collision_layer!=0 or panels.stop.collision_layer!=0: return false
 	if not e.transfer.input(KEY_E) or not e.transfer.input(MOUSE_BUTTON_LEFT): return false
 	if c.panel.visible or s.observed_train or not s.junction.people.is_empty(): return false
-	await shot("waiting-"+e.journey.Line.train(s.junction))
+	var consist=e.journey.consist
+	var kind=e.journey.Line.train(s.junction)
+	await shot("waiting-"+kind)
+	for angle in [PI*.5,PI,0.]:
+		p.yaw=angle
+		await frames(4)
+	if kind==e.journey.Line.SAFE:
+		if not consist.draw.is_empty() or not consist.active_trim.is_empty(): return false
+		if e.windows.glass.get_shader_parameter("false_pane")!=Vector3.ZERO or e.windows.cloth.get_shader_parameter("seam")!=Vector3.ZERO: return false
+	elif consist.witness.furthest!=e.journey.Line.Tells.BACK or consist.active_trim!=consist.draw.trim: return false
+	await shot("rechecked-"+kind)
 	Walk.keys(Vector2.UP)
 	for tick in 180:
 		if e.aboard(p): break

@@ -42,11 +42,12 @@ func _initialize():
 			if stop==Line.SAFE:
 				variants[i]=true
 				check(i>=3,"at least three decoys before the ticket can match")
-			check((Line.sign_at(plan,stop)==ticket)==(stop==Line.SAFE),"one matching platform with visible clues")
+			check((Line.sign_at(plan,stop,i)==ticket)==(stop==Line.SAFE),"one matching platform with visible clues")
 		check(kinds.size()==6,"five different traps, one exit")
 	check(slots.size()==4,"neither first nor last is a guaranteed safe choice")
 	check(variants.size()==3,"the true station is not a fixed ordinal")
 	boarding_gap()
+	second_look()
 	var saved=Line.make(165)
 	saved.erase("timetable")
 	saved.erase("dwell")
@@ -66,6 +67,52 @@ func _initialize():
 	crew()
 	print("NIGHT_JUNCTION checks=",count," failures=",failed)
 	quit(0 if failed.is_empty() else 1)
+
+func second_look():
+	var gaze=Line.Tells.new()
+	gaze.watch(Vector3.BACK,Vector3.FORWARD,0.)
+	gaze.watch(Vector3.FORWARD,Vector3.FORWARD,0.)
+	gaze.watch(Vector3.UP,Vector3.FORWARD,0.)
+	check(gaze.furthest==Line.Tells.OPEN,"arriving backwards or looking up isn't a recheck")
+	gaze.watch(Vector3.RIGHT,Vector3.FORWARD,0.)
+	gaze.watch(Vector3.FORWARD,Vector3.FORWARD,0.)
+	check(gaze.furthest==Line.Tells.SIDE,"side glance survives looking back but isn't a full turn")
+	gaze.watch(Vector3.BACK,Vector3.FORWARD,0.)
+	gaze.watch(Vector3.FORWARD,Vector3.FORWARD,0.)
+	check(gaze.furthest==Line.Tells.BACK,"turn and see the second state")
+	var step=Line.Tells.new()
+	step.watch(Vector3.FORWARD,Vector3.FORWARD,0.)
+	step.watch(Vector3.FORWARD,Vector3.FORWARD,.94)
+	check(step.furthest==Line.Tells.SIDE,"sidestep without turning")
+	var j=Line.make(157)
+	var variants={}
+	for wave in 20:
+		j.wave=wave
+		var car=Line.train(j)
+		var pick=Line.car_tell(j)
+		check(pick==Line.car_tell(JSON.parse_string(JSON.stringify(j))),"same fittings on resume")
+		if car==Line.SAFE:
+			check(pick.is_empty(),"real train has no false fittings")
+			continue
+		if not variants.has(car): variants[car]=[]
+		var pair=pick.near+"/"+pick.trim
+		check(pair not in variants[car],"no repeated fitting pair: "+car)
+		variants[car].append(pair)
+	for car in Line.CARS: check(variants.get(car,[]).size()==5,"five service variants: "+car)
+	var ticket=Line.sign_at(j)
+	for kind in Line.STATIONS:
+		var defects={}
+		for lap in 5:
+			var cursor=lap*6
+			var clue=Line.stop_tell(j,kind,cursor)
+			defects[clue.defect]=true
+			var initial=Line.sign_at(j,kind,cursor,true)
+			var verified=Line.sign_at(j,kind,cursor)
+			check((initial==ticket)==(clue.defect==4),"only the delayed lamp starts as a match")
+			check((initial!=verified)==(clue.defect>=3) and verified!=ticket,"after the turn the decoy never matches")
+			check(verified.odd==-1 if verified.round else verified.odd in [0,verified.count-1],"one readable wrong lamp")
+		check(defects.size()==5,"five distinct stop variants: "+kind)
+	check(Line.stop_tell(j,Line.SAFE,0).is_empty() and Line.sign_at(j,Line.SAFE,0,true)==ticket,"the right stop never changes")
 
 func boarding_gap():
 	var a=Line.start(Line.make(0),"A",0,"stop")

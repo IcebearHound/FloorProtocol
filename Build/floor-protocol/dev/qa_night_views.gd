@@ -165,6 +165,24 @@ func run():
 		if place==Line.SAFE: actual=i
 		Line.start(j,"A",i,"stop")
 		await shot("stop-"+place)
+		var stage=lens.stage
+		assert(stage.reveal_at<0.)
+		j.people.A.yaw=PI*.5
+		await shot("side-"+place,false,false,2.17)
+		if place!=Line.SAFE:
+			assert(stage.concealed.visible==(stage.incident.look==Line.Tells.SIDE))
+		j.people.A.yaw=PI
+		await shot("rear-pane-"+place,false,false,2.78)
+		var pane=lens.cabin.glass.get_shader_parameter("false_pane")
+		assert(pane.x==stage.incident.get("pane",0))
+		assert(e.windows.glass.get_shader_parameter("false_pane")!=pane or pane.x==0.)
+		j.people.A.yaw=0.
+		await shot("rechecked-"+place,false,false,3.42)
+		if place==Line.SAFE:
+			assert(stage.reveal_at<0. and stage.first_bank.visible)
+		else:
+			assert(stage.concealed.visible and stage.reveal_at>=0.)
+			if stage.changed_bank: assert(stage.changed_bank.visible and not stage.first_bank.visible)
 		if i==0:
 			cabin=lens.cabin
 			assert(cabin.leaves.size()==2 and cabin.lamp.emission_enabled)

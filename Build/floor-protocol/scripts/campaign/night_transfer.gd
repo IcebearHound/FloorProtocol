@@ -421,7 +421,7 @@ func visuals(s: Dictionary,delta: float):
 		consist=preload("res://scripts/campaign/night_train.gd").new()
 		e.train_frame.add_child(consist)
 		consist.install(e)
-	if consist: consist.sync(e,j,platform)
+	if consist: consist.sync(e,j,platform,p.camera if show and not p.downed and p.rail_phase.is_empty() else null)
 	var observing=p.rail_phase==Line.SAFE or p.fully_dead()
 	var person=p
 	if observing and is_instance_valid(g.spectator):
@@ -480,6 +480,7 @@ func visuals(s: Dictionary,delta: float):
 func clear():
 	if e and is_instance_valid(e.c) and is_instance_valid(e.c.game):
 		for p in e.c.game.players.values(): set_phase(p,"")
+	if is_instance_valid(consist): consist.reset_trim()
 	for object in [lens,beacon,consist]:
 		if is_instance_valid(object): object.queue_free()
 	lens=null; beacon=null; consist=null

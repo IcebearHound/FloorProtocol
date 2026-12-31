@@ -1416,7 +1416,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 			var note="06:00　第"+f.codes.batch+"批\n识别语："+f.codes.answer+"\n维护段："+f.codes.section+"\n黄线后先核验，再上开往 SAFE-07 的列车。"
 			if trip.get("sources",{}).has("radio"): note=EvacChecks.content("pipe",trip,f)
 			evidence(model,"dawn_broadcast","电池收音机正式频道",note)
-		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","07 号门自动开启。车停稳后，车里的东西也该停了。\n有不对劲的地方，就留在站台等下一班。")
+		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","07 号门自动开启。先记住车里的样子，转过身，再看一眼。\n有不对劲的地方，就留在站台等下一班。")
 		"E-02/train": evidence(model,"train_observed","实际车厢与站台现场","门开了，两只吊环晃了一会儿，一起停了。")
 	return effects
 
