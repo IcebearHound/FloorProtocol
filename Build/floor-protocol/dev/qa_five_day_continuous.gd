@@ -218,6 +218,11 @@ func scheduler_diagnostic() -> Dictionary:
 	return data
 func key(code: int,pressed: bool=true,poll: bool=false):
 	var event=preload("res://dev/pointer_phone_input.gd").field_event(code,pressed)
+	# ReviewPointer never captures the desktop; refresh() clears engagement
+	# every frame. Simulate a field click in its already focused gameplay
+	# session, not a click to reacquire the desktop after Alt+Tab.
+	if pressed and event is InputEventMouseButton and game.pointer is ReviewPointer and not game.pointer.blocked():
+		game.pointer.engaged=true
 	if poll:
 		Input.parse_input_event(event); Input.flush_buffered_events()
 	if pressed: print("ROUTE_KEY ",code," ui=",game.ui_block," modal=",c.modal_key," aim=",c.aim()," focus=",game.pointer.focused," talking=",c.actions.talking," gear=",p.inventory.equipped)
@@ -1107,34 +1112,38 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			key(KEY_E); key(KEY_E,false); await step(6)
 			if not check(c.panel.visible and c.modal_key=="five_evac_record" and c.five_day.evacuation.record_key=="five_evac_phone","E lifts the actual handset"): return false
 			return await station_callback()
-		if task_id in ["route","medical"]:
+		if task_id in ["batch","terminal"]:
+			await capture_endpoint("checkpoint-"+task_id)
+			key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(6)
+			if not check(c.panel.visible and c.modal_key=="five_evac_record" and c.field_panel.has_dock and c.five_day.evacuation.record_key==target_id,"左键 shows just this physical source: "+task_id): return false
+			await capture_endpoint("source-"+task_id)
+			if task_id=="batch" and OS.get_environment("FLOOR_PROTOCOL_COUNTER_PASS")=="1":
+				var desk=c.five_day.evacuation.receiver
+				for tick in 440:
+					if desk.card.is_visible_in_tree(): break
+					await step()
+				if not check(desk.card.is_visible_in_tree(),"attendant lifts the actual badge while we read"): return false
+				await step(42)
+				if not check(desk.credential.is_visible_in_tree() and desk.credential.text==c.public.five_day.world.evacuation.sources.staff.credential and c.modal_key=="five_evac_record","readable credential shares the source without auto-accepting"): return false
+				await capture_endpoint("counter-pass")
+			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+			if not check(not c.panel.visible and c.aim()==target_id,"closing the source returns to the same world target"): return false
+		if task_id in ["batch","route","medical"]:
 			if task_id=="medical": await capture_endpoint("checkpoint-medical")
 			var document=c.five_day.evacuation.transfer.document(task_id)
 			for i in 60:
 				if not p.inventory.busy(p): break
 				await step()
+			if task_id=="batch":
+				if not check(c.five_day.evacuation.transfer.hint(c.aim())=="[ E ] 出示检修图" and not c.public.five_day.done.has("batch"),"reading the credential does not submit the drawing"): return false
 			if not c.public.five_day.done.has(task_id) and c.five_day.evacuation.transfer.handing.is_empty():
 				key(KEY_E); key(KEY_E,false)
 			if not await packed_evacuation_document(document): return false
+			var receipt="route" if task_id=="batch" else task_id
 			for i in 120:
-				if c.public.five_day.done.has(task_id): break
+				if c.public.five_day.done.has(receipt): break
 				await step()
-			return check(c.public.five_day.done.has(task_id) and not c.panel.visible,"one gesture shows the original "+document)
-		await capture_endpoint("checkpoint-"+task_id)
-		key(MOUSE_BUTTON_LEFT); key(MOUSE_BUTTON_LEFT,false); await step(6)
-		if not check(c.panel.visible and c.modal_key=="five_evac_record" and c.field_panel.has_dock and c.five_day.evacuation.record_key==target_id,"左键 shows just this physical source: "+task_id): return false
-		await capture_endpoint("source-"+task_id)
-		if task_id=="batch" and OS.get_environment("FLOOR_PROTOCOL_COUNTER_PASS")=="1":
-			var desk=c.five_day.evacuation.receiver
-			for tick in 440:
-				if desk.card.is_visible_in_tree(): break
-				await step()
-			if not check(desk.card.is_visible_in_tree(),"attendant lifts the actual badge while we read"): return false
-			await step(42)
-			if not check(desk.credential.is_visible_in_tree() and desk.credential.text==c.public.five_day.world.evacuation.sources.staff.credential and c.modal_key=="five_evac_record","readable credential shares the source without auto-accepting"): return false
-			await capture_endpoint("counter-pass")
-		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-		if not check(not c.panel.visible and c.aim()==target_id,"closing the source returns to the same world target"): return false
+			return check(c.public.five_day.done.has_all([task_id,receipt]) and not c.panel.visible,"one gesture shows the original "+document)
 	if c.five_day.interaction.automatic(event,task):
 		if event=="D3-02" and task_id=="door":
 			var door=c.five_day.clinic.DOOR
