@@ -5,6 +5,8 @@ extends Control
 const HATCH_VIEW_SIZE=Vector2(190,132)
 const HATCH_VIEW_MARKS='<path d="M55 13H175V111H55Z M82 123h66"/><rect x="12" y="19" width="27" height="13" rx="3"/><path d="M15 32v12c0 24 21 24 21 0V32"/><rect x="49" y="26" width="18" height="11" rx="2"/><rect x="49" y="88" width="18" height="11" rx="2"/><rect x="162" y="58" width="22" height="12" rx="2"/>'
 const Ink=preload("res://scripts/registry_skin.gd")
+const Survey=preload("res://scripts/campaign/well_survey.gd")
+const GATE=Vector2(685,210)
 const PAPER=Color("eee8c9")
 const NAVY=Color("123a51")
 const LINE=Color("afd3d9")
@@ -15,7 +17,7 @@ const SECTIONS=["去地铁","检修井","工具箱","闭锁","活地板"]
 const SYMBOLS=["metro","ladder","tools","lock","hatch"]
 const NOTES=[
 	"从活地板向东，岔口左转。穿过地铁闸，沿井边步道去核验区。",
-	"车库西墙外，沿花池找井口。梯笼只进一人，关紧门再按住下行，松手停。",
+	"沿车库西墙去侧院。梯笼只装得下一人；备用开关在井底，屋里接不了电。",
 	"在屋内开外墙喇叭，再用导索送箱。下井的人走近工具箱就能接住，不用绕路。",
 	"井下铭牌要对上维护段。装模块，等拨杆回位再摇紧。地铁闸和市政栅各锁各的。",
 	"站在卫生间门口看，马桶旁有两处固定点。靠墙的旧锁座也得试。"
@@ -67,6 +69,7 @@ func legend(c):
 		button.focus_entered.connect(queue_redraw); button.focus_exited.connect(queue_redraw)
 		add_child(button); tabs.append(button); c.field_panel.keys[KEY_1+i]=button
 	note=c.label("",20); note.name="MarginPencil"
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	note.position=Vector2(63,526); note.size=Vector2(855,70)
 	note.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; note.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	note.add_theme_font_override("font",Ink.BODY)
@@ -89,8 +92,18 @@ func select(index: int,manual=true):
 			tracing=false; chapter.request("five_archive","municipal","")
 		elif index==0 and tracing: chapter.request("five_archive","metro","")
 	for i in tabs.size(): tabs[i].set_pressed_no_signal(index==i)
-	note.text="03 的锁座锈穿了。先用横杆顶住，合上盖板后还得补上最后的锁销。" if index==4 and 2 in locks else NOTES[index]
+	update_note()
 	queue_redraw()
+
+func update_note():
+	note.text=NOTES[selected]
+	if selected==4 and 2 in locks: note.text="03 的锁座锈穿了。先用横杆顶住，合上盖板后还得补上最后的锁销。"
+	if selected!=0: return
+	if not power:
+		note.text="从卫生间下去，得过地铁闸才能到车站。闸门没电，打不开。\n先派一人去侧院井底接电。屋里能开喇叭、送工具。"
+	elif not latched: note.text="电通了，闸门还不能用。等井底的指针回位，摇紧红轮。"
+	elif chapter.public.five_day.event in ["D5-03","D5-04"]:
+		note.text="地铁闸修好了，先带拓印回屋。等正式通知再撤离。市政隔离栅仍是另一条线。"
 
 func _process(_delta):
 	if not is_instance_valid(chapter) or not is_visible_in_tree(): return
@@ -98,7 +111,12 @@ func _process(_delta):
 	# pauses the same route; other readers must trace their own.
 	var u=chapter.five_day.underground
 	var at=1. if u.traced() else clampf(u.read_seconds()/5.,0.,1.)
-	if at==progress: return
+	var s=chapter.public.five_day.world.get("underground",{})
+	var changed=power!=s.get("metro_power",false) or latched!=s.get("metro_latched",false)
+	if changed:
+		power=s.get("metro_power",false); latched=s.get("metro_latched",false)
+		update_note()
+	if at==progress and not changed: return
 	if progress>=0 and progress<1 and at>=1: chapter.game.sound.ui("confirm")
 	progress=at
 	queue_redraw()
@@ -153,29 +171,39 @@ func diagram():
 	draw_dashed_line(Vector2(205,314),Vector2(205,369),LINE,1.6,5.)
 	draw_dashed_line(Vector2(585,425),Vector2(975,425),LINE,1.6,7.)
 	# Gates are independent, with a separate isolation path to the south.
-	ink(Vector2(612,277),"交汇口",19)
+	ink(Vector2(607,306),"交汇口",19)
 	ink(Vector2(313,274),"干 式 支 路    →    东",19)
-	ink(Vector2(148,246),"导索",17)
+	ink(Vector2(219,197),"导索",17)
 	ink(Vector2(630,156),"地铁分隔闸",20,PAPER)
-	ink(Vector2(645,250),"闭锁" if latched else "未锁" if power else "失电",18,LINE if latched else RUST)
+	ink(Vector2(621,265),"已修好" if latched else "待锁紧" if power else "断电 · 不通",18,LINE if latched else RUST)
 	ink(Vector2(793,250),"井边步道  →  核验区",19,PAPER)
 	ink(Vector2(625,359),"市政隔离栅",19)
 	ink(Vector2(829,402),"排水检修步道",18)
 	ink(Vector2(618,466),"市政侧单独隔离",18,RUST)
 	draw_line(Vector2(685,165),Vector2(685,192),LINE,1.3)
-	trace(PATHS[0],progress,GOLD,5.)
+	# Stop the live trace at the fault. The faint remainder is the
+	# promised evacuation route, never an invitation to descend yet.
+	var limit=(GATE.x-START.x+HUB.y-GATE.y)/(994.-START.x+HUB.y-GATE.y)
+	trace(PATHS[0],progress if latched else minf(limit,progress),GOLD,5.)
+	if not latched and progress>=limit:
+		draw_dashed_line(GATE+Vector2(31,0),Vector2(987,210),GOLD,3.,10.)
 	if selected!=0: trace(PATHS[selected],1.,Color("8de3d0"),5.)
 	for point in [HUB,START,WELL,Vector2(318,210)]:
 		draw_circle(point,12,NAVY,true,-1,true); draw_circle(point,10,PAPER,false,2.3,true)
 		draw_circle(point,4,GOLD,true,-1,true)
 	for i in 2:
-		var at=Vector2(685,210) if i==0 else Vector2(585,351)
+		var at=GATE if i==0 else Vector2(585,351)
 		draw_set_transform(at,0 if i==0 else PI/2)
 		rect(-12,-23,24,46,DARK)
 		for y in [-21,17]: rect(-17,y,34,4,PAPER)
 		rect(-3,-19,6,38,RUST if i==1 or not power else GOLD)
 		draw_set_transform(Vector2.ZERO)
 	draw_polyline(PackedVector2Array([Vector2(972,195),Vector2(998,210),Vector2(972,225)]),GOLD,3.,true)
+	if not latched:
+		Survey.ring(self,GATE,Vector2(33,36),RUST,NAVY)
+		Survey.ring(self,WELL,Vector2(27,26),GOLD,NAVY)
+		draw_polyline(PackedVector2Array([Vector2(127,227),Vector2(152,263),Vector2(284,263)]),GOLD,1.9,true)
+		ink(Vector2(160,258),"井底接电" if not power else "井底锁紧",19,GOLD)
 	if hatch_view: draw_texture_rect(hatch_view,Rect2(51,351,203,141),false)
 	for i in 3:
 		var at=[Vector2(114,384),Vector2(114,450),Vector2(236,419)][i]

@@ -494,10 +494,10 @@ const RESULTS={
 	"D4-04/sweep_2":"北卧 · 枕头响了两声","D4-04/repair":"门框修好了，脚印也断了","D4-04/cache":"已清点储备",
 	"D4-04/rest":"天亮了",
 	"D5-01/broadcast":"通告编号和频道记下了","D5-01/siege":"外面被围住了",
-	"D5-02/folder":"找到了旧图纸","D5-02/indicator":"地铁侧的闸门没电","D5-02/route":"两道闸不是同一个开关",
+	"D5-02/folder":"找到了旧图纸","D5-02/indicator":"地铁侧的闸门没电","D5-02/route":"地铁闸的备用开关在侧院井底",
 	"D5-02/lock":"旧锁座锈了",
 	"D5-03/cage":"进了梯笼","D5-03/plate":"看清了铭牌段号","D5-03/module":"旁路模块就位",
-	"D5-03/mark":"看清了回位标记","D5-03/crank":"最后一段锁上了","D5-03/rubbing":"拓印收好了",
+	"D5-03/mark":"看清了回位标记","D5-03/crank":"闸门修好了，撤离时就能打开","D5-03/rubbing":"拓印收好了",
 	"D5-03/return":"回到了地面",
 	"D5-04/delay":"脚步声远了","D5-04/cache":"图纸和工具已装箱","D5-04/bar":"横杆已扣紧",
 	"D5-04/gather":"人都到齐了，内门已锁",
@@ -777,7 +777,7 @@ static func field_title(data: Dictionary) -> String:
 		"D2-01":"另一张面单","D2-02":"洗衣房","D2-03":"备用电源","D2-04":"后巷的三盏灯",
 		"D3-01":"蓝布边","D3-02":"多敲一下","D3-03":"趁热吃","D3-04":"最后过门的人","D3-05":"四道门","D3-06":"车库异响",
 		"D4-01":"三份证词","D4-02":"做足准备","D4-03":"枕边","D4-04":"楼下的警报",
-		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"修复地铁闸","D5-04":"最后一间房",
+		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"修好撤离路上的闸门","D5-04":"最后一间房",
 		"D5-05":"浴室里的广播","D5-06":"脚下的敲门声","D5-07":"等天亮",
 		"E-01":"清晨六点","E-02":"黄线那边"
 	}
@@ -1288,7 +1288,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D5-01/broadcast": evidence(model,"tv_baseline","国家应急广播 · "+f.codes.notice,"预计次日 00:30 在槐荫站接应。出发前另报批次和集合地点。先核验，再确认列车开往 SAFE-07。保持联络，继续收听。正式频道："+f.codes.frequency)
 		"D5-02/folder": items.blueprint=true; evidence(model,"blueprint","车库里的检修图","从卫生间地板下走干燥的岔路，经过排水井旁的步道，就能到地铁检修通道。地铁闸和市政隔离栅各有一套开关。路段编号："+f.codes.section)
 		"D5-02/indicator":
-			evidence(model,"bypass_indicator","屋内机械指示窗","地铁闸断电了。备用供电线路的位置和图纸上一样。")
+			evidence(model,"bypass_indicator","屋内机械指示窗","地铁闸断电，打不开。从卫生间下去也过不了这道闸。屋里能看状态、开喇叭和送工具，只有侧院井底能接上备用电源。")
 			var echo="灯丝亮了两下。地板也在跳。"
 			if f.world.get("backwash","")=="wet": echo="负一层门里的那个人，又在敲了。这回隔的是脚下这层木板。"
 			elif f.world.get("procession",{}).get("claimed",false): echo="我停下，屋里的脚步没停。这回它们都走进了墙里。"

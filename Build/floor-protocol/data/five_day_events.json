@@ -2267,12 +2267,12 @@
       "id": "D5-03",
       "day": 5,
       "minute": 720,
-      "title": "接通检修井旁路",
+      "title": "修好撤离路上的地铁闸",
       "tasks": [
         {
           "id": "cage",
           "station": "service_well",
-          "title": "确认原图与机械指示，一人进入手动梯笼",
+          "title": "地铁闸断电，地下去不了车站。派一人去侧院井底接电",
           "needs": [],
           "required": true,
           "mode": "interact"
@@ -2311,7 +2311,7 @@
         {
           "id": "crank",
           "station": "well_crank",
-          "title": "手摇完成末段闭锁",
+          "title": "转紧红轮，让闸门在撤离时能正常开合",
           "needs": [
             "mark"
           ],
@@ -2332,7 +2332,7 @@
         {
           "id": "return",
           "station": "home_door",
-          "title": "借监控与警报窗口安全返回",
+          "title": "先看井口，带拓印回屋等正式撤离通知",
           "needs": [
             "rubbing"
           ],

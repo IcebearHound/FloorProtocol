@@ -2,6 +2,7 @@ extends "res://scripts/campaign/legacy_phone_map.gd"
 ## Geometry is baked from the playable scene; no per-frame scene scans.
 static var atlas: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://assets/huaiyin-v6-cartography.json"))
 const Print=preload("res://scripts/campaign/survey_sheet.gd")
+const Survey=preload("res://scripts/campaign/well_survey.gd")
 const Forecourt=preload("res://scripts/campaign/forecourt_plan.gd")
 const HEADER=40.
 const PAPER=Color("f9f3e7")
@@ -67,6 +68,7 @@ func route_readback() -> Dictionary:
 	var title=str(live_route.get("title",""))
 	var distance="%s m"%roundi(live_route.distance) if status=="ready" else ""
 	var notes: PackedStringArray=[]
+	if Survey.active(chapter) and chapter.handbook.map_route_mode=="task": notes.append(Survey.note(chapter.public.five_day))
 	if live_route.get("mobile",false): notes.append("在手机中操作")
 	if live_route.get("staged",false) and status=="ready":
 		# The drawn line may stop at a closed door or lift. Its length
@@ -169,6 +171,7 @@ func landmarks(lower: bool,apron: bool=false):
 		badge(screen_point(Vector2(44,-74)),"metro","槐荫里站 · 站台")
 		badge(screen_point(Vector2(-22,-74)),"stairs","站厅楼梯",zoom>=1.5,10)
 		for key in ["five_gate_metro_near","five_gate_municipal_near"]:
+			if key=="five_gate_metro_near" and Survey.active(chapter): continue
 			var gate=chapter.targets.get(key)
 			if not is_instance_valid(gate) or zoom<2: continue
 			var at=chapter.map.to_local(gate.global_position)
@@ -354,6 +357,8 @@ func _ready():
 	if not Print.streets: Print.streets=Print.print_layer(surfaces)
 	if not Print.tunnels: Print.tunnels=Print.print_layer(underground)
 	if collect_stops(): fit_on_open=true
+	if Survey.active(chapter) and chapter.handbook.map_route_mode=="task" and chapter.handbook.tracked_place.is_empty() and chapter.handbook.tracked_job.is_empty():
+		fit_on_open=true
 	# Looking up a companion frames its floor without replacing a tracked
 	# errand, route or shared pin. Subsequent map opens follow the player.
 	var focus: Vector3=chapter.handbook.map_focus_request
@@ -425,6 +430,7 @@ func frame_route():
 	var origin=chart_position(chapter.game.local_player)
 	var bounds=Rect2(Vector2(origin.x,origin.z),Vector2.ZERO)
 	var target_key=str(live_route.get("key",""))
+	var survey=Survey.active(chapter) and chapter.handbook.map_route_mode=="task" and chapter.handbook.tracked_place.is_empty() and chapter.handbook.tracked_job.is_empty()
 	var dealer=target_key==Motors.DESK or target_key.begins_with(Motors.BAY)
 	if not dealer and not stop_points.is_empty() and not chapter.public.five_day.done.has("map"):
 		layer=0
@@ -432,10 +438,15 @@ func frame_route():
 	else:
 		layer=-1
 		var target=live_route.get("final_goal",live_route.get("goal",Vector3.INF))
-		if not target.is_finite():
+		if target.is_finite():
+			var at=chapter.map.to_local(target)
+			bounds=bounds.expand(Vector2(at.x,at.z))
+		elif not survey:
 			reset_view(); return
-		var at=chapter.map.to_local(target)
-		bounds=bounds.expand(Vector2(at.x,at.z))
+		if survey:
+			# Keep both sheets in register when the player switches floors.
+			for lower in [false,true]:
+				for mark in Survey.points(chapter,lower): bounds=bounds.expand(mark.at)
 		for point in route_points: bounds=bounds.expand(Vector2(point.x,point.z))
 	# Fit both ends, every computed bend and the badges, not a guessed
 	# fraction of a route. Never override a subsequent manual pan or zoom.
@@ -447,10 +458,10 @@ func frame_route():
 		if live_route.key in [Forecourt.Sheet.CLAIM,Forecourt.Sheet.CLOCK_FACE,Forecourt.Sheet.DESK]:
 			bounds=bounds.expand(Forecourt.CLOCK+station_offset)
 			bounds=bounds.expand(Forecourt.Sheet.LOUNGE.get_center()+station_offset)
-	bounds=bounds.grow(8.)
+	bounds=bounds.grow(2.5 if survey else 8.)
 	center=bounds.get_center()
 	var room=Vector2(size.x-138,size.y-HEADER-124)
-	zoom=clampf(minf(room.x/bounds.size.x,room.y/bounds.size.y)/print_scale(),1.,8. if near_station else 3.25)
+	zoom=clampf(minf(room.x/bounds.size.x,room.y/bounds.size.y)/print_scale(),1.,8. if near_station or survey else 3.25)
 	clamp_center()
 	persist(); refresh_readback()
 
@@ -599,13 +610,15 @@ func _draw():
 	occupied_labels.append(Rect2(8,size.y-45,Print.scale_m(factor())*factor()+23,38))
 	draw_stops()
 	if not external_readback: occupied_labels.append(Rect2(0,size.y-68,size.x,40))
+	Survey.draw(self,font,lower,here)
 	var key=chapter.handbook.destination()
 	var goal=Vector3.INF
 	if chapter.handbook.map_route_mode!="pin" and is_instance_valid(chapter.targets.get(key)):
 		goal=chapter.map.to_local(live_route.goal if live_route.has("recover") and key==live_route.key else chapter.targets[key].global_position)
 	var point=screen_point(Vector2(goal.x,goal.z)) if goal.is_finite() else Vector2.INF
 	var close_goal=goal.is_finite() and (goal.y<-.5)==(local.y<-.5) and point.distance_to(here)<24
-	if goal.is_finite() and not close_goal:
+	var annotated=Survey.active(chapter) and (goal.y<-.5)==lower and key in ["five_bypass_indicator","five_well_call","five_well_door","five_well_control","home_door"]
+	if goal.is_finite() and not close_goal and not annotated:
 		# Flattening the floors can put the destination directly under the player.
 		# Keep the real point, but give the floor callout its own space.
 		var title="目标" if (goal.y<-.5)==lower else ("目标 · 地下" if goal.y<-.5 else "目标 · 地面")

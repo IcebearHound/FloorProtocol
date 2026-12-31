@@ -226,20 +226,20 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if facts.has("five_cut_shadow"): return ["清晨的电视声","剪了红线，影子跟回了家。\n北巷的画面却始终没回来。"]
 			return ["清晨的电视声","北巷的画面断了一夜。\n天刚亮，电视里响起了提示音。"]
 		"D5-02":
-			if d.has("route"): return ["检查地板入口","试一下盖板上的三处锁扣。"]
-			if d.has("indicator"): return ["查清地下闸门","地铁闸没电了，\n得对照图纸找出它的位置。"]
+			if d.has("route"): return ["检查撤离入口","地板下的路通往车站。\n下井接电前，先试三处锁扣。"]
+			if d.has("indicator"): return ["找到断电的闸门","地铁闸没电，打不开。\n对照蓝图，看哪里能接电。"]
 			if d.has("folder"): return ["检查地下通道","一楼卫生间的地板下有通道。\n先看盖板旁的指示窗。"]
 			return ["寻找地下退路","街上走不通。社区说你家下面\n有一条检修道，能通到地铁。"]
 		"D5-03":
-			if d.has("rubbing"): return ["安全返回地面","拓印拿到了，井口未必安全。"]
-			if d.has("crank"): return ["取走铭牌拓印","红轮旁的纸上印着路段编号。\n到岔路口时要用它认路。"]
+			if d.has("rubbing"): return ["带着拓印回屋","撤离时，闸门能打开了。\n先看井口，回屋等广播。"]
+			if d.has("crank"): return ["取走铭牌拓印","闸门修好了。带走路段编号，\n撤离时在岔路口认路。"]
 			if d.has("module"):
 				if f.get("world",{}).get("well_repair",{}).get("call_sent",false):
 					return ["锁紧地铁闸","「好了，上来吧。」\n可最后一段还没锁上。"]
 				return ["锁紧地铁闸","电接上了。等红针回到原位，\n再转动红轮锁紧闸门。"]
 			if not d.has("cage"):
-				return ["给地铁闸送电","屋里开警报、送工具。\n只派一人沿西墙下井。"]
-			return ["给地铁闸送电","井下有备用供电线路。\n先看铭牌，别接错线。"]
+				return ["修好撤离闸门","地下闸门没电，到不了车站。\n派一人去侧院井底接电。"]
+			return ["给地铁闸送电","闸门不开，全队都到不了站。\n先看井下铭牌，别接错线。"]
 		"D5-04":
 			if d.has("bar"): return ["守住避难间","黄环横杆顶住了旧锁座。\n还差卫生间这道门。"]
 			if d.has("cache"):
@@ -247,7 +247,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				if int(stock.get("parts",0))<2: return ["守住避难间","剩下的材料得留给锁销。\n进卫生间，锁好内门。"]
 				return ["守住避难间","旧锁座锈了。锁门前还可以\n加一道黄环横杆。"]
 			if d.has("delay"): return ["转移物资","脚步声远了一点。\n趁现在把东西搬到活地板旁。"]
-			return ["转移到卫生间","锁上的是地铁闸。\n市政那一头还通着。"]
+			return ["转移到卫生间","闸修好了，回屋等撤离通知。\n市政那一头还通着。"]
 		"D5-05":
 			if Rules.platform_sealed(f): return ["退路被封","栅栏已经落到底。"]
 			if b.get("broadcast_choice")=="descend":

@@ -53,6 +53,8 @@ func test_map() -> bool:
 	tap(KEY_R); await step(8)
 	if not check(c.modal_key=="five_archive" and c.panel.visible,"R unfolds map without phone detour"): return false
 	var d=diagram()
+	if not check(d.note.text.contains("车站") and d.note.text.contains("井底接电") and d.note.get_line_count()<=2,"default sheet shows why the evacuation route is blocked and where to repair it"): return false
+	await capture_endpoint("fault")
 	tap(KEY_3); await step(3)
 	check(d.selected==2 and d.note.text.contains("导索"),"numbered pin identifies cable")
 	tap(KEY_5); await step(4); tap(KEY_R); await step(8)

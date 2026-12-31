@@ -125,6 +125,9 @@ func glaze(layer):
 			var corner=ext*.5+(ext*.5-Vector2(20,20))*Vector2(x,y)
 			layer.draw_polyline(PackedVector2Array([corner-Vector2(x*22,0),corner,corner-Vector2(0,y*22)]),Color("d8ebd48c"),2.)
 
+func center_notice(y: int,line: String,pt: int,tint: Color):
+	draw_string(Ink.BODY,Vector2(GLASS.position.x+16,y),line,HORIZONTAL_ALIGNMENT_CENTER,GLASS.size.x-32,pt,tint)
+
 func monitor():
 	box(31,32,723,556,SHADE)
 	box(38,39,709,542,Color("232e2e"))
@@ -146,7 +149,13 @@ func monitor():
 			draw_line(Vector2(264,202),Vector2(324,202),ORANGE,3.)
 			draw_line(Vector2(460,202),Vector2(520,202),ORANGE,3.)
 			draw_line(Vector2(340,199),Vector2(427,168),ORANGE,4.,true)
-			ink(294,320,"井下旁路尚未通电",24,ORANGE)
+			center_notice(330,"地铁闸断电，地下这条路到不了车站。",25,ORANGE)
+			var next="先开外墙喇叭引开伪人，再把工具箱送到井口。"
+			if mode=="taken": next="工具箱已接走。井底接通备用电源后，监控会恢复。"
+			elif jam: next="导索卡住了。经过工具箱时，靠近就能接住。"
+			elif mode in ["outbound","at_well"]: next="只派一人沿车库西墙下井接电。经过箱子就能接住。"
+			elif ringing or buttons[0].disabled: next="把工具箱送到井口，派一人下井接上备用电源。"
+			center_notice(387,next,21,CREAM)
 		else:
 			for i in 16: box(265+i*16,306,12,9,MINT if i<warmup*16 else HULL)
 	box(57,507,211,50,DARK)

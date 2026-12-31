@@ -11,7 +11,31 @@ func fifth_day_well_route():
 	if u.tools_line.state().mode=="ready" and c.residential_space.inside_home(c,p.global_position):
 		check(c.handbook.destination()=="five_bypass_indicator","dispatch guidance stays at the indoor indicator before the box is sent")
 	await capture_endpoint("outset")
+	if not await check_survey(): return
 	await super.fifth_day_well_route()
+
+func check_survey() -> bool:
+	if not await phone_app("地图"): return false
+	if not await actual_button("导航当前任务"): return false
+	var chart
+	for child in c.panel_body.find_children("*","Control",true,false):
+		if child.get_script()==preload("res://scripts/campaign/phone_map.gd"): chart=child; break
+	if not check(is_instance_valid(chart),"real district map is present"): return false
+	chart.update_route()
+	await step(8)
+	for lower in [false,true]:
+		if chart.below()!=lower: chart.toggle_layer(); await step(5)
+		var marks=chart.Survey.points(c,lower)
+		if not check(marks.size()==2 and chart.route_readback().note.contains("侧院井底"),"map explains the fault above and below ground"): return false
+		var u=c.five_day.underground
+		var here=c.map.to_local(u.gates.metro.global_position if lower else c.ORIGIN+u.well.CENTER)
+		if not check(marks[0].at.distance_to(Vector2(here.x,here.z))<.01,"circle belongs to the physical gate or shaft, not the toolbox"): return false
+		for mark in marks:
+			var pt=chart.screen_point(mark.at)
+			if not check(pt.y>chart.HEADER and Rect2(Vector2.ZERO,chart.size).has_point(pt),"marks fit in initial task view"): return false
+		await capture_endpoint("fault-underground" if lower else "repair-surface")
+	tap(KEY_ESCAPE); await step(6)
+	return check(not game.ui_block,"map leaves control with the operator")
 
 func aim(target: Node3D):
 	await super.aim(target)
@@ -52,6 +76,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		check(not c.five_day.physical_sources.has("D5-03/rubbing/plate_rubbing"),"no blank handheld proxy over the stamped section")
 		await capture_endpoint("impression")
 	if not await super.physical(task_id,move_to_station): return false
+	if task_id=="crank":
+		var marks=preload("res://scripts/campaign/well_survey.gd").points(c,true)
+		check(marks.size()==2 and marks[0].label.contains("已修好"),"the underground fault tracks the actual mechanical latch")
 	if task_id=="plate" and OS.get_environment("FLOOR_PROTOCOL_TRY_SPARE")=="1":
 		if not await try_spare(): return false
 	if task_id in ["mark","module","plate","crank","rubbing"]:
