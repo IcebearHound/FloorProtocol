@@ -197,6 +197,11 @@ func on_road(v):
 	await photo("car-"+v.code+"-open")
 	await step(58); await process_frame
 	check(v.ready_to_move() and p.traversing and p.camera.cull_mask==1048573,"driver settled, chase view")
+	if shots:
+		for layer in v.EXHAUST:
+			var emitter=v.sound[layer]
+			check(emitter.stream==v.EXHAUST[layer] and emitter.stream.loop_mode==AudioStreamWAV.LOOP_FORWARD,v.code+" shared engine loop "+layer)
+		check(v.sound.Low.playing and not v.sound.Boost.playing,"only the low layer runs at idle")
 	if shots and c.public.five_day.event=="D1-01": check(not v.light.visible and not v.reflection.visible and v.motion.wet==0.,"dry daylight: running lamps only")
 	if shots and c.public.five_day.event=="D1-05": check(v.light.visible and v.reflection.visible and v.motion.wet>.51,"rain and dusk: beams and reduced grip")
 	body_fit(v,p)
@@ -228,6 +233,11 @@ func on_road(v):
 	sample_end("launch")
 	print("CAR DRIVE ",v.frame.origin-c.ORIGIN," · ",v.motion.speed," m/s · ",v.meters," m")
 	check(v.motion.speed>2. and v.meters>1. and v.clean,"loaded car accelerates down the lane: "+v.code)
+	if shots:
+		for layer in v.EXHAUST:
+			var emitter=v.sound[layer]
+			if emitter.playing:
+				check(emitter.max_db<=emitter.volume_db+4.01 and emitter.pitch_scale>.41 and emitter.pitch_scale<2.18,v.code+" bounded near-field "+layer)
 	await photo("car-"+v.code+"-moving")
 	Input.action_press("right")
 	await step(8)
@@ -241,6 +251,7 @@ func on_road(v):
 	check(not v.rolling() and before.distance_to(v.frame.origin)>1. and rides.service.level(c,v)<100.,"physical travel consumed fuel")
 	tap_e(); await step(73)
 	check(not rides.riders.has(1) and not p.traversing and p.collision_mask==9 and p.camera.cull_mask==1048571,"driver clears chassis, restores walking camera")
+	if shots: check(not v.sound.Low.playing and not v.sound.Boost.playing,"engine stops when the driver steps out")
 	check(c.handbook.markers.trail.mode==c.handbook.markers.trail.Mode.WALK,"street arrows return to walk")
 	if "--full" in OS.get_cmdline_user_args() and v.occupied():
 		var old=v.generation

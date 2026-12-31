@@ -9,6 +9,10 @@ const TYRES=["FL","FR","RL","RR"]
 const DOORS=["DoorL","DoorR","RearL","RearR"]
 const AXIS=Vector3(0,.28,.96)
 const LOOPS=["Low","Boost","Asphalt","Slip"]
+const EXHAUST={
+	"Low":preload("res://assets/rides/exhaust_low.tres"),
+	"Boost":preload("res://assets/rides/exhaust_boost.tres")
+}
 static var sounds={}
 var spec: Dictionary
 var hull: Node3D
@@ -21,6 +25,8 @@ var rubber=[]
 var calipers=[]
 var optics=[]
 var sound={}
+var audible_rpm=950.
+var throttle=0.
 var phases=[]
 var passages={}
 var shocks=Vector4.ZERO
@@ -80,19 +86,24 @@ func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
 	relocate(initial)
 
 func audio_setup():
-	# Only the first non-Elva needs to resolve the common audio bank.
+	# Only the first non-Elva needs to resolve the shared road and door sounds.
 	if code!="elva" and sounds.is_empty():
 		var donor=load(Cars.path_for("elva")).instantiate()
 		for child in donor.get_children():
-			if child is AudioStreamPlayer3D: sounds[str(child.name)]=child.stream
+			if child is AudioStreamPlayer3D and not EXHAUST.has(str(child.name)):
+				sounds[str(child.name)]=child.stream
 		donor.free()
 	for key_name in LOOPS+["Seal","Unlock","Impact"]:
 		var player=model.get_node_or_null(key_name)
 		if player==null:
-			player=AudioStreamPlayer3D.new(); player.stream=sounds[key_name]
+			player=AudioStreamPlayer3D.new()
+			player.name=key_name
+			if not EXHAUST.has(key_name): player.stream=sounds[key_name]
 			player.unit_size=5.; player.max_distance=49.; player.attenuation_filter_cutoff_hz=6200
-			player.position=Vector3(0.,.51,1.43 if key_name in ["Low","Boost"] else .04)
+			player.position=Vector3(0.,.51,1.43 if EXHAUST.has(key_name) else .04)
 			model.add_child(player)
+		# Elva can already have emitters from the original embedded bank.
+		if EXHAUST.has(key_name): player.stream=EXHAUST[key_name]
 		player.bus="SFX"; sound[key_name]=player
 
 func cap() -> Vector3:
@@ -182,6 +193,10 @@ func conditions(front: Vector2,night: bool,dt: float):
 	motion.mass=1.+.044*maxi(0,seats.size()-seats.count(0)-1)
 	motion.wet=move_toward(motion.wet,front.y,dt*.65)
 	dipped=night or front.x>.28
+	# Filter only the sound, once per tick on both host and peers. Gear
+	# changes, packet arrivals and abrupt pedal releases need not click.
+	audible_rpm=lerpf(audible_rpm,motion.rpm,1.-exp(-24.*dt))
+	throttle=lerpf(throttle,motion.pedal,1.-exp(-13.*dt))
 
 func advance(road,dt: float) -> float:
 	travel_this_tick=0.
@@ -268,6 +283,9 @@ func loop(name: String,pitch: float,amplitude: float):
 		if player.playing: player.stop()
 		return
 	player.pitch_scale=clampf(pitch,.41,2.18); player.volume_db=linear_to_db(amplitude)
+	# A rear-seat ear can be centimetres from an emitter. Limit proximity
+	# gain relative to each layer, so the quiet side of a fade stays quiet.
+	player.max_db=player.volume_db+4.
 	if not player.playing: player.play()
 
 func slip_marks():
@@ -307,13 +325,18 @@ func display(suspended: bool):
 	if sound.is_empty(): return
 	if traces or motion.skid>.36: slip_marks()
 	if not active or suspended:
+		audible_rpm=motion.rpm if active else 950.
+		throttle=0.
 		for player in sound.values():
 			if player.playing and (suspended or player.stream.loop_mode!=AudioStreamWAV.LOOP_DISABLED): player.stop()
 		return
-	var blend=smoothstep(2410.,3850.,motion.rpm)
-	var gain=.183+motion.pedal*.142+smoothstep(2100.,6100.,motion.rpm)*.096
-	var rpm=motion.rpm*spec.drive.w
+	# Crossfade on the audible shaft speed, including each model's voice.
+	# Neither loop should hit the pitch clamp while it is still audible.
+	var rpm=(300.+audible_rpm*.83)*spec.drive.w
+	var blend=smoothstep(2310.,3570.,rpm)
+	var gain=.135+throttle*.095+smoothstep(2100.,6100.,audible_rpm)*.054
 	loop("Low",rpm/1920.,sqrt(1.-blend)*gain)
 	loop("Boost",rpm/5280.,sqrt(blend)*gain)
-	loop("Asphalt",.67+absf(motion.speed)*.031,smoothstep(.3,24.,absf(motion.speed))*.24)
-	loop("Slip",.88+absf(motion.speed)*.012,motion.skid*.44)
+	var pace=absf(motion.speed)
+	loop("Asphalt",.67+pace*.022,smoothstep(.3,24.,pace)*.20)
+	loop("Slip",.79+pace*.008,motion.skid*smoothstep(.6,3.,pace)*.27)

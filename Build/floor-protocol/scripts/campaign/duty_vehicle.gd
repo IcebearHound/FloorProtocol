@@ -401,14 +401,15 @@ func display(suspended: bool):
 		if engine.playing: engine.stop()
 		engine_speed=-1.
 		return
-	if not engine.playing: engine.play()
-	if engine_speed==absf(motion.speed): return
+	if engine.playing and engine_speed==absf(motion.speed): return
 	engine_speed=absf(motion.speed)
 	var rate=clampf(engine_speed/Motion.SPRINT[int(motor)],0.,1.)
-	engine.pitch_scale=.82+rate*1.35 if motor else .67+rate*.79
-	engine.volume_db=(-25. if motor else -42.)+rate*8.
+	engine.pitch_scale=.84+rate*1.02 if motor else .72+rate*.54
+	engine.volume_db=(-28.+rate*7.) if motor else (-54.+smoothstep(0.,.22,rate)*12.+rate*5.)
+	engine.max_db=engine.volume_db+4.
+	if not engine.playing: engine.play()
 
-# A seamless mechanical loop: uneven exhaust pulses or an electric whine,
+# A seamless mechanical loop: uneven exhaust pulses or a quiet hub motor,
 # pitched by wheel speed and spatialized at the chassis through the SFX bus.
 static func drive_loop(bike: bool) -> AudioStreamWAV:
 	if motors.has(bike): return motors[bike]
@@ -419,11 +420,12 @@ static func drive_loop(bike: bool) -> AudioStreamWAV:
 		var t=TAU*i/rate
 		var wave=0.
 		if bike:
-			var pulse=fposmod(t*31.,TAU)
-			var beat=sin(t*62.+.31*sin(t*31.))
-			wave=beat*.58+sin(t*124.)*.21+sin(t*188.)*.08+exp(-pulse)*sin(t*310.)*.13
+			var phase=t*31.+.047*sin(t*3.)+.026*sin(t*7.)
+			var beat=sin(phase*2.+.48*sin(phase))
+			wave=(beat*.45+sin(phase*3.)*.19+sin(phase*4.)*.14+sin(phase*6.)*.06)*(.91+.09*sin(t*5.))
 		else:
-			wave=sin(t*334.)*.37+sin(t*158.)*.4+sin(t*522.)*.08
+			var phase=t*109.+.06*sin(t*5.)
+			wave=sin(phase)*.44+sin(phase*2.)*.14+sin(phase*3.)*.035
 		samples.encode_s16(i*2,roundi(wave*30000.))
 	sound.data=samples; sound.mix_rate=rate; sound.format=AudioStreamWAV.FORMAT_16_BITS
 	sound.loop_mode=AudioStreamWAV.LOOP_FORWARD; sound.loop_end=rate

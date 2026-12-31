@@ -8,7 +8,9 @@
 
 ## 重新制作
 
-只在更改车体或拟音时需要。使用项目 FP14 编辑器、Python 3.12（`py -3.12 -m pip install numpy==2.3.5`）、[项目工具链](../../../../Tools/game/GodotDevelopment.md)中的 MinGW-w64 GCC 16.2.0 和 Godot 源码附带的 meshoptimizer 1.3（头文件版本 1030）。在工程目录用 PowerShell 指定原件和源码路径：
+只改发动机时，在工程目录运行 `py -3.12 dev/elva_foley.py`，生成所有四轮车共用的 `exhaust_low.tres`（1920 rpm）和 `exhaust_boost.tres`（5280 rpm）。两段都是 24 kHz、16 位单声道、2 秒整周期。随脚本提交这两份原生资源即可，不需要重做车体。旧版 Elva 内嵌的 Low、Boost 声道在装车时也改用这两段合成音。
+
+重做车体、路噪或车门声时，使用项目 FP14 编辑器、Python 3.12（`py -3.12 -m pip install numpy==2.3.5`）、[项目工具链](../../../../Tools/game/GodotDevelopment.md)中的 MinGW-w64 GCC 16.2.0 和 Godot 源码附带的 meshoptimizer 1.3（头文件版本 1030）。在工程目录用 PowerShell 指定原件和源码路径：
 
 ```powershell
 # $mesh 指向该版本 thirdparty/meshoptimizer，$zip 为 McLaren_Elva.zip 的完整路径。
