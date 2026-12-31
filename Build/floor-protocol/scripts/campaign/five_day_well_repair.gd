@@ -31,8 +31,9 @@ var pickup_from=Transform3D.IDENTITY
 var module_work_from=Transform3D.IDENTITY
 var module_work_contact=Vector3.ZERO
 var module_work_active=false
+var withdraw_started=-1
 var pickup_contact=Vector3.ZERO
-var pickup_hand_from=Vector3.ZERO
+var pickup_hand_from=Transform3D.IDENTITY
 var pickup_contact_ready=false
 var pickup_attached=false
 var pickup_lift_started=0
@@ -146,7 +147,7 @@ func calibrate_module_grip(observed: Dictionary):
 	# This is a static palm-local support offset from an observed final Skin,
 	# never a replacement for the next final Skin contact/age checks.
 	pickup_contact=observed.palm.basis.inverse()*(observed.palm.origin-observed.skin_hand.origin)
-	pickup_hand_from=observed.skin_hand.origin; pickup_contact_ready=true
+	pickup_hand_from=Transform3D(observed.palm.basis,observed.skin_hand.origin); pickup_contact_ready=true
 
 func pose_angle(a: Transform3D,b: Transform3D) -> float:
 	return a.basis.orthonormalized().get_rotation_quaternion().angle_to(b.basis.orthonormalized().get_rotation_quaternion())
@@ -171,47 +172,93 @@ func track_module(p):
 	var selected=int(c.public.five_day.world.well_repair.selected)
 	if selected==shown_module and p.peer_id==shown_owner: return
 	shown_module=selected; shown_owner=p.peer_id; pickup_started=Time.get_ticks_msec()
-	pickup_from=module_visuals[selected-1].global_transform; module_work_active=false
+	pickup_from=module_visuals[selected-1].global_transform; module_work_active=false; withdraw_started=-1
 	pickup_contact_ready=false; pickup_attached=false; pickup_lift_started=0
 
 func module_working(p) -> bool:
 	var hold=c.public.five_day.holds.get("module",{})
 	return int(hold.get("actor",0))==p.peer_id and float(hold.get("progress",0))>0 and w.skill_checks.working(p.peer_id,w.Rules.find_task(c.public,"module"))
 
+func carry_wrist(p) -> Transform3D:
+	# One world-space pose for the operator, observers and cameras. As the
+	# operator looks down, tuck the elbow instead of pointing a rigid arm
+	# at the reticle. Keep the serial facing up and the terminals away.
+	var avatar=p.avatar
+	var eq=p.equipment
+	var side=signf(avatar.to_local(eq.world_pose(eq.chains.right.arm).origin).x)
+	var look=smoothstep(.10,.85,-p.pitch)
+	var sway=avatar.view_sway() if p.game.head_bob else Vector3.ZERO
+	var at=Vector3(side*(.252+.014*look),1.21-.075*look,.319-.087*look)
+	if p.crouching: at.y-=.36
+	at+=sway*.68
+	var basis=avatar.global_basis.orthonormalized()*Basis(Vector3.UP,PI)
+	var tilt=Basis.from_euler(Vector3(-.11-.09*look+sway.y,.21+sway.x,-.115+sway.z))
+	var wrist=avatar.to_global(at)
+	# Keep the load in front of the cabinet while sidestepping between
+	# trays. Draw it in only near the bank, never during the socket push.
+	var out=pickup_from.basis.z
+	var distance=out.dot(p.global_position-pickup_from.origin)
+	var facing=smoothstep(.35,.95,basis.z.dot(out))
+	if distance>0. and facing>0.:
+		wrist+=out*clampf(.275-out.dot(wrist-pickup_from.origin),0.,.12)*facing
+	return Transform3D(basis*tilt,wrist)
+
+static func lift_from_tray(tray: Transform3D,carry: Transform3D,t: float) -> Transform3D:
+	# Break contact vertically, pull clear of the guides, then turn the
+	# wrist. A straight diagonal sweep cuts through the neighbouring BP.
+	var lifted=tray.translated_local(Vector3(0,.034*smoothstep(0.,.21,t),.185*smoothstep(.1,.54,t)))
+	var pose=lifted.interpolate_with(carry,smoothstep(.42,1.,t))
+	pose.origin.y-=.009*sin(PI*smoothstep(.78,1.,t))
+	return pose
+
+func loaded_wrist(p,pose: Transform3D,contact: Vector3,brace: float) -> Dictionary:
+	var target=module_target(p,pose.origin-pose.basis*contact,Basis(pose.basis.y,-pose.basis.z,-pose.basis.x))
+	target.brace=brace
+	return target
+
 func module_hand_target(p) -> Dictionary:
 	track_module(p)
 	var eq=p.equipment
-	# Desired movement uses the rig's actual right shoulder side, like ordinary
-	# equipment, rather than hardcoding the opposite +X hand on imported rigs.
-	var sign_x=signf(p.avatar.to_local(eq.world_pose(eq.chains.right.arm).origin).x)
-	var nominal=p.avatar.to_global(Vector3(sign_x*.23,1.19-(.36 if p.crouching else 0),.33))
+	var wrist=carry_wrist(p)
 	# A slow post-draw/screenshot must not discard a known static offset and
 	# send the wrist back to the opposite nominal pose during the reach.
-	if not module_pose_available(p): return {"position":nominal,"frame":null}
+	if not module_pose_available(p): return {"position":wrist.origin,"frame":Basis(wrist.basis.y,-wrist.basis.z,-wrist.basis.x)}
 	var observed=eq.well_module_pose
 	calibrate_module_grip(observed)
 	if not pickup_attached:
 		var reach=clampf(float(Time.get_ticks_msec()-pickup_started)/PICKUP_REACH_MSEC,0,1)
-		var hand=pickup_from.origin-pickup_from.basis*pickup_contact
-		return module_target(p,pickup_hand_from.lerp(hand,smoothstep(0,1,reach)),Basis(pickup_from.basis.y,-pickup_from.basis.z,-pickup_from.basis.x))
+		var hand=pickup_from.translated_local(-pickup_contact)
+		var take=pickup_hand_from.interpolate_with(hand,smoothstep(0.,1.,reach))
+		take.origin+=pickup_from.basis.z*.041*sin(PI*reach)
+		return module_target(p,take.origin,Basis(take.basis.y,-take.basis.z,-take.basis.x))
 	var lift=clampf(float(Time.get_ticks_msec()-pickup_lift_started)/PICKUP_LIFT_MSEC,0,1)
 	if not module_working(p) or lift<1:
-		module_work_active=false
-		var carry_basis=p.avatar.global_basis.orthonormalized()*Basis(Vector3.UP,PI)
-		var carried=Transform3D(carry_basis,nominal+carry_basis*pickup_contact)
-		var pose=pickup_from.interpolate_with(carried,smoothstep(0,1,lift))
-		return module_target(p,pose.origin-pose.basis*pickup_contact,Basis(pose.basis.y,-pose.basis.z,-pose.basis.x))
+		if module_work_active:
+			# On interruption, retract from the last actual contact rather
+			# than snapping to the hip or restarting pickup at the shelf.
+			module_work_active=false
+			withdraw_started=Time.get_ticks_msec()
+			module_work_from=observed.palm
+		var pose=lift_from_tray(pickup_from,wrist.translated_local(pickup_contact),lift)
+		if withdraw_started>=0:
+			var back=smoothstep(0.,260.,float(Time.get_ticks_msec()-withdraw_started))
+			if back<1.:
+				pose=module_work_from.interpolate_with(pose,back)
+				pose.origin+=module_work_from.basis.z*(.05*sin(PI*back))
+				return loaded_wrist(p,pose,pickup_contact,back)
+			withdraw_started=-1
+		return loaded_wrist(p,pose,pickup_contact,smoothstep(.24,.90,lift))
 	if not module_work_active:
 		module_work_from=module_palm_pose(p)
 		var hand=observed.skin_hand.origin
 		module_work_contact=module_work_from.basis.inverse()*(module_work_from.origin-hand)
-		module_work_active=true
+		module_work_active=true; withdraw_started=-1
 	var task=w.Rules.find_task(c.public,"module"); var progress=clampf(float(c.public.five_day.holds.get("module",{}).get("progress",0))/float(task.get("seconds",3)),0,1)
-	var seat=module_socket.global_transform; var entry=seat; entry.origin+=seat.basis*Vector3(0,0,.20)
+	var seat=module_socket.global_transform; var entry=seat.translated_local(Vector3(0,0,.118))
 	# The first part aligns the actual carried module outside the socket.
 	# The rest pushes its four terminal contacts along the socket's axis.
 	var pose=module_work_from.interpolate_with(entry,smoothstep(0,.4,progress)) if progress<.4 else entry.interpolate_with(seat,smoothstep(.4,1,progress))
-	return module_target(p,pose.origin-pose.basis*module_work_contact,Basis(pose.basis.y,-pose.basis.z,-pose.basis.x))
+	return loaded_wrist(p,pose,module_work_contact,1.-smoothstep(0.,.4,progress))
 
 func sync_module_hand(p,_final_palm: Variant=null):
 	if not presenting(p): return

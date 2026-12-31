@@ -8,6 +8,8 @@ const Document=preload("res://scripts/story_document_model.gd")
 # Published only from the final original Skeleton3D/Skin callback.
 var flashlight_pose={}
 var grip_pose=Grip.new()
+const BypassGrip=preload("res://scripts/campaign/bypass_grip.gd")
+var bypass_grip=BypassGrip.new()
 var pizza_face_cache={}
 var player
 var actor: Node3D
@@ -18,6 +20,7 @@ var items={}
 var current_item="":
 	set(key):
 		if key==current_item: return
+		if current_item=="well_bypass": bypass_grip.release()
 		current_item=key
 		if key=="flashlight" or grip_pose.torch.active:
 			grip_pose.torch.select(self,key=="flashlight")
@@ -84,17 +87,19 @@ func arm_surface_count(mesh: Mesh) -> int:
 		return 1
 	return mesh.get_surface_count()
 
-func build_well_arm_mesh(source: MeshInstance3D,side: String="right") -> Dictionary:
+func build_well_arm_mesh(source: MeshInstance3D,side: String="right",insulated: bool=false) -> Dictionary:
 	var allowed=PackedByteArray()
+	var root=-1
+	if chains.has(side): root=chains[side].forearm if insulated else chains[side].arm
 	for bind in source.skin.get_bind_count():
 		var bone=source.skin.get_bind_bone(bind)
 		if bone<0: bone=rig.find_bone(source.skin.get_bind_name(bind))
-		allowed.append(int(bone>=0 and bone<rig.get_bone_count() and arm_bone(bone,side)))
-	return select_skin(source,allowed)
+		allowed.append(int(bone>=0 and bone<rig.get_bone_count() and belongs_to(bone,root)))
+	return select_skin(source,allowed,insulated)
 
 # Shared by the work gloves and the rider's eye view. The mask is indexed
 # by Skin bind (not Skeleton bone); retain the original vertex attributes.
-func select_skin(source: MeshInstance3D,allowed: PackedByteArray) -> Dictionary:
+func select_skin(source: MeshInstance3D,allowed: PackedByteArray,insulated: bool=false) -> Dictionary:
 	var result=ArrayMesh.new(); var surfaces=[]
 	for surface in arm_surface_count(source.mesh):
 		if source.mesh.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES: continue
@@ -104,7 +109,11 @@ func select_skin(source: MeshInstance3D,allowed: PackedByteArray) -> Dictionary:
 		var stride=int(bones.size()/vertices.size())
 		if stride not in [4,8] or weights.size()!=bones.size(): continue
 		var keep=PackedByteArray(); keep.resize(vertices.size())
-		for vertex in contact_vertices(bones,weights,stride,allowed,false): keep[vertex]=1
+		# Only the service view wears a second, opaque sleeve. Keep the
+		# original hand and sewn wrist; no shirt or shoulder inside it.
+		var panel=insulated and source.mesh is ArrayMesh and source.mesh.surface_get_name(surface)=="garment"
+		for vertex in contact_vertices(bones,weights,stride,allowed,false):
+			if not panel or arrays[Mesh.ARRAY_TEX_UV2][vertex].y<0.: keep[vertex]=1
 		var indices: PackedInt32Array=arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
 		if indices.is_empty():
 			for vertex in vertices.size(): indices.append(vertex)
@@ -129,14 +138,14 @@ func build_well_arm():
 	# avatar meshes layer 4 after this component's build has returned.
 	player.add_child(well_arm_root); well_arm_root.hide()
 	copy_arm("right",well_arm_root,well_arm_meshes)
-	sleeve_parts=Cuff.install(well_arm_root)
+	sleeve_parts=Cuff.install(well_arm_root,true)
 	if well_arm_meshes.is_empty(): well_arm_error="Original right-arm Skin triangles unavailable"
 
 func copy_arm(side: String,mount: Node3D,meshes: Array):
 	var sources=[]; actor.Motion.collect_meshes(actor.model,sources)
 	for source in sources:
 		if not source.mesh or not source.skin or source.get_node_or_null(source.skeleton)!=rig: continue
-		var extracted=build_well_arm_mesh(source,side)
+		var extracted=build_well_arm_mesh(source,side,mount==well_arm_root)
 		if extracted.mesh.get_surface_count()==0: continue
 		var copy=MeshInstance3D.new(); mount.add_child(copy)
 		copy.name=("OriginalRightArm_" if side=="right" else "OriginalLeftArm_")+str(meshes.size())
@@ -159,7 +168,7 @@ func refresh_arms(meshes: Array):
 		var source=row.source.get_ref(); var copy: MeshInstance3D=row.copy
 		if not is_instance_valid(source): copy.hide(); continue
 		if source.mesh!=row.mesh or source.skin!=row.skin:
-			var extracted=build_well_arm_mesh(source,row.side)
+			var extracted=build_well_arm_mesh(source,row.side,copy.get_parent()==well_arm_root)
 			copy.mesh=extracted.mesh; copy.skin=source.skin
 			row.mesh=source.mesh; row.skin=source.skin; row.surfaces=extracted.surfaces
 		copy.global_transform=source.global_transform; copy.layers=1
@@ -172,6 +181,7 @@ func _process(_delta: float):
 	update_well_arm()
 
 func _exit_tree():
+	bypass_grip.release()
 	if grip_pose.torch.active: grip_pose.torch.select(self,false)
 	if is_instance_valid(well_arm_root): well_arm_root.queue_free()
 	push.release()
@@ -236,6 +246,7 @@ func cache_well_palm_skin():
 			well_palm_surfaces.append({"source":weakref(source),"mesh":source.mesh,"skin":source.skin,"vertices":captured,"palm":palm,"crease":crease,"surface":surface})
 
 func well_palm_contact(points: PackedVector3Array,basis: Basis,origin: Vector3) -> Vector3:
+	if bypass_grip.active(): return bypass_grip.support(points,basis,origin)
 	# Support the whole 110 x 170 mm underface. When the wrist turns,
 	# the highest vertex can swap from the fingertips to the heel. That
 	# changes the plane's height, not the centre of the grip by 13 cm.
@@ -297,7 +308,11 @@ func capture_final_pose():
 	var skin_hand=primary.global_transform*rig.get_bone_global_pose(chains.right.hand)
 	var frame=skin_hand.basis.orthonormalized()*palms.right.frame
 	var basis=Basis(-frame.z,frame.x,-frame.y)
+	if bypass_grip.active():
+		basis=skin_hand.basis.orthonormalized()*bypass_grip.hand_in_module.transposed()
 	var palm=Transform3D(basis,well_palm_contact(points,basis,skin_hand.origin))
+	if not palm.origin.is_finite():
+		well_module_pose={}; well_arm_error="No Skin support under BP housing"; update_well_arm(); return
 	var shoulder=world_pose(chains.right.arm); var forearm=world_pose(chains.right.forearm)
 	well_module_pose={"hand":joint,"skin_hand":skin_hand,"palm":palm,"skin_points":points,"bone_world":bones,"bone_local":bone_local,"skin_bind_world":skin_bind_world,"mesh_poses":mesh_poses,"mesh_world":primary.global_transform,"rig_world":rig.global_transform,"shoulder":shoulder,"forearm":forearm,"arm_length":shoulder.origin.distance_to(forearm.origin)+forearm.origin.distance_to(joint.origin),"side_sign":signf(actor.to_local(shoulder.origin).x),"frame":Engine.get_process_frames(),"ticks":Time.get_ticks_msec(),"source":"skeleton_updated","rig_id":rig.get_instance_id(),"model_id":actor.model.get_instance_id(),"palm_mesh_id":primary.get_instance_id()}
 	if well_module_target.has("position"):
@@ -433,10 +448,10 @@ func orient_grip(side: String,frame_override: Variant=null):
 		fingers=fingers.slerp(aim,smoothstep(0,1,player.held_item.lowered)).normalized()
 		normal=(normal-fingers*normal.dot(fingers)).normalized()
 	var frame: Basis=frame_override if frame_override is Basis else Basis(normal.normalized(),fingers.normalized(),normal.cross(fingers).normalized())
+	if current_item=="well_bypass" and side=="right" and bypass_grip.pose(self,Basis(-frame.z,frame.x,-frame.y)): return
 	orient(chains[side].hand,frame*palms[side].frame.inverse())
 	if current_item=="well_bypass":
-		# The module rests on the original open hand. Restore the imported
-		# finger rests so the fingertips don't turn up through its housing.
+		# Non-detailed rigs (including headless operators) have no palm panel.
 		var open_bones: Array=Array(rig.get_bone_children(chains[side].hand))
 		while not open_bones.is_empty():
 			var bone=int(open_bones.pop_back())
@@ -540,7 +555,9 @@ func solve(side: String,target: Vector3):
 	if not chains.has(side): return
 	var c=chains[side]
 	var side_sign=signf(actor.to_local(world_pose(c.arm).origin).x)
-	bend(c.arm,c.forearm,c.hand,target,actor.global_basis*Vector3(side_sign*.65,-1,-.18))
+	var pole=Vector3(side_sign*.65,-1,-.18)
+	if current_item=="well_bypass" and side=="right": pole=Vector3(side_sign*1.38,-.8,-.32)
+	bend(c.arm,c.forearm,c.hand,target,actor.global_basis*pole)
 	# Retain source wrist roll and align it with the forearm, avoiding a fold.
 	var hand_basis=world_pose(c.hand).basis.orthonormalized()
 	var palm=-1
@@ -596,6 +613,7 @@ func _process_modification_with_delta(_delta: float):
 		current_item="well_bypass"; carrying=false; hand_error=0.0
 		var target=repair.module_hand_target(player)
 		well_module_target=target.duplicate()
+		BypassGrip.brace(self,target.get("brace",0.))
 		reach_with_clavicle(chains.right,target.position)
 		solve("right",target.position); orient_grip("right",target.frame)
 		sync_items(); return
@@ -606,8 +624,11 @@ func _process_modification_with_delta(_delta: float):
 		chapter.slap.palm.pose(self)
 	var state=player.game.state; var bag=player.inventory
 	carrying=player.held_item.shows("cargo")
-	current_item=player.held_item.current if player.held_item.lowered<.999 else ""
-	if not items.has(current_item) and current_item not in ["","none","phone","nutrition","cargo","well_bypass"]:
+	# Release the fitted panel as soon as the cartridge is seated or
+	# stowed, even if the belt is still playing the lowering transition.
+	var held=player.held_item.current
+	current_item=held if player.held_item.lowered<.999 and held!="well_bypass" else ""
+	if not items.has(current_item) and current_item not in ["","none","phone","nutrition","cargo"]:
 		prepare_carried(current_item)
 	if not items.has(current_item) and not carrying: sync_items(); return
 	hand_error=0

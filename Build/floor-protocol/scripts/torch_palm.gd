@@ -67,26 +67,32 @@ func fit(e) -> ArrayMesh:
 	if original.surface_get_name(0)!="garment": return null
 	var a=original.surface_get_arrays(0)
 	var uv=a[Mesh.ARRAY_TEX_UV2]
-	var colors=a[Mesh.ARRAY_COLOR]
 	var span=right_palm(a)
 	if span.x<0: return null
-	var start=span.x
 	var shape=profile(uv,span)
 	if shape.is_empty(): return null
-	preload("res://scripts/campaign/palm_relief.gd").mark(original,0,a)
+	return fit_panel(e,body,a,span.x,shape,e.palms.right.frame)
+
+# Both the torch and the BP grip are corrective poses of the original
+# right-hand panel. The supplied axes and points are wrist-local.
+static func fit_panel(e,source: MeshInstance3D,a: Array,start: int,shape: Array,axes_in_hand: Basis) -> ArrayMesh:
+	var outfit: ArrayMesh=source.mesh
+	var uv=a[Mesh.ARRAY_TEX_UV2]
+	var colors=a[Mesh.ARRAY_COLOR]
+	preload("res://scripts/campaign/palm_relief.gd").mark(outfit,0,a)
 	var relief=a[Mesh.ARRAY_COLOR]
 	# Work relative to the actor. A distant map origin must not feed into
 	# the inverse skin calculation.
-	var model=Transform3D(body.global_basis,Vector3.ZERO)
+	var model=Transform3D(source.global_basis,Vector3.ZERO)
 	var wrist=model*e.rig.get_bone_global_pose(e.chains.right.hand)
-	var axes=wrist.basis.orthonormalized()*e.palms.right.frame
+	var axes=wrist.basis.orthonormalized()*axes_in_hand
 	var to_palm=Transform3D(axes,wrist.origin).affine_inverse()*model
 	var binds: Array[Transform3D]=[]
-	for i in body.skin.get_bind_count():
-		var bone=body.skin.get_bind_bone(i)
-		if bone<0: bone=e.rig.find_bone(body.skin.get_bind_name(i))
+	for i in source.skin.get_bind_count():
+		var bone=source.skin.get_bind_bone(i)
+		if bone<0: bone=e.rig.find_bone(source.skin.get_bind_name(i))
 		if bone<0: return null
-		binds.append(to_palm*e.rig.get_bone_global_pose(bone)*body.skin.get_bind_pose(i))
+		binds.append(to_palm*e.rig.get_bone_global_pose(bone)*source.skin.get_bind_pose(i))
 	var fitted=shape[Mesh.ARRAY_VERTEX]
 	var points=a[Mesh.ARRAY_VERTEX]; var normals=a[Mesh.ARRAY_NORMAL]
 	var bones=a[Mesh.ARRAY_BONES]; var weights=a[Mesh.ARRAY_WEIGHTS]
@@ -108,18 +114,19 @@ func fit(e) -> ArrayMesh:
 		points[i]=points[i].lerp(to_bind*fitted[j],weight)
 		normals[i]=normals[i].lerp((to_bind.basis*shape[Mesh.ARRAY_NORMAL][j]).normalized(),weight).normalized()
 		colors[i].r=relief[i].r
-		colors[i].g*=1.-.76*weight*(1.-shape[Mesh.ARRAY_TEX_UV][j].x)
+		if shape[Mesh.ARRAY_TEX_UV]!=null:
+			colors[i].g*=1.-.76*weight*(1.-shape[Mesh.ARRAY_TEX_UV][j].x)
 	a[Mesh.ARRAY_VERTEX]=points; a[Mesh.ARRAY_NORMAL]=normals; a[Mesh.ARRAY_COLOR]=colors
 	var garment=ArrayMesh.new()
 	garment.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a,[],{},Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 	garment.surface_set_name(0,"garment")
-	garment.surface_set_material(0,original.surface_get_material(0))
+	garment.surface_set_material(0,outfit.surface_get_material(0))
 	# Preserve the packed face, expression channels, hair and accessories.
-	var surfaces=original.get("_surfaces")
+	var surfaces=outfit.get("_surfaces")
 	surfaces[0]=garment.get("_surfaces")[0]
 	var result=ArrayMesh.new()
 	result.set("_surfaces",surfaces)
-	for key in original.get_meta_list(): result.set_meta(key,original.get_meta(key))
+	for key in outfit.get_meta_list(): result.set_meta(key,outfit.get_meta(key))
 	return result
 
 static func profile(uv: PackedVector2Array,span: Vector2i) -> Array:

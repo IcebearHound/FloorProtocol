@@ -172,6 +172,18 @@ func try_spare() -> bool:
 	var suit=p.equipment
 	var grip=suit.well_module_pose
 	if not check(suit.well_arm_root.is_visible_in_tree() and suit.sleeve_parts.size()==2 and suit.sleeve_parts[0].is_visible_in_tree(),"visible arc sleeve on the actual operating arm"): return false
+	if is_instance_valid(p.avatar.detailed_face):
+		check(suit.bypass_grip.active() and not suit.well_arm_meshes.is_empty() and not p.held_arms.visible,"one fitted BP grip, without the inventory view arm")
+		for row in suit.well_arm_meshes:
+			if row.source.get_ref()!=p.avatar.detailed_face: continue
+			var mesh=row.copy.mesh
+			for i in mesh.get_surface_count():
+				var arrays=mesh.surface_get_arrays(i)
+				var marks=arrays[Mesh.ARRAY_TEX_UV2]
+				for vertex in arrays[Mesh.ARRAY_INDEX]:
+					if marks[vertex].y>=0.:
+						check(false,"no inner shirt or open shoulder pokes through the service sleeve")
+						break
 	var cuff=suit.sleeve_parts[0]
 	var delta=cuff.to_global(Vector3.UP*.232).distance_to(grip.forearm.origin)
 	var elbow=suit.sleeve_parts[1]
@@ -194,6 +206,10 @@ func try_spare() -> bool:
 		if str(row[0].name)=="AuthoredCutPart4" and row[1]==1 and row[0].get_active_material(1) is ShaderMaterial and row[0].get_active_material(0) is StandardMaterial3D: behind=true
 	check(behind,"the recut brick behind the terminal carries mortar, leaving concrete intact")
 	await capture_endpoint("wrong")
+	var prior_pitch=p.pitch
+	p.pitch=-1.08; await step(10)
+	await capture_endpoint("bp-grip-down")
+	p.pitch=prior_pitch; await step(3)
 	return true
 
 func operate_yard(u) -> bool:
