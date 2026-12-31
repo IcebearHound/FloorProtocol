@@ -46,6 +46,55 @@ var bottle_contact := Vector3.ZERO
 const DRESS_SECONDS=6.0
 var last_progress=-1.0
 var dress_stamp=-1000.0
+# Use the seat's real knees and hands, including the already rolled and
+# dyed arm. Only this cut is visible to our eyes; the full actor stays on
+# its normal layer for mirrors, phones and other players.
+class Lap extends "res://scripts/campaign/ride_body.gd":
+	var visuals: WeakRef
+	var eq
+	var cuffs=[]
+	var seam=Vector3.ZERO
+
+	func member(e,bone: int) -> bool:
+		return super.member(e,bone) and not e.arm_bone(bone,"right")
+
+	func fit(e):
+		eq=e
+		super.fit(e)
+		var arm=visuals.get_ref()
+		if cuffs.is_empty(): cuffs=arm.Jacket.roll(self)
+		for row in arm.meshes:
+			attach_skin(row.source.get_ref(),row.copy.mesh,[])
+
+	# Sample AFTER the seated clip and RestMotion have both run. A camera
+	# arm overlaid on the knees would slip every time the player breathes.
+	func align_skin():
+		if not visible or not is_instance_valid(eq) or not eq.rest_motion: return
+		super.align_skin()
+		var arm=visuals.get_ref()
+		if arm==null or arm.source_rig!=rig: return
+		arm.Jacket.push_up(cuffs,eq,"right")
+		var chain=eq.chains.right
+		var joint: Transform3D=eq.world_pose(chain.forearm)
+		var wrist: Vector3=eq.world_pose(chain.hand).origin
+		var axis=joint.origin.direction_to(wrist)
+		var point=joint.origin.lerp(wrist,.52)
+		# Cache the seam in forearm space. Turning toward the door must
+		# not spin the weave or its stain around the wrist.
+		if seam.is_zero_approx():
+			var outward: Vector3=(eq.player.camera.global_position-point).slide(axis)
+			if outward.length_squared()<.0001:
+				outward=(Vector3.UP if absf(axis.y)<.9 else Vector3.RIGHT).slide(axis)
+			seam=joint.basis.inverse()*outward.normalized()
+		var face=(joint.basis*seam).slide(axis).normalized()
+		var pose=Transform3D(Basis(axis.cross(face),axis,face),point)
+		if not arm.pad_profiles.has("lap") or not arm.local_cloth.visible or arm.local_cloth.mesh!=arm.pad_profiles.lap.cloth:
+			arm.local_dressing(pose,"lap",1.,true)
+		else:
+			arm.dressing.global_transform=pose
+
+var lap: Lap
+
 func setup(world):
 	_world=weakref(world)
 	grip=w.Assets.instantiate("hatch_grip"); w.root.add_child(grip)
@@ -156,6 +205,8 @@ func press_cloth(p,pose: Transform3D,progress: float,hold: Dictionary,seam: Pack
 	press_arm.wrap(p,pose,progress,press_amount,pose*contact)
 
 func build_patient_arm(p) -> bool:
+	if is_instance_valid(lap):
+		lap.hide(); lap.queue_free(); lap=null
 	if is_instance_valid(patient_arm):
 		patient_arm.hide()
 		patient_arm.queue_free()
@@ -312,20 +363,22 @@ func bind_bottle(bottle: Node3D):
 	bottle_contact=palm_pose.origin
 	bottle.global_transform=Transform3D(palm_pose.basis.scaled_local(scale),palm_pose*(-contact))
 
-func sample_skin(pose: Transform3D) -> Dictionary:
+func sample_skin(pose: Transform3D,seated:=false) -> Dictionary:
 	# Intersect the actual visible Skin with cross planes at the wrap edges.
 	# Cache fixed poses per source rig, never scan per transition frame.
 	var levels=[-.047,0.0,.047]
 	var cuts: Array=[[],[],[]]
 	var foreground := PackedVector3Array()
 	var inverse=pose.affine_inverse()
+	var skeleton=source_rig if seated else view_rig
 	for row in meshes:
 		var copy: MeshInstance3D=row.copy
+		var frame: Transform3D=row.source.get_ref().global_transform if seated else copy.global_transform
 		var binds := []
 		for i in copy.skin.get_bind_count():
 			var bone:=copy.skin.get_bind_bone(i)
-			if bone<0: bone=view_rig.find_bone(copy.skin.get_bind_name(i))
-			binds.append(inverse*copy.global_transform*view_rig.get_bone_global_pose(bone)*copy.skin.get_bind_pose(i) if bone>=0 else Transform3D.IDENTITY)
+			if bone<0: bone=skeleton.find_bone(copy.skin.get_bind_name(i))
+			binds.append(inverse*frame*skeleton.get_bone_global_pose(bone)*copy.skin.get_bind_pose(i) if bone>=0 else Transform3D.IDENTITY)
 		for surface in copy.mesh.get_surface_count():
 			var geo=copy.mesh.surface_get_arrays(surface)
 			var vertices: PackedVector3Array=geo[Mesh.ARRAY_VERTEX]
@@ -446,7 +499,7 @@ func mark_material() -> StandardMaterial3D:
 func local_dressing(pose: Transform3D,mode: String,progress: float,treated: bool):
 	var wound:=forearm.get_node("Wound") as MeshInstance3D
 	if not pad_profiles.has(mode):
-		var profile=sample_skin(pose)
+		var profile=sample_skin(pose,mode=="lap")
 		if profile.is_empty(): return
 		var sections: Array=profile.sections
 		var box: AABB=sections[1]
@@ -529,6 +582,7 @@ func original_dressing():
 func visuals():
 	if not is_instance_valid(grip): return
 	grip.hide(); forearm.hide(); dressing.hide(); view_light.hide()
+	if is_instance_valid(lap): lap.hide()
 	if is_instance_valid(patient_arm): patient_arm.hide()
 	if is_instance_valid(press_arm): press_arm.hide()
 	var f=w.c.public.get("five_day",{}); var injury=f.get("injury",{})
@@ -573,7 +627,20 @@ func visuals():
 		if not build_patient_arm(p): return
 	if meshes.is_empty(): return
 	if bedside:
-		if p.hidden or p.captured or p.downed or p.traversing or w.medical_care.rest.holding(): release_bottle(); return
+		if p.hidden or p.captured or p.downed or p.traversing: release_bottle(); return
+		if w.medical_care.rest.holding():
+			release_bottle()
+			if treated:
+				if not is_instance_valid(lap):
+					lap=Lap.new(); lap.name="BedsideLap"; lap.visuals=weakref(self)
+					surface_root.add_child(lap)
+				lap.follow(p.equipment)
+				if lap.visible:
+					if pad_profiles.has("lap") and local_cloth.visible and local_cloth.mesh==pad_profiles.lap.cloth: dressing.show()
+					view_light.light_energy=.16
+					view_light.global_position=p.camera.to_global(Vector3(.025,-.12,-.19))
+					view_light.show()
+			return
 		if w.c.panel.visible or p.inventory.bag_open or p.monitor: release_bottle(); return
 		var phone=w.c.handbook.phone.camera_app
 		if is_instance_valid(phone) and phone.live: release_bottle(); return
@@ -641,5 +708,6 @@ func restore():
 	release_bottle()
 	surface_root=null; grip=null; guard=null; fingers=null; forearm=null; dressing=null; view_light=null
 	press_arm=null; press_amount=0.
-	patient_arm=null; view_rig=null; view_solver=null; source_rig=null; meshes.clear(); bend_bones.clear(); thumb_joints.clear(); pad_profiles.clear(); local_cloth=null; inspection=0.; local_layers=false; skin_mark=null; peer_mark=null
+	if is_instance_valid(lap): lap.hide(); lap.queue_free()
+	lap=null; patient_arm=null; view_rig=null; view_solver=null; source_rig=null; meshes.clear(); bend_bones.clear(); thumb_joints.clear(); pad_profiles.clear(); local_cloth=null; inspection=0.; local_layers=false; skin_mark=null; peer_mark=null
 	last_progress=-1.0; dress_stamp=-1000.0

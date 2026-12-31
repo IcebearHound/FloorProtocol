@@ -301,11 +301,19 @@ func arm(e,chain: Dictionary,side: String,s: float,body: Basis):
 		fingers=fingers.lerp(Vector3(-s*.08,-1.,.025) if along_side else Vector3(-s,-.18,.05),lie)
 		normal=normal.lerp(Vector3(-s*.75,0,-.55) if along_side else Vector3.FORWARD,lie)
 	if low_seat:
-		# Support the dressed right arm across the bent thigh. Brace with
-		# the left palm only through the weight-bearing part of the descent.
+		# The knees have just been solved for this resident's leg lengths.
+		# Brace the good hand on the thigh, then rest both hands just above
+		# the trousers instead of using a fixed height through the kneecaps.
 		var brace=sin(PI*sit) if s>0. else 0.
+		var brace_at=Vector3(.16,.015,.19)
 		var lap_at=Vector3(.145,.216,.313) if s>0. else Vector3(-.08,.253,.265)
-		hand=hand.lerp(lap_at,load).lerp(Vector3(.263,-.127,.089),brace)
+		if chain.has("shin") and chain.has("thigh"):
+			var knee=body.inverse()*(e.world_pose(chain.shin).origin-hip)
+			var thigh=body.inverse()*(e.world_pose(chain.thigh).origin-hip)
+			brace_at=thigh.lerp(knee,.68)+Vector3(.012,.101,.0)
+			var ledge=knee+Vector3(-.008 if s>0. else .016,.098+.014*padding,-.047 if s>0. else -.075)
+			lap_at=lap_at.lerp(ledge,smoothstep(.46,.96,sit))
+		hand=hand.lerp(lap_at,load).lerp(brace_at,brace)
 		fingers=fingers.lerp(Vector3(-.57,-.29,.76) if s>0. else Vector3(.9,-.25,.27),load)
 		fingers=fingers.lerp(Vector3(.2,-.18,.97),brace)
 		normal=normal.lerp(Vector3.DOWN,load)

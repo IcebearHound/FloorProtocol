@@ -57,6 +57,15 @@ func inspect_bench(care) -> bool:
 
 func capture_endpoint(tag: String="endpoint"):
 	await super.capture_endpoint(tag)
+	var arm=c.five_day.wound_visuals
+	if tag=="medical-posture-care":
+		var lap=arm.lap
+		if not check(is_instance_valid(lap) and lap.is_visible_in_tree() and lap.rig==p.equipment.rig and not arm.patient_arm.visible,"seated eyes use the actual actor rig instead of the standing view arm"): return
+		if not check(lap.pieces.size()>arm.meshes.size() and lap.pieces.all(func(part): return part.copy.layers==2 and part.copy.get_node(part.copy.skeleton)==lap.rig),"knees, uncovered hand and rolled sleeve share the same seated skeleton"): return
+		if not check(arm.pad_profiles.has("lap") and arm.local_cloth.is_visible_in_tree() and arm.local_cloth.mesh==arm.pad_profiles.lap.cloth,"the fitted dressing reaches the seated wrist"): return
+		var center=arm.dressing.global_position
+		var point=p.camera.unproject_position(center)/p.camera.get_viewport().get_visible_rect().size
+		check(not p.camera.is_position_behind(center) and point.x>.33 and point.x<.87 and point.y>.38 and point.y<.9,"seated glance frames the bandaged wrist above the action strip")
 	if tag!="watch-start": return
 	var watch=c.five_day.medical_care.rest
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)

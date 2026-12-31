@@ -3726,19 +3726,33 @@ func fifth_day_refuge_route():
 				await capture_endpoint("medical-posture-care")
 				key(KEY_SPACE,true,true); await step(3); key(KEY_SPACE,false,true)
 				if not check(care.position_work.is_empty() and not care.state().comfort and p.velocity.y==0. and p.jump_buffer==0. and p.grounded,"Space during settling cancels without jumping or granting credit"): return
-				await step(43)
-				if not check(not care.rest.holding() and absf(p.global_position.y-floor_y)<.08 and p.equipment.rest_motion==null,"feet and standing rig return after interrupted support"): return
+				# Deliver a second tap on the very tick the seat relinquishes
+				# the capsule. A fixed delay would instead exercise a normal jump.
+				var last_tap=false
+				for rise_frame in 43:
+					if not care.rest.holding(): break
+					var left=float(care.rest.poses[p.peer_id].phase)
+					if left<=DT*care.rest.SIT/care.rest.STAND:
+						last_tap=true
+						key(KEY_SPACE,true,true)
+						await step()
+						key(KEY_SPACE,false,true)
+						break
+					await step()
+				await step(3)
+				if not check(last_tap and not care.rest.holding() and p.equipment.rest_motion==null and p.grounded and p.jump_buffer==0. and p.velocity.y<=0. and absf(p.global_position.y-floor_y)<.08,"another Space at the standing handoff cannot leak into a ground jump"): return
 				await aim(c.five_day.station_target("bath"))
 				key(KEY_E); key(KEY_E,false); await step(60)
 				if not await wait_story_fact("D5-07","comfort"): return
 				if not check(care.state().comfort and care.state().get("comfort_method","")=="position" and not care.state().water_spent and c.five_day.preparation.reserve.total(c.model.data,"water")==bottles and float(c.Nutrition.state(c.model.data,patient_id).hydration)<=before+.01 and c.public.five_day.injury.token==c.member_tokens.get(patient_id,"!"),"actual posture care comforts the same injured identity without creating or consuming water"): return
 				if not check(c.aim()=="bath" and c.five_day.hint(c.aim())=="[ E ] 靠墙歇到天亮","settling hands directly to the night action, not to the door or stock case"): return
-				key(KEY_SPACE,true,true); await step(3); key(KEY_SPACE,false,true)
-				if not check(care.state().comfort and p.grounded and p.jump_buffer==0. and p.velocity.y==0.,"standing after treatment keeps the completed care, without a second jump"): return
-				await step(43)
-		if not await walk("bathroom consent to rest after real medical care",point("bath")): return
-		await aim(c.five_day.station_target("bath")); key(KEY_E); key(KEY_E,false); await step(65)
 		var watch=c.five_day.medical_care.rest
+		var on_quilt=p.equipment.rest_motion if watch.holding() else null
+		if not on_quilt:
+			if not await walk("bathroom consent to rest after real medical care",point("bath")): return
+			await aim(c.five_day.station_target("bath"))
+		key(KEY_E); key(KEY_E,false); await step(65)
+		if on_quilt and not check(watch.holding() and p.equipment.rest_motion==on_quilt and p.camera.global_basis.is_equal_approx(watch.poses[p.peer_id].lens.basis),"E lifts the gaze to the door on the very same seat"): return
 		if not check(watch.state().active and watch.sleeping() and is_equal_approx(p.camera.position.y,1.04),"E starts a seated solo watch"): return
 		await capture_endpoint("watch-start")
 		var saved_yaw=p.yaw; var saved_pitch=p.pitch
@@ -3752,7 +3766,7 @@ func fifth_day_refuge_route():
 		if not check(watching and original_aim and not watch.display.peeking and watch.display.closed>.5,"holding F opens the lids onto the real door without changing standing aim; release closes them"): return
 		if not check(not c.panel.visible and watch.sleeping() and c.five_day.media.drip.playing and not c.ui.visible and not c.five_day.wound_visuals.patient_arm.visible,"the pipe remains audible without a wound, receipt or wall panel over the view"): return
 		key(KEY_SPACE,true,true); await step(3); key(KEY_SPACE,false,true)
-		if not check(not watch.state().active and not watch.sleeping() and watch.holding() and p.grounded and p.velocity.y==0. and p.jump_buffer==0. and not watch.state().get("line_waiting",false),"Space ends the shift and starts a grounded rise, not a jump or missed call"): return
+		if not check(c.five_day.medical_care.state().comfort and not watch.state().active and not watch.sleeping() and watch.holding() and p.grounded and p.velocity.y==0. and p.jump_buffer==0. and not watch.state().get("line_waiting",false),"Space ends the shift and starts a grounded rise, not a jump or missed call"): return
 		await step(17)
 		if not check(watch.holding() and p.camera.position.y>1.05 and p.camera.position.y<1.62,"rise passes through a real middle frame"): return
 		await capture_endpoint("watch-rise")
@@ -3763,7 +3777,8 @@ func fifth_day_refuge_route():
 		print("WATCH_RELEASE pre-draw hud=",c.ui.visible," shaft=",threshold.visible," glass=",threshold.glass.playing)
 		await process_frame
 		if DisplayServer.get_name()!="headless": await RenderingServer.frame_post_draw
-		if not check(c.ui.visible and not threshold.visible and not threshold.glass.playing,"first rendered standing view restores HUD and stops the light and steps"): return
+		var seated_skin=c.five_day.wound_visuals.lap
+		if not check(c.ui.visible and not threshold.visible and not threshold.glass.playing and (not is_instance_valid(seated_skin) or not seated_skin.visible),"first rendered standing view removes the seated skin, restores HUD and stops the light and steps"): return
 		if "rest" in OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_CHECKPOINTS").split(",",false):
 			var saved_rest=await save_checkpoint("rest")
 			if not check(saved_rest,"requested checkpoint after rising from watch"): return

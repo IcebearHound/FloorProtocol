@@ -40,16 +40,21 @@ func fit(e):
 			allowed.append(int(member(e,bone)))
 		var cut=e.select_skin(source,allowed)
 		if cut.surfaces.is_empty(): continue
-		var copy=MeshInstance3D.new()
-		copy.name="RiderPart"+str(pieces.size())
-		copy.set_meta("optical_only",true)
-		copy.layers=2
-		copy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		copy.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
-		add_child(copy)
-		copy.skeleton=copy.get_path_to(e.rig)
-		copy.skin=source.skin; copy.mesh=cut.mesh
-		pieces.append({"source":weakref(source),"mesh":source.mesh,"skin":source.skin,"copy":copy,"surfaces":cut.surfaces})
+		attach_skin(source,cut.mesh,cut.surfaces)
+
+# A fitted sleeve may already have a view-only dye and material. Bind the
+# same triangles to this pose; don't put the original shirt over it again.
+func attach_skin(source: MeshInstance3D,mesh: Mesh,surfaces: Array):
+	var copy=MeshInstance3D.new()
+	copy.name="RiderPart"+str(pieces.size())
+	copy.set_meta("optical_only",true)
+	copy.layers=2
+	copy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	copy.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	add_child(copy)
+	copy.skeleton=copy.get_path_to(rig)
+	copy.skin=source.skin; copy.mesh=mesh
+	pieces.append({"source":weakref(source),"mesh":source.mesh,"skin":source.skin,"copy":copy,"surfaces":surfaces})
 
 # The animation mixer moves the model root AFTER Player._process (the
 # seated clip lowers it by 58 cm). Skinning uses the new root this frame.

@@ -2185,8 +2185,8 @@ func dispatch_input(event: InputEvent) -> bool:
 			if bedside.input(event) or event is InputEventMouseButton: return true
 		if event is InputEventKey and event.pressed:
 			var seated_key=event.physical_keycode if event.physical_keycode else event.keycode
-			if seated_key in [KEY_SPACE,KEY_ESCAPE]:
-				if not bedside.holding() and not event.echo: request("five_meal_cancel","")
+			if not bedside.holding() and seated_key in [KEY_SPACE,KEY_ESCAPE]:
+				if not event.echo: request("five_meal_cancel","")
 				return true
 			if seated_key==KEY_F:
 				if not event.echo and five_day.pizza.can_raise(game.multiplayer.get_unique_id()): request("five_meal_toast","")

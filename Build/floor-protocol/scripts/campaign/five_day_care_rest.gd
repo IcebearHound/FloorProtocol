@@ -201,7 +201,8 @@ func input(event: InputEvent) -> bool:
 		if bedside.get("comfort",false) and not ready_here(s): care.c.request("five_medical","rest_ready","")
 		return true
 	var move=key in [KEY_W,KEY_A,KEY_S,KEY_D]
-	if key not in [KEY_SPACE,KEY_ESCAPE] and not (move and supported): return false
+	# Esc still opens the chapter pause sheet; it mustn't withdraw a shift.
+	if key!=KEY_SPACE and not (move and supported): return false
 	if not supported and not ready_here(s) and not holding(): return false
 	if key==KEY_SPACE: p.consume_jump()
 	if supported and not s.get("active",false): care.c.request("five_medical","rise","")
@@ -241,7 +242,7 @@ func take_seat(p,f: Dictionary,night: bool):
 	var view=p.camera.global_transform if p.local else Transform3D.IDENTITY
 	var eye=seat+front*.044+Vector3.UP*(1.04 if padded else .89)
 	var lens=Transform3D(Basis.looking_at(aim-eye,Vector3.UP),eye)
-	poses[p.peer_id]={"avatar":p.avatar.transform,"motion":motion,"view":view,"lens":lens,"padded":padded,"phase":0.,"rising":false,"night":night,"moved":true,"yaw":p.yaw,"pitch":p.pitch,"breath":0.}
+	poses[p.peer_id]={"avatar":p.avatar.transform,"motion":motion,"view":view,"lens":lens,"padded":padded,"phase":0.,"rising":false,"night":night,"moved":true,"door":1. if night or not padded else 0.,"yaw":p.yaw,"pitch":p.pitch,"breath":0.}
 	p.remote_walk.reset(); p.campaign_pose_history.clear()
 	p.avatar.play_action("seated",3.2)
 
@@ -269,7 +270,10 @@ func pose(p,delta:=0.) -> bool:
 	if row.rising: row.phase=maxf(0.,row.phase-delta*SIT/STAND)
 	else: row.phase=minf(SIT,row.phase+delta)
 	if row.phase<=0. and job.is_empty():
-		release(p); return false
+		# Own this last physics tick too. consume_jump() excludes the next
+		# input edge, not another poll of the current one by walking physics.
+		release(p)
+		return delta>0.
 	var motion=row.motion
 	var turn=smoothstep(.0,.49,row.phase)
 	var down=smoothstep(.27,.88,row.phase)
@@ -282,12 +286,22 @@ func pose(p,delta:=0.) -> bool:
 	if row.phase>=SIT: row.breath+=delta
 	motion.pose(p,row.phase+(row.breath if row.phase>=SIT else 0.))
 	if p.local:
-		var lens=row.view.interpolate_with(row.lens,smoothstep(0.,.81,row.phase))
-		lens.origin=row.view.origin.lerp(row.lens.origin,down)
+		# While catching our breath, follow the dressed hand to the knees.
+		# On consent, lift the gaze to the door without standing in between.
+		if night: row.door=move_toward(row.door,1.,delta/.68)
+		var glance=smoothstep(0.,1.,row.door)
+		var look=smoothstep(0.,.81,row.phase)
+		var start: Vector3=row.view.basis.get_euler()
+		var aim: Vector3=row.lens.basis.get_euler()
+		aim.x=lerpf(-1.,aim.x,glance)
+		aim.y=lerp_angle(motion.seat_yaw+PI,aim.y,glance)
+		# Turn about the vertical, even starting with the mat straight below
+		# us. Slerping the two opposing downward views would roll the horizon.
+		var pitch=lerpf(start.x,aim.x,look)-.119*sin(PI*down)
+		var lens=Transform3D(Basis.from_euler(Vector3(pitch,lerp_angle(start.y,aim.y,look),start.z*(1.-look))),row.view.origin.lerp(row.lens.origin,down))
 		lens.origin.x=lerpf(p.global_position.x,row.lens.origin.x,down)
 		lens.origin.z=lerpf(p.global_position.z,row.lens.origin.z,down)
 		lens.origin+=motion.forward.z*.086*sin(PI*down)
-		lens.basis=lens.basis*Basis(Vector3.RIGHT,-.119*sin(PI*down))
 		p.camera.global_transform=lens
 		p.arm_motion.conceal()
 		if is_instance_valid(p.lamp): p.lamp.hide()
