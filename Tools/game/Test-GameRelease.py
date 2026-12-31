@@ -78,6 +78,57 @@ class FacilityPlayerTests(unittest.TestCase):
         self.assertFalse(accepts('counter', 'host', checks))
 
 
+class RouteEvidenceTests(unittest.TestCase):
+    def test_installed_chain_discloses_interruptions_and_mixed_clocks(self):
+        verify = runpy.run_path(str(HERE / 'Verify-GamePackage.py'))['check_playtests']
+        original = dict(launch=True, fiveDayMenuStart=True, freshCampaignToFacility=True, localNetwork=True)
+        verify(original)
+        rows = [dict(start='menu', end='D5-01', checks=20, failures=1, qaSpeed=1),
+                dict(start='D5-01', end='E-01', checks=10, failures=0, qaSpeed=1,
+                     checkpoint='event-save', retested=1),
+                dict(start='E-01', end='facility', checks=40, failures=0, qaSpeed=5,
+                     ticks=300, wallUs=1200000, simSeconds=5, checkpoint='endpoint-save', retested=0)]
+        resumed = dict(original, freshCampaignToFacility=False, routeMode='checkpoint-resumed', routeChecks=69,
+                       routeSegments=rows, qaSpeed='mixed', routeTiming='mixed', bootSpeed=1, lobbySpeed=1)
+        verify(resumed)
+        for bad in (dict(freshCampaignToFacility=True), dict(localNetwork=False), dict(routeTiming='realtime'),
+                    dict(routeSegments=rows[:2]), dict(routeSegments=rows[::2]), dict(routeChecks=70)):
+            with self.assertRaises(ValueError):
+                verify(resumed | bad)
+        for i, bad in ((1, dict(retested=0)), (2, dict(simSeconds=1)), (2, dict(failures=1)), (0, dict(path='private'))):
+            trial = rows.copy()
+            trial[i] = trial[i] | bad
+            with self.assertRaises(ValueError):
+                verify(resumed | dict(routeSegments=trial))
+
+    def test_intake_record_cannot_hide_a_runner_failure_or_move_to_another_stage(self):
+        verify = runpy.run_path(str(HERE / 'Verify-GamePackage.py'))['check_playtests']
+        issue = dict(runnerPassed=False, runnerError='ERROR: Parameter "material" is null.',
+                     releaseDecision='non-blocking-intake-material', materialQueries=4)
+        head = dict(start='menu', end='E-02', checks=7, failures=0, qaSpeed=1)
+        tail = dict(start='E-02', end='facility', checks=10, failures=0, qaSpeed=1,
+                    retested=0, checkpoint='endpoint-save')
+        report = dict(launch=True, fiveDayMenuStart=True, localNetwork=True, freshCampaignToFacility=False,
+                      routeMode='checkpoint-resumed', routeChecks=17, qaSpeed=1, bootSpeed=1, lobbySpeed=1,
+                      routeTiming='realtime')
+        verify(dict(report, routeSegments=[head, tail | issue]))
+        for bad in (dict(runnerPassed=True), dict(runnerError='SCRIPT ERROR:'), dict(materialQueries=3)):
+            with self.assertRaises(ValueError):
+                verify(dict(report, routeSegments=[head, tail | issue | bad]))
+        with self.assertRaises(ValueError):
+            verify(dict(report, routeSegments=[head | issue, tail]))
+
+    def test_retest_must_actually_pass_at_the_resumed_event(self):
+        retest = runpy.run_path(str(HERE / 'Route-Evidence.py'))['retest']
+        before = (dict(endpoint='E-01', failures=['pedal rides the opening original leaf']), [], {})
+        passed = 'PASS pedal rides the opening original leaf'
+        later = 'EXPERIENCE_MILESTONE {"stage":"home","event":"E-02"}'
+        retest(before, ({}, [passed, later], {}), {})
+        for rows in ([later, passed], ['PASS unrelated', later], ['FAIL pedal rides the opening original leaf']):
+            with self.assertRaises(ValueError):
+                retest(before, ({}, rows, {}), {})
+
+
 class PlayerTimingTests(unittest.TestCase):
     def test_native_clock_is_per_peer_and_checks_fixed_steps(self):
         sample = dict(run='a' * 32, side='guest', ticks=300, invalid_ticks=0, time_scale=5,

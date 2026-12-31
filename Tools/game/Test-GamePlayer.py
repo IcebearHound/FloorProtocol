@@ -385,14 +385,19 @@ def native_clock(clock, side):
             and abs(seconds / ticks - 1 / 60) < 1e-6)
 
 
-def native_route(route, clock, log, continuous):
+def native_route_scheduler(route, clock):
     scheduler = route.get('qa_scheduler', {})
-    if not (route.get('qa_timing') == 'native_5x' and route.get('qa_run') == clock['run']
+    return (route.get('qa_timing') == 'native_5x' and route.get('qa_run') == clock['run']
             and route.get('time_scale') == 5 and route.get('physics_ticks_per_second') == 300
             and scheduler.get('mode') == 'native_5x_from_entry' and scheduler.get('manual_game_steps') == 0
             and scheduler.get('game_physics_enabled') is True and scheduler.get('chapter_process_enabled') is True
-            and 0 < route.get('steps', 0) <= scheduler.get('engine_physics_frames_since_switch', 0) <= clock['ticks']):
+            and 0 < route.get('steps', 0) <= scheduler.get('engine_physics_frames_since_switch', 0) <= clock['ticks'])
+
+
+def native_route(route, clock, log, continuous):
+    if not native_route_scheduler(route, clock):
         return False
+    scheduler = route['qa_scheduler']
     # A parked-pose fixture may deliberately suspend a controller. The
     # uninterrupted route may not, even during setup or screenshot waits.
     if continuous and (scheduler.get('suspended_game_ticks') != 0

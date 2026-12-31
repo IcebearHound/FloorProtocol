@@ -174,10 +174,38 @@ foreach ($case in 'boot','route','lobby') {
 py -B Tools/game/Pack-GameRelease.py (Split-Path $player) --project $project --commit $commit --qa-speed 5 --boot "$reports/boot" --route "$reports/route" --lobby "$reports/lobby" --output $volumes
 ```
 
-- `route` 从真实菜单新开局，连续走到 `facility`。预热后从第一步起由引擎调度，检查 `route.json` 的 `qa_timing=native_5x`、`manual_game_steps=0` 和 `suspended_game_ticks=0`。续档、截段和旧的手工 `accelerated` 只能排查问题，不能充当发布主线。
+- 默认门禁要求 `route` 从真实菜单新开局，连续走到 `facility`。预热后从第一步起由引擎调度，检查 `route.json` 的 `qa_timing=native_5x`、`manual_game_steps=0` 和 `suspended_game_ticks=0`。单独的续档、截段或旧的手工 `accelerated` 均不算整程通过。
 - `lobby` 须在同一轮看到房主记录离开和归队、客机重连并恢复位置。另跑 `carcrew`、`station`、`junction`、`menu`、`cancel`、`hand`、`cabin`、`rides` 时照用原有专用参数并追加相同倍率；`--guest-player` 指定的另一套安装也会使用相同倍率。分卷门禁仍要求原包路径和文件记录一致，跨安装互通报告另外保留。
 - 外载驱动用 300 Hz、5 倍游戏时间，每个物理步仍为 1/60 游戏秒。逐端核对日志 `QA_CLOCK` 与同名进程 JSON 的 `qa_clock`：`invalid_ticks` 必须为零，`sim_seconds / (wall_us / 1000000)` 是该次观测的实际推进比，可能受性能限制。静态摆姿、渲染采样和原有控制暂停仍按各用例执行，不能视作连续实走。
 - `boot` 直接启动 EXE，不加覆盖文件或探针，只在 `run.json` 记录启动参数 `--time-scale 5`，不证明 300 Hz。进程启动、磁盘读取、收发包、真实片长及退出等待按墙钟记录，不能把秒数除以五。
+
+### 经授权后，用同一包的真实存档接续主线
+
+中断后保留原目录。用原 EXE 和 `Test-GamePlayer.py --case route --resume <事件或阶段> --save <上一段写出的真实存档> --end <下一边界或 facility> --output <新目录>` 接续。失败点必须在该段开头实际重测通过；若失败档已越过该动作，回到同事件尚未完成该动作的暂停档。成功边界也可接续。不能用另一局、另一包、错误退出或含引擎错误的日志补段。
+
+按实际顺序传入**每次启动**的私有记录，包括首段。下例从新工具树运行；`$project` 仍指冻结的游戏工程，`$commit` 取该工程 HEAD，外载 QA 工程可不同。`--qa-speed` 对应首段、独立启动和联机两端；接续段各自按原始参数、运行时日志和 5× 原生时钟校验。
+
+```powershell
+$chain = @("$kit/start.record", "$kit/retry.record", "$kit/finish.record")
+$evidence = @((Split-Path $player), '--project', $project, '--commit', $commit,
+    '--boot', "$reports/boot", '--route', "$reports/route", '--lobby', "$reports/lobby", '--route-chain') + $chain
+py -B Tools/game/Pack-GameRelease.py @evidence --check-evidence
+if ($LASTEXITCODE) { throw "Review the original route evidence" }
+py -B Tools/game/Pack-GameRelease.py @evidence --output $volumes
+```
+
+- 每个 `<名>.record` 保留 `commit` 和 `file`（原始启动脚本绝对路径），同目录保留 `<名>.stdout`（含 `START route <commit>`、进程号、日志路径和 `PLAYER_TIMING`）。脚本中保留一行明确的 `py ... Test-GamePlayer.py ... --case route`；路径用字面值或 `$kit/`（脚本目录）。工具只读取，不执行这些脚本。
+- 续档进程存活时逐字节对照隔离副本和上游原档，保留 `<名>.input.json`：`invocation` 为记录名、`game` 为提交、`process` 为游戏 PID、`verified` 为带时区的时间、`comparison` 为 `byte-for-byte`、`source` 和 `copy` 为相对脚本目录的文件路径，另记原档 `size`（字节）、`stamp`（mtime_ns）、`event` 和 `stage`。仅第一处历史接续可用精确的暂停帧时间、站位、进度及实际恢复记录交叉核实。
+- `--check-evidence` 仅读证据。清单以 `routeMode=checkpoint-resumed`、`freshCampaignToFacility=false` 区分中断验收，按段列起止点、倍率、检查数、失败数、下一段重测数。总数 `routeChecks` 是各段实际通过的检查次数，含重测。安装校验、解压独立启动、ZIP 和启动器交付流程不变。原日志、脚本、存档和身份信息不进包。
+
+#### 仅限 E-02 转接待时的已知材质查询错误
+
+默认仍拒绝任何引擎错误。若发布负责人已判定该次转场问题不阻断通关，在上述两次调用中明确追加 `--accept-intake-material "$kit/<名>.record"`，只能指定链内跨越 E-02 → intake 的一段。保留 `--checkpoints intake,morning`，在进程存活时收集：
+
+- `<名>.stderr.intake.log`：原始 stderr，必须恰为四次 `Parameter "material" is null.` 及对应的四个材质查询位置。若另存 `<名>.stderr.final.log`，两份必须逐字节一致。
+- `<名>.timing.intake.log`：首行为 `event <带时区时间> size=<stderr字节数> lastwrite=<带时区时间> live=True bytes=<stdout字节数>`，随后附当时的输出末尾，包含进入接待时末行的原文或前缀。字节位置、内容和时间必须与同一进程的转场记录吻合。
+
+运行器仍须以码 0 退出且 `passed=false`，所有玩法断言零失败。核对原有保存、登记、诊疗、就餐、睡眠、醒后移动及进入设施。若出错段恰好到设施，原工具不复制 `transition.json`，改为核对同一局接待和清晨暂停档、设施实走及滚动存档断言，并在清单标记 `terminalProof`。清单保留 `runnerPassed=false`、原错误、查询次数和 `releaseDecision=non-blocking-intake-material`；该选项不能用于其他报错。
 
 ### 分开测夜路入口、遮挡和回程
 

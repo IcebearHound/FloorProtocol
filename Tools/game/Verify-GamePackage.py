@@ -146,13 +146,70 @@ def check_installed(package, features, pages, version=None):
     return check_inventory(package, features, pages, data)
 
 
+def check_playtests(checked):
+    if not all(checked.get(key) is True for key in ('launch', 'fiveDayMenuStart', 'localNetwork')):
+        raise ValueError('Incomplete playtest record')
+    if 'routeMode' not in checked and 'routeSegments' not in checked:
+        if checked.get('freshCampaignToFacility') is not True:
+            raise ValueError('Incomplete uninterrupted playthrough')
+        return
+    rows = checked.get('routeSegments')
+    if (checked.get('routeMode') != 'checkpoint-resumed' or checked.get('freshCampaignToFacility') is not False
+            or not isinstance(rows, list) or len(rows) < 2):
+        raise ValueError('Invalid checkpoint-resumed playthrough')
+    # An installed player carries no raw logs, profile keys or filenames.
+    order = ['menu'] + [f'D{day}-{n:02}' for day, count in enumerate((5, 4, 6, 4, 7), 1)
+                        for n in range(1, count + 1)]
+    order += ['E-01', 'E-02', 'intake', 'safe_night', 'morning', 'facility']
+    start, outstanding, total = 'menu', 0, 0
+    speeds = set()
+    material = False
+    for i, row in enumerate(rows):
+        fields = {'start', 'end', 'qaSpeed', 'checks', 'failures'}
+        speed = row['qaSpeed']
+        if 'releaseDecision' in row:
+            fields.update(('runnerPassed', 'releaseDecision', 'runnerError', 'materialQueries'))
+            if row['end'] == 'facility' and row.get('terminalProof') == 'intake-morning-saves-and-live-rolling-checks':
+                fields.add('terminalProof')
+            if (material or row['runnerPassed'] is not False or row['failures'] != 0
+                    or row['releaseDecision'] != 'non-blocking-intake-material'
+                    or row['runnerError'] != 'ERROR: Parameter "material" is null.' or row['materialQueries'] != 4
+                    or not order.index(start) < order.index('intake') <= order.index(row['end'])):
+                raise ValueError('Invalid material error disposition')
+            material = True
+        if speed == 5:
+            fields.update(('ticks', 'wallUs', 'simSeconds'))
+            if (type(row['ticks']) is not int or row['ticks'] <= 0 or type(row['wallUs']) is not int
+                    or row['wallUs'] <= 0 or not abs(row['simSeconds'] / row['ticks'] - 1/60) < 1e-6):
+                raise ValueError('Invalid native route clock')
+        if i:
+            fields.update(('retested', 'checkpoint'))
+            kinds = ('night-autosave',) if start == 'safe_night' else ('endpoint-save', 'event-save')
+            if row['retested'] != outstanding or row['checkpoint'] not in kinds:
+                raise ValueError('Missing checkpoint or unresolved failures')
+        if (set(row) != fields or type(speed) is not int or speed not in (1, 5)
+                or row['start'] != start or order.index(row['end']) < order.index(start)
+                or row['end'] == 'menu' or (row['end'] == 'facility') != (i == len(rows) - 1)
+                or type(row['checks']) is not int or type(row['failures']) is not int
+                or not 0 <= row['failures'] < row['checks']):
+            raise ValueError('Invalid campaign segment')
+        speeds.add(speed)
+        start, outstanding = row['end'], row['failures']
+        total += row['checks'] - outstanding
+    initial = rows[0]['qaSpeed']
+    mode = 'mixed' if len(speeds) > 1 else 'realtime' if initial == 1 else 'native_5x'
+    if (outstanding or total != checked['routeChecks'] or checked['routeTiming'] != mode
+            or checked['qaSpeed'] != ('mixed' if mode == 'mixed' else initial)
+            or checked['bootSpeed'] != initial or checked['lobbySpeed'] != initial):
+        raise ValueError('Inconsistent route totals, speed or completion')
+
+
 def check_inventory(package, features, pages, data):
     root = package.resolve().parent
     checked = data['verification']
     if data['exportedFeatures'] != features or checked['startupPages'] != pages:
         raise ValueError('Manifest does not describe this set of campaign resources')
-    if not all(checked.get(key) is True for key in ('launch', 'fiveDayMenuStart', 'freshCampaignToFacility', 'localNetwork')):
-        raise ValueError('Incomplete playtest record')
+    check_playtests(checked)
     listed = set()
     for row in data['files']:
         name = row['file']

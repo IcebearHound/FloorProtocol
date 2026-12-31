@@ -1,7 +1,7 @@
 """Stream one tested Windows build to GitHub-sized, byte-concatenable ZIP volumes.
 
-Keep test output private. Only the pass counts, build identity and player inventory
-are included in the archive. Never modify the tested folder or overwrite an archive.
+Keep raw test output private. Include only bounded verification summaries,
+build identity and player inventory. Never modify the tested folder or overwrite an archive.
 """
 import argparse
 import contextlib
@@ -107,10 +107,18 @@ def inspect_tests(options, exe, files):
     engine = re.search(r'^Godot Engine v(\S+)', boot, re.M)
     if not engine or 'FLOOR_PROTOCOL_READY ' not in boot:
         raise ValueError('No standalone boot')
-    inspect('route')
-    route = read(options.route / 'route.json')
-    if route['resume_checkpoint'] or route['actual_menu_start'] is not True or route['endpoint'] != 'facility':
-        raise ValueError('Need an uninterrupted playthrough from the menu to the facility')
+    if getattr(options, 'accept_intake_material', None) and not getattr(options, 'route_chain', None):
+        raise ValueError('The intake exception requires an explicit checkpoint chain')
+    if getattr(options, 'route_chain', None):
+        evidence = runpy.run_path(str(Path(__file__).with_name('Route-Evidence.py')))
+        campaign = evidence['inspect_chain'](options, driver, exe, stamp, engine[1])
+    else:
+        inspect('route')
+        route = read(options.route / 'route.json')
+        if route['resume_checkpoint'] or route['actual_menu_start'] is not True or route['endpoint'] != 'facility':
+            raise ValueError('Need an uninterrupted playthrough from the menu to the facility')
+        campaign = dict(freshCampaignToFacility=True, qaSpeed=speed,
+                        routeTiming=route['qa_timing'], routeChecks=route['checks'])
     network = {}
     for side in ('host', 'guest'):
         log = inspect('lobby', side)
@@ -120,9 +128,8 @@ def inspect_tests(options, exe, files):
         network[side] = int(match[1])
     if speed == 5 and sessions['host'] != sessions['guest']:
         raise ValueError('Both lobby peers must come from the same reconnect session')
-    return engine[1], dict(launch=True, fiveDayMenuStart=True, freshCampaignToFacility=True,
-                           qaSpeed=speed, routeTiming=route['qa_timing'], bootTiming='engine CLI only',
-                           localNetwork=True, routeChecks=route['checks'], lanChecks=network,
+    return engine[1], dict(launch=True, fiveDayMenuStart=True, bootTiming='engine CLI only',
+                           localNetwork=True, lanChecks=network, **campaign,
                            scope='Standalone boot; external QA drivers: solo, two local ENet clients through reconnect.')
 
 
@@ -137,7 +144,8 @@ def assemble(options, limit=DEFAULT_PART_BYTES):
     if not re.fullmatch(r'[0-9a-f]{40}', options.commit):
         raise ValueError('Use the full tested source commit')
     verify = runpy.run_path(str(Path(__file__).with_name('Verify-GamePackage.py')))
-    license_source = Path(__file__).resolve().parents[2] / 'LICENSE'
+    license_source = (project.parents[1] if getattr(options, 'route_chain', None)
+                      else Path(__file__).resolve().parents[2]) / 'LICENSE'
     player_license = player / 'licenses/FloorProtocol-LICENSE.txt'
     if not player_license.is_file() or player_license.read_bytes() != license_source.read_bytes():
         raise ValueError('Missing or stale Floor Protocol license in the player notices')
@@ -189,12 +197,26 @@ if __name__ == '__main__':
     parser.add_argument('--project', type=Path, required=True, help='Actual source tree used for the export')
     parser.add_argument('--commit', required=True)
     parser.add_argument('--qa-speed', type=int, choices=(1, 5), default=1,
-                        help='Require matching Test-GamePlayer.py speed on boot, route and both lobby peers')
+                        help='Require this speed on boot, initial route and both lobby peers')
+    parser.add_argument('--route-chain', nargs='+', type=Path, metavar='RECORD',
+                        help='Opt in to an ordered chain of original route launch records, including the menu run')
+    parser.add_argument('--accept-intake-material', type=Path, metavar='RECORD',
+                        help='Record one proven non-blocking E-02 intake material error; requires raw stderr and live timing')
+    parser.add_argument('--check-evidence', action='store_true', help='Read test evidence only; do not package')
     for case in ('boot', 'route', 'lobby'):
         parser.add_argument('--' + case, type=Path, required=True,
                             help=f'Test-GamePlayer.py --case {case} results')
-    parser.add_argument('--output', type=Path, required=True, help='New directory for the split ZIP')
+    parser.add_argument('--output', type=Path, help='New directory for the split ZIP')
     parser.add_argument('--part-mib', type=part_bytes, dest='limit', metavar='MIB', default=DEFAULT_PART_BYTES,
                         help='Maximum volume size in MiB (default: 1800); use smaller parts on slow links')
     options = parser.parse_args()
-    assemble(options, options.limit)
+    if options.check_evidence:
+        exe = (options.player / 'FloorProtocol.exe').resolve(strict=True)
+        engine, checked = inspect_tests(options, exe, list(exe.parent.iterdir()))
+        verify = runpy.run_path(str(Path(__file__).with_name('Verify-GamePackage.py')))
+        verify['check_playtests'](checked)
+        print(json.dumps(dict(engine=engine, verification=checked), indent=2))
+    elif options.output is None:
+        parser.error('--output is required unless using --check-evidence')
+    else:
+        assemble(options, options.limit)
