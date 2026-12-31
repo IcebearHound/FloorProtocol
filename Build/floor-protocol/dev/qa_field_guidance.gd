@@ -80,6 +80,19 @@ func run():
 	check(Guide.step(view,1,false).key=="morning_log","list recorded; send to medical log")
 	view.evidence.morning_log={}
 	check(Guide.step(view,1,false).key=="alarm","both records present before reporting")
+	view.replacement={"name":"乘客甲","serial":"S-335"}
+	for clue in [
+		["meal","morning_echo","十三号票"],
+		["morning_log","morning_list","08:20"],
+		["alarm","morning_bowl","画圈"],
+		["alarm","morning_stub","餐票"],
+		["alarm","morning_list","早餐名单"]
+	]:
+		view.evidence={clue[1]:{}}
+		var hint=Guide.brief(view,clue[0])
+		var text=" ".join(hint)
+		check(clue[2] in hint[1] and view.replacement.name not in text and view.replacement.serial not in text,
+			"story clue without the resident label: "+clue[0]+"/"+clue[1])
 	look_test()
 	await decision_test()
 	print("FIELD_GUIDANCE ",count," checks; failures=",errors)

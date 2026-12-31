@@ -14,19 +14,17 @@ static func brief(view: Dictionary,key: String,patient: String="") -> Array:
 	var facts=view.get("evidence",{})
 	var f=view.get("five_day",{})
 	if view.get("stage","")=="morning":
-		var target=preload("res://scripts/campaign/replacement.gd").public_card(view)
-		var name_tag=target.name.left(6)+" · "+target.serial
 		match key:
 			"transfer_lift":
 				return ["七号梯","同批的票已被冒用。全员进梯。\n认准蓝牌，凭原件补票。"]
 			"alarm":
-				if facts.has("morning_bowl"): return ["问值守台",name_tag+"\n08:22 才画圈。谁端走了碗？"]
-				if facts.has("morning_stub"): return ["问值守台",name_tag+"\n08:22 已退票。谁还在领餐？"]
-				return ["联系值守台",name_tag+"\n早餐名单上写了两遍。"]
+				if facts.has("morning_bowl"): return ["问值守台","08:22 才画圈。谁端走了碗？"]
+				if facts.has("morning_stub"): return ["问值守台","08:22 餐票已退。谁还在领餐？"]
+				return ["联系值守台","早餐名单上有个名字写了两次。"]
 			"morning_log":
-				return ["核对敲门时间",name_tag+"\n08:20 陈医生真在门外吗？"]
+				return ["核对敲门时间","08:20 陈医生真在门外吗？"]
 			"meal":
-				if facts.has("morning_echo"): return ["核对餐票",name_tag+"\n门下多了一张十三号票。"]
+				if facts.has("morning_echo"): return ["核对餐票","门下多了一张十三号票。"]
 				if facts.has("morning_log"): return ["回配餐台","林护士跟进了隔离区。\n先核对同号的早餐票。"]
 				return ["核对早餐名单","昨晚是十二份。配餐员说，\n早饭还按同一张单子领。"]
 		if facts.has("medic"): return ["认一认门外的人","陈医生说过，八点去隔离区。\n八点二十，门外却是他的声音。"]
