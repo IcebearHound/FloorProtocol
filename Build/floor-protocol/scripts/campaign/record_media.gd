@@ -13,6 +13,7 @@ const RUST=Color("eb9262")
 var still: Texture2D
 var negative: Texture2D
 var film: Control
+var work_order
 var item: Dictionary
 var caption=""
 var serial=""
@@ -42,7 +43,12 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 	clip_contents=true
 	mouse_filter=MOUSE_FILTER_IGNORE
 	size_flags_horizontal=SIZE_EXPAND_FILL
-	if row.entry.has("cutting"):
+	if row.has("work_order"):
+		work_order=preload("res://scripts/campaign/repair_ticket.gd").new()
+		add_child(work_order)
+		work_order.setup(row.work_order)
+		work_order.size=Vector2(408,work_order.custom_minimum_size.y)
+	elif row.entry.has("cutting"):
 		still=picture
 		texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	elif row.fact.begins_with("carbon:"):
@@ -130,6 +136,10 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 	layout()
 
 func layout():
+	if work_order:
+		var fit=minf(1.,minf(size.x/work_order.size.x,size.y/work_order.size.y))
+		work_order.scale=Vector2.ONE*fit
+		work_order.position=((size-work_order.size*fit)*.5).round()
 	if equipment:
 		var pixels=Vector2(equipment.studio.size)
 		var usable=Vector2(size.x,maxf(0.,size.y-65.))
@@ -315,7 +325,7 @@ func _draw():
 	var area=Rect2(Vector2.ZERO,size)
 	var plan=not photo and item.fact=="five_blueprint"
 	draw_rect(area,Color("1b3850") if plan else Color("101416"))
-	if film or sleeve: return
+	if film or sleeve or work_order: return
 	if negative: contact_sheet(); return
 	var mid=size*.5
 	if not still or plan:

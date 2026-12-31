@@ -3,6 +3,7 @@ extends RefCounted
 ## The player's intervals travel over the wire, not a preset rhythm. Both
 ## lamps and the answer use the same millisecond times, including after load.
 const NOTE="five_visit_carbon"
+const MESSAGE="老钱，记得厂车那扇窗吗？\n你敲几下，我就跟着敲几下。\n末了我总要多敲一下。\n那一下，是说我也在。　桂兰"
 const KEY="five_visit_relay"
 const NOTE_STATION="hospital_archive"
 const STATION="hospital_relay"
@@ -116,8 +117,8 @@ static func receipt(f: Dictionary) -> String:
 	var n=f.visit_line.beats.size()
 	var label="甲" if original(f)==0 else "乙"
 	if result(f)==HOME:
-		return "%s线。敲了%d下，回了%d下。楼下的老钱又添了一下。两个人一直敲到数不清。"%[label,n,n+1]
-	return "%s线最后多了一声。我接了另一条。听筒里那个人学着老钱，问他老婆在哪儿。老钱摘了耳机，伸手去摸床头的照片。"%label
+		return "%s线。敲了%d下，回了%d下。\n楼下的老钱又添了一下。\n两个人一直敲到数不清。"%[label,n,n+1]
+	return "%s线最后多了一声。我接了另一条。\n听筒里那个人学着老钱，问他老婆在哪儿。\n老钱摘了耳机，伸手去摸床头的照片。"%label
 
 static func follow_up(f: Dictionary) -> String:
 	if result(f)==HOME:

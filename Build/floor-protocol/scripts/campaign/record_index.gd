@@ -12,22 +12,27 @@ const CALLS=["five_repair_callback","five_aunt_callback","five_community_callbac
 	"five_group_callback","five_hospital_callback","five_courier_station","five_evac_answer"]
 const PRINT=preload("res://scripts/campaign/registry_job.gd").PROOF
 const WITNESS="plate:yard"
+const REPAIR_LETTER="sms:repair_reply"
+const Ticket=preload("res://scripts/campaign/repair_ticket.gd")
+const Trace=preload("res://scripts/campaign/return_signal.gd")
 const COMPARE="compare:"
 const PAPERS=["meal","medic","morning_knock","morning_echo","morning_list","morning_log"]
 const MARKS=["morning_bowl","morning_stub"]
 const ORIGINALS=CALLS+PAPERS+preload("res://scripts/campaign/backline_sheet.gd").KEYS+[PRINT,"exchange_carbon","exchange_101","line_brake","switchboard_leak","five_blueprint","five_group_camera",
 	"five_tv_baseline","five_wire_notice","five_radio_standby","five_dawn_broadcast",
-	"five_correction","five_plate","five_aunt_sms"]
+	"five_correction","five_plate","five_aunt_sms","five_factory_window","five_visit_line"]
 # Within a day every scene can restart the clock. Use the route of the
 # paper through the world, not JSON key order, to put the latest item first.
 const LABELS={
 	"five_dead_line":"断线回声","five_repair_callback":"物业回拨","exchange_carbon":"总机报号",
 	"five_aunt_sms":"张阿姨的短信","five_aunt_callback":"张阿姨的电话","exchange_101":"101 回声",
 	"five_parcel_recovered":"包裹退回驿站","line_parcel":"门牌","five_community_callback":"社区受理号",
-	"five_dispatch_half":"撕开的分拣联","five_courier_station":"驿站回拨","line_waybill":"签收人","five_laundry_escape":"员工间门后",
+	"five_dispatch_half":"撕开的分拣联","five_courier_station":"驿站回拨","line_waybill":"签收人",
+	"five_laundry_escape":"员工间门后","five_fourth_drum":"负一层的门","five_drum_echo":"员工间回声","five_crew_return":"加油站回执",
 	"five_empty_bed":"空床纸带","line_verified":"夏禾的工牌","measure:pulse":"隔离区送站联","measure:relief_book":"上一班的底联",
-	"five_fourth_drum":"负一层的门","five_red_cord":"腕上的红绸",
-	"five_hospital_callback":"帆布领条","line_canvas":"隔帘","east_winch":"护腕纸牌",
+	"five_red_cord":"腕上的红绸",
+	"five_hospital_callback":"帆布领条","line_canvas":"隔帘","five_find_guilan":"签收便条",
+	"five_factory_window":"桂兰留言","five_visit_line":"病房电话","east_winch":"护腕纸牌",
 	"five_rear_detail":"后门锁扣","five_release_detail":"卷帘锁罩","five_hot_rice":"第七席的饭",
 	"five_group_callback":"回拨中断","five_group_camera":"门前录像","line_visit":"多出的一双鞋",
 	"ferry_return":"四号返程票","five_cut_shadow":"剪断的红线",
@@ -52,7 +57,13 @@ const RELATED={
 	"measure:relief_book":["morning_return","five_wire_notice","five_aunt_sms","measure:oct_cancel"],
 	"measure:pulse":["five_empty_bed","medic","five_injury_record"],
 	"line_verified":["line_carrier","line_receipt"],"line_receipt":["line_verified","line_carrier"],
+	"exchange_carbon":["five_aunt_sms"],"exchange_101":["five_aunt_callback","five_aunt_sms"],
 	"five_dispatch_half":["five_courier_station","line_waybill"],"five_courier_station":["five_dispatch_half"],
+	"five_laundry_escape":["five_drum_echo","five_fourth_drum"],"five_drum_echo":["five_laundry_escape","five_fourth_drum"],
+	"five_fourth_drum":["five_drum_echo","five_laundry_escape"],
+	"five_crew_return":["five_highway"],"five_highway":["five_crew_return"],
+	"five_hospital_callback":["five_find_guilan"],"five_find_guilan":["five_factory_window","five_hospital_callback"],
+	"five_factory_window":["five_visit_line","five_find_guilan"],"five_visit_line":["five_factory_window"],
 	"five_empty_bed":["measure:pulse","five_injury_record","line_canvas"],
 	"five_injury_record":["measure:pulse","five_empty_bed","medic"],
 	"measure:ring":["measure:print:ring","measure:patchlog"],
@@ -76,10 +87,12 @@ const RELATED={
 	"five_cut_shadow":["five_red_cord","five_hot_rice"],
 	"five_group_callback":["five_group_camera"],"five_group_camera":["five_group_callback"],
 	"five_blueprint":["five_plate","five_bypass_indicator"],"five_plate":["five_blueprint"],
+	"five_bypass_indicator":["five_blueprint"],"five_filament":["five_blueprint"],
 	"five_tv_baseline":["five_wire_notice"],"five_wire_notice":["five_tv_baseline","five_radio_standby"],
 	"five_radio_standby":["five_wire_notice"],"five_correction":["five_wire_notice"],
 	"five_dawn_broadcast":["five_correction"],"five_evac_batch":["five_dawn_broadcast"],
 	"five_evac_route":["five_plate"],"five_evac_answer":["five_dawn_broadcast"],
+	"five_train_terminal":["five_train_observed"],"five_train_observed":["five_train_terminal"],
 	"five_evac_terminal":["five_evac_train"],"five_evac_train":["five_evac_terminal"],
 	"medic":["morning_log","five_injury_record"],"meal":["morning_list","morning_echo"],
 	"morning_knock":["morning_log","medic"],"morning_echo":["meal"],
@@ -100,6 +113,7 @@ static func normalize(id: String) -> String:
 func counterpart(id: String) -> String:
 	var row=rows.get(id,{})
 	if row.has("paired"): return row.paired
+	if row.has("insert"): return row.insert
 	var key=row.get("fact","")
 	if key.begins_with("measure:print:"):
 		var field="fact:measure:"+key.trim_prefix("measure:print:")
@@ -173,15 +187,35 @@ func collect(c):
 			# Two original plates form a single piece of evidence. The earlier
 			# exposure lives only in the left-hand slot when comparing it.
 			rows[id]["plate"]="pane"
+			rows[id]["insert"]=WITNESS
 			rows[id].source="乙片  /  16:04:21"
 			var witness=f.duplicate()
 			witness.text="甲片背面有一行铅笔字：我还没敲门，里头就有人说了声“请进”。用的是我的嗓子。"
 			rows[WITNESS]={"reel":reel,"source":"甲片  /  16:04:20","fact":key,"entry":witness,"plate":"yard"}
 		reels.facts.append(id)
 		if kind=="检修": work_orders.append(id)
+	attach_reply(c.public.get("five_day",{}))
 	add_log(c.public.get("dialogue_log",[]),false)
 	if not c.active: add_log(c.game.state.get("dialogue_log",[]),true)
 	reels.speech.reverse(); reels.activity.reverse()
+
+# The phone already owns the reply. Like the back of a photograph, it
+# occupies the left slot only; there is no extra fact, alert or reel.
+func attach_reply(f: Dictionary):
+	if not f.get("branches",{}).get("asked_about_knock",false): return
+	var echo=rows.get("fact:"+Trace.KEY,{})
+	if not Trace.valid_offsets(echo.get("entry",{}).get("offsets")): return
+	for sms in f.get("messages",[]):
+		if sms.get("from","")!=Ticket.ISSUER or not sms.has_all(["day","time"]): continue
+		var number=Ticket.issued(sms)
+		if number.is_empty(): continue
+		var text=Ticket.words(sms)
+		if text.is_empty(): return
+		var source=str(sms.from).get_slice(" · ",0)+"  /  "+str(sms.time)
+		var reel={"title":"报修回信","day":int(sms.day),"kind":"短信","mode":"facts","ids":[REPAIR_LETTER]}
+		rows[REPAIR_LETTER]={"reel":reel,"source":source,"fact":"","entry":{"text":text},"work_order":number}
+		echo.insert=REPAIR_LETTER
+		return
 
 func add_log(log: Array,facility: bool):
 	var previous={}; var current={}

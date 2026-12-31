@@ -12,12 +12,22 @@ const PINE=Color("135448")
 
 # The lens reads only the actual text delivered to the player. Never
 # regenerate a missing receipt from host state or from the man's phone.
+const REPLY="D1-01/repair_reply"
+const ISSUER="周师傅 · 通讯录"
+
+static func issued(sms: Dictionary) -> String:
+	if sms.get("message_id","")!=REPLY: return ""
+	var n=str(sms.get("text","")).get_slice("维修单尾号 ",1).get_slice("，",0)
+	return n if n.length()==4 and n.is_valid_int() else ""
+
+static func words(sms: Dictionary) -> String:
+	var body=str(sms.get("text",""))
+	return body if issued(sms).is_empty() else body.get_slice("　维修单尾号 ",0).strip_edges()
+
 static func retained(story: Dictionary) -> String:
 	for sms in story.get("messages",[]):
-		if sms.get("message_id","")!="D1-01/repair_reply": continue
-		var body=str(sms.get("text",""))
-		var n=body.get_slice("维修单尾号 ",1).get_slice("，",0)
-		if n.length()==4 and n.is_valid_int(): return n
+		var n=issued(sms)
+		if not n.is_empty(): return n
 	return ""
 
 class Paper:

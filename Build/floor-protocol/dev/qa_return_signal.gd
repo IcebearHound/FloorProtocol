@@ -106,6 +106,16 @@ func drill():
 	await create_timer(3.8).timeout
 	check(desk.track.is_empty() and reel.extra and reel.heard==3 and c.social.cents()==before-100,"mouse playback ends read-only")
 	await floor_test.shot("evidence")
+	var before_count=desk.book.reels.facts.size()
+	await tap(KEY_Q)
+	var index=preload("res://scripts/campaign/record_index.gd")
+	if not check(desk.fixed==index.REPAIR_LETTER and desk.selected=="fact:"+Trace.KEY,"the SMS lies beside the playable knock"): return
+	var ticket=desk.find_child("ServiceTicket",true,false)
+	check(is_instance_valid(ticket) and ticket.code==str(reply.front().text).get_slice("维修单尾号 ",1).get_slice("，",0) and lead in desk.book.rows[desk.fixed].entry.text,"original reply and issued serial")
+	check(desk.book.reels.facts.size()==before_count and desk.samples.has(desk.selected),"comparison leaves no duplicate discovery and keeps replay available")
+	await floor_test.shot("reply-comparison")
+	await tap(KEY_Q)
+	check(desk.fixed.is_empty(),"release the SMS comparison")
 	await caption_fixture()
 
 # Re-present a saved line as a layout sample, without adding a dialogue entry.

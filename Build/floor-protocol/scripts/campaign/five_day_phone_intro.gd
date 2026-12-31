@@ -4,7 +4,7 @@ const Trace=preload("res://scripts/campaign/return_signal.gd")
 const Ticket=preload("res://scripts/campaign/repair_ticket.gd")
 const QUESTION="周师傅，我家断网了，麻烦您来看看。刚才敲门的是您吗？"
 const STEPS=["wifi_check","data_pack","repair_sms"]
-const CONTACT="npc:周师傅 · 通讯录"
+const CONTACT="npc:"+Ticket.ISSUER
 const REPORT="周师傅，家里 Wi-Fi 连上了，网页却打不开。能来看看吗？"
 var _world: WeakRef
 var w:
@@ -121,7 +121,7 @@ func complete(id: int,key: String,ask=false):
 		f.branches["repair_sms_sent"]=true
 		if ask: f.branches["asked_about_knock"]=true
 		var line="不是我。我还在路口，先别开门。\n等我到了，把单子举给你看。" if ask else "行，我这就过来。\n到了我把手机举起来，你从猫眼看单号。"
-		w.Rules.publish_story_sms(c.model,"D1-01/repair_reply","周师傅 · 通讯录",line+"　维修单尾号 "+str(f.codes.repair)+"，物业已登记。")
+		w.Rules.publish_story_sms(c.model,Ticket.REPLY,Ticket.ISSUER,line+"　维修单尾号 "+str(f.codes.repair)+"，物业已登记。")
 		w.spawn_actor("repair",2,c.Layout.home_point(c,"Visitor")-c.ORIGIN+Vector3(0,0,4),"arriving")
 	w.commit()
 
@@ -231,10 +231,11 @@ func thread(apps):
 			graph.setup(apps.c,data.evidence[Trace.KEY])
 
 func reply(apps,sms: Dictionary):
-	var words=str(sms.text).trim_suffix("　维修单尾号 "+str(apps.c.public.five_day.codes.repair)+"，物业已登记。")
-	apps.bubble(str(sms.from)+" · "+str(sms.time),words)
+	apps.bubble(str(sms.from)+" · "+str(sms.time),Ticket.words(sms))
+	var number=Ticket.issued(sms)
+	if number.is_empty(): return
 	var slip=Ticket.new(); apps.chat_body.add_child(slip)
-	slip.setup(str(apps.c.public.five_day.codes.repair))
+	slip.setup(number)
 
 func compose(apps,parent: Control):
 	if not ready(apps.phone) or apps.contact!=CONTACT or current(apps.c.public)!="repair_sms": return

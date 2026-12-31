@@ -108,6 +108,14 @@ func route():
 		if not await fits(): return
 		await capture_endpoint("plate")
 		if not await tap("PinRecord"): return
+		if facts.has_all(["five_visit_line","five_factory_window"]):
+			if not await select("fact:five_visit_line") or not await tap("PinRecord"): return
+			var originals=preload("res://scripts/campaign/visit_view.gd")
+			if not check(desk().fixed=="fact:five_visit_line" and desk().selected=="fact:five_factory_window","only filed family documents are paired"): return
+			if not check(find_control("CurrentRecord").find_child("RecordMedia",true,false).still==originals.Memo and find_control("PinnedRecord").find_child("RecordMedia",true,false).still==originals.Picture,"show the carbon and bus photograph, not the later reply"): return
+			if not await fits(): return
+			await capture_endpoint("window-seat")
+			if not await tap("PinRecord"): return
 		if not await select("fact:five_group_camera"): return
 		if not check(find_control("RecordMedia").still!=null,"stored camera still present without the local album"): return
 	if not await fits(): return

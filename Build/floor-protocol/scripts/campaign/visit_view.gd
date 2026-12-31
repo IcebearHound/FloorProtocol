@@ -180,7 +180,7 @@ func press():
 	if key==Visit.NOTE:
 		if not slip:
 			slip=true; page=0.; sound.play()
-			accessibility_name="老钱，记得厂车那扇窗吗？你敲几下，我就跟着敲几下。末了我总要多敲一下。那一下，是说我也在。桂兰。"
+			accessibility_name=Visit.MESSAGE+"。"
 			refresh()
 		elif page>=.18:
 			var chapter=c

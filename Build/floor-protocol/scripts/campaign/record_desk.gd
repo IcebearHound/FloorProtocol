@@ -35,6 +35,13 @@ func setup(owner_apps,history: bool):
 	size_flags_horizontal=SIZE_EXPAND_FILL
 	add_theme_constant_override("separation",16)
 	book.collect(c)
+	# The photo and the pink slip were both at counter 204. Never show
+	# either for a skipped clue or the later photo before Lin sends it.
+	if book.rows.has("fact:five_factory_window"):
+		var originals=preload("res://scripts/campaign/visit_view.gd")
+		book.rows["fact:five_factory_window"].frame=originals.Memo
+		if book.rows.has("fact:five_visit_line"):
+			book.rows["fact:five_visit_line"].frame=originals.Picture
 	# After a physical handoff use the actual frame from the transfer
 	# desk. Keep the observer's original discovery photo on F.
 	if not c.active and book.rows.has("fact:morning_return") and is_instance_valid(c.facility_story):
@@ -111,8 +118,8 @@ func line_step(dir: int):
 func pin():
 	if not fixed.is_empty():
 		fixed=""; zoom=""; render(); return
-	if book.rows[selected].get("plate","")=="pane":
-		fixed=Index.WITNESS; zoom=""; render(); return
+	if book.rows[selected].has("insert"):
+		fixed=book.rows[selected].insert; zoom=""; render(); return
 	var list=book.reels[mode]
 	if list.size()<2: return
 	fixed=selected
@@ -211,13 +218,18 @@ func render():
 	var i=list.find(book.rows[selected].reel.ids[0])
 	var title={"facts":"线索","speech":"交谈","activity":"行动"}[mode]
 	hint(tools,"A  /  D    选检修端    ·    "+book.rows[selected].source if rack else "%s    %02d / %02d"%[title,i+1,list.size()],18)
-	var plate=book.rows[selected].get("plate","")=="pane"
-	if list.size()>1 or not fixed.is_empty() or plate:
-		var action="结束对照" if not fixed.is_empty() else "对照甲片" if plate else "并排对照"
+	var insert_id=book.rows[selected].get("insert","")
+	if list.size()>1 or not fixed.is_empty() or not insert_id.is_empty():
+		var action="结束对照" if not fixed.is_empty() else "并排对照"
 		if fixed.is_empty():
 			var row=book.rows[selected]
 			var other=book.counterpart(selected)
-			if not Index.Negative.partner(book,selected).is_empty(): action="对照夹影"
+			if insert_id==Index.WITNESS: action="对照甲片"
+			elif insert_id==Index.REPAIR_LETTER: action="对照回信"
+			elif not Index.Negative.partner(book,selected).is_empty(): action="对照夹影"
+			elif other.begins_with("fact:five_"):
+				var name_on_file=str(book.rows[other].reel.title)
+				if name_on_file.length()<=5: action="对照"+name_on_file
 			elif row.get("paired","")=="fact:morning_list": action="对照早餐名单"
 			elif other.begins_with("fact:measure:print:"): action="对照规程"
 			elif row.fact.begins_with("measure:print:") and not other.is_empty(): action="对照现场"
@@ -246,6 +258,7 @@ func render():
 		set_process(true)
 
 func picture(id: String) -> Texture2D:
+	if id==Index.REPAIR_LETTER: return null
 	if not captures.has(id):
 		var key=book.rows[id].fact
 		if book.rows[id].entry.has("cutting"):
@@ -311,7 +324,8 @@ func exhibit(host: Control,id: String,held: bool):
 	if picture(id):
 		var photo_text="放大底片" if row.has("plate") else "放大小票" if row.fact.begins_with("carbon:") else "查看现场" if original or media is Trace else "放大照片"
 		if row.entry.has("cutting"): photo_text="放大原件"
-		elif row.has("frame") and picture(id)==row.frame: photo_text="放大定格"
+		elif row.has("frame") and picture(id)==row.frame:
+			photo_text={"five_factory_window":"放大留言","five_visit_line":"放大合照"}.get(row.fact,"放大定格")
 		control(buttons,prefix+"Photo",photo_text if held else "F    "+photo_text,toggle_zoom.bind(id))
 	if not held and book.quotes.has(row.fact):
 		control(buttons,"FindQuote","找到原话",open_quote.bind(book.quotes[row.fact]))

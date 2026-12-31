@@ -46,8 +46,32 @@ func darkroom(model):
 	shift.double_entry.stamp="S-different"
 	check(archive(model,shift).counterpart(id).is_empty(),"a different registration cannot complete the pair")
 
+func street_pairs():
+	var model=State.new(); model.begin(261016)
+	var f=model.data.five_day
+	model.fact("five_dead_line","断线回声","前门响了。")
+	model.data.evidence.five_dead_line.offsets=[0,240]
+	var note={"from":"周师傅 · 通讯录","message_id":"D1-01/repair_reply","day":1,"time":"09:01","text":"我还在路口。　维修单尾号 0192，物业已登记。"}
+	f.messages=[note]
+	var echo="fact:five_dead_line"
+	check(archive(model).counterpart(echo).is_empty(),"ordinary booking did not ask about a knock")
+	f.branches.asked_about_knock=true
+	var desk=archive(model)
+	var letter=desk.rows.get(desk.counterpart(echo),{})
+	check(letter.get("work_order")=="0192" and desk.reels.facts==[echo],"use the delivered number, with no extra reel")
+	note.text="我还在路口。"
+	check(archive(model).counterpart(echo).is_empty(),"a missing slip cannot be reissued from the session code")
+	for pair in [["five_laundry_escape","five_drum_echo"],["five_crew_return","five_highway"],["five_find_guilan","five_hospital_callback"],["five_factory_window","five_visit_line"],["five_train_terminal","five_train_observed"]]:
+		var first="fact:"+pair[0]; var second="fact:"+pair[1]
+		model.fact(pair[0],"现场","先看到的")
+		check(archive(model).counterpart(first)!=second,"no pre-filled comparison: "+second)
+		model.fact(pair[1],"比对","后看到的")
+		desk=archive(model)
+		check(desk.counterpart(first)==second and desk.counterpart(second)==first,"pair the two acquired sources: "+first)
+
 func run():
 	DirAccess.make_dir_recursive_absolute(output)
+	street_pairs()
 	for source in ["game","player","sound","held_item_state","campaign/chapter_director","campaign/loading_screen","campaign/life_presentation","campaign/scene_actions","campaign/household_tasks","campaign/household_view","campaign/handbook","campaign/phone_clock","campaign/horror_presentation","campaign/home_lighting","campaign/neighborhood_environment","campaign/huaiyin_access","campaign/nutrition_rules","campaign/thermal_preparation"]:
 		var script=load("res://scripts/"+source+".gd")
 		check(script!=null and script.can_instantiate(),"current runtime script compiles: "+source)

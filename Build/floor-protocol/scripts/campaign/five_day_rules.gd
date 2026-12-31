@@ -1289,7 +1289,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 			publish_story_sms(model,"D3-02/window","林护士","老钱听完信，想起一张照片。\n桂兰来建档那天，特意留给他的。\n去二楼 204 窗口瞧瞧，照片底下还压着张纸。")
 		"D3-02/visit_note":
 			publish_story_sms(model,"D3-02/phone","林护士","两通电话，都说自己是桂兰。\n三楼红椅子旁有部电话。\n替老钱听听，哪头是她？")
-			evidence(model,"factory_window","204 · 家属留言单 006","老钱，记得厂车那扇窗吗？你敲几下，我就跟着敲几下。末了我总要多敲一下。那一下，是说我也在。　桂兰")
+			evidence(model,"factory_window","204 · 家属留言单 006",Visit.MESSAGE)
 		"D3-02/visit_line":
 			f.branches.visit_line=Visit.HOME if int(who.circuit)==Visit.original(f) else Visit.ECHO
 			evidence(model,"visit_line","三楼病房电话 · 06 床",Visit.receipt(f))
