@@ -8,6 +8,15 @@ const RATE=16
 const DURATION=6.75
 const LIMIT=int(DURATION*RATE)+1
 const THRESHOLD=.68
+const MIN_SAMPLES=3
+const GAP="门前录像不完整，可以直接隔门答复"
+
+# A short batch may still grow. Once the recorder is closed, neither a
+# pair of stills nor an ordinary walk can complete a motion investigation.
+static func missed(clip: Dictionary) -> bool:
+	if not clip.get("sealed",false): return false
+	var rows=clip.get("frames",[])
+	return rows.size()<MIN_SAMPLES or not rows.any(abnormal)
 
 # Bind the three measured silhouettes at draw time, not several frames
 # later when the device delivers the pixels.

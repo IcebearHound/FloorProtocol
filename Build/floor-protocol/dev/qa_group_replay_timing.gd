@@ -232,6 +232,19 @@ func run():
 	check(recording.sealed and recording.frames.size()==2 and recording.frames[1].tile[0]==0 and recording.frames[1].at>recording.frames[0].at,"the ordered reply seals a full exposure and its patch")
 	recorder._receive_optical_frame("entry",11,exposure)
 	check(recording.frames.size()==2 and recorder.readbacks.is_empty(),"an expired frame cannot append twice")
+	# A sealed pair can contain a real anomaly, but is still too short for
+	# the three-sample session guard. It must not strand the handset.
+	c.public=c.model.public_view()
+	check(recorder.Motion.abnormal(recording.frames[1]) and recorder.Motion.missed(recording),"an abnormal pair is not a usable motion recording")
+	check(not Rules.available(c.public,Rules.find_task(c.public,"camera")) and Rules.available(c.public,Rules.find_task(c.public,"reject")) and "隔门" in Rules.objective(c.public),"missing motion does not send the player to a dead end")
+	recorder.resume_arrival()
+	check(day.done.has_all(["ask","callback"]) and day.world.group_visit.frames.is_empty() and not day.world.group_visit.sealed,"an unfinished short exposure can be recaptured without repeating the call")
+	reset_case(1,"phone")
+	day=c.model.data.five_day
+	day.world.group_visit.sealed=true; c.public=c.model.public_view()
+	ordered_step(1)
+	deck=w.group_visit.replay_deck
+	check(not deck.ready_to_mark and "隔门" in deck.caption.text and w.group_visit.replay_sessions.is_empty(),"once a partial clip seals the panel stops promising more frames")
 	reset_case()
 	day=c.model.data.five_day
 	check(Rules.available(c.model.data,Rules.find_task(c.model.data,"reject")) and not host_done(),"turning visitors away is still an independent decision")

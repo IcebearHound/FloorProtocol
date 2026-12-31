@@ -27,8 +27,6 @@ var index=-1
 var playing=true
 var dragging=false
 var credited=false
-var missing=false
-var has_anomaly=false
 var ready_to_mark=false
 var scan=[]
 var awaiting=0.
@@ -121,7 +119,6 @@ func sync(clip: Dictionary,allowed: bool,done: bool,hint: String):
 		# A partial recording can be opened before the last batch arrives.
 		# Append times without seeking or starting a second investigation.
 		for i in range(stamps.size(),rows.size()):
-			if Motion.abnormal(rows[i]): has_anomaly=true
 			var area=Motion.area(rows[i])
 			if area.has_area(): route_bounds=area if not route_bounds.has_area() else route_bounds.merge(area)
 		duration=Motion.timebase(rows,stamps)
@@ -131,11 +128,9 @@ func sync(clip: Dictionary,allowed: bool,done: bool,hint: String):
 			if image: update_crop()
 	var was_done=credited
 	var was_ready=ready_to_mark
-	var lost=clip.get("sealed",false) and allowed and not done and not has_anomaly
-	var changed=grew or ready_to_mark!=allowed or done!=credited or missing!=lost or waiting!=hint
+	var changed=grew or ready_to_mark!=allowed or done!=credited or waiting!=hint
 	if waiting!=hint or ready_to_mark!=allowed: message=""
 	waiting=hint
-	missing=lost
 	ready_to_mark=allowed
 	if not allowed:
 		# A teammate can file the scan or answer the door while the request
@@ -313,10 +308,9 @@ func redraw():
 
 func describe():
 	var line=message
-	if rows.is_empty(): line="正在读取门前录像…"
+	if rows.is_empty(): line=waiting if not waiting.is_empty() else "正在读取门前录像…"
 	elif awaiting>0.: line="正在核验…"
 	elif credited: line="已识别  ·  三人形态异常" if scan.size()==2 else "已留存  ·  门前录像"
-	elif missing: line="门前录像缺帧，重新读档后可补录"
 	elif line.is_empty():
 		if not ready_to_mark: line=waiting
 		elif focus_box>=0: line="A / D  切换目标     Enter  识别"

@@ -2,6 +2,7 @@ extends RefCounted
 ## Host-owned story state. World adapters prove reach, held inputs, geometry,
 ## safe routes and actor positions before submitting a task. UI owns no truth.
 const VERSION=2
+const Porch=preload("res://scripts/campaign/porch_motion.gd")
 const Visit=preload("res://scripts/campaign/visit_line.gd")
 const Work=preload("res://scripts/campaign/five_day_workflow.gd")
 const Run=preload("res://scripts/campaign/last_supply_run.gd")
@@ -174,7 +175,8 @@ static func prior_lesson(f: Dictionary) -> bool:
 static func applicable(data: Dictionary,task: Dictionary) -> bool:
 	if task.id in ["visit_note","visit_line"] and prior_lesson(data.five_day): return false
 	# Daytime viewing is voluntary. A crew can opt into the shared shift.
-	if data.five_day.event=="D4-01" and task.id=="camera" and data.five_day.branches.has("visitors"): return false
+	if data.five_day.event=="D4-01" and task.id=="camera":
+		if data.five_day.branches.has("visitors") or Porch.missed(data.five_day.world.get("group_visit",{})): return false
 	if task.id=="watch": return Watch.pending(data.five_day,data.get("housing",{}).size())
 	if task.id=="rollcall" and Forecourt.precleared(data.five_day): return false
 	# An older third-night save can already be awake at the window.
@@ -799,6 +801,7 @@ static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> Str
 	if not task.is_empty():
 		if task.required: return field_action(data,task,peer)
 		if task.get("group","")=="visitors" and f.done.has("callback") and not f.done.has("camera"):
+			if Porch.missed(f.world.get("group_visit",{})): return Porch.GAP
 			return "按 Tab 查门前录像，或隔门答复"
 		if task.has("group"): return DECISIONS.get(task.group,task.title)
 		return action_words(data,task)

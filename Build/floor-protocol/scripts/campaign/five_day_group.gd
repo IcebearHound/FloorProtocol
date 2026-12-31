@@ -2,6 +2,7 @@ extends RefCounted
 const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Motion=preload("res://scripts/campaign/porch_motion.gd")
+const Household=preload("res://scripts/campaign/household_tasks.gd")
 const FrameRequest=preload("res://scripts/campaign/optical_archive.gd").GpuFrameRequest
 ## Day-four visitors and a small, host-recorded optical clip. Saved JPEG frames
 ## are actual rendered images, never a reconstruction of inferred identities.
@@ -79,7 +80,9 @@ func resume_arrival():
 	var f=c.model.data.five_day
 	if f.event!="D4-01" or f.done.has("camera") or f.branches.has("visitors"): return
 	var clip=f.world.get("group_visit",{})
-	if clip.has("sealed") and (float(clip.age)<3.61 or clip.frames.any(Motion.abnormal)): return
+	if clip.has("sealed"):
+		if clip.frames.size()>=Motion.MIN_SAMPLES and clip.frames.any(Motion.abnormal): return
+		if not clip.sealed and float(clip.age)<3.61: return
 	initialize("D4-01")
 
 func owns_actor(key: String) -> bool: return key.begins_with("group_")
@@ -109,7 +112,9 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D4-01": return ""
 	var s=c.model.data.five_day.world.group_visit
 	if task in ["ask","open","reject"] and not all_phase("waiting"): return "有人往这边走，脚步声越来越近了。"
-	if task=="camera" and s.frames.size()<3: return "门前摄像头正在保存录像，稍后可在手机或电脑上回看。"
+	if task=="camera":
+		if Motion.missed(s): return Motion.GAP
+		if s.frames.size()<Motion.MIN_SAMPLES: return "门前摄像头正在保存录像，稍后可在手机或电脑上回看。"
 	if task=="escape" and members().any(func(key): return c.model.data.five_day.world.actors[key].chasing or c.model.data.five_day.world.actors[key].has("door_hunt")): return "被盯上的人要各自躲好十秒。"
 	if task=="slit" and (not s.slit or not all_phase("left")):
 		return "按住 E 合上侧窗观察缝。" if not s.slit else "观察缝已合上，可以松开 E；等三人沿小路离开后再出门。"
@@ -271,7 +276,14 @@ func tick(delta: float):
 	s.age=float(s.get("age",0.))+delta
 	if s.get("sealed",true) or s.frames.size()>=Motion.LIMIT or all_phase("left") or DisplayServer.get_name()=="headless": return
 	var lens=c.model.data.cameras.get("entry",{})
-	if float(lens.get("battery",0))<=0.: return
+	# The live camera can also run on household power. Never record a
+	# removed or disabled lens, or wait forever after the walk has ended.
+	var cell=float(lens.get("battery",0))
+	if lens.is_empty() or not lens.get("online",true) or (cell<=0. and not Household.cameras_online(c.model.data)):
+		if s.age>=Motion.DURATION and not capture_pending and readbacks.is_empty():
+			s.sealed=true
+			w.commit()
+		return
 	if not readbacks.is_empty() and readbacks.back().last: return
 	if not capture_pending and readbacks.size()<4 and s.frames.size()+readbacks.size()<Motion.LIMIT and s.age>=float(s.next_frame):
 		c.update_cameras()
@@ -279,7 +291,7 @@ func tick(delta: float):
 			# Skip missed refreshes rather than reading the same exposure twice.
 			s.next_frame=(floorf(s.age*Motion.RATE)+1.)/Motion.RATE
 			capture_frame(generation)
-	lens.battery=maxf(0.,float(lens.battery)-delta)
+	if cell>0.: lens.battery=maxf(0.,cell-delta)
 
 func capture_frame(version: int):
 	capture_pending=true
@@ -366,6 +378,7 @@ func monitor_hint() -> String:
 	if f.branches.has("visitors"): return "已答复访客 · 门前录像回放"
 	if not f.done.has("ask"): return "先隔门问清他们的来意。"
 	if not f.done.has("callback"): return "先回拨社区，核实入户检查。"
+	if Motion.missed(f.world.group_visit): return Motion.GAP
 	return "电话断了。回看三人走到门前的那段录像。"
 
 func prepare_replay(inline_clip: bool):
@@ -393,13 +406,16 @@ func refresh_replay():
 	var clip=f.get("world",{}).get("group_visit",{})
 	var active=f.event=="D4-01" and not f.branches.has("visitors")
 	var done=(f.event=="D4-01" and f.done.has("camera")) or clip.has("scan") or c.public.get("evidence",{}).has("five_group_camera")
-	var eligible=active and not done and f.done.has_all(["ask","callback"]) and clip.get("frames",[]).size()>=3
+	var asked=active and not done and f.done.has_all(["ask","callback"])
+	var missed=asked and Motion.missed(clip)
+	var eligible=asked and not missed and clip.get("frames",[]).size()>=Motion.MIN_SAMPLES
 	if eligible and not replay_started:
 		replay_started=true
 		c.request("five_group_view","start",replay_station)
 	var hint=""
 	if not done and not eligible:
 		if not active: hint="门前录像回放  ·  已答复访客"
+		elif missed: hint=Motion.GAP
 		elif f.done.has("callback"): hint="正在保存门前录像…"
 		else: hint=monitor_hint()
 	replay_deck.sync(clip,eligible,done,hint)

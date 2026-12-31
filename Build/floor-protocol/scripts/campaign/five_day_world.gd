@@ -1171,7 +1171,7 @@ func transact(id: int,action: String,value: String,station: String):
 	if action=="five_group_view":
 		var player=c.game.players.get(id)
 		var day=c.model.data.five_day
-		if value!="start" or day.event!="D4-01" or day.world.group_visit.frames.size()<3: return
+		if value!="start" or day.event!="D4-01" or day.world.group_visit.frames.size()<group_visit.Motion.MIN_SAMPLES: return
 		if not Rules.available(c.model.data,Rules.find_task(c.model.data,"camera")): return
 		if not is_instance_valid(player) or player.downed or player.hidden or player.traversing: return
 		if station=="computer":
