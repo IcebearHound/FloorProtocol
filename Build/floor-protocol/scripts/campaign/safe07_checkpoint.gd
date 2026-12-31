@@ -2,6 +2,7 @@ extends RefCounted
 ## Door roots stay in survey coordinates. Both leaf colliders travel on
 ## the rail, while the beacon, pressure needle and glass stay on the jamb.
 const Air=preload("res://scripts/campaign/safe07_airlock.gd")
+const Census=preload("res://scripts/campaign/safe07_census.gd")
 const Fault=preload("res://scripts/campaign/safe07_fault.gd")
 const Cast=preload("res://scripts/campaign/night_cast.gd")
 const Glass=preload("res://shaders/checkpoint_glass.gdshader")
@@ -11,7 +12,7 @@ const STOP=Color("ff3824")
 const PASS=Color("89d7f5")
 var stock: Cast
 var signals={}
-var census=preload("res://scripts/campaign/safe07_census.gd").new()
+var census={}
 var tray: Node3D
 var slip: Node3D
 var lost_power=false
@@ -54,10 +55,11 @@ func fit(map: Node3D,world):
 		needle.position=Vector3(1.644,1.84,.575)
 		world.box(Vector3(0,.039,0),Vector3(.007,.112,.005),world.mat("c52614",.21,.35),false,needle)
 		signals[key]={"light":beacon,"needle":needle}
-		# The second witness counts the departure lane, never the visitor queue.
-		if key==Air.D:
+		if key in Census.CELLS:
+			var meter=Census.new(key)
+			census[key]=meter
 			for leaf in world.doors[key].leaves:
-				census.fit(leaf.get_node("Panel"),stock,signi(roundi(leaf.position.x*2.)))
+				meter.fit(leaf.get_node("Panel"),stock,signi(roundi(leaf.position.x*2.)))
 
 func present(game,delta: float):
 	var s=game.state

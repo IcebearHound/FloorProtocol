@@ -204,7 +204,9 @@ func pressure_cycle():
 		var old={"elapsed":17.,"doors":{pair[0]:true,pair[1]:true}}
 		Air.resume(old)
 		check(not old.doors[pair[0]] and old.doors[pair[1]] and old[channel].entry==pair[1],"conflicting snapshot preserves only one leaf bank "+channel)
-	for choice in Underprint.CHOICES: await return_weighing(choice)
+	for outer in [Air.A,Air.D]:
+		for choice in Underprint.CHOICES: await return_weighing(choice,outer)
+	parallel_weighing()
 	game.state=saved; p.safe_until=safety
 	Hardware.set_locks(game.world,saved)
 	game.world.imprint.previous=-INF
@@ -268,43 +270,77 @@ func cross_lock(channel: String,key: String):
 	check(not s.has(channel) and not exit_gate.opened and exit_gate.amount==0.,"empty lock parks "+key)
 	check(rays(exit_gate,false),"parked exit seal "+exit_gate.key)
 
-func return_weighing(choice: String):
+func return_weighing(choice: String,outer: String):
 	var s=game.state
 	var start=s.elapsed+10.
 	var signed=choice=="sign"
 	var retired=choice=="retire"
 	var sight=game.world.imprint
-	var meter=game.world.checkpoint.census
+	var channel=Air.RAIL[outer]
+	var inner=Air.other(outer)
+	var meter=game.world.checkpoint.census[outer]
+	var adjacent=game.world.checkpoint.census[Air.D if outer==Air.A else Air.A]
+	var tag=channel+" "+choice
 	s.elapsed=start
 	s.section_file={"entered":9.,"filed":18.,"choice":choice}
-	s.imprints={"tracks":6.,"reverse":false}
-	p.position=game.world.layout.mount("pad_out")
-	s.outlock={"entry":Air.C,"phase":Air.SEAL,"until":start}
+	# A return through B must win even if the wet tracks never played.
+	s.imprints={} if outer==Air.A else {"tracks":6.,"reverse":false}
+	p.position=game.world.layout.mount("pad_in" if outer==Air.A else "pad_out")
+	s[channel]={"entry":inner,"phase":Air.SEAL,"until":start}
 	Air.tick(game); sight.Cues.tick(game)
-	if not check(s.outlock.get("hold",0.)==Census.HOLD and s.imprints.get("weighed")==1,"return weigh-in "+choice): return
+	if not check(s[channel].get("hold",0.)==Census.HOLD and s.imprints.get("weighed")==1 and s.imprints.get("rollcall_gate")==outer,"return weigh-in "+tag): return
 	s.elapsed=start+.971
 	sight.present(game)
-	check(meter.last[0].y==(2 if signed else 1) and meter.last[1].y==(2 if choice=="withdraw" else 1),"leading wheel "+choice)
-	check(meter.prints[0].visible!=retired and not meter.prints[1].visible and not Underprint.transcript(s,1).has("measure:rollcall"),"no early journal entry "+choice)
-	var resumed=s.duplicate(true)
+	check(meter.last[0].y==(2 if signed else 1) and meter.last[1].y==(2 if choice=="withdraw" else 1),"leading wheel "+tag)
+	check(meter.prints[0].visible!=retired and not meter.prints[1].visible and not Underprint.transcript(s,1).has("measure:rollcall"),"no early journal entry "+tag)
+	var resumed=bytes_to_var(var_to_bytes(s))
 	Air.resume(resumed)
-	check(resumed.outlock.until==start+Census.HOLD and Census.stroke(resumed,0)==meter.last[0],"snapshot keeps the reading "+choice)
+	check(resumed[channel].until==start+Census.HOLD and Census.stroke(resumed,0,outer)==meter.last[0] and Census.gate(resumed.imprints)==outer,"snapshot keeps the reading "+tag)
 	s.elapsed=start+1.62
 	sight.Cues.tick(game); sight.present(game)
-	check(meter.prints[1].visible!=retired and meter.last[1].y==(1 if retired else 2) and s.outlock.until==start+Census.HOLD,"palm and second reading, no extra hold "+choice)
+	check(meter.prints[1].visible!=retired and meter.last[1].y==(1 if retired else 2) and s[channel].until==start+Census.HOLD,"palm and second reading, no extra hold "+tag)
+	check(adjacent.last[0].y==0 and adjacent.last[1].y==0 and not adjacent.prints[0].visible and not adjacent.prints[1].visible,"other lane has no echo "+tag)
 	s.elapsed=start+Census.HOLD+.01
-	Air.tick(game); sight.present(game)
+	Air.tick(game); sight.Cues.tick(game); sight.present(game)
 	await stroke(.73)
-	check(game.world.doors[Air.D].opened and not game.world.doors[Air.C].opened and not meter.prints[0].visible,"outbound release "+choice)
-	p.position=game.world.doors[Air.D].root.global_position+Vector3.BACK*1.4
+	check(game.world.doors[outer].opened and not game.world.doors[inner].opened and not meter.prints[0].visible and not s.imprints.has("emptylock"),"outbound release "+tag)
+	p.position=game.world.doors[outer].root.global_position+Vector3.BACK*1.4
 	s.elapsed+=1.4
 	Air.tick(game); sight.Cues.tick(game)
 	await stroke(.73); Air.tick(game)
 	s.elapsed+=.34; sight.present(game)
 	var n=1 if signed else 0
-	check(not s.has("outlock") and meter.last[0].y==n and meter.last[1].y==n and meter.prints[1].visible==signed,"empty chamber reading "+choice)
-	var log_text=Underprint.transcript(s,1).get("measure:rollcall",{}).get("text","")
-	check(log_text.ends_with("01。" if signed else "归零。" if retired else "00。"),"empty chamber journal "+choice)
+	check(not s.has(channel) and meter.last[0].y==n and meter.last[1].y==n and meter.prints[1].visible==signed,"empty chamber reading "+tag)
+	var report=Underprint.transcript(s,1).get("measure:rollcall",{})
+	check(report.get("source")==Air.LABEL[outer]+" · 回程复秤" and report.get("text","").ends_with("01。" if signed else "归零。" if retired else "00。"),"empty chamber journal "+tag)
+
+func parallel_weighing():
+	# Two parties finish sealing on the same host tick. Count each room
+	# separately and persist one reading even after the other party retries.
+	var s={"imprints":{},"section_file":{"choice":"sign"},"elapsed":10.,"rules":[],"monsters":[],"night_phase":"calm","phase_until":0.}
+	var sim={"state":s,"players":{}}
+	var cues=game.world.imprint.Cues
+	for outer in [Air.A,Air.D]:
+		var at=game.world.layout.mount("pad_in" if outer==Air.A else "pad_out")
+		sim.players[outer]={"peer_id":sim.players.size()+1,"position":at,"hidden":false,"captured":false,"downed":false,"monitor":false,"traversing":false,"death_until":0.,"safe_until":0.}
+		s[Air.RAIL[outer]]={"entry":outer,"phase":Air.BALANCE,"until":s.elapsed+Air.SEALED}
+	cues.tick(sim)
+	check(not s.imprints.has("rollcall") and s.imprints.has("tracks"),"arrivals keep wet tracks and never spend the return")
+	s.imprints={}
+	for outer in [Air.A,Air.D]:
+		s[Air.RAIL[outer]]={"entry":Air.other(outer),"phase":Air.BALANCE,"until":s.elapsed+Air.SEALED}
+	cues.tick(sim)
+	var first=Census.gate(s.imprints)
+	var other=Air.A if first==Air.D else Air.D
+	check(s.imprints.get("weighed")==1 and s[Air.RAIL[first]].get("hold")==Census.HOLD and not s[Air.RAIL[other]].has("hold"),"one return for two simultaneous chambers")
+	s.elapsed+=Census.HOLD+.1
+	sim.players[other].position=game.world.layout.SPAWN
+	cues.tick(sim)
+	check(not s.imprints.has("emptylock"),"only the weighed chamber can finish the journal")
+	sim.players[other].position=game.world.layout.mount("pad_in" if other==Air.A else "pad_out")
+	s[Air.RAIL[other]].until=s.elapsed+Air.SEALED
+	cues.tick(sim)
+	check(s.imprints.get("rollcall")==10. and Census.gate(s.imprints)==first and not s[Air.RAIL[other]].has("hold"),"no second roll call in the other lane")
 
 # Open lintels have no Area3D. Cover each unenclosed cross-aisle, not just
 # one shortest route that might happen to use a completely different aisle.

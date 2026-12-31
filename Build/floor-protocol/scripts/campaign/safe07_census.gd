@@ -9,36 +9,45 @@ const FIRST=.31
 const STRIKE=1.19
 const FOLLOW=1.31
 const UNWIND=1.78
-const LEDGER=Vector3(4.525,2.254,11.)
-const SCALE=Vector3(3.475,2.254,11.)
+# Outer door -> independent load cell. Older saves only had the east scale.
+const CELLS={Air.D:"headcount",Air.A:"headcount_in"}
+var outer: String
+var heads=[null,null]
 var reels=[null,null]
 var prints=[null,null]
 var last=[Vector3.ZERO,Vector3.ZERO]
 
-static func weigh(game):
+func _init(key: String):
+	outer=key
+
+static func gate(book: Dictionary) -> String:
+	return book.get("rollcall_gate",Air.D)
+
+static func start_time(book: Dictionary,key: String) -> float:
+	return book.get("rollcall",INF) if gate(book)==key else INF
+
+static func weigh(game,key: String):
+	var cell=CELLS[key]
 	var s=game.state
 	var book=s.imprints
 	var n=0
 	for p in game.players.values():
-		if not p.captured and not p.hidden and Air.inside(p.position,Air.D): n+=1
-	var before=book.get("headcount",{}).get("n",0)
-	if n==0 and book.has("rollcall") and not book.has("emptylock") and s.elapsed>=book.rollcall+HOLD:
+		if not p.captured and not p.hidden and Air.inside(p.position,key): n+=1
+	var before=book.get(cell,{}).get("n",0)
+	if n==0 and not book.has("emptylock") and s.elapsed>=start_time(book,key)+HOLD:
 		book["emptylock"]=s.elapsed
 	if n!=before:
-		book["headcount"]={"n":n,"was":before,"change":s.elapsed}
-
-static func returning(s: Dictionary) -> bool:
-	return s.get("outlock",{}).get("entry","")==Air.C and not s.imprints.has("rollcall") and s.get("section_file",{}).get("choice","") in ["sign","withdraw","retire"]
+		book[cell]={"n":n,"was":before,"change":s.elapsed}
 
 # Seek a reel from absolute shift times. The latest of a real crossing and
 # a false click determines its previous page, even after a mid-stroke save.
-static func stroke(s: Dictionary,row: int) -> Vector3:
+static func stroke(s: Dictionary,row: int,key: String=Air.D) -> Vector3:
 	var book=s.get("imprints",{})
-	var load_cell=book.get("headcount",{})
+	var load_cell=book.get(CELLS[key],{})
 	var n=int(load_cell.get("n",0))
 	var before=int(load_cell.get("was",0))
 	var change=load_cell.get("change",-INF)
-	var start=book.get("rollcall",INF)
+	var start=start_time(book,key)
 	var added=0
 	var ghost=0
 	var click=INF
@@ -70,7 +79,9 @@ func fit(skin: Node3D,stock,side: int):
 	reels[row]=wheel
 	for face in [-1.,1.]:
 		var unit=stock.piece("check_headbook" if row==0 else "check_headscale",skin,Vector3(0.,.964,.072*face))
-		if face<0.: unit.rotation.y=PI
+		if face<0.:
+			unit.rotation.y=PI
+			heads[row]=unit
 		unit.find_child("LS_MeterDrum",true,false).material_override=wheel
 	var mark=MeshInstance3D.new()
 	var pane=QuadMesh.new()
@@ -96,18 +107,20 @@ func present(game):
 	var book=s.get("imprints",{})
 	var audio=game.world.imprint
 	for row in 2:
-		var page=stroke(s,row)
+		var page=stroke(s,row,outer)
 		if last[row]!=page:
 			last[row]=page
 			reels[row].set_shader_parameter("stroke",page)
-	var cell=book.get("headcount",{})
-	audio.play(game,cell.get("change",INF)+.129,"case_clasp",LEDGER,-16.)
-	var start=book.get("rollcall",INF)
+	var ledger=heads[0].global_position
+	var scale=heads[1].global_position
+	var cell=book.get(CELLS[outer],{})
+	audio.play(game,cell.get("change",INF)+.129,"case_clasp",ledger,-16.)
+	var start=start_time(book,outer)
 	var t=s.elapsed-start
 	if t<0. or s.section_file.choice=="retire":
 		for mark in prints:
 			if mark.visible: mark.hide()
-		if t>=0. and t<HOLD: audio.play(game,start+FIRST,"case_clasp",LEDGER,-8.)
+		if t>=0. and t<HOLD: audio.play(game,start+FIRST,"case_clasp",ledger,-8.)
 		return
 	var signed=s.section_file.choice=="sign"
 	var flush=smoothstep(1.81,2.48,t)
@@ -124,9 +137,9 @@ func present(game):
 		mark.material_override.set_shader_parameter("weight",opacity)
 		mark.material_override.set_shader_parameter("slide",drop)
 	if t>HOLD: return
-	audio.play(game,start+FIRST+.078,"drawer_catch",LEDGER if signed else SCALE,-7.)
-	audio.play(game,start+STRIKE,"desk_knock",SCALE+Vector3.DOWN*.71,-3.)
+	audio.play(game,start+FIRST+.078,"drawer_catch",ledger if signed else scale,-7.)
+	audio.play(game,start+STRIKE,"desk_knock",scale+Vector3.DOWN*.71,-3.)
 	if signed:
-		audio.play(game,start+FOLLOW+.13,"case_clasp",SCALE,-5.)
+		audio.play(game,start+FOLLOW+.13,"case_clasp",scale,-5.)
 	else:
-		audio.play(game,start+UNWIND,"spindle_return",SCALE,-8.)
+		audio.play(game,start+UNWIND,"spindle_return",scale,-8.)

@@ -33,21 +33,23 @@ static func tick(game):
 	var s=game.state
 	if not s.has("imprints"): s["imprints"]={}
 	var book=s.imprints
-	Census.weigh(game)
-	# Never count the two lanes as one party. A returning group can hear
-	# its own roll call while a new group sees wet tracks next door.
-	for entry in [Air.A,Air.C]:
-		var cycle=s.get(Air.RAIL[entry],{})
+	# Returning means entering from the octagon, not taking a named lane.
+	# Only one chamber can claim the shift's roll call, even on the same tick.
+	for outer in Census.CELLS:
+		Census.weigh(game,outer)
+		var cycle=s.get(Air.RAIL[outer],{})
 		if cycle.get("phase",Air.IDLE)!=Air.BALANCE or cycle.has("hold") or cycle.until-s.elapsed<=Air.SEALED-.08: continue
-		var returning=entry==Air.C
-		if returning and not Census.returning(s): continue
-		if not returning and book.has("tracks"): continue
+		var returning=cycle.entry==Air.other(outer) and s.get("section_file",{}).get("choice","") in ["sign","withdraw","retire"]
+		if returning:
+			if book.has("rollcall"): continue
+		elif outer!=Air.A or book.has("tracks"): continue
 		for p in game.players.values():
-			if not awake(s,p) or not Air.inside(p.position,entry) or not calm(s,p): continue
+			if not awake(s,p) or not Air.inside(p.position,outer) or not calm(s,p): continue
 			cycle["hold"]=Census.HOLD if returning else PATTERN
 			cycle.until=s.elapsed+cycle.hold
 			if returning:
-				book["weighed"]=book.headcount.n
+				book["rollcall_gate"]=outer
+				book["weighed"]=book[Census.CELLS[outer]].n
 				enter(s,p,"rollcall",3.46)
 			else:
 				book["reverse"]=cycle.entry==Air.B

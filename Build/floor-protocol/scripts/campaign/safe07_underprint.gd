@@ -285,7 +285,8 @@ static func transcript(s: Dictionary,day: int,peer: int=1) -> Dictionary:
 		else:
 			report+="\n实测轮跳到 %02d，登记轮没动。\n手从玻璃上滑下去，实测轮才退回来。"%(n+1)
 			if marks.has("emptylock"): report+="\n再看时，都是 00。"
-		out["measure:rollcall"]={"source":"出闸外门 · 回程复秤","text":report,"day":day}
+		var door=Cues.Air.LABEL[Cues.Census.gate(marks)]
+		out["measure:rollcall"]={"source":door+" · 回程复秤","text":report,"day":day}
 	return out
 
 static func quiet(s: Dictionary) -> bool:
