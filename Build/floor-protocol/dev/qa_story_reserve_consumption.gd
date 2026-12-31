@@ -33,7 +33,35 @@ func fixture(event: String,count: int=1) -> Dictionary:
 		f.world.well_tools={"progress":1.0,"mode":"stored","holder":0,"token":"","blocked":false}
 		context.model.data.supplies.flashlight=1
 	return {"context":context,"world":world,"reserve":reserve}
+
+func field_supplies():
+	var sample=fixture("D4-02")
+	var box=sample.reserve; var data=box.c.model.data; var f=data.five_day
+	var host="a".repeat(64); var guest="b".repeat(64); var pilot="c".repeat(64)
+	var ground={"1":{"item":"bread","at":[0,0,1],"region":"home"},"2":{"item":"medical_kit","at":[1,0,1],"region":"home"}}
+	var bags={host:{},guest:{"water":2,"parts":4},pilot:{"water":1}}
+	data.physical_items={"members":{"1":host,"9":pilot},"bags":bags,"ground":ground,
+		"freight":{"car":[{"item":"bread","owner":guest},{"item":"parts","owner":guest}]},
+		"airlift":{pilot:{"load":"parts","phase":"grounded"},guest:{"load":"water","phase":"manual"}}}
+	box.state().goods={"parts":4}; box.state().gear.erase("medical_kit")
+	f.done.route=true; f.world.preparation.repair_granted=true
+	data.supplies.water=3; data.supplies.parts=4
+	var run=State.FiveDay.Run
+	var before=data.duplicate(true)
+	check(run.quote(data,"desk",1,0).goods=={"water":1},"floor and shared freight count; absent bags and absent pilot's ordinary payload do not")
+	check(run.parts_missing(data)==0,"active pilot and a shared boot both count before checkout")
+	check(box.line_for(data,1,"medical_kit").info.contains("地上") and box.line_for(data,1,"bread").info.contains("地上"),"reserve points to real dropped supplies")
+	check(box.line_for(data,1,"water").info.contains("队友") and box.line_for(data,1,"parts").info.contains("收机"),"a registered member still loading the scene counts; a stopped pilot can pack")
+	check(before==data,"preview never moves supplies or charges the buyer")
+	data.physical_items.members.erase("9")
+	run.refresh(data,1)
+	check(f.done.has("food") and not f.done.has("water") and run.quote(data,"water",1,0).goods=={"water":2,"parts":1},"disconnect reopens just the live household deficit")
+	check(box.line_for(data,1,"parts").info.contains("车上") and box.line_for(data,1,"water").info.contains("便利店"),"offline airlift does not mask shared freight or point at a departed player")
+	f.event="D4-04"
+	check(box.targets(data).bread==0 and box.targets(data).water==0,"after the break-in do not send the household outdoors or after offline bottles")
+
 func run():
+	field_supplies()
 	for count in [1,2,4,8]:
 		var fixture_data=fixture("D4-02",count); var r=fixture_data.reserve; var s=r.state()
 		check(r.guard().is_empty(),"D4-02 complete initial ration passes for "+str(count)+" fixture participants")

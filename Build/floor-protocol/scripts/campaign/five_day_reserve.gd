@@ -96,7 +96,13 @@ func state() -> Dictionary:
 	return world.reserve
 
 static func total(data: Dictionary,item: String) -> int:
-	return int(data.supplies.get(item,0))+int(data.get("five_day",{}).get("world",{}).get("reserve",{}).get("goods",{}).get(item,0))
+	var f=data.get("five_day",{})
+	var reserve=int(f.get("world",{}).get("reserve",{}).get("goods",{}).get(item,0))
+	# Before lockdown, count recoverable cargo instead of selling it twice.
+	# After the break-in, do not send the household outside for meals.
+	if f.get("event","") in ["D4-02","D4-04"]:
+		return reserve+Physical.field_stock(data,item,f.event=="D4-02")
+	return reserve+int(data.supplies.get(item,0))
 
 func amount(view: Dictionary={}) -> int:
 	var goods=state().goods if view.is_empty() else view.five_day.world.get("reserve",{}).get("goods",{})
@@ -201,6 +207,15 @@ func targets(view: Dictionary) -> Dictionary:
 		needs[key]=portions if f.event=="D4-02" else mini(portions,total(view,key))
 	return needs
 
+static func missing_goods(view: Dictionary,id: int,key: String,gap: int,mine: int) -> String:
+	if int(view.day)==4:
+		var source=Physical.custody_hint(view,id,key,"")
+		if not source.is_empty(): return source
+	elif int(view.supplies.get(key,0))>mine: return "同伴携带"
+	if view.five_day.event=="D4-02":
+		return {"bread":"餐馆 / 便利店","water":"饮水机 / 便利店","parts":"驿站 / 便利店"}[key]
+	return "还差 %d"%gap
+
 func manifest(view: Dictionary,id: int) -> Array:
 	var f=view.five_day; var ready=f.event in CACHE_EVENTS
 	var s=f.world.get("reserve",{"goods":{},"gear":{},"radio_cell":false})
@@ -216,8 +231,7 @@ func manifest(view: Dictionary,id: int) -> Array:
 		if gap>0:
 			if count>0: info="待存 × %d"%count
 			elif free==0: info="柜满，先腾空位"
-			elif int(view.supplies.get(key,0))>mine: info="同伴携带"
-			else: info={"bread":"餐馆 / 便利店","water":"饮水机 / 便利店","parts":"驿站 / 便利店"}[key] if int(view.day)<5 else "还差 %d"%gap
+			else: info=missing_goods(view,id,key,gap,mine)
 		elif reserved>0: info="锁销预留 1 组"
 		elif goal>0: info="已备齐"
 		rows.append({"key":key,"title":GOODS[key],"item":key,"stock":stock,"reserved":reserved,"goal":goal,"mine":mine,"amount":count,"info":info,"missing":gap>0})
@@ -230,10 +244,14 @@ func manifest(view: Dictionary,id: int) -> Array:
 		var put=required and not stock and mine>0
 		var disconnected=key=="portable_power" and needs_connection(f)
 		if disconnected:
-			info="取回后去厨房接电" if stock else "先到厨房接电"; put=false
+			info="取回后去厨房接电" if stock else "先到厨房接电"
+			put=false
 		elif key=="portable_power" and reconnects(f): info="取出再放回接电" if stock else "放回接电" if mine>0 else info
 		elif key=="portable_power" and stock and f.world.get("preparation",{}).get("backup_connected",false): info="正在供电"
 		elif put: info="待存"
+		if not stock and mine==0 and int(view.day)<=4:
+			var source=Physical.custody_hint(view,id,item,"")
+			if not source.is_empty(): info=source
 		rows.append({"key":key,"title":names[key],"item":item,"stock":int(stock),"goal":int(required),"mine":mine,"amount":int(put),"info":info,"missing":required and (not stock or disconnected)})
 	var location=c.Domestic.radio_location(view); var placed=location=="bathroom"; var mine=int(owned.get("radio",0))
 	var cell=int(s.goods.get("battery",0))>0
@@ -241,6 +259,9 @@ func manifest(view: Dictionary,id: int) -> Array:
 	var complete=placed and s.radio_cell
 	var can_place=(placed or (location=="packed" and mine>0)) and possible and not complete
 	var info="独立供电" if complete else "客厅电视柜" if location=="living" else "同伴携带" if not placed and mine==0 else "缺一节电池" if not possible else "放置收音机" if s.radio_cell else "装电池 × 1" if placed else "放置并装电池 × 1"
+	if location=="packed" and mine==0 and int(view.day)<=4:
+		var source=Physical.custody_hint(view,id,"radio","")
+		if not source.is_empty(): info=source
 	var hand="radio" if not placed else "none" if cell else "battery"
 	rows.append({"key":"radio","title":"收音机","item":hand,"mine":mine,"stock":int(placed),"goal":int(ready),"amount":int(can_place and ready),"info":info,"missing":ready and not complete})
 	return rows
@@ -293,7 +314,10 @@ func hint() -> String:
 	var equipped=int(Physical.owned(c.public,p.peer_id).get(hand,0))
 	var options="[ 左键 ] 打开储备箱"
 	if equipped>0:
-		if hand in GOODS: return "[ E ] 存入"+GOODS[hand]+" × %d    "%equipped+options
+		if hand in GOODS:
+			var fit=mini(equipped,CAPACITY-amount(c.public))
+			if fit<=0: return options+" · 储备箱已满，先取出一些物资"
+			return "[ E ] 存入"+GOODS[hand]+" × %d    "%fit+options
 		if hand=="radio": return ("[ E ] 放回收音机" if c.public.five_day.world.reserve.radio_cell else "[ E ] 放置收音机并装电池")+"    "+options
 		if gear=="portable_power" and needs_connection(c.public.five_day): return options+" · 请去厨房接入备用线路"
 		if gear=="portable_power" and reconnects(c.public.five_day): return "[ E ] 放回便携电源，接回监控    "+options

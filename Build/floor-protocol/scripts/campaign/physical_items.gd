@@ -28,6 +28,22 @@ static func _clear_saved_hand(data: Dictionary,owner: String,item: String):
 	var hand=data.get("members",{}).get(owner,{}).get("personal_inventory",{})
 	if hand.get("equipped","")==item: hand.equipped="none"
 
+# The aggregate includes every saved bag but excludes everything put down
+# or loaded. Ordinary drone cargo, unlike a car boot, needs its own pilot.
+static func field_stock(data: Dictionary,item: String,include_freight: bool=true) -> int:
+	var count=int(data.get("supplies",{}).get(item,0))
+	var ledger=data.get("physical_items",{})
+	var online=ledger.get("members",{}).values()
+	var bags=ledger.get("bags",{})
+	if not online.is_empty() and bags.size()>online.size():
+		for owner in bags:
+			if owner not in online: count-=int(bags[owner].get(item,0))
+	if include_freight:
+		count+=preload("res://scripts/campaign/fleet_load.gd").stock(data,item)
+		for owner in ledger.get("airlift",{}):
+			if owner not in online and ledger.airlift[owner].get("load","")==item: count-=1
+	return maxi(0,count)
+
 # The first parcel and separately bought cameras share a stack. Only
 # reclaim the shortfall for the two unfinished mounts, never a spare.
 static func _parcel_shortfall(data: Dictionary,online: Array) -> int:
@@ -189,7 +205,14 @@ static func custody_hint(view: Dictionary,peer: int,item: String,title: String) 
 	for id in ledger.get("members",{}):
 		if int(id)!=peer and int(owned(view,int(id)).get(item,0))>0:
 			return title+"在队友那儿 · 请他拿出后对准你按 E"
-	if Freight.aboard(ledger,item):
+	for owner in ledger.get("airlift",{}):
+		var craft=ledger.airlift[owner]
+		if craft.get("load","")!=item: continue
+		var pilot=ledger.get("members",{}).find_key(owner)
+		if item not in Freight.STORY and pilot==null: continue
+		if craft.get("phase","") in AirPower.STOPPED:
+			if pilot==str(peer): return title+"在无人机上 · 对准机身按 E 收机"
+			if item not in Freight.STORY: return title+"在无人机上 · 请机主按 E 收机取货"
 		if item in Freight.STORY: return title+"在无人机上 · 对准机身按 E 取回"
 		return title+"在无人机上 · 请操控者卸货后再捡起"
 	for key in ledger.get("freight",{}):
