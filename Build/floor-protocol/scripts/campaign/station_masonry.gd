@@ -476,30 +476,39 @@ func tunnel(west: bool):
 	var center=(mouth+end)*.5
 	var span=absf(end-mouth)+.91
 	var void_color=Color("05070a")
-	box(Vector3(end,-8.38,-80.979),Vector3(.582,6.945,6.203),void_color,BLACK)
-	box(Vector3(center,-8.38,-83.608),Vector3(span,6.676,.222),void_color,BLACK)
+	# Only the approach passes under the -5.886 m concourse. Seat the
+	# ribs against its native -6.273 m soffit; keep the invert and rails fixed.
+	var drop=0. if west else .90
+	var wall_y=-8.38-drop*.5
+	var wall_height=6.676-drop
+	box(Vector3(end,wall_y,-80.979),Vector3(.582,6.945 if west else wall_height,6.203),void_color,BLACK)
+	box(Vector3(center,wall_y,-83.608),Vector3(span,wall_height,.222),void_color,BLACK)
 	# Recess the inside return behind the jamb instead of running the
 	# overlap through the service door on either platform end.
 	var inner=70.93 if west else 6.28
-	box(Vector3((inner+end)*.5,-8.38,-77.885),Vector3(absf(end-inner),6.676,.222),void_color,BLACK)
-	for y in [-11.698,-5.204]:
+	box(Vector3((inner+end)*.5,wall_y,-77.885),Vector3(absf(end-inner),wall_height,.222),void_color,BLACK)
+	for y in [-11.698,-5.204-drop]:
 		box(Vector3(center,y,-80.836),Vector3(span,.221,5.951),void_color,BLACK)
+	if not west:
+		# Overlap the step up to the platform vault behind the east header.
+		box(Vector3(6.57,-5.67,-80.836),Vector3(.81,1.14,5.951),void_color,BLACK)
 	cast_throat(end,direction)
 	# The lining deepens in the direction of travel. Clear the service
 	# landing, the roof and the coach's side windows.
+	var lamp_y=-6.295 if west else -6.70
 	for i in (10 if west else 8):
 		var x=mouth+direction*(2.19+RIB_PITCH*i)
 		var value=maxf(.025,1.-i*.112)
 		var tint=DARK*value
-		box(Vector3(x,-5.53,-80.994),Vector3(.343,.313,5.291),tint,IRON)
+		box(Vector3(x,-5.53-drop,-80.994),Vector3(.343,.313,5.291),tint,IRON)
 		# The platform-side illuminators sit proud of their posts.
 		# Recess the outer lenses to clear the measured roof shoulder.
 		for z in [-83.322,-78.381]:
 			if west and z> -79 and x<81.: continue
-			box(Vector3(x,-8.415,z),Vector3(.284,6.18,.098),tint,IRON)
-			box(Vector3(x,-6.295,z),Vector3(.354,.149,.102),MINT*value,ZINC)
+			box(Vector3(x,-8.415-drop*.5,z),Vector3(.284,6.18-drop,.098),tint,IRON)
+			box(Vector3(x,lamp_y,z),Vector3(.354,.149,.102),MINT*value,ZINC)
 			if i%2==0:
-				var at=Vector3(x,-6.295,z+(.052 if z< -81. else -.052))
+				var at=Vector3(x,lamp_y,z+(.052 if z< -81. else -.052))
 				box(at,Vector3(.179,.092,.022),Color("ffd69e")*value,OPAL)
 	if west:
 		departure_hardware()
@@ -516,7 +525,7 @@ func tunnel(west: bool):
 	else:
 		# Stop signal seen down the opposite approach.
 		var stop_head=Vector3(3.361,-7.61,-78.817)
-		rod(stop_head+Vector3.UP*.33,stop_head+Vector3.UP*2.28,.048,DARK,IRON)
+		rod(stop_head+Vector3.UP*.33,stop_head+Vector3.UP*(2.28-drop),.048,DARK,IRON)
 		box(stop_head,Vector3(.279,.846,.419),DARK,IRON)
 		for i in [-1,0,1]:
 			var p=stop_head+Vector3(.143,.246*i,0)

@@ -53,6 +53,7 @@ func install(c,station: Node3D,enclosure: Node3D,portal: MeshInstance3D):
 	for key in ["ServiceToPlatformGrade","TunnelServiceLedge","MaintenanceLanding"]:
 		finish(enclosure.get_node(key),deck)
 	var study=c.map.get_node("Underground/MetroLayoutStudy")
+	if study.has_node("ConcourseSign"): refit_packed_landing(study)
 	# Decommission the old floating work lamps above the new circuits.
 	for x in [28,44,60]:
 		for suffix in ["","Fixture"]:
@@ -187,8 +188,24 @@ func concourse():
 	# The return closes the east end of the platform screen line.
 	solid(self,"EastAbutment",Vector3(6.27,-8.26,-77.99),Vector3(.42,6.16,1.998))
 
+# Pre-fitted maps skip the source layout builder. Both hangers were
+# siblings of the housing, one with a generated name. Match the sockets
+# before moving the housing, including the trim attached by street dressing.
+func refit_packed_landing(study: Node3D):
+	const Metro=preload("res://scripts/campaign/huaiyin_metro_layout.gd")
+	Metro.seat_landing(study)
+	var panel=study.get_node("ConcourseSignPanel")
+	for part in study.get_children():
+		if not part is MeshInstance3D: continue
+		var offset=part.position-panel.position
+		if offset.abs().distance_to(Vector3(0,.45,.9))<.001:
+			part.position=Metro.PORTAL_SIGN+offset
+	panel.position=Metro.PORTAL_SIGN
+	study.get_node("ConcourseSign").free()
+	Metro.concourse_prints(panel)
+
 func directories(study: Node3D):
-	# These three boards may come from a prepared map. Keep the original
+	# These two boards may come from a prepared map. Keep the original
 	# brackets, back sheets, parent transforms and their lifetimes. Change
 	# only the replaceable print, not any guide in the streets above.
 	# Street dressing may run later or already be packed into the map.
@@ -198,8 +215,7 @@ func directories(study: Node3D):
 	if panel.material_override: finish(panel,Wayfinding.finish(Wayfinding.METRO))
 	Signs.fit(self,Signs.EXIT_STREET,Vector3(-11.,3.25,-60.405),Vector2(1.847,.568),PI)
 	for row in [["StationName",Signs.NORTH,Vector2(3.069,.581)],
-			["ServiceSign",Signs.ACCESS,Vector2(2.501,.445)],
-			["ConcourseSign",Signs.CONCOURSE,Vector2(1.545,.446)]]:
+			["ServiceSign",Signs.ACCESS,Vector2(2.501,.445)]]:
 		var legacy=study.get_node(row[0])
 		lettering.append([legacy,legacy.visible]); legacy.hide()
 		var sign=Signs.fit(self,row[1],Vector3.ZERO,row[2])
@@ -209,7 +225,6 @@ func directories(study: Node3D):
 	# Returning from the station, read the destination behind each
 	# junction instead of looking at the blank back of the inward plate.
 	Signs.fit(self,Signs.WALKWAY,Vector3(-4.097,-6.85553,-55.5),Vector2(2.431,.44),-PI*.5)
-	Signs.fit(self,Signs.ACCESS,Vector3(-12.104,-3.43637,-74.),Vector2(2.5,.44),PI*.5)
 	# Upstand and sheet fit inside the opposite wall's 187 mm clearance.
 	for x in Mason.NAMES:
 		Signs.fit(self,Signs.ADJACENT,Vector3(x,-8.065,-83.321),Vector2(5.644,1.707))

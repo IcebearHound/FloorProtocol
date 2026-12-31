@@ -279,6 +279,7 @@ func station_shell(platform):
 	if not walls.create_from_faces(faces):
 		check(false,"renderable station triangle set")
 		return
+	inspect_service_entrance(walls,study)
 	inspect_headings(walls,glazing,layout.screens)
 	var track=Vector3(9.21,FLOOR+1.56,-79.29)
 	check(walls.intersect_segment(track,track+Vector3.FORWARD*.651).is_empty(),"upper stair skirt does not cross the east track")
@@ -311,6 +312,29 @@ func station_shell(platform):
 					missed+=1
 					if sample.is_empty(): sample=str(origin)+" → "+str(ray)
 	check(missed==0,"enclosed sightlines from stairs, platform and carriage: %d/%d"%[rays-missed,rays]+(" first leak "+sample if missed else ""))
+
+func inspect_service_entrance(walls: TriangleMesh,study: Node3D):
+	# Look down at the real tiled floor over the approach, including one
+	# cast rib. A physics-only probe misses the unlit tunnel shell.
+	for x in [-13.1,-10.63,-9.25]:
+		for z in [-77.88,-78.381,-79.28]:
+			var floor_at=Vector3(x,HALL,z)
+			var hit=walls.intersect_segment(floor_at+Vector3.UP*1.5,floor_at+Vector3.DOWN*.1)
+			check(not hit.is_empty() and absf(hit.position.y-HALL)<.004,"clear landing over track "+str(floor_at))
+	# The hall stays clear right up to the cut, but the returns must
+	# already enclose the passage 22 mm behind it.
+	for h in [.3,1.5,2.46,2.91,3.18]:
+		var a=Vector3(-13.56,HALL+h,-71.9)
+		var b=Vector3(-13.56,HALL+h,-76.1)
+		var ray=PhysicsRayQueryParameters3D.create(map.to_global(a),map.to_global(b),1)
+		check(walls.intersect_segment(a,b).is_empty() and space.intersect_ray(ray).is_empty(),"flush service portal at "+str(h))
+	var inside=Vector3(-13.62,HALL+1.5,-74.)
+	for side in [-1.,1.]:
+		var hit=walls.intersect_segment(inside,inside+Vector3.BACK*side*1.6)
+		check(not hit.is_empty() and absf(hit.position.z-inside.z-side*1.4)<.002,"continuous 2.8 m service opening "+str(side))
+	var panel=study.get_node("ConcourseSignPanel")
+	var prints=panel.get_children().filter(func(p): return p.has_meta("station_print") and p.is_visible_in_tree())
+	check(prints.size()==2 and prints.all(func(p): return Frame.relative(map,p).origin.x< -13.5976),"both printed faces inside the tiled opening")
 
 func inspect_headings(walls: TriangleMesh,glazing: Node3D,panels):
 	const Screens=preload("res://scripts/campaign/station_screens.gd")

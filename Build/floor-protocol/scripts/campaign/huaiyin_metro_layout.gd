@@ -10,6 +10,10 @@ var geometry: Resource
 const NAVIGATION="res://assets/huaiyin-v6-navigation-metro.res"
 const BANK=-9.305532
 const HALL=-5.88637
+# Surveyed inside face of St_03 at the cached service cut. The floor
+# seam (Stairs) is 44 mm farther in; the route marker is out in the hall.
+const HALL_WALL_X=-13.5976
+const PORTAL_SIGN=Vector3(HALL_WALL_X-.105,HALL+2.45,-74.)
 const DESTINATION=Vector3(-11,-.16,-60.9)
 const REVISION=2
 const SEWER_PORT=Vector3(-2,BANK,-55.5)
@@ -133,7 +137,8 @@ func service_connection():
 		for i in [0,6,12,18,24]: box("RailPost",Vector3(start+run*i/count,BANK+rise*i/count+.47,-74+side*1.34),Vector3(.045,.94,.045),metal)
 	var stairs=map.get_node("Underground/B10/Stairs")
 	var hall_edge=(Frame.relative(map,stairs)*stairs.get_aabb()).position.x
-	tube("ServiceLanding",Vector3(-16.6,HALL,-74),Vector3(-12.5,HALL,-74),2.8,3.1,false,-12.5-hall_edge)
+	tube("ServiceLanding",Vector3(-16.6,HALL,-74),Vector3(HALL_WALL_X,HALL,-74),2.8,3.1,false,HALL_WALL_X-hall_edge)
+	seat_landing(addition)
 	var portal=AABB(Vector3(-14.3,HALL+.015,-75.4),Vector3(2.6,2.85,2.8))
 	for station_root in [map.get_node("Underground/B10"),map.get_node("Underground/MetroEnclosure")]:
 		for mesh in station_root.find_children("*","MeshInstance3D",true,false): cut(mesh,portal)
@@ -143,9 +148,53 @@ func service_connection():
 	overhead_sign("ServiceSign","↑  地铁检修通道",Vector3(-4.1,BANK,-55.5))
 	addition.get_node("ServiceSign").rotation.y=PI/2
 	addition.get_node("ServiceSign").position.x+=.12
-	overhead_sign("ConcourseSign","↑  站厅 · 出口",Vector3(-12.2,HALL,-74))
+	var panel=box("ConcourseSignPanel",PORTAL_SIGN,Vector3(.08,.5,2.65),metal,false)
+	for side in [-1,1]:
+		box("Hanger"+str(side),Vector3(0,.45,side*.9),Vector3(.035,.4,.035),metal,false,panel)
+	concourse_prints(panel)
 	map.set_meta("metro_connector_path",PackedVector3Array([SEWER_PORT,Vector3(-4,BANK,-55.5),Vector3(-30,BANK,-55.5),Vector3(-30,BANK,-74),Vector3(-28.6,BANK,-74),Vector3(-16.6,HALL,-74),Vector3(-12.5,HALL,-74)]))
 	map.set_meta("metro_maintenance_route",PackedVector3Array([Vector3(-12.5,HALL,-74),Vector3(-6,HALL,-74)]))
+
+# The landing is straight along +X. Only its inner faces meet the opening:
+# a closed box would lay its end cap over the imported tile and lintel.
+# Older prepared maps have longer boxes; leave their floor and start fixed.
+static func seat_landing(study: Node3D):
+	var landing=study.get_node("ServiceLanding")
+	var end_x=HALL_WALL_X-landing.position.x
+	for key in ["Wall-1","Wall1","Roof"]:
+		var part: MeshInstance3D=landing.get_node(key)
+		var block=part.mesh as BoxMesh
+		if not block: continue
+		var size=block.size
+		var start_x=part.position.x-size.x*.5
+		size.x=end_x-start_x
+		part.position.x=(start_x+end_x)*.5
+		var skin=PlaneMesh.new()
+		skin.material=block.material
+		if key=="Roof":
+			skin.size=Vector2(size.x,size.z)
+			skin.center_offset=Vector3.DOWN*size.y*.5
+			skin.flip_faces=true
+		else:
+			skin.orientation=PlaneMesh.FACE_Z
+			skin.size=Vector2(size.x,size.y)
+			skin.center_offset=Vector3.FORWARD*signf(part.position.z)*size.z*.5
+			skin.flip_faces=part.position.z>0.
+		part.mesh=skin
+		if not is_equal_approx(size.x,block.size.x):
+			var solid=BoxShape3D.new()
+			solid.size=size
+			part.get_node("Solid").get_child(0).shape=solid
+
+static func concourse_prints(panel: MeshInstance3D):
+	const Signs=preload("res://scripts/campaign/station_signs.gd")
+	const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
+	if not panel.material_override:
+		panel.material_override=Wayfinding.finish(Wayfinding.INK)
+		Wayfinding.enamel(panel,Vector3(0,-.2195,0),Vector3(.083,.0425,2.653),Wayfinding.GOLD)
+	Signs.fit(panel,Signs.ACCESS,Vector3.RIGHT*.046,Vector2(2.5,.44),PI*.5).visibility_range_end=75.
+	Signs.fit(panel,Signs.CONCOURSE,Vector3.LEFT*.046,Vector2(1.545,.446),-PI*.5).visibility_range_end=75.
+
 func prepare_geometry():
 	geometry=load(GEOMETRY_PATH)
 func finish_geometry():
