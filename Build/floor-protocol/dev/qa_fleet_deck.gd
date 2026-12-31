@@ -49,6 +49,12 @@ func board_route():
 	var bag=d.physical_items.bags[c.member_tokens[1]]
 	var before=int(bag.water)
 	check(Drive.bay(v.frame.origin-c.ORIGIN)==0 and v.frame.basis.z.z<-.99,"default in garage facing shutter")
+	var service=c.rides.service
+	check(service.open_bays(c.rides)==[true,false],"one starter board exposes only one coil")
+	var cradle=c.map.get_node("Buildings/HouseA/Gameplay/Dock")
+	check(not cradle.visible and c.targets.spider_dock.collision_layer==0 and cradle.get_node("Base/Collision").collision_layer==0,"no robot hardware or invisible obstacles before delivery")
+	if is_instance_valid(service.station):
+		check(service.station.slots[0].root.visible and not service.station.slots[1].root.visible,"spare plate, guides and readout are stowed together")
 	var old=d.five_day.world.get("preparation")
 	var isolated=d.home_tasks.get("isolated")
 	d.home_tasks.isolated=true
@@ -89,9 +95,17 @@ func board_route():
 	check(v.locate_until>d.total_time,"remote locator")
 	if not await button_on_deck("RideMount"): return
 	check(v.seats[0]==1 and not c.panel.visible,"mount next to charging bay closes phone")
+	var beside=c.ORIGIN+Drive.PAD+Vector3.BACK*.78
+	v.relocate(Transform3D(Basis(Vector3.UP,PI-.18),beside))
+	v.meters=13.; v.clean=false
+	var unplugged=row.charge
+	await step(18)
+	check(v.frame.origin.distance_to(beside)<.03 and row.charge==unplugged,"a stationary rider keeps control inside capture range")
 	c.request("ride_park",v.key,str(v.generation))
 	await step(15)
 	if not check(v.seats[0]==0,"parked before recovery"): return
+	check(Drive.coupled(v.frame.origin-c.ORIGIN)==0 and v.frame.basis.z.z<-.999 and row.charge>unplugged,"dismount pulls the board squarely onto the live coil")
+	check(Drive.coupled(Registry.decode(row.park))==0 and v.meters==13. and not v.clean,"save the aligned pose without crediting a new trip")
 	var street=c.rides.road.candidate(false,c.ORIGIN+Drive.OLD_BOARD,0.,c.rides.road.except(v))
 	if not check(street.origin.is_finite(),"old spawn is still usable as pavement"): return
 	v.relocate(street); row.charge=0.; v.powered=false
@@ -166,6 +180,8 @@ func robot_route():
 	dog.position=[start.x,start.y,start.z]; dog.yaw=PI
 	stand(c.ORIGIN+start+Vector3(1.21,.02,0),PI*.5,-.7)
 	c.sync_state(); await step(26)
+	var cradle=c.map.get_node("Buildings/HouseA/Gameplay/Dock")
+	check(cradle.visible and c.targets.spider_dock.collision_layer!=0 and cradle.get_node("Base/Collision").collision_layer!=0,"robot delivery opens the single physical dock and its target")
 	if not await deck() or not await button_on_deck("Fleet_spiderbot") or not await button_on_deck("FleetCargo"): return
 	if not await button_on_deck("Freight_load_sandwich"): return
 	check(bag.sandwich==before-1 and Bay.hold(d,"spiderbot").size()==1,"real package on carrier")
@@ -185,6 +201,13 @@ func robot_route():
 	check(bot.actor.position.distance_to(bot.dock())<.2 and Bay.hold(d,"spiderbot").size()==1,"summon robot without losing contents")
 	c.request("fleet","spiderbot","take:sandwich:"+str(Bay.revision(d)))
 	check(bag.sandwich==before-1,"no remote transfer into a distant bag")
+	bot.actor.position=bot.dock()+Vector3.FORWARD*1.22
+	bot.actor.velocity=Vector3.ZERO; dog.battery=0.
+	await step(20)
+	check(not bot.dock_contact(dog) and dog.battery==0.,"flat robot outside the capture zone stays put")
+	bot.actor.position=bot.dock()+Vector3.FORWARD*.76
+	await step(60)
+	check(bot.dock_contact(dog) and dog.battery>0. and Bay.hold(d,"spiderbot").size()==1,"dock pulls in a depleted robot without losing its parcel")
 	cargo_checkpoint("spiderbot")
 	await put_away()
 

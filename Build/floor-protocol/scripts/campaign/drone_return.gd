@@ -4,6 +4,8 @@ extends RefCounted
 const Power=preload("res://scripts/campaign/drone_power.gd")
 const Dock=preload("res://scripts/campaign/drone_dock.gd")
 const SAFE_ALTITUDE=20.
+const CAPTURE_RADIUS=.85
+const CAPTURE_HEIGHT=.45
 var paths={}
 
 func clear(link,token: String):
@@ -18,9 +20,10 @@ func begin(link,token: String,row: Dictionary,phase: String):
 	clear(link,token)
 	row.phase=phase
 
-func corridor(link,a: Vector3,b: Vector3) -> bool:
+func corridor(link,a: Vector3,b: Vector3,mask:=9) -> bool:
 	var space=link.c.game.get_world_3d().direct_space_state
 	var test=link.query(link.c.ORIGIN+a)
+	test.collision_mask=mask
 	test.motion=b-a
 	if space.cast_motion(test)[0]<1.: return false
 	test.transform.origin=link.c.ORIGIN+b; test.motion=Vector3.ZERO
@@ -50,18 +53,23 @@ func plan(link,pos: Vector3,pad: Vector3) -> Array:
 func tell(link,id,text: String):
 	if id!=null and link.c.game.players.has(id): link.c.send_message(id,text,"activity")
 
-func landed(link,token: String,row: Dictionary,id):
+# Capture only this serial's configured landing site, never a neighbour's
+# free pad. Use the flight hull and include people in the final short pull.
+func capture(link,token: String,row: Dictionary) -> bool:
 	var pad=Dock.touchdown(row.unit)
-	var docked=link.point(row).distance_to(pad)<.29
-	if docked:
-		row.at=[pad.x,pad.y,pad.z]
-		var powered=link.c.phone_power.chargers_powered(link.c.model.data)
-		tell(link,id,"无人机已着陆 · 正在充电" if powered else "无人机已着陆 · 底座停电，接通住宅备用电源后自动充电")
-	else:
-		tell(link,id,"无人机已就地降落 · 可在手机里换电或回收")
-	begin(link,token,row,"docked" if docked else "grounded")
+	var pos=link.point(row)
+	var gap=pos-pad
+	if absf(gap.y)>CAPTURE_HEIGHT or Vector2(gap.x,gap.z).length_squared()>CAPTURE_RADIUS*CAPTURE_RADIUS: return false
+	if not corridor(link,pos,pad,11): return false
+	row.at=[pad.x,pad.y,pad.z]
+	begin(link,token,row,"docked")
+	var powered=link.c.phone_power.chargers_powered(link.c.model.data)
+	var status="底座停电，来电后自动充电" if not powered else "已充满" if row.unit.charge>=100. else "正在充电"
+	tell(link,link.c.member_tokens.find_key(token),"无人机已停靠 · "+status)
+	return true
 
 func guide(link,token: String,row: Dictionary,dt: float,id):
+	if capture(link,token,row): return
 	var pos=link.point(row)
 	var pad=Dock.touchdown(row.unit)
 	if row.phase=="return":
@@ -69,14 +77,15 @@ func guide(link,token: String,row: Dictionary,dt: float,id):
 		var route=paths[token]
 		while not route.is_empty() and pos.distance_to(route.front())<.025: route.pop_front()
 		if route.is_empty():
-			if pos.distance_to(pad)<.05: landed(link,token,row,id); return
 			begin(link,token,row,"emergency")
 			tell(link,id,"返航路线受阻 · 正在就地降落")
 	if row.phase=="emergency":
 		# Keep the craft and its parcel retrievable even if it runs flat.
 		row.pitch=move_toward(row.pitch,-PI*.5,dt*1.6)
 		link.slide(token,row,Vector3.DOWN*clampf(pos.y*1.7,1.,5.),dt)
-		if pos.y-link.point(row).y<.0001: landed(link,token,row,id)
+		if pos.y-link.point(row).y<.0001 and not capture(link,token,row):
+			begin(link,token,row,"grounded")
+			tell(link,id,"无人机已就地降落 · 可在手机里换电或回收")
 		return
 	var route=paths[token]
 	var final=route.size()==1
@@ -101,7 +110,10 @@ func advance(link,token: String,row: Dictionary,dt: float):
 		if row.unit.charge<100.:
 			row.unit.charge=minf(100.,float(row.unit.charge)+dt*Power.rate(c.phone_power,c.model.data))
 		return
-	if row.phase=="grounded" or dt<=0.: return
+	if dt<=0.: return
+	if row.phase=="grounded":
+		capture(link,token,row)
+		return
 	var id=c.member_tokens.find_key(token)
 	var old=float(row.unit.charge)
 	var speed=link.velocities.get(token,Vector3.ZERO).length()
@@ -118,6 +130,11 @@ func advance(link,token: String,row: Dictionary,dt: float):
 			tell(link,id,"无人机剩余 20% · 请返航或换电")
 	if row.phase=="manual":
 		link.move(token,row,dt)
-		if link.velocities.get(token,Vector3.ZERO).y<0. and link.point(row).distance_to(Dock.touchdown(row.unit))<.22:
-			landed(link,token,row,id)
+		var cmd=link.commands.get(token)
+		var velocity=link.velocities.get(token,Vector3.ZERO)
+		# Descend or release the sticks at low altitude. Do not pull a
+		# passing craft out of a turn, or fight an explicit climb command.
+		if cmd!=null and not cmd[0].is_zero_approx() and cmd[0].y>=0.: return
+		if velocity.y<=.05 and Vector2(velocity.x,velocity.z).length_squared()<=9.:
+			capture(link,token,row)
 	else: guide(link,token,row,dt,id)

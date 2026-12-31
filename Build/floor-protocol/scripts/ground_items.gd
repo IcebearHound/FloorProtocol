@@ -313,6 +313,7 @@ func transact(p,action: String,value: String):
 	var serial=int(store.get("ground_serial",0))+1
 	var item=value
 	var contact=Vector3.ZERO
+	var docked=false
 	if taking:
 		if not rows.has(value) or target(p)!=value: return
 		var row=rows[value]
@@ -346,7 +347,12 @@ func transact(p,action: String,value: String):
 		if lane>=0: row["walk"]=lane
 		if not remove(p,row): return
 		contact=position(row)
-		rows[str(serial)]=row
+		# Use the server's actual clear landing point, not the player's
+		# proximity. A captured device never also exists as loose loot.
+		if story() and row.region=="home" and c.five_day.enabled():
+			if item=="drone": docked=c.aircraft.catch_drop(p,row)
+			elif item=="spiderbot": docked=c.spiderbot.catch_drop(p,contact)
+		if not docked: rows[str(serial)]=row
 		if p.inventory.equipped==item: p.inventory.equipped="none"
 		if item=="flashlight": p.flashlight=false
 		if item=="badge": p.badge=false; p.badge_until=0.
@@ -361,7 +367,7 @@ func transact(p,action: String,value: String):
 		c.facility_story.checkpoint()
 	if is_instance_valid(c):
 		var receipt={"key":item,"flow":"take" if taking else "drop"}
-		if action!="ground_bag":
+		if action!="ground_bag" and not docked:
 			receipt.merge({"contact":contact,"ground_id":value if taking else str(serial),"epoch":c.session_clock_epoch})
 		c.introduce_items(id,[receipt])
 

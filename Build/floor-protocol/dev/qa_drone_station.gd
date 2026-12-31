@@ -85,8 +85,8 @@ func route():
 			if not link.pilot.corridor(link,pad+Vector3.UP*20.,pad):
 				clear=false; print("BLOCKED ",site,n,pad)
 	check(clear,"24 clear landing columns at porch and garage")
-	if not check(Power.packed(ledger,owner).size()==2 and link.pads.size()==2,"a dedicated pad per unit"): return
 	var first=Power.selected(ledger,owner)
+	if not check(Power.packed(ledger,owner).size()==2 and link.pads.size()==1 and link.pads.has(first.id),"one exposed pad for the selected unit, no spare clutter"): return
 	first.charge=51.3
 	c.sync_state()
 	c.campaign_inventory.use("drone")
@@ -96,6 +96,7 @@ func route():
 	hud.buttons.Next.pressed.emit()
 	await step(18)
 	check(hud.serial!=first.id and hud.energy==100. and first.charge==51.3,"switch between units without sharing charge")
+	check(link.pads.size()==1 and link.pads.has(hud.serial),"switch pad with the selected serial")
 	hud.buttons.Previous.pressed.emit()
 	await step(18)
 	await press_named("DroneSite")
@@ -203,6 +204,21 @@ func route():
 	await step(6)
 	row=link.fleet(d)[owner]
 	check(row.phase=="manual","relaunch from pad")
+	row.at=[pad.x,pad.y+.7,pad.z+.6]
+	link.pilot.advance(link,owner,row,1./60.)
+	check(row.phase=="manual","overflight above the capture zone")
+	row.at[1]=pad.y+.2
+	link.steer(1,c.session_clock_epoch,Vector3.UP,Vector2.ZERO,false)
+	link.pilot.advance(link,owner,row,1./60.)
+	check(row.phase=="manual","a deliberate climb wins over magnetic capture")
+	link.steer(1,c.session_clock_epoch,Vector3.ZERO,Vector2.ZERO,false)
+	for i in 6: link.pilot.advance(link,owner,row,1./60.)
+	if not check(row.phase=="docked" and link.point(row).distance_to(pad)<.01 and not link.velocities.has(owner),"low hover off centre locks and stops the rotors"): return
+	before=first.charge
+	link.pilot.advance(link,owner,row,.1)
+	check(first.charge>before,"capture feeds the actual battery")
+	c.request("drone","launch")
+	var departing=first.charge
 	row.at=[-13.5,14.,-7.]
 	handset.open("drone",false)
 	await step(12)
@@ -213,7 +229,7 @@ func route():
 	for i in 130:
 		if row.phase in Power.STOPPED: break
 		await step(4)
-	check(row.phase=="docked" and first.charge<47. and phone.level<=0.,"returns even with handset switched off")
+	check(row.phase=="docked" and first.charge<departing and phone.level<=0.,"returns even with handset switched off")
 	phone.level=61.
 	c.request("drone","launch")
 	row.at=[-13.5,9.,-9.8]; first.charge=3.001
@@ -246,6 +262,16 @@ func route():
 	key(KEY_E); key(KEY_E,false)
 	await step(18)
 	check(Power.selected(ledger,owner).charge==before and bag.drone==2 and not ledger.ground.has(object),"E pickup restores the same unit")
+	face(pad+Vector3(0,-.3,1.32),0.,-.86)
+	await step(46)
+	var loose=ledger.ground.size()
+	game.ground.transact(p,"ground_bag","drone")
+	if not check(link.fleet(d).get(owner,{}).get("phase")=="docked" and ledger.ground.size()==loose and bag.drone==1,"putting a flat unit down beside its pad creates one docked craft, not loose loot"): return
+	await step(24)
+	check(first.charge>before and link.fleet(d)[owner].unit.id==first.id,"dropped serial gains charge on its own pad")
+	c.request("drone","pack")
+	face(start,0.,-1.07)
+	await step(20)
 	c.request("drone","swap",str(first.id))
 	check(first.charge==100 and bag.drone_cell==0,"replace a stowed battery")
 	first.charge=30.

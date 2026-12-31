@@ -167,7 +167,7 @@ static func road(c,info: Dictionary,in_lens: bool):
 	info.coatable=info.coatable and empty
 	info.can_store=car and manage and empty and not in_lens and not c.rides.riders.has(id)
 	info.status="停放中"
-	info.caption="到加油站 02 岛东侧停车，下车后对准油箱按住 R" if motor else "停在 101 车库的无线充电位，下车后自动充电"
+	info.caption="到加油站 02 岛东侧停车，下车后对准油箱按住 R" if motor else "在 101 车库充电位旁下车，平衡车会自动靠正充电"
 	if busy:
 		info.status="归枪中" if service.session.returning else "接枪中" if service.session.progress<1. else "加油中"
 		info.caption="02 岛  ·  "+c.social.player_name(service.session.actor)+" 正在操作油枪"

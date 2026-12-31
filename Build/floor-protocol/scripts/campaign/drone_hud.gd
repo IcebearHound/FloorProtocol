@@ -381,7 +381,7 @@ func menu(next: String):
 func draw_setting():
 	if not is_instance_valid(popup): return
 	var title="底座位置" if page=="site" else "无人机备用电池"
-	var detail="随飞机附赠，返航后自动停靠充电。"
+	var detail="在底座附近低空悬停或下降，自动停靠充电。"
 	if page=="swap":
 		detail="背包里没有备用电池，可在商城补给区购买。" if cells==0 else "电量充足，无需更换。" if energy>=99. else "消耗 1 块备用电池，旧电池将被回收。"
 	popup.draw_string(light_font,Vector2(26,45),title,HORIZONTAL_ALIGNMENT_LEFT,-1,21,Mint)

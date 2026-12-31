@@ -460,10 +460,11 @@ func hint(p) -> String:
 	var fuel_hint=service.hint(self,p,v)
 	if fuel_hint!="": return fuel_hint
 	var receiving=service.charging_bay(self,v)>=0
-	if receiving and not c.public.flags.get("garage_front_open",false):
+	if receiving:
 		var level=service.level(c,v)
 		var power="充电位停电" if not c.phone_power.chargers_powered(c.public) else "充电中" if level<100. else "已充满"
-		return "平衡车  %d%% · %s  ·  %s"%[Power.percent(level),power,shutter_hint()]+("   [ E ] 上车" if level>0. else "")
+		if not c.public.flags.get("garage_front_open",false): power+="  ·  "+shutter_hint()
+		return "平衡车  %d%% · %s"%[Power.percent(level),power]+("   [ E ] 上车" if level>0. else "")
 	var why=blocked(p,v)
 	if not why.is_empty(): return why
 	if v.car:
@@ -473,8 +474,6 @@ func hint(p) -> String:
 		return "[ E ] %s  ·  %s  ·  %d/%d 座  ·  %s"%["驾驶" if seat==0 else "坐进"+Cars.place(v.code,seat),Round.label(v.key),places-v.seats.count(0),places,status]
 	if v.seats[0]!=0: return "[ E ] 坐上摩托车后座"
 	var status=Power.reading(service.level(c,v),v.motor)
-	if receiving:
-		status+=" · 无线充电中" if v.powered and service.level(c,v)<100. and c.phone_power.chargers_powered(c.public) else " · 无线充电位"
 	return "[ E ] 驾驶"+Round.INFO[Round.kind(v.key)].name+"   ·   "+status
 
 func attach(p,v,seat: int):
@@ -559,6 +558,7 @@ func drop(id: int,forced: bool) -> bool:
 			if p.local and is_instance_valid(gauge): gauge.hide()
 	if not v.car: v.dismount.fill(false)
 	v.parking=v.dismount.has(true)
+	if not v.motor and c.game.authority: service.align_board(self,v,service.open_bays(self))
 	v.display(false)
 	return true
 

@@ -294,6 +294,16 @@ func exit_for(p,vehicle,seat: int) -> Vector3:
 		choices.append(Vector2(0.,vehicle.footprint.position.z-.65))
 	else:
 		choices=[Vector2(side*.96,0),Vector2(-side*.96,0),Vector2(side*.96,-.59),Vector2(-side*.96,-.59),Vector2(side*.96,.59),Vector2(-side*.96,.59),Vector2(0,1.64),Vector2(0,-1.64)]
+		if not vehicle.motor:
+			# Prefer stepping clear of the pull, without losing the last safe exit.
+			var service=c.rides.service
+			var bed=service.capture_bay(c.rides,vehicle,service.open_bays(c.rides))
+			if bed>=0:
+				var centre=c.ORIGIN+Round.Power.BEDS[bed]
+				for offset in choices.duplicate():
+					var landing=at+face*Vector3(offset.x,0,offset.y)
+					if landing.distance_squared_to(centre)<.8*.8:
+						choices.erase(offset); choices.append(offset)
 	var q=c.residential_space.query(seat_at); q.exclude=avoid
 	for local in choices:
 		var target=at+face*Vector3(local.x,0,local.y)

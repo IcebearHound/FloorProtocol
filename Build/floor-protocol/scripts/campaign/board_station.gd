@@ -38,6 +38,7 @@ func install(chapter):
 	for i in Power.BEDS.size():
 		var root=Node3D.new()
 		root.name="Coil"+str(i+1)
+		root.hide()
 		add_child(root); root.global_position=chapter.ORIGIN+Power.BEDS[i]
 		plate.mount_mesh(root,"ChargingPlate",bed,1,32.)
 		var led=StandardMaterial3D.new()
@@ -48,10 +49,12 @@ func install(chapter):
 		label.name="Status"; label.font=FONT; label.pixel_size=.00148
 		label.font_size=34; label.outline_size=4; label.position=Vector3(0,.007,.423)
 		label.rotation.x=-PI*.5; label.visibility_range_end=12.
-		slots.append({"led":led,"label":label,"state":""})
+		slots.append({"root":root,"led":led,"label":label,"state":""})
 
-func present(index: int,powered: bool,value: float,time: float):
+func present(index: int,enabled: bool,powered: bool,value: float,time: float):
 	var slot=slots[index]
+	if slot.root.visible!=enabled: slot.root.visible=enabled
+	if not enabled: return
 	var charging=powered and value>=0. and value<100.
 	var tint=AMBER if not powered else ICE if value>=0. else Color("74c8e7")
 	var title="无线充电" if value<0. else "充电中" if charging else "电量已满" if value>=100. else "已停靠"

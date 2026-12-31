@@ -2,6 +2,7 @@ extends RefCounted
 const PadMotion=preload("res://scripts/pad_motion.gd")
 const Rules=preload("res://scripts/campaign/spiderbot_rules.gd")
 const DOCK_RATE=3.0
+const CAPTURE_RADIUS=.9
 const BACKUP_LOAD=.2 # Same reserve draw per second as the drone pad.
 const LoadBay=preload("res://scripts/campaign/fleet_load.gd")
 const Case=preload("res://scripts/campaign/freight_case.gd")
@@ -193,17 +194,54 @@ func recall(id: int,s: Dictionary):
 			commit(id,"正在返回充电座，请保持遥控画面开启",false)
 		return
 	var at=dock()
-	var test=PhysicsShapeQueryParameters3D.new()
-	test.shape=actor.get_node("Chassis").shape
-	test.transform=Transform3D(Basis.IDENTITY,c.map.to_global(at)+Vector3.UP*.23)
-	test.collision_mask=11; test.exclude=[actor.get_rid()]
-	if not c.game.get_world_3d().direct_space_state.intersect_shape(test,1).is_empty():
+	if not dock_clear(at,at):
 		c.send_message(id,"充电座被占用，腾出位置后再试。"); return
 	release(0)
 	actor.position=at; actor.rotation.y=-PI*.5; actor.velocity=Vector3.ZERO
 	actor.safe=actor.global_position; actor.ready_to_restore=true
 	s.position=[at.x,at.y,at.z]; s.speed=0.; s.yaw=actor.rotation.y
 	commit(id,"机器狗已召回充电座"+(" · 货物仍在托架上" if not LoadBay.hold(c.model.data,"spiderbot").is_empty() else ""))
+
+func dock_clear(start: Vector3,at: Vector3) -> bool:
+	var gap=at-start
+	if absf(gap.y)>.09 or Vector2(gap.x,gap.z).length_squared()>CAPTURE_RADIUS*CAPTURE_RADIUS: return false
+	var space=c.game.get_world_3d().direct_space_state
+	var test=PhysicsShapeQueryParameters3D.new()
+	test.shape=actor.get_node("Chassis").shape
+	test.collision_mask=11; test.exclude=[actor.get_rid()]
+	# Clear the raised contact deck, but not its controller, a wall or a player.
+	test.transform=Transform3D(Basis.IDENTITY,c.map.to_global(at)+Vector3.UP*.23)
+	if not space.intersect_shape(test,1).is_empty(): return false
+	if gap.is_zero_approx(): return true
+	test.transform.origin=c.map.to_global(start)+Vector3.UP*.23
+	test.motion=c.map.global_basis*gap
+	return space.cast_motion(test)[0]>=1.
+
+func deploy(s: Dictionary,station: String):
+	if c.Layout.active(c):
+		var house=c.Layout.house_for_key(station)
+		if house!=home() and not s.paid: s.checked=[]
+		s.house=house
+	s.paired=true; c.model.data.flags.terminal_unlocked=true
+	if not s.packed: return
+	var at=dock()
+	s.packed=false; actor.position=at; actor.velocity=Vector3.ZERO; actor.rotation.y=-PI/2
+	actor.safe=actor.global_position; actor.ready_to_restore=true
+	if c.five_day.enabled() and c.model.data.five_day.event=="D4-02":
+		var practice=c.five_day.preparation.robot
+		var goal=practice.ROUTE[0] if c.model.data.five_day.world.get("preparation",{}).get("fetch_returned",false) else practice.FETCH
+		actor.rotation.y=atan2(at.x-goal.x,at.z-goal.z)
+	s.position=[at.x,at.y,at.z]; s.yaw=actor.rotation.y; s.speed=0.
+
+func catch_drop(p,world_at: Vector3) -> bool:
+	if not is_instance_valid(actor) or not usable(p.peer_id) or not window_transfer.is_empty(): return false
+	var s=c.model.data.spiderbot
+	if not s.get("owned",false) or not s.packed or s.get("destroyed",false) or s.inventory_holder!="ground": return false
+	if not dock_clear(c.map.to_local(world_at),dock("HouseA")): return false
+	if not c.targets.has("spider_dock") or not c.Reach.accessible(p,c.targets.spider_dock): return false
+	s.inventory_holder=c.member_tokens[p.peer_id]
+	deploy(s,"spider_dock")
+	return true
 
 func transact(id: int,value: String,station: String):
 	if not c.game.authority or not is_instance_valid(actor): return
@@ -228,17 +266,7 @@ func transact(id: int,value: String,station: String):
 	match value:
 		"recall": recall(id,s); return
 		"dock":
-			if c.Layout.active(c):
-				var house=c.Layout.house_for_key(station)
-				if house!=home() and not s.paid: s.checked=[]
-				s.house=house
-			s.paired=true; c.model.data.flags.terminal_unlocked=true
-			if s.packed:
-				var at=dock(); s.packed=false; actor.position=at; actor.velocity=Vector3.ZERO; actor.rotation.y=-PI/2; actor.safe=actor.global_position; s.position=[at.x,at.y,at.z]; s.yaw=-PI/2
-				if c.five_day.enabled() and c.model.data.five_day.event=="D4-02":
-					var practice=c.five_day.preparation.robot
-					var goal=practice.ROUTE[0] if c.model.data.five_day.world.get("preparation",{}).get("fetch_returned",false) else practice.FETCH
-					actor.rotation.y=atan2(at.x-goal.x,at.z-goal.z); s.yaw=actor.rotation.y
+			deploy(s,station)
 			if c.five_day.enabled(): commit(id,""); return
 			commit(id,"手机「家庭」已接入机器狗。检修窗边和室外的继电器，再带回充电座上传报告，可得 ¥160 和维修材料。"); return
 		"connect":
@@ -479,12 +507,24 @@ func update_controls() -> Dictionary:
 		if not title.is_empty() and title!=button.caption: button.rename_verb(title)
 	return available
 
+# Draw the robot in using its normal swept steps, preserving camera heading.
+# A live stick, a jump or a scripted leg always takes priority over the pull.
+func docking_motion(delta: float) -> Vector3:
+	if delta<=0. or not actor.grounded() or actor.jump_buffer>0.: return Vector3.ZERO
+	var at=dock()
+	var gap=at-actor.position
+	gap.y=0.
+	if gap.length_squared()<.005*.005 or not dock_clear(actor.position,at): return Vector3.ZERO
+	var local=gap.rotated(Vector3.UP,-actor.rotation.y)
+	var stick=local.limit_length(actor.DRIVE_SPEED*delta)/(actor.DRIVE_SPEED*delta)
+	return Vector3(stick.x,stick.z,0)
+
 # The phone and the physical dock share one contact reading.
 func dock_contact(s: Dictionary) -> bool:
 	if not s.get("owned",true) or s.get("destroyed",false) or s.packed or s.speed>=.1: return false
-	var at=dock()
-	var grounded=actor.grounded() if c.game.authority else absf(actor.position.y-at.y)<.08
-	return grounded and actor.position.distance_to(at)<.7
+	if c.game.authority and not actor.grounded(): return false
+	var gap=actor.position-dock()
+	return absf(gap.y)<.08 and Vector2(gap.x,gap.z).length_squared()<.035*.035
 
 func charge_at_dock(s: Dictionary,delta: float):
 	var delivered=minf(100.-float(s.battery),delta*DOCK_RATE)
@@ -527,11 +567,11 @@ func tick(delta: float):
 				else: c._spider_drive.rpc_id(1,vector)
 	var supplied=c.phone_power.chargers_powered(c.model.data if c.game.authority else c.public)
 	cargo_case.display(actor,"spiderbot",LoadBay.hold(c.model.data if c.game.authority else c.public,"spiderbot"))
-	var docked=dock_contact(s)
-	update_dock_lights(s,docked,supplied)
 	if s.get("destroyed",false) and c.five_day.enabled():
+		update_dock_lights(s,false,supplied)
 		c.five_day.lure.loss.wreck_tick(delta,s); return
 	if not s.get("owned",true):
+		update_dock_lights(s,false,supplied)
 		actor.hide(); actor.area.collision_layer=0; actor.collision_layer=0; actor.light.hide(); return
 	actor.visible=not s.packed; actor.area.collision_layer=0 if s.packed else 4; actor.collision_layer=0 if s.packed else 2; actor.light.visible=not s.packed and s.battery>0 and s.lamp
 	actor.gait.lit(actor.light.visible)
@@ -560,15 +600,19 @@ func tick(delta: float):
 				if not c.residential_space.contains(c,actor.global_position) or not c.game.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty() or (not dropping and c.game.get_world_3d().direct_space_state.intersect_ray(ground).is_empty()): actor.position=dock()
 				actor.safe=actor.global_position; actor.ready_to_restore=false
 			var motion=input_vector
+			var piloting=false
 			for id in sessions:
 				var entry=sessions[id]
 				if not entry.has("pilot"): continue
+				piloting=true
 				if motion.is_zero_approx() and c.five_day.enabled():
 					motion=c.five_day.preparation.robot.assist(delta,entry,id,actor)
 				else: entry.erase("pilot")
 				break
 			if c.five_day.enabled() and not motion.is_zero_approx():
 				motion=c.five_day.preparation.robot.approach_cell(motion,actor,delta)
+			if not piloting and input_vector.is_zero_approx() and not s.get("window_drop_pending",false):
+				motion=docking_motion(delta)
 			var before=actor.position; actor.drive(Vector2(motion.x,motion.y),motion.z,delta)
 			s.speed=minf(2,Vector2(actor.position.x-before.x,actor.position.z-before.z).length()/maxf(delta,.001))
 			if not c.residential_space.contains(c,actor.global_position): actor.global_position=actor.safe; actor.velocity=Vector3.ZERO; release(0)
@@ -595,6 +639,8 @@ func tick(delta: float):
 		var blend=1. if dest.distance_squared_to(actor.position)>4. else minf(1.,delta*15.)
 		actor.position=actor.position.lerp(dest,blend); actor.rotation.y=lerp_angle(actor.rotation.y,s.yaw,blend)
 		if not c.paused and not c.failure: actor.animate(delta,s.speed)
+	var docked=dock_contact(s)
+	update_dock_lights(s,docked,supplied)
 	if is_instance_valid(viewport):
 		update_controls()
 		var online=local_link(local) and viewing() and s.paired and not s.packed and s.battery>0

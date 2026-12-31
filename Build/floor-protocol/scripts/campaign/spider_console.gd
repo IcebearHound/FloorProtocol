@@ -457,7 +457,7 @@ func guidance(area: Vector2):
 		line(center+Vector2(-13,0),center+Vector2(-4,9),tint,4)
 		line(center+Vector2(-4,9),center+Vector2(14,-10),tint,4)
 		if nav.get("report",false): sub="到充电座上传报告"
-		elif nav.mode=="home": sub="充电中" if charge<100 else "电量已满"
+		elif nav.mode=="home": sub="底座断电" if not dock_powered else "充电中" if charge<100 else "电量已满"
 		else: sub="等待装载"
 	elif nav.mode=="stay": receiver(center,1.,tint)
 	else:

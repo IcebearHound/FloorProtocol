@@ -2,6 +2,7 @@ extends CharacterBody3D
 const STEP_HEIGHT=.26
 const GRAVITY=18.0
 const JUMP_SPEED=3.2 # Approximately 0.30 m at 60 Hz.
+const DRIVE_SPEED=1.6
 var jump_buffer=0.0
 var coyote_time=0.0
 var jump_cooldown=0.0
@@ -104,7 +105,7 @@ func drive(motion: Vector2,turn: float,delta: float):
 	var forward=Vector3(motion.x,0,motion.y).rotated(Vector3.UP,rotation.y); var before=global_position
 	jump_cooldown=maxf(0,jump_cooldown-delta)
 	coyote_time=.10 if grounded() else maxf(0,coyote_time-delta)
-	velocity=forward.limit_length()*1.6+Vector3.UP*(-.5 if grounded() else maxf(-12,velocity.y-GRAVITY*delta))
+	velocity=forward.limit_length()*DRIVE_SPEED+Vector3.UP*(-.5 if grounded() else maxf(-12,velocity.y-GRAVITY*delta))
 	if jump_buffer>0 and coyote_time>0 and jump_cooldown<=0:
 		velocity.y=JUMP_SPEED; jump_buffer=0; coyote_time=0; jump_cooldown=.45
 	jump_buffer=maxf(0,jump_buffer-delta)

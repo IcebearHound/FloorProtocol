@@ -15,6 +15,8 @@ var w:
 	set(value): _world=weakref(value)
 var c
 var moved=[]
+var cradle_layers={}
+var cradle_deployed=true
 var item: Node3D
 const MeshKit=preload("res://scripts/campaign/casting_surface.gd")
 const Walker=preload("res://scripts/campaign/service_walker.gd")
@@ -188,11 +190,14 @@ func setup(world):
 	# its RelayMount in space. Record it too so teardown restores both.
 	var relay=g.get_node("SpiderbotRoute/duct_relay")
 	for node in [marker,g.get_node("Dock"),c.targets.spider_dock,relay]:
-		moved.append({"node":node,"transform":node.transform,"approach":node.get_meta("approach") if node.has_meta("approach") else null})
+		moved.append({"node":node,"transform":node.transform,"visible":node.visible,"approach":node.get_meta("approach") if node.has_meta("approach") else null})
+		if node is CollisionObject3D: cradle_layers[node]=node.collision_layer
+		for body in node.find_children("*","CollisionObject3D",true,false): cradle_layers[body]=body.collision_layer
 		# Move each piece relative to the original marker, never the already moved one.
 		var offset=c.map.to_local(node.global_position)-previous
 		node.global_position=c.ORIGIN+DOCK+offset
 	c.targets.spider_dock.set_meta("approach",g.to_local(c.ORIGIN+DOCK+Vector3(0,.05,1)))
+	show_cradle(c.public.get("spiderbot",{}).get("owned",false))
 	if c.game.authority:
 		var s=c.model.data.spiderbot; var at=Vector3(s.position[0],s.position[1],s.position[2])
 		if s.packed or at.distance_to(previous)<.85:
@@ -270,7 +275,19 @@ func build_cell():
 	stamp.set_material(film)
 	stamp.commit(shell.mesh)
 
+# The garage gets the cradle with the first robot. Keep the saved marker
+# but don't leave a floating relay, an invisible step or a live E target.
+func show_cradle(shown: bool):
+	if moved.is_empty() or shown==cradle_deployed: return
+	cradle_deployed=shown
+	for row in moved:
+		if is_instance_valid(row.node): row.node.visible=shown and row.visible
+	for body in cradle_layers:
+		if is_instance_valid(body): body.collision_layer=cradle_layers[body] if shown else 0
+
 func restore():
+	show_cradle(true)
+	cradle_layers.clear()
 	for row in moved:
 		if is_instance_valid(row.node):
 			row.node.transform=row.transform
@@ -383,7 +400,7 @@ func navigation() -> Dictionary:
 		return waypoint(guide,"备用电池",[FETCH],0)
 	if not night and going_home(s):
 		var progress=int(s.get("return_index",0)); var home=return_route(s)
-		if progress>=home.size() and bot.position.distance_to(DOCK)<.7 and c.public.spiderbot.speed<.1:
+		if progress>=home.size() and c.spiderbot.dock_contact(c.public.spiderbot):
 			return {"mode":"home","title":"已停靠","alarm":sounding}
 		return waypoint(guide,"自动回充" if auto else "返回车库",home,progress)
 	var state=f.world.get("lure",{}) if night else s

@@ -10,6 +10,7 @@ var timeout=0.
 var holding=""
 var resend=0.
 var generation=0
+var retry_in=0.
 
 func install(c):
 	if DisplayServer.get_name()=="headless" or is_instance_valid(station): return
@@ -22,7 +23,7 @@ func reset():
 	if is_instance_valid(station): station.queue_free()
 	if is_instance_valid(pump): pump.queue_free()
 	station=null; pump=null
-	session={}; holding=""; timeout=0.; resend=0.
+	session={}; holding=""; timeout=0.; resend=0.; retry_in=0.
 
 func busy(key: String) -> bool:
 	return not session.is_empty() and key==session.key
@@ -69,25 +70,60 @@ func burn(c,v,load_ratio: float):
 	elif old>Power.WARNING and now<=Power.WARNING:
 		c.send_message(v.seats[0],"油量不足 20% · 到加油站 02 岛东侧加油" if v.motor else "电量不足 20% · 回 101 车库无线充电")
 
-# Two parked boards can straddle one coil. Use the same receiver for
-# the sign, the nearby prompt and the phone as for the power transfer.
+# A second board opens the spare coil. Keep a lone board's actual bay
+# when an older save or a blocked primary placed it on the spare.
+func open_bays(rides) -> Array:
+	var first=-1
+	for v in rides.vehicles.values():
+		if v.motor: continue
+		if first>=0: return [true,true]
+		first=1 if not v.occupied() and Power.bay(v.frame.origin-rides.c.ORIGIN)==1 else 0
+	return [first==0,first==1]
+
+func capture_bay(rides,v,open: Array) -> int:
+	var at=v.frame.origin-rides.c.ORIGIN
+	var i=Power.nearby(at)
+	if i<0 or not open[i] or rides.road.reserved(Power.BEDS[i],v): return -1
+	return i
+
+func align_board(rides,v,open: Array):
+	if v.motor or v.occupied() or v.rolling(): return
+	if Power.coupled(v.frame.origin-rides.c.ORIGIN)>=0 and v.frame.basis.z.z<-.999: return
+	var i=capture_bay(rides,v,open)
+	if i<0: return
+	var bed=Power.BEDS[i]
+	var road=rides.road
+	var target=road.candidate(false,rides.c.ORIGIN+bed,PI,road.except(v),v.frame.origin,v.frame.basis)
+	if not target.origin.is_finite() or Power.coupled(target.origin-rides.c.ORIGIN)!=i: return
+	# A parking adjustment is not a recall: keep mileage and impact history.
+	v.frame=target
+	v.motion.yaw=PI; v.wheel_yaw=PI
+	v.display(false)
+	rides.park_record(v)
+
+# Use the same receiver for the sign, prompt, phone and power transfer.
 func charging_bay(rides,v) -> int:
 	if v.motor or v.seats[0]!=0: return -1
-	var index=Power.bay(v.frame.origin-rides.c.ORIGIN)
+	var index=Power.coupled(v.frame.origin-rides.c.ORIGIN)
 	if index<0: return -1
 	for other in rides.vehicles.values():
 		if other==v: break
-		if not other.motor and other.seats[0]==0 and Power.bay(other.frame.origin-rides.c.ORIGIN)==index: return -1
+		if not other.motor and other.seats[0]==0 and Power.coupled(other.frame.origin-rides.c.ORIGIN)==index: return -1
 	return index
 
 func charge(rides,dt: float):
 	var c=rides.c
 	var data=c.model.data if c.game.authority else c.public
 	var rate=Power.rate(c.phone_power,data)
+	var open=open_bays(rides)
+	retry_in-=dt
+	var align=c.game.authority and retry_in<=0.
+	if align: retry_in=.2
 	var slots=[-1.,-1.]
 	for v in rides.vehicles.values():
 		if v.motor or v.seats[0]!=0: continue
-		var i=Power.bay(v.frame.origin-c.ORIGIN)
+		if align: align_board(rides,v,open)
+		var i=Power.coupled(v.frame.origin-c.ORIGIN)
 		if i<0 or slots[i]>=0.: continue
 		var row=data.watch_round.get(v.key)
 		if row==null: continue
@@ -104,7 +140,7 @@ func charge(rides,dt: float):
 			v.powered=value>0.
 		slots[i]=value
 	if is_instance_valid(station):
-		for i in slots.size(): station.present(i,rate>0.,slots[i],float(data.total_time))
+		for i in slots.size(): station.present(i,open[i],rate>0.,slots[i],float(data.total_time))
 
 func in_lane(c,v) -> bool:
 	return v.motor and Power.near_pump(v.frame*v.cap()-c.ORIGIN,v.car)

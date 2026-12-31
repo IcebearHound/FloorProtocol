@@ -404,13 +404,31 @@ func slide(token: String,row: Dictionary,velocity: Vector3,dt: float,previous: V
 	row.at=[end.x,end.y,end.z]
 	return strike
 
+# A deliberate put-down has already debited the real serial from the bag.
+# Move it to the radio ledger instead of also spawning a loose ground prop.
+func catch_drop(p,drop: Dictionary) -> bool:
+	var id=p.peer_id
+	if not available(id,false): return false
+	var token=c.member_tokens[id]
+	var ledger=c.model.data.physical_items
+	if ledger.get("airlift",{}).has(token): return false
+	var at=point(drop)-c.ORIGIN+Vector3.UP*(Dock.LOCK-Dock.BASE)
+	var row={"unit":drop.unit,"at":[at.x,at.y,at.z],"load":"","yaw":drop.yaw,"pitch":-.18}
+	if not pilot.capture(self,token,row): return false
+	if not ledger.has("airlift"): ledger.airlift={}
+	ledger.airlift[token]=row
+	pad_time=0.
+	return true
+
 func sync_pads(d: Dictionary,rows: Dictionary):
 	var ledger=d.get("physical_items",{})
 	var units={}
-	for bag in ledger.get("hangars",{}).values():
-		for unit in bag: units[unit.id]=unit
-	for drop in ledger.get("ground",{}).values():
-		if drop.item=="drone" and drop.has("unit"): units[drop.unit.id]=drop.unit
+	# Only a live channel needs an exposed pad. Spares and loose items
+	# keep their serial/site, but don't carpet the forecourt with chargers.
+	for owner in ledger.get("members",{}).values():
+		if rows.has(owner): continue
+		var selected=Power.selected(ledger,owner)
+		if not selected.is_empty(): units[selected.id]=selected
 	var stationed={}
 	for row in rows.values():
 		units[row.unit.id]=row.unit

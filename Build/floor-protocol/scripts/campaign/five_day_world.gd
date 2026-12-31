@@ -1590,6 +1590,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 	var local_snapshot_needed=true
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if c.loading_trace_ticks>0 else null
 	setup(c)
+	preparation.robot.show_cradle((c.model.data if c.game.authority else c.public).get("spiderbot",{}).get("owned",false))
 	visitors.peek.local_tick(delta)
 	exchange.tick(delta)
 	if trace: trace.mark("world/setup_peek")

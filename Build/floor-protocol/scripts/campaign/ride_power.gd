@@ -6,6 +6,7 @@ const LEVEL=preload("res://scripts/campaign/garden_plan.gd").LEVEL
 const PAD=Vector3(-17.54,LEVEL+.004,-21.48)
 const SPARE=Vector3(-17.54,LEVEL+.004,-24.72)
 const BEDS=[PAD,SPARE]
+const CAPTURE_RADIUS=1.05
 const GARAGE=Rect2(-18.18,-30.55,3.02,11.97)
 const OLD_BOARD=Vector3(-16.1,.165,-17.1)
 const BOARD_RANGE=840.
@@ -84,6 +85,20 @@ static func bay(at: Vector3) -> int:
 	for i in BEDS.size():
 		var delta=at-BEDS[i]
 		if absf(delta.x)<=.48 and absf(delta.z)<=.5 and absf(delta.y)<.12: return i
+	return -1
+
+# The painted footprint reserves a bay. Only the centred receiver draws power.
+static func coupled(at: Vector3) -> int:
+	var i=bay(at)
+	if i<0: return -1
+	var gap=at-BEDS[i]
+	return i if Vector2(gap.x,gap.z).length_squared()<.035*.035 else -1
+
+static func nearby(at: Vector3) -> int:
+	if not GARAGE.has_point(Vector2(at.x,at.z)): return -1
+	for i in BEDS.size():
+		var gap=at-BEDS[i]
+		if absf(gap.y)<.12 and Vector2(gap.x,gap.z).length_squared()<=CAPTURE_RADIUS*CAPTURE_RADIUS: return i
 	return -1
 
 static func rate(power,data: Dictionary) -> float:
