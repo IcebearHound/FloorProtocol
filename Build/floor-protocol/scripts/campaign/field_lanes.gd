@@ -122,6 +122,15 @@ func pickup_bounds(surface: Control) -> Rect2:
 	if not c.active or c.panel.visible or c.game.ui_block or c.prompt.text.is_empty(): return Rect2()
 	var p=c.game.local_player
 	if not is_instance_valid(p) or not p.camera.current or p.revive_target!=0: return Rect2()
+	# On the moving train the original sheet is attached to the patient's
+	# skeleton, not the inventory. Reserve its actual printed face for the
+	# local reader, independent of seat, head turn and camera projection.
+	if p.traversing and c.five_day.evacuation.ride.active(c.public):
+		var ride=c.five_day.evacuation.ride
+		if is_instance_valid(ride.handoff) and ride.handoff.eq==p.equipment:
+			var face: MeshInstance3D=ride.medical_card.face
+			if is_instance_valid(face) and face.is_visible_in_tree():
+				return project_prop(surface,p.camera,surface.get_global_transform_with_canvas().affine_inverse(),face,face.get_aabb())
 	var frame=Engine.get_process_frames()
 	var ground=c.game.ground
 	var loose=ground.hint_frame==frame and is_instance_valid(ground.hint_visual)

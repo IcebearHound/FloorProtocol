@@ -163,7 +163,10 @@ func train_ride_assertions(with_card: bool=false) -> bool:
 	for x in [-half.x,half.x]:
 		for z in [-half.y,half.y]:
 			first=minf(first,p.camera.unproject_position(ride.card.to_global(Vector3(x,0,z))).y)
-	return check(box.is_visible_in_tree() and box.get_global_rect().end.y<first,"live train caption clears every corner of the original medical record")
+	if not check(box.is_visible_in_tree() and box.get_global_rect().end.y<first,"live train caption clears every corner of the original medical record"): return false
+	var keys=c.icon_hints
+	var ink: Rect2=keys.get_parent().get_global_transform_with_canvas()*keys.ink_rect()
+	return check(keys.is_visible_in_tree() and keys.source.text.contains("起身") and ink.end.y<first and ink.position.y>box.get_global_rect().end.y,"seat key stays visible between the announcement and the illustrated card")
 
 func capture_endpoint(tag: String="endpoint"):
 	var e=c.five_day.evacuation

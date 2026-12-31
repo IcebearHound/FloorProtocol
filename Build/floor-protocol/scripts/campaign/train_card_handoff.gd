@@ -7,7 +7,7 @@ const Wound=preload("res://scripts/campaign/five_day_wound_visuals.gd")
 const Seat=preload("res://scripts/campaign/train_seat_pose.gd")
 const REST=Vector3(.213,.718,-.192)
 const CATCH=Vector3(.274,.89,-.351)
-const READ=Vector3(.198,.891,-.323)
+const READ=Vector3(.198,.865,-.323)
 # Keep the near edge 53 mm beyond the wrist, over the palm rather than
 # across the sleeve. The right corner stays inside the finger fan.
 const CORNER=Vector3(-.134,.03,-.148)
